@@ -630,6 +630,8 @@ class Ending:
         self.socket = connect(self.wins)
         self.socket.send(watch_game(self.id))
         self.socket.receive("seat_snapshot")
+        # The socket is on another server, which tells the others a moment later.
+        _wait(lambda: "in_game" in self.stays.client.get("/friends").text)
         left = self.leaves.client.post(f"/games/{self.id}/leave")
         assert left.status_code == 200, left.text
 

@@ -24,6 +24,8 @@ const sent = async (page: Page) =>
 
 /** Walks with Tab until the control has the focus. */
 async function tabTo(page: Page, control: Locator, most = 40) {
+  // The bar takes no press in its first half second (features/game/settle.ts), and says so.
+  await expect(control).toBeEnabled()
   // Found once: to look for a role in the whole page after each key takes longer than the key.
   const element = await control.elementHandle()
   for (let step = 0; step < most; step++) {
