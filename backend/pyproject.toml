@@ -40,7 +40,7 @@ dev = [
     # Checks what the socket sends against contracts/socket.schema.json.
     "jsonschema-rs==0.66.1",
     "pre-commit==4.3.0",
-    "pytest==8.4.2",
+    "pytest==9.0.3",
     "pytest-cov==7.0.0",
     "pytest-xdist==3.9.0",
     "testcontainers[postgres]==4.14.0",

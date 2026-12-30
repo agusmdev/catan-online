@@ -123,7 +123,8 @@ def test_an_address_with_a_slash_at_the_end_lets_browsers_in(
         answer = httpx.get(f"{server.base_url}/health", headers={"Origin": origin})
         assert answer.headers["access-control-allow-origin"] == origin
         socket = f"{server.base_url.replace('http', 'ws', 1)}/ws"
-        connect(socket, origin=Origin(origin)).close()
+        with connect(socket, origin=Origin(origin)):
+            pass  # refused, it would raise
     finally:
         server.stop()
 
