@@ -1,0 +1,2536 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://comarca.invalid/contracts/engine.schema.json",
+  "title": "Comarca engine contract",
+  "description": "Every shape that crosses the engine boundary. Rule IDs point to contracts/rules.md. How to read and change it: contracts/README.md.",
+  "x-generate": {
+    "python": "backend/app/engine/contract.py",
+    "typescript": "frontend/src/lib/engine/contract.ts",
+    "data": {"BOARD": {"file": "board.json", "type": "BoardData"}}
+  },
+  "x-patterns": {
+    "BothSidesEmpty": {
+      "description": "Terms with no cards at all.",
+      "properties": {
+        "give": {"const": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}},
+        "get": {"const": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}}
+      }
+    },
+    "NoSideEmpty": {
+      "description": "Terms with cards on both sides.",
+      "properties": {
+        "give": {"not": {"const": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}}},
+        "get": {"not": {"const": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}}}
+      }
+    },
+    "SharedResource": {
+      "description": "Terms with one resource on both sides (R-TRADE-5).",
+      "anyOf": [
+        {
+          "properties": {
+            "give": {"properties": {"wood": {"minimum": 1}}},
+            "get": {"properties": {"wood": {"minimum": 1}}}
+          }
+        },
+        {
+          "properties": {
+            "give": {"properties": {"brick": {"minimum": 1}}},
+            "get": {"properties": {"brick": {"minimum": 1}}}
+          }
+        },
+        {
+          "properties": {
+            "give": {"properties": {"wool": {"minimum": 1}}},
+            "get": {"properties": {"wool": {"minimum": 1}}}
+          }
+        },
+        {
+          "properties": {
+            "give": {"properties": {"wheat": {"minimum": 1}}},
+            "get": {"properties": {"wheat": {"minimum": 1}}}
+          }
+        },
+        {
+          "properties": {
+            "give": {"properties": {"ore": {"minimum": 1}}},
+            "get": {"properties": {"ore": {"minimum": 1}}}
+          }
+        }
+      ]
+    },
+    "SameResource": {
+      "description": "A supply trade of a resource for itself (R-TRADE-8).",
+      "anyOf": [
+        {"properties": {"give": {"const": "wood"}, "get": {"const": "wood"}}},
+        {"properties": {"give": {"const": "brick"}, "get": {"const": "brick"}}},
+        {"properties": {"give": {"const": "wool"}, "get": {"const": "wool"}}},
+        {"properties": {"give": {"const": "wheat"}, "get": {"const": "wheat"}}},
+        {"properties": {"give": {"const": "ore"}, "get": {"const": "ore"}}}
+      ]
+    }
+  },
+  "$defs": {
+    "RulesVersion": {
+      "description": "Version of the rules and of these shapes together. It goes up when either changes; a running game stays on the engine that started it (PLAN section 1).",
+      "const": 1
+    },
+    "Seat": {
+      "description": "Seat number. Clockwise is the next higher seat, then back to 0 (O-SEAT-1). It must be lower than the number of players.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5
+    },
+    "Hex": {
+      "description": "Hex number: by row from the top, left to right (rules.md section 3).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 29
+    },
+    "Corner": {
+      "description": "Corner number: by height from the top, then left to right (rules.md section 3).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 79
+    },
+    "Edge": {
+      "description": "Edge number: edges `a-b` with a < b, in ascending order of (a, b) (rules.md section 3). contracts/board.json has the corners of each.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 108
+    },
+    "Colour": {
+      "description": "Piece colour. It only affects the board in the `fixed` setup (R-FIX-5). Green and brown came with the large board (R-BIG-7).",
+      "type": "string",
+      "enum": ["blue", "red", "orange", "white", "green", "brown"]
+    },
+    "BoardMode": {
+      "description": "Board setup (R-FIX-1): the beginner board of section 4, or the random one of section 5.",
+      "type": "string",
+      "enum": ["fixed", "variable"]
+    },
+    "Resource": {
+      "description": "A resource. This order is the canonical one everywhere (O-RAND-5).",
+      "type": "string",
+      "enum": ["wood", "brick", "wool", "wheat", "ore"]
+    },
+    "StolenCard": {
+      "description": "The resource of a stolen card: only thief and victim know it (O-VIEW-5).",
+      "x-audience": "seat",
+      "$ref": "#/$defs/Resource"
+    },
+    "ResourceTerrain": {
+      "description": "A terrain that produces (R-COMP-3). contracts/board.json maps each to its resource.",
+      "type": "string",
+      "enum": ["forest", "hills", "pasture", "fields", "mountains"]
+    },
+    "DiscNumber": {
+      "description": "Number on a disc (R-COMP-4).",
+      "type": "integer",
+      "enum": [2, 3, 4, 5, 6, 8, 9, 10, 11, 12]
+    },
+    "DevelopmentCard": {
+      "description": "Kind of one hidden development card (R-COMP-6, R-INFO-2). What everyone may see uses `PlayableCard`.",
+      "x-audience": "seat",
+      "type": "string",
+      "enum": ["knight", "victory_point", "road_building", "year_of_plenty", "monopoly"]
+    },
+    "PlayableCard": {
+      "description": "Kind of development card that is played with a move. `victory_point` never is (R-DEV-6).",
+      "type": "string",
+      "enum": ["knight", "road_building", "year_of_plenty", "monopoly"]
+    },
+    "Award": {
+      "description": "A 2-point award (R-LONG-4, R-ARMY-1).",
+      "type": "string",
+      "enum": ["longest_road", "largest_army"]
+    },
+    "Piece": {
+      "description": "A building (rules.md section 2).",
+      "type": "string",
+      "enum": ["settlement", "city"]
+    },
+    "SupplyLevel": {
+      "description": "What everyone may know of a supply stack (O-VIEW-3).",
+      "type": "string",
+      "enum": ["none", "one", "two_or_more"]
+    },
+    "Die": {"description": "One die.", "type": "integer", "minimum": 1, "maximum": 6},
+    "Dice": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/Die"},
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "The two dice in the order drawn (O-RAND-5)."
+    },
+    "ResourceCounts": {
+      "description": "Number of cards of each resource. All five keys are always present.",
+      "type": "object",
+      "properties": {
+        "wood": {"type": "integer", "minimum": 0, "maximum": 24},
+        "brick": {"type": "integer", "minimum": 0, "maximum": 24},
+        "wool": {"type": "integer", "minimum": 0, "maximum": 24},
+        "wheat": {"type": "integer", "minimum": 0, "maximum": 24},
+        "ore": {"type": "integer", "minimum": 0, "maximum": 24}
+      },
+      "required": ["wood", "brick", "wool", "wheat", "ore"],
+      "additionalProperties": false
+    },
+    "SomeResources": {
+      "$ref": "#/$defs/ResourceCounts",
+      "description": "At least one card. One side of a player trade (R-TRADE-2, R-TRADE-4) or a discard (R-SEVEN-1).",
+      "not": {"const": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}}
+    },
+    "Hand": {
+      "description": "The resource cards one player holds, hidden from the others (R-INFO-1).",
+      "x-audience": "seat",
+      "$ref": "#/$defs/ResourceCounts"
+    },
+    "SupplyCounts": {
+      "description": "The exact supply (R-COMP-5). Viewers get `SupplyLevels` (R-INFO-4).",
+      "x-audience": "server",
+      "$ref": "#/$defs/ResourceCounts"
+    },
+    "YearOfPlentyCards": {
+      "description": "The cards to take: 2 in total, 1 if the supply holds only one card, 0 if it is empty (R-DEV-10, R-DEV-11).",
+      "type": "object",
+      "properties": {
+        "wood": {"type": "integer", "minimum": 0, "maximum": 2},
+        "brick": {"type": "integer", "minimum": 0, "maximum": 2},
+        "wool": {"type": "integer", "minimum": 0, "maximum": 2},
+        "wheat": {"type": "integer", "minimum": 0, "maximum": 2},
+        "ore": {"type": "integer", "minimum": 0, "maximum": 2}
+      },
+      "required": ["wood", "brick", "wool", "wheat", "ore"],
+      "additionalProperties": false
+    },
+    "DevelopmentCounts": {
+      "description": "Number of development cards of each kind, for cards that are still hidden (R-INFO-2).",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "knight": {"type": "integer", "minimum": 0, "maximum": 20},
+        "victory_point": {"type": "integer", "minimum": 0, "maximum": 5},
+        "road_building": {"type": "integer", "minimum": 0, "maximum": 3},
+        "year_of_plenty": {"type": "integer", "minimum": 0, "maximum": 3},
+        "monopoly": {"type": "integer", "minimum": 0, "maximum": 3}
+      },
+      "required": ["knight", "victory_point", "road_building", "year_of_plenty", "monopoly"],
+      "additionalProperties": false
+    },
+    "Deck": {
+      "description": "The development deck; item 0 is the top card (O-RAND-4). Hidden from everyone (R-INFO-2).",
+      "x-audience": "server",
+      "type": "array",
+      "items": {"$ref": "#/$defs/DevelopmentCard"},
+      "minItems": 0,
+      "maxItems": 34
+    },
+    "PlayedCounts": {
+      "description": "Development cards a player has played, all public (R-DEV-2, R-INFO-3). Only `knight` counts for the largest army (R-ARMY-1).",
+      "type": "object",
+      "properties": {
+        "knight": {"type": "integer", "minimum": 0, "maximum": 20},
+        "road_building": {"type": "integer", "minimum": 0, "maximum": 3},
+        "year_of_plenty": {"type": "integer", "minimum": 0, "maximum": 3},
+        "monopoly": {"type": "integer", "minimum": 0, "maximum": 3}
+      },
+      "required": ["knight", "road_building", "year_of_plenty", "monopoly"],
+      "additionalProperties": false
+    },
+    "Config": {
+      "description": "What is settled before the game starts. Players choose colours in the room; here they are final. The number of players is the length of `colours`, so the two cannot disagree. White is not used with 3 players in `fixed` (R-FIX-6). 5 and 6 players have no `fixed` board (R-BIG-5). Green and brown need 5 or 6 players (R-BIG-7).",
+      "type": "object",
+      "properties": {
+        "mode": {"$ref": "#/$defs/BoardMode", "description": "R-FIX-1."},
+        "colours": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Colour"},
+          "minItems": 3,
+          "maxItems": 6,
+          "uniqueItems": true,
+          "description": "Colour of each seat, starting with seat 0: 3 to 6 different ones (R-COMP-1, R-BIG-1, O-SEAT-1, A-5). 5 or 6 play on the large board."
+        }
+      },
+      "required": ["mode", "colours"],
+      "additionalProperties": false,
+      "not": {
+        "anyOf": [
+          {
+            "properties": {
+              "mode": {"const": "fixed"},
+              "colours": {"maxItems": 3, "contains": {"const": "white"}}
+            }
+          },
+          {"properties": {"mode": {"const": "fixed"}, "colours": {"minItems": 5}}},
+          {"properties": {"colours": {"maxItems": 4, "contains": {"enum": ["green", "brown"]}}}}
+        ]
+      }
+    },
+    "NewEntropy": {
+      "description": "Secret random bytes as lower case hex: 192 for 3 or 4 players, 416 for 5 or 6 (O-RAND-1, O-RAND-3, O-BIG-3). Extra bytes are ignored (O-RAND-6).",
+      "x-audience": "server",
+      "type": "string",
+      "pattern": "^([0-9a-f]{2})*$",
+      "minLength": 384
+    },
+    "ApplyEntropy": {
+      "description": "8 new secret random bytes as lower case hex, for every move (O-RAND-1, O-RAND-5). Extra bytes are ignored (O-RAND-6).",
+      "x-audience": "server",
+      "type": "string",
+      "pattern": "^([0-9a-f]{2})*$",
+      "minLength": 16
+    },
+    "LandHex": {
+      "description": "A hex that can produce.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "land"},
+        "terrain": {"$ref": "#/$defs/ResourceTerrain", "description": "R-COMP-2."},
+        "number": {"$ref": "#/$defs/DiscNumber", "description": "Its disc (R-COMP-4)."}
+      },
+      "required": ["type", "terrain", "number"],
+      "additionalProperties": false
+    },
+    "DesertHex": {
+      "description": "The desert: no resource and no disc (R-COMP-3, R-VAR-6).",
+      "type": "object",
+      "properties": {"type": {"const": "desert"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "HexContent": {
+      "description": "What lies on one hex.",
+      "oneOf": [{"$ref": "#/$defs/LandHex"}, {"$ref": "#/$defs/DesertHex"}]
+    },
+    "ThreeToOnePort": {
+      "description": "3 cards of any one resource for 1 (R-TRADE-9).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "any"},
+        "edge": {
+          "$ref": "#/$defs/Edge",
+          "description": "The port belongs to both corners of this edge (R-TRADE-11)."
+        }
+      },
+      "required": ["type", "edge"],
+      "additionalProperties": false
+    },
+    "ResourcePort": {
+      "description": "2 cards of `resource` for 1 of another (R-TRADE-10).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "resource"},
+        "edge": {
+          "$ref": "#/$defs/Edge",
+          "description": "The port belongs to both corners of this edge (R-TRADE-11)."
+        },
+        "resource": {"$ref": "#/$defs/Resource", "description": "The resource shown on the port."}
+      },
+      "required": ["type", "edge", "resource"],
+      "additionalProperties": false
+    },
+    "Port": {
+      "description": "One port (R-COMP-8).",
+      "oneOf": [{"$ref": "#/$defs/ThreeToOnePort"}, {"$ref": "#/$defs/ResourcePort"}]
+    },
+    "Board": {
+      "description": "The part of the board that never changes during a game.",
+      "type": "object",
+      "properties": {
+        "hexes": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/HexContent"},
+          "minItems": 19,
+          "maxItems": 30,
+          "description": "Indexed by hex number (R-COMP-2): 19, or 30 on the large board (R-BIG-1)."
+        },
+        "ports": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Port"},
+          "minItems": 9,
+          "maxItems": 11,
+          "description": "In ascending order of edge: 9 (R-COMP-8), or 11 on the large board (R-BIG-4)."
+        }
+      },
+      "required": ["hexes", "ports"],
+      "additionalProperties": false
+    },
+    "Building": {
+      "description": "A building on a corner.",
+      "type": "object",
+      "properties": {
+        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
+        "piece": {"$ref": "#/$defs/Piece", "description": "Settlement or city."}
+      },
+      "required": ["seat", "piece"],
+      "additionalProperties": false
+    },
+    "TradeAnswer": {
+      "description": "An opponent's current answer to the open offer (O-TRADE-2).",
+      "type": "object",
+      "properties": {
+        "seat": {"$ref": "#/$defs/Seat", "description": "The opponent."},
+        "accepted": {"type": "boolean", "description": "True for accepted, false for declined."}
+      },
+      "required": ["seat", "accepted"],
+      "additionalProperties": false
+    },
+    "TradeRequest": {
+      "description": "The active player's open offer when it has one empty side, such as \"looking for wheat\" (O-TRADE-9). It cannot be accepted or declined, so it has no answers: opponents answer with `propose_trade`.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "request"},
+        "give": {
+          "$ref": "#/$defs/ResourceCounts",
+          "description": "What the active player gives, or all 0 if open."
+        },
+        "get": {
+          "$ref": "#/$defs/ResourceCounts",
+          "description": "What the active player gets, or all 0 if open."
+        }
+      },
+      "required": ["type", "give", "get"],
+      "additionalProperties": false,
+      "not": {"anyOf": [{"$ref": "#/x-patterns/BothSidesEmpty"}, {"$ref": "#/x-patterns/NoSideEmpty"}]}
+    },
+    "TradeOffer": {
+      "description": "The active player's open offer with both sides set (O-TRADE-1). Nothing here says whether the active player can pay it: they may bluff (O-TRADE-4, O-TRADE-10).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "offer"},
+        "give": {"$ref": "#/$defs/SomeResources", "description": "What the active player gives."},
+        "get": {"$ref": "#/$defs/SomeResources", "description": "What the active player gets."},
+        "answers": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/TradeAnswer"},
+          "minItems": 0,
+          "maxItems": 5,
+          "description": "In ascending order of seat. An opponent who has not answered is not listed."
+        }
+      },
+      "required": ["type", "give", "get", "answers"],
+      "additionalProperties": false,
+      "not": {"$ref": "#/x-patterns/SharedResource"}
+    },
+    "TradeProposal": {
+      "description": "An opponent's open proposal, seen from that opponent (O-TRADE-3). `confirm_trade` swaps `give` and `get`, because it is seen from the active player.",
+      "type": "object",
+      "properties": {
+        "seat": {"$ref": "#/$defs/Seat", "description": "The opponent who proposes."},
+        "give": {"$ref": "#/$defs/SomeResources", "description": "What this opponent gives."},
+        "get": {"$ref": "#/$defs/SomeResources", "description": "What this opponent gets."}
+      },
+      "required": ["seat", "give", "get"],
+      "additionalProperties": false,
+      "not": {"$ref": "#/x-patterns/SharedResource"}
+    },
+    "OpenOffer": {
+      "description": "What the active player has open: at most one (O-TRADE-1).",
+      "oneOf": [{"$ref": "#/$defs/TradeOffer"}, {"$ref": "#/$defs/TradeRequest"}]
+    },
+    "Trade": {
+      "description": "Everything open between players (R-TRADE-7). It exists only in the main phase, so it closes with it (O-TRADE-7).",
+      "type": "object",
+      "properties": {
+        "offer": {
+          "anyOf": [{"$ref": "#/$defs/OpenOffer"}, {"type": "null"}],
+          "description": "The active player's offer or request, or null."
+        },
+        "proposals": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/TradeProposal"},
+          "minItems": 0,
+          "maxItems": 5,
+          "description": "In ascending order of seat, one per opponent at most. An author always holds what they give (O-TRADE-4). A seat listed here has not accepted the offer (O-TRADE-3)."
+        }
+      },
+      "required": ["offer", "proposals"],
+      "additionalProperties": false
+    },
+    "FirstPlayerRoll": {
+      "description": "One seat in the current round of rolls.",
+      "type": "object",
+      "properties": {
+        "seat": {"$ref": "#/$defs/Seat", "description": "A seat that rolls in this round."},
+        "dice": {
+          "anyOf": [{"$ref": "#/$defs/Dice"}, {"type": "null"}],
+          "description": "Its roll, or null while it still has to roll."
+        }
+      },
+      "required": ["seat", "dice"],
+      "additionalProperties": false
+    },
+    "PhaseFirstPlayer": {
+      "description": "Rolling for first player (R-FIRST-1). Same shape in state and view.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "first_player"},
+        "round": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/FirstPlayerRoll"},
+          "minItems": 2,
+          "maxItems": 6,
+          "description": "The seats that roll in this round, in ascending order: all at first, then only the tied ones (R-FIRST-2)."
+        }
+      },
+      "required": ["type", "round"],
+      "additionalProperties": false
+    },
+    "PhaseSetupSettlement": {
+      "description": "Placement rounds, settlement next (R-SET-3). Same shape in state and view.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "setup_settlement"},
+        "first": {"$ref": "#/$defs/Seat", "description": "The first player (R-FIRST-1)."},
+        "round": {"type": "integer", "enum": [1, 2], "description": "Placement round (R-SET-1, R-SET-2)."},
+        "active": {"$ref": "#/$defs/Seat", "description": "The seat that places now."}
+      },
+      "required": ["type", "first", "round", "active"],
+      "additionalProperties": false
+    },
+    "PhaseSetupRoad": {
+      "description": "Placement rounds, road next (R-SET-4). Same shape in state and view.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "setup_road"},
+        "first": {"$ref": "#/$defs/Seat", "description": "The first player (R-FIRST-1)."},
+        "round": {"type": "integer", "enum": [1, 2], "description": "Placement round (R-SET-1, R-SET-2)."},
+        "active": {"$ref": "#/$defs/Seat", "description": "The seat that places now."},
+        "settlement": {
+          "$ref": "#/$defs/Corner",
+          "description": "The settlement just placed; the road must touch it (R-SET-4)."
+        }
+      },
+      "required": ["type", "first", "round", "active", "settlement"],
+      "additionalProperties": false
+    },
+    "ResumeRoll": {
+      "description": "Return to the roll phase: a card was played before the roll (R-DEV-3).",
+      "type": "object",
+      "properties": {"type": {"const": "roll"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "ResumeMain": {
+      "description": "Return to the main phase.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "main"},
+        "dice": {"$ref": "#/$defs/Dice", "description": "The roll of this turn."}
+      },
+      "required": ["type", "dice"],
+      "additionalProperties": false
+    },
+    "Resume": {
+      "description": "The phase to return to (rules.md section 14, return phase).",
+      "oneOf": [{"$ref": "#/$defs/ResumeRoll"}, {"$ref": "#/$defs/ResumeMain"}]
+    },
+    "TurnNumber": {
+      "description": "The number of a turn: 1 for the first, plus 1 at each `end_turn`. It never repeats in a game, and the state, every view and `turn_started` give the same number to everyone. There is none before the first turn, in `first_player` and setup.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "Turn": {
+      "description": "Data of the current turn, in the state.",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "number": {"$ref": "#/$defs/TurnNumber", "description": "This turn's number."},
+        "first": {"$ref": "#/$defs/Seat", "description": "The first player (R-FIRST-1)."},
+        "active": {"$ref": "#/$defs/Seat", "description": "The active player (R-TURN-1)."},
+        "development_played": {
+          "type": "boolean",
+          "description": "Whether the active player already played a development card this turn (R-DEV-3)."
+        },
+        "bought": {
+          "$ref": "#/$defs/DevelopmentCounts",
+          "description": "Cards the active player bought this turn (R-DEV-4). They are not in `PlayerState.development` until the turn ends."
+        }
+      },
+      "required": ["number", "first", "active", "development_played", "bought"],
+      "additionalProperties": false
+    },
+    "PublicTurn": {
+      "description": "Data of the current turn, as everyone sees it.",
+      "type": "object",
+      "properties": {
+        "number": {"$ref": "#/$defs/TurnNumber", "description": "This turn's number."},
+        "first": {"$ref": "#/$defs/Seat", "description": "The first player (R-FIRST-1)."},
+        "active": {"$ref": "#/$defs/Seat", "description": "The active player (R-TURN-1)."},
+        "development_played": {
+          "type": "boolean",
+          "description": "Whether the active player already played a development card this turn (R-DEV-3)."
+        }
+      },
+      "required": ["number", "first", "active", "development_played"],
+      "additionalProperties": false
+    },
+    "DiscardOwed": {
+      "description": "A discard that is still owed.",
+      "type": "object",
+      "properties": {
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who owes it."},
+        "count": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 60,
+          "description": "Exactly how many cards: half the hand, rounded down (R-SEVEN-1)."
+        }
+      },
+      "required": ["seat", "count"],
+      "additionalProperties": false
+    },
+    "PlayerResult": {
+      "description": "Final score of one player (R-WIN-6, O-VIEW-7).",
+      "type": "object",
+      "properties": {
+        "seat": {"$ref": "#/$defs/Seat", "description": "The player."},
+        "victory_point_cards": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "description": "Their `victory_point` cards, now shown."
+        },
+        "points": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Final total, those cards included (R-WIN-1)."
+        }
+      },
+      "required": ["seat", "victory_point_cards", "points"],
+      "additionalProperties": false
+    },
+    "PhaseRoll": {
+      "description": "Before the roll (R-TURN-2).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "roll"},
+        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."}
+      },
+      "required": ["type", "turn"],
+      "additionalProperties": false
+    },
+    "PhaseDiscard": {
+      "description": "After a 7, while a player still owes a discard (R-SEVEN-1). It always leads to `move_robber`, then `main`.",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "discard"},
+        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."},
+        "dice": {"$ref": "#/$defs/Dice", "description": "The roll of this turn (R-PROD-1)."},
+        "pending": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Seat"},
+          "minItems": 1,
+          "maxItems": 6,
+          "uniqueItems": true,
+          "description": "Seats that still owe a discard, ascending. The amount follows from the hand, which cannot change before the discard."
+        }
+      },
+      "required": ["type", "turn", "dice", "pending"],
+      "additionalProperties": false
+    },
+    "PhaseMoveRobber": {
+      "description": "The active player must move the robber (R-ROB-1, R-ROB-2).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "move_robber"},
+        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."},
+        "cause": {
+          "type": "string",
+          "enum": ["seven", "knight"],
+          "description": "Why it moves: a roll of 7, or a Knight."
+        },
+        "resume": {"$ref": "#/$defs/Resume", "description": "Where the turn continues afterwards."}
+      },
+      "required": ["type", "turn", "cause", "resume"],
+      "additionalProperties": false
+    },
+    "PhaseSteal": {
+      "description": "The robber moved to a hex with two or more opponents; the active player must choose one (R-ROB-4, O-MOVE-4).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "steal"},
+        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."},
+        "resume": {"$ref": "#/$defs/Resume", "description": "Where the turn continues afterwards."}
+      },
+      "required": ["type", "turn", "resume"],
+      "additionalProperties": false
+    },
+    "PhaseMain": {
+      "description": "The action phase (R-TURN-4).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "main"},
+        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."},
+        "dice": {"$ref": "#/$defs/Dice", "description": "The roll of this turn (R-PROD-1)."},
+        "trade": {"$ref": "#/$defs/Trade", "description": "Open offer, answers and proposals."}
+      },
+      "required": ["type", "turn", "dice", "trade"],
+      "additionalProperties": false
+    },
+    "PhaseRoadBuilding": {
+      "description": "Placing the free roads of a `road_building` card (R-DEV-8).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "road_building"},
+        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."},
+        "remaining": {
+          "type": "integer",
+          "enum": [1, 2],
+          "description": "Always 2 for the first road and 1 for the second, even when only one can be built (R-DEV-8, R-DEV-9)."
+        },
+        "resume": {"$ref": "#/$defs/Resume", "description": "Where the turn continues afterwards."}
+      },
+      "required": ["type", "turn", "remaining", "resume"],
+      "additionalProperties": false
+    },
+    "PhaseFinished": {
+      "description": "The game is over. The winner is the active player (R-WIN-2).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "finished"},
+        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."}
+      },
+      "required": ["type", "turn"],
+      "additionalProperties": false
+    },
+    "ViewPhaseRoll": {
+      "description": "Before the roll (R-TURN-2).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "roll"},
+        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."}
+      },
+      "required": ["type", "turn"],
+      "additionalProperties": false
+    },
+    "ViewPhaseDiscard": {
+      "description": "After a 7, while a player still owes a discard (R-SEVEN-1). It always leads to `move_robber`, then `main`.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "discard"},
+        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."},
+        "dice": {"$ref": "#/$defs/Dice", "description": "The roll of this turn (R-PROD-1)."},
+        "owed": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/DiscardOwed"},
+          "minItems": 1,
+          "maxItems": 6,
+          "description": "Discards still owed, in ascending order of seat."
+        }
+      },
+      "required": ["type", "turn", "dice", "owed"],
+      "additionalProperties": false
+    },
+    "ViewPhaseMoveRobber": {
+      "description": "The active player must move the robber (R-ROB-1, R-ROB-2).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "move_robber"},
+        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."},
+        "cause": {
+          "type": "string",
+          "enum": ["seven", "knight"],
+          "description": "Why it moves: a roll of 7, or a Knight."
+        },
+        "resume": {"$ref": "#/$defs/Resume", "description": "Where the turn continues afterwards."}
+      },
+      "required": ["type", "turn", "cause", "resume"],
+      "additionalProperties": false
+    },
+    "ViewPhaseSteal": {
+      "description": "The robber moved to a hex with two or more opponents; the active player must choose one (R-ROB-4, O-MOVE-4).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "steal"},
+        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."},
+        "resume": {"$ref": "#/$defs/Resume", "description": "Where the turn continues afterwards."},
+        "targets": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Seat"},
+          "minItems": 2,
+          "maxItems": 5,
+          "uniqueItems": true,
+          "description": "Opponents with a building on the robber's hex, ascending (R-ROB-4)."
+        }
+      },
+      "required": ["type", "turn", "resume", "targets"],
+      "additionalProperties": false
+    },
+    "ViewPhaseMain": {
+      "description": "The action phase (R-TURN-4).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "main"},
+        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."},
+        "dice": {"$ref": "#/$defs/Dice", "description": "The roll of this turn (R-PROD-1)."},
+        "trade": {"$ref": "#/$defs/Trade", "description": "Open offer, answers and proposals."}
+      },
+      "required": ["type", "turn", "dice", "trade"],
+      "additionalProperties": false
+    },
+    "ViewPhaseRoadBuilding": {
+      "description": "Placing the free roads of a `road_building` card (R-DEV-8).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "road_building"},
+        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."},
+        "remaining": {
+          "type": "integer",
+          "enum": [1, 2],
+          "description": "Always 2 for the first road and 1 for the second, even when only one can be built (R-DEV-8, R-DEV-9)."
+        },
+        "resume": {"$ref": "#/$defs/Resume", "description": "Where the turn continues afterwards."}
+      },
+      "required": ["type", "turn", "remaining", "resume"],
+      "additionalProperties": false
+    },
+    "ViewPhaseFinished": {
+      "description": "The game is over. The winner is the active player (R-WIN-2).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "finished"},
+        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."},
+        "winner": {"$ref": "#/$defs/Seat", "description": "The winner (R-WIN-2)."},
+        "results": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/PlayerResult"},
+          "minItems": 3,
+          "maxItems": 6,
+          "description": "Every player, in ascending order of seat (O-VIEW-7)."
+        }
+      },
+      "required": ["type", "turn", "winner", "results"],
+      "additionalProperties": false
+    },
+    "Phase": {
+      "description": "The phase in the state. Each one carries only its own data (rules.md section 14).",
+      "x-audience": "server",
+      "oneOf": [
+        {"$ref": "#/$defs/PhaseFirstPlayer"}, {"$ref": "#/$defs/PhaseSetupSettlement"},
+        {"$ref": "#/$defs/PhaseSetupRoad"}, {"$ref": "#/$defs/PhaseRoll"}, {"$ref": "#/$defs/PhaseDiscard"},
+        {"$ref": "#/$defs/PhaseMoveRobber"}, {"$ref": "#/$defs/PhaseSteal"}, {"$ref": "#/$defs/PhaseMain"},
+        {"$ref": "#/$defs/PhaseRoadBuilding"}, {"$ref": "#/$defs/PhaseFinished"}
+      ]
+    },
+    "ViewPhase": {
+      "description": "The phase in a view. Same tags as `Phase`, without the hidden parts and with derived data.",
+      "x-audience": "everyone",
+      "oneOf": [
+        {"$ref": "#/$defs/PhaseFirstPlayer"},
+        {"$ref": "#/$defs/PhaseSetupSettlement"},
+        {"$ref": "#/$defs/PhaseSetupRoad"},
+        {"$ref": "#/$defs/ViewPhaseRoll"},
+        {"$ref": "#/$defs/ViewPhaseDiscard"},
+        {"$ref": "#/$defs/ViewPhaseMoveRobber"},
+        {"$ref": "#/$defs/ViewPhaseSteal"},
+        {"$ref": "#/$defs/ViewPhaseMain"},
+        {"$ref": "#/$defs/ViewPhaseRoadBuilding"},
+        {"$ref": "#/$defs/ViewPhaseFinished"}
+      ]
+    },
+    "PlayerState": {
+      "description": "What one player owns, apart from pieces on the board. Pieces left, points and route length are not stored: they follow from the board.",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "resources": {"$ref": "#/$defs/Hand", "description": "Hand (R-INFO-1)."},
+        "development": {
+          "$ref": "#/$defs/DevelopmentCounts",
+          "description": "Unplayed cards bought in earlier turns (R-DEV-4). `victory_point` cards stay here."
+        },
+        "played": {"$ref": "#/$defs/PlayedCounts", "description": "Cards already played (R-DEV-2)."}
+      },
+      "required": ["resources", "development", "played"],
+      "additionalProperties": false
+    },
+    "State": {
+      "description": "The whole game. It holds hidden cards and the deck: it never leaves the server. Send `View` instead.",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "rules_version": {"$ref": "#/$defs/RulesVersion", "description": "Rules and shape version."},
+        "config": {"$ref": "#/$defs/Config", "description": "As given to engine_new."},
+        "board": {"$ref": "#/$defs/Board", "description": "Terrain, discs and ports."},
+        "robber": {"$ref": "#/$defs/Hex", "description": "Where the robber stands (R-FIX-4, R-VAR-8)."},
+        "buildings": {
+          "type": "array",
+          "items": {"anyOf": [{"$ref": "#/$defs/Building"}, {"type": "null"}]},
+          "minItems": 54,
+          "maxItems": 80,
+          "description": "Indexed by corner number; null is an empty corner (R-BLD-5, R-BLD-7)."
+        },
+        "roads": {
+          "type": "array",
+          "items": {"anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}]},
+          "minItems": 72,
+          "maxItems": 109,
+          "description": "Indexed by edge number: the owner of the road, or null (R-BLD-3)."
+        },
+        "players": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/PlayerState"},
+          "minItems": 3,
+          "maxItems": 6,
+          "description": "Indexed by seat; as many as `config.colours`."
+        },
+        "supply": {"$ref": "#/$defs/SupplyCounts", "description": "Cards left in the supply (R-COMP-5)."},
+        "deck": {"$ref": "#/$defs/Deck", "description": "The development deck."},
+        "longest_road": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Holder of `longest_road`, or null (R-LONG-5)."
+        },
+        "largest_army": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Holder of `largest_army`, or null (R-ARMY-1, R-ARMY-2)."
+        },
+        "phase": {"$ref": "#/$defs/Phase", "description": "What the game waits for."}
+      },
+      "required": [
+        "rules_version", "config", "board", "robber", "buildings", "roads", "players", "supply", "deck",
+        "longest_road", "largest_army", "phase"
+      ],
+      "additionalProperties": false
+    },
+    "SupplyLevels": {
+      "description": "Level of each supply stack (O-VIEW-3).",
+      "type": "object",
+      "properties": {
+        "wood": {"$ref": "#/$defs/SupplyLevel"},
+        "brick": {"$ref": "#/$defs/SupplyLevel"},
+        "wool": {"$ref": "#/$defs/SupplyLevel"},
+        "wheat": {"$ref": "#/$defs/SupplyLevel"},
+        "ore": {"$ref": "#/$defs/SupplyLevel"}
+      },
+      "required": ["wood", "brick", "wool", "wheat", "ore"],
+      "additionalProperties": false
+    },
+    "TradeRates": {
+      "description": "For each resource, every rate this player is entitled to, lowest first: 4 always, 3 and 2 with a port (R-TRADE-8 to R-TRADE-11). Using a port is optional (O-MOVE-6).",
+      "type": "object",
+      "properties": {
+        "wood": {
+          "type": "array",
+          "items": {"type": "integer", "enum": [2, 3, 4]},
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true
+        },
+        "brick": {
+          "type": "array",
+          "items": {"type": "integer", "enum": [2, 3, 4]},
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true
+        },
+        "wool": {
+          "type": "array",
+          "items": {"type": "integer", "enum": [2, 3, 4]},
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true
+        },
+        "wheat": {
+          "type": "array",
+          "items": {"type": "integer", "enum": [2, 3, 4]},
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true
+        },
+        "ore": {
+          "type": "array",
+          "items": {"type": "integer", "enum": [2, 3, 4]},
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true
+        }
+      },
+      "required": ["wood", "brick", "wool", "wheat", "ore"],
+      "additionalProperties": false
+    },
+    "PublicPlayer": {
+      "description": "What everyone sees of one player (O-VIEW-2).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "seat": {"$ref": "#/$defs/Seat", "description": "The player."},
+        "colour": {"$ref": "#/$defs/Colour", "description": "Their colour."},
+        "resource_cards": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120,
+          "description": "Number of resource cards in hand (R-INFO-1)."
+        },
+        "development_cards": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 34,
+          "description": "Number of unplayed development cards, those bought this turn included (R-INFO-2)."
+        },
+        "played": {"$ref": "#/$defs/PlayedCounts", "description": "Development cards played (R-INFO-3)."},
+        "roads_left": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 15,
+          "description": "Roads not yet on the board (R-COMP-7)."
+        },
+        "settlements_left": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "description": "Settlements not on the board (R-COMP-7, R-BLD-7)."
+        },
+        "cities_left": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "Cities not yet on the board (R-COMP-7)."
+        },
+        "route_length": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 15,
+          "description": "Longest route (R-LONG-1 to R-LONG-3)."
+        },
+        "public_points": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Points without hidden cards (R-WIN-1, O-VIEW-2)."
+        },
+        "rates": {"$ref": "#/$defs/TradeRates", "description": "Supply trade rates, own ports included."}
+      },
+      "required": [
+        "seat", "colour", "resource_cards", "development_cards", "played", "roads_left", "settlements_left",
+        "cities_left", "route_length", "public_points", "rates"
+      ],
+      "additionalProperties": false
+    },
+    "PublicView": {
+      "description": "Everything that everyone may see. It is byte for byte the same for every viewer of a state.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "rules_version": {"$ref": "#/$defs/RulesVersion", "description": "Rules and shape version."},
+        "mode": {"$ref": "#/$defs/BoardMode", "description": "R-FIX-1."},
+        "board": {"$ref": "#/$defs/Board", "description": "Terrain, discs and ports."},
+        "robber": {"$ref": "#/$defs/Hex", "description": "Where the robber stands (R-FIX-4, R-VAR-8)."},
+        "buildings": {
+          "type": "array",
+          "items": {"anyOf": [{"$ref": "#/$defs/Building"}, {"type": "null"}]},
+          "minItems": 54,
+          "maxItems": 80,
+          "description": "Indexed by corner number; null is an empty corner (R-BLD-5, R-BLD-7)."
+        },
+        "roads": {
+          "type": "array",
+          "items": {"anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}]},
+          "minItems": 72,
+          "maxItems": 109,
+          "description": "Indexed by edge number: the owner of the road, or null (R-BLD-3)."
+        },
+        "players": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/PublicPlayer"},
+          "minItems": 3,
+          "maxItems": 6,
+          "description": "Indexed by seat."
+        },
+        "supply": {"$ref": "#/$defs/SupplyLevels", "description": "Never exact numbers (R-INFO-4)."},
+        "deck_cards": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 34,
+          "description": "Cards left in the deck, whose order nobody may see (R-INFO-2)."
+        },
+        "longest_road": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Holder of `longest_road`, or null (R-LONG-5)."
+        },
+        "largest_army": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Holder of `largest_army`, or null (R-ARMY-1, R-ARMY-2)."
+        },
+        "phase": {"$ref": "#/$defs/ViewPhase", "description": "What the game waits for."},
+        "must_act": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Seat"},
+          "minItems": 0,
+          "maxItems": 6,
+          "uniqueItems": true,
+          "description": "The seats the game waits for, ascending. Their clocks run (O-TIME-1). Empty only in `finished`. In `main` that is the active player; opponents may answer trades without being listed (O-TIME-3)."
+        }
+      },
+      "required": [
+        "rules_version", "mode", "board", "robber", "buildings", "roads", "players", "supply", "deck_cards",
+        "longest_road", "largest_army", "phase", "must_act"
+      ],
+      "additionalProperties": false
+    },
+    "OwnCards": {
+      "description": "What only the owner sees (O-VIEW-1).",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "resources": {"$ref": "#/$defs/Hand", "description": "Resource cards in hand."},
+        "development": {
+          "$ref": "#/$defs/DevelopmentCounts",
+          "description": "Unplayed development cards bought in earlier turns."
+        },
+        "development_new": {
+          "$ref": "#/$defs/DevelopmentCounts",
+          "description": "Development cards bought this turn, not playable yet (R-DEV-4)."
+        },
+        "points": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Own total, `victory_point` cards included (R-WIN-1, R-DEV-6)."
+        }
+      },
+      "required": ["resources", "development", "development_new", "points"],
+      "additionalProperties": false
+    },
+    "SeatView": {
+      "description": "What one player sees.",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "seat"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "The viewer."},
+        "own": {
+          "$ref": "#/$defs/OwnCards",
+          "description": "The viewer's hidden cards. Nobody else's are anywhere in a view."
+        },
+        "public": {"$ref": "#/$defs/PublicView", "description": "Public part."}
+      },
+      "required": ["type", "seat", "own", "public"],
+      "additionalProperties": false
+    },
+    "SpectatorView": {
+      "description": "What a spectator sees.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "spectator"},
+        "public": {"$ref": "#/$defs/PublicView", "description": "Public part."}
+      },
+      "required": ["type", "public"],
+      "additionalProperties": false
+    },
+    "View": {
+      "description": "The only form of the game that may leave the server, already redacted for one viewer (O-VIEW-1 to O-VIEW-7).",
+      "x-audience": "seat",
+      "oneOf": [{"$ref": "#/$defs/SeatView"}, {"$ref": "#/$defs/SpectatorView"}]
+    },
+    "SeatViewer": {
+      "description": "A player.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "seat"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Which one."}
+      },
+      "required": ["type", "seat"],
+      "additionalProperties": false
+    },
+    "SpectatorViewer": {
+      "description": "Anyone who is not playing.",
+      "type": "object",
+      "properties": {"type": {"const": "spectator"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "Viewer": {
+      "description": "Who will look.",
+      "oneOf": [{"$ref": "#/$defs/SeatViewer"}, {"$ref": "#/$defs/SpectatorViewer"}]
+    },
+    "MoveRollFirst": {
+      "description": "Roll for first player (R-FIRST-1).",
+      "type": "object",
+      "properties": {"type": {"const": "roll_first"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MovePlaceSettlement": {
+      "description": "Place a free settlement in the placement rounds (R-SET-3).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "place_settlement"},
+        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
+      },
+      "required": ["type", "corner"],
+      "additionalProperties": false
+    },
+    "MovePlaceRoad": {
+      "description": "Place a free road: in the placement rounds (R-SET-4) or from `road_building` (R-DEV-8).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "place_road"},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where."}
+      },
+      "required": ["type", "edge"],
+      "additionalProperties": false
+    },
+    "MoveRollDice": {
+      "description": "Roll for production (R-TURN-2).",
+      "type": "object",
+      "properties": {"type": {"const": "roll_dice"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MovePlayKnight": {
+      "description": "Play a Knight (R-DEV-7). The robber moves in the next phase.",
+      "type": "object",
+      "properties": {"type": {"const": "play_knight"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MovePlayRoadBuilding": {
+      "description": "Play Road Building (R-DEV-8). Legal even with no road left or no legal edge: then it has no effect (R-DEV-9).",
+      "type": "object",
+      "properties": {"type": {"const": "play_road_building"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MovePlayYearOfPlenty": {
+      "description": "Play Invention (R-DEV-10, R-DEV-11).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "play_year_of_plenty"},
+        "cards": {"$ref": "#/$defs/YearOfPlentyCards", "description": "The cards to take."}
+      },
+      "required": ["type", "cards"],
+      "additionalProperties": false
+    },
+    "MovePlayMonopoly": {
+      "description": "Play Monopoly (R-DEV-12).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "play_monopoly"},
+        "resource": {"$ref": "#/$defs/Resource", "description": "The resource to collect."}
+      },
+      "required": ["type", "resource"],
+      "additionalProperties": false
+    },
+    "MoveDiscard": {
+      "description": "Discard after a 7, once and complete (R-SEVEN-1, O-MOVE-5).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "discard"},
+        "cards": {"$ref": "#/$defs/SomeResources", "description": "Exactly the number owed."}
+      },
+      "required": ["type", "cards"],
+      "additionalProperties": false
+    },
+    "MoveMoveRobber": {
+      "description": "Move the robber (R-ROB-2). With one opponent there it also steals (O-MOVE-4), the only choice the engine makes for a player.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "move_robber"},
+        "hex": {"$ref": "#/$defs/Hex", "description": "A hex other than the current one."}
+      },
+      "required": ["type", "hex"],
+      "additionalProperties": false
+    },
+    "MoveSteal": {
+      "description": "Choose whom to steal from (R-ROB-4).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "steal"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "An opponent with a building on the robber's hex."}
+      },
+      "required": ["type", "seat"],
+      "additionalProperties": false
+    },
+    "MoveBuildRoad": {
+      "description": "Build a road (R-BLD-1, R-BLD-3, R-BLD-4).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "build_road"},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where."}
+      },
+      "required": ["type", "edge"],
+      "additionalProperties": false
+    },
+    "MoveBuildSettlement": {
+      "description": "Build a settlement (R-BLD-1, R-BLD-5, R-BLD-6).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "build_settlement"},
+        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
+      },
+      "required": ["type", "corner"],
+      "additionalProperties": false
+    },
+    "MoveBuildCity": {
+      "description": "Turn an own settlement into a city (R-BLD-1, R-BLD-7).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "build_city"},
+        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
+      },
+      "required": ["type", "corner"],
+      "additionalProperties": false
+    },
+    "MoveBuyDevelopment": {
+      "description": "Buy the top card of the deck (R-DEV-1).",
+      "type": "object",
+      "properties": {"type": {"const": "buy_development"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MoveTradeSupply": {
+      "description": "Return `rate` cards of one resource and take 1 of another (R-TRADE-8 to R-TRADE-12, O-MOVE-6).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "trade_supply"},
+        "give": {"$ref": "#/$defs/Resource", "description": "Resource returned."},
+        "rate": {
+          "type": "integer",
+          "enum": [2, 3, 4],
+          "description": "Cards returned: any rate the player is entitled to for `give`; 4 always is."
+        },
+        "get": {"$ref": "#/$defs/Resource", "description": "A different resource, 1 card."}
+      },
+      "required": ["type", "give", "rate", "get"],
+      "additionalProperties": false,
+      "not": {"$ref": "#/x-patterns/SameResource"}
+    },
+    "MoveOfferTrade": {
+      "description": "Open or replace the active player's offer (O-TRADE-1). The player need not hold what they offer (O-TRADE-4). One side may be all 0: an open request.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "offer_trade"},
+        "give": {"$ref": "#/$defs/ResourceCounts", "description": "What the active player gives."},
+        "get": {"$ref": "#/$defs/ResourceCounts", "description": "What the active player gets."}
+      },
+      "required": ["type", "give", "get"],
+      "additionalProperties": false,
+      "not": {"anyOf": [{"$ref": "#/x-patterns/BothSidesEmpty"}, {"$ref": "#/x-patterns/SharedResource"}]}
+    },
+    "MoveCancelOffer": {
+      "description": "Withdraw the active player's offer (O-TRADE-3).",
+      "type": "object",
+      "properties": {"type": {"const": "cancel_offer"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MoveConfirmTrade": {
+      "description": "Close a trade (O-TRADE-5). Terms are always seen from the active player, who must be able to pay; if not, only they get the error (O-TRADE-6).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "confirm_trade"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "The opponent."},
+        "give": {
+          "$ref": "#/$defs/SomeResources",
+          "description": "What the active player gives: the offer's `give`, or the proposal's `get`."
+        },
+        "get": {
+          "$ref": "#/$defs/SomeResources",
+          "description": "What the active player gets: the offer's `get`, or the proposal's `give`."
+        }
+      },
+      "required": ["type", "seat", "give", "get"],
+      "additionalProperties": false,
+      "not": {"$ref": "#/x-patterns/SharedResource"}
+    },
+    "MoveEndTurn": {
+      "description": "End the turn (R-TURN-5).",
+      "type": "object",
+      "properties": {"type": {"const": "end_turn"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MoveAcceptTrade": {
+      "description": "Accept the open offer; the opponent must hold the cards in `get` (O-TRADE-2, O-TRADE-4). Turn and terms are repeated, so a late answer never counts for another turn or other terms. Illegal while this seat's acceptance is already open (O-MOVE-1). An open request cannot be accepted (O-TRADE-9).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "accept_trade"},
+        "turn": {
+          "$ref": "#/$defs/TurnNumber",
+          "description": "The turn this answer is for, as in the view; any other than the current one is an `illegal_target` (O-MOVE-1)."
+        },
+        "give": {
+          "$ref": "#/$defs/SomeResources",
+          "description": "The offer's `give`, exactly as the active player wrote it."
+        },
+        "get": {
+          "$ref": "#/$defs/SomeResources",
+          "description": "The offer's `get`, exactly as the active player wrote it."
+        }
+      },
+      "required": ["type", "turn", "give", "get"],
+      "additionalProperties": false,
+      "not": {"$ref": "#/x-patterns/SharedResource"}
+    },
+    "MoveDeclineTrade": {
+      "description": "Decline the open offer, repeating turn and terms (O-TRADE-2). Illegal while this seat's decline is already open (O-MOVE-1). An open request cannot be declined (O-TRADE-9).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "decline_trade"},
+        "turn": {
+          "$ref": "#/$defs/TurnNumber",
+          "description": "The turn this answer is for, as in the view; any other than the current one is an `illegal_target` (O-MOVE-1)."
+        },
+        "give": {
+          "$ref": "#/$defs/SomeResources",
+          "description": "The offer's `give`, exactly as the active player wrote it."
+        },
+        "get": {
+          "$ref": "#/$defs/SomeResources",
+          "description": "The offer's `get`, exactly as the active player wrote it."
+        }
+      },
+      "required": ["type", "turn", "give", "get"],
+      "additionalProperties": false,
+      "not": {"$ref": "#/x-patterns/SharedResource"}
+    },
+    "MoveProposeTrade": {
+      "description": "Open or replace an opponent's proposal for this turn; its author must hold what they give (O-TRADE-3, O-TRADE-4).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "propose_trade"},
+        "turn": {
+          "$ref": "#/$defs/TurnNumber",
+          "description": "The turn this proposal is for, as in the view; any other than the current one is an `illegal_target` (O-MOVE-1)."
+        },
+        "give": {"$ref": "#/$defs/SomeResources", "description": "What the proposing opponent gives."},
+        "get": {"$ref": "#/$defs/SomeResources", "description": "What the proposing opponent gets."}
+      },
+      "required": ["type", "turn", "give", "get"],
+      "additionalProperties": false,
+      "not": {"$ref": "#/x-patterns/SharedResource"}
+    },
+    "MoveWithdrawProposal": {
+      "description": "Withdraw an opponent's own proposal (O-TRADE-3).",
+      "type": "object",
+      "properties": {"type": {"const": "withdraw_proposal"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "Move": {
+      "description": "Every move of rules.md section 14. The seat that moves is beside it in `ApplyInput`, never inside.",
+      "oneOf": [
+        {"$ref": "#/$defs/MoveRollFirst"}, {"$ref": "#/$defs/MovePlaceSettlement"},
+        {"$ref": "#/$defs/MovePlaceRoad"}, {"$ref": "#/$defs/MoveRollDice"},
+        {"$ref": "#/$defs/MovePlayKnight"}, {"$ref": "#/$defs/MovePlayRoadBuilding"},
+        {"$ref": "#/$defs/MovePlayYearOfPlenty"}, {"$ref": "#/$defs/MovePlayMonopoly"},
+        {"$ref": "#/$defs/MoveDiscard"}, {"$ref": "#/$defs/MoveMoveRobber"}, {"$ref": "#/$defs/MoveSteal"},
+        {"$ref": "#/$defs/MoveBuildRoad"}, {"$ref": "#/$defs/MoveBuildSettlement"},
+        {"$ref": "#/$defs/MoveBuildCity"}, {"$ref": "#/$defs/MoveBuyDevelopment"},
+        {"$ref": "#/$defs/MoveTradeSupply"}, {"$ref": "#/$defs/MoveOfferTrade"},
+        {"$ref": "#/$defs/MoveCancelOffer"}, {"$ref": "#/$defs/MoveConfirmTrade"},
+        {"$ref": "#/$defs/MoveEndTurn"}, {"$ref": "#/$defs/MoveAcceptTrade"},
+        {"$ref": "#/$defs/MoveDeclineTrade"}, {"$ref": "#/$defs/MoveProposeTrade"},
+        {"$ref": "#/$defs/MoveWithdrawProposal"}
+      ]
+    },
+    "EventFirstPlayerRolled": {
+      "description": "A roll for first player (R-FIRST-1).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "first_player_rolled"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who rolled."},
+        "dice": {"$ref": "#/$defs/Dice"}
+      },
+      "required": ["type", "seat", "dice"],
+      "additionalProperties": false
+    },
+    "EventFirstPlayerTied": {
+      "description": "The highest total is shared; these seats roll again (R-FIRST-2).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "first_player_tied"},
+        "seats": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Seat"},
+          "minItems": 2,
+          "maxItems": 6,
+          "uniqueItems": true,
+          "description": "The tied seats, ascending."
+        }
+      },
+      "required": ["type", "seats"],
+      "additionalProperties": false
+    },
+    "EventFirstPlayerChosen": {
+      "description": "The first player is known (R-FIRST-1).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "first_player_chosen"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "The first player."}
+      },
+      "required": ["type", "seat"],
+      "additionalProperties": false
+    },
+    "EventTurnStarted": {
+      "description": "A turn begins (R-FIRST-3, R-SET-7).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "turn_started"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "The active player."},
+        "number": {"$ref": "#/$defs/TurnNumber", "description": "The new turn's number."}
+      },
+      "required": ["type", "seat", "number"],
+      "additionalProperties": false
+    },
+    "EventDiceRolled": {
+      "description": "The production roll (R-PROD-1).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "dice_rolled"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "The active player."},
+        "dice": {"$ref": "#/$defs/Dice"}
+      },
+      "required": ["type", "seat", "dice"],
+      "additionalProperties": false
+    },
+    "Gain": {
+      "description": "Cards received by one player.",
+      "type": "object",
+      "properties": {
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who received them."},
+        "cards": {"$ref": "#/$defs/SomeResources", "description": "What they received."}
+      },
+      "required": ["seat", "cards"],
+      "additionalProperties": false
+    },
+    "Shortage": {
+      "description": "A resource the supply could not pay in full (R-PROD-5, R-PROD-6).",
+      "type": "object",
+      "properties": {
+        "resource": {"$ref": "#/$defs/Resource", "description": "The resource."},
+        "supply": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 23,
+          "description": "Exact number of cards the supply had (O-VIEW-3)."
+        },
+        "receiver": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "The only player due it, who takes all that was left (R-PROD-6); null when two or more were due it and nobody gets any (R-PROD-5)."
+        }
+      },
+      "required": ["resource", "supply", "receiver"],
+      "additionalProperties": false
+    },
+    "EventResourcesProduced": {
+      "description": "Result of a roll other than 7 (R-PROD-2 to R-PROD-7). Sent even when nobody receives anything.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "resources_produced"},
+        "hexes": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Hex"},
+          "minItems": 0,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "description": "Hexes that produce: those with the number and no robber, ascending. At most 2, or 3 on the large board (R-BIG-2)."
+        },
+        "gains": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Gain"},
+          "minItems": 0,
+          "maxItems": 6,
+          "description": "Cards actually received, ascending by seat; players who receive nothing are not listed."
+        },
+        "shortages": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Shortage"},
+          "minItems": 0,
+          "maxItems": 3,
+          "description": "In resource order."
+        }
+      },
+      "required": ["type", "hexes", "gains", "shortages"],
+      "additionalProperties": false
+    },
+    "EventStartingResources": {
+      "description": "Cards for the second settlement: when it is placed (R-SET-6), or in `fixed` for each seat in ascending order once the first player is known (R-FIX-7). Always sent, also with no cards.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "starting_resources"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who received them."},
+        "cards": {"$ref": "#/$defs/ResourceCounts", "description": "What they received."}
+      },
+      "required": ["type", "seat", "cards"],
+      "additionalProperties": false
+    },
+    "EventCardsDiscarded": {
+      "description": "A discard after a 7, open to all (O-VIEW-4).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "cards_discarded"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who discarded."},
+        "cards": {"$ref": "#/$defs/SomeResources", "description": "What they discarded."}
+      },
+      "required": ["type", "seat", "cards"],
+      "additionalProperties": false
+    },
+    "EventRobberMoved": {
+      "description": "The robber moved (R-ROB-2).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "robber_moved"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "The active player."},
+        "origin": {"$ref": "#/$defs/Hex", "description": "Where it was."},
+        "hex": {"$ref": "#/$defs/Hex", "description": "Where it is now."}
+      },
+      "required": ["type", "seat", "origin", "hex"],
+      "additionalProperties": false
+    },
+    "EventTheftEmpty": {
+      "description": "The victim had no cards, so nothing was taken (R-ROB-5).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "theft_empty"},
+        "thief": {"$ref": "#/$defs/Seat", "description": "The active player."},
+        "victim": {"$ref": "#/$defs/Seat", "description": "The opponent."}
+      },
+      "required": ["type", "thief", "victim"],
+      "additionalProperties": false
+    },
+    "EventTheftHidden": {
+      "description": "A card was taken. Sent to everyone except thief and victim (R-INFO-5, O-VIEW-5).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "theft_hidden"},
+        "thief": {"$ref": "#/$defs/Seat", "description": "The active player."},
+        "victim": {"$ref": "#/$defs/Seat", "description": "The opponent."}
+      },
+      "required": ["type", "thief", "victim"],
+      "additionalProperties": false
+    },
+    "EventTheftSeen": {
+      "description": "A card was taken. Sent to thief and victim in place of `theft_hidden` (O-VIEW-5).",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "theft_seen"},
+        "thief": {"$ref": "#/$defs/Seat", "description": "The active player."},
+        "victim": {"$ref": "#/$defs/Seat", "description": "The opponent."},
+        "resource": {"$ref": "#/$defs/StolenCard", "description": "The card taken."}
+      },
+      "required": ["type", "thief", "victim", "resource"],
+      "additionalProperties": false
+    },
+    "EventRoadBuilt": {
+      "description": "A road was placed or built.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "road_built"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who did it."},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where."},
+        "source": {
+          "type": "string",
+          "enum": ["setup", "purchase", "road_building"],
+          "description": "Placement round (R-SET-5), paid (R-BLD-1) or free from a card (R-DEV-8)."
+        }
+      },
+      "required": ["type", "seat", "edge", "source"],
+      "additionalProperties": false
+    },
+    "EventSettlementBuilt": {
+      "description": "A settlement was placed or built.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "settlement_built"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who did it."},
+        "corner": {"$ref": "#/$defs/Corner", "description": "Where."},
+        "source": {
+          "type": "string",
+          "enum": ["setup", "purchase"],
+          "description": "Placement round (R-SET-5) or paid (R-BLD-1)."
+        }
+      },
+      "required": ["type", "seat", "corner", "source"],
+      "additionalProperties": false
+    },
+    "EventCityBuilt": {
+      "description": "A settlement became a city (R-BLD-7).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "city_built"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who did it."},
+        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
+      },
+      "required": ["type", "seat", "corner"],
+      "additionalProperties": false
+    },
+    "EventDevelopmentBoughtHidden": {
+      "description": "A development card was bought. Sent to everyone except the buyer (O-VIEW-6).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "development_bought_hidden"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "The buyer."}
+      },
+      "required": ["type", "seat"],
+      "additionalProperties": false
+    },
+    "EventDevelopmentBoughtSeen": {
+      "description": "A development card was bought. Sent to the buyer in place of `development_bought_hidden` (O-VIEW-6).",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "development_bought_seen"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "The buyer."},
+        "card": {"$ref": "#/$defs/DevelopmentCard", "description": "The card."}
+      },
+      "required": ["type", "seat", "card"],
+      "additionalProperties": false
+    },
+    "EventDevelopmentPlayed": {
+      "description": "A development card was played (R-DEV-3).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "development_played"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who did it."},
+        "card": {"$ref": "#/$defs/PlayableCard", "description": "The card."}
+      },
+      "required": ["type", "seat", "card"],
+      "additionalProperties": false
+    },
+    "EventYearOfPlentyTaken": {
+      "description": "Cards taken with Invention (R-DEV-10, R-DEV-11). Always sent, also with no cards.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "year_of_plenty_taken"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who did it."},
+        "cards": {"$ref": "#/$defs/YearOfPlentyCards", "description": "What they took."}
+      },
+      "required": ["type", "seat", "cards"],
+      "additionalProperties": false
+    },
+    "MonopolyLoss": {
+      "description": "What one opponent handed over.",
+      "type": "object",
+      "properties": {
+        "seat": {"$ref": "#/$defs/Seat", "description": "The opponent."},
+        "count": {"type": "integer", "minimum": 1, "maximum": 24, "description": "Cards handed over."}
+      },
+      "required": ["seat", "count"],
+      "additionalProperties": false
+    },
+    "EventMonopolyTaken": {
+      "description": "Result of a Monopoly (R-DEV-12).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "monopoly_taken"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who did it."},
+        "resource": {"$ref": "#/$defs/Resource", "description": "The resource named."},
+        "losses": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/MonopolyLoss"},
+          "minItems": 0,
+          "maxItems": 5,
+          "description": "Ascending by seat; opponents who had none are not listed."
+        }
+      },
+      "required": ["type", "seat", "resource", "losses"],
+      "additionalProperties": false
+    },
+    "EventSupplyTraded": {
+      "description": "A trade with the supply (R-TRADE-8 to R-TRADE-10).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "supply_traded"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who did it."},
+        "give": {"$ref": "#/$defs/Resource", "description": "Resource returned."},
+        "rate": {"type": "integer", "enum": [2, 3, 4], "description": "Cards returned."},
+        "get": {"$ref": "#/$defs/Resource", "description": "Resource taken, 1 card."}
+      },
+      "required": ["type", "seat", "give", "rate", "get"],
+      "additionalProperties": false,
+      "not": {"$ref": "#/x-patterns/SameResource"}
+    },
+    "EventOfferMade": {
+      "description": "The active player opened or replaced their offer (O-TRADE-1). It clears earlier answers. One side may be all 0: an open request. Nothing says whether they can pay (O-TRADE-4).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "offer_made"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "The active player."},
+        "give": {"$ref": "#/$defs/ResourceCounts", "description": "What they give."},
+        "get": {"$ref": "#/$defs/ResourceCounts", "description": "What they get."}
+      },
+      "required": ["type", "seat", "give", "get"],
+      "additionalProperties": false,
+      "not": {"anyOf": [{"$ref": "#/x-patterns/BothSidesEmpty"}, {"$ref": "#/x-patterns/SharedResource"}]}
+    },
+    "EventOfferCancelled": {
+      "description": "The active player withdrew their offer (O-TRADE-3).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "offer_cancelled"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "The active player."}
+      },
+      "required": ["type", "seat"],
+      "additionalProperties": false
+    },
+    "EventOfferAccepted": {
+      "description": "An opponent accepted the offer (O-TRADE-2). It withdraws their proposal, with no other event (O-TRADE-3).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "offer_accepted"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "The opponent."}
+      },
+      "required": ["type", "seat"],
+      "additionalProperties": false
+    },
+    "EventOfferDeclined": {
+      "description": "An opponent declined the offer (O-TRADE-2).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "offer_declined"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "The opponent."}
+      },
+      "required": ["type", "seat"],
+      "additionalProperties": false
+    },
+    "EventProposalMade": {
+      "description": "An opponent opened or replaced a proposal (O-TRADE-3). It withdraws their acceptance, with no other event.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "proposal_made"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "The opponent."},
+        "give": {"$ref": "#/$defs/SomeResources", "description": "What this opponent gives."},
+        "get": {"$ref": "#/$defs/SomeResources", "description": "What this opponent gets."}
+      },
+      "required": ["type", "seat", "give", "get"],
+      "additionalProperties": false,
+      "not": {"$ref": "#/x-patterns/SharedResource"}
+    },
+    "EventProposalWithdrawn": {
+      "description": "An opponent withdrew their proposal (O-TRADE-3).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "proposal_withdrawn"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "The opponent."}
+      },
+      "required": ["type", "seat"],
+      "additionalProperties": false
+    },
+    "EventTradeCompleted": {
+      "description": "A player trade was carried out (O-TRADE-5, R-INFO-3).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "trade_completed"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "The active player."},
+        "partner": {"$ref": "#/$defs/Seat", "description": "The opponent."},
+        "give": {"$ref": "#/$defs/SomeResources", "description": "What the active player gave."},
+        "get": {"$ref": "#/$defs/SomeResources", "description": "What the active player got."}
+      },
+      "required": ["type", "seat", "partner", "give", "get"],
+      "additionalProperties": false,
+      "not": {"$ref": "#/x-patterns/SharedResource"}
+    },
+    "EventAwardChanged": {
+      "description": "An award changed hands (R-LONG-5, R-ARMY-2). `previous` and `holder` always differ.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "award_changed"},
+        "award": {"$ref": "#/$defs/Award", "description": "Which one."},
+        "previous": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Who held it, or null."
+        },
+        "holder": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Who holds it now, or null."
+        }
+      },
+      "required": ["type", "award", "previous", "holder"],
+      "additionalProperties": false
+    },
+    "EventGameFinished": {
+      "description": "The game ended (R-WIN-2). It is always the last event.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "game_finished"},
+        "winner": {"$ref": "#/$defs/Seat", "description": "The winner."},
+        "results": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/PlayerResult"},
+          "minItems": 3,
+          "maxItems": 6,
+          "description": "Every player, in ascending order of seat (O-VIEW-7)."
+        }
+      },
+      "required": ["type", "winner", "results"],
+      "additionalProperties": false
+    },
+    "PublicEvent": {
+      "description": "Every event that a spectator may receive. No variant can hold a hidden card.",
+      "x-audience": "everyone",
+      "oneOf": [
+        {"$ref": "#/$defs/EventFirstPlayerRolled"},
+        {"$ref": "#/$defs/EventFirstPlayerTied"},
+        {"$ref": "#/$defs/EventFirstPlayerChosen"},
+        {"$ref": "#/$defs/EventTurnStarted"},
+        {"$ref": "#/$defs/EventDiceRolled"},
+        {"$ref": "#/$defs/EventResourcesProduced"},
+        {"$ref": "#/$defs/EventStartingResources"},
+        {"$ref": "#/$defs/EventCardsDiscarded"},
+        {"$ref": "#/$defs/EventRobberMoved"},
+        {"$ref": "#/$defs/EventTheftEmpty"},
+        {"$ref": "#/$defs/EventTheftHidden"},
+        {"$ref": "#/$defs/EventRoadBuilt"},
+        {"$ref": "#/$defs/EventSettlementBuilt"},
+        {"$ref": "#/$defs/EventCityBuilt"},
+        {"$ref": "#/$defs/EventDevelopmentBoughtHidden"},
+        {"$ref": "#/$defs/EventDevelopmentPlayed"},
+        {"$ref": "#/$defs/EventYearOfPlentyTaken"},
+        {"$ref": "#/$defs/EventMonopolyTaken"},
+        {"$ref": "#/$defs/EventSupplyTraded"},
+        {"$ref": "#/$defs/EventOfferMade"},
+        {"$ref": "#/$defs/EventOfferCancelled"},
+        {"$ref": "#/$defs/EventOfferAccepted"},
+        {"$ref": "#/$defs/EventOfferDeclined"},
+        {"$ref": "#/$defs/EventProposalMade"},
+        {"$ref": "#/$defs/EventProposalWithdrawn"},
+        {"$ref": "#/$defs/EventTradeCompleted"},
+        {"$ref": "#/$defs/EventAwardChanged"},
+        {"$ref": "#/$defs/EventGameFinished"}
+      ]
+    },
+    "GameEvent": {
+      "description": "Every event that a player may receive: the public ones, plus the `_seen` variants about their own cards. Named so that it does not hide the browser's `Event`.",
+      "x-audience": "seat",
+      "oneOf": [
+        {"$ref": "#/$defs/EventFirstPlayerRolled"},
+        {"$ref": "#/$defs/EventFirstPlayerTied"},
+        {"$ref": "#/$defs/EventFirstPlayerChosen"},
+        {"$ref": "#/$defs/EventTurnStarted"},
+        {"$ref": "#/$defs/EventDiceRolled"},
+        {"$ref": "#/$defs/EventResourcesProduced"},
+        {"$ref": "#/$defs/EventStartingResources"},
+        {"$ref": "#/$defs/EventCardsDiscarded"},
+        {"$ref": "#/$defs/EventRobberMoved"},
+        {"$ref": "#/$defs/EventTheftEmpty"},
+        {"$ref": "#/$defs/EventTheftHidden"},
+        {"$ref": "#/$defs/EventRoadBuilt"},
+        {"$ref": "#/$defs/EventSettlementBuilt"},
+        {"$ref": "#/$defs/EventCityBuilt"},
+        {"$ref": "#/$defs/EventDevelopmentBoughtHidden"},
+        {"$ref": "#/$defs/EventDevelopmentPlayed"},
+        {"$ref": "#/$defs/EventYearOfPlentyTaken"},
+        {"$ref": "#/$defs/EventMonopolyTaken"},
+        {"$ref": "#/$defs/EventSupplyTraded"},
+        {"$ref": "#/$defs/EventOfferMade"},
+        {"$ref": "#/$defs/EventOfferCancelled"},
+        {"$ref": "#/$defs/EventOfferAccepted"},
+        {"$ref": "#/$defs/EventOfferDeclined"},
+        {"$ref": "#/$defs/EventProposalMade"},
+        {"$ref": "#/$defs/EventProposalWithdrawn"},
+        {"$ref": "#/$defs/EventTradeCompleted"},
+        {"$ref": "#/$defs/EventAwardChanged"},
+        {"$ref": "#/$defs/EventGameFinished"},
+        {"$ref": "#/$defs/EventTheftSeen"},
+        {"$ref": "#/$defs/EventDevelopmentBoughtSeen"}
+      ]
+    },
+    "SeatDelivery": {
+      "description": "All events of one move for one player, already redacted.",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "seat"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "The only seat that may receive this."},
+        "events": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/GameEvent"},
+          "minItems": 1,
+          "description": "In the order they happened."
+        }
+      },
+      "required": ["type", "seat", "events"],
+      "additionalProperties": false
+    },
+    "SpectatorDelivery": {
+      "description": "All events of one move for spectators, already redacted.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "spectator"},
+        "events": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/PublicEvent"},
+          "minItems": 1,
+          "description": "In the order they happened."
+        }
+      },
+      "required": ["type", "events"],
+      "additionalProperties": false
+    },
+    "Delivery": {
+      "description": "Events of one move, addressed to one audience.",
+      "x-audience": "seat",
+      "oneOf": [{"$ref": "#/$defs/SeatDelivery"}, {"$ref": "#/$defs/SpectatorDelivery"}]
+    },
+    "ErrorCode": {
+      "description": "Why a call was rejected. Checked in this order: the first three are faults of the caller, the rest are the checks of O-MOVE-1. contracts/engine.md lists every case. Whatever is wrong inside `move`, an unknown `type` included, is `malformed_move`, never `invalid_input`.",
+      "x-audience": "seat",
+      "type": "string",
+      "enum": [
+        "unsupported_rules_version", "invalid_input", "not_enough_entropy", "game_finished", "wrong_phase",
+        "seat_may_not_act", "malformed_move", "nothing_left", "card_not_playable", "illegal_target",
+        "not_enough_cards", "supply_empty"
+      ]
+    },
+    "EngineError": {
+      "description": "A typed error, only for the seat that made the move. The state has not changed (O-MOVE-1). Named so that it does not hide the browser's `Error`.",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "code": {"$ref": "#/$defs/ErrorCode"},
+        "rule": {
+          "anyOf": [{"type": "string", "pattern": "^[RO]-[A-Z]+-[0-9]+$"}, {"type": "null"}],
+          "description": "The rule that was broken, one for each case in the table of contracts/engine.md. Null for `invalid_input` and `unsupported_rules_version`. For tests and logs, and for a precise text to the player."
+        }
+      },
+      "required": ["code", "rule"],
+      "additionalProperties": false
+    },
+    "LimitDiscard": {
+      "description": "Any `discard` of exactly `count` cards out of `cards` is legal (R-SEVEN-1).",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "discard"},
+        "count": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 60,
+          "description": "Exact size of the discard."
+        },
+        "cards": {
+          "$ref": "#/$defs/Hand",
+          "description": "The hand to choose from.",
+          "not": {"const": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}}
+        }
+      },
+      "required": ["type", "count", "cards"],
+      "additionalProperties": false
+    },
+    "LimitOfferTrade": {
+      "description": "Any `offer_trade` is legal with 0 to `max_each` cards of each resource on each side, no resource on both sides (R-TRADE-5) and at most one side empty (O-TRADE-9). It does not depend on the hand (O-TRADE-4).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "offer_trade"},
+        "max_each": {
+          "type": "integer",
+          "enum": [19, 24],
+          "description": "Cards of one resource in the game: 19 (R-COMP-5), or 24 with 5 or 6 players (R-BIG-3)."
+        }
+      },
+      "required": ["type", "max_each"],
+      "additionalProperties": false
+    },
+    "LimitProposeTrade": {
+      "description": "Any `propose_trade` for the current turn is legal whose `give` fits in `cards` and whose `get` has 0 to `max_each` cards of each resource, with cards on both sides and no resource on both (O-MOVE-3, O-TRADE-4).",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "propose_trade"},
+        "cards": {
+          "$ref": "#/$defs/Hand",
+          "description": "The cards the seat holds, at least one.",
+          "not": {"const": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}}
+        },
+        "max_each": {
+          "type": "integer",
+          "enum": [19, 24],
+          "description": "Cards of one resource in the game: 19 (R-COMP-5), or 24 with 5 or 6 players (R-BIG-3)."
+        }
+      },
+      "required": ["type", "cards", "max_each"],
+      "additionalProperties": false
+    },
+    "Limit": {
+      "description": "Legal moves too many to list, as limits (O-MOVE-3). A seat never has more than one kind at a time.",
+      "x-audience": "seat",
+      "oneOf": [
+        {"$ref": "#/$defs/LimitDiscard"}, {"$ref": "#/$defs/LimitOfferTrade"},
+        {"$ref": "#/$defs/LimitProposeTrade"}
+      ]
+    },
+    "LegalMoves": {
+      "description": "What one seat may do now (O-MOVE-3).",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "seat": {"$ref": "#/$defs/Seat", "description": "The seat of the view."},
+        "moves": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Move"},
+          "description": "Every legal move except those covered by `limit`: in the order of `Move`, then ascending by each field in key order; a resource counts by its place in the order of `Resource`, and a set of cards by comparing its counts of wood, brick, wool, wheat and ore as numbers, lowest first. A `confirm_trade` is listed only if this seat can pay it, so this list must reach only this seat (O-TRADE-6, O-TRADE-10)."
+        },
+        "limit": {
+          "anyOf": [{"$ref": "#/$defs/Limit"}, {"type": "null"}],
+          "description": "The moves given as limits, or null if none is legal."
+        },
+        "default": {
+          "anyOf": [{"$ref": "#/$defs/Move"}, {"type": "null"}],
+          "description": "The move the server sends when time runs out (O-TIME-2). Null exactly when the seat is not in `must_act`."
+        }
+      },
+      "required": ["seat", "moves", "limit", "default"],
+      "additionalProperties": false
+    },
+    "NewInput": {
+      "description": "Input of engine_new.",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "config": {"$ref": "#/$defs/Config", "description": "Rules config and seats."},
+        "entropy": {"$ref": "#/$defs/NewEntropy", "description": "For board and deck."}
+      },
+      "required": ["config", "entropy"],
+      "additionalProperties": false
+    },
+    "ApplyInput": {
+      "description": "Input of engine_apply.",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/State",
+          "description": "The current state, exactly as the engine returned it."
+        },
+        "seat": {
+          "$ref": "#/$defs/Seat",
+          "description": "Who moves. The server takes it from the session, never from the message."
+        },
+        "move": {"$ref": "#/$defs/Move", "description": "The move."},
+        "entropy": {"$ref": "#/$defs/ApplyEntropy", "description": "New for every call, used or not."}
+      },
+      "required": ["state", "seat", "move", "entropy"],
+      "additionalProperties": false
+    },
+    "ViewInput": {
+      "description": "Input of engine_view.",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "state": {"$ref": "#/$defs/State", "description": "The current state."},
+        "viewer": {"$ref": "#/$defs/Viewer", "description": "Who will look."}
+      },
+      "required": ["state", "viewer"],
+      "additionalProperties": false
+    },
+    "LegalInput": {
+      "description": "Input of engine_legal. The seat is the one inside the view, so the two cannot disagree. Works in the browser and for bots (O-BOT-2).",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {"view": {"$ref": "#/$defs/SeatView", "description": "The seat's own view."}},
+      "required": ["view"],
+      "additionalProperties": false
+    },
+    "BotLevel": {
+      "description": "How well a bot plays. The same words as in the socket contract.",
+      "type": "string",
+      "enum": ["easy", "medium", "hard"]
+    },
+    "BotInput": {
+      "description": "Input of engine_bot. A bot gets what a person in that seat sees and nothing else (O-BOT-2): this type cannot hold a State.",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "view": {
+          "$ref": "#/$defs/SeatView",
+          "description": "The view of the bot's own seat, new for every call."
+        },
+        "level": {"$ref": "#/$defs/BotLevel", "description": "How well it plays."},
+        "entropy": {
+          "$ref": "#/$defs/ApplyEntropy",
+          "description": "New for every call, used or not. Not the bytes of the move that follows: those would tell the bot its dice."
+        }
+      },
+      "required": ["view", "level", "entropy"],
+      "additionalProperties": false
+    },
+    "ErrorOutput": {
+      "description": "Output of any export when it rejects the call.",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "error"},
+        "error": {"$ref": "#/$defs/EngineError", "description": "Why."}
+      },
+      "required": ["type", "error"],
+      "additionalProperties": false
+    },
+    "NewOk": {
+      "description": "engine_new succeeded.",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "ok"},
+        "state": {"$ref": "#/$defs/State", "description": "The first state."}
+      },
+      "required": ["type", "state"],
+      "additionalProperties": false
+    },
+    "ApplyOk": {
+      "description": "engine_apply accepted the move.",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "ok"},
+        "state": {"$ref": "#/$defs/State", "description": "The new state. Store it; never send it."},
+        "deliveries": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Delivery"},
+          "minItems": 4,
+          "maxItems": 7,
+          "description": "One per seat, ascending, then one for spectators. Send each only to the audience it names. There is no unredacted list. All have the same length, and the same item describes the same thing."
+        }
+      },
+      "required": ["type", "state", "deliveries"],
+      "additionalProperties": false
+    },
+    "ViewOk": {
+      "description": "engine_view succeeded.",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "ok"},
+        "view": {"$ref": "#/$defs/View", "description": "Redacted for the viewer asked for, whom it names."}
+      },
+      "required": ["type", "view"],
+      "additionalProperties": false
+    },
+    "LegalOk": {
+      "description": "engine_legal succeeded.",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "ok"},
+        "legal": {"$ref": "#/$defs/LegalMoves", "description": "What the seat may do."}
+      },
+      "required": ["type", "legal"],
+      "additionalProperties": false
+    },
+    "BotOk": {
+      "description": "engine_bot succeeded.",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "ok"},
+        "move": {
+          "anyOf": [{"$ref": "#/$defs/Move"}, {"type": "null"}],
+          "description": "One legal move to send through engine_apply. Null when the bot has nothing to do now, which never happens while its seat is in `must_act`."
+        }
+      },
+      "required": ["type", "move"],
+      "additionalProperties": false
+    },
+    "NewOutput": {
+      "description": "Output of engine_new.",
+      "x-audience": "server",
+      "oneOf": [{"$ref": "#/$defs/NewOk"}, {"$ref": "#/$defs/ErrorOutput"}]
+    },
+    "ApplyOutput": {
+      "description": "Output of engine_apply.",
+      "x-audience": "server",
+      "oneOf": [{"$ref": "#/$defs/ApplyOk"}, {"$ref": "#/$defs/ErrorOutput"}]
+    },
+    "ViewOutput": {
+      "description": "Output of engine_view.",
+      "x-audience": "seat",
+      "oneOf": [{"$ref": "#/$defs/ViewOk"}, {"$ref": "#/$defs/ErrorOutput"}]
+    },
+    "LegalOutput": {
+      "description": "Output of engine_legal.",
+      "x-audience": "seat",
+      "oneOf": [{"$ref": "#/$defs/LegalOk"}, {"$ref": "#/$defs/ErrorOutput"}]
+    },
+    "BotOutput": {
+      "description": "Output of engine_bot.",
+      "x-audience": "seat",
+      "oneOf": [{"$ref": "#/$defs/BotOk"}, {"$ref": "#/$defs/ErrorOutput"}]
+    },
+    "BoardHex": {
+      "description": "One hex. Order inside lists is clockwise from the top corner, or from the edge that starts there.",
+      "type": "object",
+      "properties": {
+        "hex": {"$ref": "#/$defs/Hex"},
+        "x": {"type": "integer", "description": "Centre."},
+        "y": {"type": "integer", "description": "Centre."},
+        "corners": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Corner"},
+          "minItems": 6,
+          "maxItems": 6,
+          "description": "Clockwise from the top corner."
+        },
+        "edges": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Edge"},
+          "minItems": 6,
+          "maxItems": 6,
+          "description": "Item i joins corners i and i + 1."
+        },
+        "neighbours": {
+          "type": "array",
+          "items": {"anyOf": [{"$ref": "#/$defs/Hex"}, {"type": "null"}]},
+          "minItems": 6,
+          "maxItems": 6,
+          "description": "Item i lies across edge i; null is the sea."
+        }
+      },
+      "required": ["hex", "x", "y", "corners", "edges", "neighbours"],
+      "additionalProperties": false
+    },
+    "BoardCorner": {
+      "description": "One corner. Lists ascend.",
+      "type": "object",
+      "properties": {
+        "corner": {"$ref": "#/$defs/Corner"},
+        "x": {"type": "integer", "description": "Position."},
+        "y": {"type": "integer", "description": "Position."},
+        "hexes": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Hex"},
+          "minItems": 1,
+          "maxItems": 3,
+          "description": "Hexes it touches."
+        },
+        "edges": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Edge"},
+          "minItems": 2,
+          "maxItems": 3,
+          "description": "Edges that end here."
+        },
+        "neighbours": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Corner"},
+          "minItems": 2,
+          "maxItems": 3,
+          "description": "Corners one edge away (R-BLD-6)."
+        }
+      },
+      "required": ["corner", "x", "y", "hexes", "edges", "neighbours"],
+      "additionalProperties": false
+    },
+    "BoardEdge": {
+      "description": "One edge. Lists ascend.",
+      "type": "object",
+      "properties": {
+        "edge": {"$ref": "#/$defs/Edge"},
+        "corners": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Corner"},
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Both ends, a < b."
+        },
+        "hexes": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Hex"},
+          "minItems": 1,
+          "maxItems": 2,
+          "description": "Hexes on its sides: 1 on the coast, else 2."
+        },
+        "neighbours": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Edge"},
+          "minItems": 2,
+          "maxItems": 4,
+          "description": "Edges that share a corner with it."
+        },
+        "coast": {"type": "boolean", "description": "Whether it is on the coast."}
+      },
+      "required": ["edge", "corners", "hexes", "neighbours", "coast"],
+      "additionalProperties": false
+    },
+    "TerrainResources": {
+      "description": "What each terrain produces (R-COMP-3).",
+      "type": "object",
+      "properties": {
+        "forest": {"$ref": "#/$defs/Resource"},
+        "hills": {"$ref": "#/$defs/Resource"},
+        "pasture": {"$ref": "#/$defs/Resource"},
+        "fields": {"$ref": "#/$defs/Resource"},
+        "mountains": {"$ref": "#/$defs/Resource"}
+      },
+      "required": ["forest", "hills", "pasture", "fields", "mountains"],
+      "additionalProperties": false
+    },
+    "Costs": {
+      "description": "What each item costs (R-BLD-1).",
+      "type": "object",
+      "properties": {
+        "road": {"$ref": "#/$defs/ResourceCounts"},
+        "settlement": {"$ref": "#/$defs/ResourceCounts"},
+        "city": {"$ref": "#/$defs/ResourceCounts"},
+        "development": {"$ref": "#/$defs/ResourceCounts"}
+      },
+      "required": ["road", "settlement", "city", "development"],
+      "additionalProperties": false
+    },
+    "PieceTotals": {
+      "description": "Pieces each player has in all (R-COMP-7).",
+      "type": "object",
+      "properties": {
+        "road": {"type": "integer", "minimum": 1, "description": "Number of roads."},
+        "settlement": {"type": "integer", "minimum": 1, "description": "Number of settlements."},
+        "city": {"type": "integer", "minimum": 1, "description": "Number of cities."}
+      },
+      "required": ["road", "settlement", "city"],
+      "additionalProperties": false
+    },
+    "LargeBoardData": {
+      "description": "Geometry of the board for 5 and 6 players (R-BIG-1), measured like the small one.",
+      "type": "object",
+      "properties": {
+        "hexes": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/BoardHex"},
+          "minItems": 30,
+          "maxItems": 30,
+          "description": "Indexed by hex number."
+        },
+        "corners": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/BoardCorner"},
+          "minItems": 80,
+          "maxItems": 80,
+          "description": "Indexed by corner number."
+        },
+        "edges": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/BoardEdge"},
+          "minItems": 109,
+          "maxItems": 109,
+          "description": "Indexed by edge number."
+        },
+        "coast_corners": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Corner"},
+          "minItems": 38,
+          "maxItems": 38,
+          "description": "Clockwise from corner 3 (rules.md section 3)."
+        },
+        "coast_edges": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Edge"},
+          "minItems": 38,
+          "maxItems": 38,
+          "description": "Item i joins coast corners i and i + 1."
+        },
+        "port_edges": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Edge"},
+          "minItems": 11,
+          "maxItems": 11,
+          "description": "The edges that have a port, clockwise (R-BIG-4)."
+        }
+      },
+      "required": ["hexes", "corners", "edges", "coast_corners", "coast_edges", "port_edges"],
+      "additionalProperties": false
+    },
+    "BoardData": {
+      "description": "contracts/board.json: facts that never change, so that nobody types them again. `x` counts half hex widths and `y` half side lengths, downwards, so every point is an integer: for a side of `s` pixels draw at (x * s * sqrt(3) / 2, y * s / 2).",
+      "type": "object",
+      "properties": {
+        "hexes": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/BoardHex"},
+          "minItems": 19,
+          "maxItems": 19,
+          "description": "Indexed by hex number."
+        },
+        "corners": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/BoardCorner"},
+          "minItems": 54,
+          "maxItems": 54,
+          "description": "Indexed by corner number."
+        },
+        "edges": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/BoardEdge"},
+          "minItems": 72,
+          "maxItems": 72,
+          "description": "Indexed by edge number."
+        },
+        "coast_corners": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Corner"},
+          "minItems": 30,
+          "maxItems": 30,
+          "description": "Clockwise from corner 3 (rules.md section 3)."
+        },
+        "coast_edges": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Edge"},
+          "minItems": 30,
+          "maxItems": 30,
+          "description": "Item i joins coast corners i and i + 1. Slot s of R-VAR-2 is items 5s to 5s + 4."
+        },
+        "terrain_resources": {"$ref": "#/$defs/TerrainResources"},
+        "costs": {"$ref": "#/$defs/Costs"},
+        "pips": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 0, "maximum": 5},
+          "minItems": 13,
+          "maxItems": 13,
+          "description": "Dots on a disc, indexed by number 0 to 12; 0 where there is no disc (O-TIME-2)."
+        },
+        "pieces": {"$ref": "#/$defs/PieceTotals"},
+        "points_to_win": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Points that win the game (R-WIN-2)."
+        },
+        "large": {"$ref": "#/$defs/LargeBoardData", "description": "The board for 5 and 6 players."}
+      },
+      "required": [
+        "hexes", "corners", "edges", "coast_corners", "coast_edges", "terrain_resources", "costs", "pips",
+        "pieces", "points_to_win", "large"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

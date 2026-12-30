@@ -1,0 +1,51 @@
+/// One accepted move: the state it changes, the chance it may use and the events it tells.
+namespace engine
+
+pub struct Step {
+    pub state: State
+    /// Who moves.
+    pub seat: u8
+    pub chance: Chance
+    pub log: Log
+}
+
+/// Carries out a move that order_check has accepted, then what follows every move.
+pub fn Step.run(mut s: Step, move_: Move) {
+    let kind = move_.kind()
+    // O-TRADE-7. A rule that needs the open terms finds them in the move.
+    if !order_is_answer(kind) && !(kind is .OfferTrade | .CancelOffer) { s.state.set_trade(Trade.none()) }
+    s.perform(move_)
+    longest_road_update(mut s)
+    awards_army_update(mut s)
+    awards_victory_update(mut s)
+}
+
+/// Asks the module of each move to carry it out.
+priv fn Step.perform(mut s: Step, move_: Move) {
+    match move_ {
+        .RollFirst => setup_roll_first(mut s)
+        .PlaceSettlement { corner } => setup_settlement(mut s, corner)
+        .PlaceRoad { edge } => if s.state.phase is .SetupRoad { .. } { setup_road(mut s, edge) } else { development_free_road(mut s, edge) }
+        .RollDice => production_roll(mut s)
+        .PlayKnight => development_knight(mut s)
+        .PlayRoadBuilding => development_road_building(mut s)
+        .PlayYearOfPlenty { cards } => development_year_of_plenty(mut s, cards)
+        .PlayMonopoly { resource } => development_monopoly(mut s, resource)
+        .Discard { cards } => robber_discard(mut s, cards)
+        .MoveRobber { hex } => robber_move(mut s, hex)
+        .Steal { seat } => robber_steal(mut s, seat)
+        .BuildRoad { edge } => building_road(mut s, edge)
+        .BuildSettlement { corner } => building_settlement(mut s, corner)
+        .BuildCity { corner } => building_city(mut s, corner)
+        .BuyDevelopment => development_buy(mut s)
+        .TradeSupply { give, rate, get } => supply_trade(mut s, give, rate, get)
+        .OfferTrade { give, get } => player_trade_offer(mut s, give, get)
+        .CancelOffer => player_trade_cancel(mut s)
+        .ConfirmTrade { seat, give, get } => player_trade_confirm(mut s, seat, give, get)
+        .EndTurn => turns_end(mut s)
+        .AcceptTrade { .. } => player_trade_accept(mut s)
+        .DeclineTrade { .. } => player_trade_decline(mut s)
+        .ProposeTrade { give, get, .. } => player_trade_propose(mut s, give, get)
+        .WithdrawProposal => player_trade_withdraw(mut s)
+    }
+}

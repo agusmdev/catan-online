@@ -1,0 +1,98 @@
+namespace engine
+
+priv const ORE: ResourceCounts = ResourceCounts { by: [0, 0, 0, 0, 1] }
+priv const WOOD: ResourceCounts = ResourceCounts { by: [1, 0, 0, 0, 0] }
+
+test "O-MOVE-1: a finished game comes first, also for a malformed move" {
+    let state = fixture_state(.Finished(fixture_turn()))
+    assert fixture_answer(state, 0, .Good(.EndTurn)) == "game_finished O-MOVE-1"
+    assert fixture_answer(state, 0, .Malformed { kind: .None, broken: .None }) == "game_finished O-MOVE-1"
+}
+
+test "O-MOVE-1: the phase comes before the seat and the shape" {
+    let roll = fixture_state(.Roll(fixture_turn()))
+    assert fixture_answer(roll, 1, .Good(.BuildRoad(0))) == "wrong_phase R-TURN-3"
+    assert fixture_answer(roll, 1, .Good(.WithdrawProposal)) == "wrong_phase R-TURN-3"
+    assert fixture_answer(roll, 0, .Malformed { kind: .Some(.TradeSupply), broken: .Some(.Rate) }) == "wrong_phase R-TURN-3"
+    assert fixture_answer(roll, 0, .Good(.EndTurn)) == "wrong_phase O-MOVE-1"
+    assert fixture_answer(fixture_main(), 0, .Good(.RollDice)) == "wrong_phase O-MOVE-1"
+    let setup = fixture_state(.SetupSettlement { first: 0, round: 1, active: 0 })
+    assert fixture_answer(setup, 0, .Good(.BuildRoad(0))) == "wrong_phase O-MOVE-1"
+}
+
+test "O-MOVE-1: the seat comes before the shape" {
+    let main = fixture_main()
+    assert fixture_answer(main, 1, .Good(.EndTurn)) == "seat_may_not_act R-TURN-6"
+    assert fixture_answer(main, 1, .Malformed { kind: .Some(.OfferTrade), broken: .Some(.EmptyOffer) }) == "seat_may_not_act R-TURN-6"
+    assert fixture_answer(main, 0, .Good(.AcceptTrade { turn: 1, give: WOOD, get: ORE })) == "seat_may_not_act O-TRADE-2"
+    assert fixture_answer(main, 0, .Good(.WithdrawProposal)) == "seat_may_not_act O-TRADE-3"
+    assert fixture_answer(fixture_state(.SetupRoad { first: 0, round: 1, active: 0, settlement: 31 }), 2, .Good(.PlaceRoad(1))) == "seat_may_not_act R-SET-1"
+    let round: Vec<FirstPlayerRoll> = [FirstPlayerRoll { seat: 0, dice: .Some([1, 2]) }, FirstPlayerRoll { seat: 1, dice: .None }]
+    let rolling = fixture_state(.FirstPlayer(round))
+    assert fixture_answer(rolling, 0, .Good(.RollFirst)) == "seat_may_not_act R-FIRST-1"
+    assert fixture_answer(rolling, 2, .Good(.RollFirst)) == "seat_may_not_act R-FIRST-1"
+    assert fixture_answer(rolling, 1, .Good(.RollFirst)) == "ok"
+}
+
+test "O-MOVE-1: an unknown move is malformed in every phase and for every seat" {
+    let unknown = SentMove.Malformed { kind: .None, broken: .None }
+    assert fixture_answer(fixture_main(), 3, unknown) == "malformed_move O-MOVE-1"
+    assert fixture_answer(fixture_state(.Roll(fixture_turn())), 2, unknown) == "malformed_move O-MOVE-1"
+}
+
+test "O-MOVE-1: the first failed check gives the error" {
+    let checks = Checks { supply_empty: .Some("R-TRADE-12"), not_enough_cards: .Some("R-TRADE-8"), illegal_target: broken(false, "R-TRADE-9") }
+    assert checks.first() is .Some(refusal) && refusal.code == .NotEnoughCards && refusal.rule == "R-TRADE-8"
+    assert (Checks {}).first().is_none()
+}
+
+priv fn sent(text: str) -> SentMove fails { Bad } {
+    let r = Reader { src: text }
+    let sent = r.sent_move()?
+    r.end()?
+    sent
+}
+
+priv fn malformed(text: str) -> str fails { Bad } {
+    match sent(text)? {
+        .Good(_) => "good"
+        .Malformed { kind, broken } => order_malformed_rule_of(kind, broken)
+    }
+}
+
+/// The rule for a malformed move, whoever sends it: asked in a phase and from a seat that may send it.
+priv fn order_malformed_rule_of(kind: Option<MoveKind>, broken: Option<Broken>) -> str {
+    let discard = kind == .Some(.Discard)
+    let state = if discard { fixture_state(.Discard { turn: fixture_turn(), dice: [3, 4], pending: [0] }) } else { fixture_main() }
+    let seat: u8 = if kind is .Some(k) && order_is_answer(k) { 1 } else { 0 }
+    fixture_answer(state, seat, .Malformed { kind, broken })
+}
+
+test "each malformed move names its rule (contracts/engine.md)" {
+    let none = "{\"wood\":0,\"brick\":0,\"wool\":0,\"wheat\":0,\"ore\":0}"
+    let ore = "{\"wood\":0,\"brick\":0,\"wool\":0,\"wheat\":0,\"ore\":1}"
+    assert malformed("{\"type\":\"trade_supply\",\"give\":\"ore\",\"rate\":5,\"get\":\"wood\"}")? == "malformed_move R-TRADE-8"
+    assert malformed("{\"type\":\"trade_supply\",\"give\":\"ore\",\"rate\":4,\"get\":\"ore\"}")? == "malformed_move R-TRADE-8"
+    assert malformed("{\"type\":\"trade_supply\",\"give\":\"ore\",\"rate\":\"4\",\"get\":\"wood\"}")? == "malformed_move O-MOVE-1"
+    assert malformed("{\"type\":\"discard\",\"cards\":$none}")? == "malformed_move R-SEVEN-1"
+    assert malformed("{\"type\":\"offer_trade\",\"give\":$none,\"get\":$none}")? == "malformed_move O-TRADE-9"
+    assert malformed("{\"type\":\"offer_trade\",\"give\":$ore,\"get\":$ore}")? == "malformed_move R-TRADE-5"
+    assert malformed("{\"type\":\"propose_trade\",\"turn\":1,\"give\":$ore,\"get\":$none}")? == "malformed_move R-TRADE-2"
+    assert malformed("{\"type\":\"propose_trade\",\"turn\":1,\"give\":$none,\"get\":7}")? == "malformed_move O-MOVE-1"
+    assert malformed("{\"type\":\"pass\"}")? == "malformed_move O-MOVE-1"
+    assert malformed("{\"corner\":31}")? == "malformed_move O-MOVE-1"
+    assert malformed("[1,2]")? == "malformed_move O-MOVE-1"
+    assert sent("{\"get\":$none,\"give\":$ore,\"type\":\"offer_trade\"}")? == .Good(.OfferTrade { give: ORE, get: NO_CARDS })
+    assert (try sent("{\"type\":")).is_err()
+}
+
+test "a move may name any turn and any rate, however large (O-TRADE-2, O-TRADE-3, R-TRADE-8)" {
+    let wood = "{\"wood\":1,\"brick\":0,\"wool\":0,\"wheat\":0,\"ore\":0}"
+    let ore = "{\"wood\":0,\"brick\":0,\"wool\":0,\"wheat\":0,\"ore\":1}"
+    for turn in ["1000000001", "4294967297", "99999999999999999999999999"] {
+        let terms = "\"turn\":$turn,\"give\":$wood,\"get\":$ore}"
+        assert fixture_answer(fixture_main(), 1, sent("{\"type\":\"accept_trade\",$terms")?) == "illegal_target O-TRADE-2"
+        assert fixture_answer(fixture_main(), 1, sent("{\"type\":\"propose_trade\",$terms")?) == "illegal_target O-TRADE-3"
+        assert malformed("{\"type\":\"trade_supply\",\"give\":\"ore\",\"rate\":$turn,\"get\":\"wood\"}")? == "malformed_move R-TRADE-8"
+    }
+}

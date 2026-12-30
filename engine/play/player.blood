@@ -1,0 +1,302 @@
+/// Who moves next and what. A player that takes any move with the same chance almost never wins, so most games give
+/// each kind of move a weight. One seed in 32 keeps the pure chance.
+namespace play
+
+pub struct Style {
+    pub pure: bool
+    /// How often each kind is taken, by engine.MoveKind in the order of rules.md section 14.
+    weight: [u64; 24]
+    /// How often, in percent, an opponent speaks when there is an offer, and when there is none.
+    answers: u64
+    speaks: u64
+    /// How often a settlement of the setup goes on the best of a few corners.
+    picks: u64
+}
+
+//                            first settle road roll knight roads plenty monopoly discard robber steal road settle city buy supply offer cancel confirm end accept decline propose withdraw
+const WEIGHT: [u64; 24] = [10, 10, 10, 40, 12, 20, 20, 16, 10, 10, 10, 10, 200, 200, 26, 20, 5, 1, 40, 10, 12, 6, 4, 1]
+
+pub fn Style.new(seed: u64) -> Style {
+    let luck = Luck.new(seed, 1)
+    let weight = WEIGHT
+    // Every game likes some moves more and others less, so that strange games come up too.
+    for i in 0..24u64 {
+        match luck.below(8) {
+            0 => weight[i] = weight[i] * 4
+            1 => weight[i] = weight[i] / 4 + 1
+            _ => {}
+        }
+    }
+    // One in 16 hoards: big hands empty the supply.
+    if seed % 16 == 1 {
+        for i in [11u64, 14, 15] { weight[i] = 1 }
+        weight[13] = 20
+    }
+    Style { pure: seed % 32 == 0, weight, answers: 20 + luck.below(30), speaks: luck.below(4), picks: 30 + luck.below(71) }
+}
+
+/// The seat to ask for a move.
+pub fn Style.next_seat(style: Style, state: engine.State, mut luck: Luck) -> u8 {
+    let seats = seats_of(state).to_u64()
+    if state.phase is .Main { turn, trade, .. } {
+        let often = if style.pure { 30 } else if trade.offer.is_some() { style.answers } else { style.speaks }
+        if luck.percent(often) { return ((turn.active.to_u64() + 1 + luck.below(seats - 1)) % seats).to_u8() }
+        return turn.active
+    }
+    let waiting = [one for one in 0..seats_of(state) if waits_for(state, one)]
+    waiting[luck.below(waiting.len())]
+}
+
+priv fn kind_of(move_: engine.Move) -> u64 {
+    match move_ {
+        .RollFirst => 0
+        .PlaceSettlement { .. } => 1
+        .PlaceRoad { .. } => 2
+        .RollDice => 3
+        .PlayKnight => 4
+        .PlayRoadBuilding => 5
+        .PlayYearOfPlenty { .. } => 6
+        .PlayMonopoly { .. } => 7
+        .Discard { .. } => 8
+        .MoveRobber { .. } => 9
+        .Steal { .. } => 10
+        .BuildRoad { .. } => 11
+        .BuildSettlement { .. } => 12
+        .BuildCity { .. } => 13
+        .BuyDevelopment => 14
+        .TradeSupply { .. } => 15
+        .OfferTrade { .. } => 16
+        .CancelOffer => 17
+        .ConfirmTrade { .. } => 18
+        .EndTurn => 19
+        .AcceptTrade { .. } => 20
+        .DeclineTrade { .. } => 21
+        .ProposeTrade { .. } => 22
+        .WithdrawProposal => 23
+    }
+}
+
+/// One of the legal moves, or one inside the limits. None if the seat has nothing to do.
+pub fn Style.choose(style: Style, map: Island, state: engine.State, legal: engine.LegalMoves, mut luck: Luck) -> Option<engine.Move> {
+    let seat = legal.seat
+    let limited: Option<engine.Move> = .None
+    if legal.limit is .Some(limit) { limited = inside(state, seat, limit, mut luck) }
+    if style.pure {
+        let n = legal.moves.len() + (if limited.is_some() { 1 + legal.moves.len() / 8 } else { 0 })
+        if n == 0 { return .None }
+        let i = luck.below(n)
+        return if i < legal.moves.len() { .Some(legal.moves[i]) } else { limited }
+    }
+    let count: [u64; 24] = [0; 24]
+    for one in legal.moves { count[kind_of(one)] += 1 }
+    if limited is .Some(one) { count[kind_of(one)] += 1 }
+    let total: u64 = 0
+    for i in 0..24u64 {
+        if count[i] > 0 { total += style.weight[i] }
+    }
+    if total == 0 { return .None }
+    let left = luck.below(total)
+    let kind: u64 = 0
+    for i in 0..24u64 {
+        if count[i] == 0 { continue }
+        if left < style.weight[i] {
+            kind = i
+            break
+        }
+        left -= style.weight[i]
+    }
+    if limited is .Some(one) && kind_of(one) == kind { return limited }
+    let best: Option<engine.Move> = .None
+    let most: u32 = 0
+    // Some kinds look for a good one: the corners of the setup, what to swap with the supply, and roads and
+    // settlements in the way of a rival, because a route that is cut is rare and has the hardest rules (R-LONG-5).
+    for _try in 0..(if (kind == 1 || kind == 11 || kind == 12 || kind == 15) && luck.percent(style.picks) { 6u64 } else { 1 }) {
+        let nth = luck.below(count[kind])
+        for one in legal.moves {
+            if kind_of(one) != kind { continue }
+            if nth > 0 {
+                nth -= 1
+                continue
+            }
+            let hand = state.players[seat].resources.by
+            let worth: u32 = match one {
+                .PlaceSettlement { corner } => pips(map, state, corner)
+                .BuildSettlement { corner } => 1 + rival_roads(map, state, seat, corner)
+                .BuildRoad { edge } => 1 + rival_roads(map, state, seat, map.ends[edge][0]) + rival_roads(map, state, seat, map.ends[edge][1])
+                .TradeSupply { give, rate, get } => (hand[give.index()] - rate).to_u32() + (if hand[get.index()] == 0 { 9 } else { 0 })
+                _ => 1
+            }
+            if worth >= most {
+                most = worth
+                best = .Some(one)
+            }
+            break
+        }
+    }
+    best
+}
+
+/// The roads of opponents at a corner. Two of one opponent count more: a settlement there cuts a route.
+priv fn rival_roads(map: Island, state: engine.State, seat: u8, corner: u8) -> u32 {
+    let of: [u32; 6] = [0; 6]
+    for edge in map.roads_at[corner] {
+        if edge != NOWHERE && state.roads[edge] is .Some(owner) && owner != seat { of[owner] += 1 }
+    }
+    let worth: u32 = 0
+    for n in of { worth += n * n }
+    worth
+}
+
+/// O-TIME-2: the chance of the numbers around a corner.
+pub fn pips(map: Island, state: engine.State, corner: u8) -> u32 {
+    let n: u32 = 0
+    for hex in map.hexes_at[corner] {
+        if hex != NOWHERE && state.board.hexes[hex] is .Land { number, .. } { n += (if number < 7 { number - 1 } else { 13 - number }).to_u32() }
+    }
+    n
+}
+
+/// `n` cards of a hand, each with the same chance.
+priv fn some_of(hand: [u8; 5], n: u32, mut luck: Luck) -> [u8; 5] {
+    let left = hand
+    let taken: [u8; 5] = [0; 5]
+    for _i in 0..n {
+        let at = luck.below(sum(left).to_u64())
+        for k in 0..5u64 {
+            if at < left[k].to_u64() {
+                left[k] -= 1
+                taken[k] += 1
+                break
+            }
+            at -= left[k].to_u64()
+        }
+    }
+    taken
+}
+
+/// Something to ask for that is not on the other side.
+priv fn wish(other: [u8; 5], mut luck: Luck) -> [u8; 5] {
+    let cards: [u8; 5] = [0; 5]
+    for _i in 0..1 + luck.below(2) {
+        let k = luck.below(5)
+        if other[k] == 0 { cards[k] += 1 }
+    }
+    if sum(cards) == 0 {
+        for k in 0..5u64 {
+            if other[k] == 0 { return one_of(k) }
+        }
+    }
+    cards
+}
+
+/// A move inside the limits (O-MOVE-3).
+priv fn inside(state: engine.State, seat: u8, limit: engine.Limit, mut luck: Luck) -> Option<engine.Move> {
+    let hand = state.players[seat].resources.by
+    match limit {
+        .Discard { count, cards } => .Some(.Discard(engine.ResourceCounts { by: some_of(cards.by, count.to_u32(), mut luck) }))
+        .OfferTrade { .. } => {
+            // Often cards that the hand has. Now and then a bluff, or only one side (O-TRADE-9).
+            let give = if sum(hand) == 0 || luck.percent(15) { one_of(luck.below(5)) } else { some_of(hand, std.num.min(1 + luck.below(2).to_u32(), sum(hand)), mut luck) }
+            if luck.percent(3) { give[luck.below(5)] = stack(many(state)) }
+            let get = wish(give, mut luck)
+            match luck.below(12) {
+                0 => give = [0; 5]
+                1 => get = [0; 5]
+                _ => {}
+            }
+            .Some(.OfferTrade { give: engine.ResourceCounts { by: give }, get: engine.ResourceCounts { by: get } })
+        }
+        .ProposeTrade { cards, .. } => {
+            let give = some_of(cards.by, std.num.min(1 + luck.below(2).to_u32(), sum(cards.by)), mut luck)
+            .Some(.ProposeTrade { turn: turn_number(state), give: engine.ResourceCounts { by: give }, get: engine.ResourceCounts { by: wish(give, mut luck) } })
+        }
+    }
+}
+
+/// Any move with any data, legal or not, and sometimes malformed.
+pub fn wild(state: engine.State, seat: u8, mut luck: Luck) -> engine.Move {
+    let hand = state.players[seat].resources.by
+    let give = if sum(hand) > 0 && luck.percent(60) { some_of(hand, 1 + luck.below(std.num.min(sum(hand), 3).to_u64()).to_u32(), mut luck) } else { wish([0; 5], mut luck) }
+    let get = wish(if luck.percent(90) { give } else { [0; 5] }, mut luck)
+    if luck.percent(5) { give = [0; 5] }
+    if luck.percent(5) { get = [0; 5] }
+    let partner = luck.below(4).to_u8()
+    // Often the terms that are open, so that the checks behind the first one get their turn.
+    let open = table(state)
+    if open.offer is .Some(offer) && luck.percent(60) {
+        match offer {
+            .Offer { give: g, get: q, .. } => {
+                give = g.by
+                get = q.by
+            }
+            .Request { .. } => {}
+        }
+    }
+    if !open.proposals.is_empty() && luck.percent(30) {
+        let one = open.proposals[luck.below(open.proposals.len())]
+        partner = one.seat
+        give = one.get.by
+        get = one.give.by
+    }
+    let turn = if luck.percent(90) { turn_number(state) } else { turn_number(state) + 1 }
+    if turn == 0 { turn = 1 }
+    let g = engine.ResourceCounts { by: give }
+    let q = engine.ResourceCounts { by: get }
+    // Now and then a place that only the large board has.
+    let corner = luck.below(if luck.percent(5) { 80 } else { state.buildings.len() }).to_u8()
+    let edge = luck.below(if luck.percent(5) { 109 } else { state.roads.len() }).to_u8()
+    // Half of the time a kind that fits the phase.
+    let kind = luck.below(24)
+    if luck.percent(50) {
+        kind = match state.phase {
+            .FirstPlayer { .. } => 0
+            .SetupSettlement { .. } => 1
+            .SetupRoad { .. } | .RoadBuilding { .. } => 2
+            .Roll { .. } => 3 + luck.below(5)
+            .Discard { .. } => 8
+            .MoveRobber { .. } => 9
+            .Steal { .. } => 10
+            .Main { .. } => if active_of(state) == seat { [4u64, 5, 6, 7, 11, 12, 13, 14, 15, 15, 17, 18, 18][luck.below(13)] } else { 20 + luck.below(4) }
+            .Finished { .. } => kind
+        }
+    }
+    match kind {
+        0 => .RollFirst
+        1 => .PlaceSettlement(corner)
+        2 => .PlaceRoad(edge)
+        3 => .RollDice
+        4 => .PlayKnight
+        5 => .PlayRoadBuilding
+        6 => .PlayYearOfPlenty(if luck.percent(50) { q } else { engine.ResourceCounts { by: some_of([2; 5], luck.below(4).to_u32(), mut luck) } })
+        7 => .PlayMonopoly(engine.RESOURCE_ALL[luck.below(5)])
+        8 => {
+            let owed = sum(hand) / 2
+            // The right number, or one more or less, of cards that the hand has or not.
+            let n = if luck.percent(4) { 0 } else if luck.percent(60) { owed } else { owed + luck.below(3).to_u32() }
+            let from: [u8; 5] = if luck.percent(70) && n <= sum(hand) { hand } else { [19; 5] }
+            .Discard(engine.ResourceCounts { by: some_of(from, n, mut luck) })
+        }
+        9 => .MoveRobber(if luck.percent(20) { state.robber } else { luck.below(if luck.percent(5) { 30 } else { state.board.hexes.len() }).to_u8() })
+        10 => .Steal(partner)
+        11 => .BuildRoad(edge)
+        12 => .BuildSettlement(corner)
+        13 => {
+            // Mostly a corner with a building.
+            for i in 0..state.buildings.len().to_u8() {
+                let at = (corner + i) % state.buildings.len().to_u8()
+                if state.buildings[at].is_some() && luck.percent(60) { return .BuildCity(at) }
+            }
+            .BuildCity(corner)
+        }
+        14 => .BuyDevelopment
+        15 => .TradeSupply { give: engine.RESOURCE_ALL[luck.below(5)], rate: 2 + luck.below(if luck.percent(10) { 4 } else { 3 }).to_u8(), get: engine.RESOURCE_ALL[luck.below(5)] }
+        16 => .OfferTrade { give: g, get: q }
+        17 => .CancelOffer
+        18 => .ConfirmTrade { seat: partner, give: g, get: q }
+        19 => .EndTurn
+        20 => .AcceptTrade { turn, give: g, get: q }
+        21 => .DeclineTrade { turn, give: g, get: q }
+        22 => .ProposeTrade { turn, give: g, get: q }
+        _ => .WithdrawProposal
+    }
+}

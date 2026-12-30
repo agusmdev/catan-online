@@ -1,0 +1,10 @@
+{
+  "type": "resources_produced",
+  "hexes": [1, 15],
+  "gains": [
+    {"seat": 0, "cards": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}},
+    {"seat": 1, "cards": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0}},
+    {"seat": 3, "cards": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}}
+  ],
+  "shortages": []
+}

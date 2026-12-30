@@ -1,0 +1,143 @@
+/// Explores the reduced games completely, and says how large they are and what came up.
+///
+///     phases            the games of engine/verify.sh
+///     phases large      larger ones
+///     phases [large] WORLD
+namespace phases
+
+/// What must come up at least once. A promise about a phase that no game reaches would mean nothing.
+const EXPECTED: [str; 36] = [
+    "first_player", "setup_settlement", "setup_road", "roll", "roll, card played", "main", "main, card played",
+    "discard by 1 then main", "discard by 2 then main", "discard by 1 then main, card played", "discard by 2 then main, card played",
+    "move_robber after 7 then main", "move_robber after 7 then main, card played",
+    "move_robber after knight then roll, card played", "move_robber after knight then main, card played",
+    "steal then main", "steal then main, card played", "steal then roll, card played",
+    "road_building 2 then roll, card played", "road_building 2 then main, card played",
+    "road_building 1 then roll, card played", "road_building 1 then main, card played",
+    "year_of_plenty played", "monopoly played", "road_building in hand, no road possible",
+    "offer open", "offer accepted", "offer declined", "request open", "proposal open",
+    "finished by end_turn", "finished by play_knight, card played", "finished by build_settlement", "finished by build_city", "finished by buy_development", "finished by place_road, card played",
+]
+
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let large = args.contains("large")
+        let only = [one.clone() for one in args if one != "large"]
+        let seen = Map.new<str, u64>()
+        let asked = Map.new<str, u64>()
+        let states: u64 = 0
+        let played: u64 = 0
+        for world in worlds(large) {
+            if !only.is_empty() && !only.contains(world.name) { continue }
+            let spec = verify.spec<Machine, Spot, Act>(Machine { world: world.clone() })
+            let found = spec.try_explore(.{ name: world.name.clone(), deadlock: true })
+            if found.verdict is .Violated { id, witness, .. } {
+                std.sys.Stdio.write_out("BROKEN ${id.text()}\n")?
+                if witness is .Trace { steps, .. } {
+                    for one in steps { std.sys.Stdio.write_out("  ${act_text(one)}\n")? }
+                }
+                return 1
+            }
+            // `.Bounded` and `.Unknown` are no proof.
+            let .Proved { stats } = found.verdict else {
+                std.sys.Stdio.write_out("BROKEN ${world.name} was not explored completely\n")?
+                return 1
+            }
+            let .Graph { states: n, edges, depth, .. } = stats else { return 1 }
+            let rests: u64 = 0
+            for i in 0..n {
+                let .Some(s) = found.space.get_cloned(i) else { return 1 }
+                if at_rest(world, s.state) { rests += 1 }
+                let shown = labels(s)
+                let kind = world.name.clone()
+                for what in shown {
+                    kind.push(" $what")
+                    let had = seen.lookup(what) ?? 0
+                    seen.insert(what.clone(), had + 1)
+                }
+                let bad = export_differs(world, s, kind, mut asked)
+                if !bad.is_empty() {
+                    std.sys.Stdio.write_out("BROKEN ${world.name} state $i: $bad\n")?
+                    return 1
+                }
+            }
+            std.sys.Stdio.write_out("${world.name}: $n states, ${edges - rests} moves, at most $depth from the start\n")?
+            states += n
+            played += edges - rests
+        }
+        for name in seen.keys() { std.sys.Stdio.write_out("count ${seen.lookup(name) ?? 0} $name\n")? }
+        let calls: u64 = 0
+        for kind in asked.keys() { calls += asked.lookup(kind) ?? 0 }
+        std.sys.Stdio.write_out("phases: $states states and $played moves, all there are; engine_apply refused $calls more\n")?
+        if only.is_empty() {
+            for name in EXPECTED {
+                if seen.lookup(name) is .None {
+                    std.sys.Stdio.write_out("BROKEN no game has: $name\n")?
+                    return 1
+                }
+            }
+        }
+        0
+    }
+}
+
+priv fn act_text(act: Act) -> str {
+    let .Play { seat, move_, luck } = act else { return "rest" }
+    "seat $seat ${move_text(move_)} luck ${luck[0]} ${luck[1]}"
+}
+
+pub fn move_text(move_: engine.Move) -> str {
+    let w = std.bytes.Bytes.new()
+    move_.write(mut w)
+    w.to_str() ?? ""
+}
+
+/// What a state shows of the table.
+priv fn labels(s: Spot) -> Vec<str> {
+    let card = if s.memory.played > 0 { ", card played" } else { "" }
+    let to = match s.memory.back {
+        .Some(back) => if back is .Roll { " then roll" } else { " then main" }
+        .None => ""
+    }
+    let more = match s.state.phase {
+        .Discard { pending, .. } => " by ${pending.len()}"
+        .MoveRobber { cause, .. } => if cause == .Seven { " after 7" } else { " after knight" }
+        .RoadBuilding { remaining, .. } => " $remaining"
+        .Finished { .. } => if s.memory.won_by is .Some(kind) { " by ${kind_name(kind)}" } else { "" }
+        _ => ""
+    }
+    let list: Vec<str> = ["${phase_name(s.state.phase)}$more$to$card"]
+    for player in s.state.players {
+        if player.played.by[2] > 0 { list.push("year_of_plenty played") }
+        if player.played.by[3] > 0 { list.push("monopoly played") }
+    }
+    if turn_of(s.state.phase) is .Some(turn) && table_allows(s.state, s.memory, turn.active, .PlayRoadBuilding) {
+        if s.state.players[turn.active].development.by[2] > 0 && !free_road_possible(s.state, turn.active) { list.push("road_building in hand, no road possible") }
+    }
+    if s.state.phase is .Main { trade, .. } {
+        if trade.offer is .Some(open) {
+            match open {
+                .Request { .. } => list.push("request open")
+                .Offer { answers, .. } => {
+                    list.push("offer open")
+                    for one in answers { list.push(if one.accepted { "offer accepted" } else { "offer declined" }) }
+                }
+            }
+        }
+        if !trade.proposals.is_empty() { list.push("proposal open") }
+    }
+    list
+}
+
+priv fn kind_name(kind: engine.MoveKind) -> str {
+    match kind {
+        .EndTurn => "end_turn"
+        .PlayKnight => "play_knight"
+        .PlaceRoad => "place_road"
+        .BuildSettlement => "build_settlement"
+        .BuildCity => "build_city"
+        .BuyDevelopment => "buy_development"
+        _ => "another move"
+    }
+}

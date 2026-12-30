@@ -1,0 +1,1173 @@
+{
+  "seed": 468,
+  "covers": [
+    "3 players", "variable board", "knight", "year of plenty", "monopoly", "victory point in the win",
+    "port 3:1", "port 2:1 ore", "seven with discards", "player trade"
+  ],
+  "new": {
+    "config": {"mode": "variable", "colours": ["red", "orange", "blue"]},
+    "entropy": "92179896a4d03012a96d78c2cb7e2e4c104dd00801f8f2accaac42ea66056eeec9f78725de4a932d72a09ec220e799ffe2769493230435e13141183024391e93618b1226f73b6766048364c017a291449cacd9d40c587e7a236c35a7221923d1e1b17977512c7f863467569191f57b6f3a9195879307779035f532d2ef1c253138abe208461327d585a71eb1ddc46309e2a44d61eb7b483db46a57a8b9e3c8c03f8a1988b06420cbff7181630197c82483c453b38dec2c1c9d81bd884d546767"
+  },
+  "moves": [
+    [1, "9b8283cfe14af4a5", {"type": "roll_first"}, "ce5277d5601d"],
+    [0, "b53d39ce8c787c88", {"type": "roll_first"}, "b0977b61b45e"],
+    [2, "2129e38e4aba2705", {"type": "roll_first"}, "3474fea0ec00"],
+    [0, "9f8729a7e350d9b4", {"type": "roll_first"}, "6d08870bfeca"],
+    [1, "d4969d4515b14c7d", {"type": "roll_first"}, "d539b885251c"],
+    [1, "16c8a7fdde89fd13", {"type": "place_settlement", "corner": 15}, "820f17c3a4ee"],
+    [1, "4be1c805b6a94385", {"type": "place_road", "edge": 17}, "ec47fe104ae2"],
+    [2, "be1f81e596d4d046", {"type": "place_settlement", "corner": 14}, "959cf2b0782a"],
+    [2, "c65233cc617adb91", {"type": "place_road", "edge": 16}, "425d54abcd9a"],
+    [0, "a085f21dc2c13e21", {"type": "place_settlement", "corner": 28}, "8af8c3c53be9"],
+    [0, "b72669ea51403c8c", {"type": "place_road", "edge": 34}, "e5128acb829f"],
+    [0, "1d20378b557a4fa3", {"type": "place_settlement", "corner": 25}, "916242ed8c46"],
+    [0, "50b996790d227bce", {"type": "place_road", "edge": 30}, "2614e325840f"],
+    [2, "63104a36b0254b73", {"type": "place_settlement", "corner": 36}, "fadf6803cc73"],
+    [2, "6f98366a82119130", {"type": "place_road", "edge": 46}, "a7afdd5a7245"],
+    [1, "8f119eb4d7120c74", {"type": "place_settlement", "corner": 0}, "ee5b84f9a3e2"],
+    [1, "49c391d0a3132952", {"type": "place_road", "edge": 0}, "4f2b733227f8"],
+    [1, "0a8434995995b844", {"type": "roll_dice"}, "538b33bc9b7e"],
+    [
+      1,
+      "33267d5d411385c7",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "5e12d8a6dd95"
+    ],
+    [1, "ac859012cab30753", {"type": "end_turn"}, "860dfa161435"],
+    [2, "68491902f4925cbb", {"type": "roll_dice"}, "1a887c841422"],
+    [2, "6b8397a72e3fb02b", {"type": "end_turn"}, "74222daf5e3b"],
+    [0, "a971674804a6f1f1", {"type": "roll_dice"}, "35171583be4e"],
+    [0, "2e19fd3f6850357c", {"type": "move_robber", "hex": 13}, "e3a9dd5163b2"],
+    [0, "fcfc0abf1a8ff984", {"type": "end_turn"}, "b1433ad46775"],
+    [1, "3331dc1ba3c1b89a", {"type": "roll_dice"}, "abe8341b8359"],
+    [
+      1,
+      "69764ac1fd5164ba",
+      {"type": "trade_supply", "give": "wood", "rate": 3, "get": "brick"},
+      "fa8f589ba36f"
+    ],
+    [1, "d8edbf8617b08ac9", {"type": "end_turn"}, "bf219917950d"],
+    [2, "ba11564f25423e17", {"type": "roll_dice"}, "38bf4707f7da"],
+    [2, "73efa56a4242bbbf", {"type": "end_turn"}, "63dd905b6240"],
+    [0, "9a40f344bd339103", {"type": "roll_dice"}, "6cd1941d2c3f"],
+    [0, "230c070fa5ed070a", {"type": "move_robber", "hex": 9}, "a26c6f328c07"],
+    [
+      0,
+      "776b0dcf4e802928",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 1},
+        "get": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "aa3a8aa7f4ad"
+    ],
+    [
+      1,
+      "633b0303a6800daf",
+      {
+        "type": "accept_trade",
+        "turn": 6,
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 1},
+        "get": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "d82fcdad0c89"
+    ],
+    [
+      0,
+      "c61ddbb9e7c068ca",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 2}
+      },
+      "548e8c2096be"
+    ],
+    [
+      0,
+      "16a73d73c813476f",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "e04ec334c073"
+    ],
+    [0, "c7590b1eb7ada81f", {"type": "end_turn"}, "d2c0d30fa89c"],
+    [1, "c93ccbd8c62765fb", {"type": "roll_dice"}, "74c57a6e0abd"],
+    [1, "6ef6994c75e18159", {"type": "end_turn"}, "4a78354cf820"],
+    [2, "a19f2dc260b32e61", {"type": "roll_dice"}, "bc323393ccdb"],
+    [2, "620c1749e71fa1cb", {"type": "move_robber", "hex": 7}, "237e6639f486"],
+    [2, "71c5f9e7bede45a0", {"type": "build_road", "edge": 37}, "0f8c3db3c242"],
+    [
+      2,
+      "5dea82feb786d79f",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 1},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0}
+      },
+      "8e8906a46c6a"
+    ],
+    [2, "0e2145f2d7364555", {"type": "end_turn"}, "3c2a4d858078"],
+    [0, "748ae8dbaf6d533d", {"type": "roll_dice"}, "012e02ea0ad3"],
+    [0, "8c1865acf3f3f654", {"type": "build_road", "edge": 29}, "6c063ea35f08"],
+    [0, "375ffce22bc53e27", {"type": "end_turn"}, "3bec84587720"],
+    [1, "fe6c370b1af38b0b", {"type": "roll_dice"}, "0bc73d85d763"],
+    [
+      1,
+      "2110b6b3aabc3354",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 1},
+        "get": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "852bd1606eba"
+    ],
+    [1, "84faa7797049940a", {"type": "end_turn"}, "9861ec516069"],
+    [2, "a213b92f238226bc", {"type": "roll_dice"}, "130550d38b4b"],
+    [2, "7414ab22ce992c4d", {"type": "end_turn"}, "a750c9560195"],
+    [0, "d91e5a8a14da28f0", {"type": "roll_dice"}, "71d7e36957d0"],
+    [0, "432c7335d394ca06", {"type": "build_city", "corner": 25}, "5f634585e4fa"],
+    [0, "cb645a73bba2c64e", {"type": "end_turn"}, "acfc58f62fa8"],
+    [1, "d762b9b72d53f456", {"type": "roll_dice"}, "c74833dff93d"],
+    [1, "43f7bf24ee9c70c3", {"type": "move_robber", "hex": 0}, "c3e1c4984e72"],
+    [1, "c6b400540cde0336", {"type": "build_road", "edge": 9}, "e59406a9f2a5"],
+    [
+      1,
+      "060e62f4eca8571d",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 1}
+      },
+      "296f93ee53e3"
+    ],
+    [1, "3eb540ccb11928fc", {"type": "end_turn"}, "ffc56bfe90f0"],
+    [2, "8d08ee4d2155c8c9", {"type": "roll_dice"}, "99ebbd12bc4b"],
+    [
+      2,
+      "e8e4be2ef8ae11d0",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "d9dc5bcfcc4f"
+    ],
+    [2, "19f401a4c82a10b8", {"type": "end_turn"}, "590b2d2a59c1"],
+    [0, "a06fc31e0bc57b49", {"type": "roll_dice"}, "8ecb3f1c3e50"],
+    [0, "d2640c55fe2727b8", {"type": "end_turn"}, "80f555b13245"],
+    [1, "a49a2c815aaa6ed1", {"type": "roll_dice"}, "64f08de2cc83"],
+    [1, "cab2fc5d8d76db3c", {"type": "end_turn"}, "9cdaf16ac04e"],
+    [2, "753c0f4d3ff59481", {"type": "roll_dice"}, "def46ac63bc0"],
+    [
+      2,
+      "0d0394588b9d1d71",
+      {"type": "trade_supply", "give": "wheat", "rate": 4, "get": "wool"},
+      "6e9859f6476e"
+    ],
+    [
+      2,
+      "714cc282517d573a",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 1, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 1}
+      },
+      "93609acd70b8"
+    ],
+    [
+      1,
+      "fe12bfc5d2b99ab7",
+      {
+        "type": "decline_trade",
+        "turn": 17,
+        "give": {"wood": 1, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 1}
+      },
+      "7ff5b91a4694"
+    ],
+    [2, "e7f8f3223ab08765", {"type": "end_turn"}, "e34dbd1fa217"],
+    [0, "a69adbefc9f25890", {"type": "roll_dice"}, "ad27c09f295c"],
+    [
+      0,
+      "17bad0959c5007f3",
+      {"type": "trade_supply", "give": "wheat", "rate": 4, "get": "wood"},
+      "7c14b328e062"
+    ],
+    [0, "fbbfda0b9b716657", {"type": "build_road", "edge": 31}, "c76e645fc8bd"],
+    [0, "32d5f6107f22a991", {"type": "end_turn"}, "bebac6fcecf1"],
+    [1, "1eed0ce1c1c155e3", {"type": "roll_dice"}, "85e0409b9550"],
+    [1, "459c6db016dede43", {"type": "end_turn"}, "c04a11216b42"],
+    [2, "a92eed5e95d37ecf", {"type": "roll_dice"}, "fc1c30d4d7de"],
+    [
+      2,
+      "e7f45c1fddfe6878",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "a60c437eaf11"
+    ],
+    [
+      1,
+      "5a7e8ba11800957b",
+      {
+        "type": "propose_trade",
+        "turn": 20,
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
+        "get": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "64ad970d9b39"
+    ],
+    [2, "477fd7012323c272", {"type": "end_turn"}, "01c4053a7510"],
+    [0, "eaa125ae5f30c56b", {"type": "roll_dice"}, "49f7e937a664"],
+    [
+      0,
+      "538d7b9e9665eec8",
+      {"type": "trade_supply", "give": "wood", "rate": 4, "get": "wool"},
+      "ece542fbcaff"
+    ],
+    [0, "fc9762a9b094314d", {"type": "build_settlement", "corner": 24}, "2b55cd48a8eb"],
+    [
+      0,
+      "9a9de1f6a4797510",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 1, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
+        "get": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "7021d52533d8"
+    ],
+    [0, "a1fcb072ea178447", {"type": "end_turn"}, "6e3631f2de85"],
+    [1, "616eb63b0c432784", {"type": "roll_dice"}, "2dd4d0f7c530"],
+    [
+      0,
+      "68633b7584ec76a6",
+      {"type": "discard", "cards": {"wood": 2, "brick": 1, "wool": 0, "wheat": 1, "ore": 0}},
+      "0239ff1e80a5"
+    ],
+    [
+      2,
+      "9694b590c85488d8",
+      {"type": "discard", "cards": {"wood": 1, "brick": 0, "wool": 2, "wheat": 1, "ore": 0}},
+      "a42949a2df4e"
+    ],
+    [1, "3ed89fc682b6332a", {"type": "move_robber", "hex": 2}, "09660fdc4721"],
+    [
+      1,
+      "65a0ca93ec92be94",
+      {"type": "trade_supply", "give": "wheat", "rate": 3, "get": "brick"},
+      "6c73496189ce"
+    ],
+    [1, "1d30bc8156f8fa03", {"type": "end_turn"}, "203acae84b2c"],
+    [2, "99d6bf323ce928ab", {"type": "roll_dice"}, "2eeb81444362"],
+    [2, "6d10be201518e232", {"type": "move_robber", "hex": 0}, "febe94731234"],
+    [2, "a5b9be0178d628c2", {"type": "build_road", "edge": 15}, "8821d0cc7146"],
+    [
+      2,
+      "594ab20af77f5d63",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0}
+      },
+      "094e5c7d53be"
+    ],
+    [
+      0,
+      "81d7aa3e4d28ed0e",
+      {
+        "type": "accept_trade",
+        "turn": 23,
+        "give": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0}
+      },
+      "795a80326149"
+    ],
+    [
+      2,
+      "44b39d78454a4d80",
+      {
+        "type": "confirm_trade",
+        "seat": 0,
+        "give": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0}
+      },
+      "209176505ed6"
+    ],
+    [2, "e47e83f856c3815a", {"type": "end_turn"}, "6fcfb2a5bc10"],
+    [0, "4cc90f8dd03c17c9", {"type": "roll_dice"}, "a632e4608205"],
+    [0, "3c7f83fbaa3bdc5a", {"type": "build_road", "edge": 41}, "a9cf494e4ac1"],
+    [0, "379bc9d3c7a10d79", {"type": "buy_development"}, "7738d1630c3f"],
+    [
+      0,
+      "588df37c399df1cf",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 1, "brick": 1, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "8fba5d3f476a"
+    ],
+    [
+      1,
+      "9fb9e075afe5e542",
+      {
+        "type": "decline_trade",
+        "turn": 24,
+        "give": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 1, "brick": 1, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "cca8f145d708"
+    ],
+    [0, "d3e5903ce9430cb0", {"type": "end_turn"}, "15e5dfea4db0"],
+    [1, "533b13bb00b18210", {"type": "roll_dice"}, "c764bacb47c3"],
+    [1, "22f52c4940becf5f", {"type": "move_robber", "hex": 4}, "1d612a2b46ef"],
+    [1, "a2bab8a1b10b11ab", {"type": "end_turn"}, "15a53172c63b"],
+    [2, "93f30c3aaf16531b", {"type": "roll_dice"}, "62bee24f4910"],
+    [2, "2ba848f51805dcfd", {"type": "move_robber", "hex": 18}, "e1c2e2c88ffd"],
+    [2, "e38d96c159712313", {"type": "end_turn"}, "8bf1e07f6c8a"],
+    [0, "566ef0f2cbe12637", {"type": "play_knight"}, "2eb8c1ac7519"],
+    [0, "ee77175e3c760be6", {"type": "move_robber", "hex": 12}, "368e9948e7a9"],
+    [0, "993fe47eeda1bec9", {"type": "roll_dice"}, "b2f8eb4a4ce9"],
+    [0, "84c8052d1056b901", {"type": "end_turn"}, "df96f9f18c83"],
+    [1, "84cd707da9bbef28", {"type": "roll_dice"}, "cc1aa4b0400b"],
+    [1, "760bbb1b4655f46c", {"type": "end_turn"}, "1ccb7e239680"],
+    [2, "efac73f67fc3c054", {"type": "roll_dice"}, "d6b7190da7e5"],
+    [2, "643924877fb14ae7", {"type": "end_turn"}, "799dc1cf4c0b"],
+    [0, "505bf00b371753a1", {"type": "roll_dice"}, "53e00576d93d"],
+    [0, "e0829410ca0742b1", {"type": "end_turn"}, "701c19ce14ba"],
+    [1, "52b23c63a69d737b", {"type": "roll_dice"}, "f7d247c91743"],
+    [
+      1,
+      "3c1fe3ff474d1603",
+      {"type": "trade_supply", "give": "wheat", "rate": 3, "get": "ore"},
+      "ce89d06b50a2"
+    ],
+    [1, "42be152201428761", {"type": "end_turn"}, "ca47f7f3f252"],
+    [2, "a06939137d7a93d5", {"type": "roll_dice"}, "64e920daf161"],
+    [2, "29ec50fb1b8fa565", {"type": "end_turn"}, "17df9caf478a"],
+    [0, "502b0341ab8e3ca8", {"type": "roll_dice"}, "20f13a9ae2ce"],
+    [
+      0,
+      "6422533c5258683d",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
+        "get": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 1}
+      },
+      "15c78a07f722"
+    ],
+    [
+      2,
+      "1ef1efe8f33ff557",
+      {
+        "type": "propose_trade",
+        "turn": 33,
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 2, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 1}
+      },
+      "250316370be1"
+    ],
+    [
+      2,
+      "b5f0c517850cf473",
+      {
+        "type": "propose_trade",
+        "turn": 33,
+        "give": {"wood": 2, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0}
+      },
+      "79d5bbeac1e3"
+    ],
+    [0, "c370d1bf15f41edb", {"type": "buy_development"}, "60bc4abd3859"],
+    [
+      0,
+      "b52eb5e1d3e9eccd",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 2, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 1}
+      },
+      "2615be3e47fc"
+    ],
+    [
+      0,
+      "93096d724ed8eaff",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 1, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0}
+      },
+      "ee997b5d1291"
+    ],
+    [
+      1,
+      "ee489547ac9562a6",
+      {
+        "type": "decline_trade",
+        "turn": 33,
+        "give": {"wood": 1, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0}
+      },
+      "43d511d84d47"
+    ],
+    [0, "45e7b910ae51a203", {"type": "end_turn"}, "d0bb0f647103"],
+    [1, "ba708319c27c4352", {"type": "roll_dice"}, "ef399839ca3a"],
+    [1, "e5064f9104a20b11", {"type": "build_road", "edge": 22}, "49df6c52bc86"],
+    [1, "990c9455e56c1819", {"type": "end_turn"}, "752dcbdd97a6"],
+    [2, "08b435456d8fc345", {"type": "roll_dice"}, "5ce0f4df4616"],
+    [2, "7533a2e3b54abe78", {"type": "end_turn"}, "b1e1853e2c12"],
+    [0, "418723387053cdeb", {"type": "roll_dice"}, "d9d927fa3d2f"],
+    [
+      0,
+      "1f15759309db85da",
+      {"type": "discard", "cards": {"wood": 7, "brick": 0, "wool": 2, "wheat": 0, "ore": 0}},
+      "fb951cf0a21f"
+    ],
+    [
+      2,
+      "03c8a6174a862bf0",
+      {"type": "discard", "cards": {"wood": 2, "brick": 0, "wool": 1, "wheat": 2, "ore": 0}},
+      "7c5ae185966f"
+    ],
+    [0, "4932f7130bfd215f", {"type": "move_robber", "hex": 13}, "3a07c5ed7a21"],
+    [
+      0,
+      "eb8ed5041be3d71c",
+      {"type": "play_year_of_plenty", "cards": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 1}},
+      "97021de9ed21"
+    ],
+    [0, "c2aee83fe4433862", {"type": "buy_development"}, "7345111a0007"],
+    [
+      0,
+      "13609650cb746b74",
+      {"type": "trade_supply", "give": "wood", "rate": 4, "get": "wool"},
+      "3429982e3146"
+    ],
+    [0, "2bc68c0faaf86eb5", {"type": "end_turn"}, "5d6d9b96ef9e"],
+    [1, "b4cbf198eca83a29", {"type": "roll_dice"}, "7e01f7861057"],
+    [
+      1,
+      "4da00a96a2dd0cc0",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 1},
+        "get": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "63fe9ac62c18"
+    ],
+    [
+      1,
+      "4ec2d646b6372070",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 2}
+      },
+      "0be636d1137b"
+    ],
+    [1, "ec95832553105f5f", {"type": "end_turn"}, "ef2c4778353c"],
+    [2, "b669fd89f7f320f6", {"type": "roll_dice"}, "97a3965761dc"],
+    [2, "5f264bc078d4b60d", {"type": "move_robber", "hex": 16}, "ac180f686d46"],
+    [2, "5b6d69315a7832e1", {"type": "end_turn"}, "c8266c4ace82"],
+    [0, "8d34ac78296069ac", {"type": "roll_dice"}, "40fd4a7b3b5e"],
+    [
+      0,
+      "b09dad20755fca0d",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 1, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "e1ea156a6167"
+    ],
+    [
+      1,
+      "490cecf8e274fe88",
+      {
+        "type": "propose_trade",
+        "turn": 39,
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 1},
+        "get": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0}
+      },
+      "acc4394de3a7"
+    ],
+    [
+      0,
+      "47d7c8f246e20db7",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 1},
+        "get": {"wood": 1, "brick": 0, "wool": 1, "wheat": 0, "ore": 0}
+      },
+      "3bcde22d946b"
+    ],
+    [
+      0,
+      "1543096fe0cee41c",
+      {
+        "type": "confirm_trade",
+        "seat": 1,
+        "give": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 1}
+      },
+      "6dc9fd67dabb"
+    ],
+    [0, "9abfa2fdb36322b9", {"type": "end_turn"}, "ae8faa5ea1cc"],
+    [1, "669ba08f06b9d4ec", {"type": "roll_dice"}, "6bde5b7f993f"],
+    [1, "816d4a6d7b7d751b", {"type": "move_robber", "hex": 15}, "9d287eb027a6"],
+    [1, "cc255aaa60ce4989", {"type": "end_turn"}, "a960537a3a6d"],
+    [2, "f094c546372c2929", {"type": "roll_dice"}, "a787d9b61f63"],
+    [2, "ca51b647b21ff286", {"type": "move_robber", "hex": 4}, "12b909aa8b67"],
+    [2, "4f90cb2027943659", {"type": "buy_development"}, "a63de0642aac"],
+    [2, "6577ead77b4cd736", {"type": "end_turn"}, "480cba7c7028"],
+    [0, "d20e6161337783e3", {"type": "roll_dice"}, "9c541d2a6023"],
+    [0, "cb64c7303a022f4b", {"type": "end_turn"}, "b3dfa0f52e27"],
+    [1, "6feaa93d52a2f02d", {"type": "roll_dice"}, "116f9648bce7"],
+    [1, "906c7322df2f661b", {"type": "end_turn"}, "41c567ba8aee"],
+    [2, "d852475fd1b2ec5c", {"type": "roll_dice"}, "f48999ae031b"],
+    [
+      2,
+      "f6ad3f330ef552ba",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 2, "wheat": 0, "ore": 0}
+      },
+      "345246df0056"
+    ],
+    [2, "50d392c31a554e9d", {"type": "end_turn"}, "ea36485708af"],
+    [0, "259b518cbdb2c1ca", {"type": "roll_dice"}, "c39730446834"],
+    [
+      0,
+      "0b9ef9f5b7acd980",
+      {"type": "trade_supply", "give": "wood", "rate": 4, "get": "brick"},
+      "aa079689afe7"
+    ],
+    [0, "5d790d72b06869e4", {"type": "buy_development"}, "d4678d821149"],
+    [0, "b0ab836b3f6f4663", {"type": "buy_development"}, "1e34347faad1"],
+    [
+      0,
+      "5630ad5f996e6023",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0}
+      },
+      "fef029b7401a"
+    ],
+    [
+      1,
+      "0c8f4c8f4546c7e1",
+      {
+        "type": "decline_trade",
+        "turn": 45,
+        "give": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0}
+      },
+      "e82cf93febd6"
+    ],
+    [
+      2,
+      "2523d15038c9be09",
+      {
+        "type": "propose_trade",
+        "turn": 45,
+        "give": {"wood": 1, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 1}
+      },
+      "186f7a33d9d4"
+    ],
+    [0, "513c1dcce162ec82", {"type": "end_turn"}, "876a19914b96"],
+    [1, "52e2641cf0504192", {"type": "roll_dice"}, "344558b98079"],
+    [1, "b9441860116401d7", {"type": "end_turn"}, "f91f4fd5f8e2"],
+    [2, "3492129b910f1c22", {"type": "roll_dice"}, "4f9c5a328884"],
+    [2, "ca00cec039af084b", {"type": "move_robber", "hex": 17}, "be7d15cde70d"],
+    [2, "6d878963af5f5ffc", {"type": "end_turn"}, "4990c2335c8a"],
+    [0, "afe81ffe7093c377", {"type": "roll_dice"}, "9997f4fc9ee3"],
+    [0, "3caf36c5c64f10e0", {"type": "move_robber", "hex": 6}, "c299b47b21f3"],
+    [0, "e2f196de4a60b1db", {"type": "steal", "seat": 2}, "f7e1bc4a7309"],
+    [0, "0b67d418f93f1a99", {"type": "build_road", "edge": 32}, "146fdbfa6861"],
+    [0, "0b12aef246b0b1f6", {"type": "play_knight"}, "3162f29d34b2"],
+    [0, "95496478c223feb0", {"type": "move_robber", "hex": 4}, "408beb8f225b"],
+    [0, "1e50676b5a921f17", {"type": "end_turn"}, "c4e657317d93"],
+    [1, "14d439ca9b9b01ca", {"type": "roll_dice"}, "7379a793d97e"],
+    [
+      1,
+      "0e01addbe200c166",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "d2fd9ea3857e"
+    ],
+    [1, "ce13f2b3d949b094", {"type": "end_turn"}, "2a269d3fb793"],
+    [2, "ba408d686ab1b11c", {"type": "roll_dice"}, "3d9b31166c7a"],
+    [
+      2,
+      "35de224c41083dac",
+      {"type": "trade_supply", "give": "wool", "rate": 4, "get": "brick"},
+      "1616f9d2fdb3"
+    ],
+    [2, "a45b7a9f638fcfd5", {"type": "build_road", "edge": 21}, "877a649fcb93"],
+    [
+      2,
+      "0831f29cfc2971e2",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 2, "ore": 0}
+      },
+      "1fd7d5d65958"
+    ],
+    [
+      0,
+      "de04a4846fb5e1a4",
+      {
+        "type": "propose_trade",
+        "turn": 50,
+        "give": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0}
+      },
+      "0d920c6cf5b7"
+    ],
+    [2, "4a59ef2b006751a7", {"type": "end_turn"}, "d11f9d0cf052"],
+    [0, "dc1c5e343d9c02e5", {"type": "roll_dice"}, "51d47a9271ca"],
+    [0, "dbb30d82969d0eac", {"type": "move_robber", "hex": 18}, "7418bef553a1"],
+    [0, "02d0a093ed7f01f9", {"type": "end_turn"}, "98dc78246884"],
+    [1, "65b73bda7433f552", {"type": "roll_dice"}, "84cec04377d3"],
+    [1, "d099d3d471a19598", {"type": "end_turn"}, "af977cabae31"],
+    [2, "f4950b3e6f8ca706", {"type": "roll_dice"}, "4fb532b68bb6"],
+    [2, "5823416ea7ce50ed", {"type": "end_turn"}, "c29dffd159b2"],
+    [0, "67c034db7fe7dbfa", {"type": "roll_dice"}, "fd57d86d90cb"],
+    [0, "ad21110d993158fc", {"type": "play_knight"}, "23aaa0fa4020"],
+    [0, "f0d19298f02328c1", {"type": "move_robber", "hex": 2}, "17e04121ce27"],
+    [
+      0,
+      "b145253f3b7ac3dd",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 19, "wheat": 1, "ore": 0},
+        "get": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "8f42ca2c31dc"
+    ],
+    [
+      0,
+      "78c612f809ce3058",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 1, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "60f2bba7c767"
+    ],
+    [
+      0,
+      "e0f88d70502e239f",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+        "get": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "9b9552849888"
+    ],
+    [
+      1,
+      "ce955c796b24677a",
+      {
+        "type": "propose_trade",
+        "turn": 54,
+        "give": {"wood": 0, "brick": 0, "wool": 1, "wheat": 1, "ore": 0},
+        "get": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 1}
+      },
+      "b3c77709d9b5"
+    ],
+    [
+      2,
+      "7c92f8ad9af474d5",
+      {
+        "type": "propose_trade",
+        "turn": 54,
+        "give": {"wood": 1, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
+        "get": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "328fb3519f10"
+    ],
+    [
+      1,
+      "c4f19397c36443c2",
+      {
+        "type": "propose_trade",
+        "turn": 54,
+        "give": {"wood": 0, "brick": 0, "wool": 2, "wheat": 0, "ore": 0},
+        "get": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "14854eea88f0"
+    ],
+    [
+      0,
+      "7880f27159ce871e",
+      {
+        "type": "confirm_trade",
+        "seat": 2,
+        "give": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 0},
+        "get": {"wood": 1, "brick": 0, "wool": 0, "wheat": 1, "ore": 0}
+      },
+      "55c7ff4b8b27"
+    ],
+    [
+      0,
+      "32384968010becc9",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
+        "get": {"wood": 1, "brick": 1, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "b92445961e4d"
+    ],
+    [
+      1,
+      "6b336d6d2b0b8087",
+      {
+        "type": "decline_trade",
+        "turn": 54,
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
+        "get": {"wood": 1, "brick": 1, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "8330c2e412e4"
+    ],
+    [
+      0,
+      "8a8298d67c921559",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 1, "wheat": 1, "ore": 0},
+        "get": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "81f265f58aeb"
+    ],
+    [
+      0,
+      "6612f91023517489",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
+        "get": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "67a034ad6b5d"
+    ],
+    [0, "f7989337b8fb38ad", {"type": "end_turn"}, "f951a585765f"],
+    [1, "0013f813a3bba6bd", {"type": "roll_dice"}, "f1219571330d"],
+    [
+      1,
+      "014ea4b46b84f6ee",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0}
+      },
+      "0ff818704b5a"
+    ],
+    [
+      2,
+      "be8262eb005d6652",
+      {
+        "type": "propose_trade",
+        "turn": 55,
+        "give": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0}
+      },
+      "afb2ea71bf85"
+    ],
+    [
+      0,
+      "df5c4f264efded6a",
+      {
+        "type": "propose_trade",
+        "turn": 55,
+        "give": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "379bd216816c"
+    ],
+    [
+      1,
+      "774303f71ca43edf",
+      {
+        "type": "confirm_trade",
+        "seat": 2,
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
+        "get": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "b0153c4020d4"
+    ],
+    [1, "650cf7f15a02daeb", {"type": "build_settlement", "corner": 6}, "d3788a055676"],
+    [1, "a88fd96d0e8d4e16", {"type": "end_turn"}, "0614f7e7e82d"],
+    [2, "514bcdbfcf14293a", {"type": "roll_dice"}, "d3605601851a"],
+    [2, "31eec5994a1a53cc", {"type": "move_robber", "hex": 3}, "562a78848d2e"],
+    [2, "c1c7eecb1bd7d35a", {"type": "buy_development"}, "c3707665aa5f"],
+    [
+      2,
+      "252d288b811f77f1",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "5e3abb5b913c"
+    ],
+    [
+      1,
+      "eb1c804328b4d15b",
+      {
+        "type": "decline_trade",
+        "turn": 56,
+        "give": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "8dcd9725eabc"
+    ],
+    [
+      1,
+      "6a68de075fb90114",
+      {
+        "type": "propose_trade",
+        "turn": 56,
+        "give": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "363d49156950"
+    ],
+    [
+      2,
+      "9c9de22de37ab073",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0}
+      },
+      "235650fabd4b"
+    ],
+    [
+      0,
+      "8ec8b072ec8e0eb0",
+      {
+        "type": "accept_trade",
+        "turn": 56,
+        "give": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0}
+      },
+      "d88e050a04d7"
+    ],
+    [
+      1,
+      "f5d47b2bb54809f5",
+      {
+        "type": "decline_trade",
+        "turn": 56,
+        "give": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0}
+      },
+      "d758d53ddf1c"
+    ],
+    [
+      0,
+      "5f7542c9172b45fd",
+      {
+        "type": "decline_trade",
+        "turn": 56,
+        "give": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0}
+      },
+      "56f6a3dd2ffd"
+    ],
+    [2, "f486e4eee9a70363", {"type": "end_turn"}, "9f99681c7782"],
+    [0, "f62a9c08c3479ef2", {"type": "roll_dice"}, "d1c64ac21366"],
+    [0, "0f43cc09b4aa1602", {"type": "end_turn"}, "0482b410c574"],
+    [1, "0e3783060e29da9f", {"type": "roll_dice"}, "6a48cd53acb9"],
+    [1, "0c5c200c8f82b557", {"type": "move_robber", "hex": 0}, "5e022bc4f8f3"],
+    [1, "b9741e403035a137", {"type": "end_turn"}, "4758932fd4ca"],
+    [2, "69f8babc8b652fa5", {"type": "roll_dice"}, "cbf934a26f71"],
+    [
+      2,
+      "0d128d9fa0feda79",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 2, "wheat": 0, "ore": 0},
+        "get": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "5fc4b1ca8f13"
+    ],
+    [2, "b1ce1127cc9db61e", {"type": "play_knight"}, "64c2d319939c"],
+    [2, "bb31c5354eac5073", {"type": "move_robber", "hex": 12}, "def24289f2b2"],
+    [2, "9070e06e828290bb", {"type": "end_turn"}, "8b9605007ea0"],
+    [0, "1dada3b79974c519", {"type": "roll_dice"}, "d73805afe0e4"],
+    [
+      0,
+      "c9c564a25a675d63",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 2, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0}
+      },
+      "157bafa2456c"
+    ],
+    [
+      0,
+      "a5493af64d69c0dd",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 1, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0}
+      },
+      "9ea58dbc3687"
+    ],
+    [0, "a63d50ea58d44881", {"type": "buy_development"}, "065ea0f5353b"],
+    [0, "5dff7353c35fc473", {"type": "end_turn"}, "c47ce1cd824a"],
+    [1, "4793a7078407f870", {"type": "roll_dice"}, "b0fd3f20b8ac"],
+    [1, "91ba7360ebffb1df", {"type": "end_turn"}, "8585170b09ad"],
+    [2, "c467c2ca41fcb4ac", {"type": "roll_dice"}, "3d18ceecbd28"],
+    [2, "3051aa326759036a", {"type": "end_turn"}, "a47367124c45"],
+    [0, "eb5e60f2d7fd2d26", {"type": "roll_dice"}, "9d8aad38f95b"],
+    [0, "3ca3d1e33a261728", {"type": "end_turn"}, "b9b4bca6d037"],
+    [1, "ccf623119bcf40ae", {"type": "roll_dice"}, "f774a692b882"],
+    [1, "75f923eb735b5f2c", {"type": "end_turn"}, "7d36bc5e1ed5"],
+    [2, "bdb69a628f429441", {"type": "roll_dice"}, "cba89f506925"],
+    [2, "0fa468540fa3cf35", {"type": "buy_development"}, "f4ecdcf1c28a"],
+    [
+      2,
+      "91d3d3911c7a4649",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "4bd53e66e110"
+    ],
+    [
+      0,
+      "bce79841315fd320",
+      {
+        "type": "propose_trade",
+        "turn": 65,
+        "give": {"wood": 1, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0}
+      },
+      "5ca60feb26c4"
+    ],
+    [2, "6de3025672c619cc", {"type": "end_turn"}, "16de7de79c1a"],
+    [0, "48d021c423d8af2f", {"type": "roll_dice"}, "123b365b4fb3"],
+    [0, "91861c4c35b94b10", {"type": "buy_development"}, "75843a068d3d"],
+    [0, "6e58db4a8470085e", {"type": "play_knight"}, "7331d816a268"],
+    [0, "91513584a16eb44b", {"type": "move_robber", "hex": 1}, "7b8c9a69f240"],
+    [0, "622b7a07886e6a83", {"type": "end_turn"}, "b0e07ea4af35"],
+    [1, "ebaa652ba972a4fa", {"type": "roll_dice"}, "238e37d83bd6"],
+    [1, "45e0ab88d8552b86", {"type": "trade_supply", "give": "ore", "rate": 2, "get": "wood"}, "eddc22d44c0f"],
+    [
+      1,
+      "a10d586238df5754",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0}
+      },
+      "172050f1982d"
+    ],
+    [
+      2,
+      "e8e5ad3510155350",
+      {
+        "type": "decline_trade",
+        "turn": 67,
+        "give": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0}
+      },
+      "1af98346badf"
+    ],
+    [
+      1,
+      "8b2a343ba46dd346",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+        "get": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 0}
+      },
+      "e4451021b536"
+    ],
+    [1, "6a0e3b33caeb02df", {"type": "end_turn"}, "ba658db91f1c"],
+    [2, "1a9dd34831166cd9", {"type": "roll_dice"}, "93682e260e1d"],
+    [2, "64b8707176aef74f", {"type": "end_turn"}, "6539bbce74be"],
+    [0, "7de2526e04ac1de3", {"type": "roll_dice"}, "c5218efcbc31"],
+    [
+      0,
+      "c8b92bfa44475eaf",
+      {"type": "trade_supply", "give": "wood", "rate": 4, "get": "brick"},
+      "8ed2b0d35beb"
+    ],
+    [0, "a756b145e223f3a6", {"type": "build_road", "edge": 38}, "2036f2e96c0f"],
+    [0, "f5d64114d61b2ebd", {"type": "play_knight"}, "d67ba215090a"],
+    [0, "9eb40cb6ef81c409", {"type": "move_robber", "hex": 14}, "3373aecfccf0"],
+    [0, "d565b0253968e8f8", {"type": "end_turn"}, "b0babbcafa6a"],
+    [1, "2b943085f93e42c9", {"type": "roll_dice"}, "4d609e2f6074"],
+    [
+      1,
+      "8b5ce3c9ce2a6205",
+      {"type": "trade_supply", "give": "ore", "rate": 2, "get": "brick"},
+      "579ba21cb375"
+    ],
+    [1, "81d9d7b97993fe67", {"type": "build_road", "edge": 6}, "6c59c72bae4f"],
+    [1, "d79debf3c56c2732", {"type": "end_turn"}, "b60ede04774f"],
+    [2, "f6ac46c6d81ebcf1", {"type": "roll_dice"}, "ac48dc57f78d"],
+    [2, "9685d91a5b9ef29a", {"type": "move_robber", "hex": 7}, "440b417eb4da"],
+    [2, "52bacd7129a5107d", {"type": "play_monopoly", "resource": "wool"}, "71da3ae9b99b"],
+    [2, "8c5abf5c3662417f", {"type": "end_turn"}, "2eab6e35782b"],
+    [0, "4cbf7d4a7a3e2e2f", {"type": "roll_dice"}, "723e8f0742f2"],
+    [
+      2,
+      "a1c3c3c104f67796",
+      {"type": "discard", "cards": {"wood": 0, "brick": 2, "wool": 3, "wheat": 0, "ore": 0}},
+      "bfea303407e1"
+    ],
+    [0, "a20fcf7db6962e71", {"type": "move_robber", "hex": 17}, "9e4f9377f867"],
+    [0, "f8bcbd3e5fc199a9", {"type": "end_turn"}, "f97580d1d0cc"],
+    [1, "4e0706ae7966a557", {"type": "roll_dice"}, "bba058b5d053"],
+    [1, "c0de960975ee28d1", {"type": "move_robber", "hex": 3}, "808dbdae62eb"],
+    [
+      1,
+      "93b4a87fb8ba22b9",
+      {
+        "type": "offer_trade",
+        "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
+        "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 1}
+      },
+      "17b95df71285"
+    ],
+    [1, "2c10962aa3a53e64", {"type": "end_turn"}, "25f1bc0f0ffa"],
+    [2, "8db7943fda9fc6c6", {"type": "roll_dice"}, "569fcff441df"],
+    [2, "b7a09877e55d331a", {"type": "buy_development"}, "96467bd317da"],
+    [2, "4ab87a9c842d6f06", {"type": "end_turn"}, "7660431509b6"],
+    [0, "4d7472939e0c36ea", {"type": "roll_dice"}, "ab3f3e90cba1"],
+    [
+      0,
+      "a8d221cb30525f04",
+      {"type": "trade_supply", "give": "wood", "rate": 4, "get": "wool"},
+      "0060c07b3a15"
+    ],
+    [0, "a9c4bb092890fc4d", {"type": "buy_development"}, "1a53eb9e0bc6"]
+  ],
+  "end": {
+    "rules_version": 1,
+    "config": {"mode": "variable", "colours": ["red", "orange", "blue"]},
+    "board": {
+      "hexes": [
+        {"type": "land", "terrain": "forest", "number": 11},
+        {"type": "land", "terrain": "pasture", "number": 12},
+        {"type": "land", "terrain": "mountains", "number": 9},
+        {"type": "land", "terrain": "mountains", "number": 4},
+        {"type": "land", "terrain": "fields", "number": 3},
+        {"type": "land", "terrain": "pasture", "number": 6},
+        {"type": "land", "terrain": "fields", "number": 10},
+        {"type": "land", "terrain": "pasture", "number": 8},
+        {"type": "land", "terrain": "mountains", "number": 11},
+        {"type": "desert"},
+        {"type": "land", "terrain": "forest", "number": 5},
+        {"type": "land", "terrain": "forest", "number": 8},
+        {"type": "land", "terrain": "hills", "number": 10},
+        {"type": "land", "terrain": "forest", "number": 9},
+        {"type": "land", "terrain": "pasture", "number": 4},
+        {"type": "land", "terrain": "hills", "number": 3},
+        {"type": "land", "terrain": "fields", "number": 5},
+        {"type": "land", "terrain": "fields", "number": 2},
+        {"type": "land", "terrain": "hills", "number": 6}
+      ],
+      "ports": [
+        {"type": "any", "edge": 0},
+        {"type": "resource", "edge": 3, "resource": "wheat"},
+        {"type": "resource", "edge": 10, "resource": "wool"},
+        {"type": "resource", "edge": 17, "resource": "ore"},
+        {"type": "any", "edge": 33},
+        {"type": "any", "edge": 53},
+        {"type": "resource", "edge": 54, "resource": "wood"},
+        {"type": "resource", "edge": 68, "resource": "brick"},
+        {"type": "any", "edge": 71}
+      ]
+    },
+    "robber": 3,
+    "buildings": [
+      {"seat": 1, "piece": "settlement"}, null, null, null, null, null, {"seat": 1, "piece": "settlement"},
+      null, null, null, null, null, null, null, {"seat": 2, "piece": "settlement"},
+      {"seat": 1, "piece": "settlement"}, null, null, null, null, null, null, null, null,
+      {"seat": 0, "piece": "settlement"}, {"seat": 0, "piece": "city"}, null, null,
+      {"seat": 0, "piece": "settlement"}, null, null, null, null, null, null, null,
+      {"seat": 2, "piece": "settlement"}, null, null, null, null, null, null, null, null, null, null, null,
+      null, null, null, null, null, null
+    ],
+    "roads": [
+      1, null, null, null, null, null, 1, null, null, 1, null, null, null, null, null, 2, 2, 1, null, null,
+      null, 2, 1, null, null, null, null, null, null, 0, 0, 0, 0, null, 0, null, null, 2, 0, null, null, 0,
+      null, null, null, null, 2, null, null, null, null, null, null, null, null, null, null, null, null, null,
+      null, null, null, null, null, null, null, null, null, null, null, null
+    ],
+    "players": [
+      {
+        "resources": {"wood": 3, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
+        "development": {
+          "knight": 0,
+          "victory_point": 1,
+          "road_building": 0,
+          "year_of_plenty": 0,
+          "monopoly": 0
+        },
+        "played": {"knight": 5, "road_building": 0, "year_of_plenty": 1, "monopoly": 0}
+      },
+      {
+        "resources": {"wood": 1, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
+        "development": {
+          "knight": 0,
+          "victory_point": 0,
+          "road_building": 0,
+          "year_of_plenty": 0,
+          "monopoly": 0
+        },
+        "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0}
+      },
+      {
+        "resources": {"wood": 3, "brick": 0, "wool": 1, "wheat": 0, "ore": 1},
+        "development": {
+          "knight": 1,
+          "victory_point": 1,
+          "road_building": 0,
+          "year_of_plenty": 0,
+          "monopoly": 0
+        },
+        "played": {"knight": 1, "road_building": 0, "year_of_plenty": 0, "monopoly": 1}
+      }
+    ],
+    "supply": {"wood": 12, "brick": 19, "wool": 18, "wheat": 17, "ore": 18},
+    "deck": [
+      "knight", "knight", "road_building", "knight", "knight", "year_of_plenty", "monopoly", "knight",
+      "knight", "knight", "road_building", "victory_point", "victory_point"
+    ],
+    "longest_road": 0,
+    "largest_army": 0,
+    "phase": {
+      "type": "finished",
+      "turn": {
+        "number": 75,
+        "first": 1,
+        "active": 0,
+        "development_played": false,
+        "bought": {"knight": 0, "victory_point": 1, "road_building": 0, "year_of_plenty": 0, "monopoly": 0}
+      }
+    }
+  }
+}

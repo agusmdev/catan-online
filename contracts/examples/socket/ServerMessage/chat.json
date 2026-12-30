@@ -1,0 +1,15 @@
+{
+  "type": "chat",
+  "game_id": "00000000-0000-4000-8000-000000000200",
+  "message": {
+    "id": "00000000-0000-4000-8000-000000000500",
+    "player": {
+      "user_id": "00000000-0000-4000-8000-000000000002",
+      "display_name": "Caro",
+      "avatar": "ship",
+      "is_guest": false
+    },
+    "text": "¿Alguien cambia lana por <b>trigo</b>? 🐑",
+    "sent_at": 1767225700000
+  }
+}

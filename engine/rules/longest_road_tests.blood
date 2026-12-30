@@ -1,0 +1,209 @@
+namespace engine
+
+priv fn route(paths: Vec<Vec<u8>>) -> [Option<u8>; 72] {
+    let roads: [Option<u8>; 72] = [.None; 72]
+    for path in paths {
+        for i in 1..path.len() { roads[edge_between(false, path[i - 1], path[i]) ?? 99] = .Some(0) }
+    }
+    roads
+}
+
+test "R-LONG-1 and R-LONG-2: lines, branches and rings" {
+    let empty: [Option<Building>; 54] = [.None; 54]
+    assert longest_road_length(empty, route([]), 0) == 0
+    assert longest_road_length(empty, route([[0, 4, 8, 12, 17]]), 0) == 4
+    assert longest_road_length(empty, route([[0, 4, 8, 12, 17], [8, 13, 18]]), 0) == 4
+    assert longest_road_length(empty, route([[0, 4, 8, 12, 7, 3, 0]]), 0) == 6
+    assert longest_road_length(empty, route([[0, 4, 8, 12, 7, 3, 0], [8, 13, 18]]), 0) == 8
+    assert longest_road_length(empty, route([[0, 4, 8, 12, 17]]), 1) == 0
+}
+
+test "R-LONG-3: a line stops at an opponent's building, and may start or end there" {
+    let buildings: [Option<Building>; 54] = [.None; 54]
+    let roads = route([[0, 4, 8, 12, 17]])
+    buildings[4] = .Some(Building { seat: 1, piece: .Settlement })
+    assert longest_road_length(buildings, roads, 0) == 3
+    buildings[4] = .Some(Building { seat: 0, piece: .Settlement })
+    assert longest_road_length(buildings, roads, 0) == 4
+}
+
+priv fn longest_road_of(state: State, seat: u8) -> u8 { longest_road_length(state.buildings, state.roads, seat) }
+
+/// Six roads around hex 4 and eight that leave it at corner 18: the example of R-LONG-2.
+priv fn longest_road_example() -> State {
+    let state = building_game()
+    building_line(mut state, 0, [8, 13, 18, 23, 17, 12, 8])
+    building_line(mut state, 0, [18, 24, 30, 35, 40, 45, 49, 52, 48])
+    state
+}
+
+/// `count` roads along the coast from position `from` of COAST_CORNERS.
+priv fn longest_road_coast(mut state: State, seat: u8, from: u64, count: u64) {
+    for i in from..from + count { state.roads[COAST_EDGES[i]] = .Some(seat) }
+}
+
+/// Seat 0 holds the award with 8 roads on corners 3, 0, 4, 1, 5, 2, 6, 10, 15. Seat 1 can pay for a settlement on
+/// corner 4 (2 roads + 6) or 5 (4 + 4). Seat 1 is active.
+priv fn longest_road_holder() -> State {
+    let state = building_game()
+    longest_road_coast(mut state, 0, 0, 8)
+    building_line(mut state, 1, [4, 8])
+    building_line(mut state, 1, [5, 9])
+    state.longest_road = .Some(0)
+    state.phase = .Main { turn: building_turn(1), dice: [3, 5], trade: Trade.none() }
+    state.receive(1, ResourceCounts { by: [5; 5] })
+    state
+}
+
+priv fn longest_road_event(previous: Option<u8>, holder: Option<u8>) -> Told {
+    .Everyone(.AwardChanged { award: .LongestRoad, previous, holder })
+}
+
+test "R-LONG-1 branches do not add up" {
+    let state = building_game()
+    assert longest_road_of(state, 0) == 0
+    building_line(mut state, 0, [8, 13, 18, 24])
+    assert longest_road_of(state, 0) == 3
+    building_line(mut state, 0, [13, 9])
+    assert longest_road_of(state, 0) == 3
+    building_line(mut state, 0, [9, 5, 1])
+    assert longest_road_of(state, 0) == 5
+}
+
+test "R-LONG-1 only connected roads of the same player count" {
+    let state = building_game()
+    building_line(mut state, 0, [8, 13, 18])
+    building_line(mut state, 1, [18, 24])
+    building_line(mut state, 0, [24, 30, 35, 40])
+    assert longest_road_of(state, 0) == 3 && longest_road_of(state, 1) == 1 && longest_road_of(state, 2) == 0
+}
+
+test "R-LONG-2 a ring of six with a tail of eight counts 14: a corner may repeat" {
+    let state = longest_road_example()
+    assert longest_road_of(state, 0) == 14
+    state.roads[edge_between(false, 18, 24) ?? 99] = .None
+    assert longest_road_of(state, 0) == 7
+    state.roads[edge_between(false, 24, 30) ?? 99] = .None
+    assert longest_road_of(state, 0) == 6
+}
+
+test "R-LONG-1 R-LONG-2 a ring with two branches uses the better one" {
+    let state = building_game()
+    building_line(mut state, 0, [8, 13, 18, 23, 17, 12, 8])
+    building_line(mut state, 0, [18, 24, 30])
+    assert longest_road_of(state, 0) == 8
+    building_line(mut state, 0, [13, 9])
+    assert longest_road_of(state, 0) == 8
+}
+
+test "R-LONG-2 two rings that touch count whole" {
+    // On this board two rings that share a corner share an edge too.
+    let state = building_game()
+    building_line(mut state, 0, [8, 13, 18, 23, 17, 12, 8])
+    building_line(mut state, 0, [13, 9, 14, 19, 24, 18])
+    assert longest_road_of(state, 0) == 11
+    // Rings around hexes 0 and 5, joined by the road 8-13.
+    let joined = building_game()
+    building_line(mut joined, 0, [0, 4, 8, 12, 7, 3, 0])
+    building_line(mut joined, 0, [9, 14, 19, 24, 18, 13, 9])
+    assert longest_road_of(joined, 0) == 6
+    building_line(mut joined, 0, [8, 13])
+    assert longest_road_of(joined, 0) == 13
+}
+
+test "R-LONG-3 a rival building in the middle cuts the line, at the end it does not" {
+    for piece in PIECE_ALL {
+        let state = building_game()
+        longest_road_coast(mut state, 0, 0, 8)
+        building_put(mut state, 1, 3, piece)
+        building_put(mut state, 1, 15, piece)
+        assert longest_road_of(state, 0) == 8
+        building_put(mut state, 1, 4, piece)
+        assert longest_road_of(state, 0) == 6
+        building_put(mut state, 2, 6, piece)
+        assert longest_road_of(state, 0) == 4
+    }
+}
+
+test "R-LONG-3 a rival building on a ring" {
+    let ring = building_game()
+    building_line(mut ring, 0, [8, 13, 18, 23, 17, 12, 8])
+    building_put(mut ring, 1, 12, .Settlement)
+    assert longest_road_of(ring, 0) == 6
+    building_put(mut ring, 1, 18, .Settlement)
+    assert longest_road_of(ring, 0) == 3
+    let away = longest_road_example()
+    building_put(mut away, 1, 12, .Settlement)
+    assert longest_road_of(away, 0) == 11
+    let junction = longest_road_example()
+    building_put(mut junction, 1, 18, .Settlement)
+    assert longest_road_of(junction, 0) == 8
+}
+
+test "R-LONG-3 the own buildings do not interrupt" {
+    let state = longest_road_example()
+    building_put(mut state, 0, 18, .Settlement)
+    building_put(mut state, 0, 30, .City)
+    assert longest_road_of(state, 0) == 14
+}
+
+test "R-LONG-4 four roads take nothing, the fifth takes the award" {
+    let state = building_game()
+    longest_road_coast(mut state, 0, 0, 3)
+    state.receive(0, ResourceCounts { by: [2; 5] })
+    let four = building_play(state, 0, .BuildRoad(COAST_EDGES[3]))?
+    assert four.state.longest_road == .None && four.log.told.len() == 1
+    let five = building_play(four.state, 0, .BuildRoad(COAST_EDGES[4]))?
+    assert five.state.longest_road == .Some(0) && five.state.points(0) == 2
+    assert five.log.told == [.Everyone(.RoadBuilt { seat: 0, edge: COAST_EDGES[4], source: .Purchase }), longest_road_event(.None, .Some(0))]
+}
+
+test "R-LONG-4 equal length does not take it, one more does" {
+    let state = building_game()
+    longest_road_coast(mut state, 1, 10, 5)
+    state.longest_road = .Some(1)
+    longest_road_coast(mut state, 0, 0, 4)
+    state.receive(0, ResourceCounts { by: [2; 5] })
+    let equal = building_play(state, 0, .BuildRoad(COAST_EDGES[4]))?
+    assert equal.state.longest_road == .Some(1) && equal.log.told.len() == 1
+    let longer = building_play(equal.state, 0, .BuildRoad(COAST_EDGES[5]))?
+    assert longer.state.longest_road == .Some(0) && longer.log.told[1] == longest_road_event(.Some(1), .Some(0))
+    assert longer.state.points(0) == 2 && longer.state.points(1) == 0
+}
+
+test "R-LONG-5 a cut that leaves the holder tied changes nothing" {
+    let state = longest_road_holder()
+    longest_road_coast(mut state, 2, 20, 6)
+    let after = building_play(state, 1, .BuildSettlement(4))?
+    assert longest_road_of(after.state, 0) == 6 && longest_road_of(after.state, 2) == 6
+    assert after.state.longest_road == .Some(0) && after.log.told.len() == 1
+}
+
+test "R-LONG-5 a cut gives the award to the one player who is now longest" {
+    let state = longest_road_holder()
+    longest_road_coast(mut state, 2, 20, 7)
+    longest_road_coast(mut state, 3, 12, 5)
+    let after = building_play(state, 1, .BuildSettlement(4))?
+    assert after.state.longest_road == .Some(2)
+    assert after.log.told == [.Everyone(.SettlementBuilt { seat: 1, corner: 4, source: .Purchase }), longest_road_event(.Some(0), .Some(2))]
+}
+
+test "R-LONG-5 a cut below five leaves nobody with it" {
+    let state = longest_road_holder()
+    longest_road_coast(mut state, 2, 20, 4)
+    let after = building_play(state, 1, .BuildSettlement(5))?
+    assert after.state.longest_road == .None && after.log.told[1] == longest_road_event(.Some(0), .None)
+}
+
+test "R-LONG-5 R-LONG-6 a tie between two others sets it aside until one of them is longer" {
+    let state = longest_road_holder()
+    longest_road_coast(mut state, 1, 12, 5)
+    longest_road_coast(mut state, 2, 20, 5)
+    let aside = building_play(state, 1, .BuildSettlement(5))?
+    assert aside.state.longest_road == .None && aside.log.told[1] == longest_road_event(.Some(0), .None)
+    // A road that leaves the tie changes nothing.
+    let still = building_play(aside.state, 1, .BuildRoad(edge_between(false, 9, 13) ?? 99))?
+    assert still.state.longest_road == .None && still.log.told.len() == 1
+    let broken_tie = building_play(still.state, 1, .BuildRoad(COAST_EDGES[17]))?
+    assert broken_tie.state.longest_road == .Some(1) && broken_tie.log.told[1] == longest_road_event(.None, .Some(1))
+}

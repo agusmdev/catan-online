@@ -1,0 +1,114 @@
+import { GameIcon } from '@/components/GameIcon'
+import { RESOURCE_FILL } from '@/components/ResourceChip'
+import { t } from '@/i18n/es'
+import { RESOURCE_VALUES, type Resource, type ResourceCounts } from '@/lib/engine/contract'
+import { cn } from '@/lib/utils'
+import type { CardsReceived, SeatStatistics } from '@/types/finished-game'
+import type { EndPlayer } from './players'
+import { SeatTable } from './SeatTable'
+
+const SOURCES = [
+  'starting',
+  'produced',
+  'year_of_plenty',
+  'monopoly',
+] as const satisfies (keyof CardsReceived)[]
+
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
+const total = (cards: ResourceCounts) => sum(RESOURCE_VALUES.map(resource => cards[resource]))
+const received = ({ received: from }: SeatStatistics, resource: Resource) =>
+  sum(SOURCES.map(source => from[source][resource]))
+
+interface CardTablesProps {
+  seats: SeatStatistics[]
+  players: EndPlayer[]
+}
+
+/** Which cards came in, and what for. */
+export function ReceivedCards({ seats, players }: CardTablesProps) {
+  const text = t.end.received
+  const most = Math.max(
+    1,
+    ...seats.flatMap(seat => RESOURCE_VALUES.map(resource => received(seat, resource)))
+  )
+  return (
+    <div className="space-y-6">
+      <SeatTable
+        caption={text.title}
+        head={text.resource}
+        players={players}
+        rows={[
+          ...RESOURCE_VALUES.map(resource => ({
+            key: resource,
+            label: (
+              <span className="flex items-center gap-2">
+                <GameIcon name={resource} className="size-6" />
+                {t.game.resource[resource]}
+              </span>
+            ),
+            values: seats.map(seat => {
+              const value = received(seat, resource)
+              return (
+                <>
+                  {value}
+                  <span aria-hidden className="mx-auto mt-0.5 flex h-[8px] w-10 justify-center">
+                    {value > 0 && (
+                      <span
+                        className={cn(
+                          'art rounded-xs border border-quill',
+                          RESOURCE_FILL[resource]
+                        )}
+                        style={{ width: `${(value / most) * 100}%` }}
+                      />
+                    )}
+                  </span>
+                </>
+              )
+            }),
+          })),
+          {
+            key: 'total',
+            label: text.total,
+            strong: true,
+            values: seats.map(seat =>
+              sum(RESOURCE_VALUES.map(resource => received(seat, resource)))
+            ),
+          },
+        ]}
+      />
+      <SeatTable
+        caption={text.source}
+        head={text.source}
+        players={players}
+        rows={SOURCES.map(source => ({
+          key: source,
+          label: text[source],
+          values: seats.map(seat => total(seat.received[source])),
+        }))}
+      />
+    </div>
+  )
+}
+
+/** What the robber, a 7 and the trades did. */
+export function MovedCards({ seats, players }: CardTablesProps) {
+  const text = t.end.moved
+  const rows: [label: string, value: (seat: SeatStatistics) => number][] = [
+    [text.stolen, seat => seat.stolen],
+    [text.lost, seat => seat.lost_to_theft],
+    [text.lostToMonopoly, seat => total(seat.lost_to_monopoly)],
+    [text.discarded, seat => total(seat.discarded)],
+    [text.playerTrades, seat => seat.player_trades.count],
+    [text.supplyTrades, seat => seat.supply_trades.count],
+    [text.given, seat => total(seat.player_trades.given) + total(seat.supply_trades.given)],
+    [text.got, seat => total(seat.player_trades.received) + total(seat.supply_trades.received)],
+  ]
+  return (
+    <SeatTable
+      caption={text.title}
+      head={text.what}
+      players={players}
+      rows={rows.map(([label, value]) => ({ key: label, label, values: seats.map(value) }))}
+    />
+  )
+}

@@ -1,0 +1,198 @@
+/// What a State or a View must have beyond its shape, so that no rule can trap on one. The engine only writes
+/// sound states: these checks are for damaged or invented input. They do not prove that a game could have led
+/// here (INV-3, INV-9 and INV-10 are for the tests).
+namespace engine
+
+pub fn state_is_sound(state: State) -> bool {
+    let seats = state.players.len()
+    state.config.colours.len() == seats && board_is_sound(state.board, state.buildings, state.roads, seats) && state.robber < state.board.hexes.len() && pieces_are_sound(state.buildings, state.roads, seats)
+        && seat_is_sound(state.longest_road, seats) && seat_is_sound(state.largest_army, seats) && state_cards_are_sound(state)
+        && state_phase_is_sound(state, seats)
+}
+
+/// The board that this many players use (R-BIG-1), with terrains, discs and ports as in R-COMP-2, R-COMP-4 and
+/// R-COMP-8, or R-BIG-2 and R-BIG-4. Every list has the length of that board, so no number leads outside one.
+priv fn board_is_sound(board: Board, buildings: [Option<Building>], roads: [Option<u8>], seats: u64) -> bool {
+    let large = seats_need_large(seats)
+    if board.hexes.len() != hexes_on(large) || buildings.len() != corners_on(large) || roads.len() != edges_on(large) { return false }
+    if board.ports.len() != if large { 11u64 } else { 9 } { return false }
+    let terrains: [u8; 5] = [0; 5]
+    let discs: [u8; 13] = [0; 13]
+    for hex in board.hexes {
+        if hex is .Land { terrain, number } {
+            terrains[terrain.index()] += 1
+            discs[number] += 1
+        }
+    }
+    let kinds: [u8; 5] = [0; 5]
+    let after: u8 = 0
+    for port in board.ports {
+        if port.edge() < after || port.edge() >= edges_on(large) || edge_hexes(large, port.edge()).len() != 1 { return false }
+        after = port.edge() + 1
+        if port is .Resource { resource, .. } { kinds[resource.index()] += 1 }
+    }
+    if large { return terrains == [6, 5, 6, 6, 5] && discs == [0, 0, 2, 3, 3, 3, 3, 0, 3, 3, 3, 3, 2] && kinds == [1, 1, 2, 1, 1] }
+    terrains == [4, 3, 4, 4, 3] && discs == [0, 0, 1, 2, 2, 2, 2, 0, 2, 2, 2, 2, 1] && kinds == [1; 5]
+}
+
+/// Seats that play, and no more pieces than R-COMP-7.
+priv fn pieces_are_sound(buildings: [Option<Building>], roads: [Option<u8>], seats: u64) -> bool {
+    for spot in buildings {
+        if spot is .Some(building) && building.seat >= seats { return false }
+    }
+    for road in roads {
+        if !seat_is_sound(road, seats) { return false }
+    }
+    for seat in 0..seats.to_u8() {
+        let on = pieces_on_board(buildings, roads, seat)
+        if on.roads > PIECES.roads || on.settlements > PIECES.settlements || on.cities > PIECES.cities { return false }
+    }
+    true
+}
+
+priv fn seat_is_sound(seat: Option<u8>, seats: u64) -> bool {
+    if seat is .Some(s) { s < seats } else { true }
+}
+
+/// INV-1 and INV-8.
+priv fn state_cards_are_sound(state: State) -> bool {
+    let bought = NO_DEVELOPMENT
+    let large = seats_need_large(state.players.len())
+    if state.phase.turn() is .Some(turn) { bought = turn.bought }
+    for i in 0..5u64 {
+        let sum = state.supply.by[i].to_u64()
+        for player in state.players { sum += player.resources.by[i].to_u64() }
+        if sum != cards_of_each(large).to_u64() { return false }
+    }
+    let kinds = deck_kinds(large)
+    for card in DEVELOPMENT_CARD_ALL {
+        let sum = bought.of(card).to_u64()
+        for player in state.players { sum += player.development.of(card).to_u64() }
+        for one in state.deck {
+            if one == card { sum += 1 }
+        }
+        for playable in PLAYABLE_CARD_ALL {
+            if playable.held() == card {
+                for player in state.players { sum += player.played.of(playable).to_u64() }
+            }
+        }
+        if sum != kinds[card.index()].to_u64() { return false }
+    }
+    true
+}
+
+/// Whether the seats play and ascend, each once.
+priv fn seats_ascend(list: Vec<u8>, seats: u64) -> bool {
+    for i in 0..list.len() {
+        if list[i] >= seats || (i > 0 && list[i - 1] >= list[i]) { return false }
+    }
+    true
+}
+
+priv fn state_phase_is_sound(state: State, seats: u64) -> bool {
+    if state.phase.turn() is .Some(turn) && (turn.active >= seats || turn.first >= seats) { return false }
+    // Before the first turn a hand has at most the 3 cards of one corner (R-SET-6, R-FIX-7), so the supply can
+    // always pay the next one.
+    if state.phase.turn().is_none() {
+        for player in state.players {
+            if player.resources.total() > 3 { return false }
+        }
+    }
+    if state.phase.turn() is .Some(turn) && turns_is_paired(turn.number, seats) {
+        // The partner never rolls, and nothing is open between players (R-BIG-9, R-BIG-10).
+        if state.phase is .Roll { .. } || state.phase is .Discard { .. } { return false }
+        if state.phase is .Main { trade, .. } && (trade.offer.is_some() || !trade.proposals.is_empty()) { return false }
+    }
+    match state.phase {
+        .FirstPlayer { round } => round_is_sound(round, seats)
+        .SetupSettlement { first, active, .. } => first < seats && active < seats
+        .SetupRoad { first, active, settlement, .. } => first < seats && settlement < state.buildings.len() && state.buildings[settlement] == .Some(Building { seat: active, piece: .Settlement }) && active < seats
+        .Discard { pending, .. } => {
+            for seat in pending {
+                if seat >= seats || robber_owed(state.players[seat].resources.total()) == 0 { return false }
+            }
+            seats_ascend(pending, seats)
+        }
+        .Steal { turn, .. } => robber_targets(state.buildings, state.robber, turn.active).len() >= 2
+        .Main { turn, trade, .. } => {
+            if !trade_is_sound(trade, turn.active, seats) { return false }
+            for proposal in trade.proposals {
+                if !state.players[proposal.seat].resources.holds(proposal.give) { return false }
+            }
+            if trade.offer is .Some(open) && open is .Offer { get, answers, .. } {
+                for answer in answers {
+                    if answer.accepted && !state.players[answer.seat].resources.holds(get) { return false }
+                }
+            }
+            true
+        }
+        .Roll { .. } | .MoveRobber { .. } | .RoadBuilding { .. } | .Finished { .. } => true
+    }
+}
+
+priv fn round_is_sound(round: Vec<FirstPlayerRoll>, seats: u64) -> bool {
+    let list: Vec<u8> = []
+    let waiting = false
+    for roll in round {
+        list.push(roll.seat)
+        if roll.dice.is_none() { waiting = true }
+    }
+    waiting && seats_ascend(list, seats)
+}
+
+/// Opponents only, ascending, and nobody with both an acceptance and a proposal (O-TRADE-3).
+priv fn trade_is_sound(trade: Trade, active: u8, seats: u64) -> bool {
+    let authors: Vec<u8> = []
+    for proposal in trade.proposals { authors.push(proposal.seat) }
+    let answering: Vec<u8> = []
+    if trade.offer is .Some(open) && open is .Offer { answers, .. } {
+        for answer in answers {
+            answering.push(answer.seat)
+            if answer.accepted && authors.contains(answer.seat) { return false }
+        }
+    }
+    seats_ascend(authors, seats) && seats_ascend(answering, seats) && !authors.contains(active) && !answering.contains(active)
+}
+
+/// The most points on the table: 5 settlements, 4 cities and both awards (R-COMP-7). A hand adds 5 cards.
+const VIEW_MOST_PUBLIC_POINTS: u32 = 17
+const VIEW_MOST_POINTS: u32 = 22
+
+pub fn view_is_sound(view: SeatView) -> bool {
+    let all = view.public
+    let seats = all.players.len()
+    if view.seat >= seats || !board_is_sound(all.board, all.buildings, all.roads, seats) || all.robber >= all.board.hexes.len() || !pieces_are_sound(all.buildings, all.roads, seats) { return false }
+    for i in 0..seats {
+        // The bots calculate with the points, and the contract gives them no maximum.
+        if all.players[i].seat != i || all.players[i].public_points > VIEW_MOST_PUBLIC_POINTS { return false }
+    }
+    if view.own.points > VIEW_MOST_POINTS { return false }
+    let own = all.players[view.seat]
+    if own.resource_cards != view.own.resources.total() { return false }
+    seats_ascend(all.must_act, seats) && seat_is_sound(all.longest_road, seats) && seat_is_sound(all.largest_army, seats)
+        && view_phase_is_sound(view, seats)
+}
+
+priv fn view_turn_is_sound(turn: PublicTurn, seats: u64) -> bool { turn.first < seats && turn.active < seats }
+
+priv fn view_phase_is_sound(view: SeatView, seats: u64) -> bool {
+    match view.public.phase {
+        .FirstPlayer { round } => round_is_sound(round, seats)
+        .SetupSettlement { first, active, .. } => first < seats && active < seats
+        .SetupRoad { first, active, settlement, .. } => first < seats && active < seats && settlement < view.public.buildings.len()
+        .Roll { turn } => view_turn_is_sound(turn, seats)
+        .Discard { turn, owed, .. } => {
+            let list: Vec<u8> = []
+            for one in owed {
+                list.push(one.seat)
+                if one.seat == view.seat && one.count != robber_owed(view.own.resources.total()) { return false }
+            }
+            view_turn_is_sound(turn, seats) && seats_ascend(list, seats)
+        }
+        .MoveRobber { turn, .. } => view_turn_is_sound(turn, seats)
+        .Steal { turn, targets, .. } => view_turn_is_sound(turn, seats) && targets == robber_targets(view.public.buildings, view.public.robber, turn.active)
+        .Main { turn, trade, .. } => view_turn_is_sound(turn, seats) && trade_is_sound(trade, turn.active, seats)
+        .RoadBuilding { turn, .. } => view_turn_is_sound(turn, seats)
+        .Finished { turn, winner, .. } => view_turn_is_sound(turn, seats) && winner < seats
+    }
+}

@@ -1,0 +1,198 @@
+namespace engine
+
+/// A whole game from a seed, played as the server does: first everybody who may answer, then whoever must act.
+/// Checks every move and returns how many there were, and the last state.
+priv fn bot_test_game(levels: [BotLevel], mode: BoardMode, seed: u64) -> (u64, State) {
+    let luck = ViewsLuck { at: seed }
+    let colours: Vec<Colour> = []
+    for i in 0..levels.len() { colours.push(COLOUR_ALL[i]) }
+    let chance = Chance.new(bot_test_bytes(mut luck, 192))
+    let state = generation_new(Config { mode, colours }, mut chance)
+    let moves: u64 = 0
+    let turn: u32 = 0
+    let in_turn: u64 = 0
+    let refused: Vec<(ResourceCounts, ResourceCounts)> = []
+    while !(state.phase is .Finished { .. }) {
+        let must = views_public(state).must_act.clone()
+        let mover: Option<(u8, Move)> = .None
+        for waiting in 0..2u64 {
+            for seat in 0..state.seats() {
+                if mover.is_some() || must.contains(seat) != (waiting == 1) { continue }
+                let chosen = bot_choose(views_seat(state, seat), bot_style(levels[seat]), bot_test_bytes(mut luck, 8))
+                // O-TIME-4: somebody who must act always does.
+                assert chosen.is_some() || waiting == 0
+                if chosen is .Some(move_) { mover = .Some((seat, move_)) }
+            }
+        }
+        let .Some(one) = mover else { return (0, state) }
+        assert fixture_answer(state, one.0, .Good(one.1)) == "ok"
+        let now: u32 = if state.phase.turn() is .Some(t) { t.number } else { 0 }
+        in_turn = if now == turn { in_turn + 1 } else { 0 }
+        if now != turn { refused.clear() }
+        turn = now
+        // Few offers, and none twice after a refusal.
+        if one.1 is .OfferTrade { give, get } {
+            assert !refused.contains((give, get))
+            refused.push((give, get))
+        }
+        if one.1 is .ConfirmTrade { .. } { refused.clear() }
+        assert in_turn < 80
+        let step = Step { state: state.clone(), seat: one.0, chance: Chance.new(bot_test_bytes(mut luck, 8)), log: Log.new() }
+        step.run(one.1)
+        state = step.state.clone()
+        moves += 1
+        assert moves < 5000
+    }
+    (moves, state)
+}
+
+priv fn bot_test_bytes(mut luck: ViewsLuck, count: u64) -> Vec<u8> {
+    let bytes: Vec<u8> = []
+    for _i in 0..count { bytes.push(luck.below(256).to_u8()) }
+    bytes
+}
+
+test "O-BOT-1 and O-BOT-2: bots of every level finish games of 3 and 4 with legal moves only" {
+    for seed in 1..4u64 {
+        let four = bot_test_game([.Easy, .Medium, .Hard, .Easy], .Variable, seed)
+        assert four.0 > 100 && four.1.phase is .Finished { turn } && four.1.points(turn.active) >= POINTS_TO_WIN
+        let three = bot_test_game([.Hard, .Easy, .Medium], .Fixed, seed + 100)
+        assert three.0 > 100
+    }
+}
+
+test "O-MOVE-1 and O-TIME-4: in any sound state the choice is legal, and there is one if the seat must act" {
+    let luck = ViewsLuck { at: 31 }
+    let answered: u64 = 0
+    for n in 0..300u64 {
+        let state = views_test_state(n % 10, mut luck)
+        let must = views_public(state).must_act.clone()
+        for seat in 0..state.seats() {
+            let view = views_seat(state, seat)
+            // Pieces dealt at random may leave no place for a road or settlement; a real game always has one.
+            if state.phase is .SetupSettlement { .. } | .SetupRoad { .. } | .RoadBuilding { .. } && legal_moves(view).moves.is_empty() { continue }
+            for level in BOT_LEVEL_ALL {
+                let chosen = bot_choose(view, bot_style(level), bot_test_bytes(mut luck, 8))
+                if must.contains(seat) { assert chosen.is_some() }
+                if chosen is .Some(move_) {
+                    answered += 1
+                    assert fixture_answer(state, seat, .Good(move_)) == "ok"
+                }
+            }
+        }
+    }
+    assert answered > 600
+}
+
+test "a view with more points than a game can give is not sound, so no bot calculates with them" {
+    let view = views_seat(fixture_main(), 1)
+    assert view_is_sound(view)
+    let table = view.clone()
+    table.public.players[0].public_points = 1000000000
+    assert !view_is_sound(table)
+    let own = view.clone()
+    own.own.points = 1000000000
+    assert !view_is_sound(own)
+}
+
+test "O-BOT-2 and INV-5: hidden cards of others change nothing in what a bot does" {
+    let luck = ViewsLuck { at: 32 }
+    for n in 0..200u64 {
+        let state = views_test_state(n % 10, mut luck)
+        let seat = luck.below(state.players.len()).to_u8()
+        let twin = views_test_twin(state, seat, mut luck)
+        let bytes = bot_test_bytes(mut luck, 8)
+        for level in BOT_LEVEL_ALL { assert bot_choose(views_seat(state, seat), bot_style(level), bytes) == bot_choose(views_seat(twin, seat), bot_style(level), bytes) }
+    }
+}
+
+/// Seat 1 answers an offer of seat 0.
+priv fn bot_test_offer(points: u8, hand: [u8; 5], give: [u8; 5], get: [u8; 5], level: BotLevel) -> Option<Move> {
+    let state = fixture_main()
+    state.receive(1, ResourceCounts { by: hand })
+    state.receive(0, ResourceCounts { by: [2, 2, 2, 2, 2] })
+    // Cities, for the points that everybody sees (R-WIN-1).
+    let left = points - 2
+    for corner in 0..54u64 {
+        if left > 0 && state.buildings[corner] == .Some(Building { seat: 0, piece: .Settlement }) {
+            state.buildings[corner] = .Some(Building { seat: 0, piece: .City })
+            left -= 1
+        }
+    }
+    if left > 0 { state.longest_road = .Some(0) }
+    if left > 2 { state.largest_army = .Some(0) }
+    state.set_trade(Trade { offer: .Some(.Offer { give: ResourceCounts { by: give }, get: ResourceCounts { by: get }, answers: [] }), proposals: [] })
+    bot_choose(views_seat(state, 1), bot_style(level), [0u8; 8])
+}
+
+test "O-TRADE-2: a bot takes the card that completes a city, and answers a bad offer with no at once" {
+    for level in BOT_LEVEL_ALL {
+        // It lacks one ore, and has wood to spare.
+        assert bot_test_offer(2, [2, 0, 0, 2, 2], [0, 0, 0, 0, 1], [1, 0, 0, 0, 0], level) is .Some(move_) && move_ is .AcceptTrade { .. }
+        // One ore for all of its wheat.
+        assert bot_test_offer(2, [0, 0, 0, 2, 3], [1, 0, 0, 0, 0], [0, 0, 0, 2, 0], level) is .Some(move_) && move_ is .DeclineTrade { .. }
+    }
+}
+
+test "O-BOT-2: nobody with 8 points on the table gets a card from a bot" {
+    for level in BOT_LEVEL_ALL { assert bot_test_offer(8, [2, 0, 0, 2, 2], [0, 0, 0, 0, 1], [1, 0, 0, 0, 0], level) is .Some(move_) && move_ is .DeclineTrade { .. } }
+}
+
+test "O-TRADE-9: asked for a card without a price, a bot names one" {
+    let state = fixture_main()
+    state.receive(1, ResourceCounts { by: [3, 0, 0, 2, 2] })
+    state.receive(0, ResourceCounts { by: [0, 0, 0, 0, 4] })
+    state.set_trade(Trade { offer: .Some(.Request { give: NO_CARDS, get: cards_of(.Wood, 1) }), proposals: [] })
+    for level in BOT_LEVEL_ALL {
+        assert bot_choose(views_seat(state, 1), bot_style(level), [0u8; 8]) is .Some(move_) && move_ is .ProposeTrade { give, get, .. } && give == cards_of(.Wood, 1) && get.total() == 1
+    }
+}
+
+test "R-TRADE-2: a chain of one-for-one offers cannot drain a bot" {
+    let luck = ViewsLuck { at: 33 }
+    for level in BOT_LEVEL_ALL {
+        for _game in 0..6u64 {
+            let hand = NO_CARDS
+            for _i in 0..5u64 { hand.by[luck.below(5)] += 1 }
+            let count = hand.total()
+            let taken: u64 = 0
+            for _offer in 0..60u64 {
+                let give = NO_CARDS
+                let get = NO_CARDS
+                give.by[luck.below(5)] = 1
+                get.by[luck.below(5)] = 1
+                if give == get { continue }
+                if bot_test_offer(2, hand.by, give.by, get.by, level) is .Some(move_) && move_ is .AcceptTrade { .. } {
+                    hand = hand.minus(get).plus(give)
+                    taken += 1
+                }
+            }
+            assert hand.total() == count && taken < 12
+        }
+    }
+}
+
+test "R-WIN-2: with 9 points, every bot takes the city that wins at once" {
+    let state = fixture_main()
+    state.buildings[31] = .Some(Building { seat: 0, piece: .City })
+    state.longest_road = .Some(0)
+    state.largest_army = .Some(0)
+    state.players[0].development.by[DevelopmentCard.VictoryPoint.index()] = 2
+    state.receive(0, COST_CITY.plus(COST_DEVELOPMENT))
+    assert state.points(0) == 9
+    for level in BOT_LEVEL_ALL { assert bot_choose(views_seat(state, 0), bot_style(level), [0u8; 8]) == .Some(.BuildCity(40)) }
+}
+
+test "R-SEVEN-1: a bot keeps the cards of its city and puts back the heap" {
+    let state = fixture_state(.Discard { turn: fixture_turn(), dice: [3, 4], pending: [0] })
+    state.receive(0, ResourceCounts { by: [0, 0, 5, 2, 3] })
+    for level in BOT_LEVEL_ALL {
+        assert bot_choose(views_seat(state, 0), bot_style(level), [0u8; 8]) is .Some(move_) && move_ is .Discard { cards } && cards == cards_of(.Wool, 5)
+    }
+}
+
+test "O-TRADE-1: no offer that a counteroffer could lead back to" {
+    // One ore short of a card, with wool for it. After a trade for brick and the card, the same offer would be next.
+    assert bot_trade_returns(ResourceCounts { by: [0, 0, 3, 1, 0] }, cards_of(.Wool, 1), cards_of(.Ore, 1))
+    assert !bot_trade_returns(ResourceCounts { by: [2, 0, 0, 0, 0] }, cards_of(.Wood, 1), cards_of(.Ore, 1))
+}

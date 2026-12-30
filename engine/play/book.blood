@@ -1,0 +1,455 @@
+/// What a legal move must do: the next state and the events for each audience, written again from
+/// contracts/rules.md and the event table of contracts/engine.md.
+namespace play
+
+priv enum Heard {
+    All(engine.PublicEvent)
+    Secret(engine.SecretEvent)
+}
+
+pub struct Book {
+    pub state: engine.State
+    /// The longest route of each seat in `state`.
+    pub routes: [u8; 6]
+    heard: Vec<Heard>
+}
+
+pub fn Book.of(state: engine.State, routes: [u8; 6]) -> Book { Book { state: state.clone(), routes, heard: [] } }
+
+priv fn Book.say(mut b: Book, move event: engine.PublicEvent) { b.heard.push(.All(event)) }
+
+/// Cards from the supply to a hand.
+priv fn Book.take(mut b: Book, seat: u8, cards: [u8; 5]) {
+    for i in 0..5u64 {
+        b.state.supply.by[i] -= cards[i]
+        b.state.players[seat].resources.by[i] += cards[i]
+    }
+}
+
+/// Cards from a hand to the supply.
+priv fn Book.pay(mut b: Book, seat: u8, cards: [u8; 5]) {
+    for i in 0..5u64 {
+        b.state.players[seat].resources.by[i] -= cards[i]
+        b.state.supply.by[i] += cards[i]
+    }
+}
+
+priv fn Book.pass_on(mut b: Book, giver: u8, taker: u8, cards: [u8; 5]) {
+    for i in 0..5u64 {
+        b.state.players[giver].resources.by[i] -= cards[i]
+        b.state.players[taker].resources.by[i] += cards[i]
+    }
+}
+
+pub fn one_of(resource: u64) -> [u8; 5] {
+    let cards: [u8; 5] = [0; 5]
+    cards[resource] = 1
+    cards
+}
+
+priv fn no_trade() -> engine.Trade { engine.Trade { offer: .None, proposals: [] } }
+
+priv fn first_turn(number: u32, first: u8, active: u8) -> engine.Turn {
+    engine.Turn { number, first, active, development_played: false, bought: engine.DevelopmentCounts { by: [0; 5] } }
+}
+
+priv fn go_back(to: engine.Resume, turn: engine.Turn) -> engine.Phase {
+    match to {
+        .Roll => .Roll(turn)
+        .Main { dice } => .Main { turn, dice, trade: no_trade() }
+    }
+}
+
+/// Plays a move that the referee allows.
+pub fn Book.play(mut b: Book, map: Island, seat: u8, move_: engine.Move, entropy: Vec<u8>) {
+    b.heard.clear()
+    let dice = Dice.new(entropy)
+    let seats = seats_of(b.state)
+    match move_ {
+        .RollFirst => b.roll_first(seat, dice.two())
+        .PlaceSettlement { corner } => {
+            let .SetupSettlement { first, round, active } = b.state.phase else { return }
+            b.state.buildings[corner] = .Some(engine.Building { seat, piece: .Settlement })
+            b.say(.SettlementBuilt { seat, corner, source: .Setup })
+            if round == 2 {
+                let cards: [u8; 5] = [0; 5]
+                for hex in map.hexes_at[corner] {
+                    if hex != NOWHERE && yields(b.state.board.hexes[hex]) != NOWHERE { cards[yields(b.state.board.hexes[hex])] += 1 }
+                }
+                b.take(seat, cards)
+                b.say(.StartingResources { seat, cards: engine.ResourceCounts { by: cards } })
+            }
+            b.state.phase = .SetupRoad { first, round, active, settlement: corner }
+        }
+        .PlaceRoad { edge } => {
+            b.state.roads[edge] = .Some(seat)
+            if b.state.phase is .SetupRoad { first, round, .. } {
+                b.say(.RoadBuilt { seat, edge, source: .Setup })
+                // How many places from the first player, clockwise.
+                let place = (seat + seats - first) % seats
+                if round == 1 && place + 1 < seats { b.state.phase = .SetupSettlement { first, round: 1, active: (seat + 1) % seats } }
+                else if round == 1 { b.state.phase = .SetupSettlement { first, round: 2, active: seat } }
+                else if place > 0 { b.state.phase = .SetupSettlement { first, round: 2, active: (first + place - 1) % seats } }
+                else {
+                    b.state.phase = .Roll(first_turn(1, first, first))
+                    b.say(.TurnStarted { seat: first, number: 1 })
+                }
+            } else if b.state.phase is .RoadBuilding { turn, remaining, resume } {
+                b.say(.RoadBuilt { seat, edge, source: .RoadBuilding })
+                b.state.phase = if remaining == 2 && can_lay_road(map, b.state, seat) { .RoadBuilding { turn, remaining: 1, resume } } else { go_back(resume, turn) }
+            }
+        }
+        .RollDice => b.roll(seat, dice.two())
+        .PlayKnight => {
+            let back = b.card_played(seat, .Knight, 0)
+            let .Some(turn) = turn_of(b.state.phase) else { return }
+            b.state.phase = .MoveRobber { turn, cause: .Knight, resume: back }
+        }
+        .PlayRoadBuilding => {
+            let back = b.card_played(seat, .RoadBuilding, 2)
+            let .Some(turn) = turn_of(b.state.phase) else { return }
+            if can_lay_road(map, b.state, seat) { b.state.phase = .RoadBuilding { turn, remaining: 2, resume: back } }
+        }
+        .PlayYearOfPlenty { cards } => {
+            let _ = b.card_played(seat, .YearOfPlenty, 3)
+            b.take(seat, cards.by)
+            b.say(.YearOfPlentyTaken { seat, cards })
+        }
+        .PlayMonopoly { resource } => {
+            let _ = b.card_played(seat, .Monopoly, 4)
+            let losses: Vec<engine.MonopolyLoss> = []
+            for other in 0..seats {
+                let count = b.state.players[other].resources.by[resource.index()]
+                if other == seat || count == 0 { continue }
+                b.state.players[other].resources.by[resource.index()] = 0
+                b.state.players[seat].resources.by[resource.index()] += count
+                losses.push(engine.MonopolyLoss { seat: other, count })
+            }
+            b.say(.MonopolyTaken { seat, resource, losses })
+        }
+        .Discard { cards } => {
+            let .Discard { turn, dice: rolled, pending } = b.state.phase else { return }
+            b.pay(seat, cards.by)
+            b.say(.CardsDiscarded { seat, cards })
+            let left = [one for one in pending if one != seat]
+            b.state.phase = if left.len() == 0 { .MoveRobber { turn, cause: .Seven, resume: .Main(rolled) } } else { .Discard { turn, dice: rolled, pending: left } }
+        }
+        .MoveRobber { hex } => {
+            let .MoveRobber { turn, resume, .. } = b.state.phase else { return }
+            b.say(.RobberMoved { seat, origin: b.state.robber, hex })
+            b.state.robber = hex
+            let count: u64 = 0
+            let last: u8 = 0
+            let there = victims(b.state, hex, seat)
+            for other in 0..6u8 {
+                if there[other] {
+                    count += 1
+                    last = other
+                }
+            }
+            if count == 1 { b.steal(seat, last, mut dice) }
+            b.state.phase = if count > 1 { .Steal { turn, resume } } else { go_back(resume, turn) }
+        }
+        .Steal { seat: victim } => {
+            let .Steal { turn, resume } = b.state.phase else { return }
+            b.steal(seat, victim, mut dice)
+            b.state.phase = go_back(resume, turn)
+        }
+        .BuildRoad { edge } => {
+            b.pay(seat, PRICE_ROAD)
+            b.state.roads[edge] = .Some(seat)
+            b.say(.RoadBuilt { seat, edge, source: .Purchase })
+        }
+        .BuildSettlement { corner } => {
+            b.pay(seat, PRICE_SETTLEMENT)
+            b.state.buildings[corner] = .Some(engine.Building { seat, piece: .Settlement })
+            b.say(.SettlementBuilt { seat, corner, source: .Purchase })
+        }
+        .BuildCity { corner } => {
+            b.pay(seat, PRICE_CITY)
+            b.state.buildings[corner] = .Some(engine.Building { seat, piece: .City })
+            b.say(.CityBuilt { seat, corner })
+        }
+        .BuyDevelopment => {
+            let .Main { turn, dice: rolled, .. } = b.state.phase else { return }
+            b.pay(seat, PRICE_CARD)
+            let card = b.state.deck[0]
+            b.state.deck = b.state.deck.slice(1, b.state.deck.len())
+            turn.bought.by[card.index()] += 1
+            b.state.phase = .Main { turn, dice: rolled, trade: no_trade() }
+            b.heard.push(.Secret(.DevelopmentBoughtSeen { seat, card }))
+        }
+        .TradeSupply { give, rate, get } => {
+            let cards: [u8; 5] = [0; 5]
+            cards[give.index()] = rate
+            b.pay(seat, cards)
+            b.take(seat, one_of(get.index().to_u64()))
+            b.say(.SupplyTraded { seat, give, rate, get })
+        }
+        .ConfirmTrade { seat: partner, give, get } => {
+            b.pass_on(seat, partner, give.by)
+            b.pass_on(partner, seat, get.by)
+            b.say(.TradeCompleted { seat, partner, give, get })
+        }
+        .EndTurn => {
+            let .Main { turn, dice: rolled, .. } = b.state.phase else { return }
+            for i in 0..5u64 { b.state.players[seat].development.by[i] += turn.bought.by[i] }
+            let number = turn.number + 1
+            // O-BIG-1, counted from the first player. A game of 3 or 4 has no second parts.
+            let steps: u32 = if !many(b.state) { number - 1 } else if number % 2 == 1 { (number - 1) / 2 } else { (number - 2) / 2 + 3 }
+            let next = ((turn.first.to_u32() + steps) % seats.to_u32()).to_u8()
+            b.state.phase = if is_partner(b.state, number) { .Main { turn: first_turn(number, turn.first, next), dice: rolled, trade: no_trade() } } else { .Roll(first_turn(number, turn.first, next)) }
+            b.say(.TurnStarted { seat: next, number })
+        }
+        .OfferTrade { .. } | .CancelOffer | .AcceptTrade { .. } | .DeclineTrade { .. } | .ProposeTrade { .. } | .WithdrawProposal => b.talk(seat, move_)
+    }
+    // O-TRADE-7. What only talks changed `trade` itself.
+    if !is_answer(move_) && !(move_ is .OfferTrade { .. } | .CancelOffer) && b.state.phase is .Main { turn, dice: rolled, .. } { b.state.phase = .Main { turn, dice: rolled, trade: no_trade() } }
+    b.awards(map, seat, move_)
+    b.victory()
+}
+
+priv fn Book.roll_first(mut b: Book, seat: u8, dice: [u8; 2]) {
+    let .FirstPlayer { round: before } = b.state.phase else { return }
+    let round = [if one.seat == seat { engine.FirstPlayerRoll { seat, dice: .Some(dice) } } else { one } for one in before]
+    b.say(.FirstPlayerRolled { seat, dice })
+    let top: u8 = 0
+    for one in round {
+        let .Some(two) = one.dice else {
+            b.state.phase = .FirstPlayer(round)
+            return
+        }
+        top = std.num.max(top, two[0] + two[1])
+    }
+    let ahead: Vec<u8> = []
+    for one in round {
+        if one.dice is .Some(two) && two[0] + two[1] == top { ahead.push(one.seat) }
+    }
+    if ahead.len() > 1 {
+        b.state.phase = .FirstPlayer([engine.FirstPlayerRoll { seat: one, dice: .None } for one in ahead])
+        b.say(.FirstPlayerTied(ahead))
+        return
+    }
+    let first = ahead[0]
+    b.say(.FirstPlayerChosen(first))
+    if b.state.config.mode == .Variable {
+        b.state.phase = .SetupSettlement { first, round: 1, active: first }
+        return
+    }
+    for one in 0..seats_of(b.state) { b.say(.StartingResources { seat: one, cards: b.state.players[one].resources }) }
+    b.state.phase = .Roll(first_turn(1, first, first))
+    b.say(.TurnStarted { seat: first, number: 1 })
+}
+
+/// R-PROD, or a 7.
+priv fn Book.roll(mut b: Book, seat: u8, dice: [u8; 2]) {
+    let .Roll { turn } = b.state.phase else { return }
+    b.say(.DiceRolled { seat, dice })
+    let total = dice[0] + dice[1]
+    if total == 7 {
+        let pending = [one for one in 0..seats_of(b.state) if sum(b.state.players[one].resources.by) > 7]
+        b.state.phase = if pending.len() == 0 { .MoveRobber { turn, cause: .Seven, resume: .Main(dice) } } else { .Discard { turn, dice, pending } }
+        return
+    }
+    let due: [[u8; 5]; 6] = [[0; 5]; 6]
+    let hexes: Vec<u8> = []
+    for hex in 0..b.state.board.hexes.len().to_u8() {
+        let rolled = if b.state.board.hexes[hex] is .Land { number, .. } { number == total } else { false }
+        if !rolled || hex == b.state.robber { continue }
+        hexes.push(hex)
+        for corner in corners_of(many(b.state), hex) {
+            if b.state.buildings[corner] is .Some(one) { due[one.seat][yields(b.state.board.hexes[hex])] += if one.piece == .City { 2 } else { 1 } }
+        }
+    }
+    let shortages: Vec<engine.Shortage> = []
+    for i in 0..5u64 {
+        let all = due[0][i] + due[1][i] + due[2][i] + due[3][i] + due[4][i] + due[5][i]
+        let there = b.state.supply.by[i]
+        if all <= there { continue }
+        let only: Option<u8> = .None
+        for one in 0..6u8 {
+            // R-PROD-6: one player who is due everything. R-PROD-5: nobody gets any.
+            if due[one][i] == all { only = .Some(one) }
+            due[one][i] = if only == .Some(one) { there } else { 0 }
+        }
+        shortages.push(engine.Shortage { resource: engine.RESOURCE_ALL[i], supply: there, receiver: only })
+    }
+    let gains: Vec<engine.Gain> = []
+    for one in 0..seats_of(b.state) {
+        if sum(due[one]) == 0 { continue }
+        b.take(one, due[one])
+        gains.push(engine.Gain { seat: one, cards: engine.ResourceCounts { by: due[one] } })
+    }
+    b.say(.ResourcesProduced { hexes, gains, shortages })
+    b.state.phase = .Main { turn, dice, trade: no_trade() }
+}
+
+/// Spends a card and marks the turn. Returns the phase to go back to.
+priv fn Book.card_played(mut b: Book, seat: u8, card: engine.PlayableCard, kind: u64) -> engine.Resume {
+    b.state.players[seat].development.by[kind] -= 1
+    b.state.players[seat].played.by[card.index()] += 1
+    b.say(.DevelopmentPlayed { seat, card })
+    if b.state.phase is .Main { turn, dice, .. } {
+        b.state.phase = .Main { turn: engine.Turn { development_played: true, ..turn }, dice, trade: no_trade() }
+        return .Main(dice)
+    }
+    if b.state.phase is .Roll { turn } { b.state.phase = .Roll(engine.Turn { development_played: true, ..turn }) }
+    .Roll
+}
+
+/// O-RAND-5: the victim's cards in order, and the one that is drawn.
+priv fn Book.steal(mut b: Book, thief: u8, victim: u8, mut dice: Dice) {
+    let cards: Vec<u64> = []
+    for i in 0..5u64 {
+        for _n in 0..b.state.players[victim].resources.by[i] { cards.push(i) }
+    }
+    if cards.is_empty() {
+        b.say(.TheftEmpty { thief, victim })
+        return
+    }
+    let taken = cards[dice.draw(cards.len())]
+    b.pass_on(victim, thief, one_of(taken))
+    b.heard.push(.Secret(.TheftSeen { thief, victim, resource: engine.RESOURCE_ALL[taken] }))
+}
+
+/// O-TRADE-1 to O-TRADE-3 and O-TRADE-9.
+priv fn Book.talk(mut b: Book, seat: u8, move_: engine.Move) {
+    let .Main { turn, dice, trade } = b.state.phase else { return }
+    let offer = trade.offer.clone()
+    // The state of each seat: its answer (0 none, 1 no, 2 yes) and its proposal.
+    let answer: [u8; 6] = [0; 6]
+    if offer is .Some(open) && open is .Offer { answers, .. } {
+        for one in answers { answer[one.seat] = if one.accepted { 2 } else { 1 } }
+    }
+    let proposed: [Option<(engine.ResourceCounts, engine.ResourceCounts)>; 6] = [.None; 6]
+    for one in trade.proposals { proposed[one.seat] = .Some((one.give, one.get)) }
+    match move_ {
+        .OfferTrade { give, get } => {
+            answer = [0; 6]
+            offer = if sum(give.by) == 0 || sum(get.by) == 0 { .Some(.Request { give, get }) } else { .Some(.Offer { give, get, answers: [] }) }
+            b.say(.OfferMade { seat, give, get })
+        }
+        .CancelOffer => {
+            offer = .None
+            b.say(.OfferCancelled(seat))
+        }
+        .AcceptTrade { .. } => {
+            answer[seat] = 2
+            proposed[seat] = .None
+            b.say(.OfferAccepted(seat))
+        }
+        .DeclineTrade { .. } => {
+            answer[seat] = 1
+            b.say(.OfferDeclined(seat))
+        }
+        .ProposeTrade { give, get, .. } => {
+            proposed[seat] = .Some((give, get))
+            if answer[seat] == 2 { answer[seat] = 0 }
+            b.say(.ProposalMade { seat, give, get })
+        }
+        _ => {
+            proposed[seat] = .None
+            b.say(.ProposalWithdrawn(seat))
+        }
+    }
+    let answers: Vec<engine.TradeAnswer> = []
+    let proposals: Vec<engine.TradeProposal> = []
+    for one in 0..6u8 {
+        if answer[one] > 0 { answers.push(engine.TradeAnswer { seat: one, accepted: answer[one] == 2 }) }
+        if proposed[one] is .Some(terms) { proposals.push(engine.TradeProposal { seat: one, give: terms.0, get: terms.1 }) }
+    }
+    if offer is .Some(open) && open is .Offer { give, get, .. } { offer = .Some(.Offer { give, get, answers }) }
+    b.state.phase = .Main { turn, dice, trade: engine.Trade { offer, proposals } }
+}
+
+/// R-LONG-5, then R-ARMY.
+priv fn Book.awards(mut b: Book, map: Island, seat: u8, move_: engine.Move) {
+    if move_ is .PlaceRoad { .. } | .BuildRoad { .. } | .PlaceSettlement { .. } | .BuildSettlement { .. } {
+        b.routes = routes(map, b.state)
+        let long: u8 = 0
+        for one in b.routes { long = std.num.max(long, one) }
+        let with = [one for one in 0..seats_of(b.state) if b.routes[one] == long]
+        let before = b.state.longest_road
+        let holder = before
+        if long < 5 { holder = .None }
+        else if before is .Some(h) && with.contains(h) {}
+        else if with.len() == 1 { holder = .Some(with[0]) }
+        else { holder = .None }
+        if holder != before {
+            b.state.longest_road = holder
+            b.say(.AwardChanged { award: .LongestRoad, previous: before, holder })
+        }
+    }
+    if move_ is .PlayKnight {
+        let mine = b.state.players[seat].played.by[0]
+        let before = b.state.largest_army
+        let beats = match before {
+            .None => mine >= 3
+            .Some(h) => h != seat && mine > b.state.players[h].played.by[0]
+        }
+        if beats {
+            b.state.largest_army = .Some(seat)
+            b.say(.AwardChanged { award: .LargestArmy, previous: before, holder: .Some(seat) })
+        }
+    }
+}
+
+priv fn hidden_points(state: engine.State, seat: u8) -> u8 {
+    let n = state.players[seat].development.by[1]
+    if turn_of(state.phase) is .Some(turn) && turn.active == seat { n += turn.bought.by[1] }
+    n
+}
+
+/// R-WIN-1 without the hidden cards.
+pub fn open_points(state: engine.State, seat: u8) -> u32 {
+    let n = count_buildings(state, seat, .Settlement).to_u32() + 2 * count_buildings(state, seat, .City).to_u32()
+    if state.longest_road is .Some(h) && h == seat { n += 2 }
+    if state.largest_army is .Some(h) && h == seat { n += 2 }
+    n
+}
+
+pub fn all_points(state: engine.State, seat: u8) -> u32 { open_points(state, seat) + hidden_points(state, seat).to_u32() }
+
+pub fn final_scores(state: engine.State) -> Vec<engine.PlayerResult> {
+    [engine.PlayerResult { seat: one, victory_point_cards: hidden_points(state, one), points: all_points(state, one) } for one in 0..seats_of(state)]
+}
+
+priv fn Book.victory(mut b: Book) {
+    let .Some(turn) = turn_of(b.state.phase) else { return }
+    if all_points(b.state, turn.active) < 10 { return }
+    b.state.phase = .Finished(turn)
+    b.say(.GameFinished { winner: turn.active, results: final_scores(b.state) })
+}
+
+/// What each audience must receive: every seat, then the spectators (O-VIEW-5, O-VIEW-6).
+pub fn Book.deliveries(b: Book) -> Vec<engine.Delivery> {
+    let all: Vec<engine.Delivery> = []
+    for seat in 0..seats_of(b.state) {
+        let events: Vec<engine.GameEvent> = []
+        for one in b.heard {
+            events.push(match one {
+                .All(event) => .Public(event.clone())
+                .Secret(event) => {
+                    let mine = match event {
+                        .TheftSeen { thief, victim, .. } => seat == thief || seat == victim
+                        .DevelopmentBoughtSeen { seat: buyer, .. } => seat == buyer
+                    }
+                    if mine { .Secret(event) } else { .Public(for_others(event)) }
+                }
+            })
+        }
+        all.push(.Seat { seat, events })
+    }
+    all.push(.Spectator([match one {
+        .All(event) => event.clone()
+        .Secret(event) => for_others(event)
+    } for one in b.heard]))
+    all
+}
+
+priv fn for_others(event: engine.SecretEvent) -> engine.PublicEvent {
+    match event {
+        .TheftSeen { thief, victim, .. } => .TheftHidden { thief, victim }
+        .DevelopmentBoughtSeen { seat, .. } => .DevelopmentBoughtHidden(seat)
+    }
+}

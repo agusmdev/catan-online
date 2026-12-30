@@ -1,0 +1,96 @@
+/// The tables come from contracts/board.json. These expectations are typed from rules.md, not from that file.
+namespace engine
+
+test "hexes have the corners of section 3" {
+    let corners: [[u8; 6]; 19] = [
+        [0, 4, 8, 12, 7, 3], [1, 5, 9, 13, 8, 4], [2, 6, 10, 14, 9, 5], [7, 12, 17, 22, 16, 11], [8, 13, 18, 23, 17, 12],
+        [9, 14, 19, 24, 18, 13], [10, 15, 20, 25, 19, 14], [16, 22, 28, 33, 27, 21], [17, 23, 29, 34, 28, 22],
+        [18, 24, 30, 35, 29, 23], [19, 25, 31, 36, 30, 24], [20, 26, 32, 37, 31, 25], [28, 34, 39, 43, 38, 33],
+        [29, 35, 40, 44, 39, 34], [30, 36, 41, 45, 40, 35], [31, 37, 42, 46, 41, 36], [39, 44, 48, 51, 47, 43],
+        [40, 45, 49, 52, 48, 44], [41, 46, 50, 53, 49, 45],
+    ]
+    for hex in 0..19u8 {
+        let i: u64 = 0
+        for corner in HEX_CORNERS[hex] {
+            assert corner == corners[hex][i]
+            assert CORNER_HEXES[corner].has(hex)
+            i += 1
+        }
+        assert i == 6
+        for next in 0..6u64 {
+            let edge = edge_between(false, corners[hex][next], corners[hex][(next + 1) % 6])
+            assert edge.is_some() && HEX_EDGES[hex].has(edge ?? 99) && EDGE_HEXES[edge ?? 0].has(hex)
+        }
+    }
+}
+
+test "edges are numbered in ascending order of their corners" {
+    for edge in 0..72u8 {
+        let ends = EDGE_CORNERS[edge]
+        assert ends[0] < ends[1]
+        assert edge_between(false, ends[0], ends[1]) == .Some(edge) && edge_far_end(false, edge, ends[0]) == ends[1]
+        assert CORNER_EDGES[ends[0]].has(edge) && CORNER_EDGES[ends[1]].has(edge)
+        if edge > 0 {
+            let before = EDGE_CORNERS[edge - 1]
+            assert before[0] < ends[0] || (before[0] == ends[0] && before[1] < ends[1])
+        }
+    }
+}
+
+test "neighbours go both ways" {
+    let sides: u64 = 0
+    for corner in 0..54u8 {
+        assert CORNER_NEIGHBOURS[corner].len() == CORNER_EDGES[corner].len()
+        for near in CORNER_NEIGHBOURS[corner] {
+            assert CORNER_NEIGHBOURS[near].has(corner) && edge_between(false, corner, near).is_some()
+            sides += 1
+        }
+    }
+    assert sides == 144
+    for edge in 0..72u8 {
+        for near in EDGE_NEIGHBOURS[edge] {
+            let a = EDGE_CORNERS[edge]
+            let b = EDGE_CORNERS[near]
+            assert near != edge && (a[0] == b[0] || a[0] == b[1] || a[1] == b[0] || a[1] == b[1])
+        }
+    }
+    for hex in 0..19u8 {
+        for near in HEX_NEIGHBOURS[hex] { assert near != hex && HEX_NEIGHBOURS[near].has(hex) }
+    }
+}
+
+test "the coast has 30 positions, clockwise" {
+    let coast: [u8; 30] = [3, 0, 4, 1, 5, 2, 6, 10, 15, 20, 26, 32, 37, 42, 46, 50, 53, 49, 52, 48, 51, 47, 43, 38, 33, 27, 21, 16, 11, 7]
+    assert COAST_CORNERS == coast
+    let coastal: u64 = 0
+    for hexes in EDGE_HEXES {
+        if hexes.len() == 1 { coastal += 1 }
+    }
+    assert coastal == 30
+    for i in 0..30u64 { assert edge_between(false, coast[i], coast[(i + 1) % 30]) == .Some(COAST_EDGES[i]) }
+}
+
+priv fn port_at(a: u8, b: u8, resource: Option<Resource>) -> Port {
+    let edge = edge_between(false, a, b) ?? 99
+    if resource is .Some(one) { .Resource { edge, resource: one } } else { .Any(edge) }
+}
+
+test "frame pieces in order give the ports of R-FIX-3" {
+    let want: [Port; 9] = [
+        port_at(0, 3, .None), port_at(1, 5, .Some(.Wool)), port_at(10, 15, .None), port_at(11, 16, .Some(.Ore)),
+        port_at(26, 32, .None), port_at(33, 38, .Some(.Wheat)), port_at(42, 46, .Some(.Brick)), port_at(47, 51, .None),
+        port_at(49, 52, .Some(.Wood)),
+    ]
+    assert frame_ports([0, 1, 2, 3, 4, 5]) == want
+}
+
+test "every order of the frame pieces gives 9 ports, ascending (R-VAR-1, R-COMP-8)" {
+    let ports = frame_ports([5, 3, 0, 4, 1, 2])
+    let three_to_one: u64 = 0
+    for i in 0..9u64 {
+        if i > 0 { assert ports[i - 1].edge() < ports[i].edge() }
+        assert EDGE_HEXES[ports[i].edge()].len() == 1
+        if ports[i] is .Any { .. } { three_to_one += 1 }
+    }
+    assert three_to_one == 4
+}

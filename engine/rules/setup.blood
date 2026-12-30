@@ -1,0 +1,91 @@
+/// E3. Rolling for first player (R-FIRST) and the placement rounds (R-SET).
+namespace engine
+
+/// One roll. When the round is complete: a new round for a tie, else `setup_settlement` or, on the fixed board,
+/// the event `starting_resources` for each seat and turns_begin (contracts/engine.md).
+pub fn setup_roll_first(mut s: Step) {
+    let dice = s.chance.dice()
+    s.log.tell(.FirstPlayerRolled { seat: s.seat, dice })
+    let round: Vec<FirstPlayerRoll> = []
+    if s.state.phase is .FirstPlayer { round: before } {
+        for roll in before { round.push(if roll.seat == s.seat { FirstPlayerRoll { seat: roll.seat, dice: .Some(dice) } } else { roll }) }
+    }
+    let highest: u8 = 0
+    let best: Vec<u8> = []
+    for roll in round {
+        let .Some(rolled) = roll.dice else {
+            s.state.phase = .FirstPlayer(round)
+            return
+        }
+        let total = rolled[0] + rolled[1]
+        if total > highest {
+            highest = total
+            best.clear()
+        }
+        if total == highest { best.push(roll.seat) }
+    }
+    if best.len() > 1 {
+        let again: Vec<FirstPlayerRoll> = []
+        for seat in best { again.push(FirstPlayerRoll { seat, dice: .None }) }
+        s.log.tell(.FirstPlayerTied(best))
+        s.state.phase = .FirstPlayer(again)
+        return
+    }
+    let first = best[0]
+    s.log.tell(.FirstPlayerChosen(first))
+    match s.state.config.mode {
+        .Variable => s.state.phase = .SetupSettlement { first, round: 1, active: first }
+        .Fixed => {
+            // Nothing has touched the hands since engine_new dealt them (R-FIX-7).
+            for seat in 0..s.state.seats() { s.log.tell(.StartingResources { seat, cards: s.state.players[seat].resources }) }
+            turns_begin(mut s, 1, first, first)
+        }
+    }
+}
+
+/// The corner: empty, and with no building one edge away.
+pub fn setup_settlement_check(view: SeatView, corner: u8) -> Checks {
+    let buildings = view.public.buildings
+    let taken = broken(buildings[corner].is_some(), "R-SET-3")
+    Checks { illegal_target: if taken.is_some() { taken } else { broken(!corner_keeps_distance(buildings, corner), "R-BLD-6") } }
+}
+
+/// The settlement, and the starting cards of the second one (R-SET-6).
+pub fn setup_settlement(mut s: Step, corner: u8) {
+    let seat = s.seat
+    s.state.buildings[corner] = .Some(Building { seat, piece: .Settlement })
+    s.log.tell(.SettlementBuilt { seat, corner, source: .Setup })
+    let .SetupSettlement { first, round, active } = s.state.phase else { return }
+    if round == 2 {
+        let cards = generation_starting_cards(s.state.board, corner)
+        s.state.receive(seat, cards)
+        s.log.tell(.StartingResources { seat, cards })
+    }
+    s.state.phase = .SetupRoad { first, round, active, settlement: corner }
+}
+
+/// The edge: empty, and at the settlement just placed, not the other one.
+pub fn setup_road_check(view: SeatView, edge: u8) -> Checks {
+    let .SetupRoad { settlement, .. } = view.public.phase else { return Checks {} }
+    let fits = view.public.roads[edge].is_none() && corner_edges(is_large(view.public.roads.len()), settlement).has(edge)
+    Checks { illegal_target: broken(!fits, "R-SET-4") }
+}
+
+/// The road, then the next seat (R-SET-1, R-SET-2) or turns_begin after the last (R-SET-7).
+pub fn setup_road(mut s: Step, edge: u8) {
+    s.state.roads[edge] = .Some(s.seat)
+    s.log.tell(.RoadBuilt { seat: s.seat, edge, source: .Setup })
+    let .SetupRoad { first, round, active, .. } = s.state.phase else { return }
+    let seats = s.state.seats()
+    let after = seat_after(active, seats)
+    if round == 2 && active == first {
+        turns_begin(mut s, 1, first, first)
+    } else if round == 2 {
+        s.state.phase = .SetupSettlement { first, round, active: (active + seats - 1) % seats }
+    } else if after == first {
+        // The last seat of round 1 goes on.
+        s.state.phase = .SetupSettlement { first, round: 2, active }
+    } else {
+        s.state.phase = .SetupSettlement { first, round, active: after }
+    }
+}

@@ -1,0 +1,6 @@
+{
+  "type": "move_rejected",
+  "game_id": "00000000-0000-4000-8000-000000000100",
+  "client_move_id": "00000000-0000-4000-8000-000000000301",
+  "rejection": {"type": "rules", "error": {"code": "illegal_target", "rule": "R-BLD-6"}}
+}

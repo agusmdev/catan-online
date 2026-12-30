@@ -1,0 +1,110 @@
+{
+  "rules_version": 1,
+  "config": {"mode": "fixed", "colours": ["blue", "red", "orange", "white"]},
+  "board": {
+    "hexes": [
+      {"type": "desert"},
+      {"type": "land", "terrain": "fields", "number": 8},
+      {"type": "land", "terrain": "pasture", "number": 11},
+      {"type": "land", "terrain": "hills", "number": 6},
+      {"type": "land", "terrain": "pasture", "number": 3},
+      {"type": "land", "terrain": "forest", "number": 4},
+      {"type": "land", "terrain": "mountains", "number": 9},
+      {"type": "land", "terrain": "forest", "number": 10},
+      {"type": "land", "terrain": "fields", "number": 5},
+      {"type": "land", "terrain": "hills", "number": 12},
+      {"type": "land", "terrain": "forest", "number": 11},
+      {"type": "land", "terrain": "pasture", "number": 5},
+      {"type": "land", "terrain": "fields", "number": 2},
+      {"type": "land", "terrain": "hills", "number": 9},
+      {"type": "land", "terrain": "mountains", "number": 4},
+      {"type": "land", "terrain": "forest", "number": 8},
+      {"type": "land", "terrain": "mountains", "number": 6},
+      {"type": "land", "terrain": "fields", "number": 3},
+      {"type": "land", "terrain": "pasture", "number": 10}
+    ],
+    "ports": [
+      {"type": "any", "edge": 0},
+      {"type": "resource", "edge": 3, "resource": "wool"},
+      {"type": "any", "edge": 17},
+      {"type": "resource", "edge": 18, "resource": "ore"},
+      {"type": "any", "edge": 38},
+      {"type": "resource", "edge": 49, "resource": "wheat"},
+      {"type": "resource", "edge": 61, "resource": "brick"},
+      {"type": "any", "edge": 66},
+      {"type": "resource", "edge": 69, "resource": "wood"}
+    ]
+  },
+  "robber": 0,
+  "buildings": [
+    null, null, null, null, null, null, null, null, null, {"seat": 1, "piece": "settlement"}, null, null,
+    null, null, null, null, null, {"seat": 2, "piece": "settlement"}, null,
+    {"seat": 2, "piece": "settlement"}, null, null, null, null, null, null, null, null, null,
+    {"seat": 3, "piece": "settlement"}, null, {"seat": 0, "piece": "settlement"}, null, null, null, null,
+    null, null, null, {"seat": 1, "piece": "settlement"}, {"seat": 0, "piece": "settlement"},
+    {"seat": 3, "piece": "settlement"}, null, null, null, null, null, null, null, null, null, null, null,
+    null
+  ],
+  "roads": [
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, 1, null, null, null,
+    null, null, null, 2, null, null, null, 2, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, 3, null, null, null, 0, null, null, null, null, null, null, null,
+    null, 1, null, 0, null, 3, null, null, null, null, null, null, null, null, null, null, null, null
+  ],
+  "players": [
+    {
+      "resources": {"wood": 0, "brick": 1, "wool": 0, "wheat": 1, "ore": 1},
+      "development": {
+        "knight": 0,
+        "victory_point": 0,
+        "road_building": 0,
+        "year_of_plenty": 0,
+        "monopoly": 0
+      },
+      "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0}
+    },
+    {
+      "resources": {"wood": 1, "brick": 0, "wool": 1, "wheat": 1, "ore": 0},
+      "development": {
+        "knight": 0,
+        "victory_point": 0,
+        "road_building": 0,
+        "year_of_plenty": 0,
+        "monopoly": 0
+      },
+      "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0}
+    },
+    {
+      "resources": {"wood": 0, "brick": 1, "wool": 1, "wheat": 1, "ore": 0},
+      "development": {
+        "knight": 0,
+        "victory_point": 0,
+        "road_building": 0,
+        "year_of_plenty": 0,
+        "monopoly": 0
+      },
+      "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0}
+    },
+    {
+      "resources": {"wood": 0, "brick": 2, "wool": 0, "wheat": 1, "ore": 0},
+      "development": {
+        "knight": 0,
+        "victory_point": 0,
+        "road_building": 0,
+        "year_of_plenty": 0,
+        "monopoly": 0
+      },
+      "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0}
+    }
+  ],
+  "supply": {"wood": 18, "brick": 15, "wool": 17, "wheat": 15, "ore": 18},
+  "deck": [
+    "knight", "victory_point", "victory_point", "year_of_plenty", "knight", "knight", "knight",
+    "victory_point", "year_of_plenty", "road_building", "knight", "victory_point", "knight", "knight",
+    "monopoly", "knight", "knight", "knight", "monopoly", "victory_point", "road_building", "knight",
+    "knight", "knight", "knight"
+  ],
+  "longest_road": null,
+  "largest_army": null,
+  "phase": {"type": "first_player", "round": [{"seat": 1, "dice": [6, 4]}, {"seat": 3, "dice": null}]}
+}

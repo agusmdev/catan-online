@@ -1,0 +1,152 @@
+/// E12. The legal moves of one seat (O-MOVE-3) and the default move (O-TIME-2).
+///
+/// Every candidate goes through order_check, the one home of legality, in every phase. So the list cannot
+/// disagree with engine_apply (INV-4), and this file has no legality of its own.
+namespace engine
+
+pub fn legal_moves(view: SeatView) -> LegalMoves {
+    let moves: Vec<Move> = []
+    let large = is_large(view.public.roads.len())
+    // In the order of `Move`, and each kind in ascending order, as the contract asks.
+    legal_add(mut moves, view, .RollFirst)
+    for corner in 0..corners_on(large) { legal_add(mut moves, view, .PlaceSettlement(corner)) }
+    for edge in 0..edges_on(large) { legal_add(mut moves, view, .PlaceRoad(edge)) }
+    legal_add(mut moves, view, .RollDice)
+    legal_add(mut moves, view, .PlayKnight)
+    legal_add(mut moves, view, .PlayRoadBuilding)
+    legal_add_year_of_plenty(mut moves, view)
+    for resource in RESOURCE_ALL { legal_add(mut moves, view, .PlayMonopoly(resource)) }
+    for hex in 0..hexes_on(large) { legal_add(mut moves, view, .MoveRobber(hex)) }
+    for seat in 0..view.public.players.len().to_u8() { legal_add(mut moves, view, .Steal(seat)) }
+    for edge in 0..edges_on(large) { legal_add(mut moves, view, .BuildRoad(edge)) }
+    for corner in 0..corners_on(large) { legal_add(mut moves, view, .BuildSettlement(corner)) }
+    for corner in 0..corners_on(large) { legal_add(mut moves, view, .BuildCity(corner)) }
+    legal_add(mut moves, view, .BuyDevelopment)
+    legal_add_supply_trades(mut moves, view)
+    legal_add(mut moves, view, .CancelOffer)
+    let trade = player_trade_seen(view)
+    for seat in 0..view.public.players.len().to_u8() {
+        if player_trade_agreed(trade, seat) is .Some(terms) { legal_add(mut moves, view, .ConfirmTrade { seat, give: terms.0, get: terms.1 }) }
+    }
+    legal_add(mut moves, view, .EndTurn)
+    if view.public.phase is .Main { turn, .. } && trade.offer is .Some(open) && open is .Offer { give, get, .. } {
+        legal_add(mut moves, view, .AcceptTrade { turn: turn.number, give, get })
+        legal_add(mut moves, view, .DeclineTrade { turn: turn.number, give, get })
+    }
+    legal_add(mut moves, view, .WithdrawProposal)
+    let discard = Move.Discard(legal_discard(view.own.resources))
+    let may_discard = legal_is(view, discard)
+    LegalMoves {
+        seat: view.seat
+        limit: if may_discard { .Some(.Discard { count: robber_owed(view.own.resources.total()), cards: view.own.resources }) } else { legal_trade_limit(view) }
+        default: if may_discard { .Some(discard) } else { legal_default(view, moves) }
+        moves
+    }
+}
+
+priv fn legal_is(view: SeatView, move_: Move) -> bool {
+    try {
+        let _ = order_check(view, .Good(move_))?
+        true
+    } catch {
+        Refusal { .. } => false
+    }
+}
+
+priv fn legal_add(mut moves: Vec<Move>, view: SeatView, move_: Move) {
+    if legal_is(view, move_) { moves.push(move_) }
+}
+
+/// Up to 2 cards. The check says how many (R-DEV-11).
+priv fn legal_add_year_of_plenty(mut moves: Vec<Move>, view: SeatView) {
+    // The counts are the digits of a number in base 3, wood first, which gives the ascending order.
+    for code in 0..243u32 {
+        let cards = NO_CARDS
+        let rest = code
+        for i in 0..5u64 {
+            cards.by[4 - i] = (rest % 3).to_u8()
+            rest = rest / 3
+        }
+        if cards.total() <= 2 { legal_add(mut moves, view, .PlayYearOfPlenty(cards)) }
+    }
+}
+
+priv fn legal_add_supply_trades(mut moves: Vec<Move>, view: SeatView) {
+    for give in RESOURCE_ALL {
+        for rate in 2..5u8 {
+            for get in RESOURCE_ALL {
+                if give != get { legal_add(mut moves, view, .TradeSupply { give, rate, get }) }
+            }
+        }
+    }
+}
+
+/// The offers or proposals this seat may make. One that is as small as can be stands for all of them.
+priv fn legal_trade_limit(view: SeatView) -> Option<Limit> {
+    let .Main { turn, .. } = view.public.phase else { return .None }
+    let most = cards_of_each(is_large(view.public.buildings.len()))
+    for give in RESOURCE_ALL {
+        let get: Resource = if give == .Wood { .Brick } else { .Wood }
+        if legal_is(view, .OfferTrade { give: cards_of(give, 1), get: cards_of(get, 1) }) { return .Some(.OfferTrade(most)) }
+        if legal_is(view, .ProposeTrade { turn: turn.number, give: cards_of(give, 1), get: cards_of(get, 1) }) {
+            return .Some(.ProposeTrade { cards: view.own.resources, max_each: most })
+        }
+    }
+    .None
+}
+
+/// The default move, out of the legal ones (O-TIME-2). An opponent in `main` has none (O-TIME-3).
+priv fn legal_default(view: SeatView, moves: Vec<Move>) -> Option<Move> {
+    let best: Option<Move> = .None
+    let most: u32 = 0
+    for move_ in moves {
+        let worth = legal_worth(view, move_)
+        // On a tie the first stays: the lowest number.
+        if worth > most {
+            best = .Some(move_)
+            most = worth
+        }
+    }
+    best
+}
+
+/// How much a move is wanted as the default: 0 for never.
+priv fn legal_worth(view: SeatView, move_: Move) -> u32 {
+    match move_ {
+        .RollFirst | .RollDice | .EndTurn | .PlaceRoad { .. } => 1
+        .PlaceSettlement { corner } => {
+            let pips: u32 = 1
+            for hex in corner_hexes(is_large(view.public.buildings.len()), corner) {
+                if view.public.board.hexes[hex] is .Land { number, .. } { pips += PIPS[number].to_u32() }
+            }
+            pips
+        }
+        .MoveRobber { hex } => {
+            if view.public.board.hexes[hex] == .Desert { return 3 }
+            for corner in hex_corners(is_large(view.public.buildings.len()), hex) {
+                if view.public.buildings[corner] is .Some(building) && building.seat == view.seat { return 1 }
+            }
+            2
+        }
+        .Steal { seat } => {
+            // Most cards, then the next one clockwise.
+            let seats = view.public.players.len().to_u32()
+            let steps = (seat.to_u32() + seats - view.seat.to_u32()) % seats
+            view.public.players[seat].resource_cards.to_u32() * seats + seats - steps
+        }
+        _ => 0
+    }
+}
+
+/// One card at a time from the resource held most, the first on a tie.
+priv fn legal_discard(hand: ResourceCounts) -> ResourceCounts {
+    let left = hand
+    for _i in 0..robber_owed(hand.total()) {
+        let most: u64 = 0
+        for i in 1..5u64 {
+            if left.by[i] > left.by[most] { most = i }
+        }
+        left.by[most] -= 1
+    }
+    hand.minus(left)
+}

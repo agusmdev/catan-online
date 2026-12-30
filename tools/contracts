@@ -1,0 +1,510 @@
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["jsonschema==4.25.1"]
+# [tool.uv]
+# exclude-newer = "2026-12-01T00:00:00Z"
+# ///
+"""Generate the types of every contracts/*.schema.json, and validate the examples.
+
+    tools/contracts            write board.json, the Python and TypeScript types, and tidy the JSON
+    tools/contracts --check    write nothing; fail if a file is stale or an example is wrong
+
+contracts/README.md explains the subset of JSON Schema used and how to change a contract.
+"""
+
+import copy
+import json
+import keyword
+import re
+import sys
+import textwrap
+from pathlib import Path
+
+from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
+
+ROOT = Path(__file__).resolve().parent.parent
+CONTRACTS = ROOT / "contracts"
+sys.path.insert(0, str(CONTRACTS))
+sys.dont_write_bytecode = True
+import board  # noqa: E402
+
+AUDIENCES = ["server", "seat", "everyone"]  # from the most secret to public
+NOTES = {"description", "x-audience", "not"}  # allowed anywhere; the types ignore `not`
+KEYWORDS = [
+    {"$ref"}, {"const"}, {"anyOf"}, {"oneOf"}, {"type", "enum"}, {"type"},
+    {"type", "minimum", "maximum"}, {"type", "pattern", "minLength", "maxLength"},
+    {"type", "items", "minItems", "maxItems", "uniqueItems"},
+    {"type", "properties", "required", "additionalProperties"},
+]  # fmt: skip
+
+
+class ContractError(Exception):
+    pass
+
+
+def need(condition, message: str) -> None:
+    if not condition:
+        raise ContractError(message)
+
+
+# ---- JSON layout: one line when it fits, so that files stay short and diffs stay small
+
+
+def layout(value, indent: str = "", prefix: int = 0) -> str:
+    flat = json.dumps(value, ensure_ascii=False)
+    if len(indent) + prefix + len(flat) <= 110 or not isinstance(value, dict | list) or not value:
+        return flat
+    deeper = indent + "  "
+    if isinstance(value, dict):
+        rows = [f"{json.dumps(k)}: {layout(v, deeper, len(k) + 5)}" for k, v in value.items()]
+    elif all(len(json.dumps(item)) <= 40 for item in value):
+        text = [json.dumps(item, ensure_ascii=False) for item in value]
+        rows, row = [], text[0]
+        for item in text[1:]:
+            if len(deeper) + len(row) + len(item) + 3 > 110:
+                rows.append(row)
+                row = item
+            else:
+                row += ", " + item
+        rows.append(row)
+    else:
+        rows = [layout(item, deeper) for item in value]
+    return ("{" if isinstance(value, dict) else "[") + "".join(
+        f"\n{deeper}{row}{',' if i < len(rows) - 1 else ''}" for i, row in enumerate(rows)
+    ) + f"\n{indent}" + ("}" if isinstance(value, dict) else "]")
+
+
+# ---- The schema
+
+
+class Schema:
+    loaded: dict[str, "Schema"] = {}
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.name = path.name.removesuffix(".schema.json")
+        self.json = json.loads(path.read_text())
+        self.defs = self.json["$defs"]
+        self.out = self.json["x-generate"]
+        self.loaded[path.name] = self
+
+    def find(self, ref: str) -> tuple["Schema", str]:
+        """`#/$defs/Move` is in this file, `engine.schema.json#/$defs/Move` in another."""
+        file, _, name = ref.partition("#/$defs/")
+        schema = self.loaded.get(file) if file else self
+        need(schema and name in schema.defs, f"{self.name}: unknown $ref {ref}")
+        return schema, name
+
+    def resolve(self, node: dict) -> tuple["Schema", dict, list[str]]:
+        """Follow $refs. Also return the names passed on the way."""
+        schema, names = self, []
+        while "$ref" in node:
+            schema, name = schema.find(node["$ref"])
+            names.append(f"{schema.name}:{name}")
+            node = schema.defs[name]
+        return schema, node, names
+
+    def tag(self, node: dict) -> str:
+        _, target, _ = self.resolve(node)
+        tag = target.get("properties", {}).get("type", {}).get("const")
+        need(isinstance(tag, str), f"{self.name}: every member of a oneOf needs a constant `type`: {node}")
+        return tag
+
+    def check(self) -> None:
+        """Accept only what the generators and a deterministic engine can handle."""
+        Draft202012Validator.check_schema(self.json)
+        for name, node in self.defs.items():
+            need(re.fullmatch(r"[A-Z][A-Za-z0-9]*", name), f"{self.name}: bad name {name}")
+            need(node.get("description"), f"{name}: needs a description")
+            need(node.get("x-audience", "server") in AUDIENCES, f"{name}: unknown x-audience")
+            nested = json.dumps(node).count('"x-audience"') - ("x-audience" in node)
+            need(not nested, f"leak: {name} has an x-audience below its top level, where nothing enforces it")
+            self.check_node(node, name)
+            self.check_audience(name, node.get("x-audience"))
+
+    def check_node(self, node: dict, at: str) -> None:
+        keys = node.keys() - NOTES
+        need(any(keys <= allowed for allowed in KEYWORDS) and keys, f"{at}: keywords not supported together: {keys}")
+        if "$ref" in node:
+            self.resolve(node)
+        elif "oneOf" in node:
+            tags = [self.tag(member) for member in node["oneOf"]]
+            need(len(set(tags)) == len(tags), f"{at}: two members share a tag")
+        elif "anyOf" in node:
+            need(len(node["anyOf"]) == 2 and node["anyOf"][1] == {"type": "null"}, f"{at}: anyOf is only for `X or null`")
+            self.check_node(node["anyOf"][0], at)
+        elif node.get("type") == "object":
+            properties = list(node["properties"])
+            need(node.get("required") == properties, f"{at}: `required` must list every key, in the same order")
+            need(node.get("additionalProperties") is False, f"{at}: needs additionalProperties: false")
+            for key, child in node["properties"].items():
+                need(re.fullmatch(r"[a-z][a-z0-9_]*", key) and not keyword.iskeyword(key), f"{at}.{key}: bad key")
+                self.check_node(child, f"{at}.{key}")
+        elif node.get("type") == "array":
+            self.check_node(node["items"], f"{at}[]")
+        elif "const" not in node:
+            need(node["type"] in ("integer", "string", "boolean"), f"{at}: type {node['type']} is not allowed")
+
+    def check_audience(self, name: str, audience: str | None) -> None:
+        """A shape must not reach one meant for fewer people. An unmarked one must not reach any marked one."""
+        seen, todo = set(), [(self, name, name)]
+        while todo:
+            schema, current, path = todo.pop()
+            if (schema.name, current) in seen:
+                continue
+            seen.add((schema.name, current))
+            own = schema.defs[current].get("x-audience")
+            need(audience or not own, f"leak: {path} is marked `{own}`, but {name} has no x-audience")
+            need(not own or AUDIENCES.index(own) >= AUDIENCES.index(audience), f"leak: {path} is for `{own}` only, but {name} is not")
+            for ref in re.findall(r'"\$ref": "([^"]*#/\$defs/[^"]+)"', json.dumps(schema.defs[current])):
+                target, child = schema.find(ref)
+                todo.append((target, child, f"{path} > {child}"))
+
+    def check_leaks(self) -> int:
+        """Changes to the schema that would leak: each must be refused, so that the guard itself stays tested."""
+        path = CONTRACTS / "examples" / self.name / "leaks.json"
+        cases = json.loads(path.read_text()) if path.exists() else []
+        for case in cases:
+            broken = copy.copy(self)
+            broken.defs = copy.deepcopy(self.defs)
+            node = broken.defs.setdefault(case["type"], {"description": "New.", "type": "object", "properties": {}, "required": [], "additionalProperties": False})
+            if "oneOf" in node:
+                node["oneOf"].append(case["add"])
+            else:
+                node["properties"]["leak"] = case["add"]
+                node["required"].append("leak")
+            try:
+                broken.check()
+            except ContractError as error:
+                need(str(error).startswith("leak: "), f"leaks.json: {case['why']}: refused for another reason: {error}")
+            else:
+                raise ContractError(f"leaks.json: this was accepted, and must not be: {case['why']}")
+        return len(cases)
+
+    def order(self) -> list[str]:
+        """Definitions sorted so that each comes after those it uses."""
+        done: dict[str, None] = {}
+
+        def visit(name: str, parents: tuple[str, ...]) -> None:
+            need(name not in parents, f"{self.name}: {name} contains itself")
+            if name not in done:
+                for ref in re.findall(r'"\$ref": "#/\$defs/([^"]+)"', json.dumps(self.defs[name])):
+                    visit(ref, (*parents, name))
+                done[name] = None
+
+        for name in self.defs:
+            visit(name, ())
+        return list(done)
+
+    def imports(self) -> dict[str, list[str]]:
+        found: dict[str, set[str]] = {}
+        for file, name in re.findall(r'"\$ref": "([^"#]+)#/\$defs/([^"]+)"', json.dumps(self.defs)):
+            found.setdefault(file, set()).add(name)
+        return {file: sorted(names) for file, names in sorted(found.items())}
+
+
+def described(node: dict) -> str:
+    return node["description"] + (f" Audience: `{node['x-audience']}`." if "x-audience" in node else "")
+
+
+HEADER = "Generated by tools/contracts from contracts/{}. Do not edit."
+
+
+# ---- Python: TypedDicts, so the engine boundary costs nothing beyond json.loads
+
+
+def python_type(node: dict) -> str:
+    match node:
+        case {"$ref": ref}:
+            return ref.rsplit("/", 1)[1]
+        case {"const": value}:
+            return f"Literal[{python_value(value)}]"
+        case {"enum": values}:
+            return f"Literal[{', '.join(map(python_value, values))}]"
+        case {"anyOf": [inner, _]}:
+            return f"{python_type(inner)} | None"
+        case {"oneOf": members}:
+            return f'Annotated[{" | ".join(map(python_type, members))}, Field(discriminator="type")]'
+        case {"type": "boolean"}:
+            return "bool"
+        case {"type": "array"}:
+            base, limits = f"list[{python_type(node['items'])}]", {"min_length": "minItems", "max_length": "maxItems"}
+        case {"type": "string"}:
+            base, limits = "str", {"min_length": "minLength", "max_length": "maxLength", "pattern": "pattern"}
+        case _:
+            base, limits = "int", {"ge": "minimum", "le": "maximum"}
+    given = [f"{arg}={python_value(node[key])}" for arg, key in limits.items() if key in node]
+    return f"Annotated[{base}, Field({', '.join(given)})]" if given else base
+
+
+def python_value(value) -> str:
+    return json.dumps(value) if isinstance(value, str) else repr(value)
+
+
+def fold(before: str, items: list[str], after: str, indent: str = "") -> str:
+    """What ruff does with a bracket: one line, or the content on its own line, or an item per line."""
+    flat = f"{indent}{before}{', '.join(items)}{after}"
+    if len(flat) <= 88:
+        return flat
+    return f"{indent}{before}\n" + "".join(f"{indent}    {item},\n" for item in items) + f"{indent}{after}"
+
+
+def comment(text: str, indent: str, mark: str) -> list[str]:
+    return textwrap.wrap(text, 96, initial_indent=indent + mark, subsequent_indent=indent + mark, break_on_hyphens=False)
+
+
+def python(schema: Schema) -> str:
+    lines = [f'"""{HEADER.format(schema.path.name)}', "", "Keys are in the order of the schema. To validate untrusted data, build one"]
+    lines += ["`pydantic.TypeAdapter` per type when the module loads, such as `TypeAdapter(Move)`.", '"""', ""]
+    start = len(lines)
+    lines += ['_STRICT = ConfigDict(extra="forbid", strict=True)']
+    after_class = False
+    for name in schema.order():
+        node = schema.defs[name]
+        notes = comment(described(node), "", "# ")
+        if node.get("type") == "object":
+            lines += ["", "", *notes, "@with_config(_STRICT)", f"class {name}(TypedDict):"]
+            for key, child in node["properties"].items():
+                lines += comment(child.get("description", ""), "    ", "# ")
+                lines += python_statement(f"{key}: ", child, "    ")
+        else:
+            lines += ["", ""] if after_class else [""]
+            lines += notes + python_statement(f"{name} = ", node, "")
+        after_class = node.get("type") == "object"
+    body = "\n".join(lines[start:])
+    typing = [name for name in ("Annotated", "Literal", "TypedDict") if re.search(rf"\b{name}\b", body)]
+    pydantic = [name for name in ("ConfigDict", "Field", "with_config") if re.search(rf"\b{name}\(", body)]
+    imports = [f"from typing import {', '.join(typing)}", "", f"from pydantic import {', '.join(pydantic)}", ""]
+    for file, names in schema.imports().items():
+        module = Schema.loaded[file].out["python"].removeprefix("backend/").removesuffix(".py").replace("/", ".")
+        flat = f"from {module} import {', '.join(names)}"
+        imports += [flat] if len(flat) <= 88 else [f"from {module} import (", *(f"    {name}," for name in names), ")"]
+        imports.append("")
+    return "\n".join([*lines[:start], *imports, body]) + "\n"
+
+
+def python_statement(start: str, node: dict, indent: str) -> list[str]:
+    text = python_type(node)
+    if len(indent + start + text) <= 88:
+        return [indent + start + text]
+    if "oneOf" in node:
+        members = [python_type(member) for member in node["oneOf"]]
+        union = " | ".join(members)
+        if len(indent) + 5 + len(union) > 88:
+            union = f"\n{indent}    | ".join(members)
+        return f"{indent}{start}Annotated[\n{indent}    {union},\n{indent}    Field(discriminator=\"type\"),\n{indent}]".split("\n")
+    head, _, rest = text.partition("[")
+    items = [python_value(v) for v in node["enum"]] if "enum" in node else re.split(r", (?=Field\()", rest[:-1])
+    if len(joined := ", ".join(items)) + len(indent) + 4 <= 88:
+        items = [joined]
+        return [f"{indent}{start}{head}[", f"{indent}    {joined}", f"{indent}]"]
+    return fold(f"{start}{head}[", items, "]", indent).split("\n")
+
+
+# ---- TypeScript
+
+
+def ts_value(value) -> str:
+    return f"'{value}'" if isinstance(value, str) else json.dumps(value)
+
+
+def ts_union(node: dict) -> list[str]:
+    match node:
+        case {"$ref": ref}:
+            return [ref.rsplit("/", 1)[1]]
+        case {"const": value}:
+            return [ts_value(value)]
+        case {"enum": values}:
+            return [ts_value(value) for value in values]
+        case {"anyOf": [inner, _]}:
+            return [*ts_union(inner), "null"]
+        case {"oneOf": members}:
+            return [part for member in members for part in ts_union(member)]
+        case {"type": "array", "items": items}:
+            inner = ts_union(items)
+            text = " | ".join(inner)
+            if node.get("minItems") == node.get("maxItems") == 2:
+                return [f"[{text}, {text}]"]
+            return [f"({text})[]" if len(inner) > 1 else f"{text}[]"]
+        case {"type": "integer"}:
+            return ["number"]
+        case _:
+            return [node["type"]]
+
+
+def ts_statement(start: str, node: dict, indent: str = "") -> list[str]:
+    parts = ts_union(node)
+    line = f"{indent}{start}{' | '.join(parts)}"
+    if len(line) <= 100:
+        return [line]
+    return [f"{indent}{start.rstrip()}", *(f"{indent}  | {part}" for part in parts)]
+
+
+def constant_name(name: str) -> str:
+    return re.sub(r"(?<=[a-z])(?=[A-Z])", "_", name).upper() + "_VALUES"
+
+
+def typescript(schema: Schema) -> str:
+    lines = [f"// {HEADER.format(schema.path.name)}"]
+    lines += ["// Keys are in the order of the schema. Every key is always present; empty is null."]
+    for file, names in schema.imports().items():
+        module = Schema.loaded[file].out["typescript"].removeprefix("frontend/src/").removesuffix(".ts")
+        flat = f"import type {{ {', '.join(names)} }} from '@/{module}'"
+        lines += [""] + ([flat] if len(flat) <= 100 else ["import type {", *(f"  {n}," for n in names), f"}} from '@/{module}'"])
+    for name in schema.order():
+        node = schema.defs[name]
+        lines.append("")
+        notes = textwrap.wrap(described(node), 94, break_on_hyphens=False)
+        lines += [f"/** {notes[0]} */"] if len(notes) == 1 else ["/**", *(f" * {note}" for note in notes), " */"]
+        if node.get("type") == "object":
+            lines.append(f"export interface {name} {{")
+            for key, child in node["properties"].items():
+                if text := child.get("description"):
+                    notes = textwrap.wrap(text, 92, break_on_hyphens=False)
+                    lines += [f"  /** {notes[0]} */"] if len(notes) == 1 else ["  /**", *(f"   * {n}" for n in notes), "   */"]
+                lines += ts_statement(f"{key}: ", child, "  ")
+            lines.append("}")
+        elif "enum" in node:
+            start, values = f"export const {constant_name(name)} = [", [ts_value(value) for value in node["enum"]]
+            flat = f"{start}{', '.join(values)}] as const"
+            if len(flat) > 100 and isinstance(node["enum"][0], int):
+                raise ContractError(f"{name}: too many numbers for one line")
+            lines += [flat] if len(flat) <= 100 else [start, *(f"  {value}," for value in values), "] as const"]
+            lines += [f"export type {name} = (typeof {constant_name(name)})[number]"]
+        else:
+            lines += ts_statement(f"export type {name} = ", node)
+    for constant, source in schema.out.get("data", {}).items():
+        text = json.dumps(json.loads((CONTRACTS / source["file"]).read_text()), separators=(",", ":"))
+        need("'" not in text and "\\" not in text, f"{source['file']}: quotes are not supported")
+        lines += ["", f"/** contracts/{source['file']}, embedded because the browser build cannot see that folder. */"]
+        lines += [f"export const {constant}: {source['type']} = /* @__PURE__ */ JSON.parse(", f"  '{text}'", ")"]
+    return "\n".join(lines) + "\n"
+
+
+# ---- Examples
+
+
+class Examples:
+    def __init__(self, schema: Schema, registry: Registry):
+        self.schema, self.registry, self.used = schema, registry, set()
+        self.folder = CONTRACTS / "examples" / schema.name
+
+    def error(self, name: str, value) -> str | None:
+        """Why `value` is not a valid `name`, or None."""
+        need(name in self.schema.defs, f"examples: {self.schema.name} has no type {name}")
+        validator = Draft202012Validator({"$ref": f"{self.schema.json['$id']}#/$defs/{name}"}, registry=self.registry)
+        for error in validator.iter_errors(value):
+            while error.context:  # inside a oneOf, report on the member with the right `type`
+                wrong = {e.schema_path[0] for e in error.context if list(e.path) == ["type"]}
+                right = [e for e in error.context if e.schema_path[0] not in wrong]
+                if not right:
+                    return f"{error.json_path}: no variant fits {json.dumps(error.instance)[:80]}"
+                error = right[0]
+            return f"{error.json_path}: {error.message[:200]}"
+        try:
+            self.walk(self.schema, {"$ref": f"#/$defs/{name}"}, value, "$")
+        except ContractError as error:
+            return str(error)
+        return None
+
+    def walk(self, schema: Schema, node: dict, value, at: str) -> None:
+        """What JSON Schema cannot say: key order, and integers written as 1.0. Also note what was used."""
+        need(not isinstance(value, float), f"{at}: a number with a decimal point")
+        schema, node, names = schema.resolve(node)
+        self.used.update(names)
+        if "anyOf" in node and value is not None:
+            self.walk(schema, node["anyOf"][0], value, at)
+        elif "oneOf" in node:
+            self.walk(schema, next(m for m in node["oneOf"] if schema.tag(m) == value["type"]), value, at)
+        elif "enum" in node and names:
+            self.used.add((names[-1], value))
+        elif node.get("type") == "object":
+            need(list(value) == list(node["properties"]), f"{at}: keys are not in the order of the schema")
+            for key, child in node["properties"].items():
+                self.walk(schema, child, value[key], f"{at}.{key}")
+        elif node.get("type") == "array":
+            for i, item in enumerate(value):
+                self.walk(schema, node["items"], item, f"{at}[{i}]")
+
+    def check(self) -> tuple[int, int]:
+        files = sorted(self.folder.glob("*/*.json"))
+        for path in files:
+            error = self.error(path.parent.name, json.loads(path.read_text()))
+            need(not error, f"{path.relative_to(ROOT)}: {error}")
+        for source in self.schema.out.get("data", {}).values():
+            error = self.error(source["type"], json.loads((CONTRACTS / source["file"]).read_text()))
+            need(not error, f"{source['file']}: {error}")
+        for name, node in self.schema.defs.items():
+            full = f"{self.schema.name}:{name}"
+            need(full in self.used, f"no example uses {name}")
+            for value in node.get("enum", []):
+                need((full, value) in self.used, f"no example uses {name} {value!r}")
+        invalid = json.loads((self.folder / "invalid.json").read_text())
+        for case in invalid:
+            value = json.loads((self.folder / case["from"]).read_text())
+            error = self.error(case["from"].split("/")[0], change(value, case))
+            need(error, f"invalid.json: this was accepted, and must not be: {case['why']}")
+            if "--verbose" in sys.argv:
+                print(f"  rejected: {case['why']}\n            {error}")
+        return len(files), len(invalid)
+
+
+def change(value, case: dict):
+    """A valid example with one change, so that it can only be invalid because of that change."""
+    value = copy.deepcopy(value)
+    *path, last = [int(key) if key.isdigit() else key for key in case["at"].split("/")[1:]]
+    target = value
+    for key in path:
+        target = target[key]
+    if case.get("remove"):
+        del target[last]
+    elif case.get("move_last"):
+        target[last] = target.pop(last)
+    else:
+        target[last] = case["set"]
+    return value
+
+
+# ---- Main
+
+
+def main() -> None:
+    need(set(sys.argv[1:]) <= {"--check", "--verbose"}, "usage: tools/contracts [--check] [--verbose]")
+    checking = "--check" in sys.argv
+    stale = []
+
+    def write(path: Path, text: str) -> None:
+        if path.exists() and path.read_text() == text:
+            return
+        if checking:
+            stale.append(str(path.relative_to(ROOT)))
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+            print(f"wrote {path.relative_to(ROOT)}")
+
+    for path in sorted(CONTRACTS.rglob("*.json")):
+        if path.name != "board.json":
+            write(path, layout(json.loads(path.read_text())) + "\n")
+    write(CONTRACTS / "board.json", layout(board.build((CONTRACTS / "rules.md").read_text())) + "\n")
+
+    schemas = [Schema(path) for path in sorted(CONTRACTS.glob("*.schema.json"))]
+    registry = Registry().with_resources((s.json["$id"], Resource.from_contents(s.json)) for s in schemas)
+    for schema in schemas:
+        schema.check()
+        write(ROOT / schema.out["python"], python(schema))
+        write(ROOT / schema.out["typescript"], typescript(schema))
+    need(not stale, f"stale, run tools/contracts: {', '.join(stale)}")
+    for schema in schemas:
+        valid, invalid = Examples(schema, registry).check()
+        leaks = schema.check_leaks()
+        print(f"{schema.name}: {len(schema.defs)} types, {valid} valid examples, {invalid} invalid ones and {leaks} leaks rejected")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ContractError, AssertionError) as error:
+        sys.exit(f"contracts: {error}")

@@ -1,0 +1,67 @@
+# Alert rules for Prometheus. How to load them: backend/AGENTS.md, "Metrics and alerts".
+# They expect the scrape job to be called `comarca`, with one target per server process.
+# severity `page`: players cannot play now. `ticket`: look at it today.
+groups:
+  - name: comarca
+    rules:
+      - alert: EngineTrap
+        expr: sum(increase(comarca_engine_faults_total{kind="trap"}[10m])) > 0
+        labels: { severity: page }
+        annotations:
+          summary: The rules engine stopped halfway through a call
+          description: The move was not stored, and the game may be stuck. Find the lines with alert="engine_fault" in the backend log.
+      - alert: EngineFault
+        expr: sum by (kind) (increase(comarca_engine_faults_total{kind!="trap"}[10m])) > 0
+        labels: { severity: page }
+        annotations:
+          summary: 'The rules engine does not work ({{ $labels.kind }})'
+          description: broken_library and unknown_version mean that a library file is damaged or missing. The log has alert="engine_fault".
+      - alert: ServerProcessDown
+        expr: up{job="comarca"} == 0
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: 'The server process {{ $labels.instance }} does not answer'
+          description: The supervisor replaces a process that ends or hangs. This one did not come back.
+      - alert: DatabaseNotAnswering
+        expr: min(comarca_database_answers) == 0
+        for: 1m
+        labels: { severity: page }
+        annotations:
+          summary: A server process gets no answer from the database
+      - alert: LateDeadlines
+        expr: max(comarca_games_overdue) > 0
+        for: 1m
+        labels: { severity: page }
+        annotations:
+          summary: '{{ $value }} games stand still, although their time is over'
+          description: The timers do not act on them. The log has alert="game_stuck" with the id of each game.
+      - alert: MovesFail
+        expr: sum(increase(comarca_moves_refused_total{by="server",code="server_error"}[5m])) > 5
+        labels: { severity: page }
+        annotations:
+          summary: The server cannot store moves
+          description: The log has alert="socket_message_failed" with the reason.
+      - alert: DatabasePoolExhausted
+        expr: sum by (pool) (increase(comarca_database_pool_timeouts_total[5m])) > 0
+        labels: { severity: page }
+        annotations:
+          summary: 'Operations gave up waiting for a database connection ({{ $labels.pool }})'
+      - alert: SlowMoves
+        expr: histogram_quantile(0.99, sum by (le) (rate(comarca_move_delivered_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: 1 of 100 moves takes over a second to reach the players
+      - alert: DatabasePoolCrowded
+        expr: sum by (pool) (rate(comarca_database_pool_wait_seconds_sum[5m])) > 1
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: 'Operations often wait for a database connection ({{ $labels.pool }})'
+      - alert: ManyFailedLogins
+        expr: sum(rate(comarca_failed_logins_total[10m])) > 1
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: Over 1 failed login a second, maybe somebody who tries passwords

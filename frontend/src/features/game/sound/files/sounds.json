@@ -1,0 +1,277 @@
+{
+  "source": "ef56e95a5566eb131baf8a9917c47026c6522496853f6e0a3ad42c5c20c12dba",
+  "files": {
+    "effects.mp3": {
+      "bytes": 174960,
+      "sha256": "830024e1f62665a047fac28e197d025f1226dc489d8d03812e6010b00569b3a7"
+    },
+    "hall.mp3": {
+      "bytes": 198992,
+      "sha256": "7508652d1e1b1b4c05ed16be87d77f36feb4297881df03d014c83a187fbadf08"
+    }
+  },
+  "effects": {
+    "die-1": {
+      "start": 0.08,
+      "seconds": 0.173,
+      "lufs": -28.0,
+      "phone_lufs": -29.4,
+      "peak_db": -6.1,
+      "middle_hz": 503,
+      "over_6khz_percent": 0.0,
+      "tone_percent": 13,
+      "start_db": -52.8,
+      "end_db": -96.3
+    },
+    "die-2": {
+      "start": 0.333,
+      "seconds": 0.173,
+      "lufs": -27.9,
+      "phone_lufs": -29.2,
+      "peak_db": -6.7,
+      "middle_hz": 509,
+      "over_6khz_percent": 0.0,
+      "tone_percent": 17,
+      "start_db": -57.6,
+      "end_db": -96.6
+    },
+    "die-3": {
+      "start": 0.586,
+      "seconds": 0.173,
+      "lufs": -28.2,
+      "phone_lufs": -29.9,
+      "peak_db": -5.8,
+      "middle_hz": 526,
+      "over_6khz_percent": 0.0,
+      "tone_percent": 24,
+      "start_db": -73.4,
+      "end_db": -99.0
+    },
+    "road": {
+      "start": 0.839,
+      "seconds": 0.363,
+      "lufs": -27.1,
+      "phone_lufs": -28.7,
+      "peak_db": -5.8,
+      "middle_hz": 501,
+      "over_6khz_percent": 0.0,
+      "tone_percent": 11,
+      "start_db": -69.7,
+      "end_db": -99.0
+    },
+    "plank": {
+      "start": 1.282,
+      "seconds": 0.173,
+      "lufs": -27.9,
+      "phone_lufs": -28.5,
+      "peak_db": -6.9,
+      "middle_hz": 688,
+      "over_6khz_percent": 0.1,
+      "tone_percent": 10,
+      "start_db": -58.8,
+      "end_db": -99.0
+    },
+    "settlement": {
+      "start": 1.535,
+      "seconds": 0.403,
+      "lufs": -26.9,
+      "phone_lufs": -30.9,
+      "peak_db": -7.4,
+      "middle_hz": 367,
+      "over_6khz_percent": 0.0,
+      "tone_percent": 19,
+      "start_db": -64.0,
+      "end_db": -99.0
+    },
+    "city": {
+      "start": 2.018,
+      "seconds": 0.663,
+      "lufs": -25.8,
+      "phone_lufs": -30.0,
+      "peak_db": -7.0,
+      "middle_hz": 324,
+      "over_6khz_percent": 0.0,
+      "tone_percent": 11,
+      "start_db": -67.9,
+      "end_db": -99.0
+    },
+    "deal-1": {
+      "start": 2.761,
+      "seconds": 0.243,
+      "lufs": -28.6,
+      "phone_lufs": -29.0,
+      "peak_db": -9.9,
+      "middle_hz": 1975,
+      "over_6khz_percent": 6.7,
+      "tone_percent": 9,
+      "start_db": -99.0,
+      "end_db": -97.8
+    },
+    "deal-2": {
+      "start": 3.0839,
+      "seconds": 0.243,
+      "lufs": -28.6,
+      "phone_lufs": -29.0,
+      "peak_db": -9.7,
+      "middle_hz": 2247,
+      "over_6khz_percent": 7.1,
+      "tone_percent": 6,
+      "start_db": -99.0,
+      "end_db": -99.0
+    },
+    "take": {
+      "start": 3.4069,
+      "seconds": 0.363,
+      "lufs": -27.5,
+      "phone_lufs": -27.6,
+      "peak_db": -12.0,
+      "middle_hz": 2003,
+      "over_6khz_percent": 6.5,
+      "tone_percent": 4,
+      "start_db": -99.0,
+      "end_db": -99.0
+    },
+    "discard": {
+      "start": 3.8499,
+      "seconds": 0.463,
+      "lufs": -27.6,
+      "phone_lufs": -28.5,
+      "peak_db": -9.0,
+      "middle_hz": 1231,
+      "over_6khz_percent": 3.2,
+      "tone_percent": 13,
+      "start_db": -98.7,
+      "end_db": -99.0
+    },
+    "trade": {
+      "start": 4.3929,
+      "seconds": 0.623,
+      "lufs": -26.5,
+      "phone_lufs": -26.7,
+      "peak_db": -14.1,
+      "middle_hz": 2579,
+      "over_6khz_percent": 1.9,
+      "tone_percent": 18,
+      "start_db": -99.0,
+      "end_db": -99.0
+    },
+    "drag": {
+      "start": 5.0959,
+      "seconds": 0.503,
+      "lufs": -27.6,
+      "phone_lufs": -28.2,
+      "peak_db": -12.1,
+      "middle_hz": 1159,
+      "over_6khz_percent": 0.3,
+      "tone_percent": 2,
+      "start_db": -99.0,
+      "end_db": -96.3
+    },
+    "robber": {
+      "start": 5.6789,
+      "seconds": 0.563,
+      "lufs": -26.0,
+      "phone_lufs": -30.6,
+      "peak_db": -5.5,
+      "middle_hz": 274,
+      "over_6khz_percent": 0.1,
+      "tone_percent": 19,
+      "start_db": -68.6,
+      "end_db": -99.0
+    },
+    "buy": {
+      "start": 6.3219,
+      "seconds": 0.483,
+      "lufs": -27.5,
+      "phone_lufs": -27.6,
+      "peak_db": -9.4,
+      "middle_hz": 1979,
+      "over_6khz_percent": 4.9,
+      "tone_percent": 7,
+      "start_db": -99.0,
+      "end_db": -99.0
+    },
+    "play": {
+      "start": 6.8849,
+      "seconds": 0.523,
+      "lufs": -27.1,
+      "phone_lufs": -29.3,
+      "peak_db": -5.7,
+      "middle_hz": 325,
+      "over_6khz_percent": 2.0,
+      "tone_percent": 7,
+      "start_db": -99.0,
+      "end_db": -99.0
+    },
+    "award": {
+      "start": 7.4879,
+      "seconds": 1.253,
+      "lufs": -25.6,
+      "phone_lufs": -27.2,
+      "peak_db": -11.3,
+      "middle_hz": 528,
+      "over_6khz_percent": 0.0,
+      "tone_percent": 23,
+      "start_db": -71.5,
+      "end_db": -99.0
+    },
+    "victory": {
+      "start": 8.8209,
+      "seconds": 3.103,
+      "lufs": -23.5,
+      "phone_lufs": -24.8,
+      "peak_db": -11.0,
+      "middle_hz": 438,
+      "over_6khz_percent": 0.7,
+      "tone_percent": 9,
+      "start_db": -56.6,
+      "end_db": -99.0
+    },
+    "turn": {
+      "start": 12.0039,
+      "seconds": 1.103,
+      "lufs": -26.9,
+      "phone_lufs": -29.1,
+      "peak_db": -6.0,
+      "middle_hz": 475,
+      "over_6khz_percent": 0.0,
+      "tone_percent": 13,
+      "start_db": -77.8,
+      "end_db": -99.0
+    },
+    "time": {
+      "start": 13.1869,
+      "seconds": 0.753,
+      "lufs": -27.9,
+      "phone_lufs": -28.5,
+      "peak_db": -6.7,
+      "middle_hz": 688,
+      "over_6khz_percent": 0.0,
+      "tone_percent": 13,
+      "start_db": -70.6,
+      "end_db": -99.0
+    },
+    "message": {
+      "start": 14.0199,
+      "seconds": 0.423,
+      "lufs": -28.6,
+      "phone_lufs": -29.4,
+      "peak_db": -10.5,
+      "middle_hz": 1184,
+      "over_6khz_percent": 0.0,
+      "tone_percent": 39,
+      "start_db": -60.3,
+      "end_db": -99.0
+    }
+  },
+  "hall": {
+    "start": 0.4,
+    "seconds": 24.0,
+    "lufs": -36.4,
+    "phone_lufs": -37.9,
+    "peak_db": -18.4,
+    "middle_hz": 489,
+    "over_6khz_percent": 4.3,
+    "seam": 0.32
+  }
+}

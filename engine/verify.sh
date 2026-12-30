@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Test the engine, build it for the server and the browser, and prove both agree.
+# Uses the tools in the PATH if all are there, or else the pinned toolchain image (needs only Docker).
+set -euo pipefail
+cd "$(dirname "$0")"
+native=1
+for tool in blood clang wasm-ld python3 node; do command -v "$tool" >/dev/null || native=0; done
+if [ "$native" = 0 ]; then
+  docker build -q -t comarca-engine:0.0.23 toolchain >/dev/null
+  mkdir -p "$HOME/.cache/comarca-engine"
+  exec docker run --rm --user "$(id -u):$(id -g)" -e HOME=/cache \
+    -v "$HOME/.cache/comarca-engine:/cache" -v "$(cd .. && pwd):/repo" -w /repo/engine comarca-engine:0.0.23 ./verify.sh
+fi
+export BLOOD_CPU=generic
+mkdir -p dist
+python3 generate --check
+# Steps that do not need each other run side by side. `together` waits for all of them and fails if one did.
+steps=()
+start() { "$@" & steps+=($!); }
+together() { local bad=0; for step in "${steps[@]}"; do wait "$step" || bad=1; done; steps=(); return "$bad"; }
+wasm="--target wasm32-unknown-unknown --opt z"
+quick_games() { # play/: every check after every move. The long run is play/play.py.
+  dist/play run 1 40 >dist/play.txt || { grep '^broken' dist/play.txt || tail -1 dist/play.txt; return 1; }
+  echo "play: $(grep -c '^seed' dist/play.txt) games, $(sed -n 's/^count \(.*\) moves$/\1/p' dist/play.txt) moves, every promise holds"
+}
+examples() {
+  python3 parity/native.py dist/libengine.so dist/libparity.so dist/cases.bin "$@"
+  node parity/wasm.mjs dist/engine.wasm dist/parity.wasm dist/cases.bin
+}
+whole_games() {
+  python3 play/exports.py dist/games.bin 1 2
+  node parity/wasm.mjs dist/engine.wasm dist/parity.wasm dist/games.bin
+}
+recorded_games() { # contracts/games, which the server and the board replay too.
+  python3 play/samples.py check dist/samples.bin
+  node parity/wasm.mjs dist/engine.wasm dist/parity.wasm dist/samples.bin
+}
+sources() { # One command a line: `set -e` does not stop at a failure inside `a && b`.
+  blood test
+  blood check
+  blood lint
+}
+start sources
+start phases/run
+# Each build has a slot of its own: two in one slot cancel each other.
+start blood build engine --slot native --release --emit cdylib -o dist/libengine.so
+start blood build engine --slot wasm --release $wasm --emit cdylib -o dist/engine.wasm
+start blood build parity --slot parity-native --dev --emit cdylib -o dist/libparity.so
+start blood build parity --slot parity-wasm --release $wasm --emit cdylib -o dist/parity.wasm
+start blood build play.main --slot play --release -o dist/play
+together
+start quick_games
+start examples "$@"
+start whole_games
+start recorded_games
+together
+echo "engine.wasm: $(stat -c %s dist/engine.wasm) bytes, $(gzip -9c dist/engine.wasm | wc -c) with gzip"

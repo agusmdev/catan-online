@@ -1,0 +1,317 @@
+namespace engine
+
+/// Moves one card of this kind from the deck to a player, as if bought in an earlier turn.
+pub fn development_deal(mut state: State, seat: u8, card: DevelopmentCard) {
+    for i in 0..state.deck.len() {
+        if state.deck[i] != card { continue }
+        let _ = state.deck.remove(i) ?? card
+        state.players[seat].development.by[card.index()] += 1
+        return
+    }
+    assert false
+}
+
+/// The action phase, with hands from the supply and these cards for seat 0.
+priv fn development_state(hands: [[u8; 5]; 4], cards: Vec<DevelopmentCard>) -> State {
+    let state = production_state(hands)
+    state.phase = .Main { turn: fixture_turn(), dice: [3, 5], trade: Trade.none() }
+    for card in cards { development_deal(mut state, 0, card) }
+    state
+}
+
+priv fn development_before_roll(move state: State) -> State {
+    state.phase = .Roll(fixture_turn())
+    state
+}
+
+/// The turn after its one card has been played.
+priv fn development_done() -> Turn { Turn { development_played: true, ..fixture_turn() } }
+
+priv fn development_main_done() -> Phase { .Main { turn: development_done(), dice: [3, 5], trade: Trade.none() } }
+
+priv fn development_plays() -> [Move; 4] {
+    [.PlayKnight, .PlayRoadBuilding, .PlayYearOfPlenty(ResourceCounts { by: [2, 0, 0, 0, 0] }), .PlayMonopoly(.Ore)]
+}
+
+priv fn development_edge(a: u8, b: u8) -> u8 { edge_between(false, a, b) ?? 99 }
+
+/// Seat 0 has corners 0 and 2, each with one road along the coast. Everything else around it is closed: seat 1
+/// has the other edge of both corners, and seats 2 and 3 have buildings at the far end of the coast roads.
+/// Without the coast roads `3-7` and `6-10`, those two edges are free.
+priv fn development_closed(coast: u8) -> State {
+    let state = development_state([PRODUCTION_NONE; 4], [.RoadBuilding])
+    for i in 0..state.buildings.len() { state.buildings[i] = .None }
+    for i in 0..state.roads.len() { state.roads[i] = .None }
+    let corners: [[u8; 2]; 5] = [[0, 0], [0, 2], [1, 1], [2, 7], [3, 10]]
+    for one in corners { state.buildings[one[1]] = .Some(Building { seat: one[0], piece: .Settlement }) }
+    let roads: [[u8; 3]; 8] = [[0, 0, 3], [0, 2, 6], [1, 0, 4], [1, 1, 4], [1, 1, 5], [1, 2, 5], [2, 7, 12], [3, 10, 14]]
+    for one in roads { state.roads[development_edge(one[1], one[2])] = .Some(one[0]) }
+    if coast > 0 { state.roads[development_edge(3, 7)] = .Some(0) }
+    if coast > 1 { state.roads[development_edge(6, 10)] = .Some(0) }
+    state
+}
+
+test "R-DEV-1 and O-VIEW-6: buying takes the top card, and only the buyer sees it" {
+    let state = development_state([[0, 0, 2, 2, 2], PRODUCTION_NONE, PRODUCTION_NONE, PRODUCTION_NONE], [])
+    state.deck[0] = .Monopoly
+    state.deck[23] = .Knight
+    let s = fixture_play(state, 0, .BuyDevelopment, b"")?
+    assert state_is_sound(s.state) && s.state.deck.len() == 24
+    assert s.state.players[0].resources == ResourceCounts { by: [0, 0, 1, 1, 1] } && s.state.supply == ResourceCounts { by: [19, 19, 18, 18, 18] }
+    assert s.state.players[0].development == NO_DEVELOPMENT && s.state.bought_by(0).of(.Monopoly) == 1 && s.state.bought_by(0).total() == 1
+    let hidden = PublicEvent.DevelopmentBoughtHidden(0)
+    assert s.log.deliveries(4) == [
+        .Seat { seat: 0, events: [.Secret(.DevelopmentBoughtSeen { seat: 0, card: .Monopoly })] },
+        .Seat { seat: 1, events: [.Public(hidden.clone())] },
+        .Seat { seat: 2, events: [.Public(hidden.clone())] },
+        .Seat { seat: 3, events: [.Public(hidden.clone())] },
+        .Spectator([hidden.clone()]),
+    ]
+    // Any number in a turn.
+    let again = fixture_play(s.state, 0, .BuyDevelopment, b"")?
+    assert again.state.bought_by(0).total() == 2 && again.state.players[0].resources == NO_CARDS
+    assert fixture_answer(again.state, 0, .Good(.BuyDevelopment)) == "not_enough_cards R-BLD-1"
+}
+
+test "R-DEV-1: the errors of buying" {
+    let state = development_state([[0, 0, 1, 1, 0], PRODUCTION_NONE, PRODUCTION_NONE, PRODUCTION_NONE], [])
+    assert fixture_answer(state, 0, .Good(.BuyDevelopment)) == "not_enough_cards R-BLD-1"
+    // An empty deck comes before the missing cards.
+    state.deck = []
+    assert fixture_answer(state, 0, .Good(.BuyDevelopment)) == "nothing_left R-DEV-1"
+    let rich = development_state([[0, 0, 1, 1, 1], [0, 0, 1, 1, 1], PRODUCTION_NONE, PRODUCTION_NONE], [])
+    assert fixture_answer(rich, 0, .Good(.BuyDevelopment)) == "ok"
+    assert fixture_answer(rich, 1, .Good(.BuyDevelopment)) == "seat_may_not_act R-TURN-6"
+    assert fixture_answer(development_before_roll(rich.clone()), 0, .Good(.BuyDevelopment)) == "wrong_phase R-TURN-3"
+}
+
+test "R-DEV-2: a played card is public, counts as played and never returns to the deck" {
+    let state = development_state([PRODUCTION_NONE; 4], [.Knight, .Monopoly])
+    let s = fixture_play(state, 0, .PlayMonopoly(.Ore), b"")?
+    assert production_told(s)[0] == .DevelopmentPlayed { seat: 0, card: .Monopoly }
+    assert s.state.players[0].played.of(.Monopoly) == 1 && s.state.players[0].development.total() == 1 && s.state.deck == state.deck
+    assert state_is_sound(s.state)
+}
+
+test "R-DEV-3: one card in the whole turn, before the roll or after it" {
+    let state = development_before_roll(development_state([PRODUCTION_NONE; 4], [.Knight, .RoadBuilding, .YearOfPlenty, .Monopoly, .Monopoly]))
+    for play in development_plays() { assert fixture_answer(state, 0, .Good(play)) == "ok" }
+    let played = fixture_play(state, 0, .PlayMonopoly(.Ore), b"")?
+    assert played.state.phase == .Roll(development_done())
+    for play in development_plays() { assert fixture_answer(played.state, 0, .Good(play)) == "card_not_playable R-DEV-3" }
+    let rolled = fixture_play(played.state, 0, .RollDice, production_entropy(2, 4))?
+    assert rolled.state.phase == development_main_done()
+    for play in development_plays() { assert fixture_answer(rolled.state, 0, .Good(play)) == "card_not_playable R-DEV-3" }
+    // A round later the seat may play again.
+    let next = rolled.state.clone()
+    for seat in 0..4u8 {
+        let ended = fixture_play(next, seat, .EndTurn, b"")?
+        if seat == 3 { assert fixture_answer(ended.state, 0, .Good(.PlayMonopoly(.Ore))) == "ok" }
+        let main = fixture_play(ended.state, (seat + 1) % 4, .RollDice, production_entropy(2, 4))?
+        next = main.state.clone()
+    }
+}
+
+test "R-DEV-4: not on the turn it was bought, unless an older copy is there" {
+    let state = development_state([[0, 0, 1, 1, 1], PRODUCTION_NONE, PRODUCTION_NONE, PRODUCTION_NONE], [])
+    let s = fixture_play(state, 0, .BuyDevelopment, b"")?
+    assert s.state.bought_by(0).of(.Knight) == 1
+    assert fixture_answer(s.state, 0, .Good(.PlayKnight)) == "card_not_playable R-DEV-4"
+    assert fixture_answer(s.state, 0, .Good(.PlayMonopoly(.Ore))) == "card_not_playable O-MOVE-1"
+    let older = s.state.clone()
+    development_deal(mut older, 0, .Knight)
+    let played = fixture_play(older, 0, .PlayKnight, b"")?
+    assert played.state.players[0].development.of(.Knight) == 0 && played.state.bought_by(0).of(.Knight) == 1
+    // The missing card and the new card come before the limit of one.
+    let after = s.state.clone()
+    if after.phase.turn() is .Some(turn) { after.set_turn(Turn { development_played: true, ..turn }) }
+    assert fixture_answer(after, 0, .Good(.PlayKnight)) == "card_not_playable R-DEV-4"
+    assert fixture_answer(after, 0, .Good(.PlayMonopoly(.Ore))) == "card_not_playable O-MOVE-1"
+}
+
+test "R-DEV-5: no card between a 7 and the end of the robber, nor in the middle of another card" {
+    let turn = fixture_turn()
+    let phases: Vec<Phase> = [
+        .Discard { turn, dice: [3, 4], pending: [1] },
+        .MoveRobber { turn, cause: .Seven, resume: .Main([3, 4]) },
+        .Steal { turn, resume: .Main([3, 4]) },
+        .RoadBuilding { turn, remaining: 1, resume: .Roll },
+    ]
+    for phase in phases {
+        let state = development_state([PRODUCTION_NONE, [8, 0, 0, 0, 0], PRODUCTION_NONE, PRODUCTION_NONE], [.Knight, .RoadBuilding, .YearOfPlenty, .Monopoly])
+        state.robber = 13
+        state.phase = phase.clone()
+        for play in development_plays() { assert fixture_answer(state, 0, .Good(play)) == "wrong_phase O-MOVE-1" }
+    }
+}
+
+test "R-TURN-6: only the active player plays cards" {
+    let state = development_state([PRODUCTION_NONE; 4], [])
+    for card in [DevelopmentCard.Knight, .RoadBuilding, .YearOfPlenty, .Monopoly] { development_deal(mut state, 2, card) }
+    for play in development_plays() { assert fixture_answer(state, 2, .Good(play)) == "seat_may_not_act R-TURN-6" }
+}
+
+test "R-DEV-6: a victory point counts for its owner when bought, and the others see only a card" {
+    let state = development_state([[0, 0, 2, 2, 2], PRODUCTION_NONE, PRODUCTION_NONE, PRODUCTION_NONE], [])
+    state.deck[0] = .VictoryPoint
+    state.deck[14] = .Knight
+    // The limit of one played card does not touch it.
+    state.set_turn(development_done())
+    let s = fixture_play(state, 0, .BuyDevelopment, b"")?
+    assert s.state.points(0) == 3 && s.state.public_points(0) == 2
+    assert views_seat(s.state, 0).own.points == 3 && views_seat(s.state, 0).own.development_new.of(.VictoryPoint) == 1
+    let knight = state.clone()
+    knight.deck[0] = .Knight
+    knight.deck[14] = .VictoryPoint
+    let other = fixture_play(knight, 0, .BuyDevelopment, b"")?
+    assert views_seat(s.state, 1) == views_seat(other.state, 1) && views_public(s.state) == views_public(other.state)
+    assert s.log.deliveries(4)[1] == other.log.deliveries(4)[1] && s.log.deliveries(4)[4] == other.log.deliveries(4)[4]
+}
+
+test "R-DEV-7 and R-ROB-10: a knight moves the robber and steals, nobody discards, and the turn goes back to the roll" {
+    let state = development_before_roll(development_state([[2, 2, 2, 2, 2], PRODUCTION_NONE, PRODUCTION_NONE, [0, 0, 0, 0, 9]], [.Knight]))
+    let s = fixture_play(state, 0, .PlayKnight, b"")?
+    assert production_told(s) == [.DevelopmentPlayed { seat: 0, card: .Knight }]
+    assert s.state.players[0].played.of(.Knight) == 1 && s.state.players[0].development.of(.Knight) == 0
+    assert s.state.phase == .MoveRobber { turn: development_done(), cause: .Knight, resume: .Roll }
+    assert fixture_answer(s.state, 0, .Good(.MoveRobber(0))) == "illegal_target R-ROB-2"
+    let moved = fixture_play(s.state, 0, .MoveRobber(15), b"\x00\x00\x00\x00\x00\x00\x00\x00")?
+    assert moved.state.phase == .Roll(development_done()) && moved.state.players[0].resources.of(.Ore) == 3
+    assert fixture_answer(moved.state, 0, .Good(.RollDice)) == "ok"
+}
+
+test "R-DEV-7: a knight in the action phase goes back to it, also through the choice of a victim" {
+    let state = development_state([PRODUCTION_NONE, [1, 0, 0, 0, 0], PRODUCTION_NONE, PRODUCTION_NONE], [.Knight])
+    let played = fixture_play(state, 0, .PlayKnight, b"")?
+    assert played.state.phase == .MoveRobber { turn: development_done(), cause: .Knight, resume: .Main([3, 5]) }
+    let moved = fixture_play(played.state, 0, .MoveRobber(13), b"")?
+    assert moved.state.phase == .Steal { turn: development_done(), resume: .Main([3, 5]) }
+    let stolen = fixture_play(moved.state, 0, .Steal(1), b"\x00\x00\x00\x00\x00\x00\x00\x00")?
+    assert stolen.state.phase == development_main_done() && stolen.state.players[0].resources == cards_of(.Wood, 1)
+}
+
+test "R-DEV-8: two free roads, one after the other, the second from the end of the first" {
+    let state = development_before_roll(development_state([PRODUCTION_NONE; 4], [.RoadBuilding]))
+    let s = fixture_play(state, 0, .PlayRoadBuilding, b"")?
+    assert production_told(s) == [.DevelopmentPlayed { seat: 0, card: .RoadBuilding }]
+    assert s.state.phase == .RoadBuilding { turn: development_done(), remaining: 2, resume: .Roll }
+    let first = development_edge(31, 37)
+    let second = development_edge(37, 42)
+    assert fixture_answer(s.state, 0, .Good(.PlaceRoad(second))) == "illegal_target R-BLD-4"
+    let one = fixture_play(s.state, 0, .PlaceRoad(first), b"")?
+    assert production_told(one) == [.RoadBuilt { seat: 0, edge: first, source: .RoadBuilding }]
+    assert one.state.phase == .RoadBuilding { turn: development_done(), remaining: 1, resume: .Roll }
+    let two = fixture_play(one.state, 0, .PlaceRoad(second), b"")?
+    assert two.state.roads[first] == .Some(0) && two.state.roads[second] == .Some(0)
+    assert two.state.phase == .Roll(development_done()) && two.state.supply == state.supply && two.state.players[0].resources == NO_CARDS
+}
+
+test "R-DEV-8 and R-ROB-9: the errors of a free road, and the robber blocks no road" {
+    let state = development_state([PRODUCTION_NONE; 4], [])
+    state.robber = 15
+    state.phase = .RoadBuilding { turn: development_done(), remaining: 2, resume: .Main([3, 5]) }
+    assert fixture_answer(state, 0, .Good(.PlaceRoad(development_edge(31, 36)))) == "illegal_target R-BLD-3"
+    assert fixture_answer(state, 0, .Good(.PlaceRoad(development_edge(9, 13)))) == "illegal_target R-BLD-3"
+    assert fixture_answer(state, 0, .Good(.PlaceRoad(0))) == "illegal_target R-BLD-4"
+    assert fixture_answer(state, 1, .Good(.PlaceRoad(development_edge(9, 14)))) == "seat_may_not_act R-TURN-6"
+    assert fixture_answer(state, 0, .Good(.EndTurn)) == "wrong_phase O-MOVE-1"
+    assert fixture_answer(state, 0, .Good(.PlaceRoad(development_edge(31, 37)))) == "ok"
+}
+
+test "R-DEV-9: with one legal edge the player builds one road" {
+    let s = fixture_play(development_closed(1), 0, .PlayRoadBuilding, b"")?
+    assert s.state.phase == .RoadBuilding { turn: development_done(), remaining: 2, resume: .Main([3, 5]) }
+    let one = fixture_play(s.state, 0, .PlaceRoad(development_edge(6, 10)), b"")?
+    assert one.state.phase == development_main_done()
+}
+
+test "R-DEV-9: with one piece left the player builds one road" {
+    let state = development_state([PRODUCTION_NONE; 4], [.RoadBuilding])
+    // Stars of three roads, so that no route is long. With the two of the fixture, 14.
+    for corner in [18u8, 22, 34, 49] {
+        for edge in CORNER_EDGES[corner] { state.roads[edge] = .Some(0) }
+    }
+    assert pieces_on_board(state.buildings, state.roads, 0).roads == 14
+    let s = fixture_play(state, 0, .PlayRoadBuilding, b"")?
+    assert s.state.phase == .RoadBuilding { turn: development_done(), remaining: 2, resume: .Main([3, 5]) }
+    let one = fixture_play(s.state, 0, .PlaceRoad(development_edge(31, 37)), b"")?
+    assert pieces_on_board(one.state.buildings, one.state.roads, 0).roads == 15
+    assert one.state.phase == development_main_done()
+    // With no piece left at all, the card is spent for nothing.
+    let none = one.state.clone()
+    development_deal(mut none, 0, .RoadBuilding)
+    none.set_turn(fixture_turn())
+    let spent = fixture_play(none, 0, .PlayRoadBuilding, b"")?
+    assert spent.state.phase == development_main_done() && spent.state.players[0].played.of(.RoadBuilding) == 2
+}
+
+test "R-DEV-9: with no legal edge the card is legal, spent and without effect" {
+    let state = development_closed(2)
+    assert !road_possible(state.buildings, state.roads, 0)
+    let s = fixture_play(state, 0, .PlayRoadBuilding, b"")?
+    assert production_told(s) == [.DevelopmentPlayed { seat: 0, card: .RoadBuilding }]
+    assert s.state.phase == development_main_done() && s.state.roads == state.roads
+    assert s.state.players[0].played.of(.RoadBuilding) == 1 && s.state.players[0].development.total() == 0
+    let early = fixture_play(development_before_roll(state.clone()), 0, .PlayRoadBuilding, b"")?
+    assert early.state.phase == .Roll(development_done())
+}
+
+priv fn development_plenty(by: [u8; 5]) -> SentMove { .Good(.PlayYearOfPlenty(ResourceCounts { by })) }
+
+test "R-DEV-10: any two cards, the same or different" {
+    let state = development_before_roll(development_state([PRODUCTION_NONE; 4], [.YearOfPlenty]))
+    for by in [[2u8, 0, 0, 0, 0], [0, 0, 1, 0, 1]] {
+        let cards = ResourceCounts { by }
+        let s = fixture_play(state, 0, .PlayYearOfPlenty(cards), b"")?
+        assert production_told(s) == [.DevelopmentPlayed { seat: 0, card: .YearOfPlenty }, .YearOfPlentyTaken { seat: 0, cards }]
+        assert s.state.players[0].resources == cards && s.state.phase == .Roll(development_done()) && state_is_sound(s.state)
+    }
+    assert fixture_answer(state, 0, development_plenty([0, 0, 0, 0, 0])) == "illegal_target R-DEV-10"
+    assert fixture_answer(state, 0, development_plenty([0, 1, 0, 0, 0])) == "illegal_target R-DEV-10"
+    assert fixture_answer(state, 0, development_plenty([1, 1, 1, 0, 0])) == "illegal_target R-DEV-10"
+}
+
+test "R-DEV-11: the supply must have the cards" {
+    let state = development_state([PRODUCTION_NONE, [19, 18, 0, 0, 0], PRODUCTION_NONE, PRODUCTION_NONE], [.YearOfPlenty])
+    assert fixture_answer(state, 0, development_plenty([1, 0, 0, 0, 1])) == "supply_empty R-DEV-11"
+    assert fixture_answer(state, 0, development_plenty([0, 2, 0, 0, 0])) == "supply_empty R-DEV-11"
+    assert fixture_answer(state, 0, development_plenty([0, 1, 0, 0, 1])) == "ok"
+    assert fixture_answer(state, 0, development_plenty([1, 0, 0, 0, 0])) == "illegal_target R-DEV-10"
+}
+
+test "R-DEV-11: with one card in the whole supply the player takes that one" {
+    let state = development_state([PRODUCTION_NONE, [19, 19, 19, 0, 0], [0, 0, 0, 19, 18], PRODUCTION_NONE], [.YearOfPlenty])
+    assert fixture_answer(state, 0, development_plenty([0, 0, 0, 0, 2])) == "illegal_target R-DEV-10"
+    assert fixture_answer(state, 0, development_plenty([0, 0, 0, 0, 0])) == "illegal_target R-DEV-10"
+    assert fixture_answer(state, 0, development_plenty([1, 0, 0, 0, 0])) == "supply_empty R-DEV-11"
+    let s = fixture_play(state, 0, .PlayYearOfPlenty(cards_of(.Ore, 1)), b"")?
+    assert s.state.players[0].resources == cards_of(.Ore, 1) && s.state.supply == NO_CARDS
+}
+
+test "R-DEV-11: with an empty supply the card is spent without effect" {
+    let state = development_state([PRODUCTION_NONE, [19, 19, 19, 0, 0], [0, 0, 0, 19, 19], PRODUCTION_NONE], [.YearOfPlenty])
+    assert fixture_answer(state, 0, development_plenty([0, 0, 0, 0, 1])) == "illegal_target R-DEV-10"
+    let s = fixture_play(state, 0, .PlayYearOfPlenty(NO_CARDS), b"")?
+    assert production_told(s) == [.DevelopmentPlayed { seat: 0, card: .YearOfPlenty }, .YearOfPlentyTaken { seat: 0, cards: NO_CARDS }]
+    assert s.state.phase == development_main_done() && s.state.players[0].played.of(.YearOfPlenty) == 1
+}
+
+test "R-DEV-12: a monopoly takes every card of the resource from every opponent" {
+    let state = development_state([[0, 0, 0, 1, 0], [1, 0, 0, 2, 0], [0, 0, 5, 0, 0], [0, 0, 0, 7, 1]], [.Monopoly])
+    let s = fixture_play(state, 0, .PlayMonopoly(.Wheat), b"")?
+    assert production_told(s) == [
+        .DevelopmentPlayed { seat: 0, card: .Monopoly },
+        .MonopolyTaken { seat: 0, resource: .Wheat, losses: [MonopolyLoss { seat: 1, count: 2 }, MonopolyLoss { seat: 3, count: 7 }] },
+    ]
+    assert s.state.players[0].resources == cards_of(.Wheat, 10) && s.state.players[1].resources == cards_of(.Wood, 1)
+    assert s.state.players[2].resources == cards_of(.Wool, 5) && s.state.players[3].resources == cards_of(.Ore, 1)
+    assert s.state.supply == state.supply && s.state.phase == development_main_done()
+}
+
+test "R-DEV-12: with nobody holding the resource the card is still spent" {
+    let state = development_before_roll(development_state([[0, 0, 0, 3, 0], [1, 0, 0, 0, 0], PRODUCTION_NONE, PRODUCTION_NONE], [.Monopoly]))
+    let s = fixture_play(state, 0, .PlayMonopoly(.Wheat), b"")?
+    assert production_told(s) == [.DevelopmentPlayed { seat: 0, card: .Monopoly }, .MonopolyTaken { seat: 0, resource: .Wheat, losses: [] }]
+    assert s.state.players[0].resources == cards_of(.Wheat, 3) && s.state.players[0].played.of(.Monopoly) == 1
+    assert s.state.phase == .Roll(development_done())
+}

@@ -1,0 +1,94 @@
+/// INV-5: another state that this viewer may not tell apart from the first.
+namespace play
+
+/// Swaps hidden cards of `who` (NOWHERE for a spectator) and keeps every number that is public: hands and unplayed
+/// cards between the others, unplayed cards against the deck, and resource cards against a supply stack as long as
+/// its level stays the same.
+pub fn twin_of(state: engine.State, who: u8, mut luck: Luck) -> engine.State {
+    let twin = state.clone()
+    let others = [one for one in 0..seats_of(state) if one != who]
+    for _i in 0..4u64 {
+        let a = others[luck.below(others.len())]
+        let b = others[luck.below(others.len())]
+        let i = luck.below(5)
+        let j = luck.below(5)
+        if a != b && i != j { swap_between(mut twin, a, b, i, j) }
+        if i != j { swap_with_supply(mut twin, a, luck.below(5), j) }
+    }
+    for _i in 0..4u64 {
+        let a = others[luck.below(others.len())]
+        let at = luck.below(std.num.max(twin.deck.len(), 1))
+        swap_card(mut twin, a, luck.below(5), at)
+    }
+    for i in 1..twin.deck.len() {
+        let j = luck.below(i + 1)
+        let one = twin.deck[i]
+        let two = twin.deck[j]
+        twin.deck[i] = two
+        twin.deck[j] = one
+    }
+    twin
+}
+
+/// Who accepted or proposed holds the cards, and everybody knows it (O-TRADE-4).
+priv fn keeps_promises(state: engine.State, seat: u8) -> bool {
+    let hand = state.players[seat].resources.by
+    let trade = table(state)
+    for one in trade.proposals {
+        if one.seat == seat && !covers(hand, one.give.by) { return false }
+    }
+    if trade.offer is .Some(open) && open is .Offer { get, answers, .. } {
+        for one in answers {
+            if one.seat == seat && one.accepted && !covers(hand, get.by) { return false }
+        }
+    }
+    true
+}
+
+priv fn swap_between(mut state: engine.State, a: u8, b: u8, i: u64, j: u64) {
+    if state.players[a].resources.by[i] == 0 || state.players[b].resources.by[j] == 0 { return }
+    let one = state.players[a].resources
+    let two = state.players[b].resources
+    state.players[a].resources.by[i] -= 1
+    state.players[a].resources.by[j] += 1
+    state.players[b].resources.by[j] -= 1
+    state.players[b].resources.by[i] += 1
+    if !keeps_promises(state, a) || !keeps_promises(state, b) {
+        state.players[a].resources = one
+        state.players[b].resources = two
+    }
+}
+
+priv fn swap_with_supply(mut state: engine.State, a: u8, i: u64, j: u64) {
+    if i == j || state.players[a].resources.by[i] == 0 || state.supply.by[j] < 3 || state.supply.by[i] < 2 { return }
+    let one = state.players[a].resources
+    let two = state.supply
+    state.players[a].resources.by[i] -= 1
+    state.supply.by[i] += 1
+    state.players[a].resources.by[j] += 1
+    state.supply.by[j] -= 1
+    if !keeps_promises(state, a) {
+        state.players[a].resources = one
+        state.supply = two
+    }
+}
+
+/// An unplayed card against one of the deck, also one bought this turn. At the end victory points are open (O-VIEW-7).
+priv fn swap_card(mut state: engine.State, a: u8, i: u64, at: u64) {
+    if at >= state.deck.len() { return }
+    let from_deck = state.deck[at].index().to_u64()
+    if state.phase is .Finished { .. } && (i == 1 || from_deck == 1) { return }
+    if state.players[a].development.by[i] > 0 {
+        state.players[a].development.by[i] -= 1
+        state.players[a].development.by[from_deck] += 1
+        state.deck[at] = engine.DEVELOPMENT_CARD_ALL[i]
+        return
+    }
+    let .Main { turn, dice, trade } = state.phase else { return }
+    if turn.active != a || turn.bought.by[i] == 0 { return }
+    let after = turn
+    after.bought.by[i] -= 1
+    after.bought.by[from_deck] += 1
+    state.deck[at] = engine.DEVELOPMENT_CARD_ALL[i]
+    state.phase = .Main { turn: after, dice, trade: trade.clone() }
+}

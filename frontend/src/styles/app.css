@@ -1,0 +1,253 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import './tokens.css';
+
+/* A phone on its side. The header scrolls away and the pages are tighter. */
+@custom-variant short (@media (orientation: landscape) and (max-height: 500px));
+
+/* Words beside a picture that fills the window: a desk, or a phone on its side. */
+@custom-variant beside {
+  @media (min-width: 64rem), (orientation: landscape) and (max-height: 500px) {
+    @slot;
+  }
+}
+/* The other windows: the picture above, the words under it. */
+@custom-variant under (@media (width < 64rem) and (not ((orientation: landscape) and (max-height: 500px))));
+
+/* The one focus style. Every control uses it. */
+@utility focus-ring {
+  outline: 3px solid transparent;
+  outline-offset: 2px;
+  &:focus-visible {
+    outline-color: var(--ring);
+  }
+}
+
+/* Ornate blackletter capitals: the app's name and one large initial. Never in a sentence. */
+@utility initials {
+  font-family: var(--font-display);
+  font-feature-settings: normal;
+}
+
+/* Painted art (board, cards, crests) gets darker at night with the page. */
+@utility art {
+  filter: brightness(var(--art-dim));
+  /* Once is enough. */
+  & .art {
+    filter: none;
+  }
+}
+
+/* The colour of a player along the rim of their plate: the paint, a dark line and a pale one, as round
+   their pieces on the board. */
+@utility player-band {
+  position: absolute;
+  inset: -5px 10px auto;
+  height: 11px;
+  border: 1.5px solid var(--color-ink);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1.5px rgb(255 246 226 / 0.85);
+  pointer-events: none;
+}
+
+/* The top of the oak table, seen from above: under every page and behind the game. The shade over
+   the wood keeps every colour of `surface-table` readable on its lightest grain. */
+@utility oak {
+  background-image:
+    linear-gradient(var(--oak-shade), var(--oak-shade)), url('/assets3d/art/pages/planks.webp');
+  background-size: auto, 900px;
+}
+
+/* The front of the table, where a picture of the hall ends: a rounded edge that catches the light. */
+@utility table-edge {
+  height: 14px;
+  background:
+    linear-gradient(
+      rgb(255 214 150 / 0.34) 0 1px,
+      rgb(255 200 130 / 0.16) 2px,
+      transparent 45%,
+      rgb(0 0 0 / 0.6)
+    ),
+    linear-gradient(var(--edge-shade), var(--edge-shade)),
+    url('/assets3d/art/pages/planks.webp') 0 40px / 900px;
+  box-shadow: 0 8px 14px -4px rgb(0 0 0 / 0.65);
+}
+
+/* Shade on a picture, only where a title stands: at its foot, on the left. The rest stays bright. */
+@utility shade {
+  --shade-width: 125%;
+  @variant md {
+    --shade-width: 62%;
+  }
+  background:
+    radial-gradient(
+      ellipse var(--shade-width) 105% at 12% 100%,
+      rgb(14 8 5 / 0.9),
+      rgb(14 8 5 / 0.72) 45%,
+      transparent
+    ),
+    linear-gradient(to top, rgb(14 8 5 / 0.55), transparent 40%);
+}
+
+/* The same for a title at the top, over things that stand on the edge of the table. */
+@utility shade-top {
+  background: radial-gradient(
+    ellipse 52% 95% at 8% 12%,
+    rgb(14 8 5 / 0.88),
+    rgb(14 8 5 / 0.66) 45%,
+    transparent
+  );
+}
+
+/* A popover next to its button: below, or above when there is no room. */
+@utility floating {
+  @supports (position-area: bottom) {
+    position: fixed;
+    inset: auto;
+    margin: 6px;
+    position-area: bottom;
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+}
+
+/*
+ * The main action of a sheet stays at its bottom edge while the rest scrolls. On a phone with large
+ * text it would take most of the sheet, so there it scrolls too: the window measures few rem.
+ */
+@utility sticks-low {
+  position: sticky;
+  bottom: min(var(--sticks-at, -1rem), (100vw + 100dvh - 45rem) * 100);
+}
+
+/* The signature ornament: a braid between two gold rules. One for each region, on one edge. */
+@utility braid {
+  height: 1.25rem;
+  border-block: 2px solid var(--color-gold);
+  background: #5b1b18
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='16' fill='none'%3E%3Cpath fill='%235b1b18' d='M0 0h48v16H0z'/%3E%3Cpath d='M0 8C8 1 16 1 24 8S40 15 48 8' stroke='%231d1420' stroke-width='5.4'/%3E%3Cpath d='M0 8C8 1 16 1 24 8S40 15 48 8' stroke='%23f7edd2' stroke-width='4'/%3E%3Cpath d='M0 8C8 1 16 1 24 8S40 15 48 8' stroke='%23c8382a' stroke-width='2.4'/%3E%3Cpath d='M0 8C8 15 16 15 24 8S40 1 48 8' stroke='%231d1420' stroke-width='5.4'/%3E%3Cpath d='M0 8C8 15 16 15 24 8S40 1 48 8' stroke='%23f7edd2' stroke-width='4'/%3E%3Cpath d='M0 8C8 15 16 15 24 8S40 1 48 8' stroke='%234f9c9a' stroke-width='2.4'/%3E%3Cpath d='M14 3.2C17.5 3.6 20.5 5.2 24 8S30.5 12.4 34 12.8' stroke='%231d1420' stroke-width='5.4'/%3E%3Cpath d='M14 3.2C17.5 3.6 20.5 5.2 24 8S30.5 12.4 34 12.8' stroke='%23f7edd2' stroke-width='4'/%3E%3Cpath d='M14 3.2C17.5 3.6 20.5 5.2 24 8S30.5 12.4 34 12.8' stroke='%23c8382a' stroke-width='2.4'/%3E%3C/svg%3E")
+    center / auto 100% repeat-x;
+  filter: brightness(var(--art-dim));
+}
+
+/* The ground of the words at the foot of a small picture: it is as high as they are. */
+@utility shade-foot {
+  background: linear-gradient(
+    to top,
+    rgb(14 8 5 / 0.92),
+    rgb(14 8 5 / 0.8) calc(100% - 5rem),
+    transparent
+  );
+}
+
+/* The same from the left edge alone, for a column of words beside what the picture shows. */
+@utility shade-side {
+  background: linear-gradient(
+    to right,
+    rgb(14 8 5 / 0.9),
+    rgb(14 8 5 / 0.86) 33%,
+    rgb(14 8 5 / 0.6) 43%,
+    transparent 56%
+  );
+}
+
+/* A picture in a narrow oak frame with a gilded inner edge. */
+@utility framed {
+  border: 5px solid #3b2416;
+  border-top-color: #57371f;
+  border-bottom-color: #23140c;
+  outline: 1px solid var(--color-gold);
+  outline-offset: -6px;
+  border-radius: 3px;
+  box-shadow: var(--shadow-panel);
+}
+
+/* A piece cut by hand: lit on its upper edge, thick at its foot, and it goes down under a finger. */
+@utility carved {
+  box-shadow:
+    inset 0 1px 0 rgb(255 236 205 / 0.42),
+    inset 0 -3px 0 rgb(30 10 2 / 0.24),
+    0 2px 3px rgb(16 9 6 / 0.45);
+  &:active {
+    box-shadow:
+      inset 0 2px 4px rgb(30 10 2 / 0.4),
+      0 1px 1px rgb(16 9 6 / 0.4);
+  }
+  &:disabled {
+    box-shadow: none;
+  }
+}
+
+/* A sheet of vellum: calm in the middle, toned at the edge by many hands. */
+@utility sheet {
+  border-radius: var(--radius-sm);
+  box-shadow:
+    inset 0 0 0 1px light-dark(rgb(255 250 232 / 0.7), rgb(255 226 190 / 0.05)),
+    inset 0 0 26px light-dark(rgb(140 92 34 / 0.2), rgb(0 0 0 / 0.32)),
+    var(--sheet-shadow, var(--shadow-panel));
+}
+
+:root {
+  --edge-shade: light-dark(rgb(26 15 9 / 0.3), rgb(11 6 4 / 0.62));
+  --oak-shade: light-dark(rgb(26 15 9 / 0.71), rgb(11 6 4 / 0.8));
+}
+
+@layer base {
+  * {
+    @apply border-line;
+  }
+  html {
+    scrollbar-color: var(--line-strong) transparent;
+  }
+  body {
+    @apply surface-table oak font-sans text-base antialiased;
+    /* Alegreya Sans has old-style figures by default: scores need lining ones. */
+    font-variant-numeric: lining-nums tabular-nums;
+    /* Its word space is narrow at small sizes. */
+    word-spacing: 0.08em;
+    accent-color: var(--color-vermilion);
+    caret-color: var(--link);
+    /* A long word in large text breaks before it makes the page wider. */
+    overflow-wrap: break-word;
+  }
+  /* Browsers reset this one in controls. */
+  button,
+  input,
+  select,
+  textarea {
+    word-spacing: inherit;
+  }
+  h1,
+  h2 {
+    @apply font-display text-balance;
+    font-weight: 600;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  input[type='password'] {
+    font-family: Verdana, system-ui, sans-serif;
+  }
+  ::selection {
+    background: var(--color-gold);
+    color: var(--color-ink);
+  }
+  button:not(:disabled),
+  summary,
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+  /* A popover with no anchor support in the browser opens in the middle. */
+  [popover] {
+    margin: auto;
+  }
+}
+
+/* Less motion: colours and opacity may change slowly, positions may not. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-property:
+      color, background-color, border-color, outline-color, opacity, box-shadow !important;
+  }
+}

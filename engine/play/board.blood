@@ -1,0 +1,305 @@
+/// The board, the costs and the fixed setup, typed again from contracts/rules.md. Nothing in this package takes a
+/// table or a helper from the engine: a mistake there must not hide itself here. Only the generated data types
+/// are shared.
+namespace play
+
+pub const NOWHERE: u8 = 255
+
+/// Section 3: the corners of each hex, clockwise from the top.
+pub const HEX_AT: [[u8; 6]; 19] = [
+    [0, 4, 8, 12, 7, 3], [1, 5, 9, 13, 8, 4], [2, 6, 10, 14, 9, 5],
+    [7, 12, 17, 22, 16, 11], [8, 13, 18, 23, 17, 12], [9, 14, 19, 24, 18, 13], [10, 15, 20, 25, 19, 14],
+    [16, 22, 28, 33, 27, 21], [17, 23, 29, 34, 28, 22], [18, 24, 30, 35, 29, 23], [19, 25, 31, 36, 30, 24], [20, 26, 32, 37, 31, 25],
+    [28, 34, 39, 43, 38, 33], [29, 35, 40, 44, 39, 34], [30, 36, 41, 45, 40, 35], [31, 37, 42, 46, 41, 36],
+    [39, 44, 48, 51, 47, 43], [40, 45, 49, 52, 48, 44], [41, 46, 50, 53, 49, 45],
+]
+
+/// Section 3: the coast, clockwise.
+const COAST: [u8; 30] = [3, 0, 4, 1, 5, 2, 6, 10, 15, 20, 26, 32, 37, 42, 46, 50, 53, 49, 52, 48, 51, 47, 43, 38, 33, 27, 21, 16, 11, 7]
+
+/// R-BLD-1, in the order wood, brick, wool, wheat, ore.
+pub const PRICE_ROAD: [u8; 5] = [1, 1, 0, 0, 0]
+pub const PRICE_SETTLEMENT: [u8; 5] = [1, 1, 1, 1, 0]
+pub const PRICE_CITY: [u8; 5] = [0, 0, 0, 2, 3]
+pub const PRICE_CARD: [u8; 5] = [0, 0, 1, 1, 1]
+
+/// R-BIG-1: whether this many players have the large board.
+pub fn many(state: engine.State) -> bool { state.players.len() > 4 }
+
+/// Where each line of corners of the large board starts, from the top. Its lines have 3, 4, 4, 5, 5, 6, 6, 7, 7, 6, 6,
+/// 5, 5, 4, 4 and 3 corners. contracts/board.py finds the numbers from coordinates; this counts along the lines.
+const LINES: [u8; 16] = [0, 3, 7, 11, 16, 21, 27, 33, 40, 47, 53, 59, 64, 69, 73, 77]
+const ROWS: [u8; 7] = [3, 4, 5, 6, 5, 4, 3]
+
+/// The corners of a hex, clockwise from the top.
+pub fn corners_of(large: bool, hex: u8) -> [u8; 6] {
+    if !large { return HEX_AT[hex] }
+    let row: u64 = 0
+    let at = hex
+    while at >= ROWS[row] {
+        at -= ROWS[row]
+        row += 1
+    }
+    // Where a neighbouring row is longer, its line starts one corner further out.
+    let above: u8 = if row > 3 { 1 } else { 0 }
+    let below: u8 = if row < 3 { 1 } else { 0 }
+    let top = LINES[row * 2] + at + above
+    let high = LINES[row * 2 + 1] + at
+    let low = LINES[row * 2 + 2] + at
+    let bottom = LINES[row * 2 + 3] + at + below
+    [top, high + 1, low + 1, bottom, low, high]
+}
+
+/// What follows from the corners of the hexes. NOWHERE fills the places that a corner on the coast does not have.
+pub struct Island {
+    pub ends: Vec<[u8; 2]>
+    pub roads_at: Vec<[u8; 3]>
+    pub hexes_at: Vec<[u8; 3]>
+}
+
+pub fn Island.new(large: bool) -> Island {
+    let map = Island { ends: [], roads_at: [], hexes_at: [] }
+    let corners: u8 = if large { 80 } else { 54 }
+    let hexes: u8 = if large { 30 } else { 19 }
+    let blank: [u8; 3] = [NOWHERE; 3]
+    for _corner in 0..corners {
+        map.roads_at.push(blank)
+        map.hexes_at.push(blank)
+    }
+    let found: u64 = 0
+    // Ascending by (a, b), as section 3 numbers the edges.
+    for a in 0..corners {
+        for b in a + 1..corners {
+            let side = false
+            for one in 0..hexes {
+                let hex = corners_of(large, one)
+                for i in 0..6u64 {
+                    let next = hex[(i + 1) % 6]
+                    if (hex[i] == a && next == b) || (hex[i] == b && next == a) { side = true }
+                }
+            }
+            if !side { continue }
+            map.ends.push([a, b])
+            for corner in [a, b] { put(mut map.roads_at[corner], found.to_u8()) }
+            found += 1
+        }
+    }
+    assert found == if large { 109u64 } else { 72 }
+    for hex in 0..hexes {
+        for corner in corners_of(large, hex) { put(mut map.hexes_at[corner], hex) }
+    }
+    map
+}
+
+priv fn put(mut list: [u8; 3], id: u8) {
+    for i in 0..3u64 {
+        if list[i] == NOWHERE {
+            list[i] = id
+            return
+        }
+    }
+    assert false
+}
+
+pub fn Island.other_end(map: Island, edge: u8, corner: u8) -> u8 {
+    let ends = map.ends[edge]
+    if ends[0] == corner { ends[1] } else { ends[0] }
+}
+
+pub fn Island.touches(map: Island, edge: u8, corner: u8) -> bool { map.ends[edge][0] == corner || map.ends[edge][1] == corner }
+
+priv fn Island.edge(map: Island, a: u8, b: u8) -> u8 {
+    for edge in 0..map.ends.len().to_u8() {
+        if map.touches(edge, a) && map.touches(edge, b) { return edge }
+    }
+    assert false
+    NOWHERE
+}
+
+/// R-COMP-3, as the place of the resource, or NOWHERE for the desert.
+pub fn yields(hex: engine.HexContent) -> u8 {
+    match hex {
+        .Desert => NOWHERE
+        .Land { terrain, .. } => match terrain {
+            .Forest => 0
+            .Hills => 1
+            .Pasture => 2
+            .Fields => 3
+            .Mountains => 4
+        }
+    }
+}
+
+/// O-RAND-1 on the bytes of one call.
+pub struct Dice { bytes: Vec<u8>, at: u64 = 0 }
+
+pub fn Dice.new(bytes: Vec<u8>) -> Dice { Dice { bytes: bytes.clone() } }
+
+pub fn Dice.draw(mut d: Dice, n: u64) -> u64 {
+    let b = d.at
+    d.at += 4
+    (d.bytes[b].to_u64() * 16777216 + d.bytes[b + 1].to_u64() * 65536 + d.bytes[b + 2].to_u64() * 256 + d.bytes[b + 3].to_u64()) % n
+}
+
+pub fn Dice.two(mut d: Dice) -> [u8; 2] {
+    let one = d.draw(6) + 1
+    let two = d.draw(6) + 1
+    [one.to_u8(), two.to_u8()]
+}
+
+/// O-RAND-2.
+priv fn Dice.shuffle(mut d: Dice, mut list: Vec<u8>) {
+    for step in 1..list.len() {
+        let i = list.len() - step
+        let j = d.draw(i + 1)
+        let a = list[i]
+        let b = list[j]
+        list[i] = b
+        list[j] = a
+    }
+}
+
+/// R-VAR-5: the order of the hexes for each start, in the order of O-RAND-3.
+const DISC_ORDER: [[u8; 19]; 6] = [
+    [2, 1, 0, 3, 7, 12, 16, 17, 18, 15, 11, 6, 5, 4, 8, 13, 14, 10, 9]
+    [0, 3, 7, 12, 16, 17, 18, 15, 11, 6, 2, 1, 4, 8, 13, 14, 10, 5, 9]
+    [7, 12, 16, 17, 18, 15, 11, 6, 2, 1, 0, 3, 8, 13, 14, 10, 5, 4, 9]
+    [16, 17, 18, 15, 11, 6, 2, 1, 0, 3, 7, 12, 13, 14, 10, 5, 4, 8, 9]
+    [18, 15, 11, 6, 2, 1, 0, 3, 7, 12, 16, 17, 14, 10, 5, 4, 8, 13, 9]
+    [11, 6, 2, 1, 0, 3, 7, 12, 16, 17, 18, 15, 10, 5, 4, 8, 13, 14, 9]
+]
+const LETTERS: [u8; 18] = [5, 2, 6, 3, 8, 10, 9, 12, 11, 4, 8, 10, 9, 4, 5, 6, 3, 11]
+
+/// R-VAR-2: piece, offset, resource, with NOWHERE for a 3:1 port.
+const FRAME: [[u8; 3]; 9] = [[0, 0, 255], [0, 3, 2], [1, 2, 255], [2, 0, 255], [2, 3, 1], [3, 2, 0], [4, 0, 255], [4, 3, 3], [5, 2, 4]]
+
+/// R-FIX-2: terrain (0 forest to 4 mountains, 5 desert) and disc.
+const FIRST_BOARD: [[u8; 2]; 19] = [
+    [5, 0], [3, 8], [2, 11], [1, 6], [2, 3], [0, 4], [4, 9], [0, 10], [3, 5], [1, 12], [0, 11], [2, 5], [3, 2], [1, 9], [4, 4], [0, 8], [4, 6], [3, 3], [2, 10],
+]
+
+/// R-FIX-3: the two corners and the resource.
+const FIRST_PORTS: [[u8; 3]; 9] = [[0, 3, 255], [10, 15, 255], [26, 32, 255], [47, 51, 255], [1, 5, 2], [42, 46, 1], [49, 52, 0], [33, 38, 3], [11, 16, 4]]
+
+/// R-FIX-5 for blue, red, orange and white: settlement, far end of its road, second settlement, far end of its road.
+const FIRST_PIECES: [[u8; 4]; 4] = [[31, 36, 40, 44], [39, 43, 9, 13], [19, 14, 17, 22], [41, 45, 29, 34]]
+const FIRST_HANDS: [[u8; 5]; 4] = [[0, 1, 0, 1, 1], [1, 0, 1, 1, 0], [0, 1, 1, 1, 0], [0, 2, 0, 1, 0]]
+
+priv fn land(terrain: u8, disc: u8) -> engine.HexContent {
+    if terrain == 5 { .Desert } else { .Land { terrain: engine.RESOURCE_TERRAIN_ALL[terrain], number: disc } }
+}
+
+priv fn port(edge: u8, resource: u8) -> engine.Port {
+    if resource == NOWHERE { .Any(edge) } else { .Resource { edge, resource: engine.RESOURCE_ALL[resource] } }
+}
+
+/// The state that engine_new must give (sections 3 to 5, O-RAND-3 and O-RAND-4).
+pub fn new_game(map: Island, config: engine.Config, entropy: Vec<u8>) -> engine.State {
+    let dice = Dice.new(entropy)
+    let large = config.colours.len() > 4
+    let hexes: Vec<engine.HexContent> = []
+    let many_hexes: u8 = if large { 30 } else { 19 }
+    for _h in 0..many_hexes { hexes.push(.Desert) }
+    let resource_on: [u8; 109] = [254; 109]
+    let fixed = config.mode == .Fixed
+    if large { large_island(map, mut dice, mut hexes, mut resource_on) } else
+    if fixed {
+        for h in 0..19u64 { hexes[h] = land(FIRST_BOARD[h][0], FIRST_BOARD[h][1]) }
+        for p in FIRST_PORTS { resource_on[map.edge(p[0], p[1])] = p[2] }
+    } else {
+        let slots: Vec<u8> = [0, 1, 2, 3, 4, 5]
+        dice.shuffle(mut slots)
+        for slot in 0..6u64 {
+            for p in FRAME {
+                let at = slot * 5 + p[1].to_u64()
+                if p[0] == slots[slot] { resource_on[map.edge(COAST[at], COAST[(at + 1) % 30])] = p[2] }
+            }
+        }
+        let terrains: Vec<u8> = [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5]
+        dice.shuffle(mut terrains)
+        let letter: u64 = 0
+        for h in DISC_ORDER[dice.draw(6)] {
+            if terrains[h] == 5 { continue }
+            hexes[h] = land(terrains[h], LETTERS[letter])
+            letter += 1
+        }
+    }
+    let ports: Vec<engine.Port> = []
+    for edge in 0..map.ends.len().to_u8() {
+        if resource_on[edge] == 254 { continue }
+        ports.push(port(edge, resource_on[edge]))
+    }
+    assert ports.len() == if large { 11u64 } else { 9 }
+    let cards: Vec<u8> = []
+    for kind in 0..5u8 {
+        for _i in 0..cards_of_kind(large)[kind] { cards.push(kind) }
+    }
+    dice.shuffle(mut cards)
+    let deck: Vec<engine.DevelopmentCard> = []
+    for kind in cards { deck.push(engine.DEVELOPMENT_CARD_ALL[kind]) }
+    let robber: u8 = 0
+    // R-BIG-6: of two deserts the first.
+    for h in 0..many_hexes {
+        let last = many_hexes - 1 - h
+        if yields(hexes[last]) == NOWHERE { robber = last }
+    }
+    let buildings: Vec<Option<engine.Building>> = []
+    for _corner in map.roads_at { buildings.push(.None) }
+    let roads: Vec<Option<u8>> = []
+    for _edge in map.ends { roads.push(.None) }
+    let supply: [u8; 5] = [stack(large); 5]
+    let players: Vec<engine.PlayerState> = []
+    let round: Vec<engine.FirstPlayerRoll> = []
+    for seat in 0..config.colours.len().to_u8() {
+        let hand: [u8; 5] = [0; 5]
+        if fixed {
+            let colour = config.colours[seat].index()
+            let at = FIRST_PIECES[colour]
+            hand = FIRST_HANDS[colour]
+            for i in [0u64, 2] {
+                buildings[at[i]] = .Some(engine.Building { seat, piece: .Settlement })
+                roads[map.edge(at[i], at[i + 1])] = .Some(seat)
+            }
+            for i in 0..5u64 { supply[i] -= hand[i] }
+        }
+        players.push(engine.PlayerState { resources: engine.ResourceCounts { by: hand }, development: engine.DevelopmentCounts { by: [0; 5] }, played: engine.PlayedCounts { by: [0; 4] } })
+        round.push(engine.FirstPlayerRoll { seat, dice: .None })
+    }
+    engine.State {
+        config: config.clone(), board: engine.Board { hexes, ports }, robber, buildings, roads, players
+        supply: engine.ResourceCounts { by: supply }, deck, longest_road: .None, largest_army: .None, phase: .FirstPlayer(round)
+    }
+}
+
+/// R-COMP-6: knight, victory_point, road_building, year_of_plenty, monopoly.
+pub fn cards_of_kind(large: bool) -> [u8; 5] { if large { [20, 5, 3, 3, 3] } else { [14, 5, 2, 2, 2] } }
+
+/// R-COMP-5 and R-BIG-3.
+pub fn stack(large: bool) -> u8 { if large { 24 } else { 19 } }
+
+/// R-BIG-4: the coast of the large board, clockwise, and the positions that have a port.
+const LARGE_COAST: [u8; 38] = [
+    3, 0, 4, 1, 5, 2, 6, 10, 15, 20, 26, 32, 39, 46, 52, 58, 63, 68, 72, 76, 79, 75, 78, 74, 77, 73, 69, 64, 59, 53, 47, 40, 33, 27, 21, 16, 11, 7,
+]
+const LARGE_PORTS: [u64; 11] = [0, 3, 7, 10, 14, 17, 21, 24, 28, 31, 35]
+
+/// R-BIG-2 to R-BIG-5, with the bytes in the order of O-BIG-3.
+priv fn large_island(map: Island, mut dice: Dice, mut hexes: Vec<engine.HexContent>, mut resource_on: [u8; 109]) {
+    // Forest, pasture, fields, hills, mountains, desert.
+    let terrains: Vec<u8> = [0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 1, 1, 1, 1, 1, 4, 4, 4, 4, 4, 5, 5]
+    dice.shuffle(mut terrains)
+    let discs: Vec<u8> = [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12]
+    dice.shuffle(mut discs)
+    let kinds: Vec<u8> = [255, 255, 255, 255, 255, 0, 1, 2, 2, 3, 4]
+    dice.shuffle(mut kinds)
+    let next: u64 = 0
+    for h in 0..30u64 {
+        if terrains[h] == 5 { continue }
+        hexes[h] = land(terrains[h], discs[next])
+        next += 1
+    }
+    for i in 0..11u64 {
+        let at = LARGE_PORTS[i]
+        resource_on[map.edge(LARGE_COAST[at], LARGE_COAST[(at + 1) % 38])] = kinds[i]
+    }
+}

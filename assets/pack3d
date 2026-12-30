@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# The 3D models: from assets/src3d/<family>/build.py to frontend/public/assets3d/<family>.glb.
+#   assets/pack3d <family>... [--draft] [--only NODE,...] [--look] [--cycles]    build, bake and pack
+#   assets/pack3d --look [<family>...] [--draft] [--low] [--alone] [--only NODE,...] [--out FOLDER]
+#   assets/pack3d --check [<family>...]    prove docs/ART3D.md on the finished files, without Blender
+# --draft: half the pixels. --draft and --only write to assets/src3d/.build/draft, not to the game.
+# --look: pictures from the game's camera on one sheet. With a build it uses the same turn of the machine.
+# --cycles: a soft render of the baked models too, to compare. --low: the low level. --alone: without the other families. assets/src3d/README.md explains it all.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+COMMON="$ROOT/assets/src3d/common"
+eval "$("$ROOT/tools/setup-machine" --env)"
+if [ ! -e "$COMMON/node_modules/.ready" ] || [ "$COMMON/bun.lock" -nt "$COMMON/node_modules/.ready" ]; then
+  (cd "$COMMON" && bun install --frozen-lockfile --silent && touch node_modules/.ready)
+fi
+if [ "${1:-}" = --check ]; then shift; exec bun "$COMMON/check.ts" "$@"; fi
+build=1 draft=0 look=0 cycles=0 only="" families=() words=()
+[ "${1:-}" != --look ] || build=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --draft) draft=1; words+=("$1") ;;
+    --look) look=1 ;;
+    --cycles) cycles=1 ;;
+    --low | --alone) words+=("$1") ;;
+    --only) only="$2"; words+=("$1" "$2"); shift ;;
+    --out) words+=("$1" "$2"); shift ;;
+    -*) echo "assets/pack3d: unknown option $1" >&2; exit 2 ;;
+    *) families+=("$1"); words+=("$1") ;;
+  esac
+  shift
+done
+if [ "$build$look" = 10 ] && [ ${#families[@]} = 0 ]; then sed -n '2,9p' "$0" >&2; exit 2; fi
+for family in ${families[@]+"${families[@]}"}; do
+  [ -f "$ROOT/assets/src3d/$family/build.py" ] || { echo "assets/pack3d: there is no assets/src3d/$family/build.py" >&2; exit 2; }
+done
+[ "$build" = 1 ] || families=()
+if [ "$build" = 1 ] && [ -n "$only" ] && [ "$draft" = 0 ]; then draft=1; words+=(--draft); fi
+cores="$(shuf -i "0-$(($(nproc) - 1))" -n 2 | paste -sd,)" # a render stays on two cores
+"$ROOT/tools/slot" --light taskset -c "$cores" "$COMMON/work.sh" "${families[*]-}" "$draft" "$look" "$cycles" "$only" ${words[@]+"${words[@]}"}

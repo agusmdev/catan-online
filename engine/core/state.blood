@@ -1,0 +1,116 @@
+/// Reading and changing a State.
+namespace engine
+
+pub fn State.seats(state: State) -> u8 { state.players.len().to_u8() }
+
+/// The next seat clockwise (O-SEAT-1).
+pub fn seat_after(seat: u8, seats: u8) -> u8 { (seat + 1) % seats }
+
+/// Cards from a hand to the supply. Traps if the hand does not hold them.
+pub fn State.pay(mut state: State, seat: u8, cards: ResourceCounts) {
+    state.players[seat].resources = state.players[seat].resources.minus(cards)
+    state.supply = state.supply.plus(cards)
+}
+
+/// Cards from the supply to a hand. Traps if the supply does not hold them.
+pub fn State.receive(mut state: State, seat: u8, cards: ResourceCounts) {
+    state.supply = state.supply.minus(cards)
+    state.players[seat].resources = state.players[seat].resources.plus(cards)
+}
+
+/// Cards from one hand to another.
+pub fn State.hand_over(mut state: State, giver: u8, taker: u8, cards: ResourceCounts) {
+    state.players[giver].resources = state.players[giver].resources.minus(cards)
+    state.players[taker].resources = state.players[taker].resources.plus(cards)
+}
+
+/// The turn, in every phase that has one.
+pub fn Phase.turn(phase: Phase) -> Option<Turn> {
+    match phase {
+        .FirstPlayer { .. } | .SetupSettlement { .. } | .SetupRoad { .. } => .None
+        .Roll { turn } => .Some(turn)
+        .Discard { turn, .. } => .Some(turn)
+        .MoveRobber { turn, .. } => .Some(turn)
+        .Steal { turn, .. } => .Some(turn)
+        .Main { turn, .. } => .Some(turn)
+        .RoadBuilding { turn, .. } => .Some(turn)
+        .Finished { turn } => .Some(turn)
+    }
+}
+
+/// The same phase with another turn. Blood cannot change data inside an enum in place.
+pub fn Phase.with_turn(phase: Phase, turn: Turn) -> Phase {
+    match phase {
+        .FirstPlayer { .. } | .SetupSettlement { .. } | .SetupRoad { .. } => phase.clone()
+        .Roll { .. } => .Roll(turn)
+        .Discard { dice, pending, .. } => .Discard { turn, dice, pending: pending.clone() }
+        .MoveRobber { cause, resume, .. } => .MoveRobber { turn, cause, resume }
+        .Steal { resume, .. } => .Steal { turn, resume }
+        .Main { dice, trade, .. } => .Main { turn, dice, trade: trade.clone() }
+        .RoadBuilding { remaining, resume, .. } => .RoadBuilding { turn, remaining, resume }
+        .Finished { .. } => .Finished(turn)
+    }
+}
+
+pub fn State.set_turn(mut state: State, turn: Turn) { state.phase = state.phase.with_turn(turn) }
+
+/// Changes what is open between players. Does nothing outside `Main`.
+pub fn State.set_trade(mut state: State, move trade: Trade) {
+    if state.phase is .Main { turn, dice, .. } { state.phase = .Main { turn, dice, trade } }
+}
+
+pub fn Trade.none() -> Trade { Trade { offer: .None, proposals: [] } }
+
+/// Where a card goes back to when it is done, from the phase it was played in (rules.md section 14).
+pub fn Phase.resume(phase: Phase) -> Resume {
+    if phase is .Main { dice, .. } { .Main(dice) } else { .Roll }
+}
+
+pub fn Resume.phase(resume: Resume, turn: Turn) -> Phase {
+    match resume {
+        .Roll => .Roll(turn)
+        .Main { dice } => .Main { turn, dice, trade: Trade.none() }
+    }
+}
+
+pub fn pieces_on_board(buildings: [Option<Building>], roads: [Option<u8>], seat: u8) -> Pieces {
+    let on = Pieces { roads: 0, settlements: 0, cities: 0 }
+    for road in roads {
+        if road == .Some(seat) { on.roads += 1 }
+    }
+    for spot in buildings {
+        if spot == .Some(Building { seat, piece: .Settlement }) { on.settlements += 1 }
+        if spot == .Some(Building { seat, piece: .City }) { on.cities += 1 }
+    }
+    on
+}
+
+/// Points that everyone can count (R-WIN-1, O-VIEW-2).
+pub fn State.public_points(state: State, seat: u8) -> u32 {
+    let on = pieces_on_board(state.buildings, state.roads, seat)
+    let points = on.settlements.to_u32() + on.cities.to_u32() * 2
+    if state.longest_road == .Some(seat) { points += 2 }
+    if state.largest_army == .Some(seat) { points += 2 }
+    points
+}
+
+/// Unplayed `victory_point` cards, those bought this turn included (R-DEV-6).
+pub fn State.victory_point_cards(state: State, seat: u8) -> u8 {
+    state.players[seat].development.of(.VictoryPoint) + state.bought_by(seat).of(.VictoryPoint)
+}
+
+/// All points of a player, hidden cards included (R-WIN-2).
+pub fn State.points(state: State, seat: u8) -> u32 { state.public_points(seat) + state.victory_point_cards(seat).to_u32() }
+
+/// Development cards bought this turn: only the active player has any.
+pub fn State.bought_by(state: State, seat: u8) -> DevelopmentCounts {
+    if state.phase.turn() is .Some(turn) && turn.active == seat { turn.bought } else { NO_DEVELOPMENT }
+}
+
+pub fn State.results(state: State) -> Vec<PlayerResult> {
+    let results: Vec<PlayerResult> = []
+    for seat in 0..state.seats() {
+        results.push(PlayerResult { seat, victory_point_cards: state.victory_point_cards(seat), points: state.points(seat) })
+    }
+    results
+}

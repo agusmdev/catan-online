@@ -1,0 +1,1 @@
+{"type": "closing", "reason": "rate_limited", "action": "reconnect", "retry_after_ms": 30000}

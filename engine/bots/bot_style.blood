@@ -1,0 +1,55 @@
+/// How each level plays. A level is these numbers and nothing else, so a tournament can try others.
+namespace engine
+
+@derive(Copy)
+pub struct BotStyle {
+    /// Guesses, favourites and pips instead of plans: the beginner.
+    pub beginner: bool = false
+    /// Goals the plan looks ahead, and the same where only cards are compared.
+    pub depth: u64 = 2
+    pub worth_depth: u64 = 2
+    /// Whether the first settlement looks at what is left for the second.
+    pub ahead: bool = false
+    /// Roads the bot would still build for the longest road, and the value of the award.
+    pub route: i64 = 3
+    pub route_value: i64 = 1700
+    /// Value of more income, in percent.
+    pub growth: i64 = 100
+    /// Ticks the game may last for each point the leader lacks.
+    pub pace: i64 = 26
+    /// Bounds of the patience, in ticks.
+    pub patience_low: i64 = 16
+    pub patience_high: i64 = 48
+    /// Percent of the patience that is left for a corner others can reach.
+    pub contested: i64 = 50
+    /// Percent of the value of a development card.
+    pub development: i64 = 100
+    /// What a trade must gain, and more for each point the other is ahead.
+    pub margin: i64 = 50
+    pub margin_ahead: i64 = 20
+    /// Turns in a hundred in which the bot may make offers.
+    pub offers: i64 = 75
+    /// Gains that a card must bring to be played.
+    pub plenty: i64 = 350
+    pub monopoly: i64 = 450
+    /// Percent of the value of ports when placing.
+    pub ports: i64 = 100
+    /// Taste for wheat and ore over wood and brick when placing, in tenths.
+    pub ore: i64 = 0
+    /// Percent of the value of a card outside the plan.
+    pub loose: i64 = 100
+    /// Weight of the ports and of the variety when placing.
+    pub variety: i64 = 22
+    pub harmony: i64 = 67
+}
+
+pub fn bot_style(level: BotLevel) -> BotStyle {
+    match level {
+        .Easy => BotStyle { beginner: true, depth: 1, worth_depth: 1, margin: 20, margin_ahead: 0, offers: 40 }
+        .Medium => BotStyle { depth: 1, harmony: 40 }
+        .Hard => BotStyle {
+            ahead: true, route: 4, route_value: 900, contested: 100, development: 150
+            margin: 60, margin_ahead: 50, loose: 300, ports: 0, ore: 4
+        }
+    }
+}

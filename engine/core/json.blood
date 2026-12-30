@@ -1,0 +1,302 @@
+/// The strict JSON scanner under contract/read.blood. The keys of an object may come in any order: each must be
+/// there once, and no other. White space is allowed. An escape is refused, because no text of the contract
+/// needs one.
+namespace engine
+
+/// The text does not follow the contract.
+@derive(Copy)
+pub struct Bad {}
+
+@derive(Copy)
+pub struct Reader {
+    pub src: [u8]
+    pub at: u64 = 0
+    /// Set when the entropy is too short. The caller reports it only if the rest is right (contracts/README.md).
+    pub short_entropy: bool = false
+    /// The shape is right but the value is not (core/patterns.blood).
+    pub broken: Option<Broken> = .None
+    /// In a move, a number without a maximum may be as large as the sender likes: it is only compared.
+    in_move: bool = false
+}
+
+/// The `max` of a number that has none in the contract (UNBOUNDED in ./generate).
+const NO_MAXIMUM: u32 = 1_000_000_000
+
+/// An object that is being read. As long as the keys come in the order of the contract it costs nothing. At the
+/// first one that does not, `index` notes where every key is.
+pub struct Object {
+    start: u64
+    end: u64 = 0
+    taken: u64 = 0
+    found: u64 = 0
+    keys: [u32; 16] = [0; 16]
+}
+
+/// The move of a player. A bad one is not a bad call: O-MOVE-1 has checks that come before it.
+@derive(Copy, Eq)
+pub enum SentMove {
+    Good(Move)
+    Malformed { kind: Option<MoveKind>, broken: Option<Broken> }
+}
+
+/// The next byte that is not white space, or 0 at the end.
+priv fn Reader.peek(mut r: Reader) -> u8 {
+    while r.at < r.src.len() {
+        let c = r.src[r.at]
+        if c != ' ' && c != '\n' && c != '\r' && c != '\t' { return c }
+        r.at += 1
+    }
+    0
+}
+
+@inline(never)
+pub fn Reader.byte(mut r: Reader, want: u8) fails { Bad } {
+    if r.peek() != want { fail Bad {} }
+    r.at += 1
+}
+
+/// Takes the text `want` in quotes if it comes next.
+@inline(never)
+pub fn Reader.word(mut r: Reader, want: str) -> bool {
+    if r.peek() != '"' { return false }
+    let from = r.at + 1
+    let to = from + want.len()
+    if to >= r.src.len() || r.src[to] != '"' { return false }
+    if !std.bytes.eq(r.src[from..to], want) { return false }
+    r.at = to + 1
+    true
+}
+
+@inline(never)
+pub fn Reader.open(mut r: Reader) -> Object fails { Bad } {
+    r.byte('{')?
+    Object { start: r.at }
+}
+
+/// Goes to the value of a key.
+@inline(never)
+pub fn Reader.field(mut r: Reader, mut o: Object, name: str) fails { Bad } {
+    let next = r.peek()
+    // The value before must have ended.
+    if o.taken > 0 && next != ',' && next != '}' { fail Bad {} }
+    if o.found == 0 {
+        if o.taken > 0 && next == ',' { r.at += 1 }
+        if !r.word(name) { r.index(mut o)? }
+        else {
+            o.taken += 1
+            r.byte(':')?
+            return
+        }
+    }
+    for i in 0..o.found {
+        r.at = o.keys[i].to_u64()
+        if r.word(name) {
+            o.taken += 1
+            r.byte(':')?
+            return
+        }
+    }
+    fail Bad {}
+}
+
+priv fn Reader.index(mut r: Reader, mut o: Object) fails { Bad } {
+    r.at = o.start
+    while true {
+        if r.peek() != '"' || o.found == o.keys.len() { fail Bad {} }
+        o.keys[o.found] = r.at.to_u32()
+        o.found += 1
+        r.skip()?
+        r.byte(':')?
+        r.skip()?
+        if r.peek() != ',' { break }
+        r.at += 1
+    }
+    r.byte('}')?
+    o.end = r.at
+}
+
+/// The end of an object. Every key of the contract was found, so any other or repeated key makes one too many.
+@inline(never)
+pub fn Reader.close(mut r: Reader, o: Object) fails { Bad } {
+    if o.found == 0 { return r.byte('}')? }
+    let next = r.peek()
+    if (next != ',' && next != '}') || o.found != o.taken { fail Bad {} }
+    r.at = o.end
+}
+
+/// Goes past any JSON value.
+priv fn Reader.skip(mut r: Reader) fails { Bad } {
+    std.json.skip_value(r.src, mut r.at) catch { std.json.Bad { .. } => fail Bad {} }
+}
+
+/// Takes `text` (null, true or false) if it comes next. What follows it is checked by the next read.
+priv fn Reader.literal(mut r: Reader, text: str) -> bool {
+    let _ = r.peek()
+    let to = r.at + text.len()
+    if to > r.src.len() || !std.bytes.eq(r.src[r.at..to], text) { return false }
+    r.at = to
+    true
+}
+
+@inline(never)
+pub fn Reader.null(mut r: Reader) -> bool { r.literal("null") }
+
+@inline(never)
+pub fn Reader.boolean(mut r: Reader) -> bool fails { Bad } {
+    if r.literal("true") { return true }
+    if r.literal("false") { return false }
+    fail Bad {}
+}
+
+/// A whole number from `min` to `max`. It stops at the first digit past `max`, so it cannot overflow. In a move,
+/// a number without a maximum that is past NO_MAXIMUM is read as the largest u32, which no turn or rate is.
+@inline(never)
+pub fn Reader.count(mut r: Reader, min: u32, max: u32) -> u32 fails { Bad } {
+    let first = r.peek()
+    if first < '0' || first > '9' { fail Bad {} }
+    let from = r.at
+    let n: u64 = 0
+    while r.at < r.src.len() && r.src[r.at] >= '0' && r.src[r.at] <= '9' {
+        if n <= max.to_u64() { n = n * 10 + (r.src[r.at] - '0').to_u64() }
+        if n > max.to_u64() && !(r.in_move && max == NO_MAXIMUM) { fail Bad {} }
+        r.at += 1
+    }
+    if n < min.to_u64() || (first == '0' && r.at - from > 1) { fail Bad {} }
+    if n > max.to_u64() { std.u32.MAX } else { n.to_u32() }
+}
+
+/// Whether a list goes on after `have` items. Takes the comma, or the closing bracket.
+@inline(never)
+pub fn Reader.item(mut r: Reader, have: u64, max: u64) -> bool fails { Bad } {
+    if r.peek() == ']' {
+        r.at += 1
+        return false
+    }
+    if have == max { fail Bad {} }
+    if have > 0 { r.byte(',')? }
+    true
+}
+
+pub fn Reader.version(mut r: Reader, want: u32) fails { Bad } {
+    if r.count(0, NO_MAXIMUM)? != want { fail Bad {} }
+}
+
+/// Whether the text is of another rules version. It is asked first, because a State of another version may
+/// have another shape, with more keys than an Object can index. The version is in the object `outer`, or in
+/// `inner` inside it. It is any JSON number: -1, 1.5 and 1e10 are other versions too (contracts/engine.md).
+pub fn text_is_of_other_version(src: [u8], outer: str, inner: str) -> bool {
+    let r = Reader { src }
+    try {
+        r.find(outer)?
+        if !inner.is_empty() { r.find(inner)? }
+        r.find("rules_version")?
+        let first = r.peek()
+        if first != '-' && (first < '0' || first > '9') { return false }
+        let from = r.at
+        r.skip()?
+        // 1.0 is this version, badly written. A float parser would add 30 KB to the browser's build.
+        for i in from..r.at {
+            if src[i] != (if i == from { '1' } else if i == from + 1 { '.' } else { '0' }) { return true }
+        }
+        false
+    } catch { Bad { .. } => false }
+}
+
+/// Goes to the value of a key of the object that comes next, however many keys it has.
+priv fn Reader.find(mut r: Reader, name: str) fails { Bad } {
+    r.byte('{')?
+    while !r.word(name) {
+        r.skip()?
+        r.byte(':')?
+        r.skip()?
+        r.byte(',')?
+    }
+    r.byte(':')?
+}
+
+/// Bytes in lower case hex (O-RAND-1). Fewer than `min` is noted, not refused here (O-RAND-6).
+pub fn Reader.entropy(mut r: Reader, min: u64) -> Vec<u8> fails { Bad } {
+    r.byte('"')?
+    let bytes = Vec.with_capacity<u8>(min)
+    let half: Option<u8> = .None
+    while r.at < r.src.len() && r.src[r.at] != '"' {
+        let digit = hex_digit(r.src[r.at])?
+        if half is .Some(high) {
+            bytes.push(high * 16 + digit)
+            half = .None
+        } else { half = .Some(digit) }
+        r.at += 1
+    }
+    r.byte('"')?
+    if bytes.len() < min { r.short_entropy = true }
+    else if half.is_some() { fail Bad {} }
+    bytes
+}
+
+priv fn hex_digit(c: u8) -> u8 fails { Bad } {
+    if c >= '0' && c <= '9' { return c - '0' }
+    if c >= 'a' && c <= 'f' { return c - 'a' + 10 }
+    fail Bad {}
+}
+
+/// A rule ID, such as `R-BLD-6`.
+pub fn Reader.rule_id(mut r: Reader) -> str fails { Bad } {
+    r.byte('"')?
+    let from = r.at
+    while r.at < r.src.len() && r.src[r.at] != '"' { r.at += 1 }
+    let id = std.text.from_utf8_slice(r.src[from..r.at]) catch { std.Malformed { .. } => fail Bad {} }
+    r.byte('"')?
+    let parts = id.split("-")
+    if parts.len() != 3 || (parts[0] != "R" && parts[0] != "O") { fail Bad {} }
+    if parts[1].is_empty() || parts[2].is_empty() { fail Bad {} }
+    for i in 0..parts[1].len() {
+        if parts[1].byte(i) < 'A' || parts[1].byte(i) > 'Z' { fail Bad {} }
+    }
+    for i in 0..parts[2].len() {
+        if parts[2].byte(i) < '0' || parts[2].byte(i) > '9' { fail Bad {} }
+    }
+    id
+}
+
+/// A move, or what is known of a malformed one. Fails only if the text is not JSON.
+pub fn Reader.sent_move(mut r: Reader) -> SentMove fails { Bad } {
+    let tag = r
+    let probe = r
+    probe.broken = .None
+    probe.in_move = true
+    match try Move.read(mut probe) {
+        .Ok(good) => {
+            r.at = probe.at
+            if probe.broken is .Some(_) { return .Malformed { kind: .Some(good.kind()), broken: probe.broken } }
+            return .Good(good)
+        }
+        .Err(_) => ()
+    }
+    std.json.skip_value(r.src, mut r.at) catch { std.json.Bad { .. } => fail Bad {} }
+    .Malformed { kind: tag.move_kind(), broken: if probe.broken == .Some(.Rate) { probe.broken } else { .None } }
+}
+
+priv fn Reader.move_kind(mut r: Reader) -> Option<MoveKind> {
+    let opened = try {
+        let o = r.open()?
+        r.field(mut o, "type")?
+        true
+    } catch { Bad { .. } => false }
+    if opened { MoveKind.read(mut r) } else { .None }
+}
+
+/// Nothing but white space may follow the value, and nothing in it may be broken.
+pub fn Reader.end(mut r: Reader) fails { Bad } {
+    let _ = r.peek()
+    if r.at != r.src.len() || r.broken.is_some() { fail Bad {} }
+}
+
+pub fn write_hex(bytes: Vec<u8>, mut w: std.bytes.Bytes) {
+    let digits: [u8; 16] = b"0123456789abcdef"
+    w.push_byte('"')
+    for b in bytes {
+        w.push_byte(digits[b / 16])
+        w.push_byte(digits[b % 16])
+    }
+    w.push_byte('"')
+}

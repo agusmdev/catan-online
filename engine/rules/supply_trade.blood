@@ -1,0 +1,43 @@
+/// E7. Trades with the supply (R-TRADE-8 to R-TRADE-12).
+namespace engine
+
+/// Every rate a player is entitled to, by resource, lowest first (R-TRADE-8 to R-TRADE-11).
+pub fn supply_trade_rates(board: Board, buildings: [Option<Building>], seat: u8) -> TradeRates {
+    let three = false
+    let two: [bool; 5] = [false; 5]
+    for port in board.ports {
+        let owned = false
+        for corner in edge_corners(is_large(buildings.len()), port.edge()) {
+            if buildings[corner] is .Some(building) && building.seat == seat { owned = true }
+        }
+        if !owned { continue }
+        match port {
+            .Any { .. } => three = true
+            .Resource { resource, .. } => two[resource.index()] = true
+        }
+    }
+    let rates = TradeRates { by: [[], [], [], [], []] }
+    for i in 0..5u64 {
+        if two[i] { rates.by[i].push(2) }
+        if three { rates.by[i].push(3) }
+        rates.by[i].push(4)
+    }
+    rates
+}
+
+/// The rate (view.public.players[seat].rates), the cards and the supply.
+pub fn supply_trade_check(view: SeatView, give: Resource, rate: u8, get: Resource) -> Checks {
+    let entitled = view.public.players[view.seat].rates.by[give.index()].contains(rate)
+    Checks {
+        illegal_target: broken(!entitled, if rate == 3 { "R-TRADE-9" } else { "R-TRADE-10" })
+        not_enough_cards: broken(view.own.resources.of(give) < rate, "R-TRADE-8")
+        supply_empty: broken(view.public.supply.by[get.index()] == .None, "R-TRADE-12")
+    }
+}
+
+/// Exchanges the cards.
+pub fn supply_trade(mut s: Step, give: Resource, rate: u8, get: Resource) {
+    s.state.pay(s.seat, cards_of(give, rate))
+    s.state.receive(s.seat, cards_of(get, 1))
+    s.log.tell(.SupplyTraded { seat: s.seat, give, rate, get })
+}

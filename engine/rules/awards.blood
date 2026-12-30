@@ -1,0 +1,23 @@
+/// E11. The largest army (R-ARMY) and victory (R-WIN).
+namespace engine
+
+const AWARDS_SMALLEST_ARMY: u8 = 3
+
+/// After every move: who holds the award (R-ARMY-1, R-ARMY-2), and the event if that changed. Only the player
+/// who moved can have played a knight, so nobody else can take it.
+pub fn awards_army_update(mut s: Step) {
+    let previous = s.state.largest_army
+    let to_beat = if previous is .Some(holder) { s.state.players[holder].played.of(.Knight) } else { AWARDS_SMALLEST_ARMY - 1 }
+    if previous == .Some(s.seat) || s.state.players[s.seat].played.of(.Knight) <= to_beat { return }
+    s.state.largest_army = .Some(s.seat)
+    s.log.tell(.AwardChanged { award: .LargestArmy, previous, holder: .Some(s.seat) })
+}
+
+/// After every move, last: `finished` and the event if the active player has won (R-WIN-2). After `end_turn` that
+/// is the next player, before they roll (R-WIN-5). What the old phase still had to resolve is dropped (R-WIN-3).
+pub fn awards_victory_update(mut s: Step) {
+    let .Some(turn) = s.state.phase.turn() else { return }
+    if s.state.points(turn.active) < POINTS_TO_WIN { return }
+    s.state.phase = .Finished(turn)
+    s.log.tell(.GameFinished { winner: turn.active, results: s.state.results() })
+}

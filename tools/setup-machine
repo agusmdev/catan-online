@@ -1,0 +1,331 @@
+#!/usr/bin/env bash
+# Install the pinned tools that build Comarca, without sudo, for Ubuntu 24.04 or newer on x86-64.
+#
+#   tools/setup-machine                    install what is missing (safe to repeat)
+#   eval "$(tools/setup-machine --env)"    use the tools in this shell
+#   tools/setup-machine --check            print every version, fail if one is missing
+#
+# Everything goes to ~/.local/share/comarca-tools (or $COMARCA_TOOLS), except three tools that keep
+# their own per-version folders: Blood (~/.blood), impeccable (~/.impeccable) and Playwright
+# (~/.cache/ms-playwright). A tool the user already has at the right version is linked, not
+# replaced. Shell profiles and default versions never change.
+#
+# Run it again after a Playwright upgrade, or if a browser reports missing libraries.
+# To start chrome-headless-shell yourself on Ubuntu, pass --no-sandbox, as Playwright does.
+set -euo pipefail
+
+BUN=1.3.14 UV=0.10.8 NODE=24.24.0 BLENDER=5.2.6 CLANG_MIN=18 NODE_MIN=22
+BLOOD=0.0.23 BLOOD_SHA256=22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DEBS="$REPO/tools/setup/debs.txt"
+ROOT="${COMARCA_TOOLS:-$HOME/.local/share/comarca-tools}"
+PUBLIC="$ROOT/bin" PKGS="$ROOT/pkgs"
+BIN="$PUBLIC"   # install_tool points this at a private folder until the tool works
+BLOOD_DIR="${BLOOD_HOME:-$HOME/.blood}/toolchains/v$BLOOD"
+IMPECCABLE_SCRIPTS="$REPO/.claude/skills/impeccable/scripts"
+
+die() { echo "setup-machine: $*" >&2; exit 1; }
+say() { echo "setup-machine: $*" >&2; }
+
+print_env() {
+  printf 'export PATH=%q:"$PATH"\n' "$PUBLIC"
+  # Rootless Docker: libraries such as testcontainers ignore the Docker context. A machine whose
+  # normal Docker socket is usable keeps its own settings.
+  local sock
+  sock="/run/user/$(id -u)/docker.sock"
+  if [ -S "$sock" ] && [ ! -w /var/run/docker.sock ] && [ "${DOCKER_HOST:-unix://$sock}" = "unix://$sock" ]; then
+    printf 'export DOCKER_HOST=%q TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=%q\n' "unix://$sock" "$sock"
+  fi
+}
+
+# ---- Checks: each prints the version it found, or fails ----
+
+major() { sed -nE 's/.*[Vv]ersion ([0-9]+)\..*|^v([0-9]+)\..*|.*LLD ([0-9]+)\..*/\1\2\3/p' | head -1; }
+missing_libs() { LD_LIBRARY_PATH="$1" ldd "$2" 2>/dev/null | awk '/not found/ { print $1 }' | sort -u; }
+
+check_bun() { [ "$("$BIN/bun" --version)" = "$BUN" ] && [ -x "$BIN/bunx" ] && echo "$BUN"; }
+check_uv() { [[ "$("$BIN/uv" --version)" = "uv $UV"* ]] && [ -x "$BIN/uvx" ] && echo "$UV"; }
+check_node() {
+  local v m; v="$("$BIN/node" --version)"; m="$(major <<<"$v")"
+  [ "$m" -ge "$NODE_MIN" ] && [ $((m % 2)) = 0 ] &&   # even majors are the LTS lines
+    [ -x "$BIN/npm" ] && [ -x "$BIN/npx" ] && echo "${v#v}"
+}
+check_blood() { local v; v="$("$BIN/blood" --version)"; [[ "$v" = "blood $BLOOD"* ]] && echo "$BLOOD"; }
+check_clang() { # it must also link: that needs lld, the C library and libgcc
+  local c; c="$("$BIN/clang" --version | head -1)"
+  [ "$(major <<<"$c")" -ge "$CLANG_MIN" ] &&
+    "$BIN/clang" -fuse-ld=lld -x c - -o /dev/null <<<'int main(void) { return 0; }' && echo "$c"
+}
+check_wasm-ld() {
+  local l; l="$("$BIN/wasm-ld" --version)"
+  [ "$(major <<<"$l")" -ge "$CLANG_MIN" ] && echo "$l"
+}
+check_engine() { check_blood && check_clang && check_wasm-ld; }
+check_blender() { local v; v="$("$BIN/blender" --version | head -1)"; [[ "$v" = "Blender $BLENDER"* ]] && echo "$v"; }
+check_impeccable() { local v; v="$("$BIN/impeccable" engine-probe)"; [ "$v" = "impeccable-engine $(<"$IMPECCABLE_SCRIPTS/VERSION")" ] && echo "$v"; }
+check_chromium() {
+  [ "$(readlink "$BIN/chrome-headless-shell")" = "$(readlink "$PKGS/chromium-playwright-$(playwright_version)")" ] || return 1
+  local v; v="$("$BIN/chrome-headless-shell" --version)"; [ -n "$v" ] && echo "$v (Playwright $(playwright_version))"
+}
+check_docker() { local v; v="$(timeout 20 docker version --format '{{.Server.Version}}')"; [ -n "$v" ] && echo "server $v at ${DOCKER_HOST:-the default context}"; }
+
+playwright_version() { sed -nE 's/^ *"playwright-core": \["playwright-core@([^"]+)".*/\1/p' "$REPO/frontend/bun.lock"; }
+works() { "check_$1" >/dev/null 2>&1; }
+
+TOOLS=(bun uv node blood clang wasm-ld blender impeccable chromium)
+check_all() {
+  local tool out bad=0
+  eval "$(print_env)"
+  for tool in "${TOOLS[@]}" docker; do
+    if out="$("check_$tool" 2>/dev/null)"; then printf '%-11s %s\n' "$tool" "$out"
+    else printf '%-11s MISSING\n' "$tool"; bad=1; fi
+  done
+  return "$bad"
+}
+
+# ---- Downloads: verify the checksum first, then unpack into a new empty directory ----
+
+fetch() { # sha256 file url...
+  local sum="$1" file="$2" url; shift 2
+  for url in "$@"; do
+    curl -fsSL --retry 3 --connect-timeout 20 --speed-limit 1000 --speed-time 60 -o "$file" "$url" || continue
+    if echo "$sum  $file" | sha256sum -c --status; then return 0; fi
+    say "wrong checksum from $url"
+  done
+  die "could not download a verified $(basename "$file")"
+}
+
+install_archive() { # name sha256 url: unpacks to $PKGS/name
+  local name="$1" sum="$2" url="$3" work
+  [ ! -d "$PKGS/$name" ] || return 0
+  say "downloading $name"
+  work="$(mktemp -d "$TMP/$name.XXXX")"
+  mkdir "$work/out"
+  fetch "$sum" "$work/archive" "$url"
+  case "$url" in
+    *.zip) python3 -I -m zipfile -e "$work/archive" "$work/out" ;;
+    *) tar -xf "$work/archive" -C "$work/out" --no-same-owner ;;
+  esac
+  mv -T "$work/out" "$PKGS/$name"
+}
+
+install_debs() { # group: unpacks every package of that group in debs.txt to $PKGS/group
+  local group="$1" work g sum path deb pids=() pid
+  [ ! -d "$PKGS/$group" ] || return 0
+  say "downloading Ubuntu packages: $group"
+  work="$(mktemp -d "$TMP/$group.XXXX")"
+  mkdir "$work/out" "$work/debs"
+  while read -r g sum path; do
+    [ "$g" = "$group" ] || continue
+    deb="$(basename "$path")"
+    # Launchpad keeps every version for good, in case the mirror drops one.
+    fetch "$sum" "$work/debs/$deb" "http://archive.ubuntu.com/ubuntu/$path" \
+      "https://launchpad.net/ubuntu/+archive/primary/+files/$deb" & pids+=($!)
+  done <"$DEBS"
+  for pid in "${pids[@]}"; do wait "$pid"; done
+  for deb in "$work/debs"/*.deb; do dpkg -x "$deb" "$work/out"; done
+  mv -T "$work/out" "$PKGS/$group"
+}
+
+# Link into dir $2 only the libraries that program $1 needs and this machine lacks.
+add_missing_libs() {
+  local program="$1" dir="$2" lib found
+  while :; do
+    found=0
+    for lib in $(missing_libs "$dir" "$program"); do
+      install_debs syslibs
+      [ -e "$PKGS/syslibs/usr/lib/x86_64-linux-gnu/$lib" ] || die "$program needs $lib: add its package to tools/setup/debs.txt"
+      ln -sfn "$PKGS/syslibs/usr/lib/x86_64-linux-gnu/$lib" "$dir/$lib"
+      found=1
+    done
+    [ "$found" = 1 ] || return 0
+  done
+}
+
+# ---- Tools ----
+
+link() { ln -sfn "$1" "$BIN/$2"; }
+launcher() { # file libs program [arg...]: write a script that starts program with extra libraries
+  local file="$1" libs="$2"; shift 2
+  rm -f "$file"
+  {
+    printf '#!/bin/sh\nLD_LIBRARY_PATH=%q${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} exec' "$libs"
+    printf ' %q' "$@"
+    printf ' "$@"\n'
+  } >"$file"
+  chmod +x "$file"
+}
+
+# Print where the user already has a command, ignoring our own links.
+existing() {
+  local dir IFS=:
+  for dir in $PATH "$HOME/.bun/bin" "$HOME/.local/bin" "$HOME/.cargo/bin"; do
+    if [ "$dir" != "$PUBLIC" ] && [ -x "$dir/$1" ]; then readlink -f "$dir/$1"; return; fi
+  done
+  return 1
+}
+adopt() { # check command...: link the user's own copies, and keep the links if the check passes
+  local check="$1" cmd path; shift
+  for cmd in "$@"; do path="$(existing "$cmd")" || return 1; link "$path" "$cmd"; done
+  works "$check"
+}
+
+setup_bun() {
+  local path
+  if path="$(existing bun)"; then link "$path" bun; link "$path" bunx; works bun && return; fi
+  install_archive "bun-$BUN" 951ee2aee855f08595aeec6225226a298d3fea83a3dcd6465c09cbccdf7e848f \
+    "https://github.com/oven-sh/bun/releases/download/bun-v$BUN/bun-linux-x64.zip"
+  chmod +x "$PKGS/bun-$BUN/bun-linux-x64/bun"
+  link "$PKGS/bun-$BUN/bun-linux-x64/bun" bun
+  link "$PKGS/bun-$BUN/bun-linux-x64/bun" bunx
+}
+setup_uv() {
+  ! adopt uv uv uvx || return 0
+  install_archive "uv-$UV" f0c566b55683395a62fefb9261a060fa09824914b5682c3b9629fa154762ae2f \
+    "https://github.com/astral-sh/uv/releases/download/$UV/uv-x86_64-unknown-linux-gnu.tar.gz"
+  link "$PKGS/uv-$UV/uv-x86_64-unknown-linux-gnu/uv" uv
+  link "$PKGS/uv-$UV/uv-x86_64-unknown-linux-gnu/uvx" uvx
+}
+setup_node() {
+  ! adopt node node npm npx || return 0
+  install_archive "node-$NODE" e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17 \
+    "https://nodejs.org/dist/v$NODE/node-v$NODE-linux-x64.tar.xz"
+  local cmd
+  for cmd in node npm npx; do link "$PKGS/node-$NODE/node-v$NODE-linux-x64/bin/$cmd" "$cmd"; done
+}
+# One unit: engine/verify.sh builds natively when it finds these, and with Docker when it does not.
+setup_engine() { setup_blood; setup_clang; }
+setup_blood() {
+  local work="$TMP/blood" archive="blood-$BLOOD-linux-x86_64.tar.gz"
+  if [ ! -e "$BLOOD_DIR" ]; then
+    say "downloading blood-$BLOOD"
+    mkdir "$work"
+    fetch "$BLOOD_SHA256" "$work/$archive" "https://github.com/anomalyco/blood/releases/download/v$BLOOD/$archive"
+    echo "$BLOOD_SHA256  $archive" >"$work/sums"
+    # --no-default: leave the user's own default Blood alone.
+    sh "$REPO/engine/toolchain/install.sh" --version "$BLOOD" --no-default --root "$work/root" \
+      --archive "$work/$archive" --checksums "$work/sums" >/dev/null
+    mkdir -p "$(dirname "$BLOOD_DIR")"
+    mv -T "$work/root/toolchains/v$BLOOD" "$BLOOD_DIR"
+  fi
+  [ "$(cat "$BLOOD_DIR/.archive-sha256")" = "$BLOOD_SHA256" ] \
+    || die "$BLOOD_DIR does not come from the pinned archive: remove it and run again"
+  link "$BLOOD_DIR/blood" blood
+}
+setup_clang() {
+  local v clang wasm_ld llvm="$PKGS/clang-18/usr/lib/llvm-18/bin" extra="$PKGS/clang-extra/usr/lib"
+  for v in "" -{30..18}; do
+    clang="$(existing "clang$v")" && wasm_ld="$(existing "wasm-ld$v")" || continue
+    link "$clang" clang; link "$wasm_ld" wasm-ld
+    if works clang && works wasm-ld; then return; fi
+  done
+  install_debs clang-18
+  link "$llvm/clang" clang; link "$llvm/wasm-ld" wasm-ld
+  if works clang && works wasm-ld; then return; fi
+  # A newer Ubuntu has other library versions, and a machine without gcc has no libgcc to link with.
+  install_debs clang-extra
+  launcher "$BIN/clang" "$extra/x86_64-linux-gnu" "$llvm/clang" "--gcc-install-dir=$extra/gcc/x86_64-linux-gnu/13"
+  launcher "$BIN/wasm-ld" "$extra/x86_64-linux-gnu" "$llvm/wasm-ld"
+}
+setup_blender() {
+  ! adopt blender blender || return 0
+  install_archive "blender-$BLENDER" cb46b4a3f2cb033e4a1813d024ca5b184bd8738194e5aca8e6d313cd8a4cde4e \
+    "https://download.blender.org/release/Blender${BLENDER%.*}/blender-$BLENDER-linux-x64.tar.xz"
+  local home="$PKGS/blender-$BLENDER/blender-$BLENDER-linux-x64" libs="$ROOT/blender-libs"
+  mkdir -p "$libs"
+  add_missing_libs "$home/blender" "$libs"
+  launcher "$BIN/blender" "$libs" "$home/blender"
+}
+setup_impeccable() {
+  # The skill's launcher downloads the engine it pins, checks its digest and caches it.
+  local version cached; version="$(<"$IMPECCABLE_SCRIPTS/VERSION")"
+  cached="${IMPECCABLE_HOME:-$HOME/.impeccable}/bin/$version/impeccable"
+  [ -x "$cached" ] || sh "$IMPECCABLE_SCRIPTS/impeccable" engine-probe >&2
+  [ -x "$cached" ] || die "impeccable $version is not in $cached; remove or update the copy that its launcher found first"
+  link "$cached" impeccable
+}
+setup_chromium() {
+  local version dir shell
+  version="$(playwright_version)"
+  export PATH="$PUBLIC:$PATH"
+  # Playwright refuses an Ubuntu newer than itself, but the browser for 24.04 works there. Installing
+  # also deletes browsers that it thinks nobody uses: keep the user's.
+  export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64 PLAYWRIGHT_SKIP_BROWSER_GC=1
+  cd "$REPO/frontend"
+  [ "$(sed -nE 's/^  "version": "(.*)".*/\1/p' node_modules/playwright-core/package.json 2>/dev/null)" = "$version" ] \
+    || bun install --frozen-lockfile >&2
+  dir="$(bunx playwright install --dry-run chromium --only-shell | sed -nE 's/^ *Install location: +(.*chromium_headless_shell.*)/\1/p')"
+  shell="$dir/chrome-headless-shell-linux64/chrome-headless-shell"
+  if [ ! -x "$shell" ] || [ ! -e "$dir/INSTALLATION_COMPLETE" ]; then
+    say "downloading Chromium for Playwright $version"
+    bunx playwright install chromium --only-shell >"$TMP/playwright.log" 2>&1 || { cat "$TMP/playwright.log" >&2; die "Playwright could not install Chromium"; }
+  fi
+  # Playwright starts this file by its path, so the library path has to be set in place: the real
+  # program gets a second name, *.bin, and a small script replaces the first in one step. Nothing changes on a
+  # machine that has all the libraries.
+  if [ -n "$(missing_libs "" "$shell")" ]; then
+    add_missing_libs "$shell" "$(dirname "$shell")"
+    ln -f "$shell" "$shell.bin"
+    launcher "$shell.new" "$(dirname "$shell")" "$shell.bin"
+    mv "$shell.new" "$shell"
+  fi
+  ln -sfn "$shell" "$PKGS/chromium-playwright-$version"
+  link "$shell" chrome-headless-shell
+}
+
+# Set up one tool in a private folder, and offer its commands only when they work.
+install_tool() {
+  local file
+  [ "$1" != engine ] || rm -f "$PUBLIC/blood"   # a broken toolchain must not hide the Docker one
+  BIN="$TMP/bin-$1"
+  mkdir "$BIN"
+  "setup_$1"
+  works "$1" || { "check_$1" >&2 || true; die "$1 is installed but does not work"; }
+  # Reverse order, so blood appears after the clang and wasm-ld it needs.
+  for file in $(ls -r "$BIN"); do mv -fT "$BIN/$file" "$PUBLIC/$file"; done
+}
+
+JOBS=()
+start() { install_tool "$1" & JOBS+=($!); }
+# Every job is a process group (set -m), so this also stops the downloads inside it.
+stop_jobs() {
+  local pid
+  trap '' INT TERM HUP
+  for pid in "${JOBS[@]}"; do kill -TERM -- "-$pid" 2>/dev/null || true; done
+  wait
+  rm -rf "$TMP"
+}
+
+install_all() {
+  local tool pid failed=0
+  [ "$(uname -sm)" = "Linux x86_64" ] || die "only Linux on x86-64 is supported"
+  for tool in curl python3 dpkg tar xz ldd flock sha256sum; do
+    command -v "$tool" >/dev/null || die "this machine needs '$tool' first"
+  done
+  mkdir -p "$PUBLIC" "$PKGS"
+  # Agents on one machine take turns. Jobs share the lock, so it also covers any that outlive a
+  # killed run, and whoever holds it can delete what such a run left.
+  exec 9>"$ROOT/install.lock"
+  flock -n 9 || { say "waiting for another install on this machine to finish"; flock 9; }
+  rm -rf "$ROOT"/tmp.*
+  TMP="$(mktemp -d "$ROOT/tmp.XXXX")"
+  export TMPDIR="$TMP"
+  set -m
+  trap stop_jobs EXIT
+  trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
+  for tool in bun uv node engine blender impeccable; do
+    works "$tool" || start "$tool"
+  done
+  for pid in "${JOBS[@]}"; do wait "$pid" || failed=1; done
+  [ "$failed" = 0 ] || die "a tool failed to install, see above"
+  works chromium || { start chromium; wait $! || die "Chromium failed to install, see above"; }
+  check_all || die "some tools do not work, see MISSING above"
+}
+
+case "${1:-}" in
+  --env) print_env ;;
+  --check) check_all || die "something is missing: run tools/setup-machine" ;;
+  "") install_all ;;   # not in a condition: that would turn off "set -e" inside
+  *) die "usage: tools/setup-machine [--env | --check]" ;;
+esac

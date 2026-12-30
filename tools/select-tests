@@ -1,0 +1,297 @@
+#!/usr/bin/env python3
+"""Which tests a change needs: the core of each suite, and the tests of the areas it touches.
+
+  tools/select-tests [BASE]           the tests for the commits since BASE (default: origin/main)
+  tools/select-tests [BASE] --github  the same, as the outputs of a job in ci.yml
+  tools/select-tests --all --github   every test, for the run of the whole suite
+  tools/select-tests --check          every test and every feature is in AREAS
+  tools/select-tests BASE --missed DIR
+                                      of the failures in the JUnit files of DIR, those that the
+                                      selection since BASE leaves out: what AREAS has to learn
+
+A file that most of the app uses (a button, the API client, a lockfile) is in no area: the core
+stands for it. So a selection can miss a failure. The whole suite runs every night and says so.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+import xml.etree.ElementTree as ElementTree
+from pathlib import Path
+from typing import NamedTuple
+
+ROOT = Path(__file__).resolve().parent.parent
+SPECS = "frontend/e2e/"
+TESTS = "backend/tests/e2e/"
+
+# ---- What runs for which files --------------------------------------------------------------
+
+
+class Area(NamedTuple):
+    paths: str  # a regular expression, from the start of the path
+    specs: str = ""  # frontend/e2e/<name>.spec.ts
+    tests: str = ""  # backend/tests/e2e/test_<name>.py
+
+
+# With every change of the app: the guards, the texts, each page opened, and a real game.
+CORE_SPECS = "guards i18n pages landing game live-game"
+# With every change of the backend.
+CORE_TESTS = "platform auth users errors games games_listing play_rooms"
+
+SRC = "frontend/src/"
+GAME = f"{SRC}features/game/"
+AREAS = {
+    # The screens.
+    "account": Area(
+        f"{SRC}(features/account/|hooks/useEmails|types/user|components/AvatarPicker|i18n/es/account"
+        r"|routes/(_authed/perfil|cambiar-|confirmar-|recuperar))",
+        "account account-changes emails",
+    ),
+    "sign-in": Area(
+        f"{SRC}(features/auth/|lib/auth|contexts/Auth|hooks/use(Auth|SignIn)|types/auth|i18n/es/auth"
+        r"|components/(AuthForm|GoogleLogo)|routes/(login|register|oauth/|_authed\.tsx))",
+        "auth oauth",
+    ),
+    "friends": Area(f"{SRC}(features/friends/|hooks/useFriends|types/friends|i18n/es/friends|routes/_authed/amigos)", "friends"),
+    "moderation": Area(f"{SRC}(features/moderation/|hooks/useModeration|types/moderation|i18n/es/moderation)", "moderation"),
+    "queue": Area(f"{SRC}(features/queue/|i18n/es/matchmaking|routes/_authed/clasificatoria)", "queue"),
+    "ranking": Area(f"{SRC}(features/ranking/|hooks/useRanking|types/ranking|i18n/es/ranking|routes/_authed/(clasificacion|jugador))", "ranking"),
+    "rooms": Area(f"{SRC}(features/room/|hooks/useRooms|types/room|i18n/es/room|routes/_authed/(sala|unirse))", "room public-rooms six-players"),
+    "watching": Area(f"{SRC}(hooks/useSpectators|types/spectator|i18n/es/spectator|routes/_authed/mirar)|backend/app/modules/games/spectating", "spectators", "spectators"),
+    "home": Area(f"{SRC}(features/home/|i18n/es/home|routes/(index|_authed/home|manifest))", "landing room public-rooms"),
+    "tutorial": Area(f"{SRC}(features/tutorial/|i18n/es/tutorial|routes/aprender)", "tutorial"),
+    "design": Area(f"{SRC}(features/design/|styles/|i18n/es/design|routes/diseno)", "design large-text"),
+    "security": Area(f"{SRC}(security-headers|nitro-plugin|html-compression|server\\.tsx|lib/(page-files|reload))", "security lost-files engine"),
+    # The game screen.
+    "board": Area(f"{SRC}(features/board/|types/board-view|i18n/es/board|routes/dev/tablero\\.tsx)", "board recorded-games six-players"),
+    "placing": Area(f"{GAME}placing/|{SRC}(i18n/es/placing|routes/dev/construir)", "placing placing-live"),
+    "game screen": Area(f"{GAME}([^/]+$|screen/|hand/|status/)|{SRC}(i18n/es/(game|hand|status)|types/(game|play)|routes/(_authed/partida\\.\\$gameId\\.tsx|dev/(partida|-?paneles)))", "game-screen paneles leave-game six-players"),
+    "chat": Area(f"{GAME}chat/|{SRC}(hooks/useChat|types/chat|i18n/es/chat|features/room/RoomChat)|backend/app/modules/(chat/|play/chat)", "chat", "chat"),
+    "trade and robber": Area(f"{GAME}(trade|robber)/|{SRC}(i18n/es/(trade|robber)|components/TradeOfferRow|routes/dev/-?tratos)", "trade-robber"),
+    "keyboard": Area(f"{GAME}(keyboard|aloud)/|{SRC}i18n/es/aloud", "keyboard"),
+    "motion": Area(f"{GAME}motion/", "motion motion3d"),
+    "sound": Area(f"{GAME}sound/|{SRC}(types/sound|i18n/es/sound|routes/dev/sonidos)", "sound sound-first-tap"),
+    "end of the game": Area(f"{GAME}end/|{SRC}(hooks/useFinishedGame|types/finished-game|i18n/es/(end|history)|routes/_authed/partida\\.\\$gameId_)", "finished-game"),
+    "3D table": Area(f"{GAME}table3d/|{SRC}routes/dev/-?mesa3d", "table3d opening"),
+    "3D board": Area(f"{SRC}(features/board3d/(?!motion/|dice/)|lib/art3d|routes/dev/tablero3d)|frontend/public/assets3d/", "board3d look3d loading3d opening six-players"),
+    "3D motion": Area(f"{SRC}(features/board3d/(motion|dice)/|routes/dev/(-?movimiento3d|dados))", "motion3d dice3d"),
+    "connection": Area(f"{SRC}(lib/socket/|components/ConnectNow|i18n/es/connection)|contracts/(socket|examples/socket)", "connection lost-files"),
+    "engine in the browser": Area(f"{SRC}(lib/engine/|routes/dev/motor)", "engine placing"),
+    # The server. Its tests are the quick ones, and the browser proves the way through.
+    "people": Area(
+        "backend/app/user/|backend/app/integrations/",
+        "auth account-changes",
+        "account_changes account_limits email_verification guests names oauth password_hashing password_reset profiles sign_up_off stored_tokens emails",
+    ),
+    "mail": Area("backend/app/modules/mail/", "emails", "emails email_verification password_reset"),
+    "server: friends": Area("backend/app/modules/friends/", "friends", "friends friends_invitations friends_news friends_rematch blocks"),
+    "server: rooms": Area("backend/app/modules/rooms/", "room public-rooms", "rooms rooms_public rooms_races rooms_vanished friends_invitations"),
+    "server: games": Area("backend/app/modules/games/", "finished-game", "games_database history replay play"),
+    "server: history": Area("backend/app/modules/history/", "finished-game", "history replay"),
+    "server: play": Area(
+        "backend/app/modules/play/",
+        "placing-live whole-game",
+        "play play_processes socket clocks bots spectators abandonment outages",
+    ),
+    "server: matchmaking": Area("backend/app/modules/matchmaking/", "queue", "matchmaking"),
+    "server: moderation": Area("backend/app/modules/moderation/", "moderation", "reports blocks"),
+    "server: ratings": Area("backend/app/modules/ratings/", "ranking", "ratings leaderboard"),
+    "tables": Area("backend/app/(migrations|database)/|backend/app/.*models\\.py", "", "migrations games_database stored_tokens"),
+    "settings and logs": Area("backend/app/(core|middlewares|main)", "", "settings logging metrics busy"),
+    "rules": Area("engine/|backend/app/engine/|contracts/", "engine placing-live recorded-games six-players", "engine play whole_games replay bots"),
+}
+# No test of the two suites reads these.
+NO_TESTS = re.compile(
+    r"(docs|assets|tools|\.claude|\.github|backend/tests/load)/|(.*/)?([^/]+\.md|LICENSE|\.gitignore"
+    r"|\.env\.example|durations\.json|\.prettierrc\.json)$|\.pre-commit|Makefile|backend/Makefile"
+)
+# The job `checks`: the rules, the contracts, the pictures and the sounds.
+CHECKED = re.compile(r"(engine|contracts|assets)/|tools/contracts|backend/app/engine/|frontend/public/|frontend/src/(lib/(engine/|art)|features/game/sound/files/)|\.github/")
+# Folders with one feature in each folder. A new one needs an area.
+FEATURES = (GAME, f"{SRC}features/", "backend/app/modules/")
+
+# Seconds of tests in one shard, which runs two at a time. A shard needs 25 to 50 s to start, so
+# much work goes in few of them. Little work goes in small ones, so that both runners have some.
+SMALL_SHARD = 130
+LARGE_SHARD = 300
+MUCH_WORK = 4 * SMALL_SHARD
+
+# ---- The selection --------------------------------------------------------------------------
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", "-C", ROOT, *args], check=True, capture_output=True, text=True).stdout
+
+
+def specs_of(names: str) -> set[str]:
+    return {f"{SPECS}{name}.spec.ts" for name in names.split()}
+
+
+def tests_of(names: str) -> set[str]:
+    return {f"{TESTS}test_{name}.py" for name in names.split()}
+
+
+def every(folder: str, pattern: str) -> set[str]:
+    return {path.relative_to(ROOT).as_posix() for path in (ROOT / folder).rglob(pattern)}
+
+
+def areas_of(file: str) -> list[str]:
+    return [name for name, area in AREAS.items() if re.match(area.paths, file)]
+
+
+def select(files: list[str]) -> set[str]:
+    """The specs and the test files that a change of these files needs."""
+    chosen: set[str] = set()
+    all_specs, all_tests = every(SPECS, "*.spec.ts"), every(TESTS, "test_*.py")
+    for file in files:
+        # Pages and endpoints that lost their last spec: the guards see it.
+        if file.endswith(".spec.ts"):
+            chosen |= specs_of("guards")
+        # A changed test runs. A deleted one is in neither set.
+        if file in all_specs or file in all_tests:
+            chosen.add(file)
+        elif file.startswith(TESTS) and file.endswith(".py") and "/test_" not in file:
+            chosen |= tests_of(CORE_TESTS)
+        elif NO_TESTS.match(file) or file.startswith(TESTS) or file.endswith(".spec.ts"):
+            continue
+        else:
+            chosen |= specs_of(CORE_SPECS)
+            if not file.startswith("frontend/"):
+                chosen |= tests_of(CORE_TESTS)
+            for name in areas_of(file):
+                chosen |= specs_of(AREAS[name].specs) | tests_of(AREAS[name].tests)
+    return chosen
+
+
+def changed_since(base: str) -> list[str]:
+    # Without renames: the old place of a moved file counts too.
+    return git("diff", "--name-only", "--no-renames", f"{base}...HEAD").split("\n")[:-1]
+
+
+# ---- Its time -------------------------------------------------------------------------------
+
+
+def seconds() -> dict[str, float]:
+    """What the tests of each file take, by the times that both suites keep for their shards."""
+    total: dict[str, float] = {}
+    for times, file_of in (
+        (f"{SPECS}support/durations.json", lambda test: SPECS + test.split(" › ")[0]),
+        (f"{TESTS}durations.json", lambda test: "backend/" + test.split("::")[0]),
+    ):
+        for test, time in json.loads((ROOT / times).read_text(encoding="utf-8")).items():
+            total[file_of(test)] = total.get(file_of(test), 0) + time
+    return total
+
+
+def shards(files: list[str]) -> list[int]:
+    times = seconds()
+    work = sum(times.get(file, 5) for file in files)
+    size = LARGE_SHARD if work > MUCH_WORK else SMALL_SHARD
+    return list(range(1, math.ceil(work / size) + 1))
+
+
+# ---- Commands -------------------------------------------------------------------------------
+
+
+def check() -> list[str]:
+    problems = []
+    every_file = git("ls-files").split("\n")[:-1]
+    for kind, exist, mapped in (
+        ("spec", every(SPECS, "*.spec.ts"), specs_of(CORE_SPECS).union(*(specs_of(a.specs) for a in AREAS.values()))),
+        ("test", every(TESTS, "test_*.py"), tests_of(CORE_TESTS).union(*(tests_of(a.tests) for a in AREAS.values()))),
+    ):
+        problems += [f"{file} is in no area: no change would run this {kind}" for file in sorted(exist - mapped)]
+        problems += [f"{file} is in an area, but there is no such {kind}" for file in sorted(mapped - exist)]
+    for name, area in AREAS.items():
+        for path in area.paths.split("|") if "(" not in area.paths else [area.paths]:
+            if not any(re.match(path, file) for file in every_file):
+                problems.append(f"no file is in the area “{name}” by {path}")
+    folders = {
+        file[: file.index("/", len(parent)) + 1]
+        for file in every_file
+        for parent in FEATURES
+        if file.startswith(parent) and "/" in file[len(parent) :]
+    } - set(FEATURES)
+    problems += [
+        f"{folder} is in no area: a change there would run only the core"
+        for folder in sorted(folders)
+        if not any(areas_of(file) for file in every_file if file.startswith(folder))
+    ]
+    return problems
+
+
+def failed_files(folder: Path) -> set[str]:
+    """The test files with a failure in the JUnit files of both suites."""
+    failed = set()
+    for report in folder.rglob("*.xml"):
+        for suite in ElementTree.parse(report).getroot().iter("testsuite"):
+            for case in suite.iter("testcase"):
+                if case.find("failure") is None and case.find("error") is None:
+                    continue
+                # Playwright: classname="room.spec.ts". pytest: classname="tests.e2e.test_rooms",
+                # or only a name when the file does not load.
+                name = case.get("classname") or case.get("name", "")
+                spec = name.endswith(".spec.ts")
+                failed.add(f"{SPECS}{name.removeprefix('e2e/')}" if spec else f"backend/{name.replace('.', '/')}.py")
+    return failed
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("base", nargs="?", default="origin/main")
+    parser.add_argument("--all", action="store_true")
+    parser.add_argument("--github", action="store_true")
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--missed", type=Path, metavar="DIR")
+    args = parser.parse_args()
+
+    if args.check:
+        problems = check()
+        for problem in problems:
+            print(f"select-tests: {problem}", file=sys.stderr)
+        if problems:
+            print("select-tests: change AREAS in tools/select-tests", file=sys.stderr)
+        return bool(problems)
+
+    if args.missed:
+        failed = failed_files(args.missed)
+        missed = sorted(failed - select(changed_since(args.base)))
+        print(f"{len(failed)} files have a failed test. The selection since {args.base[:9]} leaves out {len(missed)} of them.")
+        print("A spec that does not load is not counted here: it fails every browser shard, which names it.")
+        for file in missed:
+            print(f"- `{file}`: add it in `tools/select-tests` to the area of the change that broke it")
+        return 0
+
+    files = [] if args.all else changed_since(args.base)
+    chosen = every(SPECS, "*.spec.ts") | every(TESTS, "test_*.py") if args.all else select(files)
+    specs = sorted(file for file in chosen if file.startswith(SPECS))
+    tests = sorted(file for file in chosen if file.startswith(TESTS))
+    if args.github:
+        outputs = {
+            "specs": "" if args.all else " ".join(file.removeprefix("frontend/") for file in specs),
+            "tests": "" if args.all else " ".join(file.removeprefix("backend/") for file in tests),
+            "e2e_shards": json.dumps(shards(specs)),
+            "backend_shards": json.dumps(shards(tests)),
+            "checks": json.dumps(args.all or any(CHECKED.match(file) for file in files)),
+        }
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+            out.writelines(f"{name}={value}\n" for name, value in outputs.items())
+    names = sorted({name for file in files for name in areas_of(file)})
+    print("Areas:", ", ".join(names) or ("all" if args.all else "none"))
+    times = seconds()
+    for kind, group in (("Browser", specs), ("Backend", tests)):
+        work = sum(times.get(file, 5) for file in group)
+        print(f"{kind}: {len(group)} files, {work:.0f} s of tests in {len(shards(group))} shards")
+        for file in group if not args.all else []:
+            print(f"  {file}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

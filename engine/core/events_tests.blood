@@ -1,0 +1,30 @@
+namespace engine
+
+priv fn seen(all: Vec<Delivery>, viewer: u64) -> GameEvent {
+    match all[viewer] {
+        .Seat { events, .. } => events[0].clone()
+        .Spectator { events } => .Public(events[0].clone())
+    }
+}
+
+test "O-VIEW-5: only thief and victim see the stolen card" {
+    let log = Log.new()
+    log.whisper(.TheftSeen { thief: 0, victim: 2, resource: .Ore })
+    let all = log.deliveries(4)
+    let card = GameEvent.Secret(.TheftSeen { thief: 0, victim: 2, resource: .Ore })
+    let hidden = GameEvent.Public(.TheftHidden { thief: 0, victim: 2 })
+    assert all.len() == 5
+    assert seen(all, 0) == card && seen(all, 2) == card
+    assert seen(all, 1) == hidden && seen(all, 3) == hidden && seen(all, 4) == hidden
+}
+
+test "O-VIEW-6: only the buyer sees the card" {
+    let log = Log.new()
+    log.whisper(.DevelopmentBoughtSeen { seat: 1, card: .Monopoly })
+    let all = log.deliveries(3)
+    assert all.len() == 4
+    assert seen(all, 1) == .Secret(.DevelopmentBoughtSeen { seat: 1, card: .Monopoly })
+    for viewer in 0..4u64 {
+        if viewer != 1 { assert seen(all, viewer) == .Public(.DevelopmentBoughtHidden(1)) }
+    }
+}

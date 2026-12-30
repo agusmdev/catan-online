@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Explore the phase machine completely: phases/run [large] [GAME]. engine/verify.sh runs it without arguments.
+#
+# The check needs Blood's package `verify`. The server's build and the Docker images build the engine without network
+# and without a package.lock, so the engine's own workspace must not know that package. This makes another one in
+# dist/.phases, with a copy of the engine's sources as they are now. The dot keeps it out of the builds that verify.sh
+# runs meanwhile: a half-made copy would belong to the engine too.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export BLOOD_CPU=generic
+at=dist/.phases
+rm -rf "$at/engine" "$at/phases"
+mkdir -p "$at/engine"
+cp -r engine.blood package.blood contract core rules bots "$at/engine/"
+cp -r phases "$at/"
+mv "$at/phases/package.lock" "$at/"
+echo 'Workspace { members: ["engine", "phases"] }' >"$at/workspace.blood"
+cd "$at"
+blood pkg fetch >/dev/null
+blood lint phases
+blood build phases.main --release -o run
+./run "$@" >run.txt || { grep -A200 '^BROKEN' run.txt || tail -1 run.txt; exit 1; }
+if [ $# = 0 ]; then tail -1 run.txt; else cat run.txt; fi

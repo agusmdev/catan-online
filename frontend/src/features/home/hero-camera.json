@@ -1,0 +1,10 @@
+{
+  "wide": {
+    "position": [0, 11.8, 20],
+    "target": [0, 4.6, 0],
+    "angle": 62,
+    "shift": 0.2,
+    "aspect": 1.6
+  },
+  "tall": { "position": [0, 13, 20], "target": [0, 3.4, 0], "angle": 38, "shift": 0, "aspect": 1 }
+}

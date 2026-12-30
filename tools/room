@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Wait until this machine has memory for one more run. tools/slot and tools/land call it before
+# they start something heavy: a machine that swaps is slow for everybody, and tests then fail.
+# Runs start one at a time, so that several do not count on the same memory. After 15 minutes
+# without any start, one goes anyway.
+set -euo pipefail
+need="${ROOM_MB:-2560}"
+patience="${ROOM_SECONDS:-900}"
+start="$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir)/slots/start"
+mkdir -p "$(dirname "$start")"
+[ -e "$start" ] || touch "$start"
+began=$SECONDS
+said=""
+while true; do
+  exec 7<"$start"
+  if flock -n 7; then
+    free=$(($(sed -n 's/^MemAvailable: *\([0-9]*\) kB/\1/p' /proc/meminfo) / 1024))
+    if [ "$free" -ge "$need" ] || {
+      [ $((SECONDS - began)) -ge "$patience" ] && [ $(($(date +%s) - $(stat -c %Y "$start"))) -ge "$patience" ]
+    }; then
+      touch "$start"
+      # When memory is short, the next one looks after this one has taken its part.
+      if [ "$free" -lt $((need * 2)) ]; then sleep "${ROOM_PAUSE:-20}" >/dev/null 2>&1 & fi
+      exit 0
+    fi
+    [ -n "$said" ] || { echo "waiting for memory: $free MB are free, and a run starts with $need MB" >&2; said=1; }
+  fi
+  exec 7<&-
+  sleep "${ROOM_POLL:-5}"
+done

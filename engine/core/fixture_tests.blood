@@ -1,0 +1,73 @@
+/// Shared by the tests of every rule: a sound state to start from, and short ways to ask and to play.
+namespace engine
+
+/// The fixed board with its 4 colours in the order of R-FIX-5, empty hands, a full supply and an unshuffled deck
+/// (O-RAND-4). Seat 0 is the first and the active player. The phase is yours.
+pub fn fixture_state(phase: Phase) -> State {
+    let terrains: [Option<(ResourceTerrain, u8)>; 19] = [
+        .None, .Some((.Fields, 8)), .Some((.Pasture, 11)),
+        .Some((.Hills, 6)), .Some((.Pasture, 3)), .Some((.Forest, 4)), .Some((.Mountains, 9)),
+        .Some((.Forest, 10)), .Some((.Fields, 5)), .Some((.Hills, 12)), .Some((.Forest, 11)), .Some((.Pasture, 5)),
+        .Some((.Fields, 2)), .Some((.Hills, 9)), .Some((.Mountains, 4)), .Some((.Forest, 8)),
+        .Some((.Mountains, 6)), .Some((.Fields, 3)), .Some((.Pasture, 10)),
+    ]
+    let hexes: Vec<HexContent> = []
+    for one in terrains { hexes.push(if one is .Some(land) { .Land { terrain: land.0, number: land.1 } } else { .Desert }) }
+    let none: [Option<Building>; 54] = [.None; 54]
+    let buildings = none.to_vec()
+    let free: [Option<u8>; 72] = [.None; 72]
+    let roads = free.to_vec()
+    let corners: [[u8; 4]; 8] = [
+        [0, 31, 31, 36], [0, 40, 40, 44], [1, 39, 39, 43], [1, 9, 9, 13],
+        [2, 19, 14, 19], [2, 17, 17, 22], [3, 41, 41, 45], [3, 29, 29, 34],
+    ]
+    for one in corners {
+        buildings[one[1]] = .Some(Building { seat: one[0], piece: .Settlement })
+        roads[edge_between(false, one[2], one[3]) ?? 99] = .Some(one[0])
+    }
+    let deck: Vec<DevelopmentCard> = []
+    for card in DEVELOPMENT_CARD_ALL {
+        let counts: [u8; 5] = [14, 5, 2, 2, 2]
+        for _i in 0..counts[card.index()] { deck.push(card) }
+    }
+    let nobody = PlayerState { resources: NO_CARDS, development: NO_DEVELOPMENT, played: NOTHING_PLAYED }
+    State {
+        config: Config { mode: .Fixed, colours: [.Blue, .Red, .Orange, .White] }
+        board: Board { hexes, ports: frame_ports([0, 1, 2, 3, 4, 5]) }
+        robber: 0
+        buildings
+        roads
+        players: [nobody, nobody, nobody, nobody]
+        supply: ResourceCounts { by: [19; 5] }
+        deck
+        longest_road: .None
+        largest_army: .None
+        phase: phase.clone()
+    }
+}
+
+pub fn fixture_turn() -> Turn { Turn { number: 1, first: 0, active: 0, development_played: false, bought: NO_DEVELOPMENT } }
+
+pub fn fixture_main() -> State { fixture_state(.Main { turn: fixture_turn(), dice: [3, 5], trade: Trade.none() }) }
+
+/// The error a seat gets for a move, as `code rule`, or `ok`.
+pub fn fixture_answer(state: State, seat: u8, sent: SentMove) -> str {
+    try {
+        let _ = order_check(views_seat(state, seat), sent)?
+        "ok"
+    } catch {
+        Refusal { code, rule } => "${code.code()} $rule"
+    }
+}
+
+/// Plays a legal move with 8 bytes of entropy. Read `state` and `log.deliveries(seats)` of the result.
+pub fn fixture_play(state: State, seat: u8, move_: Move, move entropy: Vec<u8>) -> Step fails { Refusal } {
+    let legal = order_check(views_seat(state, seat), .Good(move_))?
+    let s = Step { state: state.clone(), seat, chance: Chance.new(move entropy), log: Log.new() }
+    s.run(legal)
+    s
+}
+
+test "the fixture is a sound state" {
+    assert state_is_sound(fixture_main())
+}

@@ -1,0 +1,269 @@
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["pillow==12.0.0"]
+# [tool.uv]
+# exclude-newer = "2026-12-01T00:00:00Z"
+# ///
+"""Put the finished art into the frontend.
+
+    assets/pack            write frontend/public/assets/art/ and frontend/src/lib/art.ts
+    assets/pack --check    write nothing; fail if the packed art is stale or something is too heavy
+
+Board sprites travel in two sheets, everything else as one file each. File names carry a hash of their
+content, and the server sends everything under /assets/ with a one-year cache. assets/README.md has the
+measurements behind the sheets. The check opens no Blender, encodes no image and takes about a second.
+"""
+
+import gzip
+import hashlib
+import json
+import re
+import sys
+from io import BytesIO
+from pathlib import Path
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "assets/src"))
+sys.dont_write_bytecode = True
+from shared import spec  # noqa: E402
+
+SPRITES = ROOT / "assets/sprites"
+OUT = ROOT / "frontend/public/assets/art"
+MODULE = ROOT / "frontend/src/lib/art.ts"
+FONTS = ROOT / "frontend/public/fonts"
+ENGINE = ROOT / "engine/dist/engine.wasm"  # engine/verify.sh builds it
+BUILD = ROOT / "frontend/.output/public/assets"
+URL = "/assets/art"
+
+# ---- what goes where ----
+SHEETS = {"board": ("tiles/", "tokens/", "ports/", "pieces/"), "dice": ("dice/",), "page": ("board/page",), "page_large": ("board/page-large",), "table": ("board/table",)}
+SHEET_WIDTH = 1024  # px at 1x
+GAP = 4  # empty px at 1x around a sprite, so that a scaled-down sheet never shows its neighbour
+QUALITY = {"board": 86, "dice": 86}
+FIRST_VIEW = ["table", "page", "board"]  # sheets
+FIRST_VIEW_ART = ["icons/sheet", "crests/shield-*", "crests/seal-*", "resources/*"]  # the panels of the first view
+AFTER_FIRST_VIEW = ["cards/*", "awards/*"]  # plus the dice
+
+# ---- limits in KB as sent: WebP as it is, the rest with gzip ----
+SVG_LIMIT = {"cards": 4, "awards": 3, "avatars": 2.5, "crests": 2, "emblem": 1.5, "resources": 1, "icons": 4}
+ART_LIMIT = {"1x": 380, "2x": 750}
+PART_LIMIT = {"fonts": 80, "engine.wasm": 300, "JavaScript and CSS": 700}
+TOTAL_LIMIT = 3000
+
+
+def fail(problems):
+    sys.exit("\n".join(f"assets/pack: {p}" for p in problems))
+
+
+def kb(data: bytes, packed=False) -> float:
+    return (len(gzip.compress(data, 9)) if packed else len(data)) / 1024
+
+
+def match(name, patterns):
+    return any(name == p or (p.endswith("*") and name.startswith(p[:-1])) for p in patterns)
+
+
+def sources():
+    """The files that decide the result, and a hash of them and of the settings above."""
+    manifest = json.loads((SPRITES / "manifest.json").read_text())
+    # A prefix is a folder, or the whole name of a sprite that is a sheet of its own.
+    belongs = lambda n, prefixes: any(n == p or (p.endswith("/") and n.startswith(p)) for p in prefixes)
+    names = {sheet: sorted(n for n in manifest["sprites"] if belongs(n, prefixes)) for sheet, prefixes in SHEETS.items()}
+    art = {n: SPRITES / f"{n}.svg" for n in sorted(json.loads((SPRITES / "interface.json").read_text())) if not n.startswith("icons/")}
+    art["icons/sheet"] = SPRITES / "icons/sheet.svg"
+    digest = hashlib.sha256(repr((SHEETS, SHEET_WIDTH, GAP, QUALITY, spec.PX, manifest["board"])).encode())
+    for f in [SPRITES / f"{n}@2x.webp" for ns in names.values() for n in ns] + list(art.values()):
+        if not f.exists():
+            fail([f"{f.relative_to(ROOT)} is missing: render it, then run manifest.py"])
+        digest.update(f.relative_to(SPRITES).as_posix().encode() + f.read_bytes())
+    return manifest, names, art, digest.hexdigest()[:16]
+
+
+def layout(manifest, names):
+    """{sheet: (width, height, {sprite: (x, y)})} in px at 1x. Shelves, tallest first."""
+    out = {}
+    for sheet, members in names.items():
+        size = {n: manifest["sprites"][n]["size"]["1x"] for n in members}
+        if len(members) == 1:
+            out[sheet] = (*size[members[0]], {members[0]: (0, 0)})
+            continue
+        x = y = GAP
+        row, wide, at = 0, 0, {}
+        for n in sorted(members, key=lambda n: (-size[n][1], -size[n][0], n)):
+            w, h = size[n]
+            if x + w + GAP > SHEET_WIDTH:
+                x, y, row = GAP, y + row + GAP, 0
+            at[n] = (x, y)
+            x, row = x + w + GAP, max(row, h)
+            wide = max(wide, x)
+        out[sheet] = (wide, y + row + GAP, at)
+    return out
+
+
+def paint(name, plan, manifest):
+    """The two densities of a sheet as WebP. 1x comes from the 2x sprites, so it is encoded from the best source."""
+    width, height, at = plan
+    if len(at) == 1:
+        only = next(iter(at))
+        return {t: (SPRITES / f"{only}@{t}.webp").read_bytes() for t in ("1x", "2x")}
+    big = Image.new("RGBA", (width * 2, height * 2))
+    for n, (x, y) in at.items():
+        im = Image.open(SPRITES / f"{n}@2x.webp").convert("RGBA")
+        assert im.size == tuple(v * 2 for v in manifest["sprites"][n]["size"]["1x"]), f"{n}: 2x is not twice 1x"
+        big.paste(im, (x * 2, y * 2))
+    small = big.convert("RGBa").resize((width, height), Image.Resampling.BOX).convert("RGBA")
+    out = {}
+    for tag, im in (("1x", small), ("2x", big)):
+        data = BytesIO()
+        im.save(data, "WEBP", quality=QUALITY[name], method=6, alpha_quality=90)
+        out[tag] = data.getvalue()
+    return out
+
+
+def module(manifest, plans, art, files, digest):
+    """The text of art.ts. files: {key: url}."""
+    rows, hexes = [], {}
+    for sheet, (_, _, at) in plans.items():
+        scales = {round(s["size"]["1x"][0] / (s["box"][2] - s["box"][0])) for s in (manifest["sprites"][n] for n in at)}
+        assert len(scales) == 1, f"{sheet}: sprites of different scales"
+        px = hexes[sheet] = scales.pop()  # the table is painted at half the scale of the rest
+        for n in sorted(at):
+            s = manifest["sprites"][n]
+            anchor = [round(-v * px) for v in s["box"][:2]]
+            assert all(abs(-v * px - a) < 0.01 for v, a in zip(s["box"], anchor)), f"{n}: the anchor is not on a whole pixel"
+            rows.append(f"  '{n}': ['{sheet}', {', '.join(map(str, [*at[n], *s['size']['1x'], *anchor]))}],")
+    sheets = "\n".join(f"  {n}: {{ hex: {hexes[n]}, width: {w}, height: {h}, '1x': '{files[n + '@1x']}', '2x': '{files[n + '@2x']}' }}," for n, (w, h, _) in plans.items())
+    board = {k: v for k, v in manifest["board"].items() if k != "note"}
+    ts = lambda v: re.sub(r'"([a-z]\w*)":', r"\1:", json.dumps(v)).replace('"', "'")
+    pictures = "\n".join(f"  '{n}': '{files[n]}'," for n in art if n != "icons/sheet")
+    icons = " | ".join(f"'{i}'" for i in re.findall(r'<symbol[^>]*\bid="([\w-]+)"', art["icons/sheet"].read_text()))
+    urls = lambda patterns: ", ".join(f"'{files[n]}'" for n in art if match(n, patterns))
+    text = (Path(__file__).parent / "src/art.template.ts").read_text()
+    values = dict(DIGEST=digest, PX=spec.PX["1x"], SHEETS=sheets, SPRITES="\n".join(rows), BOARD=ts(board), PICTURES=pictures, ICONS=icons, ICON_SHEET=files["icons/sheet"], FIRST=ts(FIRST_VIEW), FIRST_ART=urls(FIRST_VIEW_ART), LATER_ART=urls(AFTER_FIRST_VIEW))
+    for key, value in values.items():
+        assert f"__{key}__" in text, key
+        text = text.replace(f"__{key}__", str(value))
+    assert not re.search(r"__[A-Z_]+__", text)
+    return text
+
+
+def hashed(key, data, suffix):
+    return f"{key}-{hashlib.sha256(data).hexdigest()[:8]}{suffix}"
+
+
+def write():
+    manifest, names, art, digest = sources()
+    plans, files, wanted = layout(manifest, names), {}, {}
+    for sheet, plan in plans.items():
+        for tag, data in paint(sheet, plan, manifest).items():
+            files[f"{sheet}@{tag}"] = hashed(f"{sheet}-{tag}", data, ".webp")
+            wanted[files[f"{sheet}@{tag}"]] = data
+    for n, f in art.items():
+        files[n] = hashed(n, f.read_bytes(), ".svg")
+        wanted[files[n]] = f.read_bytes()
+    if OUT.exists():  # files that did not change stay untouched: a dev server loses track of replaced files
+        for f in [f for f in OUT.rglob("*") if f.is_file() and f.relative_to(OUT).as_posix() not in wanted]:
+            f.unlink()
+    for name, data in wanted.items():
+        f = OUT / name
+        if not f.exists():
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(data)
+    MODULE.write_text(module(manifest, plans, art, {k: f"{URL}/{v}" for k, v in files.items()}, digest))
+    print(f"packed {len(wanted)} files, {sum(map(len, wanted.values())) / 1024:.0f} KB on disk, for {sum(len(p[2]) for p in plans.values())} sprites and {len(art)} pictures")
+
+
+def stale():
+    manifest, names, art, digest = sources()
+    again = "run assets/pack and commit the result"
+    if not MODULE.exists() or f"Sources: {digest}" not in MODULE.read_text():
+        return [f"the packed art is stale: {again}"]
+    files, problems = {}, []
+    for f in sorted(f for f in OUT.rglob("*") if f.is_file()):
+        name = f.relative_to(OUT).as_posix()
+        m = re.fullmatch(r"(.+)-([0-9a-f]{8})(\.webp|\.svg)", name)
+        if not m or hashlib.sha256(f.read_bytes()).hexdigest()[:8] != m[2]:
+            problems.append(f"{f.relative_to(ROOT)} was changed by hand: {again}")
+            continue
+        key = re.sub(r"-(1x|2x)$", r"@\1", m[1]) if m[3] == ".webp" else m[1]
+        files[key] = f"{URL}/{name}"
+    expected = {f"{s}@{t}" for s in names for t in ("1x", "2x")} | set(art)
+    if set(files) != expected or len(files) != sum(f.is_file() for f in OUT.rglob("*")):
+        problems.append(f"files missing or left over in {OUT.relative_to(ROOT)}: {', '.join(sorted(set(files) ^ expected)) or 'old versions'}: {again}")
+    if not problems and MODULE.read_text() != module(manifest, layout(manifest, names), art, files, digest):
+        problems.append(f"{MODULE.relative_to(ROOT)} was changed by hand: {again}")
+    return problems
+
+
+def too_heavy():
+    """Each sprite against the limit of its layer, each SVG against the limit of its group."""
+    problems = []
+    for n, s in json.loads((SPRITES / "manifest.json").read_text())["sprites"].items():
+        for i, tag in enumerate(("1x", "2x")):
+            size, limit = kb((SPRITES / f"{n}@{tag}.webp").read_bytes()), spec.LIMIT_KB[s["layer"]][i]
+            if size > limit:
+                problems.append(f"{n}@{tag}.webp is {size:.1f} KB, the limit for {s['layer']} is {limit} KB")
+    for n, f in sources()[2].items():
+        size, limit = kb(f.read_bytes(), True), SVG_LIMIT[n.split("/")[0]]
+        if size > limit:
+            problems.append(f"{n}.svg is {size:.1f} KB with gzip, the limit for {n.split('/')[0]} is {limit} KB")
+    return problems
+
+
+def budget():
+    """Everything the first board view downloads. Prints the table and returns what is over."""
+    problems, art = [], sources()[2]
+    svg = sum(kb(f.read_bytes(), True) for n, f in art.items() if match(n, FIRST_VIEW_ART))
+    total = {}
+    for tag, limit in ART_LIMIT.items():
+        total[tag] = svg + sum(kb(f.read_bytes()) for s in FIRST_VIEW for f in OUT.glob(f"{s}-{tag}-*.webp"))
+        print(f"  art at {tag:15} {total[tag]:6.0f} KB of {limit}")
+        if total[tag] > limit:
+            problems.append(f"the art of the first board view is {total[tag]:.0f} KB at {tag}, the limit is {limit} KB")
+    code = [f for f in BUILD.glob("*") if f.suffix in (".js", ".css") and not f.name.startswith("diseno")] if BUILD.exists() else []
+    parts = {
+        "fonts": [kb(f.read_bytes()) for f in FONTS.glob("*.woff2")],
+        "engine.wasm": [kb(f.read_bytes(), True) for f in ([ENGINE] if ENGINE.exists() else BUILD.glob("engine-*.wasm"))],
+        "JavaScript and CSS": [kb(f.read_bytes(), True) for f in code],
+    }
+    plain = [f.name for f in code if f.stat().st_size >= 1024 and not f.with_name(f.name + ".br").exists()]
+    if plain:
+        problems.append(f"the build has no compressed copy of {plain[0]}: see compressPublicAssets in frontend/vite.config.ts")
+    whole = total["2x"]
+    for part, sizes in parts.items():
+        limit, size = PART_LIMIT[part], sum(sizes)
+        print(f"  {part:21} {size:6.0f} KB of {limit}" if sizes else f"  {part:21} not built here: counted at its limit, {limit} KB")
+        if size > limit:
+            problems.append(f"{part}: {size:.0f} KB, the limit is {limit} KB")
+        whole += size if sizes else limit
+    print(f"  {'first board view, 2x':21} {whole:6.0f} KB of {TOTAL_LIMIT}")
+    if whole > TOTAL_LIMIT:
+        problems.append(f"the first board view is {whole:.0f} KB, the limit is {TOTAL_LIMIT} KB")
+    return problems
+
+
+def colours():
+    """The players have one colour each: in the 3D table, the painted art and the page."""
+    table = dict(re.findall(r"(blue|red|orange|white|green|brown): '(#[0-9a-f]{6})'", (ROOT / "frontend/src/features/board3d/palette.ts").read_text()))
+    page = dict(re.findall(r"--color-player-(\w+): (#[0-9a-f]{6})", (ROOT / "frontend/src/styles/tokens.css").read_text()))
+    crests = dict(re.findall(r'^    "(\w+)": \("(#[0-9a-f]{6})"', (ROOT / "assets/src3d/icons/crests.py").read_text(), re.M))
+    art = {who: tones[0] for who, tones in spec.PLAYERS.items()}
+    others = {"assets/src/shared/spec.py": art, "frontend/src/styles/tokens.css": page, "assets/src3d/icons/crests.py": crests}
+    return [f"the colours of the players in {f} are not those of features/board3d/palette.ts" for f, found in others.items() if found != table]
+
+
+if sys.argv[1:] == ["--check"]:
+    problems = stale() + too_heavy() + budget() + colours()
+    if problems:
+        fail(problems)
+    print("assets/pack: up to date and within every limit")
+elif not sys.argv[1:]:
+    write()
+    problems = too_heavy() + budget()
+    if problems:
+        fail(problems)
+else:
+    sys.exit(__doc__)

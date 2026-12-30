@@ -1,0 +1,425 @@
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { PlaneGeometry, PerspectiveCamera, type BufferGeometry, type Material } from 'three'
+import { sameTarget, type BoardTarget } from '@/features/board/aim'
+import { placeKey } from '@/features/board/geometry'
+import type { Board, Colour, PublicView } from '@/lib/engine/contract'
+import type { TableCamera } from './camera'
+import { Instances, type Item } from './Instances'
+import type { Level } from './level'
+import type { Lifts } from './lift'
+import { glow, goldMark, inkMark, rimMaterial, rimWidth } from './materials'
+import { MARKS } from './marks'
+import { outlinePixel } from './outline'
+import type { Model, Models } from './models'
+import { Motion } from './motion/Motion'
+import type { Show } from './motion/Show'
+import { PaceContext } from './pace'
+import { Room } from './Room'
+import { letGo, shared, shareShine } from './shared'
+import { terrainNodes } from './terrain'
+import { Sails, Tokens } from './Tokens'
+import { harbourNode, HEX_WIDTH, worldOf, type World } from './world'
+
+export interface SceneProps {
+  view: PublicView
+  targets: readonly BoardTarget[]
+  quiet: readonly BoardTarget[]
+  selection: BoardTarget | null
+  pending: BoardTarget | null
+  /** The offered place under the mouse, by `placeKey`. */
+  aimed: string
+  /** Who chooses. */
+  colour: Colour
+  camera: TableCamera
+  models: Models
+  lifts: Lifts
+  /** What moves over the table: motion/. */
+  show: Show
+  level: Level
+  isNight: boolean
+  /** The walls of the hall are there. */
+  onHall?: () => void
+}
+
+/** Up to this many roads also get a gold mark: a few pale pieces are easy to miss. More would be a net. */
+const FEW = 12
+/** While the robber is in the player's hand it is above its place. */
+const RAISED = 0.12
+/** The hexagon that the robber blocks. */
+const BLOCKED = 0.58
+
+/** Everything on the table. Each part changes only what differs, and draws only when it does. */
+export function Scene(props: SceneProps) {
+  const { view, targets, quiet, selection, pending, aimed, colour } = props
+  const { camera, models, lifts, show, level, isNight } = props
+  useSyncExternalStore(models.subscribe, models.getVersion, models.getVersion)
+  const world = worldOf(view.board)
+  return (
+    <>
+      <Eye camera={camera} />
+      <Painter models={models} />
+      <Room isNight={isNight} level={level} models={models} onHall={props.onHall} />
+      <Island board={view.board} robber={view.robber} models={models} lifts={lifts} />
+      <Tokens board={view.board} robber={view.robber} {...{ models, camera, lifts }} />
+      <Sails board={view.board} models={models} camera={camera} isNight={isNight} />
+      <Pieces {...{ view, models, lifts, targets, selection, pending, isNight, camera }} />
+      <Motion {...{ show, view, models, lifts, camera, level, isNight }} />
+      <Offers {...{ world, targets, quiet, selection, pending, aimed, colour, models }} />
+    </>
+  )
+}
+
+/** The one that draws: see pace.ts. A `useFrame` with a priority takes that over from the canvas. */
+function Painter({ models }: { models: Models }) {
+  const pace = useContext(PaceContext)
+  const get = useThree(state => state.get)
+  useLayoutEffect(() => {
+    pace.open()
+    models.sendWith(textures => pace.send(get().gl, textures))
+    pace.prepare(get())
+    const stop = pace.onFrame(() => {
+      if (shareShine(get().gl, get().scene)) stop()
+    })
+    return () => {
+      stop()
+      models.sendWith(null)
+      pace.close()
+      letGo()
+    }
+  }, [pace, get, models])
+  useFrame(state => pace.draw(state), 1)
+  return null
+}
+
+/** Copies the camera of the table before each frame, and asks for a frame when it moves. */
+function Eye({ camera }: Pick<SceneProps, 'camera'>) {
+  const invalidate = useThree(state => state.invalidate)
+  useEffect(() => camera.onMove(() => invalidate()), [camera, invalidate])
+  useFrame(({ camera: eye }) => {
+    if (!(eye instanceof PerspectiveCamera)) return
+    const { width, height, fov, shift, position, target } = camera.lens()
+    eye.fov = fov
+    eye.aspect = width / height
+    eye.near = 1
+    eye.far = 160
+    eye.position.set(...position)
+    eye.lookAt(...target)
+    outlinePixel.value = 2 / height
+    eye.setViewOffset(width, height, shift.x, shift.y, width, height)
+  }, -1)
+  return null
+}
+
+function terrainItems(board: Board, robber: number): Map<string, Item[]> {
+  const groups = new Map<string, Item[]>()
+  const { hexSpots } = worldOf(board)
+  terrainNodes(board).forEach((node, hex) => {
+    const item = { key: `hex-${hex}`, ...hexSpots[hex], shade: hex === robber ? BLOCKED : 1 }
+    groups.set(node, [...(groups.get(node) ?? []), item])
+  })
+  return groups
+}
+
+interface IslandProps {
+  board: Board
+  robber: number
+  models: Models
+  lifts: Lifts
+}
+
+function Island({ board, robber, models, lifts }: IslandProps) {
+  const terrains = useMemo(() => [...terrainItems(board, robber)], [board, robber])
+  const { edgeSpots, harbourSpot, harbourTurn } = worldOf(board)
+  const harbours = useMemo(() => {
+    const groups = new Map<string, Item[]>()
+    for (const port of board.ports) {
+      const node = harbourNode(port)
+      const item = {
+        key: `port-${port.edge}`,
+        ...harbourSpot(port.edge),
+        turn: harbourTurn(port.edge),
+      }
+      groups.set(node, [...(groups.get(node) ?? []), item])
+    }
+    return [...groups]
+  }, [board, harbourSpot, harbourTurn])
+  // From the ship to both corners of its edge: those are the two that trade there.
+  const piers = useMemo(
+    () =>
+      board.ports.flatMap(({ edge }) => {
+        const ship = harbourSpot(edge)
+        return edgeSpots[edge].ends.map((end, side): Item => {
+          const from = { x: end.x + (ship.x - end.x) * 0.12, z: end.z + (ship.z - end.z) * 0.12 }
+          const to = { x: end.x + (ship.x - end.x) * 0.66, z: end.z + (ship.z - end.z) * 0.66 }
+          return {
+            key: `pier-${edge}-${side}`,
+            x: (from.x + to.x) / 2,
+            z: (from.z + to.z) / 2,
+            y: -0.06,
+            turn: -Math.atan2(to.z - from.z, to.x - from.x),
+          }
+        })
+      }),
+    [board, edgeSpots, harbourSpot]
+  )
+  return (
+    <>
+      {[...terrains, ...harbours].map(([node, items]) => (
+        <Instances key={node} model={models.get(node)} items={items} lifts={lifts} />
+      ))}
+      {/* The finished harbours bring gangways of their own. */}
+      {!models.get('port_any')?.isFinished && (
+        <Instances model={models.get('pier')} items={piers} />
+      )}
+    </>
+  )
+}
+
+type PiecesProps = Pick<
+  SceneProps,
+  'view' | 'models' | 'lifts' | 'targets' | 'selection' | 'pending' | 'isNight' | 'camera'
+>
+
+function Pieces(props: PiecesProps) {
+  const { view, models, lifts, targets, selection, pending, isNight, camera } = props
+  const invalidate = useThree(state => state.invalidate)
+  const { roads, buildings, players, robber } = view
+  const { map, cornerSpots, edgeSpots, robberSpot } = worldOf(view.board)
+  const placed = useMemo(() => {
+    const colourOf = (seat: number) => players[seat].colour
+    // A settlement gives way to the mark of a city.
+    const replaced = new Set(
+      [...targets, ...(pending ? [pending] : [])].flatMap(({ as, id }) => (as === 'city' ? id : []))
+    )
+    const standing = (piece: 'settlement' | 'city') =>
+      map.corners.flatMap(({ corner }): Item[] => {
+        const building = buildings[corner]
+        if (building?.piece !== piece || replaced.has(corner)) return []
+        const { seat } = building
+        return [{ key: `corner-${corner}`, ...cornerSpots[corner], colour: colourOf(seat) }]
+      })
+    return {
+      road: map.edges.flatMap(({ edge }): Item[] => {
+        const seat = roads[edge]
+        if (seat === null) return []
+        const { x, z, turn } = edgeSpots[edge]
+        return [{ key: `edge-${edge}`, x, z, turn, colour: colourOf(seat) }]
+      }),
+      settlement: standing('settlement'),
+      city: standing('city'),
+    }
+  }, [roads, buildings, players, targets, pending, map, cornerSpots, edgeSpots])
+  // After every change: a piece of a kind that was not there brings its material with it.
+  useEffect(() => {
+    if (models.lightLantern(isNight)) invalidate()
+  })
+  const isLeaving = (selection ?? pending)?.as === 'robber'
+  const thief = useMemo(
+    (): Item[] => [{ key: 'robber', ...robberSpot(robber), shade: 1.4 }],
+    [robber, robberSpot]
+  )
+  const lantern = useMemo(
+    (): Item[] => [{ key: 'robber', ...robberSpot(robber), y: 0.012 }],
+    [robber, robberSpot]
+  )
+  return (
+    <>
+      <Instances model={models.get('road')} items={placed.road} lifts={lifts} />
+      <Instances model={models.get('settlement')} items={placed.settlement} lifts={lifts} />
+      <Instances model={models.get('city')} items={placed.city} lifts={lifts} />
+      {/* A dark figure on dark rock: the light of its lantern says where it is. */}
+      <Instances
+        model={isNight ? LANTERN.night : LANTERN.day}
+        items={lantern}
+        lifts={lifts}
+        isSign
+      />
+      {!isLeaving && <RobberRim {...{ thief, models, lifts, camera }} />}
+      {/* It turns pale while the player chooses where it goes next. */}
+      <Instances model={models.get('robber')} items={thief} lifts={lifts} ghost={isLeaving} />
+    </>
+  )
+}
+
+/** Its pale edge in CSS pixels, at least, and in the measures of the table when it is close. */
+const RIM = { pixels: 1.8, units: 0.014 }
+
+/** The robber is dark, and so are forest and rock: a pale edge shows its shape on every land. */
+function RobberRim({
+  thief,
+  models,
+  lifts,
+  camera,
+}: Pick<PiecesProps, 'models' | 'lifts' | 'camera'> & { thief: Item[] }) {
+  const figure = models.get('robber')
+  const rim = useMemo(
+    () =>
+      figure && {
+        ...figure,
+        parts: figure.parts.map(part => ({ ...part, material: rimMaterial })),
+      },
+    [figure]
+  )
+  useFrame(({ size }) => {
+    const width = Math.max(RIM.pixels, (camera.toScreen(thief[0]).w / HEX_WIDTH) * RIM.units)
+    rimWidth.value.set((2 * width) / size.width, (2 * width) / size.height)
+  })
+  return <Instances model={rim} items={thief} lifts={lifts} isSign />
+}
+
+const markItem = ({ edgeSpots, placeSpot }: World, target: BoardTarget): Item => {
+  const key = `mark-${placeKey(target)}`
+  if (target.at !== 'edge') return { key, ...placeSpot(target), y: 0.012 }
+  const { x, z, turn } = edgeSpots[target.id]
+  return { key, x, z, turn, y: 0.012 }
+}
+
+function pieceItem(world: World, target: BoardTarget, colour: Colour): Item {
+  const { cornerSpots, edgeSpots, robberSpot } = world
+  const key = `offer-${placeKey(target)}`
+  if (target.at === 'hex') return { key, ...robberSpot(target.id), y: RAISED }
+  if (target.at === 'corner') return { key, ...cornerSpots[target.id], colour }
+  const { x, z, turn } = edgeSpots[target.id]
+  return { key, x, z, turn, colour }
+}
+
+type OffersProps = Pick<
+  SceneProps,
+  'targets' | 'quiet' | 'selection' | 'pending' | 'aimed' | 'colour' | 'models'
+> & { world: World }
+const PIECES = ['road', 'settlement', 'city', 'robber'] as const
+
+/** Pale pieces where they may go, the whole piece under the mouse, a gold mark on the choice. */
+function Offers(props: OffersProps) {
+  const { world, targets, quiet, selection, pending, aimed, colour, models } = props
+  const chosen = pending ?? selection
+  const { pale, whole, marks } = useMemo(() => {
+    const isWhole = (target: BoardTarget) =>
+      sameTarget(target, chosen) || (target.at !== 'hex' && placeKey(target) === aimed)
+    const offered = targets.filter(target => target.at !== 'hex')
+    const pieces = [...targets, ...quiet].filter(isWhole)
+    if (chosen && !pieces.some(target => sameTarget(target, chosen))) pieces.push(chosen)
+    const marked: BoardTarget[] = targets.filter(target => target.at === 'hex')
+    // On a phone a pale house is a few pixels, so a corner always has its mark.
+    marked.push(...offered.filter(({ at }) => at === 'corner' || offered.length <= FEW))
+    // The piece the robber leaves for stands beside the number, and the mark goes around its foot.
+    if (chosen && !marked.some(target => sameTarget(target, chosen))) marked.push(chosen)
+    return { pale: offered.filter(target => !isWhole(target)), whole: pieces, marks: marked }
+  }, [targets, quiet, chosen, aimed])
+
+  return (
+    <>
+      {PIECES.map(piece => (
+        <OfferedPieces
+          key={piece}
+          world={world}
+          model={models.get(piece)}
+          pale={pale.filter(({ as }) => as === piece)}
+          whole={whole.filter(({ as }) => as === piece)}
+          colour={colour}
+        />
+      ))}
+      {(['corner', 'edge', 'hex'] as const).map(at => (
+        <Marks key={at} world={world} at={at} targets={marks.filter(target => target.at === at)} />
+      ))}
+      {chosen && <Choice world={world} target={chosen} isPending={pending !== null} />}
+    </>
+  )
+}
+
+interface OfferedPiecesProps {
+  world: World
+  model: Model | null
+  pale: BoardTarget[]
+  whole: BoardTarget[]
+  colour: Colour
+}
+
+function OfferedPieces({ world, model, pale, whole, colour }: OfferedPiecesProps) {
+  return (
+    <>
+      {pale.length > 0 && (
+        <Instances
+          model={model}
+          items={pale.map(target => pieceItem(world, target, colour))}
+          ghost
+        />
+      )}
+      {whole.length > 0 && (
+        <Instances model={model} items={whole.map(target => pieceItem(world, target, colour))} />
+      )}
+    </>
+  )
+}
+
+const flat = (geometry: BufferGeometry, material: Material): Model => ({
+  parts: [{ geometry, material, isPlayer: false }],
+  isFinished: false,
+})
+const POOL = shared(new PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2))
+/** By day it only hints at where the robber stands. */
+const LANTERN = { day: flat(POOL, glow(0.75)), night: flat(POOL, glow(1)) }
+const MARK_MODELS = {
+  corner: { gold: flat(MARKS.corner.gold, goldMark), ink: flat(MARKS.corner.ink, inkMark) },
+  edge: { gold: flat(MARKS.edge.gold, goldMark), ink: flat(MARKS.edge.ink, inkMark) },
+  hex: { gold: flat(MARKS.hex.gold, goldMark), ink: flat(MARKS.hex.ink, inkMark) },
+}
+
+interface MarksProps {
+  world: World
+  at: BoardTarget['at']
+  targets: BoardTarget[]
+}
+function Marks({ world, at, targets }: MarksProps) {
+  if (targets.length === 0) return null
+  const items = targets.map(target => markItem(world, target))
+  return (
+    <>
+      <Instances model={MARK_MODELS[at].ink} items={items} isSign />
+      <Instances model={MARK_MODELS[at].gold} items={items.map(raise)} isSign />
+    </>
+  )
+}
+const raise = (item: Item): Item => ({ ...item, y: (item.y ?? 0) + 0.006 })
+
+/** The chosen place. While its move is on its way, the mark breathes. */
+function Choice({
+  world,
+  target,
+  isPending,
+}: {
+  world: World
+  target: BoardTarget
+  isPending: boolean
+}) {
+  const invalidate = useThree(state => state.invalidate)
+  const start = useRef(0)
+  const isStill = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, [])
+  const mark = MARKS[target.at === 'hex' ? 'robber' : target.at]
+  const { x, z, y, turn } =
+    target.at === 'hex'
+      ? { ...markItem(world, target), ...world.robberSpot(target.id) }
+      : markItem(world, target)
+  const group = useRef<{ scale: { setScalar: (scale: number) => void } }>(null)
+  useFrame(({ clock }) => {
+    if (!isPending || isStill) return group.current?.scale.setScalar(1.12)
+    if (!start.current) start.current = clock.elapsedTime
+    const beat = Math.sin((clock.elapsedTime - start.current) * 4)
+    group.current?.scale.setScalar(1.12 + beat * 0.08)
+    invalidate()
+  })
+  return (
+    <group ref={group as never} position={[x, (y ?? 0) + 0.02, z]} rotation-y={turn ?? 0}>
+      <mesh geometry={mark.ink} material={inkMark} dispose={null} />
+      <mesh geometry={mark.gold} material={goldMark} position-y={0.008} dispose={null} />
+    </group>
+  )
+}

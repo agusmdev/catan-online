@@ -1,0 +1,195 @@
+namespace engine
+
+/// Corners far enough apart for five settlements and four cities.
+const AWARDS_SPOTS: [u8; 9] = [0, 1, 2, 11, 12, 13, 14, 15, 27]
+
+/// Public points for a seat: `cities` cities and `settlements` settlements, from position `from` of AWARDS_SPOTS.
+priv fn awards_pieces(mut state: State, seat: u8, from: u64, cities: u64, settlements: u64) {
+    for i in 0..cities + settlements { building_put(mut state, seat, AWARDS_SPOTS[from + i], if i < cities { .City } else { .Settlement }) }
+}
+
+priv fn awards_knights(mut state: State, seat: u8, played: u8) { state.players[seat].played.by[PlayableCard.Knight.index()] = played }
+
+priv fn awards_hidden(mut state: State, seat: u8, count: u8) { state.players[seat].development.by[DevelopmentCard.VictoryPoint.index()] = count }
+
+/// What follows a move of this seat.
+priv fn awards_after(state: State, seat: u8) -> Step {
+    let s = Step { state: state.clone(), seat, chance: Chance.new([]), log: Log.new() }
+    longest_road_update(mut s)
+    awards_army_update(mut s)
+    awards_victory_update(mut s)
+    s
+}
+
+priv fn awards_army_event(previous: Option<u8>, holder: u8) -> Told {
+    .Everyone(.AwardChanged { award: .LargestArmy, previous, holder: .Some(holder) })
+}
+
+test "R-ARMY-1 the third played knight takes it, unplayed ones do not count" {
+    let state = building_game()
+    awards_knights(mut state, 0, 2)
+    state.players[0].development.by[DevelopmentCard.Knight.index()] = 5
+    let two = awards_after(state, 0)
+    assert two.state.largest_army == .None && two.log.told.is_empty()
+    awards_knights(mut state, 0, 3)
+    let three = awards_after(state, 0)
+    assert three.state.largest_army == .Some(0) && three.state.points(0) == 2
+    assert three.log.told == [awards_army_event(.None, 0)]
+}
+
+test "R-ARMY-2 equal knights leave it, one more takes it" {
+    let state = building_game()
+    awards_knights(mut state, 1, 3)
+    state.largest_army = .Some(1)
+    awards_knights(mut state, 0, 3)
+    let equal = awards_after(state, 0)
+    assert equal.state.largest_army == .Some(1) && equal.log.told.is_empty()
+    awards_knights(mut state, 0, 4)
+    let more = awards_after(state, 0)
+    assert more.state.largest_army == .Some(0) && more.log.told == [awards_army_event(.Some(1), 0)]
+    awards_knights(mut more.state, 0, 5)
+    assert awards_after(more.state, 0).log.told.is_empty()
+}
+
+test "R-ARMY-3 it changes hands before the robber moves" {
+    let state = building_game()
+    awards_knights(mut state, 0, 3)
+    state.phase = .MoveRobber { turn: building_turn(0), cause: .Knight, resume: .Roll }
+    let after = awards_after(state, 0)
+    assert after.state.largest_army == .Some(0) && after.state.phase == state.phase
+}
+
+test "R-WIN-1 points of each kind" {
+    let state = building_game()
+    building_line(mut state, 0, [3, 0, 4])
+    assert state.points(0) == 0
+    awards_pieces(mut state, 0, 0, 2, 3)
+    assert state.points(0) == 7
+    awards_hidden(mut state, 0, 1)
+    assert state.points(0) == 8 && state.public_points(0) == 7
+    state.longest_road = .Some(0)
+    assert state.points(0) == 10
+    state.largest_army = .Some(0)
+    assert state.points(0) == 12 && state.points(1) == 0
+}
+
+test "R-WIN-2 R-WIN-4 the active player wins at once with 10, not with 9" {
+    let state = building_game()
+    awards_pieces(mut state, 0, 0, 3, 2)
+    let edge = COAST_EDGES[1]
+    awards_hidden(mut state, 0, 1)
+    state.receive(0, COST_ROAD.plus(COST_CITY))
+    let nine = building_play(state, 0, .BuildRoad(edge))?
+    assert nine.state.points(0) == 9 && nine.state.phase is .Main { .. }
+    let ten = building_play(nine.state, 0, .BuildCity(AWARDS_SPOTS[3]))?
+    assert ten.state.phase == .Finished(building_turn(0))
+    assert ten.log.told == [
+        .Everyone(.CityBuilt { seat: 0, corner: AWARDS_SPOTS[3] })
+        .Everyone(.GameFinished { winner: 0, results: ten.state.results() })
+    ]
+    assert building_refused(ten.state, 0, .EndTurn, .GameFinished, "O-MOVE-1")
+}
+
+test "R-WIN-2 the award for the longest road wins, told before the end" {
+    let state = building_game()
+    awards_pieces(mut state, 0, 4, 4, 0)
+    for i in 0..4u64 { state.roads[COAST_EDGES[i]] = .Some(0) }
+    state.receive(0, COST_ROAD)
+    let after = building_play(state, 0, .BuildRoad(COAST_EDGES[4]))?
+    assert after.state.phase is .Finished { .. } && after.log.told.len() == 3
+    assert after.log.told[1] == .Everyone(.AwardChanged { award: .LongestRoad, previous: .None, holder: .Some(0) })
+    assert after.log.told[2] == .Everyone(.GameFinished { winner: 0, results: after.state.results() })
+}
+
+test "R-WIN-3 the award for the army wins in the middle of a knight, and the robber stays" {
+    for resume in [Resume.Roll, Resume.Main([3, 5])] {
+        let state = building_game()
+        awards_pieces(mut state, 0, 0, 4, 0)
+        awards_knights(mut state, 0, 3)
+        state.phase = .MoveRobber { turn: building_turn(0), cause: .Knight, resume }
+        let after = awards_after(state, 0)
+        assert after.state.phase == .Finished(building_turn(0)) && after.state.robber == state.robber
+        assert after.log.told == [awards_army_event(.None, 0), .Everyone(.GameFinished { winner: 0, results: after.state.results() })]
+    }
+}
+
+test "R-WIN-3 the first of two free roads wins and the second is dropped" {
+    let state = building_game()
+    awards_pieces(mut state, 0, 4, 4, 0)
+    for i in 0..5u64 { state.roads[COAST_EDGES[i]] = .Some(0) }
+    state.phase = .RoadBuilding { turn: building_turn(0), remaining: 1, resume: .Roll }
+    assert awards_after(state, 0).state.phase == .Finished(building_turn(0))
+}
+
+test "R-WIN-3 a victory_point card bought this turn wins" {
+    let state = building_game()
+    awards_pieces(mut state, 0, 0, 4, 1)
+    assert awards_after(state, 0).state.phase is .Main { .. }
+    let turn = building_turn(0)
+    turn.bought.by[DevelopmentCard.VictoryPoint.index()] = 1
+    state.set_turn(turn)
+    let after = awards_after(state, 0)
+    assert after.state.phase == .Finished(turn)
+    assert after.state.results()[0] == PlayerResult { seat: 0, victory_point_cards: 1, points: 10 }
+}
+
+/// Seat 1 has 4 cities and gets the longest road, 10 points, when seat 0 cuts the route of seat 2.
+priv fn awards_gift() -> State {
+    let state = building_game()
+    awards_pieces(mut state, 1, 5, 4, 0)
+    for i in 0..6u64 { state.roads[COAST_EDGES[i]] = .Some(2) }
+    for i in 20..25u64 { state.roads[COAST_EDGES[i]] = .Some(1) }
+    state.longest_road = .Some(2)
+    building_line(mut state, 0, [4, 8])
+    state.receive(0, COST_SETTLEMENT)
+    state
+}
+
+test "R-WIN-5 10 points in another player's turn win when the own turn starts, before the roll" {
+    let reached = building_play(awards_gift(), 0, .BuildSettlement(4))?
+    assert reached.state.points(1) == 10 && reached.state.phase is .Main { .. } && reached.log.told.len() == 2
+    let after = building_play(reached.state, 0, .EndTurn)?
+    let turn = Turn { number: 6, first: 0, active: 1, development_played: false, bought: NO_DEVELOPMENT }
+    assert after.state.phase == .Finished(turn)
+    assert after.log.told == [
+        .Everyone(.TurnStarted { seat: 1, number: 6 })
+        .Everyone(.GameFinished { winner: 1, results: after.state.results() })
+    ]
+}
+
+test "R-WIN-5 the active player who reaches 10 first wins, though another has 10" {
+    let state = building_play(awards_gift(), 0, .BuildSettlement(4))?.state.clone()
+    awards_hidden(mut state, 0, 5)
+    state.largest_army = .Some(0)
+    awards_knights(mut state, 0, 3)
+    building_put(mut state, 0, 40, .Settlement)
+    state.receive(0, COST_CITY)
+    assert state.points(0) == 9
+    let after = building_play(state, 0, .BuildCity(40))?
+    assert after.state.points(0) == 10 && after.state.points(1) == 10
+    assert after.log.told[1] == .Everyone(.GameFinished { winner: 0, results: after.state.results() })
+}
+
+test "R-WIN-5 10 points lost before the own turn do not win" {
+    let state = building_play(awards_gift(), 0, .BuildSettlement(4))?.state.clone()
+    // Seat 0 takes the longest road back with a sixth road of its own.
+    building_line(mut state, 0, [30, 35, 40, 45, 41, 36])
+    state.receive(0, COST_ROAD)
+    let lost = building_play(state, 0, .BuildRoad(edge_between(false, 36, 30) ?? 99))?
+    assert lost.state.longest_road == .Some(0) && lost.state.points(1) == 8
+    let after = building_play(lost.state, 0, .EndTurn)?
+    assert after.state.phase is .Roll { .. } && after.log.told.len() == 1
+}
+
+test "R-WIN-6 the end shows the victory_point cards of every player" {
+    let state = building_game()
+    awards_pieces(mut state, 0, 0, 4, 0)
+    awards_hidden(mut state, 0, 2)
+    awards_hidden(mut state, 2, 3)
+    assert awards_after(state, 0).log.told == [.Everyone(.GameFinished { winner: 0, results: [
+        PlayerResult { seat: 0, victory_point_cards: 2, points: 10 }
+        PlayerResult { seat: 1, victory_point_cards: 0, points: 0 }
+        PlayerResult { seat: 2, victory_point_cards: 3, points: 3 }
+        PlayerResult { seat: 3, victory_point_cards: 0, points: 0 }
+    ] })]
+}

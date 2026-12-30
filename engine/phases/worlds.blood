@@ -1,0 +1,160 @@
+/// The reduced games. Each is the real board with a few cards, and only some places, dice and trade terms are played.
+/// The rest is the real game: 3 seats, 10 points to win. The players start close to it instead of far from a lower one.
+namespace phases
+
+@derive(Copy, Eq)
+pub struct Terms { pub give: engine.ResourceCounts, pub get: engine.ResourceCounts }
+
+pub struct World {
+    pub name: str
+    /// Every position a game starts from.
+    pub roots: Vec<Spot>
+    /// Stops when the first turn starts.
+    pub opening: bool = false
+    pub corners: Vec<u8> = []
+    pub edges: Vec<u8> = []
+    pub hexes: Vec<u8> = []
+    pub dice: Vec<[u8; 2]>
+    pub offers: Vec<Terms> = []
+    pub proposals: Vec<Terms> = []
+}
+
+/// A hex with nobody, one with seat 1 alone, and one with all three seats.
+const LONELY: u8 = 2
+const OF_ONE: u8 = 3
+const OF_ALL: u8 = 13
+
+/// Rolls that pay nobody in these games, because nobody has a building there or the supply has none: 11 always.
+const NOTHING_ROLLED: [u8; 2] = [5, 6]
+const SEVEN: [u8; 2] = [3, 4]
+/// Pays brick on the hex of all.
+const NINE: [u8; 2] = [4, 5]
+
+priv fn cards(wood: u8, brick: u8, wool: u8, wheat: u8, ore: u8) -> engine.ResourceCounts { engine.ResourceCounts { by: [wood, brick, wool, wheat, ore] } }
+
+/// The fixed board in the turn of seat 0, with 4 buildings for each seat, no roads and no cards. The seats in
+/// `rich` have cities, 8 points, and the others settlements, 4 points.
+priv fn middle(rich: [bool; 3]) -> engine.State {
+    let chance = engine.Chance.new([0u8 for _i in 0..192u64])
+    let state = engine.generation_new(engine.Config { mode: .Fixed, colours: [.Blue, .Red, .Orange] }, mut chance)
+    for i in 0..54u64 { state.buildings[i] = .None }
+    for i in 0..72u64 { state.roads[i] = .None }
+    let at: [[u8; 4]; 3] = [[29, 0, 31, 47], [39, 7, 32, 49], [40, 27, 42, 50]]
+    for seat in 0..SEATS {
+        state.players[seat].resources = cards(0, 0, 0, 0, 0)
+        for corner in at[seat] { state.buildings[corner] = .Some(engine.Building { seat, piece: if rich[seat] { .City } else { .Settlement } }) }
+    }
+    state.supply = cards(0, 0, 0, 0, 0)
+    state.deck = []
+    state.robber = LONELY
+    state.phase = .Roll(engine.Turn { number: 1, first: 0, active: 0, development_played: false, bought: engine.DevelopmentCounts { by: [0; 5] } })
+    state
+}
+
+priv fn roads(mut state: engine.State, seat: u8, edges: Vec<u8>) {
+    for edge in edges { state.roads[edge] = .Some(seat) }
+}
+
+priv fn root(move state: engine.State) -> Spot { Spot { state, memory: Memory {} } }
+
+pub fn worlds(large: bool) -> Vec<World> { [opening(large), robber(large), development(large), trade(large), victory(large)] }
+
+/// From the rolls for first player to the first turn.
+priv fn opening(large: bool) -> World {
+    let chance = engine.Chance.new([0u8 for _i in 0..192u64])
+    let state = engine.generation_new(engine.Config { mode: .Variable, colours: [.Blue, .Red, .Orange] }, mut chance)
+    World {
+        name: "opening"
+        roots: [root(state)]
+        opening: true
+        corners: [0, 2, 17, 19, 29, 39, 41]
+        edges: if large { [0, 1, 4, 5, 19, 21, 29, 35, 50, 52] } else { [0, 4, 19, 21, 35, 50, 52] }
+        dice: [[1, 1], [2, 3], [6, 6]]
+    }
+}
+
+/// Sevens, discards, robber moves and thefts, with knights before and after the roll. Seat 0 wins with its third.
+priv fn robber(large: bool) -> World {
+    let state = middle([true, false, false])
+    state.players[0].resources = cards(0, 8, 0, 0, 0)
+    state.players[1].resources = cards(0, 7, 0, 1, 0)
+    state.players[0].played.by[0] = 2
+    state.players[0].development.by[0] = 1
+    state.players[1].development.by[0] = 1
+    World {
+        name: "robber"
+        roots: [root(state)]
+        hexes: [LONELY, OF_ONE, OF_ALL]
+        dice: if large { [NOTHING_ROLLED, SEVEN, NINE] } else { [NOTHING_ROLLED, SEVEN] }
+    }
+}
+
+/// Every development card, bought and played. Seat 1 has one road left, so the second free road is not
+/// possible. In the second position it has none left, and the card does nothing (R-DEV-9).
+priv fn development(large: bool) -> World {
+    let state = middle([false, false, false])
+    roads(mut state, 1, [50, 55, 56, 6, 10, 11, 38, 48, 64, 69, 70, 18, 54, 71])
+    state.players[0].development.by = [0, 0, 1, 1, 0]
+    state.players[1].development.by = [0, 0, 1, 0, 0]
+    state.players[2].development.by = [1, 0, 0, 0, 1]
+    state.players[0].resources = cards(0, 0, 1, 1, 1)
+    state.deck = if large { [.Knight, .Monopoly] } else { [.Knight] }
+    let full = state.clone()
+    roads(mut full, 1, [24])
+    World {
+        name: "development"
+        roots: [root(state), root(full)]
+        // Enough for every card in the game, so that nobody runs out of the places offered here.
+        edges: if large { [35, 27, 43, 24] } else { [35, 27, 24] }
+        hexes: [LONELY, OF_ALL]
+        dice: [NOTHING_ROLLED]
+    }
+}
+
+/// Offers, requests, answers, proposals and confirmations.
+priv fn trade(large: bool) -> World {
+    let state = middle([false, false, false])
+    state.players[0].resources = cards(0, if large { 2 } else { 1 }, 0, 0, 0)
+    state.players[1].resources = cards(0, 0, 1, 0, 0)
+    state.players[2].resources = cards(0, 1, 1, 0, 0)
+    let brick = cards(0, 1, 0, 0, 0)
+    let wool = cards(0, 0, 1, 0, 0)
+    let none = cards(0, 0, 0, 0, 0)
+    World {
+        name: "trade"
+        roots: [root(state)]
+        dice: [NOTHING_ROLLED]
+        offers: [Terms { give: brick, get: wool }, Terms { give: wool, get: brick }, Terms { give: brick, get: none }]
+        proposals: [Terms { give: wool, get: brick }, Terms { give: brick, get: wool }]
+    }
+}
+
+/// The ways to 10 points. In the first position seat 0 can cut the longest road of seat 1. Then seat 2 has the longest
+/// and 10 points, but it is not its turn. In the second seat 0 has 9 points and can pay for one more in three ways. In the
+/// third seat 2 wins with a free road, and drops the other one if it was the first (R-WIN-3).
+priv fn victory(large: bool) -> World {
+    let cut = middle([false, false, true])
+    roads(mut cut, 0, [35, 27, 20])
+    roads(mut cut, 1, [11, 12, 13, 14, 15, 16])
+    roads(mut cut, 2, [65, 60, 52, 45, 44])
+    cut.longest_road = .Some(1)
+    cut.players[0].resources = cards(1, 1, 1, 1, 0)
+    let near = middle([true, false, false])
+    near.buildings[29] = .Some(engine.Building { seat: 0, piece: .Settlement })
+    near.buildings[2] = .Some(engine.Building { seat: 0, piece: .Settlement })
+    near.buildings[19] = .Some(engine.Building { seat: 0, piece: .Settlement })
+    roads(mut near, 0, [35, 27, 20])
+    near.players[0].resources = cards(1, 1, 1, 2, 3)
+    near.deck = [.VictoryPoint, .Knight]
+    let free = middle([false, false, true])
+    roads(mut free, 2, [65, 60, 52, 45])
+    free.players[2].development.by[2] = 1
+    World {
+        name: "victory"
+        roots: [root(cut), root(near), root(free)]
+        corners: [13, 29]
+        edges: [20, 33, 44]
+        hexes: [LONELY, OF_ALL]
+        dice: if large { [NOTHING_ROLLED, SEVEN] } else { [NOTHING_ROLLED] }
+    }
+}

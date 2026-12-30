@@ -1,0 +1,171 @@
+/// Trades between players (R-TRADE, O-TRADE).
+///
+/// A trade must raise `bot_worth`. So no chain of trades comes back to the same hand, and nobody drains a bot
+/// with small offers. An offer is the last thing before the end of a turn, or before the supply does the same for
+/// more: once refused, nothing leads back to it. That is how a bot without memory does not repeat itself.
+namespace engine
+
+/// Points on the table from which a player gets no more cards from a bot.
+const BOT_NEARLY_WON: u32 = 8
+
+/// Whether the bot trades with this player at all.
+priv fn bot_trade_partner(view: SeatView, seat: u8) -> bool { view.public.players[seat].public_points < BOT_NEARLY_WON }
+
+/// What a trade must gain, in thousandths of a point.
+priv fn bot_trade_margin(b: BotSight, seat: u8) -> i64 {
+    let ahead = std.num.max(b.sides[seat].points - b.sides[b.seat].points, 0)
+    b.style.margin + ahead * b.style.margin_ahead
+}
+
+/// The gain of giving and getting these cards. The hand holds what it gives.
+priv fn bot_trade_gain(b: BotSight, goals: [BotGoal], give: ResourceCounts, get: ResourceCounts) -> i64 {
+    bot_worth(b, goals, b.hand.minus(give).plus(get)) - bot_worth(b, goals, b.hand)
+}
+
+/// The best of the terms that are agreed, if one is good (O-TRADE-5).
+pub fn bot_trade_confirm(b: BotSight, view: SeatView, goals: [BotGoal], trade: Trade) -> Option<Move> {
+    let best: i64 = 0
+    let pick: Option<Move> = .None
+    for seat in 0..b.seats {
+        let .Some(terms) = player_trade_agreed(trade, seat) else { continue }
+        if !b.hand.holds(terms.0) || !bot_trade_partner(view, seat) || terms.0.total() > terms.1.total() + 1 { continue }
+        let gain = bot_trade_gain(b, goals, terms.0, terms.1) - bot_trade_margin(b, seat)
+        if gain > best {
+            best = gain
+            pick = .Some(.ConfirmTrade { seat, give: terms.0, get: terms.1 })
+        }
+    }
+    pick
+}
+
+/// An offer for the one card that a goal lacks: first one card for it, then a little more.
+pub fn bot_trade_offer(b: BotSight, view: SeatView, goal: BotGoal, ticks: i64, trade: Trade) -> Option<Move> {
+    if goal.aim == .Route || bot_mood(b, 91) >= b.style.offers { return .None }
+    let get = NO_CARDS
+    let spare = NO_CARDS
+    for i in 0..5u64 {
+        if b.hand.by[i] < goal.cost.by[i] { get.by[i] = goal.cost.by[i] - b.hand.by[i] } else { spare.by[i] = b.hand.by[i] - goal.cost.by[i] }
+    }
+    if get.total() != 1 || spare.is_empty() || spare.total() > 4 { return .None }
+    let someone = false
+    let short: [i64; 5] = [0; 5]
+    for seat in 0..b.seats {
+        if seat == b.seat || !bot_trade_partner(view, seat) || b.held[seat] == 0 { continue }
+        someone = true
+        for i in 0..5u64 {
+            if b.sides[seat].income[i] < 4 { short[i] += 1 }
+        }
+    }
+    if !someone { return .None }
+    // What there is most of, and what the others receive least.
+    let best: i64 = 0
+    let heap: u64 = 0
+    for i in 0..5u64 {
+        let score = spare.by[i].to_i64() * 3 + short[i] * 2
+        if spare.by[i] > 0 && score > best {
+            best = score
+            heap = i
+        }
+    }
+    let one = NO_CARDS
+    one.by[heap] = 1
+    let two = one
+    if spare.by[heap] > 1 {
+        two.by[heap] = 2
+    } else {
+        for i in 0..5u64 {
+            if i != heap && spare.by[i] > 0 && two.total() == 1 { two.by[i] = 1 }
+        }
+    }
+    // After the goal is built, or if a counteroffer changes the goal.
+    if bot_trade_returns(spare, one, get) || bot_trade_returns(b.hand.plus(get), one, get) { return .None }
+    let .Some(open) = trade.offer else {
+        // The supply may sell the card too. Then a refusal is followed by more moves, and must leave nothing to repeat.
+        if ticks == 0 && spare.by[heap] > 1 { return .None }
+        return .Some(.OfferTrade { give: one, get })
+    }
+    if ticks > 0 && !b.style.beginner && two != one && open is .Offer { give, get: asked, .. } && give == one && asked == get {
+        return .Some(.OfferTrade { give: two, get })
+    }
+    .None
+}
+
+/// Whether this hand could lead to the same offer again: something lacks just that card, with the card to give
+/// still to spare. Any other trade in between only leaves less.
+priv fn bot_trade_returns(hand: ResourceCounts, give: ResourceCounts, get: ResourceCounts) -> bool {
+    let far = COST_SETTLEMENT.plus(COST_ROAD)
+    let costs: [ResourceCounts; 6] = [COST_SETTLEMENT, far, far.plus(COST_ROAD), far.plus(COST_ROAD).plus(COST_ROAD), COST_CITY, COST_DEVELOPMENT]
+    for cost in costs {
+        if !hand.holds(cost) && hand.plus(get).holds(cost.plus(give)) { return true }
+    }
+    false
+}
+
+/// What an opponent does about the active player's offer or request (O-TRADE-2, O-TRADE-3, O-TRADE-9). One answer
+/// and one proposal at most, then nothing until the offer changes.
+pub fn bot_trade_answer(view: SeatView, style: BotStyle, turn: PublicTurn, trade: Trade) -> Option<Move> {
+    let .Some(open) = trade.offer else { return .None }
+    let proposed = false
+    for proposal in trade.proposals {
+        if proposal.seat == view.seat { proposed = true }
+    }
+    let willing = bot_trade_partner(view, turn.active)
+    match open {
+        .Offer { give, get, answers } => {
+            for answer in answers {
+                if answer.seat != view.seat { continue }
+                if answer.accepted || proposed || !willing || style.beginner || get.total() != 1 || !view.own.resources.holds(get) { return .None }
+                let b = bot_sight(view, style)
+                return bot_trade_counter(b, view, turn, get, give)
+            }
+            if willing && view.own.resources.holds(get) && get.total() <= give.total() {
+                let b = bot_sight(view, style)
+                if bot_trade_gain(b, bot_goals(b, view), get, give) > bot_trade_margin(b, turn.active) { return .Some(.AcceptTrade { turn: turn.number, give, get }) }
+            }
+            .Some(.DeclineTrade { turn: turn.number, give, get })
+        }
+        .Request { give, get } => {
+            if proposed || !willing { return .None }
+            let b = bot_sight(view, style)
+            if get.is_empty() { return bot_trade_price(b, view, turn, give) }
+            if get.total() > 3 || !b.hand.holds(get) { return .None }
+            bot_trade_counter(b, view, turn, get, NO_CARDS)
+        }
+    }
+}
+
+/// Gives what the active player asks for, in exchange for the same number of the card this bot wants most.
+priv fn bot_trade_counter(b: BotSight, view: SeatView, turn: PublicTurn, give: ResourceCounts, refused: ResourceCounts) -> Option<Move> {
+    if b.held[turn.active] < give.total().to_i64() { return .None }
+    let goals = bot_goals(b, view)
+    let best = bot_trade_margin(b, turn.active) + 40
+    let pick: Option<Move> = .None
+    for resource in RESOURCE_ALL {
+        let get = cards_of(resource, give.total())
+        if give.of(resource) > 0 || get == refused { continue }
+        let gain = bot_trade_gain(b, goals, give, get)
+        if gain > best {
+            best = gain
+            pick = .Some(.ProposeTrade { turn: turn.number, give, get })
+        }
+    }
+    pick
+}
+
+/// Asks for what the active player offers without a price, and names one: a card this bot misses least.
+priv fn bot_trade_price(b: BotSight, view: SeatView, turn: PublicTurn, get: ResourceCounts) -> Option<Move> {
+    if get.total().to_i64() > b.held[turn.active] || get.total() > 3 { return .None }
+    let goals = bot_goals(b, view)
+    let best = bot_trade_margin(b, turn.active)
+    let pick: Option<Move> = .None
+    for resource in RESOURCE_ALL {
+        if get.of(resource) > 0 || b.hand.of(resource) == 0 { continue }
+        let give = cards_of(resource, 1)
+        let gain = bot_trade_gain(b, goals, give, get)
+        if gain > best {
+            best = gain
+            pick = .Some(.ProposeTrade { turn: turn.number, give, get })
+        }
+    }
+    pick
+}

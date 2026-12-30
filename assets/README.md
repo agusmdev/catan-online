@@ -1,0 +1,190 @@
+# Catan assets
+
+Every image is drawn by a Python script and rendered by Blender without a screen. Scripts are in `src/`, finished sprites in `sprites/`, test boards in `proof/`. The style is **Beato**, an illuminated Mozarabic page: flat pigment, pen lines, matte gold. `src/directions/` is the closed study that led to it. Do not import from there.
+
+## Make a sprite
+
+Put your file in your own folder under `src/`, for example `src/terrains/desert.py`:
+
+```python
+from shared.sprite import sprite
+from shared.tile import frame, ground
+
+@sprite("tiles/desert-a", layer="tile", clip=True)
+def desert_a(p):
+    ground(p, "desert")                      # first
+    p.fill([(-0.2, 0.2), (0.2, 0.2), (0, 0.4)], "#efb63a")   # colour with a pen contour
+    p.line([(-0.3, -0.2), (0.3, -0.2)])      # pen line
+    frame(p)                                 # last
+```
+
+| Command | Result |
+|---|---|
+| `assets/src/shared/render.sh FILE... --preview` | Rough 1x sprites in `/tmp/comarca-preview/`, about a second each |
+| `assets/src/shared/render.sh FILE...` | Final 1x and 2x sprites in `assets/sprites/` |
+| `assets/src/shared/render.sh FILE... --only 'pieces/city-*'` | Only the sprites that match |
+| `uv run --script assets/src/shared/manifest.py` | Updates `sprites/manifest.json`. Run it after every final render |
+| `uv run --script assets/src/shared/compose.py` | The official fixed board and the other proof images, in `assets/proof/`, plus the checks that no piece covers a shield or a harbour and no two ships touch |
+| `uv run --script assets/src/shared/check_palette.py` | Contrast and colour-blindness numbers. Fails when a rule breaks |
+
+First run `eval "$(tools/setup-machine --env)"`. `render.sh` uses 2 threads and waits for any other render on the machine, through `~/.cache/comarca-render.lock`. Commit the script, its sprites and the manifest together. After a merge conflict in the manifest, take either side and run `manifest.py` again.
+
+**Look at your sprite on the board at 360 px before you land it.** A good close-up proves nothing.
+
+## Coordinates and scale
+
+- **W is the width of one hexagon, and the only unit.** x points right, y points up. All numbers are in [`src/shared/spec.py`](src/shared/spec.py). Import them, do not copy them.
+- **1x is W = 160 px. 2x is W = 320 px.** On screen, W is about 61 px at 360 px wide, 66 px at 390 px, 130 px on an upright tablet and 143 px on a 1440 x 900 desktop. The browser scales down.
+- The board is seen at a slant, so a hexagon is 1 W wide and 0.979 W high. Its corners are at (0, ±0.490) and (±0.5, ±0.245).
+- Tile `(q, r)` has its centre at `x = q + r/2`, `y = -0.7344 r`.
+- Draw everything already facing the viewer. There is no perspective to correct.
+
+## Anchors
+
+The origin of the pen is the anchor: the point the app puts on the board.
+
+| Sprite | Anchor |
+|---|---|
+| Tile, number shield | Centre of the tile |
+| Settlement, city | Corner of the board |
+| Road | Middle of the edge |
+| Robber | Its foot, at `spec.ROBBER` = (0.325, -0.175) from the tile centre |
+| Pier | Middle of the coast edge. Both planks end exactly at the harbour corners |
+| Ship | Middle of the sail, `spec.PORT[side]` from the pier's anchor |
+| Die, resource sign | Its middle |
+| Page | Centre of the middle tile |
+
+## The manifest
+
+[`sprites/manifest.json`](sprites/manifest.json) is all the board code needs. Cards, icons, crests and avatars are SVG and have their own index, [`sprites/interface.json`](sprites/interface.json), described in [`src/cards/README.md`](src/cards/README.md). The board code should hold no art numbers of its own.
+
+| Key | Content |
+|---|---|
+| `sprites.<name>` | `layer`, `size` and `anchor` in px at 1x and 2x, `box` in W, `kb`, and `shadow` if it has one |
+| `board.grid` | Turns the integer `x`, `y` of `contracts/board.json` into W: `(x - origin[0]) * step[0]`, `(y - origin[1]) * step[1]` |
+| `board.hex`, `board.token`, `board.robber` | Tile corners, and where the shield and the robber go, from the tile centre |
+| `board.ports.<side>` | Middle of the coast edge from the tile centre, and the ship from that point |
+| `board.variants` | Variants of a terrain, in order. The first forest is `a`, the next `b`, then `c`, then `a`. The desert has only `a` |
+| `board.layers`, `blocked`, `ghost`, `fit`, `dice`, `coast` | Explained below |
+
+In the manifest **y points down**. `box` is `[x0, y0, x1, y1]` from the anchor, so for an anchor at X, Y on screen:
+
+```js
+left = X + box[0] * W;  top = Y + box[1] * W;  width = (box[2] - box[0]) * W;  height = (box[3] - box[1]) * W
+```
+
+`shared/compose.py` is a complete working example. It reads only `contracts/` and the manifest.
+
+## Layers, bottom to top
+
+`table`, `board`, `tile`, `blocked`, `pier`, `road`, `ship`, `token`, `piece`, `robber`. `die`, `card` and `icon` are for interface art and are not on the board. Inside a layer, paint the highest on screen first.
+
+- **Shadow:** `shadow=True` writes a second sprite, `<name>-shadow`, with its own box. Paint it just before its owner. It is 30% ink and falls 0.07 W to the lower right.
+- **Blocked tile:** no image. The app draws the hexagon at 0.90 size in `spec.BLOCKED`.
+- **Outline:** `outline=True` adds the ink contour (0.015 W) and the vellum line around it (0.020 W); a number, as 1.2 for the pieces of the players, makes both wider. Use both flags for anything that stands on the board, and do not draw your own contour.
+
+## States of a piece
+
+- **You can build here (ghost):** no extra image. Show the player's own sprite without its shadow at `board.ghost.opacity` (0.6), and at 0.9 under the pointer or finger. For a city, hide the settlement it would replace. For a road, name the sprite by the edge.
+- **Selected:** paint `pieces/<settlement|city|robber>-selected` or `pieces/road-selected-<v|up|down>` at the same anchor, just before the piece. It is a gold halo with an ink edge, the same for every colour. To pulse it, animate its opacity between 0.6 and 1.
+- **Robber:** its shadow is `pieces/robber-shadow`. While it is being moved, raise the robber 0.06 W and leave the shadow where it is.
+
+## Placing the page and the table
+
+- **Table:** one fixed image behind everything, `background: url(board/table) center / cover`. It may be cropped or enlarged; it has no pattern that breaks.
+- **Page:** one image, placed by its anchor and scaled with W like any sprite. Never stretch, tile or slice it. The braid stays whole because the page is only scaled, and the screen edge crops it.
+- **Choosing W** (`board.fit`):
+  1. Try the whole page: `W = min(w / pageWidth, h / pageHeight)`. If W is at least `wholePageMinW` (110 px), use it and centre the page. This covers laptops, wide desktops and tablets on their side.
+  2. Otherwise fit the island and its ships into the space the panels leave free. Take the union of `board.coast` and the `box` of each ship, add `margin` on every side, and centre that. The sides of the page run off the screen, and the braid still closes the sea above and below. This covers phones and upright tablets.
+- The ships are in different places in each variable game, so work out step 2 for every game.
+
+## Rolling the dice
+
+Two dice: `dice/ivory-<1..6>` and `dice/red-<1..6>`, with `roll-1` to `roll-3` for each. Preload all of them. One roll takes 1.07 s:
+
+| Time | What happens |
+|---|---|
+| 0 ms | The ivory die starts. The red one starts 90 ms later (`secondDelayMs`) |
+| 0 to 760 ms (`rollMs`) | Swap `roll-1`, `roll-2`, `roll-3` every 70 ms (`frameMs`). Meanwhile `transform` moves the die 2.5 die widths to its place, ease-out, and turns it 200 degrees in all. It hops twice, 0.5 and then 0.2 die widths high |
+| 760 ms | Swap to the face the server sent, upright. Never swap to a random face |
+| 760 to 980 ms (`settleMs`) | Scale from 1.08 to 1, and fade the shadow sprite in |
+
+With `prefers-reduced-motion`, show the two final faces at once. The roll can be skipped: jump to the final faces.
+
+## Names
+
+`<group>/<thing>-<version>@<1x|2x>.webp`, in lower case.
+
+- `tiles/<forest|pasture|fields|hills|mountains>-<a|b|c>`, `tiles/desert-a`
+- `tokens/shield-<number>`
+- `pieces/<settlement|city>-<colour>`, `pieces/road-<colour>-<v|up|down>`, `pieces/robber`. Colours are `blue`, `orange`, `red`, `white`, as in the contract. A road is named by how it runs on screen: `v` is |, `up` is /, `down` is \
+- `ports/ship-<any|wood|brick|wool|wheat|ore>`, `ports/pier-<ne|nw|w|sw|se|e>`
+- `dice/<ivory|red>-<1..6>`, `dice/<ivory|red>-roll-<1..3>`
+- `resources/<wood|brick|wool|wheat|ore>`, as WebP and as SVG. The app gets the SVG
+- `board/page`, `board/table`
+
+## Size limits
+
+`render.sh` lowers the quality step by step, and fails if a sprite is still too big. Limits in KB:
+
+| Layer | 1x | 2x |
+|---|---|---|
+| tile | 14 | 34 |
+| token, piece, robber, icon | 6 | 14 |
+| card | 30 | 75 |
+| road, pier | 4 | 9 |
+| ship | 9 | 22 |
+| die | 7 | 16 |
+| board | 190 | 480 |
+| table | 60 | 150 |
+
+The art of the first board view weighs 317 KB at 1x or 655 KB at 2x, with crests, icons and resource signs. Its limits are 380 KB and 750 KB. The whole first view has 3 MB, including fonts, engine and code.
+
+## Packing for the app
+
+`assets/pack` puts the art into the frontend: `frontend/public/assets/art/` and the module `frontend/src/lib/art.ts`. Both are generated. Run it after every change of art, and commit the result with the art. The order is `render.sh` or `cards/build.py`, then `manifest.py`, then `assets/pack`.
+
+App code imports from `@/lib/art` and never writes a path:
+
+| Import | For |
+|---|---|
+| `sprite(name, density)` | Board sprites and dice: `style` for a `<div>`, `box` in W, `size` and `anchor` in px, and the `url` of the file |
+| `shadowOf(name)`, `isSprite(name)` | The shadow to paint first, and a check for names built at run time |
+| `densityFor(hexWidth, devicePixelRatio)` | `1x` or `2x` |
+| `BOARD_ART` | `board` of the manifest |
+| `pictureUrl(name)`, `isPicture(name)` | SVG art for an `<img>`: `cards/`, `awards/`, `crests/`, `avatars/`, `resources/`, `emblem/` |
+| `iconUrl(name)` | `<svg><use href={iconUrl('dice')} /></svg>` |
+| `boardPreload(density)`, `gamePreload(density)` | What to load before the board, and just after it |
+
+A sprite is part of a sheet, so paint it as a background. The box gives the place and the size:
+
+```tsx
+const { box: [left, top, right, bottom], style } = sprite('pieces/city-blue', density)
+<div style={{ position: 'absolute', left: (x + left) * W, top: (y + top) * W, width: (right - left) * W, height: (bottom - top) * W, ...style }} />
+```
+
+**Why sheets.** Measured in Chromium with a cold cache, best of the runs. Our server speaks HTTP/1.1, where a browser asks for six files at a time.
+
+| Page, table and board sprites | 91 single files | 2 pictures and 1 sheet |
+|---|---|---|
+| Weight at 1x, at 2x | 355 KB, 713 KB | 295 KB, 631 KB |
+| Slow 4G (150 ms, 1.6 Mb/s), 1x, 2x | 4.8 s, 5.4 s | 2.0 s, 4.0 s |
+| Slow 4G over HTTP/2, 1x, 2x | 3.4 s, 4.5 s | 2.0 s, 3.8 s |
+| 4G (60 ms, 9 Mb/s), 1x, 2x | 1.7 s, 1.9 s | 0.5 s, 0.8 s |
+
+The dice have their own sheet, because nobody rolls in the first second. Interface art stays in single SVG files, so a screen loads only the pictures it shows.
+
+**Checks.** `assets/pack --check` runs in CI and in `tools/land`, in about a second. It fails when the packed files do not match the art, when a file is over the limit of its kind, or when the first board view is too heavy. The limits are at the top of the script. Fonts are always weighed. `engine.wasm` and the JavaScript are weighed when they have been built on that machine, and counted at their limit when not. After `bun run build` it also checks that the JavaScript has compressed copies.
+
+## Rules of the style
+
+1. Big shapes first. On a tile, the shield covers the middle and buildings cover the corners, so the main motif stands left and right of the shield, at `tile.SIDE`.
+2. Lines on tiles are at least `MIN_LINE`, 1.5 px on a 390 px phone. Finer lines are for details nobody needs.
+3. The three variants of a terrain change the drawing, never the main silhouette or the ground colour.
+4. Nothing crosses the edge of a hexagon. `clip=True` cuts it.
+5. Nothing important lies within 0.15 W of a corner, because pieces stand there.
+6. One soft key light from the upper left, set in `scene.py`. No glints, no baked glow and no cast shadows between tiles. Sparkle is a later overlay.
+7. Colour is never the only signal. Each player has a mark on roofs and roads: blue bars, orange chevron, red line, white dot. Use `motifs.crest`. Roads, settlements and cities are wholly in the colour of the player, and the mark stays thin. The colours are those of `PLAYER` in `frontend/src/features/board3d/palette.ts`; `assets/pack --check` compares them.
+8. A resource looks the same everywhere. Draw it with `sign(p, "wool", x, y, size)` from `shared/resources.py`, at any size from 16 px up. Ready sprites are `resources/<wood|brick|wool|wheat|ore>`. The drawings in `motifs.py` are scenery for tiles.
+
+A change in `src/shared/` changes everyone's sprites. Look at all of them after it.

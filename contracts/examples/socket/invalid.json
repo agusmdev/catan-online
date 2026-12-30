@@ -1,0 +1,713 @@
+[
+  {
+    "why": "a hello without a token (WS-AUTH-2)",
+    "from": "ClientMessage/hello.json",
+    "at": "/token",
+    "remove": true
+  },
+  {"why": "a protocol version as text", "from": "ClientMessage/hello.json", "at": "/protocol", "set": "1"},
+  {
+    "why": "a move that names its seat: the server knows it",
+    "from": "ClientMessage/move.json",
+    "at": "/seat",
+    "set": 0
+  },
+  {
+    "why": "a move without expected_seq (WS-MOVE-2)",
+    "from": "ClientMessage/move.json",
+    "at": "/expected_seq",
+    "remove": true
+  },
+  {
+    "why": "a move without an id to retry it with (WS-MOVE-4)",
+    "from": "ClientMessage/move.json",
+    "at": "/client_move_id",
+    "remove": true
+  },
+  {
+    "why": "a client_move_id that is not a UUID",
+    "from": "ClientMessage/move.json",
+    "at": "/client_move_id",
+    "set": "1"
+  },
+  {
+    "why": "a move the engine does not know",
+    "from": "ClientMessage/move.json",
+    "at": "/move",
+    "set": {"type": "skip_turn"}
+  },
+  {
+    "why": "an answer to an offer without its turn (O-TRADE-2)",
+    "from": "ClientMessage/move.accept_trade.json",
+    "at": "/move/turn",
+    "remove": true
+  },
+  {
+    "why": "following something that is neither a room nor a game",
+    "from": "ClientMessage/watch.game.json",
+    "at": "/target/type",
+    "set": "queue"
+  },
+  {
+    "why": "free text instead of a phrase (O-TALK-1)",
+    "from": "ClientMessage/react.json",
+    "at": "/reaction/key",
+    "set": "any text"
+  },
+  {
+    "why": "free text beside a phrase (O-TALK-1)",
+    "from": "ClientMessage/react.json",
+    "at": "/reaction/text",
+    "set": "any text"
+  },
+  {
+    "why": "a chat message without text (WS-TALK-2)",
+    "from": "ServerMessage/chat.json",
+    "at": "/message/text",
+    "set": ""
+  },
+  {
+    "why": "a chat message with the email of a person",
+    "from": "ServerMessage/chat.json",
+    "at": "/message/player/email",
+    "set": "ana@example.com"
+  },
+  {
+    "why": "a spectator who sees a player's cards (WS-HIDE-1)",
+    "from": "ServerMessage/spectator_snapshot.json",
+    "at": "/view",
+    "set": {
+      "type": "seat",
+      "seat": 0,
+      "own": {
+        "resources": {"wood": 2, "brick": 1, "wool": 1, "wheat": 2, "ore": 4},
+        "development": {
+          "knight": 1,
+          "victory_point": 1,
+          "road_building": 0,
+          "year_of_plenty": 0,
+          "monopoly": 0
+        },
+        "development_new": {
+          "knight": 0,
+          "victory_point": 0,
+          "road_building": 1,
+          "year_of_plenty": 0,
+          "monopoly": 0
+        },
+        "points": 6
+      },
+      "public": {
+        "rules_version": 1,
+        "mode": "fixed",
+        "board": {
+          "hexes": [
+            {"type": "desert"},
+            {"type": "land", "terrain": "fields", "number": 8},
+            {"type": "land", "terrain": "pasture", "number": 11},
+            {"type": "land", "terrain": "hills", "number": 6},
+            {"type": "land", "terrain": "pasture", "number": 3},
+            {"type": "land", "terrain": "forest", "number": 4},
+            {"type": "land", "terrain": "mountains", "number": 9},
+            {"type": "land", "terrain": "forest", "number": 10},
+            {"type": "land", "terrain": "fields", "number": 5},
+            {"type": "land", "terrain": "hills", "number": 12},
+            {"type": "land", "terrain": "forest", "number": 11},
+            {"type": "land", "terrain": "pasture", "number": 5},
+            {"type": "land", "terrain": "fields", "number": 2},
+            {"type": "land", "terrain": "hills", "number": 9},
+            {"type": "land", "terrain": "mountains", "number": 4},
+            {"type": "land", "terrain": "forest", "number": 8},
+            {"type": "land", "terrain": "mountains", "number": 6},
+            {"type": "land", "terrain": "fields", "number": 3},
+            {"type": "land", "terrain": "pasture", "number": 10}
+          ],
+          "ports": [
+            {"type": "any", "edge": 0},
+            {"type": "resource", "edge": 3, "resource": "wool"},
+            {"type": "any", "edge": 17},
+            {"type": "resource", "edge": 18, "resource": "ore"},
+            {"type": "any", "edge": 38},
+            {"type": "resource", "edge": 49, "resource": "wheat"},
+            {"type": "resource", "edge": 61, "resource": "brick"},
+            {"type": "any", "edge": 66},
+            {"type": "resource", "edge": 69, "resource": "wood"}
+          ]
+        },
+        "robber": 0,
+        "buildings": [
+          null, null, null, null, null, null, null, null, null, {"seat": 1, "piece": "settlement"}, null,
+          null, null, null, null, null, null, {"seat": 2, "piece": "settlement"}, null,
+          {"seat": 2, "piece": "settlement"}, null, null, null, null, null, null, null, null, null,
+          {"seat": 3, "piece": "settlement"}, null, {"seat": 0, "piece": "settlement"}, null, null, null,
+          null, null, null, null, {"seat": 1, "piece": "settlement"}, {"seat": 0, "piece": "city"},
+          {"seat": 3, "piece": "settlement"}, null, null, null, null, null, null, null,
+          {"seat": 3, "piece": "settlement"}, null, null, null, null
+        ],
+        "roads": [
+          null, null, null, null, null, null, null, null, null, null, null, null, null, null, 1, null, null,
+          null, null, null, null, 2, null, null, null, 2, null, null, null, null, null, null, null, null,
+          null, null, null, null, null, null, null, null, 3, null, 0, 0, 0, null, null, null, null, 0, null,
+          null, null, 1, null, 0, null, 3, null, null, null, null, 3, null, null, null, null, null, null,
+          null
+        ],
+        "players": [
+          {
+            "seat": 0,
+            "colour": "blue",
+            "resource_cards": 10,
+            "development_cards": 3,
+            "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 1},
+            "roads_left": 10,
+            "settlements_left": 4,
+            "cities_left": 3,
+            "route_length": 5,
+            "public_points": 5,
+            "rates": {"wood": [4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
+          },
+          {
+            "seat": 1,
+            "colour": "red",
+            "resource_cards": 8,
+            "development_cards": 1,
+            "played": {"knight": 3, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
+            "roads_left": 13,
+            "settlements_left": 3,
+            "cities_left": 4,
+            "route_length": 1,
+            "public_points": 4,
+            "rates": {"wood": [4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
+          },
+          {
+            "seat": 2,
+            "colour": "orange",
+            "resource_cards": 3,
+            "development_cards": 0,
+            "played": {"knight": 0, "road_building": 1, "year_of_plenty": 0, "monopoly": 0},
+            "roads_left": 13,
+            "settlements_left": 3,
+            "cities_left": 4,
+            "route_length": 1,
+            "public_points": 2,
+            "rates": {"wood": [4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
+          },
+          {
+            "seat": 3,
+            "colour": "white",
+            "resource_cards": 3,
+            "development_cards": 1,
+            "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
+            "roads_left": 12,
+            "settlements_left": 2,
+            "cities_left": 4,
+            "route_length": 2,
+            "public_points": 3,
+            "rates": {"wood": [2, 4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
+          }
+        ],
+        "supply": {
+          "wood": "two_or_more",
+          "brick": "two_or_more",
+          "wool": "two_or_more",
+          "wheat": "two_or_more",
+          "ore": "two_or_more"
+        },
+        "deck_cards": 15,
+        "longest_road": 0,
+        "largest_army": 1,
+        "phase": {
+          "type": "main",
+          "turn": {"number": 9, "first": 0, "active": 0, "development_played": false},
+          "dice": [5, 3],
+          "trade": {
+            "offer": {
+              "type": "offer",
+              "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 1},
+              "get": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+              "answers": [{"seat": 1, "accepted": true}, {"seat": 3, "accepted": false}]
+            },
+            "proposals": [
+              {
+                "seat": 2,
+                "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
+                "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 2}
+              }
+            ]
+          }
+        },
+        "must_act": [0]
+      }
+    }
+  },
+  {
+    "why": "own cards inside a spectator's view (WS-HIDE-1)",
+    "from": "ServerMessage/spectator_snapshot.json",
+    "at": "/view/own",
+    "set": {
+      "resources": {"wood": 2, "brick": 1, "wool": 1, "wheat": 2, "ore": 4},
+      "development": {
+        "knight": 1,
+        "victory_point": 1,
+        "road_building": 0,
+        "year_of_plenty": 0,
+        "monopoly": 0
+      },
+      "development_new": {
+        "knight": 0,
+        "victory_point": 0,
+        "road_building": 1,
+        "year_of_plenty": 0,
+        "monopoly": 0
+      },
+      "points": 6
+    }
+  },
+  {
+    "why": "a spectator who sees the stolen card (O-VIEW-5)",
+    "from": "ServerMessage/spectator_update.theft_hidden.json",
+    "at": "/events/1",
+    "set": {"type": "theft_seen", "thief": 0, "victim": 1, "resource": "wheat"}
+  },
+  {
+    "why": "a spectator who sees a bought card in the log (O-VIEW-6)",
+    "from": "ServerMessage/spectator_snapshot.json",
+    "at": "/recent/0/events/0",
+    "set": {"type": "development_bought_seen", "seat": 0, "card": "victory_point"}
+  },
+  {
+    "why": "a seat update among the messages of a spectator (WS-HIDE-1)",
+    "from": "SpectatorGameMessage/update.json",
+    "at": "/type",
+    "set": "seat_update"
+  },
+  {
+    "why": "a player who gets a spectator's view",
+    "from": "ServerMessage/seat_update.json",
+    "at": "/view",
+    "set": {
+      "type": "spectator",
+      "public": {
+        "rules_version": 1,
+        "mode": "fixed",
+        "board": {
+          "hexes": [
+            {"type": "desert"},
+            {"type": "land", "terrain": "fields", "number": 8},
+            {"type": "land", "terrain": "pasture", "number": 11},
+            {"type": "land", "terrain": "hills", "number": 6},
+            {"type": "land", "terrain": "pasture", "number": 3},
+            {"type": "land", "terrain": "forest", "number": 4},
+            {"type": "land", "terrain": "mountains", "number": 9},
+            {"type": "land", "terrain": "forest", "number": 10},
+            {"type": "land", "terrain": "fields", "number": 5},
+            {"type": "land", "terrain": "hills", "number": 12},
+            {"type": "land", "terrain": "forest", "number": 11},
+            {"type": "land", "terrain": "pasture", "number": 5},
+            {"type": "land", "terrain": "fields", "number": 2},
+            {"type": "land", "terrain": "hills", "number": 9},
+            {"type": "land", "terrain": "mountains", "number": 4},
+            {"type": "land", "terrain": "forest", "number": 8},
+            {"type": "land", "terrain": "mountains", "number": 6},
+            {"type": "land", "terrain": "fields", "number": 3},
+            {"type": "land", "terrain": "pasture", "number": 10}
+          ],
+          "ports": [
+            {"type": "any", "edge": 0},
+            {"type": "resource", "edge": 3, "resource": "wool"},
+            {"type": "any", "edge": 17},
+            {"type": "resource", "edge": 18, "resource": "ore"},
+            {"type": "any", "edge": 38},
+            {"type": "resource", "edge": 49, "resource": "wheat"},
+            {"type": "resource", "edge": 61, "resource": "brick"},
+            {"type": "any", "edge": 66},
+            {"type": "resource", "edge": 69, "resource": "wood"}
+          ]
+        },
+        "robber": 0,
+        "buildings": [
+          null, null, null, null, null, null, null, null, null, {"seat": 1, "piece": "settlement"}, null,
+          null, null, null, null, null, null, {"seat": 2, "piece": "settlement"}, null,
+          {"seat": 2, "piece": "settlement"}, null, null, null, null, null, null, null, null, null,
+          {"seat": 3, "piece": "settlement"}, null, {"seat": 0, "piece": "settlement"}, null, null, null,
+          null, null, null, null, {"seat": 1, "piece": "settlement"}, {"seat": 0, "piece": "city"},
+          {"seat": 3, "piece": "settlement"}, null, null, null, null, null, null, null,
+          {"seat": 3, "piece": "settlement"}, null, null, null, null
+        ],
+        "roads": [
+          null, null, null, null, null, null, null, null, null, null, null, null, null, null, 1, null, null,
+          null, null, null, null, 2, null, null, null, 2, null, null, null, null, null, null, null, null,
+          null, null, null, null, null, null, null, null, 3, null, 0, 0, 0, null, null, null, null, 0, null,
+          null, null, 1, null, 0, null, 3, null, null, null, null, 3, null, null, null, null, null, null,
+          null
+        ],
+        "players": [
+          {
+            "seat": 0,
+            "colour": "blue",
+            "resource_cards": 10,
+            "development_cards": 3,
+            "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 1},
+            "roads_left": 10,
+            "settlements_left": 4,
+            "cities_left": 3,
+            "route_length": 5,
+            "public_points": 5,
+            "rates": {"wood": [4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
+          },
+          {
+            "seat": 1,
+            "colour": "red",
+            "resource_cards": 8,
+            "development_cards": 1,
+            "played": {"knight": 3, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
+            "roads_left": 13,
+            "settlements_left": 3,
+            "cities_left": 4,
+            "route_length": 1,
+            "public_points": 4,
+            "rates": {"wood": [4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
+          },
+          {
+            "seat": 2,
+            "colour": "orange",
+            "resource_cards": 3,
+            "development_cards": 0,
+            "played": {"knight": 0, "road_building": 1, "year_of_plenty": 0, "monopoly": 0},
+            "roads_left": 13,
+            "settlements_left": 3,
+            "cities_left": 4,
+            "route_length": 1,
+            "public_points": 2,
+            "rates": {"wood": [4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
+          },
+          {
+            "seat": 3,
+            "colour": "white",
+            "resource_cards": 3,
+            "development_cards": 1,
+            "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
+            "roads_left": 12,
+            "settlements_left": 2,
+            "cities_left": 4,
+            "route_length": 2,
+            "public_points": 3,
+            "rates": {"wood": [2, 4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
+          }
+        ],
+        "supply": {
+          "wood": "two_or_more",
+          "brick": "two_or_more",
+          "wool": "two_or_more",
+          "wheat": "two_or_more",
+          "ore": "two_or_more"
+        },
+        "deck_cards": 15,
+        "longest_road": 0,
+        "largest_army": 1,
+        "phase": {
+          "type": "main",
+          "turn": {"number": 9, "first": 0, "active": 0, "development_played": false},
+          "dice": [5, 3],
+          "trade": {
+            "offer": {
+              "type": "offer",
+              "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 1},
+              "get": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+              "answers": [{"seat": 1, "accepted": true}, {"seat": 3, "accepted": false}]
+            },
+            "proposals": [
+              {
+                "seat": 2,
+                "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
+                "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 2}
+              }
+            ]
+          }
+        },
+        "must_act": [0]
+      }
+    }
+  },
+  {
+    "why": "the full state in place of a view",
+    "from": "ServerMessage/seat_update.json",
+    "at": "/view",
+    "set": {
+      "rules_version": 1,
+      "config": {"mode": "fixed", "colours": ["blue", "red", "orange", "white"]},
+      "board": {
+        "hexes": [
+          {"type": "desert"},
+          {"type": "land", "terrain": "fields", "number": 8},
+          {"type": "land", "terrain": "pasture", "number": 11},
+          {"type": "land", "terrain": "hills", "number": 6},
+          {"type": "land", "terrain": "pasture", "number": 3},
+          {"type": "land", "terrain": "forest", "number": 4},
+          {"type": "land", "terrain": "mountains", "number": 9},
+          {"type": "land", "terrain": "forest", "number": 10},
+          {"type": "land", "terrain": "fields", "number": 5},
+          {"type": "land", "terrain": "hills", "number": 12},
+          {"type": "land", "terrain": "forest", "number": 11},
+          {"type": "land", "terrain": "pasture", "number": 5},
+          {"type": "land", "terrain": "fields", "number": 2},
+          {"type": "land", "terrain": "hills", "number": 9},
+          {"type": "land", "terrain": "mountains", "number": 4},
+          {"type": "land", "terrain": "forest", "number": 8},
+          {"type": "land", "terrain": "mountains", "number": 6},
+          {"type": "land", "terrain": "fields", "number": 3},
+          {"type": "land", "terrain": "pasture", "number": 10}
+        ],
+        "ports": [
+          {"type": "any", "edge": 0},
+          {"type": "resource", "edge": 3, "resource": "wool"},
+          {"type": "any", "edge": 17},
+          {"type": "resource", "edge": 18, "resource": "ore"},
+          {"type": "any", "edge": 38},
+          {"type": "resource", "edge": 49, "resource": "wheat"},
+          {"type": "resource", "edge": 61, "resource": "brick"},
+          {"type": "any", "edge": 66},
+          {"type": "resource", "edge": 69, "resource": "wood"}
+        ]
+      },
+      "robber": 0,
+      "buildings": [
+        null, null, null, null, null, null, null, null, null, {"seat": 1, "piece": "settlement"}, null, null,
+        null, null, null, null, null, {"seat": 2, "piece": "settlement"}, null,
+        {"seat": 2, "piece": "settlement"}, null, null, null, null, null, null, null, null, null,
+        {"seat": 3, "piece": "settlement"}, null, {"seat": 0, "piece": "settlement"}, null, null, null, null,
+        null, null, null, {"seat": 1, "piece": "settlement"}, {"seat": 0, "piece": "city"},
+        {"seat": 3, "piece": "settlement"}, null, null, null, null, null, null, null,
+        {"seat": 3, "piece": "settlement"}, null, null, null, null
+      ],
+      "roads": [
+        null, null, null, null, null, null, null, null, null, null, null, null, null, null, 1, null, null,
+        null, null, null, null, 2, null, null, null, 2, null, null, null, null, null, null, null, null, null,
+        null, null, null, null, null, null, null, 3, null, 0, 0, 0, null, null, null, null, 0, null, null,
+        null, 1, null, 0, null, 3, null, null, null, null, 3, null, null, null, null, null, null, null
+      ],
+      "players": [
+        {
+          "resources": {"wood": 2, "brick": 1, "wool": 1, "wheat": 2, "ore": 4},
+          "development": {
+            "knight": 1,
+            "victory_point": 1,
+            "road_building": 0,
+            "year_of_plenty": 0,
+            "monopoly": 0
+          },
+          "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 1}
+        },
+        {
+          "resources": {"wood": 3, "brick": 1, "wool": 1, "wheat": 2, "ore": 1},
+          "development": {
+            "knight": 0,
+            "victory_point": 0,
+            "road_building": 0,
+            "year_of_plenty": 1,
+            "monopoly": 0
+          },
+          "played": {"knight": 3, "road_building": 0, "year_of_plenty": 0, "monopoly": 0}
+        },
+        {
+          "resources": {"wood": 0, "brick": 0, "wool": 0, "wheat": 2, "ore": 1},
+          "development": {
+            "knight": 0,
+            "victory_point": 0,
+            "road_building": 0,
+            "year_of_plenty": 0,
+            "monopoly": 0
+          },
+          "played": {"knight": 0, "road_building": 1, "year_of_plenty": 0, "monopoly": 0}
+        },
+        {
+          "resources": {"wood": 0, "brick": 3, "wool": 0, "wheat": 0, "ore": 0},
+          "development": {
+            "knight": 1,
+            "victory_point": 0,
+            "road_building": 0,
+            "year_of_plenty": 0,
+            "monopoly": 0
+          },
+          "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0}
+        }
+      ],
+      "supply": {"wood": 14, "brick": 14, "wool": 17, "wheat": 13, "ore": 13},
+      "deck": [
+        "victory_point", "victory_point", "year_of_plenty", "victory_point", "knight", "knight", "knight",
+        "knight", "knight", "monopoly", "victory_point", "knight", "knight", "knight", "knight"
+      ],
+      "longest_road": 0,
+      "largest_army": 1,
+      "phase": {
+        "type": "main",
+        "turn": {
+          "number": 9,
+          "first": 0,
+          "active": 0,
+          "development_played": false,
+          "bought": {"knight": 0, "victory_point": 0, "road_building": 1, "year_of_plenty": 0, "monopoly": 0}
+        },
+        "dice": [5, 3],
+        "trade": {
+          "offer": {
+            "type": "offer",
+            "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 1},
+            "get": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+            "answers": [{"seat": 1, "accepted": true}, {"seat": 3, "accepted": false}]
+          },
+          "proposals": [
+            {
+              "seat": 2,
+              "give": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
+              "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 2}
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "why": "entropy in an update (O-RAND-6)",
+    "from": "ServerMessage/seat_update.json",
+    "at": "/entropy",
+    "set": "00"
+  },
+  {
+    "why": "legal moves in an update: the browser computes them (WS-MOVE-6)",
+    "from": "ServerMessage/seat_update.json",
+    "at": "/legal",
+    "set": []
+  },
+  {
+    "why": "an update without its view",
+    "from": "ServerMessage/seat_update.json",
+    "at": "/view",
+    "remove": true
+  },
+  {"why": "an update with no events", "from": "ServerMessage/seat_update.json", "at": "/events", "set": []},
+  {
+    "why": "a deadline as an ISO date",
+    "from": "ServerMessage/seat_update.json",
+    "at": "/clocks/seats/0/deadline",
+    "set": "2026-12-27T18:00:00Z"
+  },
+  {
+    "why": "a running clock without a deadline",
+    "from": "ServerMessage/seat_update.json",
+    "at": "/clocks/seats/0/deadline",
+    "remove": true
+  },
+  {
+    "why": "a paused clock with a deadline (WS-AWAY-1)",
+    "from": "ServerMessage/game_status.grace.json",
+    "at": "/clocks/seats/0/deadline",
+    "set": 1798394400000
+  },
+  {
+    "why": "a grace period without an end",
+    "from": "ServerMessage/game_status.grace.json",
+    "at": "/players/0/control/bot_at",
+    "remove": true
+  },
+  {
+    "why": "an email address in a public profile",
+    "from": "ServerMessage/room.waiting.json",
+    "at": "/room/seats/0/occupant/player/email",
+    "set": "ana@example.com"
+  },
+  {
+    "why": "an empty seat that is ready",
+    "from": "ServerMessage/room.waiting.json",
+    "at": "/room/seats/3/occupant/ready",
+    "set": true
+  },
+  {
+    "why": "a bot with a user",
+    "from": "ServerMessage/room.bots.json",
+    "at": "/room/seats/2/occupant/player",
+    "set": {
+      "user_id": "00000000-0000-4000-8000-000000000001",
+      "display_name": "Ana",
+      "avatar": "lion",
+      "is_guest": false
+    }
+  },
+  {
+    "why": "a room for two (R-COMP-1)",
+    "from": "ServerMessage/room.waiting.json",
+    "at": "/room/settings/players",
+    "set": 2
+  },
+  {
+    "why": "a turn timer of 5 seconds",
+    "from": "ServerMessage/room.waiting.json",
+    "at": "/room/settings/turn_seconds",
+    "set": 5
+  },
+  {
+    "why": "an invite code with a letter that looks like a digit",
+    "from": "ServerMessage/room.waiting.json",
+    "at": "/room/code",
+    "set": "K7WQ2MZO"
+  },
+  {
+    "why": "a rejection by the rules without the engine's error",
+    "from": "ServerMessage/move_rejected.rules.json",
+    "at": "/rejection/error",
+    "remove": true
+  },
+  {
+    "why": "an accepted move without its number",
+    "from": "ServerMessage/move_accepted.json",
+    "at": "/seq",
+    "remove": true
+  },
+  {
+    "why": "a close that does not say what to do next (WS-CLOSE-1)",
+    "from": "ServerMessage/closing.replaced.json",
+    "at": "/action",
+    "remove": true
+  },
+  {
+    "why": "a match without its game",
+    "from": "ServerMessage/queue.matched.json",
+    "at": "/status/game_id",
+    "remove": true
+  },
+  {
+    "why": "an invitation that tells the room: with its id one can watch the game (WS-NEWS-2)",
+    "from": "ServerMessage/room_invitation.json",
+    "at": "/room_id",
+    "set": "00000000-0000-4000-8000-000000000200"
+  },
+  {
+    "why": "an invitation that tells the code of the room (WS-NEWS-2)",
+    "from": "ServerMessage/room_invitation.json",
+    "at": "/code",
+    "set": "K7WQ2MZX"
+  },
+  {
+    "why": "an invitation to a full room (WS-NEWS-4)",
+    "from": "ServerMessage/room_invitation.json",
+    "at": "/people",
+    "set": 6
+  },
+  {
+    "why": "an invitation that says why it ended (WS-NEWS-4)",
+    "from": "ServerMessage/room_invitation_ended.json",
+    "at": "/reason",
+    "set": "declined"
+  },
+  {
+    "why": "a friend with their presence, which only the list tells (WS-NEWS-2)",
+    "from": "ServerMessage/friend_added.json",
+    "at": "/presence",
+    "set": "online"
+  },
+  {
+    "why": "keys in another order",
+    "from": "ServerMessage/move_accepted.json",
+    "at": "/type",
+    "move_last": true
+  }
+]

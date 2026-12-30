@@ -1,0 +1,1010 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://comarca.invalid/contracts/socket.schema.json",
+  "title": "Comarca socket contract",
+  "description": "Every message between browser and server on the WebSocket, one JSON object per text frame. Behaviour and the WS- rules: contracts/socket.md.",
+  "x-generate": {
+    "python": "backend/app/modules/play/messages.py",
+    "typescript": "frontend/src/lib/socket/messages.ts"
+  },
+  "$defs": {
+    "ProtocolVersion": {"description": "Version of these messages. When to raise it: WS-VER-3.", "const": 2},
+    "Uuid": {
+      "description": "An id made by the server, or a `client_move_id` made by the browser with `crypto.randomUUID()`.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "Seq": {
+      "description": "How many moves the game has accepted, those of timers and bots included. A new game is at 0 (WS-SEQ-1).",
+      "type": "integer",
+      "minimum": 0
+    },
+    "Time": {
+      "description": "Milliseconds since 1970 on the server's clock. Never compare it with the browser's clock (WS-CLOCK-1).",
+      "type": "integer",
+      "minimum": 0
+    },
+    "InviteCode": {
+      "description": "Secret that lets someone join a room: 8 characters that are hard to confuse.",
+      "x-audience": "seat",
+      "type": "string",
+      "pattern": "^[2-9A-HJ-NP-Z]{8}$",
+      "minLength": 8,
+      "maxLength": 8
+    },
+    "BotLevel": {
+      "description": "Strength of a bot (task S1).",
+      "type": "string",
+      "enum": ["easy", "medium", "hard"]
+    },
+    "Person": {
+      "description": "What anyone may see of a user: the public profile of `app.user.profile`. Names are not unique; use `user_id` as the key.",
+      "type": "object",
+      "properties": {
+        "user_id": {"$ref": "#/$defs/Uuid", "description": "The user."},
+        "display_name": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Display name. Empty if the user has not chosen one."
+        },
+        "avatar": {
+          "type": "string",
+          "pattern": "^[a-z_]+$",
+          "maxLength": 30,
+          "description": "A key of `app.user.profile.Avatar`."
+        },
+        "is_guest": {"type": "boolean", "description": "Whether this is a guest without an account."}
+      },
+      "required": ["user_id", "display_name", "avatar", "is_guest"],
+      "additionalProperties": false
+    },
+    "RoomSettings": {
+      "description": "What the host chooses, over HTTP.",
+      "type": "object",
+      "properties": {
+        "board": {"$ref": "engine.schema.json#/$defs/BoardMode", "description": "The board setup."},
+        "players": {
+          "type": "integer",
+          "enum": [3, 4, 5, 6],
+          "description": "Number of seats, and so of players."
+        },
+        "turn_seconds": {
+          "anyOf": [{"type": "integer", "minimum": 30, "maximum": 600}, {"type": "null"}],
+          "description": "Time for the action phase of a turn (WS-CLOCK-3). Null for no timer."
+        },
+        "bots": {
+          "anyOf": [{"$ref": "#/$defs/BotLevel"}, {"type": "null"}],
+          "description": "Null: the game needs a person in every seat. Otherwise the host may put bots in empty seats, of this level unless they choose another."
+        }
+      },
+      "required": ["board", "players", "turn_seconds", "bots"],
+      "additionalProperties": false
+    },
+    "SeatPerson": {
+      "description": "A person sits here.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "person"},
+        "player": {"$ref": "#/$defs/Person"},
+        "ready": {
+          "type": "boolean",
+          "description": "Whether they are ready. Ignored for the host, who starts the game."
+        },
+        "connected": {
+          "type": "boolean",
+          "description": "Whether one of their sockets watches this room, or its game."
+        }
+      },
+      "required": ["type", "player", "ready", "connected"],
+      "additionalProperties": false
+    },
+    "SeatBot": {
+      "description": "A bot holds this seat, because `settings.bots` is set.",
+      "type": "object",
+      "properties": {"type": {"const": "bot"}, "level": {"$ref": "#/$defs/BotLevel"}},
+      "required": ["type", "level"],
+      "additionalProperties": false
+    },
+    "SeatEmpty": {
+      "description": "Nobody sits here.",
+      "type": "object",
+      "properties": {"type": {"const": "empty"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "Occupant": {
+      "description": "Who holds a seat of a room.",
+      "oneOf": [{"$ref": "#/$defs/SeatPerson"}, {"$ref": "#/$defs/SeatBot"}, {"$ref": "#/$defs/SeatEmpty"}]
+    },
+    "RoomSeat": {
+      "description": "One seat of a room. It keeps its number in the game.",
+      "type": "object",
+      "properties": {
+        "seat": {"$ref": "engine.schema.json#/$defs/Seat", "description": "The seat number."},
+        "colour": {
+          "anyOf": [{"$ref": "engine.schema.json#/$defs/Colour"}, {"type": "null"}],
+          "description": "The chosen colour, different from every other seat's. Null until the person chooses; the server gives a free one at the start (O-SEAT-1)."
+        },
+        "occupant": {"$ref": "#/$defs/Occupant", "description": "Who is here."}
+      },
+      "required": ["seat", "colour", "occupant"],
+      "additionalProperties": false
+    },
+    "Room": {
+      "description": "The whole room. Only members receive it. The HTTP endpoints that change a room answer with this same shape.",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "room_id": {"$ref": "#/$defs/Uuid"},
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Goes up with each change. Ignore a room with a lower version than the one you have (WS-ROOM-2)."
+        },
+        "code": {"$ref": "#/$defs/InviteCode", "description": "For the invitation link."},
+        "host": {
+          "$ref": "#/$defs/Uuid",
+          "description": "`user_id` of the host. If the host leaves, the person who has been in the room longest."
+        },
+        "settings": {"$ref": "#/$defs/RoomSettings"},
+        "seats": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/RoomSeat"},
+          "minItems": 3,
+          "maxItems": 6,
+          "description": "One for each of `settings.players`, by seat number."
+        },
+        "game_id": {
+          "anyOf": [{"$ref": "#/$defs/Uuid"}, {"type": "null"}],
+          "description": "The game, once started: watch it (WS-WATCH-1). Null before."
+        }
+      },
+      "required": ["room_id", "version", "code", "host", "settings", "seats", "game_id"],
+      "additionalProperties": false
+    },
+    "ControlPlayer": {
+      "description": "The person plays.",
+      "type": "object",
+      "properties": {"type": {"const": "player"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "ControlGrace": {
+      "description": "The person is disconnected. A bot takes over at `bot_at` unless they come back before (WS-AWAY-1).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "grace"},
+        "bot_at": {"$ref": "#/$defs/Time", "description": "When the grace period ends."}
+      },
+      "required": ["type", "bot_at"],
+      "additionalProperties": false
+    },
+    "ControlBot": {
+      "description": "A bot plays for the person (O-BOT-1). `disconnected` and `idle` end with `resume_play`; `left` is final (WS-AWAY-3).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "bot"},
+        "reason": {
+          "type": "string",
+          "enum": ["disconnected", "idle", "left"],
+          "description": "Why: the grace period ended, `idle` (WS-AWAY-5), or the person left the game."
+        }
+      },
+      "required": ["type", "reason"],
+      "additionalProperties": false
+    },
+    "Control": {
+      "description": "Who plays the seat of a person now.",
+      "oneOf": [
+        {"$ref": "#/$defs/ControlPlayer"}, {"$ref": "#/$defs/ControlGrace"}, {"$ref": "#/$defs/ControlBot"}
+      ]
+    },
+    "GamePerson": {
+      "description": "A seat that belongs to a person.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "person"},
+        "seat": {"$ref": "engine.schema.json#/$defs/Seat"},
+        "player": {"$ref": "#/$defs/Person"},
+        "connected": {
+          "type": "boolean",
+          "description": "Whether a socket of this person watches the game from this seat."
+        },
+        "control": {"$ref": "#/$defs/Control", "description": "Who plays now."}
+      },
+      "required": ["type", "seat", "player", "connected", "control"],
+      "additionalProperties": false
+    },
+    "GameBot": {
+      "description": "A seat that was a bot from the start.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "bot"},
+        "seat": {"$ref": "engine.schema.json#/$defs/Seat"},
+        "level": {"$ref": "#/$defs/BotLevel"}
+      },
+      "required": ["type", "seat", "level"],
+      "additionalProperties": false
+    },
+    "GamePlayer": {
+      "description": "Who is behind a seat. The colour is in the view.",
+      "oneOf": [{"$ref": "#/$defs/GamePerson"}, {"$ref": "#/$defs/GameBot"}]
+    },
+    "ClockRunning": {
+      "description": "This seat must act before `deadline`.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "running"},
+        "seat": {"$ref": "engine.schema.json#/$defs/Seat"},
+        "deadline": {"$ref": "#/$defs/Time", "description": "When the time runs out."},
+        "total_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Full length of this clock, to draw its progress."
+        }
+      },
+      "required": ["type", "seat", "deadline", "total_ms"],
+      "additionalProperties": false
+    },
+    "ClockPaused": {
+      "description": "This seat must act, but its clock is stopped while the person is away (WS-AWAY-1, WS-CLOCK-4).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "paused"},
+        "seat": {"$ref": "engine.schema.json#/$defs/Seat"},
+        "remaining_ms": {"type": "integer", "minimum": 0, "description": "Time left when it stopped."},
+        "total_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Full length of this clock, to draw its progress."
+        }
+      },
+      "required": ["type", "seat", "remaining_ms", "total_ms"],
+      "additionalProperties": false
+    },
+    "SeatClock": {
+      "description": "The clock of one seat that must act.",
+      "oneOf": [{"$ref": "#/$defs/ClockRunning"}, {"$ref": "#/$defs/ClockPaused"}]
+    },
+    "Clocks": {
+      "description": "Every clock of the game at `server_time`.",
+      "type": "object",
+      "properties": {
+        "server_time": {"$ref": "#/$defs/Time", "description": "When the server wrote this message."},
+        "seats": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/SeatClock"},
+          "minItems": 0,
+          "maxItems": 6,
+          "description": "One for each seat in `must_act` that a person controls (`player` or `grace`), by seat. Several in `first_player` and `discard`. Empty when the game has no timer or is over."
+        }
+      },
+      "required": ["server_time", "seats"],
+      "additionalProperties": false
+    },
+    "RatingChange": {
+      "description": "Rating of one player before and after a ranked game.",
+      "type": "object",
+      "properties": {
+        "seat": {"$ref": "engine.schema.json#/$defs/Seat"},
+        "before": {"type": "integer", "minimum": 0, "description": "Before the game."},
+        "after": {"type": "integer", "minimum": 0, "description": "After the game."}
+      },
+      "required": ["seat", "before", "after"],
+      "additionalProperties": false
+    },
+    "GameOutcome": {
+      "description": "How the game ended. Winner and final points are in the view's `finished` phase, not repeated here.",
+      "type": "object",
+      "properties": {
+        "ending": {
+          "type": "string",
+          "enum": ["won", "stopped"],
+          "description": "`stopped`: the server stopped the game, and nobody won (O-BOT-3)."
+        },
+        "ratings": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/RatingChange"},
+          "minItems": 0,
+          "maxItems": 4,
+          "description": "By seat. Empty if the game was not ranked or was stopped."
+        },
+        "rematch_room_id": {
+          "anyOf": [{"$ref": "#/$defs/Uuid"}, {"type": "null"}],
+          "description": "The room of the rematch, once a player asks for one over HTTP. The players of this game may join it without a code."
+        }
+      },
+      "required": ["ending", "ratings", "rematch_room_id"],
+      "additionalProperties": false
+    },
+    "MoveOrigin": {
+      "description": "Who sent a move for the seat: the person, the timer that ran out (O-TIME-1), or a bot.",
+      "type": "string",
+      "enum": ["player", "timer", "bot"]
+    },
+    "SeatMoveEvents": {
+      "description": "What one player saw of one past move.",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "seq": {"$ref": "#/$defs/Seq"},
+        "origin": {"$ref": "#/$defs/MoveOrigin"},
+        "events": {
+          "type": "array",
+          "items": {"$ref": "engine.schema.json#/$defs/GameEvent"},
+          "minItems": 1,
+          "description": "As the engine delivered them to this seat."
+        }
+      },
+      "required": ["seq", "origin", "events"],
+      "additionalProperties": false
+    },
+    "SpectatorMoveEvents": {
+      "description": "What a spectator saw of one past move.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "seq": {"$ref": "#/$defs/Seq"},
+        "origin": {"$ref": "#/$defs/MoveOrigin"},
+        "events": {
+          "type": "array",
+          "items": {"$ref": "engine.schema.json#/$defs/PublicEvent"},
+          "minItems": 1,
+          "description": "As the engine delivered them to spectators."
+        }
+      },
+      "required": ["seq", "origin", "events"],
+      "additionalProperties": false
+    },
+    "QueueIdle": {
+      "description": "Not in the queue.",
+      "type": "object",
+      "properties": {"type": {"const": "idle"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "QueueWaiting": {
+      "description": "Looking for opponents.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "waiting"},
+        "waited_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Time in the queue so far. Count on from it locally."
+        }
+      },
+      "required": ["type", "waited_ms"],
+      "additionalProperties": false
+    },
+    "QueueMatched": {
+      "description": "A game was found and has started. Only a tab that shows the queue opens it (WS-QUEUE-1). Sent once; then the queue is `idle` again.",
+      "type": "object",
+      "properties": {"type": {"const": "matched"}, "game_id": {"$ref": "#/$defs/Uuid"}},
+      "required": ["type", "game_id"],
+      "additionalProperties": false
+    },
+    "QueueStatus": {
+      "description": "Matchmaking status of the user. They join and leave the queue over HTTP.",
+      "oneOf": [
+        {"$ref": "#/$defs/QueueIdle"}, {"$ref": "#/$defs/QueueWaiting"}, {"$ref": "#/$defs/QueueMatched"}
+      ]
+    },
+    "Phrase": {
+      "description": "A preset phrase. The Spanish text is in the browser's catalogue (O-TALK-1).",
+      "type": "string",
+      "enum": [
+        "hello", "good_luck", "thanks", "sorry", "nice_move", "one_moment", "your_turn", "deal", "no_deal",
+        "good_game"
+      ]
+    },
+    "Emote": {
+      "description": "A preset emote, shown as a picture (O-TALK-1).",
+      "type": "string",
+      "enum": ["laugh", "cry", "angry", "surprised", "applause", "thinking"]
+    },
+    "ReactionPhrase": {
+      "description": "A phrase.",
+      "type": "object",
+      "properties": {"type": {"const": "phrase"}, "key": {"$ref": "#/$defs/Phrase"}},
+      "required": ["type", "key"],
+      "additionalProperties": false
+    },
+    "ReactionEmote": {
+      "description": "An emote.",
+      "type": "object",
+      "properties": {"type": {"const": "emote"}, "key": {"$ref": "#/$defs/Emote"}},
+      "required": ["type", "key"],
+      "additionalProperties": false
+    },
+    "Reaction": {
+      "description": "What a player may say with one tap. Free text is a `ChatMessage`.",
+      "oneOf": [{"$ref": "#/$defs/ReactionPhrase"}, {"$ref": "#/$defs/ReactionEmote"}]
+    },
+    "WatchRoom": {
+      "description": "A room the user is a member of.",
+      "type": "object",
+      "properties": {"type": {"const": "room"}, "room_id": {"$ref": "#/$defs/Uuid"}},
+      "required": ["type", "room_id"],
+      "additionalProperties": false
+    },
+    "WatchGame": {
+      "description": "A game the user plays or may see as a spectator.",
+      "type": "object",
+      "properties": {"type": {"const": "game"}, "game_id": {"$ref": "#/$defs/Uuid"}},
+      "required": ["type", "game_id"],
+      "additionalProperties": false
+    },
+    "WatchTarget": {
+      "description": "What a socket can follow.",
+      "oneOf": [{"$ref": "#/$defs/WatchRoom"}, {"$ref": "#/$defs/WatchGame"}]
+    },
+    "ClientHello": {
+      "description": "Always the first message (WS-AUTH-2). Its shape never changes (WS-VER-1).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "hello"},
+        "protocol": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The `ProtocolVersion` this browser was built with."
+        },
+        "token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The session token from localStorage."
+        }
+      },
+      "required": ["type", "protocol", "token"],
+      "additionalProperties": false
+    },
+    "ClientWatch": {
+      "description": "Follow one thing, in place of the one before. Also the way to join, reload, fill a gap and spectate (WS-WATCH-1).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "watch"},
+        "target": {
+          "anyOf": [{"$ref": "#/$defs/WatchTarget"}, {"type": "null"}],
+          "description": "Null to follow nothing."
+        }
+      },
+      "required": ["type", "target"],
+      "additionalProperties": false
+    },
+    "ClientMove": {
+      "description": "A move for the user's own seat. The server knows the seat; it is never in the message.",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "move"},
+        "game_id": {"$ref": "#/$defs/Uuid"},
+        "expected_seq": {
+          "$ref": "#/$defs/Seq",
+          "description": "`seq` of the view the player was looking at when they decided. When a stale one matters: WS-MOVE-2."
+        },
+        "client_move_id": {
+          "$ref": "#/$defs/Uuid",
+          "description": "New for each attempt, the same only when an unanswered or not final one is sent again (WS-MOVE-4, WS-MOVE-8)."
+        },
+        "move": {"$ref": "engine.schema.json#/$defs/Move"}
+      },
+      "required": ["type", "game_id", "expected_seq", "client_move_id", "move"],
+      "additionalProperties": false
+    },
+    "ClientResumePlay": {
+      "description": "Take the seat back from the bot, on a socket that watches this game (WS-AWAY-3, WS-AWAY-4).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {"type": {"const": "resume_play"}, "game_id": {"$ref": "#/$defs/Uuid"}},
+      "required": ["type", "game_id"],
+      "additionalProperties": false
+    },
+    "ClientReact": {
+      "description": "Say a phrase or an emote. Players only.",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "react"},
+        "game_id": {"$ref": "#/$defs/Uuid"},
+        "reaction": {"$ref": "#/$defs/Reaction"}
+      },
+      "required": ["type", "game_id", "reaction"],
+      "additionalProperties": false
+    },
+    "ClientPing": {
+      "description": "Check that the connection is alive (WS-CONN-2).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {"type": {"const": "ping"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "ClientMessage": {
+      "description": "Everything a browser may send.",
+      "x-audience": "server",
+      "oneOf": [
+        {"$ref": "#/$defs/ClientHello"}, {"$ref": "#/$defs/ClientWatch"}, {"$ref": "#/$defs/ClientMove"},
+        {"$ref": "#/$defs/ClientResumePlay"}, {"$ref": "#/$defs/ClientReact"}, {"$ref": "#/$defs/ClientPing"}
+      ]
+    },
+    "ServerWelcome": {
+      "description": "The answer to a good `hello`.",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "welcome"},
+        "protocol": {"$ref": "#/$defs/ProtocolVersion"},
+        "user_id": {"$ref": "#/$defs/Uuid", "description": "Who this socket belongs to."},
+        "room_id": {
+          "anyOf": [{"$ref": "#/$defs/Uuid"}, {"type": "null"}],
+          "description": "The room the user is in, if any."
+        },
+        "game_id": {
+          "anyOf": [{"$ref": "#/$defs/Uuid"}, {"type": "null"}],
+          "description": "The unfinished game where the user still has a seat, if any."
+        },
+        "queue": {"$ref": "#/$defs/QueueStatus"}
+      },
+      "required": ["type", "protocol", "user_id", "room_id", "game_id", "queue"],
+      "additionalProperties": false
+    },
+    "ServerRoom": {
+      "description": "The room being watched: after `watch`, and again on every change.",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {"type": {"const": "room"}, "room": {"$ref": "#/$defs/Room"}},
+      "required": ["type", "room"],
+      "additionalProperties": false
+    },
+    "ServerRoomEnded": {
+      "description": "The user can no longer follow this room. The socket now follows nothing.",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "room_ended"},
+        "room_id": {"$ref": "#/$defs/Uuid"},
+        "reason": {
+          "type": "string",
+          "enum": ["left", "removed", "closed"],
+          "description": "The user left, the host removed them, or the room is gone."
+        }
+      },
+      "required": ["type", "room_id", "reason"],
+      "additionalProperties": false
+    },
+    "ServerQueue": {
+      "description": "The matchmaking status changed. Sent to every socket of the user.",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {"type": {"const": "queue"}, "status": {"$ref": "#/$defs/QueueStatus"}},
+      "required": ["type", "status"],
+      "additionalProperties": false
+    },
+    "ServerFriendRequest": {
+      "description": "Somebody asks the user to be friends. Sent to every socket of the user (WS-NEWS-1).",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "friend_request"},
+        "player": {"$ref": "#/$defs/Person", "description": "Who asks."},
+        "asked_at": {"$ref": "#/$defs/Time"}
+      },
+      "required": ["type", "player", "asked_at"],
+      "additionalProperties": false
+    },
+    "ServerFriendAdded": {
+      "description": "Two people are friends now. Sent to every socket of both (WS-NEWS-1).",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "friend_added"},
+        "player": {"$ref": "#/$defs/Person", "description": "The new friend."},
+        "friends_since": {"$ref": "#/$defs/Time"}
+      },
+      "required": ["type", "player", "friends_since"],
+      "additionalProperties": false
+    },
+    "ServerRoomInvitation": {
+      "description": "An invitation of a friend to a room: a new one, or one that changed or works again (WS-NEWS-4). Sent to every socket of the invited user. It has neither the code nor the id of the room (WS-NEWS-2).",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "room_invitation"},
+        "invitation_id": {"$ref": "#/$defs/Uuid", "description": "To answer it over HTTP."},
+        "player": {"$ref": "#/$defs/Person", "description": "Who invites."},
+        "settings": {"$ref": "#/$defs/RoomSettings"},
+        "people": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "How many people are in the room."
+        },
+        "sent_at": {"$ref": "#/$defs/Time"},
+        "expires_at": {"$ref": "#/$defs/Time"}
+      },
+      "required": ["type", "invitation_id", "player", "settings", "people", "sent_at", "expires_at"],
+      "additionalProperties": false
+    },
+    "ServerRoomInvitationEnded": {
+      "description": "This invitation does not work now. It never says why (WS-NEWS-4). Sent to every socket of the invited user.",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {"type": {"const": "room_invitation_ended"}, "invitation_id": {"$ref": "#/$defs/Uuid"}},
+      "required": ["type", "invitation_id"],
+      "additionalProperties": false
+    },
+    "ServerSeatSnapshot": {
+      "description": "All that a player's screen needs, in answer to `watch` or unasked (WS-WATCH-4).",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "seat_snapshot"},
+        "game_id": {"$ref": "#/$defs/Uuid"},
+        "seq": {"$ref": "#/$defs/Seq", "description": "The state this shows. The next update has `seq` + 1."},
+        "ranked": {"type": "boolean", "description": "Whether it counts for the rating."},
+        "view": {
+          "$ref": "engine.schema.json#/$defs/SeatView",
+          "description": "The full view, straight from `engine_view`."
+        },
+        "clocks": {"$ref": "#/$defs/Clocks"},
+        "players": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/GamePlayer"},
+          "minItems": 3,
+          "maxItems": 6,
+          "description": "By seat."
+        },
+        "recent": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/SeatMoveEvents"},
+          "minItems": 0,
+          "maxItems": 30,
+          "description": "The latest moves, oldest first and ending at `seq`, for the event log. Do not animate them. The server may send fewer, even none."
+        },
+        "outcome": {
+          "anyOf": [{"$ref": "#/$defs/GameOutcome"}, {"type": "null"}],
+          "description": "Null while the game goes on."
+        }
+      },
+      "required": ["type", "game_id", "seq", "ranked", "view", "clocks", "players", "recent", "outcome"],
+      "additionalProperties": false
+    },
+    "ServerSpectatorSnapshot": {
+      "description": "All that a spectator's screen needs, in answer to `watch` or unasked (WS-WATCH-4).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "spectator_snapshot"},
+        "game_id": {"$ref": "#/$defs/Uuid"},
+        "seq": {"$ref": "#/$defs/Seq", "description": "The state this shows. The next update has `seq` + 1."},
+        "ranked": {"type": "boolean", "description": "Whether it counts for the rating."},
+        "view": {
+          "$ref": "engine.schema.json#/$defs/SpectatorView",
+          "description": "The full view, straight from `engine_view`."
+        },
+        "clocks": {"$ref": "#/$defs/Clocks"},
+        "players": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/GamePlayer"},
+          "minItems": 3,
+          "maxItems": 6,
+          "description": "By seat."
+        },
+        "recent": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/SpectatorMoveEvents"},
+          "minItems": 0,
+          "maxItems": 30,
+          "description": "The latest moves, oldest first and ending at `seq`, for the event log. Do not animate them. The server may send fewer, even none."
+        },
+        "outcome": {
+          "anyOf": [{"$ref": "#/$defs/GameOutcome"}, {"type": "null"}],
+          "description": "Null while the game goes on."
+        },
+        "delay_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How far behind the live game this spectator is. Every time in their messages is shifted by it too (WS-HIDE-3)."
+        }
+      },
+      "required": [
+        "type", "game_id", "seq", "ranked", "view", "clocks", "players", "recent", "outcome", "delay_ms"
+      ],
+      "additionalProperties": false
+    },
+    "ServerSeatUpdate": {
+      "description": "One accepted move, for one player.",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "seat_update"},
+        "game_id": {"$ref": "#/$defs/Uuid"},
+        "seq": {"$ref": "#/$defs/Seq", "description": "The number of this move."},
+        "origin": {"$ref": "#/$defs/MoveOrigin"},
+        "events": {
+          "type": "array",
+          "items": {"$ref": "engine.schema.json#/$defs/GameEvent"},
+          "minItems": 1,
+          "description": "What happened, as the engine delivered it to this seat. For animation and the log."
+        },
+        "view": {
+          "$ref": "engine.schema.json#/$defs/SeatView",
+          "description": "The full view after the move. It replaces the old one."
+        },
+        "clocks": {"$ref": "#/$defs/Clocks"}
+      },
+      "required": ["type", "game_id", "seq", "origin", "events", "view", "clocks"],
+      "additionalProperties": false
+    },
+    "ServerSpectatorUpdate": {
+      "description": "One accepted move, for spectators.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "spectator_update"},
+        "game_id": {"$ref": "#/$defs/Uuid"},
+        "seq": {"$ref": "#/$defs/Seq", "description": "The number of this move."},
+        "origin": {"$ref": "#/$defs/MoveOrigin"},
+        "events": {
+          "type": "array",
+          "items": {"$ref": "engine.schema.json#/$defs/PublicEvent"},
+          "minItems": 1,
+          "description": "What happened, as the engine delivered it to spectators. For animation and the log."
+        },
+        "view": {
+          "$ref": "engine.schema.json#/$defs/SpectatorView",
+          "description": "The full view after the move. It replaces the old one."
+        },
+        "clocks": {"$ref": "#/$defs/Clocks"}
+      },
+      "required": ["type", "game_id", "seq", "origin", "events", "view", "clocks"],
+      "additionalProperties": false
+    },
+    "ServerGameStatus": {
+      "description": "Something other than a move changed: presence, who controls a seat, a pause.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "game_status"},
+        "game_id": {"$ref": "#/$defs/Uuid"},
+        "seq": {
+          "$ref": "#/$defs/Seq",
+          "description": "The latest move when this was written. It does not go up."
+        },
+        "clocks": {"$ref": "#/$defs/Clocks"},
+        "players": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/GamePlayer"},
+          "minItems": 3,
+          "maxItems": 6,
+          "description": "All of them, by seat."
+        }
+      },
+      "required": ["type", "game_id", "seq", "clocks", "players"],
+      "additionalProperties": false
+    },
+    "ServerGameOver": {
+      "description": "The game ended. Sent after the last update, and again if the outcome changes, such as when a rematch room appears.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "game_over"},
+        "game_id": {"$ref": "#/$defs/Uuid"},
+        "outcome": {"$ref": "#/$defs/GameOutcome"}
+      },
+      "required": ["type", "game_id", "outcome"],
+      "additionalProperties": false
+    },
+    "ServerReaction": {
+      "description": "A player said something.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "reaction"},
+        "game_id": {"$ref": "#/$defs/Uuid"},
+        "seat": {"$ref": "engine.schema.json#/$defs/Seat"},
+        "reaction": {"$ref": "#/$defs/Reaction"}
+      },
+      "required": ["type", "game_id", "seat", "reaction"],
+      "additionalProperties": false
+    },
+    "ChatMessage": {
+      "description": "Something a person wrote to the others in a waiting room or in its game. Plain text: never show it as HTML or make links of it (WS-TALK-2).",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "id": {"$ref": "#/$defs/Uuid", "description": "The same as over HTTP. A message may come twice."},
+        "player": {
+          "$ref": "#/$defs/Person",
+          "description": "Who wrote it. They may have left the room since."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Offensive words are already masked."
+        },
+        "sent_at": {"$ref": "#/$defs/Time"}
+      },
+      "required": ["id", "player", "text", "sent_at"],
+      "additionalProperties": false
+    },
+    "ServerChat": {
+      "description": "Somebody wrote to the table. `game_id` is that of the room and of its game. Only for people with a seat, and not for who blocked the author (WS-TALK-2).",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "chat"},
+        "game_id": {"$ref": "#/$defs/Uuid"},
+        "message": {"$ref": "#/$defs/ChatMessage"}
+      },
+      "required": ["type", "game_id", "message"],
+      "additionalProperties": false
+    },
+    "ServerMoveAccepted": {
+      "description": "The move counted. Only for its sender.",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "move_accepted"},
+        "game_id": {"$ref": "#/$defs/Uuid"},
+        "client_move_id": {"$ref": "#/$defs/Uuid"},
+        "seq": {"$ref": "#/$defs/Seq", "description": "The number the move got."}
+      },
+      "required": ["type", "game_id", "client_move_id", "seq"],
+      "additionalProperties": false
+    },
+    "RejectedByRules": {
+      "description": "The rules rejected the move. A final answer. In a `stopped` game the server itself gives `game_finished` (WS-MOVE-9).",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {"type": {"const": "rules"}, "error": {"$ref": "engine.schema.json#/$defs/EngineError"}},
+      "required": ["type", "error"],
+      "additionalProperties": false
+    },
+    "ServerRejection": {
+      "description": "Why the server did not give the move to the engine, or could not keep its result. `out_of_date`: WS-MOVE-2. `not_a_player`: the user has no seat in a game with this id. `bot_playing`: send `resume_play` first, then the move with a new id. `id_reused`: this `client_move_id` was another move. `rate_limited` and `server_error` are not final (WS-MOVE-8).",
+      "x-audience": "seat",
+      "type": "string",
+      "enum": ["out_of_date", "not_a_player", "bot_playing", "id_reused", "rate_limited", "server_error"]
+    },
+    "RejectedByServer": {
+      "description": "The server rejected the move.",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {"type": {"const": "server"}, "reason": {"$ref": "#/$defs/ServerRejection"}},
+      "required": ["type", "reason"],
+      "additionalProperties": false
+    },
+    "Rejection": {
+      "description": "Why a move did not count.",
+      "x-audience": "seat",
+      "oneOf": [{"$ref": "#/$defs/RejectedByRules"}, {"$ref": "#/$defs/RejectedByServer"}]
+    },
+    "ServerMoveRejected": {
+      "description": "The move did not count and changed nothing. Only for its sender.",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "move_rejected"},
+        "game_id": {"$ref": "#/$defs/Uuid"},
+        "client_move_id": {"$ref": "#/$defs/Uuid"},
+        "rejection": {"$ref": "#/$defs/Rejection"}
+      },
+      "required": ["type", "game_id", "client_move_id", "rejection"],
+      "additionalProperties": false
+    },
+    "RequestError": {
+      "description": "`invalid_message`: not a valid `ClientMessage`. `not_found`: no such room or game, or the user may not see it; never say which. `not_allowed`: `react` or `resume_play` for a game this socket does not follow from a seat. `rate_limited` and `server_error`: try again later.",
+      "type": "string",
+      "enum": ["invalid_message", "not_found", "not_allowed", "rate_limited", "server_error"]
+    },
+    "ServerError": {
+      "description": "A message other than a readable `move` failed (WS-MOVE-7). The socket stays open.",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "error"},
+        "code": {"$ref": "#/$defs/RequestError"},
+        "about": {
+          "anyOf": [
+            {"type": "string", "enum": ["watch", "move", "resume_play", "react", "ping"]},
+            {"type": "null"}
+          ],
+          "description": "`type` of the message that failed, or null if it could not be read. About `move` the code is always `invalid_message`, and the pending move is rejected for good."
+        }
+      },
+      "required": ["type", "code", "about"],
+      "additionalProperties": false
+    },
+    "ServerPong": {
+      "description": "The answer to `ping`.",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {"type": {"const": "pong"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "CloseReason": {
+      "description": "Why the server closes the socket (table in WS-CLOSE-2).",
+      "type": "string",
+      "enum": [
+        "outdated_client", "hello_expected", "sign_in_failed", "session_ended", "replaced", "server_restart",
+        "rate_limited", "message_too_large", "too_slow"
+      ]
+    },
+    "CloseAction": {
+      "description": "What the browser does next (WS-CLOSE-1). `reconnect`: by itself, after `retry_after_ms`. `reload`: reload the page. `sign_in`: WS-AUTH-4, usually forget the token and show the login. `stop`: nothing by itself; show why, with a button to connect again.",
+      "type": "string",
+      "enum": ["reconnect", "reload", "sign_in", "stop"]
+    },
+    "ServerClosing": {
+      "description": "The last message before the server closes the socket. Its shape never changes (WS-VER-1).",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "closing"},
+        "reason": {"$ref": "#/$defs/CloseReason"},
+        "action": {"$ref": "#/$defs/CloseAction"},
+        "retry_after_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Shortest wait before connecting again. 0 if there is none."
+        }
+      },
+      "required": ["type", "reason", "action", "retry_after_ms"],
+      "additionalProperties": false
+    },
+    "SpectatorGameMessage": {
+      "description": "Every game message that may go to a spectator. The generator proves that none can hold a hidden card.",
+      "x-audience": "everyone",
+      "oneOf": [
+        {"$ref": "#/$defs/ServerSpectatorSnapshot"},
+        {"$ref": "#/$defs/ServerSpectatorUpdate"},
+        {"$ref": "#/$defs/ServerGameStatus"},
+        {"$ref": "#/$defs/ServerGameOver"},
+        {"$ref": "#/$defs/ServerReaction"}
+      ]
+    },
+    "SeatGameMessage": {
+      "description": "Every game message that may go to a player.",
+      "x-audience": "seat",
+      "oneOf": [
+        {"$ref": "#/$defs/ServerSeatSnapshot"}, {"$ref": "#/$defs/ServerSeatUpdate"},
+        {"$ref": "#/$defs/ServerGameStatus"}, {"$ref": "#/$defs/ServerGameOver"},
+        {"$ref": "#/$defs/ServerReaction"}, {"$ref": "#/$defs/ServerChat"},
+        {"$ref": "#/$defs/ServerMoveAccepted"}, {"$ref": "#/$defs/ServerMoveRejected"}
+      ]
+    },
+    "ServerMessage": {
+      "description": "Everything a browser may receive.",
+      "x-audience": "seat",
+      "oneOf": [
+        {"$ref": "#/$defs/ServerWelcome"},
+        {"$ref": "#/$defs/ServerRoom"},
+        {"$ref": "#/$defs/ServerRoomEnded"},
+        {"$ref": "#/$defs/ServerQueue"},
+        {"$ref": "#/$defs/ServerFriendRequest"},
+        {"$ref": "#/$defs/ServerFriendAdded"},
+        {"$ref": "#/$defs/ServerRoomInvitation"},
+        {"$ref": "#/$defs/ServerRoomInvitationEnded"},
+        {"$ref": "#/$defs/ServerSeatSnapshot"},
+        {"$ref": "#/$defs/ServerSpectatorSnapshot"},
+        {"$ref": "#/$defs/ServerSeatUpdate"},
+        {"$ref": "#/$defs/ServerSpectatorUpdate"},
+        {"$ref": "#/$defs/ServerGameStatus"},
+        {"$ref": "#/$defs/ServerGameOver"},
+        {"$ref": "#/$defs/ServerReaction"},
+        {"$ref": "#/$defs/ServerChat"},
+        {"$ref": "#/$defs/ServerMoveAccepted"},
+        {"$ref": "#/$defs/ServerMoveRejected"},
+        {"$ref": "#/$defs/ServerError"},
+        {"$ref": "#/$defs/ServerPong"},
+        {"$ref": "#/$defs/ServerClosing"}
+      ]
+    }
+  }
+}

@@ -1,0 +1,105 @@
+/// When to play a development card, and with what (R-DEV).
+namespace engine
+
+/// Whether a knight goes before the roll: to free an own hex, or to take the award at once (R-ARMY-3).
+pub fn bot_knight_first(b: BotSight, view: SeatView) -> bool {
+    if b.style.beginner { return bot_robber_costs(b, view) >= 4 }
+    bot_army_needs(view) == 1 || bot_robber_costs(b, view) >= 3
+}
+
+/// A card for the action phase, if one helps now.
+pub fn bot_card(b: BotSight, view: SeatView, goals: [BotGoal]) -> Option<Move> {
+    let own = view.own.development
+    if own.of(.Knight) > 0 && bot_army_needs(view) == 1 { return .Some(.PlayKnight) }
+    if own.of(.YearOfPlenty) + own.of(.Monopoly) > 0 {
+        let now = bot_worth(b, goals, b.hand)
+        if own.of(.YearOfPlenty) > 0 && bot_plenty(b, view, goals, now) is .Some(move_) { return .Some(move_) }
+        if own.of(.Monopoly) > 0 && bot_monopoly(b, goals, now) is .Some(move_) { return .Some(move_) }
+    }
+    if own.of(.RoadBuilding) > 0 && bot_roads_help(b, view, goals) { return .Some(.PlayRoadBuilding) }
+    if own.of(.Knight) > 0 && bot_knight_now(b, view) { return .Some(.PlayKnight) }
+    .None
+}
+
+priv fn bot_knight_now(b: BotSight, view: SeatView) -> bool {
+    if b.style.beginner { return bot_mood(b, 90) < 35 }
+    // One stays in hand against the robber, unless the army is worth the hurry.
+    let held = view.own.development.of(.Knight)
+    let needs = bot_army_needs(view)
+    bot_robber_costs(b, view) > 0 || held > 1 || (needs > 0 && needs <= 3)
+}
+
+/// The best two cards, if they are worth the card now (R-DEV-10, R-DEV-11).
+priv fn bot_plenty(b: BotSight, view: SeatView, goals: [BotGoal], now: i64) -> Option<Move> {
+    let best = now + b.style.plenty
+    let pick: Option<Move> = .None
+    for one in 0..5u64 {
+        for two in one..5u64 {
+            let cards = NO_CARDS
+            cards.by[one] += 1
+            cards.by[two] += 1
+            let move_: Move = .PlayYearOfPlenty(cards)
+            if !bot_is_legal(view, move_) { continue }
+            let worth = bot_worth(b, goals, b.hand.plus(cards))
+            if worth > best {
+                best = worth
+                pick = .Some(move_)
+            }
+        }
+    }
+    pick
+}
+
+/// The resource that the others should hold most of and that helps most (R-DEV-12). Hands are hidden, so the
+/// guess is from their size and from what each player receives.
+priv fn bot_monopoly(b: BotSight, goals: [BotGoal], now: i64) -> Option<Move> {
+    let best = now + b.style.monopoly
+    let pick: Option<Move> = .None
+    for resource in RESOURCE_ALL {
+        let i = resource.index()
+        let tenths: i64 = 0
+        for seat in 0..b.seats {
+            if seat == b.seat { continue }
+            let y = b.sides[seat].income
+            tenths += b.held[seat] * 10 * (y[i] + 1) / (y[0] + y[1] + y[2] + y[3] + y[4] + 5)
+        }
+        let count = std.num.min(tenths / 10, cards_of_each(b.large).to_i64() - b.hand.by[i].to_i64())
+        if count < 2 { continue }
+        let worth = bot_worth(b, goals, b.hand.plus(cards_of(resource, count.to_u8())))
+        if worth > best {
+            best = worth
+            pick = .Some(.PlayMonopoly(resource))
+        }
+    }
+    pick
+}
+
+/// Whether two free roads lead somewhere (R-DEV-8).
+priv fn bot_roads_help(b: BotSight, view: SeatView, goals: [BotGoal]) -> bool {
+    if view.public.players[b.seat].roads_left < 2 { return false }
+    for goal in goals {
+        if goal.roads > 0 && (goal.roads <= 2 || b.style.beginner) { return true }
+    }
+    false
+}
+
+/// The edge for a free road: the first of the goal that needs roads and is worth most (R-DEV-8).
+pub fn bot_free_road(b: BotSight, view: SeatView) -> u8 {
+    let best: i64 = 0
+    let pick: Option<u8> = .None
+    for goal in bot_goals(b, view) {
+        if goal.roads == 0 { continue }
+        let left = if view.public.phase is .RoadBuilding { remaining, .. } { remaining.to_i64() } else { 0 }
+        let worth = goal.value * 10 / (10 + std.num.max(goal.roads.to_i64() - left, 0) * 8)
+        if worth > best {
+            best = worth
+            pick = .Some(goal.edge)
+        }
+    }
+    if pick is .Some(edge) { return edge }
+    // Nowhere to go. A road that can be built must be built (R-DEV-9).
+    for edge in 0..edges_on(b.large) {
+        if b.roads[edge].is_none() && edge_joins_network(b.buildings, b.roads, b.seat, edge) { return edge }
+    }
+    0
+}

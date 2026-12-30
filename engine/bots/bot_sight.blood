@@ -1,0 +1,190 @@
+/// What a bot works out of its view, once per call. It holds nothing that the view does not (O-BOT-2).
+///
+/// Units: time runs in ticks, 4 to a roll. A card is BOT_CARD parts, so that a corner with one pip gives 2 parts
+/// per tick: 1/36 of a card per roll. Everything is in whole numbers, so that every build plays the same.
+namespace engine
+
+pub const BOT_CARD: i64 = 288
+
+/// What a player can spend and expects to receive.
+@derive(Copy)
+pub struct BotSide {
+    /// In parts.
+    pub cards: [i64; 5]
+    /// In parts per tick.
+    pub income: [i64; 5]
+    /// The best rate with the supply.
+    pub rates: [i64; 5]
+    pub points: i64
+}
+
+/// How far each corner is for one player: the roads still to build, and the first of them.
+@derive(Copy)
+pub struct BotPaths {
+    pub far: [u8; 80]
+    pub edge: [u8; 80]
+}
+
+pub const BOT_TOO_FAR: u8 = 99
+/// No edge has this number.
+pub const BOT_NO_EDGE: u8 = 255
+
+pub struct BotSight {
+    pub style: BotStyle
+    pub seat: u8
+    pub seats: u8
+    /// 0 in the phases without a turn.
+    pub turn: u32
+    pub large: bool
+    pub buildings: Vec<Option<Building>>
+    pub roads: Vec<Option<u8>>
+    /// What a settlement on each corner receives, in parts per tick. A hex with the robber counts half.
+    pub yields: [[i64; 5]; 80]
+    /// The rates that a building on each corner gives.
+    pub ports: [[i64; 5]; 80]
+    pub hand: ResourceCounts
+    /// One for each seat. `cards` is only known for the own one.
+    pub sides: [BotSide; 6]
+    /// Resource cards in each hand.
+    pub held: [i64; 6]
+    /// How much it matters to slow a player down.
+    pub threat: [i64; 6]
+    pub paths: BotPaths
+    /// The fewest roads any opponent needs to each corner.
+    pub rival: [u8; 80]
+    /// Ticks the game may still last.
+    pub horizon: i64
+}
+
+pub fn bot_sight(view: SeatView, style: BotStyle) -> BotSight {
+    let all = view.public
+    let turn: u32 = 0
+    if bot_turn(all.phase) is .Some(now) { turn = now.number }
+    let large = is_large(all.buildings.len())
+    let corners = corners_on(large)
+    let yields: [[i64; 5]; 80] = [[0; 5]; 80]
+    let ports: [[i64; 5]; 80] = [[4; 5]; 80]
+    for corner in 0..corners {
+        for hex in corner_hexes(large, corner) {
+            if all.board.hexes[hex] is .Land { terrain, number } {
+                yields[corner][terrain.resource().index()] += PIPS[number].to_i64() * if all.robber == hex { 1 } else { 2 }
+            }
+        }
+    }
+    for port in all.board.ports {
+        for corner in edge_corners(large, port.edge()) {
+            match port {
+                .Any { .. } => ports[corner] = [3; 5]
+                .Resource { resource, .. } => ports[corner][resource.index()] = 2
+            }
+        }
+    }
+    let b = BotSight {
+        style
+        seat: view.seat
+        seats: all.players.len().to_u8()
+        turn
+        large
+        buildings: all.buildings.clone()
+        roads: all.roads.clone()
+        yields
+        ports
+        hand: view.own.resources
+        sides: [BotSide { cards: [0; 5], income: [0; 5], rates: [4; 5], points: 0 }; 6]
+        held: [0; 6]
+        threat: [0; 6]
+        paths: BotPaths { far: [BOT_TOO_FAR; 80], edge: [BOT_NO_EDGE; 80] }
+        rival: [BOT_TOO_FAR; 80]
+        horizon: 0
+    }
+    for corner in 0..corners {
+        if all.buildings[corner] is .Some(building) {
+            let side = b.sides[building.seat]
+            for i in 0..5u64 { side.income[i] += yields[corner][i] * if building.piece == .City { 2 } else { 1 } }
+            side.rates = bot_better_rates(side.rates, ports[corner])
+            b.sides[building.seat] = side
+        }
+    }
+    let most: i64 = 0
+    for player in all.players {
+        let points = if player.seat == view.seat { view.own.points.to_i64() } else { player.public_points.to_i64() }
+        b.sides[player.seat].points = points
+        b.held[player.seat] = player.resource_cards.to_i64()
+        // A hidden card is a point now and then (R-DEV-6).
+        let feared = points * 5 + if player.seat == view.seat { 0 } else { player.development_cards.to_i64() }
+        b.threat[player.seat] = 10 + feared * feared / 50
+        most = std.num.max(most, points)
+    }
+    for i in 0..5u64 { b.sides[view.seat].cards[i] = view.own.resources.by[i].to_i64() * BOT_CARD }
+    b.horizon = std.num.max(10 - most, 1) * style.pace
+    b.paths = bot_paths(all.buildings, all.roads, view.seat, 3)
+    for seat in 0..b.seats {
+        if seat == view.seat { continue }
+        let theirs = bot_paths(all.buildings, all.roads, seat, 2)
+        for corner in 0..corners { b.rival[corner] = std.num.min(b.rival[corner], theirs.far[corner]) }
+    }
+    b
+}
+
+/// The turn, in every phase that has one.
+pub fn bot_turn(phase: ViewPhase) -> Option<PublicTurn> {
+    match phase {
+        .FirstPlayer { .. } | .SetupSettlement { .. } | .SetupRoad { .. } => .None
+        .Roll { turn } => .Some(turn)
+        .Discard { turn, .. } => .Some(turn)
+        .MoveRobber { turn, .. } => .Some(turn)
+        .Steal { turn, .. } => .Some(turn)
+        .Main { turn, .. } => .Some(turn)
+        .RoadBuilding { turn, .. } => .Some(turn)
+        .Finished { turn, .. } => .Some(turn)
+    }
+}
+
+pub fn bot_better_rates(one: [i64; 5], two: [i64; 5]) -> [i64; 5] {
+    let best = one
+    for i in 0..5u64 { best[i] = std.num.min(one[i], two[i]) }
+    best
+}
+
+/// Walks out from the player's network along free edges (R-BLD-4), up to `limit` roads.
+priv fn bot_paths(buildings: [Option<Building>], roads: [Option<u8>], seat: u8, limit: u8) -> BotPaths {
+    let paths = BotPaths { far: [BOT_TOO_FAR; 80], edge: [BOT_NO_EDGE; 80] }
+    let large = is_large(buildings.len())
+    for corner in 0..corners_on(large) {
+        if corner_on_own_road(roads, seat, corner) || (buildings[corner] is .Some(b) && b.seat == seat) { paths.far[corner] = 0 }
+    }
+    for steps in 0..limit {
+        for corner in 0..corners_on(large) {
+            if paths.far[corner] != steps || (buildings[corner] is .Some(b) && b.seat != seat) { continue }
+            for edge in corner_edges(large, corner) {
+                let next = edge_far_end(large, edge, corner)
+                if roads[edge].is_some() || paths.far[next] <= steps + 1 { continue }
+                paths.far[next] = steps + 1
+                paths.edge[next] = if steps == 0 { edge } else { paths.edge[corner] }
+            }
+        }
+    }
+    paths
+}
+
+/// The chances of a bot, from the entropy of the call.
+pub struct BotLuck { at: u64 }
+
+pub fn BotLuck.new(bytes: [u8]) -> BotLuck {
+    let at: u64 = 7
+    for byte in bytes { at = (at * 257 + byte.to_u64() + 1) % 2147483647 }
+    BotLuck { at }
+}
+
+pub fn BotLuck.below(mut luck: BotLuck, n: i64) -> i64 {
+    luck.at = (luck.at + 1) * 48271 % 2147483647
+    (luck.at / 7).to_i64() % n
+}
+
+/// A mood from 0 to 99 that lasts for a turn. A bot that changed its mind with every call could go round in
+/// circles, and has no memory to notice.
+pub fn bot_mood(b: BotSight, about: u64) -> i64 {
+    let at = (b.turn.to_u64() + 1) * 7919 + b.seat.to_u64() * 104729 + about * 1299709 + b.yields[20][0].to_u64() * 31
+    let mixed = at * 48271 % 2147483647
+    (mixed * 48271 % 2147483647 / 11 % 100).to_i64()
+}

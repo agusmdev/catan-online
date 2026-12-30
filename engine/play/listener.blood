@@ -1,0 +1,256 @@
+/// One audience that only hears its events, from the first to the last, and keeps the game in its head. What it
+/// knows must agree with the view it is given: then events and views tell one story, and no event is missing.
+namespace play
+
+pub struct Listener {
+    /// The seat, or NOWHERE for a spectator.
+    who: u8
+    /// False until the events have told every hand: on the fixed board the first ones come late (O-VIEW-4).
+    knows_hands: bool
+    hand: [u8; 5] = [0; 5]
+    old: [u8; 5] = [0; 5]
+    new: [u8; 5] = [0; 5]
+    supply: [u8; 5]
+    cards: [u32; 6] = [0; 6]
+    development: [u32; 6] = [0; 6]
+    played: [[u8; 4]; 6] = [[0; 4]; 6]
+    deck: u64
+    buildings: Vec<Option<engine.Building>>
+    roads: Vec<Option<u8>>
+    robber: u8
+    longest_road: Option<u8> = .None
+    largest_army: Option<u8> = .None
+    active: u8 = NOWHERE
+    number: u32 = 0
+    winner: Option<u8> = .None
+    offer: Option<([u8; 5], [u8; 5])> = .None
+    answers: [Option<bool>; 6] = [.None; 6]
+    proposals: [Option<([u8; 5], [u8; 5])>; 6] = [.None; 6]
+}
+
+/// Before the first event a listener has seen the board and its pieces.
+pub fn Listener.new(state: engine.State, who: u8) -> Listener {
+    Listener { who, knows_hands: state.config.mode == .Variable, supply: [stack(many(state)); 5], deck: state.deck.len(), buildings: state.buildings.clone(), roads: state.roads.clone(), robber: state.robber }
+}
+
+priv fn Listener.gets(mut l: Listener, seat: u8, cards: [u8; 5]) {
+    l.cards[seat] += sum(cards)
+    for i in 0..5u64 {
+        if l.who == seat { l.hand[i] += cards[i] }
+    }
+}
+
+priv fn Listener.loses(mut l: Listener, seat: u8, cards: [u8; 5]) {
+    l.cards[seat] -= sum(cards)
+    for i in 0..5u64 {
+        if l.who == seat { l.hand[i] -= cards[i] }
+    }
+}
+
+priv fn Listener.from_supply(mut l: Listener, seat: u8, cards: [u8; 5]) {
+    for i in 0..5u64 { l.supply[i] -= cards[i] }
+    l.gets(seat, cards)
+}
+
+priv fn Listener.to_supply(mut l: Listener, seat: u8, cards: [u8; 5]) {
+    for i in 0..5u64 { l.supply[i] += cards[i] }
+    l.loses(seat, cards)
+}
+
+/// O-TRADE-7: what the active player does closes everything.
+priv fn Listener.close(mut l: Listener) {
+    l.offer = .None
+    l.answers = [.None; 6]
+    l.proposals = [.None; 6]
+}
+
+pub fn Listener.hear_all(mut l: Listener, delivery: engine.Delivery) {
+    match delivery {
+        .Seat { events, .. } => {
+            for event in events {
+                match event {
+                    .Public(open) => l.hear(open)
+                    .Secret(.TheftSeen { thief, victim, resource }) => {
+                        l.close()
+                        l.loses(victim, one_of(resource.index().to_u64()))
+                        l.gets(thief, one_of(resource.index().to_u64()))
+                    }
+                    .Secret(.DevelopmentBoughtSeen { seat, card }) => {
+                        l.bought(seat)
+                        if seat == l.who { l.new[card.index()] += 1 }
+                    }
+                }
+            }
+        }
+        .Spectator { events } => {
+            for event in events { l.hear(event) }
+        }
+    }
+}
+
+priv fn Listener.bought(mut l: Listener, seat: u8) {
+    l.close()
+    l.to_supply(seat, PRICE_CARD)
+    l.deck -= 1
+    l.development[seat] += 1
+}
+
+priv fn Listener.hear(mut l: Listener, event: engine.PublicEvent) {
+    match event {
+        .FirstPlayerRolled { .. } | .FirstPlayerTied { .. } | .FirstPlayerChosen { .. } | .DiceRolled { .. } | .TheftEmpty { .. } => {}
+        .TurnStarted { seat, number } => {
+            l.close()
+            l.knows_hands = true
+            l.active = seat
+            l.number = number
+            for i in 0..5u64 {
+                l.old[i] += l.new[i]
+                l.new[i] = 0
+            }
+        }
+        .ResourcesProduced { gains, .. } => {
+            for one in gains { l.from_supply(one.seat, one.cards.by) }
+        }
+        .StartingResources { seat, cards } => l.from_supply(seat, cards.by)
+        .CardsDiscarded { seat, cards } => l.to_supply(seat, cards.by)
+        .RobberMoved { hex, .. } => l.robber = hex
+        .TheftHidden { thief, victim } => {
+            l.cards[victim] -= 1
+            l.cards[thief] += 1
+        }
+        .RoadBuilt { seat, edge, source } => {
+            l.close()
+            l.roads[edge] = .Some(seat)
+            if source == .Purchase { l.to_supply(seat, PRICE_ROAD) }
+        }
+        .SettlementBuilt { seat, corner, source } => {
+            l.close()
+            l.buildings[corner] = .Some(engine.Building { seat, piece: .Settlement })
+            if source == .Purchase { l.to_supply(seat, PRICE_SETTLEMENT) }
+        }
+        .CityBuilt { seat, corner } => {
+            l.close()
+            l.buildings[corner] = .Some(engine.Building { seat, piece: .City })
+            l.to_supply(seat, PRICE_CITY)
+        }
+        .DevelopmentBoughtHidden { seat } => l.bought(seat)
+        .DevelopmentPlayed { seat, card } => {
+            l.close()
+            l.development[seat] -= 1
+            l.played[seat][card.index()] += 1
+            if seat == l.who { l.old[if card == .Knight { 0 } else { card.index() + 1 }] -= 1 }
+        }
+        .YearOfPlentyTaken { seat, cards } => l.from_supply(seat, cards.by)
+        .MonopolyTaken { seat, resource, losses } => {
+            for one in losses {
+                let cards: [u8; 5] = [0; 5]
+                cards[resource.index()] = one.count
+                l.loses(one.seat, cards)
+                l.gets(seat, cards)
+            }
+        }
+        .SupplyTraded { seat, give, rate, get } => {
+            l.close()
+            let cards: [u8; 5] = [0; 5]
+            cards[give.index()] = rate
+            l.to_supply(seat, cards)
+            l.from_supply(seat, one_of(get.index().to_u64()))
+        }
+        .OfferMade { give, get, .. } => {
+            l.offer = .Some((give.by, get.by))
+            l.answers = [.None; 6]
+        }
+        .OfferCancelled { .. } => {
+            l.offer = .None
+            l.answers = [.None; 6]
+        }
+        .OfferAccepted { seat } => {
+            l.answers[seat] = .Some(true)
+            l.proposals[seat] = .None
+        }
+        .OfferDeclined { seat } => l.answers[seat] = .Some(false)
+        .ProposalMade { seat, give, get } => {
+            l.proposals[seat] = .Some((give.by, get.by))
+            if l.answers[seat] == .Some(true) { l.answers[seat] = .None }
+        }
+        .ProposalWithdrawn { seat } => l.proposals[seat] = .None
+        .TradeCompleted { seat, partner, give, get } => {
+            l.close()
+            l.loses(seat, give.by)
+            l.gets(partner, give.by)
+            l.loses(partner, get.by)
+            l.gets(seat, get.by)
+        }
+        .AwardChanged { award, holder, .. } => {
+            if award == .LongestRoad { l.longest_road = holder } else { l.largest_army = holder }
+        }
+        .GameFinished { winner, .. } => {
+            l.close()
+            l.winner = .Some(winner)
+        }
+    }
+}
+
+/// Whether the view shows what this listener knows.
+pub fn Listener.agrees(l: Listener, view: engine.View) fails { Broken } {
+    match view {
+        .Seat(one) => {
+            must(one.seat == l.who, "EVENTS", "seat")?
+            if l.knows_hands { must(one.own.resources.by == l.hand, "EVENTS", "own resource cards")? }
+            must(one.own.development.by == l.old && one.own.development_new.by == l.new, "EVENTS", "own development cards")?
+            l.agrees_public(one.public)?
+        }
+        .Spectator { public } => {
+            must(l.who == NOWHERE, "EVENTS", "spectator")?
+            l.agrees_public(public)?
+        }
+    }
+}
+
+priv fn Listener.agrees_public(l: Listener, view: engine.PublicView) fails { Broken } {
+    must(view.buildings == l.buildings && view.roads == l.roads && view.robber == l.robber, "EVENTS", "pieces")?
+    must(view.longest_road == l.longest_road && view.largest_army == l.largest_army, "EVENTS", "awards")?
+    must(view.deck_cards.to_u64() == l.deck, "EVENTS", "deck")?
+    for i in 0..view.players.len() {
+        let one = view.players[i]
+        if l.knows_hands { must(one.resource_cards.to_u32() == l.cards[i], "EVENTS", "number of resource cards")? }
+        must(one.development_cards.to_u32() == l.development[i] && one.played.by == l.played[i], "EVENTS", "development cards")?
+    }
+    if l.knows_hands {
+        for i in 0..5u64 {
+            let level: u8 = match view.supply.by[i] {
+                .None => 0
+                .One => 1
+                .TwoOrMore => 2
+            }
+            must(std.num.min(l.supply[i], 2) == level, "EVENTS", "supply")?
+        }
+    }
+    let turn: Option<engine.PublicTurn> = match view.phase {
+        .FirstPlayer { .. } | .SetupSettlement { .. } | .SetupRoad { .. } => .None
+        .Roll { turn } => .Some(turn)
+        .Discard { turn, .. } => .Some(turn)
+        .MoveRobber { turn, .. } => .Some(turn)
+        .Steal { turn, .. } => .Some(turn)
+        .Main { turn, .. } => .Some(turn)
+        .RoadBuilding { turn, .. } => .Some(turn)
+        .Finished { turn, .. } => .Some(turn)
+    }
+    if turn is .Some(t) { must(t.active == l.active && t.number == l.number, "EVENTS", "turn")? } else { must(l.number == 0, "EVENTS", "turn before the first")? }
+    must((view.phase is .Finished { .. }) == l.winner.is_some(), "EVENTS", "end of the game")?
+    let .Main { trade, .. } = view.phase else { return }
+    let offer: Option<([u8; 5], [u8; 5])> = .None
+    let answers: [Option<bool>; 6] = [.None; 6]
+    if trade.offer is .Some(open) {
+        match open {
+            .Request { give, get } => offer = .Some((give.by, get.by))
+            .Offer { give, get, answers: list } => {
+                offer = .Some((give.by, get.by))
+                for one in list { answers[one.seat] = .Some(one.accepted) }
+            }
+        }
+    }
+    let proposals: [Option<([u8; 5], [u8; 5])>; 6] = [.None; 6]
+    for one in trade.proposals { proposals[one.seat] = .Some((one.give.by, one.get.by)) }
+    must(offer == l.offer && answers == l.answers && proposals == l.proposals, "EVENTS", "open trades")?
+}

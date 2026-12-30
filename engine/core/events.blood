@@ -1,0 +1,60 @@
+/// Events and who may see them.
+///
+/// A rule calls `s.log.tell(.RoadBuilt { .. })` for what everyone may know, and `s.log.whisper(.TheftSeen
+/// { .. })` for an event that names a hidden card. `tell` takes a PublicEvent, which has no variant for a
+/// hidden card, and `whisper` takes its audience and its public form from the two functions below. No rule
+/// chooses an audience, so none can choose a wrong one.
+namespace engine
+
+@derive(Eq)
+pub enum Told {
+    Everyone(PublicEvent)
+    Some(SecretEvent)
+}
+
+pub struct Log { priv told: Vec<Told> }
+
+pub fn Log.new() -> Log { Log { told: [] } }
+
+pub fn Log.tell(mut log: Log, move event: PublicEvent) { log.told.push(.Everyone(event)) }
+
+pub fn Log.whisper(mut log: Log, event: SecretEvent) { log.told.push(.Some(event)) }
+
+pub fn SecretEvent.may_see(event: SecretEvent, viewer: u8) -> bool {
+    match event {
+        .TheftSeen { thief, victim, .. } => viewer == thief || viewer == victim
+        .DevelopmentBoughtSeen { seat, .. } => viewer == seat
+    }
+}
+
+/// What the others receive in its place.
+pub fn SecretEvent.public_form(event: SecretEvent) -> PublicEvent {
+    match event {
+        .TheftSeen { thief, victim, .. } => .TheftHidden { thief, victim }
+        .DevelopmentBoughtSeen { seat, .. } => .DevelopmentBoughtHidden(seat)
+    }
+}
+
+/// One finished list for each seat, ascending, then one for spectators.
+pub fn Log.deliveries(log: Log, seats: u8) -> Vec<Delivery> {
+    let all: Vec<Delivery> = []
+    for seat in 0..seats {
+        let events: Vec<GameEvent> = []
+        for told in log.told {
+            events.push(match told {
+                .Everyone(event) => .Public(event.clone())
+                .Some(event) => if event.may_see(seat) { .Secret(event) } else { .Public(event.public_form()) }
+            })
+        }
+        all.push(.Seat { seat, events })
+    }
+    let events: Vec<PublicEvent> = []
+    for told in log.told {
+        events.push(match told {
+            .Everyone(event) => event.clone()
+            .Some(event) => event.public_form()
+        })
+    }
+    all.push(.Spectator(events))
+    all
+}

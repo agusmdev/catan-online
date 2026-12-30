@@ -1,0 +1,5 @@
+Package {
+    name: "parity"
+    ffi: Ffi { symbols: ["parity_*"] }
+    deps: [Dep { name: "engine", source: .Path { path: ".." } }]
+}

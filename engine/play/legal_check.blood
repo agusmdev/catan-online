@@ -1,0 +1,165 @@
+/// INV-4 and INV-11 for one seat: engine_legal lists exactly what the referee allows, in the order of the contract,
+/// with the right limits and the default of O-TIME-2.
+namespace play
+
+priv fn add(mut list: Vec<engine.Move>, map: Island, state: engine.State, seat: u8, m: engine.Move) {
+    if judge(map, state, seat, m).is_none() { list.push(m) }
+}
+
+/// Every legal move but those that only have limits (O-MOVE-3).
+priv fn all_legal(map: Island, state: engine.State, seat: u8) -> Vec<engine.Move> {
+    let list: Vec<engine.Move> = []
+    add(mut list, map, state, seat, .RollFirst)
+    if state.phase is .SetupSettlement { .. } {
+        for corner in 0..state.buildings.len().to_u8() { add(mut list, map, state, seat, .PlaceSettlement(corner)) }
+    }
+    if state.phase is .SetupRoad { .. } | .RoadBuilding { .. } {
+        for edge in 0..state.roads.len().to_u8() { add(mut list, map, state, seat, .PlaceRoad(edge)) }
+    }
+    add(mut list, map, state, seat, .RollDice)
+    add(mut list, map, state, seat, .PlayKnight)
+    add(mut list, map, state, seat, .PlayRoadBuilding)
+    if state.phase is .Roll { .. } | .Main { .. } && active_of(state) == seat {
+        // Ascending by wood, then brick, and so on.
+        for wood in 0..3u8 { for brick in 0..3 - wood { for wool in 0..3 - wood - brick { for wheat in 0..3 - wood - brick - wool { for ore in 0..3 - wood - brick - wool - wheat {
+            add(mut list, map, state, seat, .PlayYearOfPlenty(engine.ResourceCounts { by: [wood, brick, wool, wheat, ore] }))
+        } } } } }
+        for resource in engine.RESOURCE_ALL { add(mut list, map, state, seat, .PlayMonopoly(resource)) }
+    }
+    if state.phase is .MoveRobber { .. } {
+        for hex in 0..state.board.hexes.len().to_u8() { add(mut list, map, state, seat, .MoveRobber(hex)) }
+    }
+    if state.phase is .Steal { .. } {
+        for other in 0..seats_of(state) { add(mut list, map, state, seat, .Steal(other)) }
+    }
+    if !(state.phase is .Main { .. }) { return list }
+    // Without the price no place needs a look.
+    let hand = state.players[seat].resources.by
+    if covers(hand, PRICE_ROAD) {
+        for edge in 0..state.roads.len().to_u8() { add(mut list, map, state, seat, .BuildRoad(edge)) }
+    }
+    if covers(hand, PRICE_SETTLEMENT) {
+        for corner in 0..state.buildings.len().to_u8() { add(mut list, map, state, seat, .BuildSettlement(corner)) }
+    }
+    if covers(hand, PRICE_CITY) {
+        for corner in 0..state.buildings.len().to_u8() { add(mut list, map, state, seat, .BuildCity(corner)) }
+    }
+    add(mut list, map, state, seat, .BuyDevelopment)
+    for give in engine.RESOURCE_ALL {
+        if hand[give.index()] < 2 { continue }
+        for rate in 2..5u8 {
+            for get in engine.RESOURCE_ALL { add(mut list, map, state, seat, .TradeSupply { give, rate, get }) }
+        }
+    }
+    add(mut list, map, state, seat, .CancelOffer)
+    let open = table(state)
+    for partner in 0..seats_of(state) {
+        let proposed = false
+        for one in open.proposals {
+            if one.seat != partner { continue }
+            add(mut list, map, state, seat, .ConfirmTrade { seat: partner, give: one.get, get: one.give })
+            proposed = true
+        }
+        if proposed { continue }
+        if open.offer is .Some(offer) && offer is .Offer { give, get, .. } { add(mut list, map, state, seat, .ConfirmTrade { seat: partner, give, get }) }
+    }
+    add(mut list, map, state, seat, .EndTurn)
+    if open.offer is .Some(offer) && offer is .Offer { give, get, .. } {
+        add(mut list, map, state, seat, .AcceptTrade { turn: turn_number(state), give, get })
+        add(mut list, map, state, seat, .DeclineTrade { turn: turn_number(state), give, get })
+    }
+    add(mut list, map, state, seat, .WithdrawProposal)
+    list
+}
+
+/// O-TIME-2.
+priv fn default_of(map: Island, state: engine.State, seat: u8) -> Option<engine.Move> {
+    if !waits_for(state, seat) { return .None }
+    match state.phase {
+        .FirstPlayer { .. } => .Some(.RollFirst)
+        .SetupSettlement { .. } => {
+            let most: u32 = 0
+            let best: Option<u8> = .None
+            for corner in 0..state.buildings.len().to_u8() {
+                if judge(map, state, seat, .PlaceSettlement(corner)).is_some() { continue }
+                if best.is_none() || pips(map, state, corner) > most {
+                    most = pips(map, state, corner)
+                    best = .Some(corner)
+                }
+            }
+            if best is .Some(corner) { .Some(.PlaceSettlement(corner)) } else { .None }
+        }
+        .SetupRoad { .. } | .RoadBuilding { .. } => {
+            for edge in 0..state.roads.len().to_u8() {
+                if judge(map, state, seat, .PlaceRoad(edge)).is_none() { return .Some(.PlaceRoad(edge)) }
+            }
+            .None
+        }
+        .Roll { .. } => .Some(.RollDice)
+        .Discard { .. } => {
+            let hand = state.players[seat].resources.by
+            let given: [u8; 5] = [0; 5]
+            for _i in 0..sum(hand) / 2 {
+                let top = std.num.max(hand[0], std.num.max(hand[1], std.num.max(hand[2], std.num.max(hand[3], hand[4]))))
+                for k in 0..5u64 {
+                    if hand[k] == top {
+                        hand[k] -= 1
+                        given[k] += 1
+                        break
+                    }
+                }
+            }
+            .Some(.Discard(engine.ResourceCounts { by: given }))
+        }
+        .MoveRobber { .. } => {
+            let free: Option<u8> = .None
+            let any: Option<u8> = .None
+            for hex in 0..state.board.hexes.len().to_u8() {
+                if hex == state.robber { continue }
+                if yields(state.board.hexes[hex]) == NOWHERE { return .Some(.MoveRobber(hex)) }
+                if any.is_none() { any = .Some(hex) }
+                let mine = false
+                for corner in corners_of(many(state), hex) {
+                    if state.buildings[corner] is .Some(b) && b.seat == seat { mine = true }
+                }
+                if !mine && free.is_none() { free = .Some(hex) }
+            }
+            if free is .Some(hex) { return .Some(.MoveRobber(hex)) }
+            if any is .Some(hex) { .Some(.MoveRobber(hex)) } else { .None }
+        }
+        .Steal { .. } => {
+            let there = victims(state, state.robber, seat)
+            let most: u32 = 0
+            let best: Option<u8> = .None
+            for step in 1..seats_of(state) {
+                let other = (seat + step) % seats_of(state)
+                let cards = sum(state.players[other].resources.by)
+                if there[other] && (best.is_none() || cards > most) {
+                    most = cards
+                    best = .Some(other)
+                }
+            }
+            if best is .Some(other) { .Some(.Steal(other)) } else { .None }
+        }
+        .Main { .. } => .Some(.EndTurn)
+        .Finished { .. } => .None
+    }
+}
+
+pub fn legal_holds(map: Island, state: engine.State, seat: u8, legal: engine.LegalMoves) fails { Broken } {
+    must(legal.seat == seat, "INV-4", "legal moves of another seat")?
+    let right = all_legal(map, state, seat)
+    if legal.moves != right {
+        for one in legal.moves { must(right.contains(one), "INV-4", "engine_legal gives seat $seat ${text_of(one)}, which is not legal")? }
+        for one in right { must(legal.moves.contains(one), "INV-4", "engine_legal does not give seat $seat ${text_of(one)}")? }
+        must(false, "INV-4", "engine_legal gives seat $seat the right moves in another order, or twice")?
+    }
+    let hand = state.players[seat].resources
+    let limit: Option<engine.Limit> = match state.phase {
+        .Discard { .. } => if waits_for(state, seat) { .Some(.Discard { count: (sum(hand.by) / 2).to_u8(), cards: hand }) } else { .None }
+        .Main { turn, .. } => if is_partner(state, turn.number) { .None } else if turn.active == seat { .Some(.OfferTrade(stack(many(state)))) } else if sum(hand.by) > 0 { .Some(.ProposeTrade { cards: hand, max_each: stack(many(state)) }) } else { .None }
+        _ => .None
+    }
+    must(legal.limit == limit, "INV-4", "limits")?
+    must(legal.default == default_of(map, state, seat), "INV-11", "default move")?
+}

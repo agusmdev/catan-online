@@ -1,0 +1,214 @@
+/// Expectations are typed from rules.md, or computed by a separate Python model that reads its tables from it.
+namespace engine
+
+/// 192 bytes that depend on `seed`. Any fixed bytes will do.
+fn generation_test_bytes(seed: u64) -> Vec<u8> {
+    let bytes: Vec<u8> = []
+    for i in 0..192u64 { bytes.push(((i * i * 7 + i * 13 + seed + i / 16 * 31) % 256).to_u8()) }
+    bytes
+}
+
+/// 192 well mixed bytes.
+fn generation_test_random(seed: u64) -> Vec<u8> {
+    let bytes: Vec<u8> = []
+    let x = seed * 7919 + 1
+    for _i in 0..192u64 {
+        x = (x * 48271) % 2147483647
+        bytes.push(((x / 1024) % 256).to_u8())
+    }
+    bytes
+}
+
+fn generation_test_new(mode: BoardMode, colours: Vec<Colour>, move bytes: Vec<u8>) -> State {
+    let chance = Chance.new(bytes)
+    generation_new(Config { mode, colours: colours.clone() }, mut chance)
+}
+
+fn generation_test_land(terrain: ResourceTerrain, number: u8) -> HexContent { .Land { terrain, number } }
+
+fn generation_test_port(a: u8, b: u8, resource: Option<Resource>) -> Port {
+    let edge = edge_between(false, a, b) ?? 99
+    if resource is .Some(one) { .Resource { edge, resource: one } } else { .Any(edge) }
+}
+
+/// What the state of every new game has (R-COMP-5 to R-COMP-7).
+fn generation_test_is_new(state: State, seats: u8) -> bool {
+    if state.seats() != seats || state.longest_road.is_some() || state.largest_army.is_some() { return false }
+    for player in state.players {
+        if player.development != NO_DEVELOPMENT || player.played != NOTHING_PLAYED { return false }
+    }
+    let .FirstPlayer { round } = state.phase else { return false }
+    if round.len() != seats { return false }
+    for i in 0..round.len() {
+        if round[i] != (FirstPlayerRoll { seat: i.to_u8(), dice: .None }) { return false }
+    }
+    let kinds = NO_DEVELOPMENT
+    for card in state.deck { kinds.by[card.index()] += 1 }
+    kinds.by == [14, 5, 2, 2, 2] && state.board.hexes[state.robber] is .Desert && state_is_sound(state)
+}
+
+test "the fixed board (R-FIX-1, R-FIX-2, R-FIX-3, R-FIX-4)" {
+    let state = generation_test_new(.Fixed, [.Blue, .Red, .Orange, .White], generation_test_bytes(13))
+    let hexes: [HexContent; 19] = [
+        .Desert, generation_test_land(.Fields, 8), generation_test_land(.Pasture, 11),
+        generation_test_land(.Hills, 6), generation_test_land(.Pasture, 3), generation_test_land(.Forest, 4), generation_test_land(.Mountains, 9),
+        generation_test_land(.Forest, 10), generation_test_land(.Fields, 5), generation_test_land(.Hills, 12), generation_test_land(.Forest, 11), generation_test_land(.Pasture, 5),
+        generation_test_land(.Fields, 2), generation_test_land(.Hills, 9), generation_test_land(.Mountains, 4), generation_test_land(.Forest, 8),
+        generation_test_land(.Mountains, 6), generation_test_land(.Fields, 3), generation_test_land(.Pasture, 10),
+    ]
+    let ports: [Port; 9] = [
+        generation_test_port(0, 3, .None), generation_test_port(1, 5, .Some(.Wool)), generation_test_port(10, 15, .None),
+        generation_test_port(11, 16, .Some(.Ore)), generation_test_port(26, 32, .None), generation_test_port(33, 38, .Some(.Wheat)),
+        generation_test_port(42, 46, .Some(.Brick)), generation_test_port(47, 51, .None), generation_test_port(49, 52, .Some(.Wood)),
+    ]
+    assert state.board.hexes == hexes
+    assert state.board.ports == ports
+    assert state.robber == 0
+    assert generation_test_is_new(state, 4)
+}
+
+test "fixed: pieces and hands follow the colour, not the seat (R-FIX-5, R-FIX-7)" {
+    let state = generation_test_new(.Fixed, [.White, .Orange, .Blue, .Red], generation_test_bytes(13))
+    let settlements: [[u8; 2]; 4] = [[41, 29], [19, 17], [31, 40], [39, 9]]
+    let roads: [[[u8; 2]; 2]; 4] = [[[41, 45], [29, 34]], [[14, 19], [17, 22]], [[31, 36], [40, 44]], [[39, 43], [9, 13]]]
+    // wood, brick, wool, wheat, ore
+    let hands: [[u8; 5]; 4] = [[0, 2, 0, 1, 0], [0, 1, 1, 1, 0], [0, 1, 0, 1, 1], [1, 0, 1, 1, 0]]
+    for seat in 0..4u8 {
+        assert pieces_on_board(state.buildings, state.roads, seat) == Pieces { roads: 2, settlements: 2, cities: 0 }
+        for corner in settlements[seat] { assert state.buildings[corner] == .Some(Building { seat, piece: .Settlement }) }
+        for ends in roads[seat] { assert state.roads[edge_between(false, ends[0], ends[1]) ?? 0] == .Some(seat) }
+        assert state.players[seat].resources.by == hands[seat]
+    }
+    assert state.supply.by == [18, 15, 17, 15, 18]
+}
+
+test "fixed with 3 players has no white pieces (R-FIX-6)" {
+    let state = generation_test_new(.Fixed, [.Orange, .Blue, .Red], generation_test_bytes(13))
+    assert generation_test_is_new(state, 3)
+    for corner in [41u8, 29] { assert state.buildings[corner].is_none() }
+    assert state.roads[edge_between(false, 41, 45) ?? 0].is_none() && state.roads[edge_between(false, 29, 34) ?? 0].is_none()
+    let buildings: u64 = 0
+    for spot in state.buildings {
+        if spot.is_some() { buildings += 1 }
+    }
+    let roads: u64 = 0
+    for road in state.roads {
+        if road.is_some() { roads += 1 }
+    }
+    assert buildings == 6 && roads == 6
+    assert state.supply.by == [18, 17, 17, 16, 18]
+}
+
+test "fixed uses chance only for the deck (O-RAND-3, O-RAND-4)" {
+    let state = generation_test_new(.Fixed, [.Blue, .Red, .Orange, .White], generation_test_bytes(5))
+    let deck: Vec<DevelopmentCard> = [
+        .VictoryPoint, .Knight, .Knight, .Knight, .Knight, .Monopoly, .VictoryPoint, .YearOfPlenty, .Knight, .Knight, .Knight, .Knight, .Knight,
+        .VictoryPoint, .RoadBuilding, .Knight, .Knight, .RoadBuilding, .Knight, .Knight, .VictoryPoint, .YearOfPlenty, .Monopoly, .Knight, .VictoryPoint,
+    ]
+    assert state.deck == deck
+}
+
+test "a known entropy gives a known variable board (O-RAND-1 to O-RAND-4, R-VAR-1 to R-VAR-8)" {
+    let state = generation_test_new(.Variable, [.White, .Orange, .Blue], generation_test_bytes(13))
+    // Frame F1 F2 F0 F4 F5 F3, desert on hex 3, discs from hex 18.
+    let hexes: [HexContent; 19] = [
+        generation_test_land(.Fields, 9), generation_test_land(.Pasture, 10), generation_test_land(.Fields, 8),
+        .Desert, generation_test_land(.Pasture, 5), generation_test_land(.Mountains, 4), generation_test_land(.Fields, 3),
+        generation_test_land(.Pasture, 12), generation_test_land(.Fields, 6), generation_test_land(.Forest, 11), generation_test_land(.Hills, 9), generation_test_land(.Mountains, 6),
+        generation_test_land(.Hills, 11), generation_test_land(.Forest, 3), generation_test_land(.Pasture, 10), generation_test_land(.Mountains, 2),
+        generation_test_land(.Forest, 4), generation_test_land(.Hills, 8), generation_test_land(.Forest, 5),
+    ]
+    let ports: [Port; 9] = [
+        .Any(2), .Any(5), .Resource { edge: 18, resource: .Wood }, .Resource { edge: 22, resource: .Brick }, .Any(38),
+        .Resource { edge: 54, resource: .Ore }, .Resource { edge: 61, resource: .Wool }, .Resource { edge: 68, resource: .Wheat }, .Any(71),
+    ]
+    let deck: Vec<DevelopmentCard> = [
+        .Knight, .YearOfPlenty, .RoadBuilding, .RoadBuilding, .Knight, .Knight, .Knight, .Knight, .Monopoly, .Knight, .Knight, .VictoryPoint, .Knight,
+        .Knight, .Knight, .Knight, .Knight, .VictoryPoint, .Knight, .Knight, .VictoryPoint, .Monopoly, .VictoryPoint, .VictoryPoint, .YearOfPlenty,
+    ]
+    assert state.board.hexes == hexes
+    assert state.board.ports == ports
+    assert state.deck == deck
+    assert state.robber == 3
+}
+
+test "the discs follow the spiral from every corner (R-VAR-5)" {
+    let orders: [[u8; 19]; 6] = [
+        [2, 1, 0, 3, 7, 12, 16, 17, 18, 15, 11, 6, 5, 4, 8, 13, 14, 10, 9],
+        [0, 3, 7, 12, 16, 17, 18, 15, 11, 6, 2, 1, 4, 8, 13, 14, 10, 5, 9],
+        [7, 12, 16, 17, 18, 15, 11, 6, 2, 1, 0, 3, 8, 13, 14, 10, 5, 4, 9],
+        [16, 17, 18, 15, 11, 6, 2, 1, 0, 3, 7, 12, 13, 14, 10, 5, 4, 8, 9],
+        [18, 15, 11, 6, 2, 1, 0, 3, 7, 12, 16, 17, 14, 10, 5, 4, 8, 13, 9],
+        [11, 6, 2, 1, 0, 3, 7, 12, 16, 17, 18, 15, 10, 5, 4, 8, 13, 14, 9],
+    ]
+    for start in 0..6u64 { assert generation_spiral(start) == orders[start] }
+}
+
+test "the printed example of EN25 page 11: from hex 2, desert on hex 14 (R-VAR-4, R-VAR-6, R-VAR-7)" {
+    let numbers: [u8; 19] = [6, 2, 5, 3, 4, 9, 10, 8, 5, 11, 3, 8, 10, 6, 0, 4, 9, 12, 11]
+    let terrains: [Option<ResourceTerrain>; 19] = [.Some(.Forest); 19]
+    terrains[14] = .None
+    let hexes = generation_lay_discs(terrains, 0)
+    for hex in 0..19u64 { assert hexes[hex] == (if hex == 14 { .Desert } else { generation_test_land(.Forest, numbers[hex]) }) }
+}
+
+test "a desert at the start or in the centre uses up no letter (R-VAR-6)" {
+    let terrains: [Option<ResourceTerrain>; 19] = [.Some(.Hills); 19]
+    terrains[16] = .None
+    let first = generation_lay_discs(terrains, 3)
+    assert first[16] is .Desert && first[17] == generation_test_land(.Hills, 5) && first[9] == generation_test_land(.Hills, 11)
+    terrains[16] = .Some(.Hills)
+    terrains[9] = .None
+    let last = generation_lay_discs(terrains, 3)
+    assert last[16] == generation_test_land(.Hills, 5) && last[8] == generation_test_land(.Hills, 11) && last[9] is .Desert
+}
+
+test "shuffled frame pieces take their ports along (R-VAR-2)" {
+    // F3 F0 F5 F1 F4 F2, worked out by hand from the coast of section 3.
+    let ports = frame_ports([3, 0, 5, 1, 4, 2])
+    let want: [Port; 9] = [
+        generation_test_port(1, 4, .Some(.Wood)), generation_test_port(2, 6, .None), generation_test_port(15, 20, .Some(.Wool)),
+        generation_test_port(37, 42, .Some(.Ore)), generation_test_port(49, 52, .None), generation_test_port(47, 51, .None),
+        generation_test_port(33, 38, .Some(.Wheat)), generation_test_port(21, 27, .None), generation_test_port(7, 11, .Some(.Brick)),
+    ]
+    for port in want {
+        let found = false
+        for one in ports {
+            if one == port { found = true }
+        }
+        assert found
+    }
+}
+
+test "300 random boards have the right tiles, discs, ports and cards (R-COMP-2, R-COMP-4, R-COMP-5, R-COMP-6, R-COMP-8, R-VAR-3)" {
+    let desert_on: [bool; 19] = [false; 19]
+    for seed in 0..300u64 {
+        let colours: Vec<Colour> = if seed % 2 == 0 { [.White, .Red, .Blue] } else { [.Red, .White, .Blue, .Orange] }
+        let state = generation_test_new(.Variable, colours, generation_test_random(seed))
+        assert generation_test_is_new(state, if seed % 2 == 0 { 3 } else { 4 })
+        let terrains: [u8; 5] = [0; 5]
+        let discs: [u8; 13] = [0; 13]
+        for hex in state.board.hexes {
+            if hex is .Land { terrain, number } {
+                terrains[terrain.index()] += 1
+                discs[number] += 1
+            }
+        }
+        assert terrains == [4, 3, 4, 4, 3]
+        assert discs == [0, 0, 1, 2, 2, 2, 2, 0, 2, 2, 2, 2, 1]
+        let any: u64 = 0
+        let kinds: [u8; 5] = [0; 5]
+        for port in state.board.ports {
+            match port {
+                .Any { .. } => any += 1
+                .Resource { resource, .. } => kinds[resource.index()] += 1
+            }
+        }
+        assert any == 4 && kinds == [1; 5]
+        assert state.supply.by == [19; 5]
+        for spot in state.buildings { assert spot.is_none() }
+        for road in state.roads { assert road.is_none() }
+        desert_on[state.robber] = true
+    }
+    assert desert_on == [true; 19]
+}

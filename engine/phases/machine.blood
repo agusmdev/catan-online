@@ -1,0 +1,320 @@
+/// The engine as a model for Blood's `verify`. A move goes the way of engine_apply: order_check on the seat's view, then
+/// Step.run. `verify` looks at states and not at moves, so what a move did wrong is written into the state after it.
+namespace phases
+
+@derive(Eq)
+pub struct Spot {
+    pub state: engine.State
+    pub memory: Memory
+    /// What the move that led here did wrong. Empty in every state of a correct engine.
+    pub fault: str = ""
+}
+
+@derive(Copy, Eq)
+pub enum Act {
+    /// The game is over, or an opening has reached the first turn. Only here is a state without a move right.
+    Rest
+    /// `luck` is what the engine draws: two dice, or the number of the stolen card.
+    Play { seat: u8, move_: engine.Move, luck: [u8; 2] }
+}
+
+pub struct Machine { pub world: World }
+
+impl std.Hash for Spot {
+    @overflow(wrap)
+    fn hash(s: Spot) -> u64 {
+        let h: u64 = s.memory.played.to_u64() + 7
+        for player in s.state.players {
+            for n in player.resources.by { h = h * 31 + n.to_u64() }
+            for n in player.development.by { h = h * 7 + n.to_u64() }
+        }
+        h = std.hash.mix64(h * 23 + s.state.robber.to_u64())
+        for i in 0..54u64 {
+            if s.state.buildings[i] is .Some(b) { h = h * 131 + i * 8 + b.seat.to_u64() * 2 + b.piece.index().to_u64() }
+        }
+        for i in 0..72u64 {
+            if s.state.roads[i] is .Some(seat) { h = h * 137 + i * 4 + seat.to_u64() }
+        }
+        std.hash.mix64(h ^ hash_phase(s.state.phase))
+    }
+}
+
+@overflow(wrap)
+priv fn hash_phase(phase: engine.Phase) -> u64 {
+    let h: u64 = 1
+    if turn_of(phase) is .Some(turn) {
+        h = turn.active.to_u64() * 2 + if turn.development_played { 1u64 } else { 0 }
+        for n in turn.bought.by { h = h * 5 + n.to_u64() }
+    }
+    match phase {
+        .FirstPlayer { round } => {
+            for one in round { h = h * 41 + one.seat.to_u64() * 13 + if one.dice is .Some(d) { d[0].to_u64() + d[1].to_u64() } else { 0u64 } }
+        }
+        .SetupSettlement { first, active, .. } => h = 1000 + first.to_u64() * 4 + active.to_u64()
+        .SetupRoad { first, settlement, .. } => h = 2000 + first.to_u64() * 64 + settlement.to_u64()
+        .Roll { .. } => h = h * 11 + 1
+        .Discard { pending, .. } => {
+            h = h * 11 + 2
+            for one in pending { h = h * 5 + one.to_u64() }
+        }
+        .MoveRobber { resume, .. } => h = h * 11 + if resume is .Roll { 3u64 } else { 4 }
+        .Steal { resume, .. } => h = h * 11 + if resume is .Roll { 5u64 } else { 6 }
+        .Main { dice, trade, .. } => {
+            h = h * 11 + 7 + dice[0].to_u64() * 100
+            if trade.offer is .Some(open) {
+                match open {
+                    .Offer { give, answers, .. } => {
+                        for n in give.by { h = h * 3 + n.to_u64() }
+                        for one in answers { h = h * 17 + one.seat.to_u64() * 2 + if one.accepted { 1u64 } else { 2 } }
+                    }
+                    .Request { .. } => h = h * 19 + 5
+                }
+            }
+            for one in trade.proposals {
+                h = h * 23 + one.seat.to_u64()
+                for n in one.give.by { h = h * 3 + n.to_u64() }
+            }
+        }
+        .RoadBuilding { remaining, resume, .. } => h = h * 11 + 8 + remaining.to_u64() * 50 + if resume is .Roll { 25u64 } else { 0 }
+        .Finished { .. } => h = h * 11 + 10
+    }
+    std.hash.mix64(h)
+}
+
+impl verify.Model<Spot, Act> for Machine {
+    fn init(m: Machine, mut out: Vec<Spot>) {
+        for one in m.world.roots { out.push(one.clone()) }
+    }
+
+    /// Every legal move of every seat, with every chance that makes a difference.
+    fn actions(m: Machine, s: Spot, mut out: Vec<Act>) {
+        if at_rest(m.world, s.state) {
+            out.push(.Rest)
+            return
+        }
+        for seat in 0..SEATS {
+            let view = engine.views_seat(s.state, seat)
+            for move_ in moves(m.world, s.state, seat) {
+                // `check` has shown that the engine refuses what the table does not allow.
+                if table_allows(s.state, s.memory, seat, move_.kind()) && refusal(view, move_).is_none() {
+                    for luck in lucks(m.world, s.state, move_) { out.push(.Play { seat, move_, luck }) }
+                }
+            }
+        }
+    }
+
+    fn step(_m: Machine, s: Spot, a: Act) -> Option<Spot> {
+        let .Play { seat, move_, luck } = a else { return .Some(s.clone()) }
+        let after = s.state.clone()
+        if attempt(mut after, engine.views_seat(s.state, seat), move_, luck).is_some() { return .None }
+        let (phase, memory) = table_next(s.state, s.memory, seat, move_, [luck[0] + 1, luck[1] + 1], after)
+        let fault = ""
+        if after.phase != phase { fault = "the next phase is not that of the table" }
+        if all_cards(after) != all_cards(s.state) { fault = "cards are created or lost" }
+        // Turns without end would make states without end. The number means nothing else: see `shifted`.
+        if turn_of(s.state.phase).is_some() && shifted(s.state, seat, move_, luck) != renumbered(after, 1000) { fault = "the number of the turn changes what a move does" }
+        if turn_of(after.phase) is .Some(turn) { after = renumbered(after, 1 - turn.number.to_i64()) }
+        .Some(Spot { state: after, memory, fault })
+    }
+
+    fn check(m: Machine, s: Spot, mut broken: Vec<verify.FailureId>) {
+        let found = wrong(m.world, s)
+        if !found.is_empty() { broken.push(verify.FailureId.invariant(phase_name(s.state.phase), .Custom(found))) }
+    }
+}
+
+pub fn at_rest(world: World, state: engine.State) -> bool { state.phase is .Finished { .. } || (world.opening && state.phase is .Roll { .. }) }
+
+priv fn refusal(view: engine.SeatView, move_: engine.Move) -> Option<engine.ErrorCode> {
+    try {
+        let _ = engine.order_check(view, .Good(move_))?
+        .None
+    } catch { engine.Refusal { code, .. } => .Some(code) }
+}
+
+pub fn luck_bytes(luck: [u8; 2]) -> Vec<u8> { [0, 0, 0, luck[0], 0, 0, 0, luck[1]] }
+
+/// The way of answer_apply in engine.blood. After a refusal `state` is what it was.
+priv fn attempt(mut state: engine.State, view: engine.SeatView, move_: engine.Move, luck: [u8; 2]) -> Option<engine.ErrorCode> {
+    let legal = engine.order_check(view, .Good(move_)) catch { engine.Refusal { code, .. } => return .Some(code) }
+    let step = engine.Step { state: state.clone(), seat: view.seat, chance: engine.Chance.new(luck_bytes(luck)), log: engine.Log.new() }
+    step.run(legal)
+    state = step.state.clone()
+    .None
+}
+
+priv fn renumbered(state: engine.State, by: i64) -> engine.State {
+    let other = state.clone()
+    if turn_of(state.phase) is .Some(turn) {
+        let now = turn
+        now.number = (turn.number.to_i64() + by).to_u32()
+        other.set_turn(now)
+    }
+    other
+}
+
+/// The same move 1000 turns later. Answers to trades carry the number, so they change with it.
+priv fn shifted(state: engine.State, seat: u8, move_: engine.Move, luck: [u8; 2]) -> engine.State {
+    let later = renumbered(state, 1000)
+    let same: engine.Move = match move_ {
+        .AcceptTrade { turn, give, get } => .AcceptTrade { turn: turn + 1000, give, get }
+        .DeclineTrade { turn, give, get } => .DeclineTrade { turn: turn + 1000, give, get }
+        .ProposeTrade { turn, give, get } => .ProposeTrade { turn: turn + 1000, give, get }
+        _ => move_
+    }
+    let _ = attempt(mut later, engine.views_seat(later, seat), same, luck)
+    later
+}
+
+/// What is wrong with a state, or nothing.
+priv fn wrong(world: World, s: Spot) -> str {
+    if !s.fault.is_empty() { return s.fault.clone() }
+    if memory_differs(s) { return "the turn does not remember its card or its return phase" }
+    if s.state.phase is .SetupSettlement { first, round, active } {
+        let n = count_buildings(s.state)
+        if active != setup_seat(first, n) || (round == 1) != (n < SEATS) { return "the placement rounds are out of order" }
+    }
+    if turn_of(s.state.phase) is .Some(turn) && (points(s.state, turn.active) >= TARGET) != (s.state.phase is .Finished { .. }) {
+        return "the game does not end exactly when the active player has 10 points"
+    }
+    let over = s.state.phase is .Finished { .. }
+    let same = s.state.clone()
+    let able: u8 = 0
+    for seat in 0..SEATS {
+        let view = engine.views_seat(s.state, seat)
+        if view.public.must_act.contains(seat) {
+            able += 1
+            // engine_legal asks order_check about every place of the board, not only about those of this world.
+            let list = engine.legal_moves(view)
+            if list.default.is_none() { return "a seat that must act has no default move" }
+            for one in list.moves {
+                if !table_allows(s.state, s.memory, seat, one.kind()) { return "engine_legal lists a move against the table" }
+            }
+        }
+        for move_ in moves(world, s.state, seat) {
+            if table_allows(s.state, s.memory, seat, move_.kind()) { continue }
+            if attempt(mut same, view, move_, [0, 0]).is_none() { return "a move against the table is accepted" }
+        }
+    }
+    if (able == 0) != over { return "the game waits for nobody, or goes on after its end" }
+    if same != s.state { return "a refused move changes the state" }
+    ""
+}
+
+priv fn memory_differs(s: Spot) -> bool {
+    let .Some(turn) = turn_of(s.state.phase) else { return false }
+    if s.memory.played > 1 || turn.development_played != (s.memory.played == 1) { return true }
+    let kept: Option<engine.Resume> = match s.state.phase {
+        .Discard { dice, .. } => .Some(.Main(dice))
+        .MoveRobber { resume, .. } => .Some(resume)
+        .Steal { resume, .. } => .Some(resume)
+        .RoadBuilding { resume, .. } => .Some(resume)
+        _ => .None
+    }
+    kept != s.memory.back
+}
+
+/// Moves of every kind for a seat, legal or not, at the places and on the terms of this world.
+pub fn moves(world: World, state: engine.State, seat: u8) -> Vec<engine.Move> {
+    let all: Vec<engine.Move> = [.RollFirst, .RollDice, .PlayKnight, .PlayRoadBuilding, .BuyDevelopment, .CancelOffer, .EndTurn, .WithdrawProposal]
+    for corner in world.corners {
+        all.push(.PlaceSettlement(corner))
+        all.push(.BuildSettlement(corner))
+        all.push(.BuildCity(corner))
+    }
+    for edge in world.edges {
+        all.push(.PlaceRoad(edge))
+        all.push(.BuildRoad(edge))
+    }
+    for hex in world.hexes { all.push(.MoveRobber(hex)) }
+    // A move of each kind, also where a world has no place for it.
+    if world.corners.is_empty() { for m in [engine.Move.PlaceSettlement(2), .BuildSettlement(2), .BuildCity(2)] { all.push(m) } }
+    if world.edges.is_empty() { for m in [engine.Move.PlaceRoad(5), .BuildRoad(5)] { all.push(m) } }
+    if world.hexes.is_empty() { all.push(.MoveRobber(OF_ALL)) }
+    for victim in 0..SEATS { all.push(.Steal(victim)) }
+    for i in 0..5u8 {
+        let one = engine.RESOURCE_ALL[i]
+        all.push(.PlayMonopoly(one))
+        for j in 0..5u8 {
+            let other = engine.RESOURCE_ALL[j]
+            if i <= j { all.push(.PlayYearOfPlenty(engine.cards_of(one, 1).plus(engine.cards_of(other, 1)))) }
+            if i != j { for rate in 2..5u8 { all.push(.TradeSupply { give: one, rate, get: other }) } }
+        }
+        all.push(.PlayYearOfPlenty(engine.cards_of(one, 1)))
+    }
+    all.push(.PlayYearOfPlenty(engine.NO_CARDS))
+    if state.players[seat].resources.is_empty() { all.push(.Discard(engine.cards_of(.Wood, 1))) }
+    discards(state.players[seat].resources, mut all)
+    // An answer for this turn. A late one is a matter of terms, not of phases.
+    let number: u32 = if turn_of(state.phase) is .Some(turn) { turn.number } else { 1 }
+    // A world without trades still tries them wherever nobody may trade.
+    let sample = Terms { give: engine.cards_of(.Brick, 1), get: engine.cards_of(.Wool, 1) }
+    let trades = !world.offers.is_empty() || state.phase is .Main { .. }
+    let offers: Vec<Terms> = if trades { world.offers.clone() } else { [sample] }
+    for terms in offers {
+        let give = terms.give
+        let get = terms.get
+        all.push(.OfferTrade { give, get })
+        if give.is_empty() || get.is_empty() { continue }
+        all.push(.AcceptTrade { turn: number, give, get })
+        all.push(.DeclineTrade { turn: number, give, get })
+        for partner in 0..SEATS { all.push(.ConfirmTrade { seat: partner, give, get }) }
+    }
+    let proposals: Vec<Terms> = if trades { world.proposals.clone() } else { [sample] }
+    for terms in proposals { all.push(.ProposeTrade { turn: number, give: terms.give, get: terms.get }) }
+    all
+}
+
+/// Every way to give up half of the hand, or one card if the hand is small.
+priv fn discards(hand: engine.ResourceCounts, mut all: Vec<engine.Move>) {
+    let total = hand.total()
+    let count = if total > 7 { total / 2 } else { 1 }
+    for a in 0..hand.by[0] + 1 { for b in 0..hand.by[1] + 1 { for c in 0..hand.by[2] + 1 { for d in 0..hand.by[3] + 1 {
+        let some = a + b + c + d
+        if some <= count && count - some <= hand.by[4] { all.push(.Discard(engine.ResourceCounts { by: [a, b, c, d, count - some] })) }
+    } } } }
+}
+
+/// The dice of this world, or one number for each kind of card that a theft can take.
+priv fn lucks(world: World, state: engine.State, move_: engine.Move) -> Vec<[u8; 2]> {
+    let victim: Option<u8> = match move_ {
+        .RollFirst | .RollDice => return [[d[0] - 1, d[1] - 1] for d in world.dice]
+        .Steal { seat } => .Some(seat)
+        .MoveRobber { hex } => {
+            // Of several there none is robbed yet, and the draw is not used.
+            let there: Option<u8> = .None
+            for corner in engine.HEX_CORNERS[hex] {
+                if state.buildings[corner] is .Some(b) && turn_of(state.phase) is .Some(turn) && b.seat != turn.active {
+                    if there is .Some(other) && other != b.seat { return [[0, 0]] }
+                    there = .Some(b.seat)
+                }
+            }
+            there
+        }
+        _ => .None
+    }
+    let .Some(robbed) = victim else { return [[0, 0]] }
+    let list: Vec<[u8; 2]> = []
+    let before: u8 = 0
+    for count in state.players[robbed].resources.by {
+        if count > 0 { list.push([before, 0]) }
+        before += count
+    }
+    if list.is_empty() { list.push([0, 0]) }
+    list
+}
+
+pub fn phase_name(phase: engine.Phase) -> str {
+    match phase {
+        .FirstPlayer { .. } => "first_player"
+        .SetupSettlement { .. } => "setup_settlement"
+        .SetupRoad { .. } => "setup_road"
+        .Roll { .. } => "roll"
+        .Discard { .. } => "discard"
+        .MoveRobber { .. } => "move_robber"
+        .Steal { .. } => "steal"
+        .Main { .. } => "main"
+        .RoadBuilding { .. } => "road_building"
+        .Finished { .. } => "finished"
+    }
+}

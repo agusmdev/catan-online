@@ -1,0 +1,81 @@
+# The game on Coolify: docs/DEPLOY.md, "On Coolify". The database is a resource of its own
+# there, so this file has none. No ports either: only the proxy of Coolify lets people in.
+# Coolify reads this file itself: no `extends`, no anchors.
+services:
+  backend:
+    build:
+      context: ./backend
+      additional_contexts:
+        engine: ./engine
+    restart: unless-stopped
+    stop_grace_period: 30s # as in docker-compose.yml
+    mem_limit: 2g # for 4 processes
+    pids_limit: 300
+    expose: ["9095"]
+    environment:
+      DB_URL: ${DB_URL:?}
+      FRONTEND_URL: ${FRONTEND_URL:?}
+      ENVIRONMENT: production
+      LOG_FORMAT: json
+      APP_NAME: ${APP_NAME:-Catan}
+      SERVER_PROCESSES: ${SERVER_PROCESSES:-4}
+      # Postgres must allow more: max_connections=200 in its settings on Coolify.
+      DB_CONNECTIONS: ${DB_CONNECTIONS:-120}
+      # The private networks of Docker. The proxy has no fixed address there. This is safe
+      # only because no port is published and Traefik replaces what a visitor writes into
+      # X-Forwarded-For.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${VITE_API_BASE_URL:?}/auth/oauth/google/callback
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-0}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_TLS: ${SMTP_TLS:-starttls}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:9095/health', timeout=3).status == 200 else 1)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 90s
+      start_interval: 1s
+
+  frontend:
+    build:
+      context: ./frontend
+      additional_contexts:
+        engine: ./engine
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:?} # baked in: a change needs a new build
+        VITE_APP_NAME: ${APP_NAME:-Catan}
+    restart: unless-stopped
+    mem_limit: 512m
+    pids_limit: 200
+    expose: ["3000"]
+    environment:
+      ENVIRONMENT: production
+    depends_on:
+      backend:
+        condition: service_started
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bun",
+          "-e",
+          "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s

@@ -1,0 +1,42 @@
+/// Where pieces may go. Setup, building, road_building and the legal moves all ask here, on a State or a View.
+namespace engine
+
+/// The distance rule (R-BLD-6): no building one edge away. It does not look at the corner itself.
+pub fn corner_keeps_distance(buildings: [Option<Building>], corner: u8) -> bool {
+    for near in corner_neighbours(is_large(buildings.len()), corner) {
+        if buildings[near].is_some() { return false }
+    }
+    true
+}
+
+/// Whether one of the player's roads touches the corner (R-BLD-5).
+pub fn corner_on_own_road(roads: [Option<u8>], seat: u8, corner: u8) -> bool {
+    for edge in corner_edges(is_large(roads.len()), corner) {
+        if roads[edge] == .Some(seat) { return true }
+    }
+    false
+}
+
+/// Whether a road on the edge would join the player's own network (R-BLD-4). It does not look at the edge itself.
+pub fn edge_joins_network(buildings: [Option<Building>], roads: [Option<u8>], seat: u8, edge: u8) -> bool {
+    for end in edge_corners(is_large(roads.len()), edge) {
+        let open = match buildings[end] {
+            .Some(building) => {
+                if building.seat == seat { return true }
+                false
+            }
+            .None => true
+        }
+        if open && corner_on_own_road(roads, seat, end) { return true }
+    }
+    false
+}
+
+/// Whether the player has a road left and an edge for it (R-DEV-9).
+pub fn road_possible(buildings: [Option<Building>], roads: [Option<u8>], seat: u8) -> bool {
+    if pieces_on_board(buildings, roads, seat).roads >= PIECES.roads { return false }
+    for edge in 0..roads.len().to_u8() {
+        if roads[edge].is_none() && edge_joins_network(buildings, roads, seat, edge) { return true }
+    }
+    false
+}

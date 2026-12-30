@@ -1,0 +1,27 @@
+{
+  "note": "The numbers of docs/ART3D.md that pack3d --check proves. Units and axes as in the file: Y up, Z towards the player.",
+  "zones": { "centre": 0.31, "corner": 0.24, "side": 0.13, "low": 0.03, "robber": [-0.42, 0, 0.17], "robberLow": 0.12 },
+  "nodes": [
+    { "name": "terrain_(forest|hills|pasture|fields|mountains|desert)_[ab]", "triangles": 5000, "tile": true, "low": 1200 },
+    { "name": "road", "player": true, "triangles": 200, "box": [0.83, 0.11, 0.15], "base": 0 },
+    { "name": "settlement", "player": true, "triangles": 1000, "box": [0.4, 0.42, 0.34], "base": 0 },
+    { "name": "city", "player": true, "triangles": 2200, "box": [0.52, 0.56, 0.34], "base": 0 },
+    { "name": "robber", "triangles": 1500, "radius": 0.15, "height": 0.6, "base": 0 },
+    { "name": "token(_b)?", "triangles": 300, "radius": 0.27, "height": 0.06, "base": 0 },
+    { "name": "die(_red)?", "triangles": 400, "box": [0.3, 0.3, 0.3], "base": -0.15 },
+    { "name": "port_(wood|brick|wool|wheat|ore|any)", "triangles": 2500, "radius": 0.42, "height": 0.7 },
+    { "name": "coast(_large)?", "triangles": 12000, "low": 3000, "asked": "G6, not in docs/ART3D.md yet" },
+    { "name": "port_sign", "triangles": 400, "low": 60, "asked": "G6, not in docs/ART3D.md yet" },
+    { "name": "token_b", "triangles": 300, "radius": 0.27, "height": 0.06, "base": 0, "asked": "G8, not in docs/ART3D.md yet" },
+    { "name": "die_red", "triangles": 400, "box": [0.3, 0.3, 0.3], "base": -0.15, "asked": "G8, not in docs/ART3D.md yet" },
+    { "name": "sea(_large)?|frame_[a-z0-9]+", "triangles": 5000 },
+    { "name": "table|hall", "triangles": 20000, "together": "table and hall" },
+    { "name": "candle|flame|tankard|map|dicecup|coins|nuts|chairs", "triangles": 2500, "together": "table and hall", "asked": "G7, not in docs/ART3D.md yet" },
+    { "name": "sample_barrel", "triangles": 1500, "radius": 0.15, "height": 0.36, "base": 0, "sample": true }
+  ],
+  "tolerance": 0.004,
+  "texture": 2048,
+  "textureLow": 1024,
+  "downloadKB": { "low": 2200, "high": 6000 },
+  "familyKB": { "low": 450, "high": 1200 }
+}

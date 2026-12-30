@@ -1,0 +1,207 @@
+/// The list of goals: where to build, whether to buy a card, and whether the longest road is in reach.
+namespace engine
+
+/// Bits of a u32 name goals, and the time grows with the cube of the number.
+const BOT_SITES: u64 = 5
+const BOT_CITIES: u64 = 4
+
+pub fn bot_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
+    let goals: Vec<BotGoal> = []
+    let me = view.public.players[b.seat]
+    let side = b.sides[b.seat]
+    let speed = bot_speed(side.income, side.rates)
+    let sites: Vec<BotGoal> = []
+    if me.settlements_left > 0 {
+        for corner in 0..corners_on(b.large) {
+            let far = b.paths.far[corner]
+            if far > me.roads_left || far == BOT_TOO_FAR || b.buildings[corner].is_some() || !corner_keeps_distance(b.buildings, corner) { continue }
+            sites.push(bot_goal_settlement(b, corner, speed))
+        }
+    }
+    // The best for their distance.
+    sites.sort_by_key(|g| 0 - g.value * 12 / (12 + g.roads.to_i64() * 4))
+    sites.truncate(BOT_SITES)
+    let cities: Vec<BotGoal> = []
+    if me.cities_left > 0 {
+        for corner in 0..corners_on(b.large) {
+            if b.buildings[corner] != .Some(Building { seat: b.seat, piece: .Settlement }) { continue }
+            let city = bot_goal_city(b, corner, speed)
+            // The settlement comes back (R-BLD-7).
+            if me.settlements_left == 0 { city.value += 250 }
+            cities.push(city)
+        }
+    }
+    cities.sort_by_key(|g| 0 - g.value)
+    cities.truncate(BOT_CITIES)
+    for site in sites { goals.push(site) }
+    for i in 0..goals.len() {
+        for j in 0..goals.len() {
+            if goals[i].aim is .Settlement { corner: one } && goals[j].aim is .Settlement { corner: two } && corner_neighbours(b.large, one).has(two) {
+                goals[i].bars = goals[i].bars | (1u32 << j.to_u32())
+            }
+        }
+    }
+    // A city on a settlement still to be built.
+    if me.cities_left > 0 && !b.style.beginner {
+        for i in 0..std.num.min(sites.len(), 2) {
+            if sites[i].aim is .Settlement { corner } {
+                let city = bot_goal_city(b, corner, speed)
+                city.after = 1u32 << i.to_u32()
+                goals.push(city)
+            }
+        }
+    }
+    for city in cities { goals.push(city) }
+    if view.public.deck_cards > 0 { goals.push(bot_goal_development(b, view)) }
+    if !b.style.beginner && bot_route_goal(b, view) is .Some(route) { goals.push(route) }
+    if b.style.beginner {
+        // A beginner has favourites.
+        for i in 0..goals.len() { goals[i].value = goals[i].value * (65 + bot_mood(b, i) * 7 / 10) / 100 }
+    }
+    goals
+}
+
+priv fn bot_patience(b: BotSight) -> i64 { std.num.clamp(b.horizon / 3, b.style.patience_low, b.style.patience_high) }
+
+/// What more income is worth until the end of the game.
+priv fn bot_growth(b: BotSight, corner: u8, speed: i64) -> i64 {
+    let side = b.sides[b.seat]
+    for i in 0..5u64 { side.income[i] += b.yields[corner][i] }
+    let faster = bot_speed(side.income, bot_better_rates(side.rates, b.ports[corner])) - speed
+    if b.style.beginner {
+        // A beginner counts pips and does not think about ports or variety.
+        let y = b.yields[corner]
+        return (y[0] + y[1] + y[2] + y[3] + y[4]) * b.horizon / 4
+    }
+    faster * b.horizon * 7 / 640 * b.style.growth / 100
+}
+
+priv fn bot_goal_settlement(b: BotSight, corner: u8, speed: i64) -> BotGoal {
+    let far = b.paths.far[corner]
+    let cost = COST_SETTLEMENT
+    for _i in 0..far { cost = cost.plus(COST_ROAD) }
+    let patience = bot_patience(b)
+    // Somebody else may be there first.
+    if !b.style.beginner && b.rival[corner] <= far + 1 { patience = std.num.max(patience * b.style.contested / 100, 1) }
+    BotGoal {
+        aim: .Settlement(corner)
+        roads: far
+        edge: b.paths.edge[corner]
+        cost
+        points: 1
+        value: 1000 + bot_growth(b, corner, speed)
+        income: b.yields[corner]
+        rates: b.ports[corner]
+        patience
+    }
+}
+
+priv fn bot_goal_city(b: BotSight, corner: u8, speed: i64) -> BotGoal {
+    BotGoal { aim: .City(corner), cost: COST_CITY, points: 1, value: 1000 + bot_growth(b, corner, speed), income: b.yields[corner], patience: bot_patience(b) }
+}
+
+/// How many development cards of each kind this seat has not seen: in the deck or with an opponent (R-COMP-6, R-BIG-3).
+pub fn bot_unseen(view: SeatView) -> [i64; 5] {
+    let left: [i64; 5] = [0; 5]
+    let kinds = deck_kinds(seats_need_large(view.public.players.len()))
+    for i in 0..5u64 { left[i] = kinds[i].to_i64() }
+    for card in DEVELOPMENT_CARD_ALL { left[card.index()] -= (view.own.development.of(card) + view.own.development_new.of(card)).to_i64() }
+    for player in view.public.players {
+        for card in PLAYABLE_CARD_ALL { left[card.held().index()] -= player.played.of(card).to_i64() }
+    }
+    left
+}
+
+/// Knights to play until the largest army is this seat's (R-ARMY), or 0 for the holder.
+pub fn bot_army_needs(view: SeatView) -> i64 {
+    if view.public.largest_army == .Some(view.seat) { return 0 }
+    let target: i64 = 3
+    if view.public.largest_army is .Some(holder) { target = view.public.players[holder].played.of(.Knight).to_i64() + 1 }
+    target - view.public.players[view.seat].played.of(.Knight).to_i64()
+}
+
+priv fn bot_goal_development(b: BotSight, view: SeatView) -> BotGoal {
+    let left = bot_unseen(view)
+    let needs = bot_army_needs(view) - (view.own.development.of(.Knight) + view.own.development_new.of(.Knight)).to_i64()
+    // The robber's work, and a share of the award.
+    let knight: i64 = 250 + if needs == 1 { 1000 } else if needs == 2 { 600 } else if needs == 3 { 400 } else { 100 }
+    let all = std.num.max(left[0] + left[1] + left[2] + left[3] + left[4], 1)
+    let value = b.style.development * (left[0] * knight + left[1] * 1000 + left[2] * 450 + left[3] * 400 + left[4] * 600) / all / 100
+    if b.style.beginner { value = 600 }
+    BotGoal { aim: .Development, cost: COST_DEVELOPMENT, points: 0, value, patience: bot_patience(b) }
+}
+
+/// Own roads as a small graph.
+priv struct BotNet {
+    roads: Vec<Option<u8>>
+    used: [bool; 109]
+}
+
+/// Taking the longest road, if a few roads do it.
+priv fn bot_route_goal(b: BotSight, view: SeatView) -> Option<BotGoal> {
+    let all = view.public
+    if all.longest_road == .Some(b.seat) { return .None }
+    let me = all.players[b.seat]
+    let target: u8 = 5
+    if all.longest_road is .Some(holder) {
+        target = all.players[holder].route_length + 1
+    } else {
+        for player in all.players {
+            if player.seat != b.seat { target = std.num.max(target, player.route_length + 1) }
+        }
+    }
+    let most = b.style.route.to_u8()
+    if target > me.route_length + most || me.roads_left == 0 { return .None }
+    let net = BotNet { roads: b.roads.clone(), used: [false; 109] }
+    let first: Option<u8> = .None
+    for built in 1..=std.num.min(most, me.roads_left) {
+        let best: u8 = 0
+        let pick: u8 = 0
+        for edge in 0..edges_on(b.large) {
+            if net.roads[edge].is_some() || !edge_joins_network(b.buildings, net.roads, b.seat, edge) { continue }
+            let length = bot_route_through(b, mut net, edge)
+            if length > best {
+                best = length
+                pick = edge
+            }
+        }
+        if best == 0 { return .None }
+        net.roads[pick] = .Some(b.seat)
+        if first.is_none() { first = .Some(pick) }
+        if best >= target {
+            return .Some(BotGoal {
+                aim: .Route
+                roads: built
+                edge: first ?? pick
+                cost: ResourceCounts { by: [built, built, 0, 0, 0] }
+                points: 2
+                value: b.style.route_value
+                patience: bot_patience(b)
+            })
+        }
+    }
+    .None
+}
+
+/// The longest line of own roads that contains this one, as if it were built.
+priv fn bot_route_through(b: BotSight, mut net: BotNet, edge: u8) -> u8 {
+    let ends = edge_corners(b.large, edge)
+    net.used[edge] = true
+    let best = bot_route_side(b, mut net, ends[0], .Some(ends[1])) + 1
+    net.used[edge] = false
+    best
+}
+
+/// The most roads from this corner on, plus, if there is another end, the most that then go on from there.
+priv fn bot_route_side(b: BotSight, mut net: BotNet, corner: u8, other: Option<u8>) -> u8 {
+    let best: u8 = 0
+    if other is .Some(end) { best = bot_route_side(b, mut net, end, .None) }
+    if b.buildings[corner] is .Some(building) && building.seat != b.seat { return best }
+    for edge in corner_edges(b.large, corner) {
+        if net.used[edge] || net.roads[edge] != .Some(b.seat) { continue }
+        net.used[edge] = true
+        best = std.num.max(best, bot_route_side(b, mut net, edge_far_end(b.large, edge, corner), other) + 1)
+        net.used[edge] = false
+    }
+    best
+}

@@ -1,0 +1,10 @@
+{
+  "type": "friend_request",
+  "player": {
+    "user_id": "00000000-0000-4000-8000-000000000002",
+    "display_name": "Bruno",
+    "avatar": "ship",
+    "is_guest": false
+  },
+  "asked_at": 1767225600000
+}

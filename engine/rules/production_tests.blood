@@ -1,0 +1,137 @@
+namespace engine
+
+/// Entropy whose two draws are `a` and `b`, as long as both are below what is drawn from.
+pub fn production_entropy(a: u8, b: u8) -> Vec<u8> { [0, 0, 0, a, 0, 0, 0, b] }
+
+/// What a spectator hears of a move.
+pub fn production_told(s: Step) -> Vec<PublicEvent> {
+    for one in s.log.deliveries(s.state.seats()) {
+        if one is .Spectator { events } { return events.clone() }
+    }
+    []
+}
+
+/// The fixture before the roll, with hands dealt from the supply.
+pub fn production_state(hands: [[u8; 5]; 4]) -> State {
+    let state = fixture_state(.Roll(fixture_turn()))
+    for seat in 0..4u8 { state.receive(seat, ResourceCounts { by: hands[seat] }) }
+    state
+}
+
+/// Seat 0 rolls these dice.
+priv fn production_rolled(state: State, dice: [u8; 2]) -> Step fails { Refusal } {
+    let s = fixture_play(state, 0, .RollDice, production_entropy(dice[0] - 1, dice[1] - 1))?
+    assert state_is_sound(s.state)
+    s
+}
+
+/// A hand without cards.
+pub const PRODUCTION_NONE: [u8; 5] = [0; 5]
+
+test "R-PROD-1, R-PROD-3 and R-PROD-8: the total pays every player at once and the action phase starts" {
+    let s = production_rolled(production_state([PRODUCTION_NONE; 4]), [3, 5])?
+    assert production_told(s) == [
+        .DiceRolled { seat: 0, dice: [3, 5] },
+        .ResourcesProduced {
+            hexes: [1, 15]
+            gains: [Gain { seat: 0, cards: cards_of(.Wood, 1) }, Gain { seat: 1, cards: cards_of(.Wheat, 1) }, Gain { seat: 3, cards: cards_of(.Wood, 1) }]
+            shortages: []
+        },
+    ]
+    assert s.state.players[0].resources == cards_of(.Wood, 1) && s.state.players[1].resources == cards_of(.Wheat, 1)
+    assert s.state.players[2].resources == NO_CARDS && s.state.players[3].resources == cards_of(.Wood, 1)
+    assert s.state.supply == ResourceCounts { by: [17, 19, 19, 18, 19] }
+    assert s.state.phase == .Main { turn: fixture_turn(), dice: [3, 5], trade: Trade.none() }
+}
+
+test "R-PROD-1: a 7 produces nothing" {
+    let s = production_rolled(production_state([PRODUCTION_NONE; 4]), [6, 1])?
+    assert production_told(s) == [.DiceRolled { seat: 0, dice: [6, 1] }]
+    assert s.state.supply == ResourceCounts { by: [19; 5] }
+    assert s.state.phase == .MoveRobber { turn: fixture_turn(), cause: .Seven, resume: .Main([6, 1]) }
+}
+
+test "R-PROD-2 and R-ROB-9: the hex with the robber does not produce, the other with the number does" {
+    let state = production_state([PRODUCTION_NONE; 4])
+    state.robber = 15
+    let s = production_rolled(state, [4, 4])?
+    assert production_told(s)[1] == .ResourcesProduced { hexes: [1], gains: [Gain { seat: 1, cards: cards_of(.Wheat, 1) }], shortages: [] }
+}
+
+test "R-PROD-2: a hex without buildings produces for nobody, and the event still comes" {
+    let state = production_state([PRODUCTION_NONE; 4])
+    state.robber = 18
+    let s = production_rolled(state, [4, 6])?
+    assert production_told(s)[1] == .ResourcesProduced { hexes: [7], gains: [], shortages: [] }
+}
+
+test "R-PROD-3: two cards for a city, and one more for each other building" {
+    let state = production_state([PRODUCTION_NONE; 4])
+    state.buildings[41] = .Some(Building { seat: 3, piece: .City })
+    state.buildings[42] = .Some(Building { seat: 3, piece: .Settlement })
+    let s = production_rolled(state, [2, 6])?
+    assert s.state.players[0].resources == cards_of(.Wood, 1) && s.state.players[3].resources == cards_of(.Wood, 3)
+}
+
+test "R-PROD-4: a supply that is just enough pays everyone and tells no number (O-VIEW-3)" {
+    let s = production_rolled(production_state([PRODUCTION_NONE, PRODUCTION_NONE, [17, 0, 0, 0, 0], PRODUCTION_NONE]), [3, 5])?
+    assert s.state.supply.of(.Wood) == 0
+    assert s.state.players[0].resources.of(.Wood) == 1 && s.state.players[3].resources.of(.Wood) == 1
+    assert production_told(s)[1] is .ResourcesProduced { shortages, .. } && shortages.is_empty()
+}
+
+/// Hexes 10 and 15 are both forest with an 8. Seat 0 touches both from corner 31.
+priv fn production_two_forests(wood_held: u8) -> State {
+    let state = production_state([PRODUCTION_NONE, [wood_held, 0, 0, 0, 0], PRODUCTION_NONE, PRODUCTION_NONE])
+    state.board.hexes[10] = .Land { terrain: .Forest, number: 8 }
+    state.board.hexes[1] = .Land { terrain: .Fields, number: 11 }
+    state
+}
+
+test "R-PROD-4 and R-PROD-5: what is due adds up across hexes, and a shortage for several pays nobody" {
+    // Seat 0 is due 2, seats 2 and 3 are due 1 each.
+    let enough = production_rolled(production_two_forests(15), [2, 6])?
+    assert enough.state.players[0].resources.of(.Wood) == 2 && enough.state.players[2].resources.of(.Wood) == 1 && enough.state.supply.of(.Wood) == 0
+    let short = production_rolled(production_two_forests(16), [2, 6])?
+    assert production_told(short)[1] == .ResourcesProduced { hexes: [10, 15], gains: [], shortages: [Shortage { resource: .Wood, supply: 3, receiver: .None }] }
+    assert short.state.supply.of(.Wood) == 3 && short.state.players[0].resources == NO_CARDS
+}
+
+test "R-PROD-6: the only player due takes what is left, from two hexes too" {
+    let state = production_two_forests(18)
+    state.buildings[19] = .None
+    state.buildings[41] = .None
+    let s = production_rolled(state, [2, 6])?
+    assert production_told(s)[1] == .ResourcesProduced {
+        hexes: [10, 15]
+        gains: [Gain { seat: 0, cards: cards_of(.Wood, 1) }]
+        shortages: [Shortage { resource: .Wood, supply: 1, receiver: .Some(0) }]
+    }
+    assert s.state.supply.of(.Wood) == 0
+}
+
+test "R-PROD-6: with nothing left the only player due gets nothing, now or later" {
+    let s = production_rolled(production_state([[0, 19, 0, 0, 0], PRODUCTION_NONE, PRODUCTION_NONE, PRODUCTION_NONE]), [6, 6])?
+    assert production_told(s)[1] == .ResourcesProduced { hexes: [9], gains: [], shortages: [Shortage { resource: .Brick, supply: 0, receiver: .Some(3) }] }
+    assert s.state.players[3].resources == NO_CARDS
+}
+
+test "R-PROD-7: each resource is settled on its own, shortages in resource order" {
+    let one = production_rolled(production_state([PRODUCTION_NONE, PRODUCTION_NONE, [18, 0, 0, 0, 0], PRODUCTION_NONE]), [3, 5])?
+    assert production_told(one)[1] == .ResourcesProduced {
+        hexes: [1, 15]
+        gains: [Gain { seat: 1, cards: cards_of(.Wheat, 1) }]
+        shortages: [Shortage { resource: .Wood, supply: 1, receiver: .None }]
+    }
+    let both = production_rolled(production_state([PRODUCTION_NONE, PRODUCTION_NONE, [18, 0, 0, 19, 0], PRODUCTION_NONE]), [3, 5])?
+    assert production_told(both)[1] == .ResourcesProduced {
+        hexes: [1, 15]
+        gains: []
+        shortages: [Shortage { resource: .Wood, supply: 1, receiver: .None }, Shortage { resource: .Wheat, supply: 0, receiver: .Some(1) }]
+    }
+}
+
+test "O-MOVE-1: only the active player rolls, and once" {
+    assert fixture_answer(production_state([PRODUCTION_NONE; 4]), 1, .Good(.RollDice)) == "seat_may_not_act R-TURN-6"
+    assert fixture_answer(fixture_main(), 0, .Good(.RollDice)) == "wrong_phase O-MOVE-1"
+}

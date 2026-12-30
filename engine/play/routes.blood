@@ -1,0 +1,72 @@
+/// The longest route (R-LONG-1 to R-LONG-3), by another way than the engine's search: every subset of a player's
+/// roads is tried. A set of roads is one line that uses none twice if it hangs together and at most two of its
+/// corners have an odd number of its roads. A corner with a rival's building ends the line, so there each road gets
+/// an end of its own.
+namespace play
+
+pub fn route(map: Island, buildings: [Option<engine.Building>], roads: [Option<u8>], seat: u8) -> u8 {
+    // The ends of each road as bits, after giving the corners small numbers.
+    let bits: Vec<u64> = []
+    let number: [u8; 80] = [NOWHERE; 80]
+    let next: u8 = 0
+    for edge in 0..roads.len().to_u8() {
+        if roads[edge] != .Some(seat) { continue }
+        let both: u64 = 0
+        for corner in map.ends[edge] {
+            let rival = if buildings[corner] is .Some(b) { b.seat != seat } else { false }
+            if rival || number[corner] == NOWHERE {
+                number[corner] = next
+                next += 1
+            }
+            both = both | (1u64 << number[corner].to_u32())
+        }
+        bits.push(both)
+    }
+    let sets = 1u64 << bits.len().to_u32()
+    // odd[s]: the corners with an odd number of the roads of set `s`.
+    let odd: Vec<u64> = Vec.with_capacity<u64>(sets)
+    odd.push(0)
+    let best: u8 = 0
+    let highest: u64 = 0
+    for set in 1..sets {
+        if set >= (2u64 << highest.to_u32()) { highest += 1 }
+        let ends = odd[set - (1u64 << highest.to_u32())] ^ bits[highest]
+        odd.push(ends)
+        let left = ends & (minus_one(ends))
+        if (left & (minus_one(left))) != 0 { continue }
+        let size: u8 = 0
+        let rest = set
+        while rest != 0 {
+            rest = rest & (rest - 1)
+            size += 1
+        }
+        if size > best && hangs_together(bits, set) { best = size }
+    }
+    best
+}
+
+priv fn hangs_together(bits: Vec<u64>, set: u64) -> bool {
+    let reached: u64 = 0
+    let left = set
+    while left != 0 {
+        let grew = false
+        for i in 0..bits.len() {
+            let one = 1u64 << i.to_u32()
+            if (left & one) == 0 || (reached != 0 && (bits[i] & reached) == 0) { continue }
+            reached = reached | bits[i]
+            left = left ^ one
+            grew = true
+        }
+        if !grew { return false }
+    }
+    true
+}
+
+pub fn routes(map: Island, state: engine.State) -> [u8; 6] {
+    let all: [u8; 6] = [0; 6]
+    for seat in 0..state.players.len().to_u8() { all[seat] = route(map, state.buildings, state.roads, seat) }
+    all
+}
+
+/// So that `x & minus_one(x)` takes away the lowest bit, also of 0.
+priv fn minus_one(x: u64) -> u64 { if x == 0 { 0 } else { x - 1 } }

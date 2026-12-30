@@ -1,0 +1,254 @@
+/// The phase table of contracts/rules.md section 14, written a second time from the contract. It uses the engine's
+/// types and board tables, but none of its rules: a mistake in both would hide itself.
+namespace phases
+
+pub const SEATS: u8 = 3
+const TARGET: u32 = 10
+const NOTHING: [u8; 5] = [0; 5]
+
+/// What this check remembers of the turn by itself, to compare with what the engine keeps in its phase.
+@derive(Copy, Eq)
+pub struct Memory {
+    /// Development cards played this turn.
+    pub played: u8 = 0
+    /// During a discard, a robber move, a theft or free roads: the phase that comes after them.
+    pub back: Option<engine.Resume> = .None
+    /// The move that ended the game.
+    pub won_by: Option<engine.MoveKind> = .None
+}
+
+pub fn is_card(kind: engine.MoveKind) -> bool { kind is .PlayKnight | .PlayRoadBuilding | .PlayYearOfPlenty | .PlayMonopoly }
+
+/// The columns "who may act" and "legal moves", with R-DEV-3. Place, cards and terms are not in the table.
+pub fn table_allows(state: engine.State, memory: Memory, seat: u8, kind: engine.MoveKind) -> bool {
+    match state.phase {
+        .FirstPlayer { round } => {
+            for one in round {
+                if one.seat == seat && one.dice.is_none() { return kind is .RollFirst }
+            }
+            false
+        }
+        .SetupSettlement { active, .. } => seat == active && kind is .PlaceSettlement
+        .SetupRoad { active, .. } => seat == active && kind is .PlaceRoad
+        .Roll { turn } => seat == turn.active && (kind is .RollDice || (is_card(kind) && memory.played == 0))
+        .Discard { pending, .. } => kind is .Discard && pending.contains(seat)
+        .MoveRobber { turn, .. } => seat == turn.active && kind is .MoveRobber
+        .Steal { turn, .. } => seat == turn.active && kind is .Steal
+        .RoadBuilding { turn, .. } => seat == turn.active && kind is .PlaceRoad
+        .Main { turn, trade, .. } => {
+            if seat != turn.active {
+                if kind is .AcceptTrade | .DeclineTrade { return trade.offer is .Some(open) && open is .Offer { .. } }
+                return kind is .ProposeTrade | .WithdrawProposal
+            }
+            if is_card(kind) { return memory.played == 0 }
+            kind is .BuildRoad | .BuildSettlement | .BuildCity | .BuyDevelopment | .TradeSupply | .OfferTrade | .CancelOffer | .ConfirmTrade | .EndTurn
+        }
+        .Finished { .. } => false
+    }
+}
+
+pub fn turn_of(phase: engine.Phase) -> Option<engine.Turn> {
+    match phase {
+        .FirstPlayer { .. } | .SetupSettlement { .. } | .SetupRoad { .. } => .None
+        .Roll { turn } => .Some(turn)
+        .Discard { turn, .. } => .Some(turn)
+        .MoveRobber { turn, .. } => .Some(turn)
+        .Steal { turn, .. } => .Some(turn)
+        .Main { turn, .. } => .Some(turn)
+        .RoadBuilding { turn, .. } => .Some(turn)
+        .Finished { turn } => .Some(turn)
+    }
+}
+
+/// R-WIN-1, hidden cards included.
+pub fn points(state: engine.State, seat: u8) -> u32 {
+    let sum: u32 = state.players[seat].development.by[1].to_u32()
+    if turn_of(state.phase) is .Some(turn) && turn.active == seat { sum += turn.bought.by[1].to_u32() }
+    for spot in state.buildings {
+        if spot is .Some(b) && b.seat == seat { sum += if b.piece == .City { 2u32 } else { 1 } }
+    }
+    if state.longest_road == .Some(seat) { sum += 2 }
+    if state.largest_army == .Some(seat) { sum += 2 }
+    sum
+}
+
+/// R-ROB-4.
+priv fn opponents_at(state: engine.State, hex: u8, seat: u8) -> u8 {
+    let there: [bool; 4] = [false; 4]
+    for corner in engine.HEX_CORNERS[hex] {
+        if state.buildings[corner] is .Some(b) { there[b.seat] = true }
+    }
+    there[seat] = false
+    let n: u8 = 0
+    for one in there {
+        if one { n += 1 }
+    }
+    n
+}
+
+/// R-DEV-9: a road left, and an empty edge that R-BLD-4 allows.
+pub fn free_road_possible(state: engine.State, seat: u8) -> bool {
+    let used: u8 = 0
+    for road in state.roads {
+        if road == .Some(seat) { used += 1 }
+    }
+    if used >= 15 { return false }
+    for edge in 0..72u64 {
+        if state.roads[edge].is_some() { continue }
+        for corner in engine.EDGE_CORNERS[edge] {
+            if state.buildings[corner] is .Some(b) {
+                if b.seat == seat { return true }
+                continue
+            }
+            for other in engine.CORNER_EDGES[corner] {
+                if state.roads[other] == .Some(seat) { return true }
+            }
+        }
+    }
+    false
+}
+
+/// All cards of the game by kind: 5 resources, 5 development cards.
+pub fn all_cards(state: engine.State) -> [u32; 10] {
+    let sum: [u32; 10] = [0; 10]
+    for i in 0..5u64 {
+        sum[i] = state.supply.by[i].to_u32()
+        for player in state.players {
+            sum[i] += player.resources.by[i].to_u32()
+            sum[5 + i] += player.development.by[i].to_u32()
+        }
+        if turn_of(state.phase) is .Some(turn) { sum[5 + i] += turn.bought.by[i].to_u32() }
+    }
+    for card in state.deck { sum[5 + card.index().to_u64()] += 1 }
+    for player in state.players {
+        // Played cards have no victory_point.
+        sum[5] += player.played.by[0].to_u32()
+        for i in 1..4u64 { sum[6 + i] += player.played.by[i].to_u32() }
+    }
+    sum
+}
+
+priv fn hand(state: engine.State, seat: u8) -> u32 {
+    let n: u32 = 0
+    for count in state.players[seat].resources.by { n += count.to_u32() }
+    n
+}
+
+/// After the rolls for first player (R-FIRST-1, R-FIRST-2).
+priv fn after_first(state: engine.State, round: Vec<engine.FirstPlayerRoll>, seat: u8, dice: [u8; 2]) -> engine.Phase {
+    let now = [if one.seat == seat { engine.FirstPlayerRoll { seat, dice: .Some(dice) } } else { one } for one in round]
+    let most: u8 = 0
+    for one in now {
+        let .Some(d) = one.dice else { return .FirstPlayer(now) }
+        most = std.num.max(most, d[0] + d[1])
+    }
+    let best = [one.seat for one in now if one.dice is .Some(d) && d[0] + d[1] == most]
+    if best.len() > 1 { return .FirstPlayer([engine.FirstPlayerRoll { seat: one, dice: .None } for one in best]) }
+    if state.config.mode == .Variable { return .SetupSettlement { first: best[0], round: 1, active: best[0] } }
+    .Roll(engine.Turn { number: 1, first: best[0], active: best[0], development_played: false, bought: engine.DevelopmentCounts { by: NOTHING } })
+}
+
+/// Who places the `n`-th settlement and road, from 0 (R-SET-1, R-SET-2).
+pub fn setup_seat(first: u8, n: u8) -> u8 { (first + if n < SEATS { n } else { 2 * SEATS - 1 - n }) % SEATS }
+
+pub fn count_buildings(state: engine.State) -> u8 {
+    let n: u8 = 0
+    for spot in state.buildings {
+        if spot.is_some() { n += 1 }
+    }
+    n
+}
+
+/// The phase after a legal move, and what to remember. `after` gives the pieces and hands, and the open trade.
+pub fn table_next(before: engine.State, memory: Memory, seat: u8, move_: engine.Move, dice: [u8; 2], after: engine.State) -> (engine.Phase, Memory) {
+    let kind = move_.kind()
+    let m = memory
+    let next: engine.Phase = match before.phase {
+        .FirstPlayer { round } => return (after_first(before, round, seat, dice), m)
+        .SetupSettlement { first, round, active } => {
+            let corner: u8 = if move_ is .PlaceSettlement { corner: at } { at } else { 99 }
+            return (.SetupRoad { first, round, active, settlement: corner }, m)
+        }
+        .SetupRoad { first, .. } => {
+            let placed = count_buildings(before)
+            if placed == 2 * SEATS {
+                return (.Roll(engine.Turn { number: 1, first, active: first, development_played: false, bought: engine.DevelopmentCounts { by: NOTHING } }), m)
+            }
+            return (.SetupSettlement { first, round: if placed < SEATS { 1 } else { 2 }, active: setup_seat(first, placed) }, m)
+        }
+        .Roll { turn } => {
+            if kind is .RollDice {
+                if dice[0] + dice[1] != 7 { .Main { turn, dice, trade: closed() } } else {
+                    m.back = .Some(.Main(dice))
+                    let owing = [one for one in 0..SEATS if hand(before, one) > 7]
+                    if owing.len() > 0 { .Discard { turn, dice, pending: owing } } else { .MoveRobber { turn, cause: .Seven, resume: .Main(dice) } }
+                }
+            } else { after_card(turn, .Roll, kind, seat, after, mut m) }
+        }
+        .Discard { turn, dice: rolled, pending } => {
+            let left = [one for one in pending if one != seat]
+            if left.len() > 0 { .Discard { turn, dice: rolled, pending: left } } else { .MoveRobber { turn, cause: .Seven, resume: m.back ?? .Roll } }
+        }
+        .MoveRobber { turn, .. } => {
+            let hex: u8 = if move_ is .MoveRobber { hex: to } { to } else { 0 }
+            if opponents_at(before, hex, seat) > 1 { .Steal { turn, resume: m.back ?? .Roll } } else { go_back(turn, mut m) }
+        }
+        .Steal { turn, .. } => go_back(turn, mut m)
+        .RoadBuilding { turn, remaining, .. } => {
+            if remaining == 2 && free_road_possible(after, seat) { .RoadBuilding { turn, remaining: 1, resume: m.back ?? .Roll } } else { go_back(turn, mut m) }
+        }
+        .Main { turn, dice: rolled, .. } => {
+            if is_card(kind) { after_card(turn, .Main(rolled), kind, seat, after, mut m) }
+            else if kind is .EndTurn {
+                m = Memory {}
+                .Roll(engine.Turn { number: turn.number + 1, first: turn.first, active: (turn.active + 1) % SEATS, development_played: false, bought: engine.DevelopmentCounts { by: NOTHING } })
+            } else {
+                let now = turn
+                if kind is .BuyDevelopment { now.bought.by[before.deck[0].index()] += 1 }
+                // What stays open between players is no business of the phase table, except that these moves close it.
+                let closes = kind is .BuildRoad | .BuildSettlement | .BuildCity | .BuyDevelopment | .TradeSupply | .ConfirmTrade
+                let trade = if !closes && after.phase is .Main { trade: open, .. } { open.clone() } else { closed() }
+                .Main { turn: now, dice: rolled, trade }
+            }
+        }
+        .Finished { turn } => .Finished(turn)
+    }
+    // R-WIN-2, R-WIN-5: only the player whose turn it now is can win.
+    if turn_of(next) is .Some(turn) && points(after, turn.active) >= TARGET {
+        m.back = .None
+        m.won_by = .Some(kind)
+        return (.Finished(turn), m)
+    }
+    (next, m)
+}
+
+priv fn closed() -> engine.Trade { engine.Trade { offer: .None, proposals: [] } }
+
+/// The return phase.
+priv fn go_back(turn: engine.Turn, mut m: Memory) -> engine.Phase {
+    let to = m.back ?? .Roll
+    m.back = .None
+    in_phase(to, turn)
+}
+
+priv fn in_phase(to: engine.Resume, turn: engine.Turn) -> engine.Phase {
+    match to {
+        .Roll => .Roll(turn)
+        .Main { dice } => .Main { turn, dice, trade: closed() }
+    }
+}
+
+priv fn after_card(turn: engine.Turn, here: engine.Resume, kind: engine.MoveKind, seat: u8, after: engine.State, mut m: Memory) -> engine.Phase {
+    let now = turn
+    now.development_played = true
+    m.played += 1
+    if kind is .PlayKnight {
+        m.back = .Some(here)
+        return .MoveRobber { turn: now, cause: .Knight, resume: here }
+    }
+    if kind is .PlayRoadBuilding && free_road_possible(after, seat) {
+        m.back = .Some(here)
+        return .RoadBuilding { turn: now, remaining: 2, resume: here }
+    }
+    in_phase(here, now)
+}

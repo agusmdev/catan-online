@@ -1,0 +1,1 @@
+{"type": "closing", "reason": "server_restart", "action": "reconnect", "retry_after_ms": 2400}

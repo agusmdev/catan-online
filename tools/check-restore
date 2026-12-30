@@ -1,0 +1,529 @@
+#!/usr/bin/env python3
+"""Lose a running game, and get it back from a backup made with tools/backup.
+
+    tools/check-restore             check HEAD
+    tools/check-restore COMMIT      check another commit
+
+Four accounts finish a ranked game, three guests play the first turns of a game with a clock,
+and one guest plays with two bots. While they are connected, tools/backup makes a backup. Then
+the containers and the volume are deleted, and the backup is restored into a new database. It
+holds the same rows, with the same owner and rights. The accounts sign in and have their
+ratings, nobody was signed out, and the guests go on with the same games: same cards, same
+move number, the bots play, and the clock gives back the time of the outage.
+
+It also proves what must not happen: a damaged or half-written file, one of another database,
+or a database with data is refused before the game stops, and a restore that fails changes
+nothing.
+
+What is not committed is not checked. It needs Docker and the tools of tools/setup-machine.
+Like tools/check-images, whose code it uses, it builds from a clean copy, under a project name
+(`comarca-restore-test`) and ports of its own, and removes only what it created, also after a
+failure or Ctrl-C.
+"""
+
+import argparse
+import fcntl
+import gzip
+import importlib.util
+import json
+import os
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+_loader = SourceFileLoader("check_images", str(Path(__file__).with_name("check-images")))
+images = importlib.util.module_from_spec(importlib.util.spec_from_loader("check_images", _loader))
+_loader.exec_module(images)
+images.PROJECT = PROJECT = "comarca-restore-test"
+images.PORTS = {"BACKEND_PORT": 39195, "FRONTEND_PORT": 33100, "DB_PORT": 35532}
+Failed, need, run, step = images.Failed, images.need, images.run, images.step
+
+NAMES = ("Ana", "Luis", "Eva")
+PASSWORD = "correct-horse-battery-staple"
+RULES_VERSION = 1
+TURN_SECONDS = 30  # The shortest a room allows, so that the outage can outlast it.
+ALIVE_SECONDS = 5  # How old the server's last sign of life may be in a backup (WS-CLOCK-4).
+SLACK_SECONDS = 1.5
+
+
+# --- What happens to the game, with the Python packages of the copy's backend ------------
+
+
+def compose(*arguments: str) -> str:
+    return run("docker", "compose", "--progress", "plain", *arguments)
+
+
+def backup(*arguments: object, **environment: str) -> str:
+    return run("tools/backup", *arguments, env=os.environ | environment)
+
+
+def refused(*arguments: object) -> str:
+    try:
+        backup(*arguments)
+    except Failed as failure:
+        return str(failure)
+    raise Failed(f"tools/backup {' '.join(map(str, arguments))} was not refused")
+
+
+def database(line: str, sql: str = "") -> str:
+    """Run a shell line in the container of the database, with this input."""
+    command = ["docker", "compose", "exec", "-T", "db", "sh", "-c", line]
+    done = subprocess.run(command, input=sql, capture_output=True, text=True, timeout=90)
+    need(done.returncode == 0, f"{line}: {done.stderr}")
+    return done.stdout
+
+
+def ask(sql: str) -> list[str]:
+    return database("psql -X -At -v ON_ERROR_STOP=1 -U app -d app", sql).splitlines()
+
+
+def rows_of(dump: str) -> list[str]:
+    # The key of these two lines is new each time.
+    return [
+        line for line in dump.splitlines() if not line.startswith(("\\restrict", "\\unrestrict"))
+    ]
+
+
+def need_same_rows(file: Path) -> str:
+    """The database is what the file says: every definition and every row."""
+    command = [
+        "docker",
+        "compose",
+        "exec",
+        "-T",
+        "db",
+        "sh",
+        "-c",
+        "gunzip | pg_restore -O -x -f -",
+    ]
+    with file.open("rb") as packed:
+        told = subprocess.run(command, stdin=packed, capture_output=True, text=True, timeout=90)
+    need(told.returncode == 0, f"cannot read {file}: {told.stderr}")
+    saved, now = rows_of(told.stdout), rows_of(database("pg_dump -O -x -U app -d app"))
+    # Without the lines themselves: they hold secrets.
+    different = [n for n, (a, b) in enumerate(zip(saved, now, strict=False)) if a != b]
+    need(len(saved) == len(now) and not different,
+         f"{len(saved)} lines in the backup, {len(now)} in the database, not the same from "
+         f"line {different[:1]}")  # fmt: skip
+    return f"all {len(now)} lines of definitions and rows are those of the backup"
+
+
+def rights() -> list[str]:
+    """Who owns what, and who may do what: of the schema, its tables, types and sequences."""
+    return ask("""
+        SELECT 'schema', nspname, nspowner::regrole, a.grantee::regrole, a.privilege_type
+          FROM pg_namespace LEFT JOIN aclexplode(nspacl) a ON true WHERE nspname = 'public'
+        UNION ALL SELECT 'relation ' || relkind::text, relname, relowner::regrole,
+            a.grantee::regrole, a.privilege_type
+          FROM pg_class LEFT JOIN aclexplode(relacl) a ON true
+          WHERE relnamespace = 'public'::regnamespace
+        UNION ALL SELECT 'type', typname, typowner::regrole, NULL, NULL
+          FROM pg_type WHERE typnamespace = 'public'::regnamespace AND typtype = 'e'
+        UNION ALL SELECT 'later', defaclobjtype::text, defaclrole::regrole,
+            a.grantee::regrole, a.privilege_type
+          FROM pg_default_acl, aclexplode(defaclacl) a
+        ORDER BY 1, 2, 3, 4, 5;
+    """)
+
+
+def need_plain_user() -> None:
+    """The server is connected, and only as the user that can read and write rows."""
+    users = ask("""
+        SELECT DISTINCT usename, rolsuper FROM pg_stat_activity JOIN pg_roles ON rolname = usename
+        WHERE datname = 'app' AND client_addr IS NOT NULL;
+    """)
+    need(users == ["app_server|f"], f"the server is connected as {users}")
+
+
+def seconds_left(snapshot: dict, seat: int) -> tuple[float, float]:
+    """Seconds left on the clock of a seat, and when it runs out."""
+    clocks = snapshot["clocks"]
+    clock = next(clock for clock in clocks["seats"] if clock["seat"] == seat)
+    need(clock["type"] == "running", f"the clock of seat {seat} is {clock}")
+    return (clock["deadline"] - clocks["server_time"]) / 1000, clock["deadline"] / 1000
+
+
+def story(api: str, origin: str, folder: Path) -> None:
+    import httpx
+
+    from app.engine import bot_move
+    from tests.e2e.helpers import create_guest, create_room, join_room, start_room
+    from tests.e2e.sockets import SocketClient
+    from tests.e2e.table import Table, watch_game
+
+    def signed_in(token: str) -> httpx.Client:
+        headers = {"Authorization": f"Bearer {token}"}
+        return httpx.Client(base_url=api, timeout=15, headers=headers)
+
+    def register(name: str) -> tuple[str, str]:
+        email = f"{name.lower()}@example.com"
+        body = {"email": email, "raw_password": PASSWORD, "display_name": name}
+        made = httpx.post(f"{api}/auth/register", json=body, timeout=30).raise_for_status()
+        return email, made.json()["id"]
+
+    def play_ranked() -> list[tuple[str, str]]:
+        """Four accounts find each other and leave, so bots end the game: four ratings."""
+        accounts = [register(name) for name in ("Marta", "Pablo", "Ines", "Hugo")]
+        sockets = [SocketClient(api, origin=origin) for _ in accounts]
+        people = [signed_in(token) for _, token in accounts]
+        for socket, (_, token) in zip(sockets, accounts, strict=True):
+            socket.hello(token)
+        for person in people:
+            person.post("/queue").raise_for_status()
+        found = [
+            s.receive("queue", lambda m: m["status"]["type"] == "matched", 30) for s in sockets
+        ]
+        for person in people:
+            person.post(f"/games/{found[0]['status']['game_id']}/leave").raise_for_status()
+        for socket in sockets:
+            socket.close()
+        deadline = time.monotonic() + 120
+        while not all(profile["rating"]["games_played"] for profile in profiles(accounts)):
+            need(time.monotonic() < deadline, "the ranked game does not end")
+            time.sleep(0.5)
+        return accounts
+
+    def profiles(accounts: list[tuple[str, str]]) -> list[dict]:
+        """What each account sees of itself, with the session it had."""
+        seen = []
+        for _, token in accounts:
+            with signed_in(token) as person:
+                me = person.get("/users/me").raise_for_status().json()
+                paths = {"rating": "", "place": "/place", "changes": "/changes"}
+                seen.append({"me": me} | {
+                    name: person.get(f"/ratings/{me['id']}{path}").raise_for_status().json()
+                    for name, path in paths.items()
+                })  # fmt: skip
+        return seen
+
+    def sit_with_bots() -> tuple[SocketClient, dict]:
+        socket = SocketClient(api, origin=origin)
+        socket.hello(lone)
+        socket.send(watch_game(bot_game))
+        return socket, socket.receive("seat_snapshot")
+
+    def play_beside_bots(socket: SocketClient, news: dict) -> tuple[dict, int]:
+        """Play until the guest's next turn, after the dice. The bots then wait for them."""
+        by_bots, ended = 0, False
+        deadline = time.monotonic() + 120
+        while True:
+            need(time.monotonic() < deadline, f"the bots are slow: {by_bots} moves")
+            seq, public = news["seq"], news["view"]["public"]
+            phase = public["phase"]
+            if 0 in public["must_act"]:
+                mine = phase["type"] == "main"
+                if mine and ended:
+                    return news, by_bots
+                ended = ended or mine
+                move = (
+                    {"type": "end_turn"} if mine else bot_move(RULES_VERSION, news["view"], "easy")
+                )
+                socket.send({
+                    "type": "move", "game_id": bot_game, "expected_seq": seq,
+                    "client_move_id": str(uuid.uuid4()), "move": move,
+                })  # fmt: skip
+            is_new = lambda update, seq=seq: update["seq"] > seq  # noqa: E731
+            news = socket.receive("seat_update", is_new, timeout=30)
+            by_bots += news["origin"] == "bot"
+
+    def sit() -> Table:
+        players = [SocketClient(api, origin=origin) for _ in tokens]
+        for player, token in zip(players, tokens, strict=True):
+            player.hello(token)
+        return Table(game_id, players)
+
+    def active(table: Table) -> int:
+        return table.views[0]["public"]["must_act"][0]
+
+    def play_to_next_turn(table: Table) -> None:
+        """End the turn, if it is one, and play until somebody has rolled the dice."""
+        if table.phase["type"] == "main":
+            table.play(active(table), {"type": "end_turn"})
+        while table.phase["type"] != "main":
+            seat = active(table)
+            # The engine of the image, playing a seat from its own view.
+            table.play(seat, bot_move(RULES_VERSION, table.views[seat], "easy"))
+
+    def start_and_compare() -> Table:
+        """The game is as it was in the backup, and so is its clock."""
+        compose("up", "-d", "--no-build", "--wait", "--wait-timeout", "90", "backend")
+        table = sit()
+        need(table.seq == saved_seq, f"the game is at move {table.seq}, not {saved_seq}")
+        need(table.views == saved_views, "a seat sees another game than before")
+        left, _ = seconds_left(table.watch(seat, table.players[seat]), seat)
+        low, high = ends - after - SLACK_SECONDS, ends - before + ALIVE_SECONDS + SLACK_SECONDS
+        need(low < left < high, f"{left:.1f} s on the clock, not {low:.1f} to {high:.1f}")
+        found(f"same cards at move {saved_seq}, and {left:.0f} s on the clock")
+
+        socket, news = sit_with_bots()
+        need((news["seq"], news["view"]) == (bot_news["seq"], bot_news["view"]),
+             "the game with bots is another than before")  # fmt: skip
+        news, by_bots = play_beside_bots(socket, news)
+        socket.close()
+        found(f"with bots: from move {bot_news['seq']} to {news['seq']}, {by_bots} by the bots")
+
+        need(profiles(accounts) == saved_profiles, "an account or a rating is another than before")
+        for email, _ in accounts:
+            body = {"email": email, "password": PASSWORD}
+            httpx.post(f"{api}/auth/login", json=body, timeout=30).raise_for_status()
+        found(f"{len(accounts)} accounts: still signed in, same ratings, and the password works")
+
+        need(rights() == saved_rights, "other owners or rights than before")
+        need_plain_user()
+        with urllib.request.urlopen(f"{api}/health", timeout=10) as answer:
+            health = json.load(answer)
+        need(health["processes"] == 2 and health["listening"], f"/health says {health}")
+        found("same owners and rights, and two processes that are no superuser")
+        return table
+
+    pool = ThreadPoolExecutor(4)
+    with step("four accounts end a ranked game, and a guest plays with bots") as found:
+        accounts = play_ranked()
+        saved_profiles = profiles(accounts)
+        found("ratings " + ", ".join(str(seen["rating"]["rating"]) for seen in saved_profiles))
+        with httpx.Client(base_url=api, timeout=15) as client:
+            lone = create_guest(client, display_name="Sola")["id"]
+        with signed_in(lone) as client:
+            bot_game = start_room(client)["game_id"]
+        lone_socket, bot_news = sit_with_bots()
+        bot_news, by_bots = play_beside_bots(lone_socket, bot_news)
+        found(f"with bots: {bot_news['seq']} moves, {by_bots} by the bots")
+
+    with step("three guests play") as found:
+        with httpx.Client(base_url=api, timeout=15) as client:
+            tokens = [create_guest(client, display_name=name)["id"] for name in NAMES]
+        host, *friends = [signed_in(token) for token in tokens]
+        room = create_room(host, players=3, turn_seconds=TURN_SECONDS)
+        path = f"/rooms/{room['room_id']}"
+        for friend in friends:
+            join_room(friend, room)
+            friend.put(f"{path}/ready", json={"ready": True}).raise_for_status()
+        game_id = host.post(f"{path}/start").raise_for_status().json()["game_id"]
+        table = sit()
+        for _ in range(3):
+            play_to_next_turn(table)
+        found(f"{table.seq} moves")
+
+    with step("backup of the running game") as found:
+        seat, saved_seq, saved_views = active(table), table.seq, dict(table.views)
+        _, ends = seconds_left(table.watch(seat, table.players[seat]), seat)
+        before = time.time()
+        backup()
+        after = time.time()
+        (file,) = (folder / "backups").iterdir()
+        modes = [stat.S_IMODE(path.stat().st_mode) for path in (file, file.parent)]
+        need(modes == [0o600, 0o700], f"others can read the backup: {[oct(m) for m in modes]}")
+        play_to_next_turn(table)
+        saved_rights = rights()
+        need_plain_user()
+        found(f"{after - before:.1f} s, only the owner can read it, and nobody was disconnected")
+
+    with step("old backups are deleted, and only those of this game") as found:
+        old = folder / "old"
+        old.mkdir()
+        noon = datetime.now(UTC).replace(hour=12)
+        days = [f"{noon - timedelta(days=day):%Y%m%d}" for day in range(1, 6)]
+        mine = [f"{PROJECT}_{day}T{hour}0000Z.dump.gz" for day in days for hour in ("10", "11")]
+        others = ["notes.txt", f"{PROJECT}_other_{days[4]}T100000Z.dump.gz", f"x{mine[-1]}"]
+        for name in (*mine, *others):
+            (old / name).touch()
+        # What a killed backup left, and one that is being written.
+        killed, others = f"{mine[0]}.1.part", [*others, f"{mine[0]}.2.part"]
+        for name in (killed, others[-1]):
+            (old / name).touch()
+        os.utime(old / killed, (0, 0))
+        backup(BACKUP_DIR=str(old), BACKUP_KEEP="2", BACKUP_KEEP_DAYS="3")
+        left = {path.name for path in old.iterdir()}
+        (new,) = left - {*mine, *others}
+        # The two newest, and the newest of each of three days.
+        expected = {new, *others, *(f"{PROJECT}_{day}T110000Z.dump.gz" for day in days[:2])}
+        need(left == expected, f"these are left: {sorted(left)}")
+        found(f"{len(mine) + 1} backups, 3 kept")
+
+    with step("a backup that is stopped leaves nothing") as found:
+        there = set(file.parent.iterdir())
+        halfway = subprocess.Popen(["tools/backup"], start_new_session=True)
+        deadline = time.monotonic() + 60
+        while set(file.parent.iterdir()) == there:
+            need(halfway.poll() is None and time.monotonic() < deadline, "it wrote nothing")
+            time.sleep(0.01)
+        os.killpg(halfway.pid, signal.SIGTERM)
+        need(halfway.wait(60) != 0, "it was not stopped")
+        need(set(file.parent.iterdir()) == there, "it left a file")
+
+    with step("damaged files are refused, and nothing stops") as found:
+        whole = file.read_bytes()
+        size = len(whole)
+
+        def changed(place: int) -> bytes:
+            return whole[:place] + bytes([whole[place] ^ 1]) + whole[place + 1 :]
+
+        bad = {
+            "empty": b"",
+            "half-written": whole[: size // 2],
+            "without its last byte": whole[:-1],
+            **{f"changed at {place}": changed(place)
+               for place in (40, size // 20, size // 2, size * 9 // 10, size - 6)},
+            # Good as a file, but its content is cut off or of another database.
+            "cut before it was packed": gzip.compress(gzip.decompress(whole)[: -size // 2]),
+            "another database": subprocess.run(
+                ["docker", "compose", "exec", "-T", "db", "sh", "-c",
+                 "pg_dump -Fc -Z0 -U app -d postgres | gzip"],
+                capture_output=True, check=True, timeout=60).stdout,
+        }  # fmt: skip
+        container = f"{PROJECT}-backend-1"
+        started = images.docker("inspect", "-f", "{{.State.StartedAt}}", container)
+
+        def try_it(number: int, content: bytes) -> None:
+            damaged = folder / f"damaged-{number}.dump.gz"
+            damaged.write_bytes(content)
+            for command in (["check", damaged], ["restore", damaged, "--overwrite"]):
+                need("backup of this game" in refused(*command), "another reason than the damage")
+
+        list(pool.map(try_it, range(len(bad)), bad.values()))
+        need(images.docker("inspect", "-f", "{{.State.StartedAt}}", container) == started,
+             "the server was stopped")  # fmt: skip
+        play_to_next_turn(table)
+        found(", ".join(bad))
+
+    with step("everything is lost: docker compose down -v") as found:
+        compose("down", "-v", "-t", "15")
+        volumes = images.docker(
+            "volume", "ls", "-q", "--filter", f"label=com.docker.compose.project={PROJECT}"
+        )
+        need(not volumes, f"still there: {volumes}")
+
+    with step("restore into a new database") as found:
+        started = time.time()
+        backup("restore", file)
+        found(f"{time.time() - started:.1f} s; " + need_same_rows(file))
+        # Longer than the player had left: without the time back, the turn would be over.
+        time.sleep(max(0, ends + 3 - time.time()))
+        found(
+            f"{time.time() - before:.0f} s after the backup, with {ends - before:.0f} s to play then"
+        )
+    with step("the same game goes on") as found:
+        table = start_and_compare()
+        play_to_next_turn(table)
+        found(f"played on to move {table.seq}")
+
+    with step("a database with data is refused"):
+        need("holds data" in refused("restore", file), "another reason than the data")
+        play_to_next_turn(table)
+
+    with step("a restore that fails changes nothing") as found:
+        # Somebody reads a table, so that it cannot be replaced.
+        kept = set(file.parent.iterdir())
+        reader = pool.submit(ask, "BEGIN; SELECT count(*) FROM ratings; SELECT pg_sleep(300);")
+        need(
+            "is as it was" in refused("restore", file, "--overwrite"), "it did not fail as expected"
+        )
+        (safety,) = set(file.parent.iterdir()) - kept
+        found(need_same_rows(safety))
+        ask("SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+            "WHERE query LIKE '%pg_sleep%' AND pid <> pg_backend_pid();")  # fmt: skip
+        reader.exception()  # Wait for its end, which is an error.
+
+    with step("a restore over a database with data") as found:
+        kept = set(file.parent.iterdir())
+        backup("restore", file, "--overwrite")
+        need(len(set(file.parent.iterdir()) - kept) == 1, "no backup of what was replaced")
+        found(need_same_rows(file))
+        start_and_compare()
+
+
+# --- The isolated copy -----------------------------------------------------------------------
+
+
+def check(commit: str, folder: Path) -> None:
+    copy = folder / "copy"
+    copy.mkdir()
+    images.prepare(commit, copy)
+    stack = images.Stack(copy)
+    stack.clean["BOT_ALONE_PAUSE_SECONDS"] = "0"  # The ranked game ends in seconds.
+    stack.clean["EMAIL_SIGN_UP"] = "true"
+    with step("build and start the server"):
+        sync = images.start(["uv", "sync", "--frozen", "-q", "--project", "backend"], cwd=copy)
+        stack.compose("build", "backend", seconds=images.BUILD_SECONDS)
+        stack.compose("up", "-d", "--no-build", "--wait", "--wait-timeout", "90", "backend")
+        images.docker("cp", f"{stack.container('backend')}:/app/libraries", str(copy / "libraries"))
+        images.finish(sync)
+    environment = stack.clean | stack.ports | {
+        "COMPOSE_PROJECT_NAME": PROJECT,
+        "BACKUP_DIR": str(folder / "backups"),
+        "ENGINE_LIBRARY_DIR": str(copy / "libraries"),
+        "PYTHONPATH": str(copy / "backend"),
+    }  # fmt: skip
+    command = ["uv", "run", "--frozen", "-q", "--project", "backend", "python", __file__]
+    told = subprocess.Popen(
+        [*command, "--story", stack.api, stack.pages, str(folder)],
+        cwd=copy, env=environment, start_new_session=True,
+    )  # fmt: skip
+    images.running.append(told)
+    need(told.wait(600) == 0, "see above")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("commit", nargs="?", default="HEAD")
+    options = parser.parse_args()
+
+    # The pinned tools, and rootless Docker where a machine has it.
+    setup = f'eval "$({images.ROOT}/tools/setup-machine --env)"; env -0'
+    shell = subprocess.run(["bash", "-c", setup], capture_output=True, text=True, check=True)
+    os.environ.update(line.split("=", 1) for line in shell.stdout.split("\0") if "=" in line)
+    for tool in ("docker", "git", "uv"):
+        need(shutil.which(tool), f"{tool} is missing: run tools/setup-machine")
+
+    lock = open(Path(tempfile.gettempdir()) / f"{PROJECT}-{os.getuid()}.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise Failed("another check-restore runs on this machine") from None
+
+    def interrupted(number: int, _frame: object) -> None:
+        raise Failed(f"stopped by {signal.Signals(number).name}")
+
+    stops = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+    for number in stops:
+        signal.signal(number, interrupted)
+    started = time.monotonic()
+    commit = run("git", "-C", images.ROOT, "rev-parse", "--short", f"{options.commit}^{{commit}}")
+    commit = commit.strip()
+    print(f"check-restore: {commit}", flush=True)
+    folder = Path(tempfile.mkdtemp(prefix=f"{PROJECT}-"))
+    try:
+        images.remove_project()  # what a killed run left
+        check(commit, folder)
+    finally:
+        for number in stops:
+            signal.signal(number, signal.SIG_IGN)
+        images.stop_programs()
+        images.remove_project()
+        shutil.rmtree(folder, ignore_errors=True)
+        print("  removed its containers, networks, volumes, images and files", flush=True)
+    print(f"check-restore: {commit} is good, {time.monotonic() - started:.0f} s")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        if sys.argv[1:2] == ["--story"]:
+            story(sys.argv[2], sys.argv[3], Path(sys.argv[4]))
+        else:
+            sys.exit(main())
+    except Failed as failure:
+        sys.exit(f"check-restore: FAILED: {failure}")

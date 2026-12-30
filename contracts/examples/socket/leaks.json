@@ -1,0 +1,107 @@
+[
+  {
+    "why": "a player's view for a spectator",
+    "type": "ServerSpectatorUpdate",
+    "add": {"$ref": "engine.schema.json#/$defs/SeatView"}
+  },
+  {
+    "why": "the events of a player for a spectator",
+    "type": "ServerSpectatorUpdate",
+    "add": {"type": "array", "items": {"$ref": "engine.schema.json#/$defs/GameEvent"}}
+  },
+  {
+    "why": "a player's past events for a spectator",
+    "type": "ServerSpectatorSnapshot",
+    "add": {"$ref": "#/$defs/SeatMoveEvents"}
+  },
+  {
+    "why": "a hand in a status that everyone gets",
+    "type": "ServerGameStatus",
+    "add": {"$ref": "engine.schema.json#/$defs/Hand"}
+  },
+  {
+    "why": "the engine's error in a status that everyone gets (O-TRADE-10)",
+    "type": "ServerGameStatus",
+    "add": {"$ref": "engine.schema.json#/$defs/EngineError"}
+  },
+  {
+    "why": "the invite code in a message for spectators",
+    "type": "ServerGameOver",
+    "add": {"$ref": "#/$defs/InviteCode"}
+  },
+  {
+    "why": "a rejected move among the messages of a spectator",
+    "type": "SpectatorGameMessage",
+    "add": {"$ref": "#/$defs/ServerMoveRejected"}
+  },
+  {
+    "why": "the state in an update for a player",
+    "type": "ServerSeatUpdate",
+    "add": {"$ref": "engine.schema.json#/$defs/State"}
+  },
+  {
+    "why": "entropy in the messages to browsers",
+    "type": "ServerSeatSnapshot",
+    "add": {"$ref": "engine.schema.json#/$defs/ApplyEntropy"}
+  },
+  {
+    "why": "a new message without x-audience that holds the state",
+    "type": "ServerDebug",
+    "add": {"$ref": "engine.schema.json#/$defs/NewOutput"}
+  },
+  {
+    "why": "the bare code of a failed move in a status that everyone gets (O-TRADE-10)",
+    "type": "ServerGameStatus",
+    "add": {"$ref": "engine.schema.json#/$defs/ErrorCode"}
+  },
+  {
+    "why": "the server's reason for a failed move in a status that everyone gets",
+    "type": "ServerGameStatus",
+    "add": {"$ref": "#/$defs/ServerRejection"}
+  },
+  {
+    "why": "a move as the browser sent it, for spectators",
+    "type": "ServerSpectatorUpdate",
+    "add": {"$ref": "#/$defs/ClientMove"}
+  },
+  {
+    "why": "a move as the browser sent it, for a player",
+    "type": "ServerSeatUpdate",
+    "add": {"$ref": "#/$defs/ClientMove"}
+  },
+  {
+    "why": "a hello, and so its token, in a reaction",
+    "type": "ServerReaction",
+    "add": {"$ref": "#/$defs/ClientHello"}
+  },
+  {
+    "why": "a watch as the browser sent it, for everyone",
+    "type": "ServerReaction",
+    "add": {"$ref": "#/$defs/ClientWatch"}
+  },
+  {
+    "why": "a resume_play as the browser sent it, for everyone",
+    "type": "ServerReaction",
+    "add": {"$ref": "#/$defs/ClientResumePlay"}
+  },
+  {
+    "why": "a react as the browser sent it, for everyone",
+    "type": "ServerReaction",
+    "add": {"$ref": "#/$defs/ClientReact"}
+  },
+  {
+    "why": "a ping as the browser sent it, for everyone",
+    "type": "ServerReaction",
+    "add": {"$ref": "#/$defs/ClientPing"}
+  },
+  {
+    "why": "what the players write, for everyone (WS-TALK-2)",
+    "type": "ServerReaction",
+    "add": {"$ref": "#/$defs/ChatMessage"}
+  },
+  {
+    "why": "any message of a browser in one to a player",
+    "type": "ServerRoom",
+    "add": {"$ref": "#/$defs/ClientMessage"}
+  }
+]

@@ -1,0 +1,23 @@
+{
+  "seat": 1,
+  "moves": [
+    {"type": "roll_dice"},
+    {"type": "play_year_of_plenty", "cards": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 2}},
+    {"type": "play_year_of_plenty", "cards": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 1}},
+    {"type": "play_year_of_plenty", "cards": {"wood": 0, "brick": 0, "wool": 0, "wheat": 2, "ore": 0}},
+    {"type": "play_year_of_plenty", "cards": {"wood": 0, "brick": 0, "wool": 1, "wheat": 0, "ore": 1}},
+    {"type": "play_year_of_plenty", "cards": {"wood": 0, "brick": 0, "wool": 1, "wheat": 1, "ore": 0}},
+    {"type": "play_year_of_plenty", "cards": {"wood": 0, "brick": 0, "wool": 2, "wheat": 0, "ore": 0}},
+    {"type": "play_year_of_plenty", "cards": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 1}},
+    {"type": "play_year_of_plenty", "cards": {"wood": 0, "brick": 1, "wool": 0, "wheat": 1, "ore": 0}},
+    {"type": "play_year_of_plenty", "cards": {"wood": 0, "brick": 1, "wool": 1, "wheat": 0, "ore": 0}},
+    {"type": "play_year_of_plenty", "cards": {"wood": 0, "brick": 2, "wool": 0, "wheat": 0, "ore": 0}},
+    {"type": "play_year_of_plenty", "cards": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 1}},
+    {"type": "play_year_of_plenty", "cards": {"wood": 1, "brick": 0, "wool": 0, "wheat": 1, "ore": 0}},
+    {"type": "play_year_of_plenty", "cards": {"wood": 1, "brick": 0, "wool": 1, "wheat": 0, "ore": 0}},
+    {"type": "play_year_of_plenty", "cards": {"wood": 1, "brick": 1, "wool": 0, "wheat": 0, "ore": 0}},
+    {"type": "play_year_of_plenty", "cards": {"wood": 2, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}}
+  ],
+  "limit": null,
+  "default": {"type": "roll_dice"}
+}

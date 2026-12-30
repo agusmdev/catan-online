@@ -1,0 +1,603 @@
+/*
+ * The things that lie on the 3D table: oak, vellum, cards, dice. Colours come from tokens.css.
+ * Light falls from the upper left in every one of them, as in the scene behind.
+ * Text always stands on a flat ground: grain and wear stay on the edges.
+ */
+
+/* ------------------------------------------------------------- materials */
+
+/*
+ * Oak and vellum are pictures of assets/src3d/panels, stretched as a border with nine parts by
+ * ::before, a little larger than the element. The element keeps a flat ground of the same colour
+ * under the text. The shadow falls as in the hall: by day the high window is on the left, at night
+ * the fire is on the right, as in features/board3d/palette.ts.
+ */
+:root {
+  --t3-oak: url('/assets3d/art/panel-oak-day.svg');
+  --t3-gold: url('/assets3d/art/panel-gold-day.svg');
+  --t3-vellum: url('/assets3d/art/panel-vellum-day.svg');
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='day']) {
+    --t3-oak: url('/assets3d/art/panel-oak-night.svg');
+    --t3-gold: url('/assets3d/art/panel-gold-night.svg');
+    --t3-vellum: url('/assets3d/art/panel-vellum-night.svg');
+  }
+}
+:root[data-theme='night'] {
+  --t3-oak: url('/assets3d/art/panel-oak-night.svg');
+  --t3-gold: url('/assets3d/art/panel-gold-night.svg');
+  --t3-vellum: url('/assets3d/art/panel-vellum-night.svg');
+}
+
+.t3-oak,
+.t3-sheet {
+  isolation: isolate;
+  border-radius: var(--radius-md);
+  background-color: var(--background);
+}
+/* In a layer, so that `absolute` on one of them wins. */
+@layer base {
+  .t3-oak,
+  .t3-sheet {
+    position: relative;
+  }
+}
+.t3-oak::before,
+.t3-sheet::before {
+  position: absolute;
+  z-index: -1;
+  inset: -6px -6px -14px;
+  border: solid transparent;
+  border-width: 24px 24px 30px;
+  border-image: var(--t3-oak) 24 24 30 fill / 1 / 0 stretch;
+  content: '';
+  box-shadow:
+    18px 14px 20px -10px light-dark(rgb(8 4 2 / 0.75), transparent),
+    -18px 12px 22px -10px light-dark(transparent, rgb(4 2 1 / 0.9)),
+    0 5px 9px -6px rgb(8 4 2 / 0.6);
+}
+.t3-sheet::before {
+  border-image-source: var(--t3-vellum);
+}
+
+/* Whose turn it is: gold leaf round the board, and candle light on the wood beside it. */
+.t3-lit::before {
+  border-image-source: var(--t3-gold);
+  box-shadow:
+    18px 14px 20px -10px light-dark(rgb(8 4 2 / 0.75), transparent),
+    -18px 12px 22px -10px light-dark(transparent, rgb(4 2 1 / 0.9)),
+    0 4px 30px 0 rgb(255 185 85 / 0.4);
+}
+
+/* The turned wooden rod of a scroll, lying across (default) or standing. */
+.t3-rod {
+  height: 14px;
+  border-radius: 7px;
+  background: linear-gradient(
+    180deg,
+    light-dark(#a87848, #6e4d2d),
+    light-dark(#6b4527, #432a18) 45%,
+    light-dark(#2b190e, #160c07)
+  );
+  box-shadow:
+    0 0 0 1px light-dark(#1c100a, #080403),
+    0 6px 8px -2px rgb(8 4 2 / 0.6);
+}
+.t3-rod[data-upright] {
+  width: 13px;
+  height: auto;
+  background: linear-gradient(
+    90deg,
+    light-dark(#a87848, #6e4d2d),
+    light-dark(#6b4527, #432a18) 45%,
+    light-dark(#2b190e, #160c07)
+  );
+}
+
+/* ----------------------------------------------------------------- cards */
+
+/* One card: thick paper with a title, then its picture. As wide as --card. */
+.t3-card {
+  display: block;
+  width: var(--card);
+  overflow: clip;
+  border: 1px solid var(--color-ink);
+  border-radius: calc(var(--card) * 0.085);
+  background-color: var(--color-parchment);
+  color: var(--color-ink);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.7),
+    0 1px 1px rgb(8 4 2 / 0.55),
+    0 6px 10px -3px rgb(8 4 2 / 0.6);
+}
+
+/*
+ * Its name lies on the lowest part of the picture that is in view, on the enamel of the frame: green
+ * for a resource, plum for the others. When the card rises it goes down to the edge.
+ */
+.t3-card[data-enamel] {
+  --enamel: #2a1730;
+  border-color: #120a14;
+  background-color: var(--enamel);
+}
+.t3-card[data-enamel='green'] {
+  --enamel: #14301f;
+}
+.t3-card > .t3-title {
+  position: absolute;
+  inset: auto 3% calc(var(--sunk) + var(--name-up, 5px));
+  padding: 1px 2px;
+  border-block: 1px solid #b98a3c;
+  background-color: var(--enamel);
+  color: var(--color-parchment);
+  text-align: center;
+  text-wrap: balance;
+  transition: transform var(--transition-duration-ui) var(--ease-out);
+}
+
+/* A group of equal cards in the hand. The picture of the first is always whole. */
+.t3-group {
+  --turn: calc(var(--at) * var(--fan));
+  position: relative;
+  transform: translateY(calc(var(--at) * var(--at) * var(--arc))) rotate(var(--turn));
+  transform-origin: 50% 130%;
+  transition: transform var(--transition-duration-ui) var(--ease-out);
+}
+/* What stands behind the rail, --sunk, is not part of the hand's own box. */
+.t3-hand li {
+  margin-bottom: calc(var(--sunk) * -1);
+  width: min(var(--step), calc(var(--card) + 3 * var(--peek) + 0.5rem));
+}
+.t3-hand button {
+  width: 100%;
+}
+.t3-group > .t3-behind {
+  position: absolute;
+  inset: 0 auto auto 0;
+  transform: translate(calc(var(--behind) * var(--peek)), calc(var(--behind) * -2px))
+    rotate(calc(var(--behind) * 1.6deg));
+  transform-origin: 50% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .t3-hand li:hover,
+  .t3-hand li:active,
+  .t3-hand li:focus-within {
+    z-index: 1;
+  }
+  .t3-hand li:hover .t3-title,
+  .t3-hand li:active .t3-title,
+  .t3-hand li:focus-within .t3-title {
+    transform: translateY(calc(var(--sunk) - 2px));
+  }
+  .t3-hand li:hover > * > .t3-group,
+  .t3-hand li:active > * > .t3-group,
+  .t3-hand li:focus-within > * > .t3-group {
+    transform: translateY(calc(var(--lift) * -1)) scale(1.07);
+  }
+}
+
+/*
+ * --kinds groups share the width. Each gets its --step of it. Where that is less than a card, the
+ * next group lies over its right part: name, sign and number are at the left of every card.
+ */
+.t3-hand {
+  --step: calc((100cqw - var(--clear) - 2.6rem) / var(--kinds));
+  --card: clamp(var(--card-least), calc(var(--step) * 1.3), var(--card-most));
+  /* A card is 1.5 times as high as wide, and at least two thirds of it show. */
+  --sunk: min(var(--sink), calc(var(--card) * 0.45));
+  transition:
+    transform var(--transition-duration-ui) var(--ease-out),
+    opacity var(--transition-duration-ui) var(--ease-out);
+}
+.t3-hand[data-resting] {
+  transform: translateY(calc(100% - var(--rest)));
+}
+
+/* What is exchanged lies on the sheet as cards, not as small signs. */
+.t3-exchange article [role='img'] {
+  gap: 0.3rem;
+  font-size: var(--text-xl);
+}
+.t3-exchange article [role='img'] > span:first-child {
+  width: 44px;
+  height: 60px;
+  border-color: var(--color-ink);
+  border-radius: 5px;
+  box-shadow:
+    0 1px 1px rgb(8 4 2 / 0.4),
+    0 5px 8px -3px rgb(8 4 2 / 0.55);
+}
+.t3-exchange article [role='img'] > span:first-child img {
+  width: 38px;
+  height: 38px;
+}
+
+/* ---------------------------------------------------------------- places */
+
+/*
+ * Where each thing lies. The window is a grid over the scene; what is empty lets the pointer
+ * through to it. Seats: --left, --farleft, --across, --farright, --right from the reader's chair,
+ * clockwise. The far ones are only there with more than four at the table: `data-crowded`, at the end of
+ * this part.
+ */
+/* Where it scrolls, it never does so sideways: the fan of the hand sticks out a little. */
+.t3-table {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.t3-table > *,
+.t3-table .t3-seat {
+  min-width: 0;
+  align-self: start;
+}
+.t3-table .t3-solid {
+  pointer-events: auto;
+}
+
+/* Portrait: rivals at the far edge, hand and actions at the near one. */
+.t3-table[data-layout='column'] {
+  grid-template:
+    'top top top top top top' auto
+    'rivals rivals rivals rivals rivals rivals' auto
+    'scene scene scene scene scene scene' minmax(min(66vw, 45dvh), 1fr)
+    'line line line line line line' auto
+    'hand hand hand hand hand hand' auto
+    'act act act act act act' auto /
+    minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  overflow: hidden auto;
+}
+.t3-table[data-layout='column'] .t3-seat {
+  padding: 7px 4px 0;
+  grid-row: rivals;
+  grid-column: span 2;
+}
+.t3-table[data-layout='column'][data-rivals='2'] .t3-seat {
+  grid-column: span 3;
+}
+.t3-table[data-layout='column'] .t3-seat[data-place='near'] {
+  padding: 0 0 10px 8px;
+  grid-area: line;
+  align-self: end;
+  justify-self: start;
+}
+
+/* Landscape on a phone or a small laptop: rivals left, turn and actions right, hand below. */
+.t3-table[data-layout='side'] {
+  grid-template:
+    'top scene act' auto
+    'left scene act' auto
+    'across scene act' auto
+    'right scene act' auto
+    '. line act' minmax(0, 1fr)
+    'near hand act' auto / minmax(8.75rem, 17%) minmax(0, 1fr) minmax(11.5rem, 23%);
+  gap: 8px;
+  padding: 6px 6px 0 6px;
+  overflow: hidden auto;
+}
+
+/*
+ * Who only watches has no seat: all plates are alike and fill the rows, three in one or two in each
+ * of two. Three have the name on a line of its own; with large text each has a row of its own.
+ */
+.t3-table[data-layout='column'][data-watching] {
+  grid-template-rows: auto auto auto minmax(min(66vw, 45dvh), 1fr) auto auto;
+  grid-template-areas:
+    'top top top top top top'
+    'rivals rivals rivals rivals rivals rivals'
+    'more more more more more more'
+    'scene scene scene scene scene scene'
+    'line line line line line line'
+    'act act act act act act';
+}
+.t3-table[data-layout='column'][data-watching] .t3-seat {
+  padding: 7px 4px 0;
+  grid-area: auto / auto / auto / span 2;
+  grid-row: rivals;
+  align-self: stretch;
+  justify-self: stretch;
+}
+.t3-table[data-layout='column'][data-watching][data-rivals='4'] .t3-seat {
+  grid-column: span 3;
+}
+.t3-table[data-layout='column'][data-watching][data-rivals='4'] .t3-seat:nth-child(n + 3) {
+  grid-row: more;
+}
+.t3-table[data-layout='column'][data-watching][data-rivals='3']:not([data-large]) .t3-who {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.t3-table[data-layout='column'][data-watching][data-rivals='3']:not([data-large]) .t3-whole-name {
+  flex-basis: 100%;
+  order: 1;
+}
+/* There is no hand that needs the width. */
+.t3-table[data-layout='side'][data-watching] {
+  grid-template-columns: minmax(11.5rem, 22%) minmax(0, 1fr) minmax(11.5rem, 23%);
+}
+
+/* A small laptop has the whole plates: room for the words of an answer. */
+@media (min-width: 1000px) {
+  .t3-table[data-layout='side']:not([data-watching], [data-lesson], [data-large]) {
+    grid-template-columns: minmax(14rem, 17%) minmax(0, 1fr) minmax(11.5rem, 23%);
+  }
+}
+
+/* What the player acts with stays in the window while the seats scroll, as with large text. */
+.t3-table[data-layout='side'] > .t3-column {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: calc(100dvh - 6px);
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+/* In a lesson its words are over the actions, which take what is left. */
+.t3-table[data-layout='side'][data-lesson] > .t3-column {
+  position: static;
+  align-self: stretch;
+  height: 0;
+  min-height: 100%;
+}
+.t3-table[data-layout='side'] > .t3-hand-place {
+  position: sticky;
+  bottom: 0;
+}
+
+/* Large text: a row for each seat on a phone, and room for the words in a low window. */
+.t3-table[data-layout='column'][data-large] {
+  grid-template:
+    'top' auto
+    'left' auto
+    'across' auto
+    'right' auto
+    'scene' minmax(45dvh, 1fr)
+    'line' auto
+    'hand' auto
+    'act' auto / minmax(0, 1fr);
+}
+.t3-table[data-layout='column'][data-large] .t3-seat:not([data-place='near']) {
+  grid-area: var(--place);
+}
+/* The first of those who are watched is a row like the others. */
+.t3-table[data-layout='column'][data-large][data-watching] {
+  grid-template:
+    'top' auto
+    'near' auto
+    'left' auto
+    'across' auto
+    'right' auto
+    'scene' minmax(45dvh, 1fr)
+    'line' auto
+    'act' auto / minmax(0, 1fr);
+}
+.t3-table[data-layout='column'][data-large][data-watching] .t3-seat.t3-seat {
+  grid-area: var(--place);
+}
+.t3-table[data-layout='side'][data-large] {
+  grid-template-columns: 26% minmax(0, 1fr) 35%;
+}
+
+/* The names of the cards stay whole: where they need more room, the hand scrolls sideways. */
+.t3-table[data-large] .t3-hand {
+  --peek: 2px;
+  --step: max(calc((100cqw - 1rem) / var(--kinds)), 3.4rem);
+  --card: calc(var(--step) - 10px);
+  padding-left: 0.5rem;
+  justify-content: flex-start;
+}
+.t3-table[data-large] .t3-hand-place > [data-hand] {
+  overflow-x: auto;
+  overflow-y: clip;
+}
+
+/* With large text the bar for a piece keeps only its question. */
+.t3-table[data-large] .t3-hint {
+  display: none;
+}
+
+/* The numbers of a plate go on in a second line. */
+.t3-table[data-large] .t3-stats {
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+
+/* A large window: everybody has a side of the table. */
+.t3-table[data-layout='wide'] {
+  grid-template:
+    'top across tools' auto
+    'left across right' auto
+    '. scene act' minmax(0, 1fr)
+    'bank hand act' auto
+    'near hand act' auto / 17rem minmax(0, 1fr) 20.5rem;
+  gap: 12px;
+  padding: 12px 16px 0;
+}
+.t3-table[data-layout='wide'] .t3-seat[data-place='near'] {
+  padding-bottom: 16px;
+}
+
+/* A lesson speaks over the whole width, or in the column of the actions. */
+.t3-table[data-layout='wide'][data-lesson] {
+  grid-template:
+    'top top top' auto
+    'left across tools' auto
+    'left scene right' auto
+    '. scene act' minmax(0, 1fr)
+    'bank hand act' auto
+    'near hand act' auto / 17rem minmax(0, 1fr) 20.5rem;
+}
+.t3-table[data-layout='side'][data-lesson] {
+  grid-template:
+    'scene scene top' auto
+    'scene scene act' minmax(0, 1fr)
+    'line line act' auto
+    'near hand act' auto / minmax(8.75rem, 17%) minmax(0, 1fr) minmax(19rem, 38%);
+}
+.t3-table[data-layout='side'] .t3-seat,
+.t3-table[data-layout='wide'] .t3-seat {
+  grid-area: var(--place);
+}
+.t3-table[data-layout='wide'] .t3-seat[data-place='across'] {
+  justify-self: center;
+}
+/*
+ * Five and six at the table. These come last, because an empty row would still have its gap: a table of
+ * three or four keeps the rows it had.
+ */
+.t3-table[data-layout='column'][data-crowded] {
+  grid-template-rows: auto auto auto minmax(min(66vw, 45dvh), 1fr) auto auto auto;
+  grid-template-areas:
+    'top top top top top top'
+    'rivals rivals rivals rivals rivals rivals'
+    'more more more more more more'
+    'scene scene scene scene scene scene'
+    'line line line line line line'
+    'hand hand hand hand hand hand'
+    'act act act act act act';
+}
+.t3-table[data-layout='column'][data-crowded]:not([data-large]) .t3-seat:not([data-place='near']),
+.t3-table[data-layout='column'][data-crowded][data-watching]:not([data-large]) .t3-seat {
+  grid-row: rivals;
+  grid-column: span 2;
+}
+/* The second row: the last two of five plates, or the last three of six. Four fill two rows of two. */
+.t3-table[data-layout='column'][data-crowded]:not([data-large])
+  .t3-seat:not([data-place='near']):nth-child(n + 4),
+.t3-table[data-layout='column'][data-crowded][data-watching]:not([data-large])
+  .t3-seat:nth-child(n + 4) {
+  grid-row: more;
+}
+.t3-table[data-layout='column'][data-crowded][data-rivals='5']:not([data-large])
+  .t3-seat:not([data-place='near']):nth-child(n + 4),
+.t3-table[data-layout='column'][data-crowded][data-rivals='5'][data-watching]:not([data-large])
+  .t3-seat:nth-child(n + 4),
+.t3-table[data-layout='column'][data-crowded][data-rivals='4']:not([data-large])
+  .t3-seat:not([data-place='near']) {
+  grid-column: span 3;
+}
+.t3-table[data-layout='column'][data-crowded][data-rivals='4']:not([data-large])
+  .t3-seat:not([data-place='near']):nth-child(n + 3) {
+  grid-row: more;
+}
+.t3-table[data-layout='column'][data-crowded][data-large] {
+  grid-template:
+    'top' auto
+    'near' auto
+    'left' auto
+    'farleft' auto
+    'across' auto
+    'farright' auto
+    'right' auto
+    'scene' minmax(45dvh, 1fr)
+    'line' auto
+    'hand' auto
+    'act' auto / minmax(0, 1fr);
+}
+.t3-table[data-layout='column'][data-crowded][data-large]:not([data-watching])
+  .t3-seat[data-place='near'] {
+  grid-area: line;
+}
+.t3-table[data-layout='side'][data-crowded] {
+  grid-template-rows: auto auto auto auto auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'top scene act'
+    'left scene act'
+    'farleft scene act'
+    'across scene act'
+    'farright scene act'
+    'right scene act'
+    '. line act'
+    'near hand act';
+}
+.t3-table[data-layout='wide'][data-crowded] {
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'top across tools'
+    'farleft across farright'
+    'left scene right'
+    '. scene act'
+    'bank hand act'
+    'near hand act';
+}
+/* Its things are at the lower end, and can be scrolled to when they need more than the window. */
+.t3-column > :first-child {
+  margin-top: auto;
+}
+
+/* The tall columns do not push the rows of the seats apart. */
+.t3-table > .t3-column {
+  align-self: stretch;
+  height: 0;
+  min-height: 100%;
+}
+
+/* The tools of the board lie where nothing else does: in a large window, at the left edge. */
+.t3-scene[data-layout='wide'] [data-board-tools='zoom'] {
+  right: auto !important;
+  bottom: 13.5rem !important;
+  left: 16px;
+}
+/* Over the other three, 44 px each: above it the plate hangs lower in a lesson. */
+.t3-scene[data-layout='wide'] [data-board-tools='view'] {
+  top: auto;
+  right: auto;
+  bottom: calc(13.5rem + 156px);
+  left: 16px;
+}
+/* The sound is beside the view: the same row, one button further. */
+.t3-scene[data-layout='wide'] [data-board-tools='sound'] {
+  top: auto;
+  bottom: calc(13.5rem + 156px);
+  left: 68px;
+}
+.t3-scene[data-layout='column'] :is([data-board-tools='view'], [data-board-tools='sound']) {
+  top: calc(var(--covered-top) + 38px);
+}
+/* On a phone on its side the island reaches almost to the corners. The tools stay deep in them,
+   however large the text is, or they lie on a place. */
+.t3-scene[data-layout='side'] [data-board-tools='view'] {
+  top: 6px;
+  right: calc(var(--covered-right) + 6px);
+}
+.t3-scene[data-layout='side'] [data-board-tools='sound'] {
+  top: 6px;
+  right: calc(var(--covered-right) + 56px);
+  left: auto;
+}
+.t3-scene[data-layout='side'] [data-board-tools='zoom'] {
+  translate: 6px 6px;
+}
+
+/* The tools of the board are part of the scene: whatever lies on the table covers them. */
+.t3-scene {
+  z-index: 0;
+  isolation: isolate;
+}
+
+/* In a narrow window a mouse gets what a finger gets: only what helps now, from below upwards. */
+@media (max-width: 480px) {
+  .t3-scene [data-board-tools='zoom'] {
+    flex-direction: column-reverse;
+  }
+  .t3-scene [data-board-tools='zoom'] > button[aria-disabled='true']:not(:focus) {
+    display: none;
+  }
+}
+
+/* While a piece is placed on a phone, its bar is a little higher than the hand: keep clear of it. */
+.t3-scene[data-layout='column']:has(~ .t3-table [data-resting]) [data-board-tools='zoom'] {
+  translate: 0 -28px;
+}
+/* On the narrowest phones the corners of the island begin beside them: deep into the free corners. */
+@media (max-width: 340px) {
+  .t3-scene[data-layout='column'] :is([data-board-tools='view'], [data-board-tools='sound']) {
+    top: calc(var(--covered-top) + 4px);
+  }
+  .t3-scene[data-layout='column']:has(~ .t3-table [data-resting]) [data-board-tools='zoom'] {
+    translate: 0 4px;
+  }
+}

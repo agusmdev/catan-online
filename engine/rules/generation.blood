@@ -1,0 +1,196 @@
+/// E2. New games: the fixed board (R-FIX) and the variable one (R-VAR).
+namespace engine
+
+/// The first state, in phase `first_player`. Chance is used in the order of O-RAND-3.
+pub fn generation_new(config: Config, mut chance: Chance) -> State {
+    let large = seats_need_large(config.colours.len())
+    let board = if large {
+        generation_large_board(mut chance)
+    } else {
+        match config.mode {
+            .Fixed => generation_fixed_board()
+            .Variable => generation_variable_board(mut chance)
+        }
+    }
+    // The first desert: the large board has two (R-BIG-6).
+    let robber: u8 = 0
+    while !(board.hexes[robber] is .Desert) { robber += 1 }
+    let buildings: Vec<Option<Building>> = []
+    for _corner in 0..corners_on(large) { buildings.push(.None) }
+    let roads: Vec<Option<u8>> = []
+    for _edge in 0..edges_on(large) { roads.push(.None) }
+    let players: Vec<PlayerState> = []
+    let round: Vec<FirstPlayerRoll> = []
+    for seat in 0..config.colours.len().to_u8() {
+        players.push(PlayerState { resources: NO_CARDS, development: NO_DEVELOPMENT, played: NOTHING_PLAYED })
+        round.push(FirstPlayerRoll { seat, dice: .None })
+    }
+    let state = State {
+        config: config.clone()
+        board
+        robber
+        buildings
+        roads
+        players
+        supply: ResourceCounts { by: [cards_of_each(large); 5] }
+        deck: generation_deck(large, mut chance)
+        longest_road: .None
+        largest_army: .None
+        phase: .FirstPlayer(round)
+    }
+    if config.mode == .Fixed { generation_fixed_pieces(mut state) }
+    state
+}
+
+/// The cards for a second settlement on this corner: one for each hex that touches it (R-FIX-7, R-SET-6).
+pub fn generation_starting_cards(board: Board, corner: u8) -> ResourceCounts {
+    let cards = NO_CARDS
+    for hex in corner_hexes(is_large(board.hexes.len()), corner) {
+        if board.hexes[hex] is .Land { terrain, .. } { cards = cards.plus(cards_of(terrain.resource(), 1)) }
+    }
+    cards
+}
+
+/// R-COMP-6, in the order of O-RAND-4, then shuffled. Item 0 is the top card.
+priv fn generation_deck(large: bool, mut chance: Chance) -> Vec<DevelopmentCard> {
+    let deck: Vec<DevelopmentCard> = []
+    let kinds = deck_kinds(large)
+    for card in DEVELOPMENT_CARD_ALL {
+        for _i in 0..kinds[card.index()] { deck.push(card) }
+    }
+    chance.shuffle(mut deck)
+    deck
+}
+
+/// R-FIX-2 and R-FIX-3.
+priv fn generation_fixed_board() -> Board {
+    let hexes: Vec<HexContent> = [
+        .Desert, .Land { terrain: .Fields, number: 8 }, .Land { terrain: .Pasture, number: 11 },
+        .Land { terrain: .Hills, number: 6 }, .Land { terrain: .Pasture, number: 3 }, .Land { terrain: .Forest, number: 4 },
+        .Land { terrain: .Mountains, number: 9 },
+        .Land { terrain: .Forest, number: 10 }, .Land { terrain: .Fields, number: 5 }, .Land { terrain: .Hills, number: 12 },
+        .Land { terrain: .Forest, number: 11 }, .Land { terrain: .Pasture, number: 5 },
+        .Land { terrain: .Fields, number: 2 }, .Land { terrain: .Hills, number: 9 }, .Land { terrain: .Mountains, number: 4 },
+        .Land { terrain: .Forest, number: 8 },
+        .Land { terrain: .Mountains, number: 6 }, .Land { terrain: .Fields, number: 3 }, .Land { terrain: .Pasture, number: 10 },
+    ]
+    Board { hexes, ports: frame_ports([0, 1, 2, 3, 4, 5]) }
+}
+
+/// Where one colour starts on the fixed board: two corners, each with the far end of its road.
+@derive(Copy)
+struct GenerationStart { first: [u8; 2], second: [u8; 2] }
+
+/// R-FIX-5.
+priv fn generation_fixed_start(colour: Colour) -> GenerationStart {
+    match colour {
+        .Blue => GenerationStart { first: [31, 36], second: [40, 44] }
+        .Red => GenerationStart { first: [39, 43], second: [9, 13] }
+        .Orange => GenerationStart { first: [19, 14], second: [17, 22] }
+        .White => GenerationStart { first: [41, 45], second: [29, 34] }
+        // Only the large board has these, and it is never fixed (R-BIG-5, R-BIG-7).
+        .Green | .Brown => {
+            assert false
+            GenerationStart { first: [0, 0], second: [0, 0] }
+        }
+    }
+}
+
+/// The pieces and cards that each colour in the game starts with (R-FIX-5 to R-FIX-7).
+priv fn generation_fixed_pieces(mut state: State) {
+    for seat in 0..state.seats() {
+        let start = generation_fixed_start(state.config.colours[seat])
+        for spot in [start.first, start.second] {
+            state.buildings[spot[0]] = .Some(Building { seat, piece: .Settlement })
+            if edge_between(false, spot[0], spot[1]) is .Some(edge) { state.roads[edge] = .Some(seat) }
+        }
+        state.receive(seat, generation_starting_cards(state.board, start.second[0]))
+    }
+}
+
+/// The number on the back of each letter, A to R (R-VAR-4).
+const GENERATION_LETTERS: [u8; 18] = [5, 2, 6, 3, 8, 10, 9, 12, 11, 4, 8, 10, 9, 4, 5, 6, 3, 11]
+
+/// The rings, counterclockwise. The corner hexes are the even items of the outer one, and the inner ring goes
+/// on at item `i` after a start at outer item `2i` (R-VAR-5).
+const GENERATION_OUTER: [u8; 12] = [2, 1, 0, 3, 7, 12, 16, 17, 18, 15, 11, 6]
+const GENERATION_INNER: [u8; 6] = [5, 4, 8, 13, 14, 10]
+
+/// The hexes in the order that discs are laid, from the start at place `start` of `[2, 0, 7, 16, 18, 11]`.
+pub fn generation_spiral(start: u64) -> [u8; 19] {
+    let order: [u8; 19] = [9; 19]
+    for i in 0..12u64 { order[i] = GENERATION_OUTER[(start * 2 + i) % 12] }
+    for i in 0..6u64 { order[12 + i] = GENERATION_INNER[(start + i) % 6] }
+    order
+}
+
+/// Lays the discs. The desert gets none and uses up no letter (R-VAR-6), and nothing is swapped (R-VAR-7).
+pub fn generation_lay_discs(terrains: [Option<ResourceTerrain>; 19], start: u64) -> Vec<HexContent> {
+    let hexes: Vec<HexContent> = []
+    for _hex in terrains { hexes.push(.Desert) }
+    let letter: u64 = 0
+    for hex in generation_spiral(start) {
+        if terrains[hex] is .Some(terrain) {
+            hexes[hex] = .Land { terrain, number: GENERATION_LETTERS[letter] }
+            letter += 1
+        }
+    }
+    hexes
+}
+
+/// Frame, terrain, then the start of the discs (O-RAND-3).
+priv fn generation_variable_board(mut chance: Chance) -> Board {
+    let pieces: [u8; 6] = [0, 1, 2, 3, 4, 5]
+    chance.shuffle(mut pieces)
+    let terrains: [Option<ResourceTerrain>; 19] = [
+        .Some(.Forest), .Some(.Forest), .Some(.Forest), .Some(.Forest), .Some(.Hills), .Some(.Hills), .Some(.Hills),
+        .Some(.Pasture), .Some(.Pasture), .Some(.Pasture), .Some(.Pasture), .Some(.Fields), .Some(.Fields), .Some(.Fields),
+        .Some(.Fields), .Some(.Mountains), .Some(.Mountains), .Some(.Mountains), .None,
+    ]
+    chance.shuffle(mut terrains)
+    let start = chance.draw(6).to_u64()
+    Board { hexes: generation_lay_discs(terrains, start), ports: frame_ports(pieces) }
+}
+
+/// Forest, hills, pasture, fields and mountains on the large board; the rest are deserts (R-BIG-2).
+const GENERATION_LARGE_TERRAINS: [u8; 5] = [6, 5, 6, 6, 5]
+/// How many discs of each number, 0 to 12, are on the large board (R-BIG-2).
+const GENERATION_LARGE_DISCS: [u8; 13] = [0, 0, 2, 3, 3, 3, 3, 0, 3, 3, 3, 3, 2]
+
+/// Terrains, discs and ports, each shuffled, in the order of O-BIG-3.
+priv fn generation_large_board(mut chance: Chance) -> Board {
+    let terrains: [Option<ResourceTerrain>; 30] = [.None; 30]
+    let filled: u64 = 0
+    // The contract lists pasture and fields before hills.
+    for terrain in [ResourceTerrain.Forest, .Pasture, .Fields, .Hills, .Mountains] {
+        for _i in 0..GENERATION_LARGE_TERRAINS[terrain.index()] {
+            terrains[filled] = .Some(terrain)
+            filled += 1
+        }
+    }
+    chance.shuffle(mut terrains)
+    let discs: Vec<u8> = []
+    for number in 2..13u8 {
+        for _i in 0..GENERATION_LARGE_DISCS[number] { discs.push(number) }
+    }
+    chance.shuffle(mut discs)
+    let kinds: [Option<Resource>; 11] = [.None, .None, .None, .None, .None, .Some(.Wood), .Some(.Brick), .Some(.Wool), .Some(.Wool), .Some(.Wheat), .Some(.Ore)]
+    chance.shuffle(mut kinds)
+    let hexes: Vec<HexContent> = []
+    let laid: u64 = 0
+    for one in terrains {
+        if one is .Some(terrain) {
+            hexes.push(.Land { terrain, number: discs[laid] })
+            laid += 1
+        } else {
+            hexes.push(.Desert)
+        }
+    }
+    let ports: Vec<Port> = []
+    for i in 0..11u64 {
+        let edge = LARGE_PORT_EDGES[i]
+        ports.push(if kinds[i] is .Some(resource) { .Resource { edge, resource } } else { .Any(edge) })
+    }
+    ports.sort_by_key(|p| p.edge())
+    Board { hexes, ports }
+}

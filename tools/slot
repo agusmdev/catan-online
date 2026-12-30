@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Run a heavy command (tests, browsers, simulations) when this machine has a free slot.
+# Many agents share a machine: without turns their tests slow each other until they fail.
+#   tools/slot uv run pytest tests/e2e/test_play.py -n2
+# Slots: half of the cores, less one core for everything else. SLOTS=n changes it.
+# --light: for a command that uses one core and no browser. It has three lanes of its own.
+set -euo pipefail
+lane=""
+level=10
+if [ "${1:-}" = --light ]; then lane=light-; level=15; SLOTS="${SLOTS:-3}"; shift; fi
+[ $# -gt 0 ] || { sed -n '2,6p' "$0" >&2; exit 2; }
+dir="$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir)/slots"
+mkdir -p "$dir"
+slots="${SLOTS:-$((($(nproc) - 1) / 2))}"
+[ "$slots" -ge 1 ] || slots=1
+# One at a time looks for a free slot, and the kernel lets the others in by their order. Without
+# this it was a lottery, and somebody waited half an hour while later ones went ahead.
+exec 8>"$dir/${lane}queue"
+flock -n 8 || { echo "slot: others are ahead for the $slots ${lane:+light }slots, waiting" >&2; flock 8; }
+while true; do
+  # Everybody waits for a landing, so while one runs its checks there is a slot less.
+  free=$slots
+  if [ -z "$lane" ] && [ "$slots" -gt 1 ] && ! flock -n -s "$dir/../land.lock" true; then free=$((slots - 1)); fi
+  for ((i = 1; i <= free; i++)); do
+    exec 9>"$dir/$lane$i"
+    if flock -n 9; then
+      "$(dirname "$0")/room" 8>&- 9>&- # the others keep their order while this one waits for memory
+      exec 8>&-
+      code=0
+      nice -n "$level" "$@" 9>&- || code=$? # what the command leaves running does not keep the slot
+      exit "$code"
+    fi
+  done
+  sleep 0.5 8>&- 9>&-
+done

@@ -1,0 +1,33 @@
+# Ubuntu 24.04 packages that tools/setup-machine unpacks without root: group, sha256, path in the archive.
+# clang-18: the compiler and wasm-ld. clang-extra: what it needs on a newer Ubuntu or without gcc.
+# syslibs: libraries that Blender and Chromium need; only the missing ones are used.
+clang-18 3a57f9d283186f0779020104ae81db8138657d0ea36809cf06d9cc2bcbce387d pool/universe/l/llvm-toolchain-18/lld-18_18.1.3-1_amd64.deb
+clang-18 3d028a3b4c0b3dc942e043db94e153baedf5c384283181d274a5e915da1b5135 pool/universe/l/llvm-toolchain-18/clang-18_18.1.3-1_amd64.deb
+clang-18 5724e42bd73a481386087b57dc9962c4d4d218c91175160668b6ceb297725093 pool/universe/l/llvm-toolchain-18/llvm-18-linker-tools_18.1.3-1_amd64.deb
+clang-18 826621c8e678dd27b4f5c3a9b26d10aae50d5de2d95575695a17c91014f5eaa5 pool/main/l/llvm-toolchain-18/libllvm18_18.1.3-1_amd64.deb
+clang-18 899e354d4719c31eb7829517a3ed8d6b64173590fb5c7fe7371ede469fbbe05d pool/main/l/llvm-toolchain-18/libclang-cpp18_18.1.3-1_amd64.deb
+clang-18 91df14d6e3829652b837e2b368e35b076124277f2962a3f3daaea296bf86e4b0 pool/universe/l/llvm-toolchain-18/libclang-common-18-dev_18.1.3-1_amd64.deb
+clang-extra 8c4efd7abe155df3cf0f9b64d659f2d866215785f8e8c44234fbb341d58cc967 pool/main/libx/libxml2/libxml2_2.9.14+dfsg-1.3ubuntu3_amd64.deb
+clang-extra d29c97a21a3e3254731cfac186e4d4e611e5e67d2c9a0430f6acfbd9acaefa2e pool/main/i/icu/libicu74_74.2-1ubuntu3_amd64.deb
+clang-extra d36c9acb969dd37fdc0496120715d8bba67a5cc43a0c2569717314e6ad80020c pool/main/g/gcc-13/libgcc-13-dev_13.2.0-23ubuntu4_amd64.deb
+syslibs 0ea7acb5e8a8ce4d6653b30e03a319bfe136db7bfb5ee7cad34c2aa1272ea8d9 pool/main/libx/libxi/libxi6_1.8.1-1build1_amd64.deb
+syslibs 0ee1015cccd063249e01c0cd0bf45f513c8ac9a1e5e485070c12e69192455e4a pool/main/libx/libxfixes/libxfixes3_6.0.0-2build1_amd64.deb
+syslibs 1d27ebc381b499075a28c504be4d7d424c63b6866354736ac7f8d25813860cdf pool/main/libs/libsm/libsm6_1.2.3-1build3_amd64.deb
+syslibs 22b7d47e3c0f7953a78d3cfd309d1b20771085de9220fbe610c0989b9e808c9b pool/main/a/at-spi2-core/libatk-bridge2.0-0t64_2.52.0-1build1_amd64.deb
+syslibs 2e4317d5ae1a45e517771ea0b8d93519b5f915ab08983facecd480d64dbd1489 pool/main/libx/libxt/libxt6t64_1.2.1-1.2build1_amd64.deb
+syslibs 33f5e07c74f73c2bfb44086ae0f9e6da52acd6c104d30ffe8fd768d8253d5e82 pool/main/libg/libglvnd/libglvnd0_1.7.0-1build1_amd64.deb
+syslibs 42c5d4b00954f17c2c3c4b866844f691eb8b6d57bf08b59203e65f12dc84a4f9 pool/main/a/at-spi2-core/libatk1.0-0t64_2.52.0-1build1_amd64.deb
+syslibs 6891faf325e996ebd28ef53ebb9c043dc96f67327500490affc3e89d366d35ed pool/main/libx/libxdamage/libxdamage1_1.1.6-1build1_amd64.deb
+syslibs a12d5d9ae70b798cbbf284080eae32b87367561fc9c24492f641b8860ac0f308 pool/main/libx/libxcomposite/libxcomposite1_0.4.5-1build3_amd64.deb
+syslibs aa4953182f30abde90cb5b072e83d7286b557b325769b8686196a7bd396d8795 pool/main/libg/libglvnd/libglx0_1.7.0-1build1_amd64.deb
+syslibs ad1edb5303574fee154e487947177e5bd15363aa71b92f78f5a2a7145fdb81c5 pool/main/libi/libice/libice6_1.0.10-1build3_amd64.deb
+syslibs b5cb519823a05a617b543dc9b6a9289b7648b20048244abe021caa706309835a pool/main/libx/libxcb/libxcb-randr0_1.15-1ubuntu2_amd64.deb
+syslibs bffad21d2383429d6dbec8395ba8d8476a0ed69e7e0b1c3ef2f27da99211b200 pool/main/m/mesa/libgbm1_24.0.5-1ubuntu1_amd64.deb
+syslibs c2f0caa30869876791ba349bef4907d5cfec47b8cfd1ae9889a05dce0feb7c39 pool/main/a/alsa-lib/libasound2t64_1.2.11-1build2_amd64.deb
+syslibs d686ace4080eca9c2d6ce8de69392a5ac56c846701894c0858922d4ce341a1d7 pool/main/a/at-spi2-core/libatspi2.0-0t64_2.52.0-1build1_amd64.deb
+syslibs d70bd831aebe8d4834b5dd2ed98df26dd6bd27f1042c47543bd7f66df1ae22ea pool/main/libx/libxrender/libxrender1_0.9.10-1.1build1_amd64.deb
+syslibs da36bd4d30c13b40b697fa8b72cc09d309ff36a5bd9750341ef78492bf3f3966 pool/main/libg/libglvnd/libopengl0_1.7.0-1build1_amd64.deb
+syslibs e2b2fadeb883f073b566ad1d7874f6702397514d258473e96152a89d4d502a09 pool/main/libg/libglvnd/libgl1_1.7.0-1build1_amd64.deb
+syslibs edbfa4b6857691ae922cc768a753fab230eee9e956aa2ce4f2eaa8d9ad777dca pool/main/w/wayland/libwayland-server0_1.22.0-2.1build1_amd64.deb
+syslibs f2955a5e594f5724b58ad241d9231ea191cb36574a0d5e5ca6b661cd41d6256d pool/main/libx/libxrandr/libxrandr2_1.5.2-2build1_amd64.deb
+syslibs f5fb4e7ce17921cc466fb7911abf91495ffb181b36772f68e2e82cb621703112 pool/main/libd/libdrm/libdrm2_2.4.120-2build1_amd64.deb

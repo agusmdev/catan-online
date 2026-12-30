@@ -1,0 +1,10 @@
+{
+  "type": "game_finished",
+  "winner": 0,
+  "results": [
+    {"seat": 0, "victory_point_cards": 5, "points": 10},
+    {"seat": 1, "victory_point_cards": 0, "points": 4},
+    {"seat": 2, "victory_point_cards": 0, "points": 2},
+    {"seat": 3, "victory_point_cards": 0, "points": 3}
+  ]
+}

@@ -1,0 +1,22 @@
+# ---------- Environment (the committed .env.example files are the templates) ----------
+.env
+.env.*
+!.env.example
+
+# ---------- Docker ----------
+docker-compose.override.yml
+
+# ---------- OS / editors ----------
+.DS_Store
+.idea/
+.vscode/
+
+# ---------- Local agent/tool state ----------
+.desloppify/
+.gstack/
+.sisyphus/
+scorecard.png
+
+# 21 MB binary: each machine installs its own (tools/setup-machine)
+.claude/skills/impeccable/scripts/bin/
+__pycache__/

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# The sounds of the game: from assets/sound/build.py to frontend/src/features/game/sound/files/.
+#   assets/packsound            make them all (some seconds), measure them, print the table
+#   assets/packsound --check    prove the limits on the finished files, without Blender
+# assets/sound/README.md explains it all.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+case "${1:-}" in
+  --check) exec python3 -B "$ROOT/assets/sound/check.py" ;;
+  "") ;;
+  *) sed -n '2,5p' "$0" >&2; exit 2 ;;
+esac
+eval "$("$ROOT/tools/setup-machine" --env)"
+log="$(mktemp)"
+trap 'rm -f "$log"' EXIT
+# One core for 4 s: not worth a turn in tools/slot, where it would wait for renders of minutes.
+OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 nice -n 15 blender --background --factory-startup --python-exit-code 1 \
+  --python "$ROOT/assets/sound/build.py" >"$log" 2>&1 || { cat "$log" >&2; exit 1; }
+exec python3 -B "$ROOT/assets/sound/check.py"

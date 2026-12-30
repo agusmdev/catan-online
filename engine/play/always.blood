@@ -1,0 +1,171 @@
+/// What is true of every state of every game (contracts/rules.md section 16), and of every view of one.
+namespace play
+
+/// A promise that does not hold. `what` starts with its name, which the shrinker keeps constant.
+@derive(Show)
+pub struct Broken { pub what: str, pub detail: str }
+
+pub fn must(holds: bool, what: str, detail: str) fails { Broken } {
+    if !holds { fail Broken { what: what.clone(), detail: detail.clone() } }
+}
+
+/// INV-1, INV-2, INV-3, INV-8, INV-9 and INV-10. They ask nothing of book.blood: a mistake that it shares with the
+/// engine still shows here.
+pub fn state_holds(map: Island, state: engine.State, routes: [u8; 6]) fails { Broken } {
+    for i in 0..5u64 {
+        let n = state.supply.by[i].to_u32()
+        for player in state.players { n += player.resources.by[i].to_u32() }
+        must(n == stack(many(state)), "INV-1", "resource cards do not add up")?
+    }
+    let bought: [u8; 5] = [0; 5]
+    if turn_of(state.phase) is .Some(turn) { bought = turn.bought.by }
+    let cards: [u8; 5] = bought
+    for card in state.deck { cards[card.index()] += 1 }
+    for player in state.players {
+        for i in 0..5u64 { cards[i] += player.development.by[i] }
+        cards[0] += player.played.by[0]
+        for i in 1..4u64 { cards[i + 1] += player.played.by[i] }
+    }
+    must(cards == cards_of_kind(many(state)), "INV-8", "development cards do not add up")?
+    for seat in 0..seats_of(state) {
+        let fits = count_roads(state, seat) <= 15 && count_buildings(state, seat, .Settlement) <= 5 && count_buildings(state, seat, .City) <= 4
+        must(fits, "INV-2", "more pieces than a player has")?
+    }
+    for ends in map.ends { must(state.buildings[ends[0]].is_none() || state.buildings[ends[1]].is_none(), "INV-3", "two buildings are neighbours")? }
+    roads_hold(map, state)?
+    let longest: u8 = 0
+    let most: u8 = 0
+    for seat in 0..seats_of(state) {
+        longest = std.num.max(longest, routes[seat])
+        most = std.num.max(most, state.players[seat].played.by[0])
+    }
+    if state.longest_road is .Some(h) { must(routes[h] >= 5 && routes[h] == longest, "INV-9", "longest_road is with the wrong player")? }
+    if state.largest_army is .Some(h) { must(state.players[h].played.by[0] >= 3 && state.players[h].played.by[0] == most, "INV-9", "largest_army is with the wrong player")? }
+    else { must(most < 3, "INV-9", "nobody has largest_army")? }
+    if turn_of(state.phase) is .Some(turn) {
+        let over = state.phase is .Finished { .. }
+        must((all_points(state, turn.active) >= 10) == over, "INV-10", "the game does not end when the active player has 10 points")?
+    }
+}
+
+/// INV-3: every group of a player's roads reaches a building of that player.
+priv fn roads_hold(map: Island, state: engine.State) fails { Broken } {
+    let good: [bool; 109] = [false; 109]
+    let grew = true
+    while grew {
+        grew = false
+        for edge in 0..state.roads.len() {
+            let .Some(seat) = state.roads[edge] else { continue }
+            if good[edge] { continue }
+            for corner in map.ends[edge] {
+                if state.buildings[corner] is .Some(b) && b.seat == seat { good[edge] = true }
+                for other in map.roads_at[corner] {
+                    if other != NOWHERE && good[other] && state.roads[other] == .Some(seat) { good[edge] = true }
+                }
+            }
+            if good[edge] { grew = true }
+        }
+    }
+    for edge in 0..state.roads.len() { must(state.roads[edge].is_none() || good[edge], "INV-3", "a road is not connected to its owner's buildings")? }
+}
+
+/// O-VIEW: a view shows exactly this of the state.
+pub fn view_holds(map: Island, state: engine.State, routes: [u8; 6], viewer: engine.Viewer, view: engine.View) fails { Broken } {
+    match view {
+        .Seat(one) => {
+            must(viewer == .Seat(one.seat), "VIEW", "the view of another seat")?
+            let me = state.players[one.seat]
+            let new: [u8; 5] = [0; 5]
+            if turn_of(state.phase) is .Some(turn) && turn.active == one.seat { new = turn.bought.by }
+            must(one.own.resources == me.resources && one.own.development == me.development && one.own.development_new.by == new, "VIEW", "own cards")?
+            must(one.own.points == all_points(state, one.seat), "VIEW", "own points")?
+            public_holds(map, state, routes, one.public)?
+        }
+        .Spectator { public } => {
+            must(viewer == .Spectator, "VIEW", "a spectator's view for a seat")?
+            public_holds(map, state, routes, public)?
+        }
+    }
+}
+
+priv fn public_holds(map: Island, state: engine.State, routes: [u8; 6], view: engine.PublicView) fails { Broken } {
+    must(view.mode == state.config.mode && view.board == state.board && view.robber == state.robber, "VIEW", "board")?
+    must(view.buildings == state.buildings && view.roads == state.roads, "VIEW", "pieces")?
+    must(view.longest_road == state.longest_road && view.largest_army == state.largest_army, "VIEW", "awards")?
+    must(view.deck_cards.to_u64() == state.deck.len() && view.players.len() == state.players.len(), "VIEW", "deck or players")?
+    for i in 0..5u64 {
+        let level: engine.SupplyLevel = match state.supply.by[i] {
+            0 => .None
+            1 => .One
+            _ => .TwoOrMore
+        }
+        must(view.supply.by[i] == level, "VIEW", "supply")?
+    }
+    let active = active_of(state)
+    for seat in 0..seats_of(state) {
+        let shown = view.players[seat]
+        let real = state.players[seat]
+        let cards = sum(real.development.by)
+        if turn_of(state.phase) is .Some(turn) && active == seat { cards += sum(turn.bought.by) }
+        must(shown.seat == seat && shown.colour == state.config.colours[seat] && shown.played == real.played, "VIEW", "player")?
+        must(shown.resource_cards.to_u32() == sum(real.resources.by) && shown.development_cards.to_u32() == cards, "VIEW", "number of cards")?
+        let left = shown.roads_left + count_roads(state, seat) == 15 && shown.settlements_left + count_buildings(state, seat, .Settlement) == 5
+            && shown.cities_left + count_buildings(state, seat, .City) == 4
+        must(left, "INV-2", "pieces left and on the board")?
+        must(shown.route_length == routes[seat], "VIEW", "route length")?
+        must(shown.public_points == open_points(state, seat), "VIEW", "points without hidden cards")?
+        for i in 0..5u8 {
+            let rates = [rate for rate in 2..5u8 if has_rate(map, state, seat, i, rate)]
+            must(shown.rates.by[i] == rates, "VIEW", "rates")?
+        }
+    }
+    let acting: Vec<u8> = []
+    for seat in 0..seats_of(state) {
+        if waits_for(state, seat) { acting.push(seat) }
+    }
+    must(view.must_act == acting, "VIEW", "who must act")?
+    must(phase_shows(state, view.phase), "VIEW", "phase")?
+}
+
+/// O-TIME-3.
+pub fn waits_for(state: engine.State, seat: u8) -> bool {
+    match state.phase {
+        .Finished { .. } => false
+        .FirstPlayer { round } => {
+            for one in round {
+                if one.seat == seat && one.dice.is_none() { return true }
+            }
+            false
+        }
+        .SetupSettlement { active, .. } => active == seat
+        .SetupRoad { active, .. } => active == seat
+        .Discard { pending, .. } => pending.contains(seat)
+        _ => active_of(state) == seat
+    }
+}
+
+priv fn same_turn(turn: engine.Turn, shown: engine.PublicTurn) -> bool {
+    turn.number == shown.number && turn.first == shown.first && turn.active == shown.active && turn.development_played == shown.development_played
+}
+
+priv fn phase_shows(state: engine.State, shown: engine.ViewPhase) -> bool {
+    match state.phase {
+        .FirstPlayer { round } => shown is .FirstPlayer { round: r } && r == round
+        .SetupSettlement { first, round, active } => shown == .SetupSettlement { first, round, active }
+        .SetupRoad { first, round, active, settlement } => shown == .SetupRoad { first, round, active, settlement }
+        .Roll { turn } => shown is .Roll { turn: t } && same_turn(turn, t)
+        .Discard { turn, dice, pending } => {
+            let owed = [engine.DiscardOwed { seat: one, count: (sum(state.players[one].resources.by) / 2).to_u8() } for one in pending]
+            shown is .Discard { turn: t, dice: d, owed: o } && same_turn(turn, t) && d == dice && o == owed
+        }
+        .MoveRobber { turn, cause, resume } => shown is .MoveRobber { turn: t, cause: c, resume: r } && same_turn(turn, t) && c == cause && r == resume
+        .Steal { turn, resume } => {
+            let there = victims(state, state.robber, turn.active)
+            let list = [one for one in 0..6u8 if there[one]]
+            shown is .Steal { turn: t, resume: r, targets } && same_turn(turn, t) && r == resume && targets == list
+        }
+        .Main { turn, dice, trade } => shown is .Main { turn: t, dice: d, trade: open } && same_turn(turn, t) && d == dice && open == trade
+        .RoadBuilding { turn, remaining, resume } => shown is .RoadBuilding { turn: t, remaining: n, resume: r } && same_turn(turn, t) && n == remaining && r == resume
+        .Finished { turn } => shown is .Finished { turn: t, winner, results } && same_turn(turn, t) && winner == turn.active && results == final_scores(state)
+    }
+}

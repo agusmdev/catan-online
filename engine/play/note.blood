@@ -1,0 +1,95 @@
+/// What came up, so that the summary shows what did not.
+namespace play
+
+pub fn phase_name(phase: engine.Phase) -> str {
+    match phase {
+        .FirstPlayer { .. } => "first_player"
+        .SetupSettlement { .. } => "setup_settlement"
+        .SetupRoad { .. } => "setup_road"
+        .Roll { .. } => "roll"
+        .Discard { .. } => "discard"
+        .MoveRobber { .. } => "move_robber"
+        .Steal { .. } => "steal"
+        .Main { .. } => "main"
+        .RoadBuilding { .. } => "road_building"
+        .Finished { .. } => "finished"
+    }
+}
+
+pub fn move_name(m: engine.Move) -> str {
+    match m {
+        .RollFirst => "roll_first"
+        .PlaceSettlement { .. } => "place_settlement"
+        .PlaceRoad { .. } => "place_road"
+        .RollDice => "roll_dice"
+        .PlayKnight => "play_knight"
+        .PlayRoadBuilding => "play_road_building"
+        .PlayYearOfPlenty { .. } => "play_year_of_plenty"
+        .PlayMonopoly { .. } => "play_monopoly"
+        .Discard { .. } => "discard"
+        .MoveRobber { .. } => "move_robber"
+        .Steal { .. } => "steal"
+        .BuildRoad { .. } => "build_road"
+        .BuildSettlement { .. } => "build_settlement"
+        .BuildCity { .. } => "build_city"
+        .BuyDevelopment => "buy_development"
+        .TradeSupply { .. } => "trade_supply"
+        .OfferTrade { .. } => "offer_trade"
+        .CancelOffer => "cancel_offer"
+        .ConfirmTrade { .. } => "confirm_trade"
+        .EndTurn => "end_turn"
+        .AcceptTrade { .. } => "accept_trade"
+        .DeclineTrade { .. } => "decline_trade"
+        .ProposeTrade { .. } => "propose_trade"
+        .WithdrawProposal => "withdraw_proposal"
+    }
+}
+
+pub fn note(mut t: Tally, before: engine.Phase, m: engine.Move, events: Vec<engine.PublicEvent>, after: engine.State) {
+    t.add("move ${move_name(m)}")
+    t.add("phase ${phase_name(after.phase)}")
+    let card = m is .PlayKnight | .PlayRoadBuilding | .PlayYearOfPlenty { .. } | .PlayMonopoly { .. }
+    if card { t.add("card played in ${phase_name(before)}") }
+    if m is .PlayRoadBuilding && !(after.phase is .RoadBuilding { .. } | .Finished { .. }) { t.add("road_building with no road possible") }
+    if before is .RoadBuilding { remaining, .. } && remaining == 2 && !(after.phase is .RoadBuilding { .. } | .Finished { .. }) { t.add("road_building with only one road possible") }
+    if m is .PlayYearOfPlenty { cards } { t.add("year_of_plenty of ${sum(cards.by)} cards") }
+    if m is .TradeSupply { rate, .. } { t.add("supply trade at $rate") }
+    if after.phase is .Discard { pending, .. } && m is .RollDice { t.add("discards owed by ${pending.len()} players") }
+    if m is .OfferTrade { give, get } {
+        if sum(give.by) == 0 || sum(get.by) == 0 { t.add("trade: open request") }
+        else if !covers(after.players[active_of(after)].resources.by, give.by) { t.add("trade: bluff") }
+        else { t.add("trade: offer that can be paid") }
+    }
+    if m is .ConfirmTrade { seat, .. } && before is .Main { trade, .. } {
+        let own = false
+        for one in trade.proposals {
+            if one.seat == seat { own = true }
+        }
+        t.add(if own { "trade: confirmed from a proposal" } else { "trade: confirmed from the offer" })
+    }
+    if active_of(after) != NOWHERE {
+        for seat in 0..seats_of(after) {
+            if seat != active_of(after) && all_points(after, seat) >= 10 { t.add("10 points in another player's turn") }
+        }
+    }
+    for event in events {
+        match event {
+            .FirstPlayerTied { seats } => t.add("first player tied, ${seats.len()} players")
+            .TheftEmpty { .. } => t.add("theft from an empty hand")
+            .TheftHidden { .. } => t.add("theft of a card")
+            .MonopolyTaken { losses, .. } => t.add("monopoly, ${losses.len()} players pay")
+            .ResourcesProduced { shortages, .. } => {
+                for one in shortages { t.add(if one.receiver.is_none() { "shortage: nobody gets any" } else if one.supply == 0 { "shortage: one player, nothing left" } else { "shortage: one player takes the rest" }) }
+                if shortages.len() > 1 { t.add("shortage of ${shortages.len()} resources in one roll") }
+            }
+            .AwardChanged { award, previous, holder } => {
+                let which = if award == .LongestRoad { "longest_road" } else { "largest_army" }
+                let how = if previous.is_none() { "taken" } else if holder.is_none() { "lost to nobody" } else { "changes hands" }
+                t.add("award $which $how")
+                if m is .BuildSettlement { .. } { t.add("award $which moved by a settlement: $how") }
+            }
+            .GameFinished { .. } => t.add("won by ${move_name(m)} in ${phase_name(before)}")
+            _ => {}
+        }
+    }
+}

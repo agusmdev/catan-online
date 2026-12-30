@@ -1,0 +1,39 @@
+/// The only source of chance: bytes from the server (O-RAND).
+namespace engine
+
+pub struct Chance {
+    priv bytes: Vec<u8>
+    priv at: u64 = 0
+}
+
+pub fn Chance.new(move bytes: Vec<u8>) -> Chance { Chance { bytes } }
+
+/// The next 4 bytes, big-endian, modulo `n` (O-RAND-1). The exports have checked that enough bytes came:
+/// 192 for a new game and 8 for a move, which is all that O-RAND-3 and O-RAND-5 use.
+pub fn Chance.draw(mut c: Chance, n: u32) -> u32 {
+    let value: u32 = 0
+    for _i in 0..4u64 {
+        value = (value << 8) | c.bytes[c.at].to_u32()
+        c.at += 1
+    }
+    value % n
+}
+
+/// O-RAND-2.
+pub fn Chance.shuffle<T: std.Copy>(mut c: Chance, mut items: [T]) {
+    let i = items.len()
+    while i > 1 {
+        i -= 1
+        let j = c.draw((i + 1).to_u32())
+        let kept = items[i]
+        items[i] = items[j]
+        items[j] = kept
+    }
+}
+
+/// Two dice in the order drawn (O-RAND-5).
+pub fn Chance.dice(mut c: Chance) -> [u8; 2] {
+    let first = c.draw(6).to_u8() + 1
+    let second = c.draw(6).to_u8() + 1
+    [first, second]
+}

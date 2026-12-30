@@ -1,0 +1,227 @@
+/// The helpers here also serve the tests of longest_road, awards and turns.
+namespace engine
+
+/// The fixture in turn 5 with no pieces on the board.
+pub fn building_game() -> State {
+    let state = fixture_state(.Main { turn: building_turn(0), dice: [3, 5], trade: Trade.none() })
+    for i in 0..state.buildings.len() { state.buildings[i] = .None }
+    for i in 0..state.roads.len() { state.roads[i] = .None }
+    state
+}
+
+pub fn building_turn(active: u8) -> Turn { Turn { number: 5, active, ..fixture_turn() } }
+
+/// A road on each edge between these corners, in a line.
+pub fn building_line(mut state: State, seat: u8, corners: [u8]) {
+    for i in 1..corners.len() { state.roads[edge_between(false, corners[i - 1], corners[i]) ?? 99] = .Some(seat) }
+}
+
+pub fn building_put(mut state: State, seat: u8, corner: u8, piece: Piece) { state.buildings[corner] = .Some(Building { seat, piece }) }
+
+/// Plays a legal move that uses no chance: it gets no entropy.
+pub fn building_play(state: State, seat: u8, move_: Move) -> Step fails { Refusal } { fixture_play(state, seat, move_, [])? }
+
+pub fn building_refused(state: State, seat: u8, move_: Move, code: ErrorCode, rule: str) -> bool {
+    fixture_answer(state, seat, .Good(move_)) == "${code.code()} $rule"
+}
+
+/// Seat 0 has a settlement on corner 8, the roads 8-13 and 13-18, and this hand.
+priv fn building_start(hand: ResourceCounts) -> State {
+    let state = building_game()
+    building_put(mut state, 0, 8, .Settlement)
+    building_line(mut state, 0, [8, 13, 18])
+    state.receive(0, hand)
+    state
+}
+
+const BUILDING_RICH: ResourceCounts = ResourceCounts { by: [9; 5] }
+
+priv fn building_edge(a: u8, b: u8) -> u8 { edge_between(false, a, b) ?? 99 }
+
+test "R-BLD-1 a road costs exactly 1 wood and 1 brick, paid to the supply" {
+    let edge = building_edge(18, 24)
+    let after = building_play(building_start(COST_ROAD), 0, .BuildRoad(edge))?
+    assert after.state.players[0].resources == NO_CARDS && after.state.supply == ResourceCounts { by: [19; 5] }
+    assert after.state.roads[edge] == .Some(0)
+    assert after.log.told == [.Everyone(.RoadBuilt { seat: 0, edge, source: .Purchase })]
+}
+
+test "R-BLD-1 a settlement costs exactly 1 wood, 1 brick, 1 wool and 1 wheat" {
+    let after = building_play(building_start(COST_SETTLEMENT), 0, .BuildSettlement(18))?
+    assert after.state.players[0].resources == NO_CARDS && after.state.supply == ResourceCounts { by: [19; 5] }
+    assert after.state.buildings[18] == .Some(Building { seat: 0, piece: .Settlement })
+    assert after.log.told == [.Everyone(.SettlementBuilt { seat: 0, corner: 18, source: .Purchase })]
+}
+
+test "R-BLD-1 a city costs exactly 2 wheat and 3 ore" {
+    let after = building_play(building_start(COST_CITY), 0, .BuildCity(8))?
+    assert after.state.players[0].resources == NO_CARDS && after.state.supply == ResourceCounts { by: [19; 5] }
+    assert after.state.buildings[8] == .Some(Building { seat: 0, piece: .City })
+    assert after.log.told == [.Everyone(.CityBuilt { seat: 0, corner: 8 })]
+}
+
+test "R-BLD-1 one card short of any resource is not enough" {
+    for resource in [Resource.Wood, Resource.Brick] {
+        let state = building_start(COST_ROAD.minus(cards_of(resource, 1)))
+        assert building_refused(state, 0, .BuildRoad(building_edge(18, 24)), .NotEnoughCards, "R-BLD-1")
+    }
+    for resource in [Resource.Wood, Resource.Brick, Resource.Wool, Resource.Wheat] {
+        let state = building_start(COST_SETTLEMENT.minus(cards_of(resource, 1)))
+        assert building_refused(state, 0, .BuildSettlement(18), .NotEnoughCards, "R-BLD-1")
+    }
+    for resource in [Resource.Wheat, Resource.Ore] {
+        let state = building_start(COST_CITY.minus(cards_of(resource, 1)))
+        assert building_refused(state, 0, .BuildCity(8), .NotEnoughCards, "R-BLD-1")
+    }
+}
+
+test "R-BLD-2 the 15th road is the last" {
+    let state = building_start(BUILDING_RICH)
+    building_line(mut state, 0, [3, 0, 4, 1, 5, 2, 6, 10, 15, 20, 26, 32, 37])
+    let last = building_play(state, 0, .BuildRoad(building_edge(18, 24)))?
+    assert pieces_on_board(last.state.buildings, last.state.roads, 0).roads == 15
+    assert building_refused(last.state, 0, .BuildRoad(building_edge(18, 23)), .NothingLeft, "R-BLD-2")
+    // Checked before the place and the cards (O-MOVE-1).
+    last.state.pay(0, last.state.players[0].resources)
+    assert building_refused(last.state, 0, .BuildRoad(building_edge(18, 24)), .NothingLeft, "R-BLD-2")
+}
+
+test "R-BLD-2 R-BLD-7 the fifth settlement is the last, until a city gives one back" {
+    let state = building_start(BUILDING_RICH)
+    for corner in [27u8, 33, 47] { building_put(mut state, 0, corner, .Settlement) }
+    let full = building_play(state, 0, .BuildSettlement(18))?.state.clone()
+    building_line(mut full, 0, [18, 24, 30])
+    assert building_refused(full, 0, .BuildSettlement(30), .NothingLeft, "R-BLD-2")
+    assert building_refused(full, 0, .BuildSettlement(18), .NothingLeft, "R-BLD-2")
+    let city = building_play(full, 0, .BuildCity(8))?.state.clone()
+    let again = building_play(city, 0, .BuildSettlement(30))?.state.clone()
+    assert pieces_on_board(again.buildings, again.roads, 0) == Pieces { roads: 4, settlements: 5, cities: 1 }
+}
+
+test "R-BLD-2 the fourth city is the last" {
+    let state = building_start(BUILDING_RICH)
+    for corner in [27u8, 33, 47] { building_put(mut state, 0, corner, .City) }
+    building_put(mut state, 0, 18, .Settlement)
+    let last = building_play(state, 0, .BuildCity(8))?
+    assert building_refused(last.state, 0, .BuildCity(18), .NothingLeft, "R-BLD-2")
+    assert building_refused(last.state, 0, .BuildCity(0), .NothingLeft, "R-BLD-2")
+}
+
+test "R-BLD-3 an edge holds one road" {
+    let state = building_start(NO_CARDS)
+    building_line(mut state, 1, [18, 24])
+    assert building_refused(state, 0, .BuildRoad(building_edge(8, 13)), .IllegalTarget, "R-BLD-3")
+    assert building_refused(state, 0, .BuildRoad(building_edge(18, 24)), .IllegalTarget, "R-BLD-3")
+}
+
+test "R-BLD-4 a road starts at an own building or an own road" {
+    let state = building_start(BUILDING_RICH)
+    assert building_play(state, 0, .BuildRoad(building_edge(8, 12)))?.state.roads[building_edge(8, 12)] == .Some(0)
+    assert building_play(state, 0, .BuildRoad(building_edge(13, 9)))?.state.roads[building_edge(13, 9)] == .Some(0)
+    assert building_refused(state, 0, .BuildRoad(building_edge(24, 30)), .IllegalTarget, "R-BLD-4")
+    // Another player's road or building is no start.
+    building_line(mut state, 1, [47, 51])
+    building_put(mut state, 1, 47, .Settlement)
+    assert building_refused(state, 0, .BuildRoad(building_edge(51, 48)), .IllegalTarget, "R-BLD-4")
+    assert building_refused(state, 0, .BuildRoad(building_edge(47, 43)), .IllegalTarget, "R-BLD-4")
+}
+
+test "R-BLD-4 no road goes on past a rival building, but one may reach it" {
+    let state = building_start(BUILDING_RICH)
+    building_put(mut state, 1, 18, .Settlement)
+    assert building_refused(state, 0, .BuildRoad(building_edge(18, 24)), .IllegalTarget, "R-BLD-4")
+    building_put(mut state, 1, 18, .City)
+    assert building_refused(state, 0, .BuildRoad(building_edge(18, 23)), .IllegalTarget, "R-BLD-4")
+    // The other end of the edge is enough.
+    building_line(mut state, 0, [30, 24])
+    assert building_play(state, 0, .BuildRoad(building_edge(18, 24)))?.state.roads[building_edge(18, 24)] == .Some(0)
+    // The own building opens the corner, whatever touches it.
+    building_put(mut state, 0, 18, .Settlement)
+    assert building_play(state, 0, .BuildRoad(building_edge(18, 23)))?.state.roads[building_edge(18, 23)] == .Some(0)
+}
+
+test "R-BLD-5 a settlement needs an empty corner on an own road" {
+    let state = building_start(BUILDING_RICH)
+    assert building_refused(state, 0, .BuildSettlement(8), .IllegalTarget, "R-BLD-5")
+    assert building_refused(state, 0, .BuildSettlement(30), .IllegalTarget, "R-BLD-5")
+    building_line(mut state, 1, [30, 35])
+    assert building_refused(state, 0, .BuildSettlement(30), .IllegalTarget, "R-BLD-5")
+    building_put(mut state, 1, 18, .Settlement)
+    assert building_refused(state, 0, .BuildSettlement(18), .IllegalTarget, "R-BLD-5")
+    // Off the own roads and too close: R-BLD-5 comes first.
+    assert building_refused(state, 0, .BuildSettlement(24), .IllegalTarget, "R-BLD-5")
+}
+
+test "R-BLD-6 no settlement one edge from a building, own or rival" {
+    let state = building_start(NO_CARDS)
+    assert building_refused(state, 0, .BuildSettlement(13), .IllegalTarget, "R-BLD-6")
+    for piece in PIECE_ALL {
+        building_put(mut state, 1, 24, piece)
+        assert building_refused(state, 0, .BuildSettlement(18), .IllegalTarget, "R-BLD-6")
+    }
+}
+
+test "R-BLD-7 only an own settlement becomes a city" {
+    let state = building_start(BUILDING_RICH)
+    building_put(mut state, 1, 24, .Settlement)
+    building_put(mut state, 0, 47, .City)
+    for corner in [18u8, 24, 47] { assert building_refused(state, 0, .BuildCity(corner), .IllegalTarget, "R-BLD-7") }
+}
+
+test "R-BLD-8 a settlement built this turn becomes a city in the same turn" {
+    let built = building_play(building_start(COST_SETTLEMENT.plus(COST_CITY)), 0, .BuildSettlement(18))?
+    let city = building_play(built.state, 0, .BuildCity(18))?
+    assert city.state.buildings[18] == .Some(Building { seat: 0, piece: .City }) && city.state.players[0].resources == NO_CARDS
+}
+
+test "R-BLD-9 building changes nothing else on the board" {
+    let state = building_start(BUILDING_RICH)
+    building_put(mut state, 1, 30, .Settlement)
+    building_line(mut state, 1, [30, 35])
+    let edge = building_edge(18, 24)
+    let road = building_play(state, 0, .BuildRoad(edge))?.state.clone()
+    assert road.buildings == state.buildings
+    road.roads[edge] = .None
+    assert road.roads == state.roads
+    let city = building_play(state, 0, .BuildCity(8))?.state.clone()
+    assert city.roads == state.roads
+    building_put(mut city, 0, 8, .Settlement)
+    assert city.buildings == state.buildings
+}
+
+test "R-BLD-10 R-TURN-4 a player builds as often as they can pay" {
+    let state = building_start(ResourceCounts { by: [6, 6, 1, 3, 3] })
+    for end in [24u8, 30, 35, 40, 45] {
+        let start = match end { 24 => 18u8, 30 => 24, 35 => 30, 40 => 35, _ => 40 }
+        state = building_play(state, 0, .BuildRoad(building_edge(start, end)))?.state.clone()
+    }
+    state = building_play(state, 0, .BuildSettlement(45))?.state.clone()
+    state = building_play(state, 0, .BuildCity(45))?.state.clone()
+    assert state.players[0].resources == NO_CARDS && state.phase is .Main { .. }
+}
+
+test "R-TURN-3 R-TURN-6 nobody builds before the roll or in another player's turn" {
+    let state = building_start(BUILDING_RICH)
+    let builds: [Move; 3] = [.BuildRoad(building_edge(18, 24)), .BuildSettlement(18), .BuildCity(8)]
+    for move_ in builds { assert building_refused(state, 1, move_, .SeatMayNotAct, "R-TURN-6") }
+    let turn = building_turn(0)
+    let early: [Phase; 4] = [
+        .Roll(turn), .Discard { turn, dice: [3, 4], pending: [0] }, .MoveRobber { turn, cause: .Seven, resume: .Main([3, 4]) },
+        .Steal { turn, resume: .Main([3, 4]) },
+    ]
+    for phase in early {
+        state.phase = phase.clone()
+        for move_ in builds { assert building_refused(state, 0, move_, .WrongPhase, "R-TURN-3") }
+    }
+    state.phase = .RoadBuilding { turn, remaining: 1, resume: .Roll }
+    for move_ in builds { assert building_refused(state, 0, move_, .WrongPhase, "O-MOVE-1") }
+    state.phase = .Finished(turn)
+    for move_ in builds { assert building_refused(state, 0, move_, .GameFinished, "O-MOVE-1") }
+}
+
+test "O-MOVE-1 the place is checked before the cards" {
+    let state = building_start(NO_CARDS)
+    assert building_refused(state, 0, .BuildRoad(building_edge(24, 30)), .IllegalTarget, "R-BLD-4")
+    assert building_refused(state, 0, .BuildSettlement(30), .IllegalTarget, "R-BLD-5")
+    assert building_refused(state, 0, .BuildCity(18), .IllegalTarget, "R-BLD-7")
+}

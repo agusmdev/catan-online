@@ -1,0 +1,91 @@
+/// E6. A 7, discards, the robber and theft (R-SEVEN, R-ROB).
+namespace engine
+
+/// Opponents of `active` with a building on the hex, ascending (R-ROB-4).
+pub fn robber_targets(buildings: [Option<Building>], hex: u8, active: u8) -> Vec<u8> {
+    let targets: Vec<u8> = []
+    for corner in hex_corners(is_large(buildings.len()), hex) {
+        if buildings[corner] is .Some(building) && building.seat != active && !targets.contains(building.seat) { targets.push(building.seat) }
+    }
+    targets.sort()
+    targets
+}
+
+/// How many cards a hand must discard on a 7, or 0 (R-SEVEN-1).
+pub fn robber_owed(cards: u8) -> u8 { if cards > 7 { cards / 2 } else { 0 } }
+
+/// After a 7: `discard` if anyone owes one, else `move_robber` (R-SEVEN-1, R-SEVEN-4).
+pub fn robber_seven(mut s: Step, dice: [u8; 2]) {
+    let .Some(turn) = s.state.phase.turn() else { return }
+    let pending: Vec<u8> = []
+    for seat in 0..s.state.seats() {
+        if robber_owed(s.state.players[seat].resources.total()) > 0 { pending.push(seat) }
+    }
+    robber_wait(mut s, turn, dice, move pending)
+}
+
+/// Waits for the discards that are left, or for the robber if there are none.
+priv fn robber_wait(mut s: Step, turn: Turn, dice: [u8; 2], move pending: Vec<u8>) {
+    s.state.phase = if pending.is_empty() { .MoveRobber { turn, cause: .Seven, resume: .Main(dice) } } else { .Discard { turn, dice, pending } }
+}
+
+/// The number of cards, and that the seat holds them.
+pub fn robber_discard_check(view: SeatView, cards: ResourceCounts) -> Checks {
+    Checks {
+        illegal_target: broken(cards.total() != robber_owed(view.own.resources.total()), "R-SEVEN-1")
+        not_enough_cards: broken(!view.own.resources.holds(cards), "R-SEVEN-1")
+    }
+}
+
+/// One discard; `move_robber` after the last. The seat owes no other, however many cards it keeps (R-SEVEN-3).
+pub fn robber_discard(mut s: Step, cards: ResourceCounts) {
+    let .Discard { turn, dice, pending } = s.state.phase else { return }
+    let left: Vec<u8> = []
+    for seat in pending {
+        if seat != s.seat { left.push(seat) }
+    }
+    s.state.pay(s.seat, cards)
+    s.log.tell(.CardsDiscarded { seat: s.seat, cards })
+    robber_wait(mut s, turn, dice, move left)
+}
+
+/// The hex.
+pub fn robber_move_check(view: SeatView, hex: u8) -> Checks {
+    Checks { illegal_target: broken(hex == view.public.robber, "R-ROB-2") }
+}
+
+/// Moves it. With one target it also steals (O-MOVE-4), with more it enters `steal`.
+pub fn robber_move(mut s: Step, hex: u8) {
+    let .MoveRobber { turn, resume, .. } = s.state.phase else { return }
+    s.log.tell(.RobberMoved { seat: s.seat, origin: s.state.robber, hex })
+    s.state.robber = hex
+    let targets = robber_targets(s.state.buildings, hex, s.seat)
+    if targets.len() > 1 {
+        s.state.phase = .Steal { turn, resume }
+        return
+    }
+    if targets.len() == 1 { robber_take(mut s, targets[0]) }
+    s.state.phase = resume.phase(turn)
+}
+
+/// The victim.
+pub fn robber_steal_check(view: SeatView, victim: u8) -> Checks {
+    let .Steal { targets, .. } = view.public.phase else { return Checks {} }
+    Checks { illegal_target: broken(!targets.contains(victim), "R-ROB-4") }
+}
+
+/// Takes a card and enters the return phase.
+pub fn robber_steal(mut s: Step, victim: u8) {
+    let .Steal { turn, resume } = s.state.phase else { return }
+    robber_take(mut s, victim)
+    s.state.phase = resume.phase(turn)
+}
+
+/// The theft itself: one card, each equally likely, or none from an empty hand (R-ROB-5, R-ROB-7, O-RAND-5).
+priv fn robber_take(mut s: Step, victim: u8) {
+    let hand = s.state.players[victim].resources
+    if hand.is_empty() { return s.log.tell(.TheftEmpty { thief: s.seat, victim }) }
+    let resource = hand.nth(s.chance.draw(hand.total().to_u32()))
+    s.state.hand_over(victim, s.seat, cards_of(resource, 1))
+    s.log.whisper(.TheftSeen { thief: s.seat, victim, resource })
+}

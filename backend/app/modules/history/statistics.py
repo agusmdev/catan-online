@@ -1,0 +1,189 @@
+"""Count what happened in a finished game.
+
+Only from what everybody could see: the public events, and the public view of the start
+and of the end. So the numbers are the same for every reader and tell no secret. That is
+why a stolen card is only a number (O-VIEW-5), and why ``victory_point`` cards appear in
+the points at the end and not when they were bought (O-VIEW-6, O-VIEW-7).
+"""
+
+from collections import Counter
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from typing import Any, get_args
+
+from app.engine.contract import (
+    PublicEvent,
+    PublicView,
+    Resource,
+)
+from app.modules.history.schemas import (
+    CardsReceived,
+    DiceCount,
+    PointsAt,
+    PointSources,
+    ResourceTotals,
+    SeatStatistics,
+    TradeCount,
+)
+
+_RESOURCES = get_args(Resource)
+_AWARD_POINTS = 2  # R-WIN-1
+
+
+@dataclass(frozen=True)
+class Statistics:
+    turns: int
+    moves: int
+    dice: list[DiceCount]
+    points_over_time: list[PointsAt]
+    seats: list[SeatStatistics]
+
+
+class _Seat:
+    def __init__(self) -> None:
+        # Cards by what happened to them.
+        self.cards: dict[str, Counter[str]] = {
+            kind: Counter()
+            for kind in (
+                "starting",
+                "produced",
+                "year_of_plenty",
+                "monopoly",
+                "lost_to_monopoly",
+                "discarded",
+                "given_to_players",
+                "got_from_players",
+                "given_to_supply",
+                "got_from_supply",
+            )
+        }
+        self.stolen = self.lost_to_theft = 0
+        self.player_trades = self.supply_trades = 0
+
+    def add(self, kind: str, cards: Any) -> None:
+        self.cards[kind].update(cards)
+
+    def total(self, kind: str) -> ResourceTotals:
+        counts = self.cards[kind]
+        return ResourceTotals(**{resource: counts[resource] for resource in _RESOURCES})
+
+
+def count(
+    start: PublicView, moves: Sequence[Iterable[PublicEvent]], end: PublicView
+) -> Statistics:
+    """``moves`` has the public events of each move, in order."""
+    seats = [_Seat() for _ in start["players"]]
+    dice: Counter[int] = Counter()
+    turn = 0
+    points = [player["public_points"] for player in start["players"]]
+    over_time = [PointsAt(seq=0, turn=0, points=list(points))]
+    for seq, events in enumerate(moves, 1):
+        for event in events:
+            if event["type"] == "turn_started":
+                turn = event["number"]
+            elif event["type"] == "dice_rolled":
+                dice[sum(event["dice"])] += 1
+            _count_cards(seats, event)
+            _count_points(points, event)
+        if points != over_time[-1].points:
+            over_time.append(PointsAt(seq=seq, turn=turn, points=list(points)))
+    return Statistics(
+        turns=turn,
+        moves=len(moves),
+        dice=[DiceCount(total=total, count=dice[total]) for total in range(2, 13)],
+        points_over_time=over_time,
+        seats=[
+            _seat_statistics(number, seat, end) for number, seat in enumerate(seats)
+        ],
+    )
+
+
+def _count_cards(seats: list[_Seat], event: PublicEvent) -> None:
+    match event["type"]:
+        case "resources_produced":
+            for gain in event["gains"]:
+                seats[gain["seat"]].add("produced", gain["cards"])
+        case "starting_resources":
+            seats[event["seat"]].add("starting", event["cards"])
+        case "year_of_plenty_taken":
+            seats[event["seat"]].add("year_of_plenty", event["cards"])
+        case "monopoly_taken":
+            for loss in event["losses"]:
+                cards = {event["resource"]: loss["count"]}
+                seats[loss["seat"]].add("lost_to_monopoly", cards)
+                seats[event["seat"]].add("monopoly", cards)
+        case "cards_discarded":
+            seats[event["seat"]].add("discarded", event["cards"])
+        case "theft_hidden":
+            seats[event["thief"]].stolen += 1
+            seats[event["victim"]].lost_to_theft += 1
+        case "trade_completed":
+            for number, gave, got in (
+                (event["seat"], event["give"], event["get"]),
+                (event["partner"], event["get"], event["give"]),
+            ):
+                seats[number].player_trades += 1
+                seats[number].add("given_to_players", gave)
+                seats[number].add("got_from_players", got)
+        case "supply_traded":
+            seat = seats[event["seat"]]
+            seat.supply_trades += 1
+            seat.add("given_to_supply", {event["give"]: event["rate"]})
+            seat.add("got_from_supply", {event["get"]: 1})
+
+
+def _count_points(points: list[int], event: PublicEvent) -> None:
+    match event["type"]:
+        # A city takes the place of a settlement, so each adds one.
+        case "settlement_built" | "city_built":
+            points[event["seat"]] += 1
+        case "award_changed":
+            if event["previous"] is not None:
+                points[event["previous"]] -= _AWARD_POINTS
+            if event["holder"] is not None:
+                points[event["holder"]] += _AWARD_POINTS
+        case "game_finished":
+            points[:] = [result["points"] for result in event["results"]]
+
+
+def _seat_statistics(number: int, seat: _Seat, end: PublicView) -> SeatStatistics:
+    pieces = Counter(
+        building["piece"]
+        for building in end["buildings"]
+        if building and building["seat"] == number
+    )
+    phase = end["phase"]
+    if phase["type"] != "finished":
+        raise ValueError("The game has not finished")
+    result = phase["results"][number]
+    return SeatStatistics(
+        seat=number,
+        received=CardsReceived(
+            starting=seat.total("starting"),
+            produced=seat.total("produced"),
+            year_of_plenty=seat.total("year_of_plenty"),
+            monopoly=seat.total("monopoly"),
+        ),
+        stolen=seat.stolen,
+        lost_to_theft=seat.lost_to_theft,
+        lost_to_monopoly=seat.total("lost_to_monopoly"),
+        discarded=seat.total("discarded"),
+        player_trades=TradeCount(
+            count=seat.player_trades,
+            given=seat.total("given_to_players"),
+            received=seat.total("got_from_players"),
+        ),
+        supply_trades=TradeCount(
+            count=seat.supply_trades,
+            given=seat.total("given_to_supply"),
+            received=seat.total("got_from_supply"),
+        ),
+        points=PointSources(
+            settlements=pieces["settlement"],
+            cities=2 * pieces["city"],
+            longest_road=_AWARD_POINTS if end["longest_road"] == number else 0,
+            largest_army=_AWARD_POINTS if end["largest_army"] == number else 0,
+            victory_point_cards=result["victory_point_cards"],
+            total=result["points"],
+        ),
+    )

@@ -1,0 +1,174 @@
+/// E8. Offers, answers, proposals and confirmations (O-TRADE). core/step.blood closes everything after any
+/// other move of the active player (O-TRADE-7), a confirmation included. Change what is open with
+/// State.set_trade.
+///
+/// `give` and `get` of an offer are the active player's; those of a proposal are its author's.
+namespace engine
+
+/// Opens or replaces the offer, or an open request (O-TRADE-9). Always legal, so it has no check.
+pub fn player_trade_offer(mut s: Step, give: ResourceCounts, get: ResourceCounts) {
+    let trade = player_trade_open(s.state)
+    trade.offer = if give.is_empty() || get.is_empty() { .Some(.Request { give, get }) } else { .Some(.Offer { give, get, answers: [] }) }
+    s.state.set_trade(trade)
+    s.log.tell(.OfferMade { seat: s.seat, give, get })
+}
+
+/// That an offer is open.
+pub fn player_trade_cancel_check(view: SeatView) -> Checks {
+    Checks { illegal_target: broken(player_trade_seen(view).offer.is_none(), "O-TRADE-3") }
+}
+
+/// Closes the offer; proposals stay.
+pub fn player_trade_cancel(mut s: Step) {
+    let trade = player_trade_open(s.state)
+    trade.offer = .None
+    s.state.set_trade(trade)
+    s.log.tell(.OfferCancelled(s.seat))
+}
+
+/// The terms against what the partner has open, and the hand (O-TRADE-6).
+pub fn player_trade_confirm_check(view: SeatView, partner: u8, give: ResourceCounts, get: ResourceCounts) -> Checks {
+    let agreed = player_trade_agreed(player_trade_seen(view), partner)
+    Checks {
+        illegal_target: broken(agreed != .Some((give, get)), "O-TRADE-5")
+        not_enough_cards: broken(!view.own.resources.holds(give), "O-TRADE-6")
+    }
+}
+
+/// Exchanges the cards.
+pub fn player_trade_confirm(mut s: Step, partner: u8, give: ResourceCounts, get: ResourceCounts) {
+    s.state.hand_over(s.seat, partner, give)
+    s.state.hand_over(partner, s.seat, get)
+    s.log.tell(.TradeCompleted { seat: s.seat, partner, give, get })
+}
+
+/// The turn, the terms, the earlier answer and the hand.
+pub fn player_trade_accept_check(view: SeatView, turn: u32, give: ResourceCounts, get: ResourceCounts) -> Checks {
+    Checks {
+        illegal_target: player_trade_answer_refused(view, turn, give, get, true)
+        not_enough_cards: broken(!view.own.resources.holds(get), "O-TRADE-4")
+    }
+}
+
+/// Records it and withdraws the seat's proposal.
+pub fn player_trade_accept(mut s: Step) {
+    let trade = player_trade_open(s.state)
+    player_trade_drop_proposal(mut trade, s.seat)
+    player_trade_set_answer(mut trade, s.seat, .Some(true))
+    s.state.set_trade(trade)
+    s.log.tell(.OfferAccepted(s.seat))
+}
+
+/// The turn, the terms and the earlier answer.
+pub fn player_trade_decline_check(view: SeatView, turn: u32, give: ResourceCounts, get: ResourceCounts) -> Checks {
+    Checks { illegal_target: player_trade_answer_refused(view, turn, give, get, false) }
+}
+
+/// Records it.
+pub fn player_trade_decline(mut s: Step) {
+    let trade = player_trade_open(s.state)
+    player_trade_set_answer(mut trade, s.seat, .Some(false))
+    s.state.set_trade(trade)
+    s.log.tell(.OfferDeclined(s.seat))
+}
+
+/// The turn and the hand.
+pub fn player_trade_propose_check(view: SeatView, turn: u32, give: ResourceCounts, _get: ResourceCounts) -> Checks {
+    Checks {
+        illegal_target: broken(!player_trade_is_turn(view, turn), "O-TRADE-3")
+        not_enough_cards: broken(!view.own.resources.holds(give), "O-TRADE-4")
+    }
+}
+
+/// Opens or replaces the proposal and withdraws the seat's acceptance.
+pub fn player_trade_propose(mut s: Step, give: ResourceCounts, get: ResourceCounts) {
+    let trade = player_trade_open(s.state)
+    if player_trade_answer(trade, s.seat) == .Some(true) { player_trade_set_answer(mut trade, s.seat, .None) }
+    player_trade_drop_proposal(mut trade, s.seat)
+    trade.proposals.push(TradeProposal { seat: s.seat, give, get })
+    trade.proposals.sort_by_key(|p| p.seat)
+    s.state.set_trade(trade)
+    s.log.tell(.ProposalMade { seat: s.seat, give, get })
+}
+
+/// That a proposal is open.
+pub fn player_trade_withdraw_check(view: SeatView) -> Checks {
+    Checks { illegal_target: broken(player_trade_proposal(player_trade_seen(view), view.seat).is_none(), "O-TRADE-3") }
+}
+
+/// Closes the proposal.
+pub fn player_trade_withdraw(mut s: Step) {
+    let trade = player_trade_open(s.state)
+    player_trade_drop_proposal(mut trade, s.seat)
+    s.state.set_trade(trade)
+    s.log.tell(.ProposalWithdrawn(s.seat))
+}
+
+/// What a seat has open for the active player to confirm, as the active player's (give, get) (O-TRADE-5).
+pub fn player_trade_agreed(trade: Trade, seat: u8) -> Option<(ResourceCounts, ResourceCounts)> {
+    if player_trade_proposal(trade, seat) is .Some(proposal) { return .Some((proposal.get, proposal.give)) }
+    if player_trade_answer(trade, seat) != .Some(true) { return .None }
+    if trade.offer is .Some(open) && open is .Offer { give, get, .. } { .Some((give, get)) } else { .None }
+}
+
+/// Everything open, as a viewer sees it. Nothing is open outside `main`.
+pub fn player_trade_seen(view: SeatView) -> Trade {
+    if view.public.phase is .Main { trade, .. } { trade.clone() } else { Trade.none() }
+}
+
+priv fn player_trade_open(state: State) -> Trade {
+    if state.phase is .Main { trade, .. } { trade.clone() } else { Trade.none() }
+}
+
+priv fn player_trade_is_turn(view: SeatView, number: u32) -> bool {
+    view.public.phase is .Main { turn, .. } && turn.number == number
+}
+
+priv fn player_trade_proposal(trade: Trade, seat: u8) -> Option<TradeProposal> {
+    for proposal in trade.proposals {
+        if proposal.seat == seat { return .Some(proposal) }
+    }
+    .None
+}
+
+priv fn player_trade_answer(trade: Trade, seat: u8) -> Option<bool> {
+    if trade.offer is .Some(open) && open is .Offer { answers, .. } {
+        for answer in answers {
+            if answer.seat == seat { return .Some(answer.accepted) }
+        }
+    }
+    .None
+}
+
+/// Why an answer does not fit what is open, in the order of contracts/engine.md.
+priv fn player_trade_answer_refused(view: SeatView, turn: u32, give: ResourceCounts, get: ResourceCounts, accepted: bool) -> Option<str> {
+    let trade = player_trade_seen(view)
+    if trade.offer is .Some(open) {
+        if open is .Request { .. } { return .Some("O-TRADE-9") }
+        if player_trade_is_turn(view, turn) && open is .Offer { give: offered, get: asked, .. } && give == offered && get == asked {
+            return broken(player_trade_answer(trade, view.seat) == .Some(accepted), "O-MOVE-1")
+        }
+    }
+    .Some("O-TRADE-2")
+}
+
+/// Replaces the seat's answer, or removes it.
+priv fn player_trade_set_answer(mut trade: Trade, seat: u8, answer: Option<bool>) {
+    let kept: Vec<TradeAnswer> = []
+    if trade.offer is .Some(open) && open is .Offer { give, get, answers } {
+        for one in answers {
+            if one.seat != seat { kept.push(one) }
+        }
+        if answer is .Some(accepted) { kept.push(TradeAnswer { seat, accepted }) }
+        kept.sort_by_key(|a| a.seat)
+        trade.offer = .Some(.Offer { give, get, answers: kept })
+    }
+}
+
+priv fn player_trade_drop_proposal(mut trade: Trade, seat: u8) {
+    let kept: Vec<TradeProposal> = []
+    for one in trade.proposals {
+        if one.seat != seat { kept.push(one) }
+    }
+    trade.proposals = kept
+}

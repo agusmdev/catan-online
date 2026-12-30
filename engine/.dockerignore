@@ -1,0 +1,6 @@
+# For backend/Dockerfile, which copies this folder: only what libengine.so is made from.
+*
+!**/*.blood
+!toolchain
+**/*_tests.blood
+dist

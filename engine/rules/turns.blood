@@ -1,0 +1,31 @@
+/// Turns: begin and end (R-TURN-5, R-FIRST-3).
+namespace engine
+
+/// Starts a turn in phase `roll`. Setup calls it with number 1 and the first player.
+pub fn turns_begin(mut s: Step, number: u32, first: u8, active: u8) {
+    s.state.phase = .Roll(Turn { number, first, active, development_played: false, bought: NO_DEVELOPMENT })
+    s.log.tell(.TurnStarted { seat: active, number })
+}
+
+/// Whether this is the second part of a paired turn (R-BIG-8). The number alone tells (O-BIG-1).
+pub fn turns_is_paired(number: u32, seats: u64) -> bool { seats_need_large(seats) && number % 2 == 0 }
+
+/// Cards bought this turn become playable (R-DEV-4), and the next seat goes on (R-FIRST-3). With 5 or 6 players
+/// the partner, three seats on, first has a part without a roll (R-BIG-8, R-BIG-9).
+pub fn turns_end(mut s: Step) {
+    let .Some(turn) = s.state.phase.turn() else { return }
+    s.state.players[turn.active].development = s.state.players[turn.active].development.plus(turn.bought)
+    let seats = s.state.seats()
+    let number = turn.number + 1
+    if turns_is_paired(number, seats.to_u64()) {
+        let .Main { dice, .. } = s.state.phase else { return }
+        let active = (turn.active + 3) % seats
+        // It shows the dice of the first part (O-BIG-2).
+        s.state.phase = .Main { turn: Turn { number, first: turn.first, active, development_played: false, bought: NO_DEVELOPMENT }, dice, trade: Trade.none() }
+        s.log.tell(.TurnStarted { seat: active, number })
+        return
+    }
+    // The partner sat three seats on from the player whose turn it was.
+    let last = if turns_is_paired(turn.number, seats.to_u64()) { (turn.active + seats - 3) % seats } else { turn.active }
+    turns_begin(mut s, number, turn.first, seat_after(last, seats))
+}

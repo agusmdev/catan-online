@@ -1,0 +1,247 @@
+namespace engine
+
+priv fn legal_test_of(state: State, seat: u8) -> LegalMoves { legal_moves(views_seat(state, seat)) }
+
+priv fn legal_test_count(legal: LegalMoves, kind: MoveKind) -> u64 {
+    let count: u64 = 0
+    for move_ in legal.moves {
+        if move_.kind() == kind { count += 1 }
+    }
+    count
+}
+
+/// Whether engine_legal says that the move may be made, in its list or in its limits.
+priv fn legal_test_covers(legal: LegalMoves, number: u32, move_: Move) -> bool {
+    match move_ {
+        .Discard { cards } => legal.limit is .Some(limit) && limit is .Discard { count, cards: hand } && cards.total() == count && hand.holds(cards)
+        .OfferTrade { .. } => legal.limit == .Some(.OfferTrade(19))
+        .ProposeTrade { turn, give, .. } => turn == number && legal.limit is .Some(limit) && limit is .ProposeTrade { cards } && cards.holds(give)
+        _ => legal.moves.contains(move_)
+    }
+}
+
+/// The turn of seat `active` in the phase that `phase` makes of it.
+priv fn legal_test_turn(active: u8) -> Turn {
+    let turn = fixture_turn()
+    turn.active = active
+    turn
+}
+
+test "INV-4 and O-MOVE-3: a move is in the list or the limits exactly when it is accepted" {
+    let luck = ViewsLuck { at: 21 }
+    let accepted: u64 = 0
+    for n in 0..200u64 {
+        let state = views_test_state(n % 10, mut luck)
+        let number: u32 = if state.phase.turn() is .Some(turn) { turn.number } else { 1 }
+        for seat in 0..state.seats() {
+            let legal = legal_moves(views_seat(state, seat))
+            assert legal.seat == seat
+            for move_ in legal.moves { assert fixture_answer(state, seat, .Good(move_)) == "ok" }
+            for _i in 0..25u64 {
+                let move_ = views_test_move(state, mut luck)
+                let ok = fixture_answer(state, seat, .Good(move_)) == "ok"
+                if ok { accepted += 1 }
+                assert legal_test_covers(legal, number, move_) == ok
+            }
+        }
+    }
+    assert accepted > 200
+}
+
+test "INV-11, O-TIME-3 and O-TIME-4: exactly the seats that must act have a default, and it is legal" {
+    let luck = ViewsLuck { at: 22 }
+    for n in 0..200u64 {
+        let state = views_test_state(n % 10, mut luck)
+        let waiting = views_public(state).must_act.clone()
+        for seat in 0..state.seats() {
+            let legal = legal_moves(views_seat(state, seat))
+            // Pieces dealt at random may leave no place for a road or settlement; a real game always has one.
+            if state.phase is .SetupSettlement { .. } | .SetupRoad { .. } | .RoadBuilding { .. } && legal.moves.is_empty() { continue }
+            assert legal.default.is_some() == waiting.contains(seat)
+            if legal.default is .Some(move_) { assert fixture_answer(state, seat, .Good(move_)) == "ok" }
+        }
+    }
+}
+
+test "O-MOVE-2 and INV-5: hidden cards change nothing in the legal moves" {
+    let luck = ViewsLuck { at: 23 }
+    for n in 0..150u64 {
+        let state = views_test_state(n % 10, mut luck)
+        let seat = luck.below(state.players.len()).to_u8()
+        let twin = views_test_twin(state, seat, mut luck)
+        let one = std.bytes.Bytes.new()
+        let two = std.bytes.Bytes.new()
+        legal_moves(views_seat(state, seat)).write(mut one)
+        legal_moves(views_seat(twin, seat)).write(mut two)
+        assert one.to_str()? == two.to_str()?
+    }
+}
+
+test "O-MOVE-3: moves come in the order of Move, each kind ascending" {
+    let state = fixture_main()
+    for card in RESOURCE_ALL { state.receive(0, cards_of(card, 4)) }
+    for seat in [1u8, 2] { state.receive(seat, cards_of(.Ore, 2)) }
+    state.players[0].development.by[0] = 1
+    state.players[0].development.by[3] = 1
+    let _ = state.deck.remove(0)?
+    state.set_trade(Trade {
+        offer: .Some(.Offer { give: cards_of(.Wood, 1), get: cards_of(.Ore, 1), answers: [TradeAnswer { seat: 1, accepted: true }] })
+        proposals: [TradeProposal { seat: 2, give: cards_of(.Ore, 2), get: cards_of(.Wool, 9) }, TradeProposal { seat: 3, give: cards_of(.Ore, 0), get: cards_of(.Wool, 1) }]
+    })
+    let legal = legal_test_of(state, 0)
+    assert legal.moves[0] == .PlayKnight
+    assert legal.moves[1] == .PlayYearOfPlenty(cards_of(.Ore, 2))
+    assert legal.moves[2] == .PlayYearOfPlenty(ResourceCounts { by: [0, 0, 0, 1, 1] })
+    assert legal_test_count(legal, .PlayYearOfPlenty) == 15
+    assert legal_test_count(legal, .TradeSupply) == 20
+    let last = legal.moves.len()
+    assert legal.moves[last - 1] == .EndTurn
+    assert legal.moves[last - 3] == .ConfirmTrade { seat: 1, give: cards_of(.Wood, 1), get: cards_of(.Ore, 1) }
+    assert legal.moves[last - 4] == .CancelOffer
+    assert legal.moves[last - 5] == .TradeSupply { give: .Ore, rate: 4, get: .Wheat }
+    let edges: Vec<u8> = []
+    for move_ in legal.moves {
+        if move_ is .BuildRoad { edge } { edges.push(edge) }
+    }
+    assert edges.len() > 2
+    for i in 1..edges.len() { assert edges[i - 1] < edges[i] }
+}
+
+test "O-MOVE-6 and R-TRADE-8: every rate the player has is listed, lowest first" {
+    let state = fixture_main()
+    state.receive(0, cards_of(.Brick, 4))
+    state.buildings[EDGE_CORNERS[61][0]] = .Some(Building { seat: 0, piece: .Settlement })
+    let rates: Vec<u8> = []
+    for move_ in legal_test_of(state, 0).moves {
+        if move_ is .TradeSupply { give, rate, get } && give == .Brick && get == .Ore { rates.push(rate) }
+    }
+    assert rates == [2, 4]
+}
+
+test "O-TRADE-2, O-TRADE-9 and O-MOVE-3: what an opponent may answer" {
+    let state = fixture_main()
+    state.receive(1, cards_of(.Ore, 1))
+    let wood = cards_of(.Wood, 1)
+    let ore = cards_of(.Ore, 1)
+    let accept = Move.AcceptTrade { turn: 1, give: wood, get: ore }
+    let decline = Move.DeclineTrade { turn: 1, give: wood, get: ore }
+    assert legal_test_of(state, 1).moves.is_empty()
+    assert legal_test_of(state, 1).limit == .Some(.ProposeTrade { cards: ore, max_each: 19 })
+    assert legal_test_of(state, 2).limit.is_none()
+    state.set_trade(Trade { offer: .Some(.Offer { give: wood, get: ore, answers: [] }), proposals: [] })
+    assert legal_test_of(state, 1).moves == [accept, decline]
+    assert legal_test_of(state, 2).moves == [decline]
+    state.set_trade(Trade { offer: .Some(.Offer { give: wood, get: ore, answers: [TradeAnswer { seat: 1, accepted: true }] }), proposals: [] })
+    assert legal_test_of(state, 1).moves == [decline]
+    state.set_trade(Trade { offer: .Some(.Request { give: NO_CARDS, get: ore }), proposals: [TradeProposal { seat: 1, give: ore, get: wood }] })
+    assert legal_test_of(state, 1).moves == [.WithdrawProposal]
+    assert legal_test_of(state, 1).default.is_none()
+}
+
+test "O-TRADE-6 and O-TRADE-10: a confirmation is listed only for the active player, and only if they can pay" {
+    let state = fixture_main()
+    state.receive(1, cards_of(.Ore, 1))
+    let offer = Trade { offer: .Some(.Offer { give: cards_of(.Wood, 1), get: cards_of(.Ore, 1), answers: [TradeAnswer { seat: 1, accepted: true }] }), proposals: [] }
+    state.set_trade(offer)
+    assert legal_test_count(legal_test_of(state, 0), .ConfirmTrade) == 0
+    assert legal_test_of(state, 0).limit == .Some(.OfferTrade(19))
+    let others = legal_test_of(state, 1)
+    state.receive(0, cards_of(.Wood, 1))
+    assert legal_test_count(legal_test_of(state, 0), .ConfirmTrade) == 1
+    assert legal_test_of(state, 1) == others
+}
+
+test "O-TIME-2: rolls and the end of the turn" {
+    let round: Vec<FirstPlayerRoll> = [FirstPlayerRoll { seat: 0, dice: .Some([1, 2]) }, FirstPlayerRoll { seat: 1, dice: .None }]
+    let rolling = fixture_state(.FirstPlayer(round))
+    assert legal_test_of(rolling, 1) == LegalMoves { seat: 1, moves: [.RollFirst], limit: .None, default: .Some(.RollFirst) }
+    assert legal_test_of(rolling, 0) == LegalMoves { seat: 0, moves: [], limit: .None, default: .None }
+    assert legal_test_of(fixture_state(.Roll(legal_test_turn(0))), 0).default == .Some(.RollDice)
+    assert legal_test_of(fixture_main(), 0).default == .Some(.EndTurn)
+    assert legal_test_of(fixture_main(), 1).default.is_none()
+}
+
+test "O-TIME-2: the settlement with the most pips, the lowest corner on a tie" {
+    let state = fixture_state(.SetupSettlement { first: 0, round: 1, active: 0 })
+    for i in 0..state.buildings.len() { state.buildings[i] = .None }
+    for i in 0..state.roads.len() { state.roads[i] = .None }
+    let best: u8 = 0
+    let most: u32 = 0
+    for corner in 0..54u8 {
+        let pips: u32 = 0
+        for hex in CORNER_HEXES[corner] {
+            if state.board.hexes[hex] is .Land { number, .. } { pips += 6 - (if number > 7 { number - 7 } else { 7 - number }).to_u32() }
+        }
+        if pips > most {
+            most = pips
+            best = corner
+        }
+    }
+    assert most > 10
+    assert legal_test_of(state, 0).default == .Some(.PlaceSettlement(best))
+    // Taken: the next best that keeps its distance.
+    state.buildings[best] = .Some(Building { seat: 1, piece: .Settlement })
+    assert legal_test_of(state, 0).default != .Some(.PlaceSettlement(best))
+}
+
+test "O-TIME-2: the road with the lowest number, in setup and from the card" {
+    let state = fixture_state(.SetupRoad { first: 0, round: 1, active: 0, settlement: 31 })
+    for edge in CORNER_EDGES[31] { state.roads[edge] = .None }
+    let legal = legal_test_of(state, 0)
+    assert legal.moves.len() == 3 && legal.default == .Some(legal.moves[0])
+    let card = fixture_state(.RoadBuilding { turn: legal_test_turn(0), remaining: 2, resume: .Roll })
+    let free = legal_test_of(card, 0)
+    assert free.moves.len() > 2 && free.default == .Some(free.moves[0])
+    for i in 1..free.moves.len() {
+        assert free.moves[i - 1] is .PlaceRoad { edge: low } && free.moves[i] is .PlaceRoad { edge: high } && low < high
+    }
+}
+
+test "O-TIME-2 and R-SEVEN-1: the discard takes one card at a time from the largest pile" {
+    let state = fixture_state(.Discard { turn: legal_test_turn(0), dice: [3, 4], pending: [1, 2] })
+    let hand = ResourceCounts { by: [3, 1, 1, 2, 1] }
+    state.receive(1, hand)
+    state.receive(2, ResourceCounts { by: [2, 2, 2, 2, 7] })
+    assert legal_test_of(state, 1) == LegalMoves { seat: 1, moves: [], limit: .Some(.Discard { count: 4, cards: hand }), default: .Some(.Discard(ResourceCounts { by: [3, 0, 0, 1, 0] })) }
+    assert legal_test_of(state, 2).default == .Some(.Discard(ResourceCounts { by: [1, 1, 0, 0, 5] }))
+    assert legal_test_of(state, 0) == LegalMoves { seat: 0, moves: [], limit: .None, default: .None }
+}
+
+test "O-TIME-2: the robber goes to the desert, else to the lowest hex without an own building, else to the lowest" {
+    let state = fixture_state(.MoveRobber { turn: legal_test_turn(0), cause: .Seven, resume: .Main([3, 4]) })
+    state.robber = 5
+    assert legal_test_of(state, 0).moves.len() == 18
+    assert legal_test_of(state, 0).default == .Some(.MoveRobber(0))
+    state.robber = 0
+    assert legal_test_of(state, 0).default == .Some(.MoveRobber(1))
+    // Corner 1 touches only hex 1, and corner 9 touches hexes 1, 2 and 5.
+    state.buildings[1] = .Some(Building { seat: 1, piece: .City })
+    assert legal_test_of(state, 0).default == .Some(.MoveRobber(1))
+    state.buildings[1] = .Some(Building { seat: 0, piece: .City })
+    assert legal_test_of(state, 0).default == .Some(.MoveRobber(2))
+    state.buildings[9] = .Some(Building { seat: 0, piece: .Settlement })
+    assert legal_test_of(state, 0).default == .Some(.MoveRobber(3))
+    let everywhere = views_seat(state, 0)
+    for i in 0..54u64 { everywhere.public.buildings[i] = .Some(Building { seat: 0, piece: .Settlement }) }
+    assert legal_moves(everywhere).default == .Some(.MoveRobber(1))
+}
+
+test "O-TIME-2: the theft takes from the most cards, then the next one clockwise" {
+    let state = fixture_state(.Steal { turn: legal_test_turn(2), resume: .Roll })
+    state.robber = 9
+    let corners: Vec<u8> = []
+    for corner in HEX_CORNERS[9] { corners.push(corner) }
+    for corner in corners { state.buildings[corner] = .None }
+    for seat in [0u8, 1, 3] { state.buildings[corners[seat]] = .Some(Building { seat, piece: .Settlement }) }
+    assert legal_test_of(state, 2).moves == [.Steal(0), .Steal(1), .Steal(3)]
+    assert legal_test_of(state, 2).default == .Some(.Steal(3))
+    state.receive(0, cards_of(.Ore, 2))
+    state.receive(1, cards_of(.Wood, 2))
+    assert legal_test_of(state, 2).default == .Some(.Steal(0))
+    state.receive(1, cards_of(.Wood, 1))
+    assert legal_test_of(state, 2).default == .Some(.Steal(1))
+}
+
+test "O-MOVE-3: nothing is legal when the game is finished" {
+    for seat in 0..4u8 { assert legal_test_of(fixture_state(.Finished(legal_test_turn(1))), seat) == LegalMoves { seat, moves: [], limit: .None, default: .None } }
+}

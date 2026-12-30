@@ -1,0 +1,387 @@
+/*
+ * Design tokens of the Beato direction. How to use them: DESIGN.md at the repo root.
+ *
+ * Every colour is one line: light-dark(day, night). The mode follows the system;
+ * <html data-theme="day|night"> overrides it, and .theme-day / .theme-night force
+ * a mode on one part of a page.
+ *
+ * Names such as --foreground or --muted depend on the surface they are on. The
+ * body is the oak table; .surface-vellum and .surface-table switch the whole set.
+ */
+
+@font-face {
+  font-family: 'Grenze Gotisch';
+  src: url('/fonts/grenze-gotisch-600.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Alegreya Sans';
+  src: url('/fonts/alegreya-sans-400.woff2') format('woff2');
+  font-weight: 100 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Alegreya Sans';
+  src: url('/fonts/alegreya-sans-700.woff2') format('woff2');
+  font-weight: 600 900;
+  font-display: swap;
+}
+
+/* ---------------------------------------------------------------- mode */
+
+:root {
+  color-scheme: light dark;
+  /* Brightness of painted art (board, cards, crests): see .art */
+  --art-dim: 1;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='day']) {
+    --art-dim: 0.8;
+  }
+}
+:root[data-theme='day'],
+.theme-day {
+  color-scheme: light;
+  --art-dim: 1;
+}
+:root[data-theme='night'],
+.theme-night {
+  color-scheme: dark;
+  --art-dim: 0.8;
+}
+
+/* Pictures that exist for the day and for the night: the other one is not even loaded. */
+@utility only-day {
+  :root[data-theme='night'] &,
+  .theme-night & {
+    display: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='day']) & {
+      display: none;
+    }
+  }
+}
+@utility only-night {
+  :root[data-theme='day'] & {
+    display: none;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme='night']) & {
+      display: none;
+    }
+  }
+}
+
+/* ------------------------------------------- colours that depend on the surface */
+
+@utility surface-table {
+  --background: light-dark(#2a1c15, #120c0a);
+  --raised: light-dark(#3a2920, #1f1612);
+  --sunken: light-dark(#20140f, #0c0807);
+  --foreground: light-dark(#f3e6c8, #dccdab);
+  --muted-foreground: light-dark(#d2bf9b, #b5a381);
+  --faint: light-dark(#ad9873, #988563);
+  --line: light-dark(#4d392c, #30241d);
+  --line-strong: light-dark(#94795a, #7a6349);
+  --quill: light-dark(#e6d5b0, #bfae8b);
+  --wash: light-dark(rgb(243 230 200 / 0.1), rgb(220 205 171 / 0.09));
+  --gold-ink: light-dark(#eebf5c, #d8ac55);
+  --link: light-dark(#f7a58f, #ef907a);
+  --success: light-dark(#9fd0a8, #8cc098);
+  --info: light-dark(#b3c8f5, #a0b8ec);
+  --ring: light-dark(#ffd36b, #f3c765);
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+/* Text on a picture of the hall: the same pale ink by day and by night. With `shade` under it. */
+@utility surface-hall {
+  --background: #140d09;
+  --raised: #2c1e16;
+  --sunken: #0e0906;
+  --foreground: #f8ecd0;
+  --muted-foreground: #e2d0ab;
+  --faint: #b8a47e;
+  --line: #5a4433;
+  --line-strong: #b09470;
+  --quill: #e6d5b0;
+  --wash: rgb(248 236 208 / 0.12);
+  --gold-ink: #f0c25f;
+  --link: #ffb39e;
+  --success: #a9d8b1;
+  --info: #bccff8;
+  --ring: #ffd36b;
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+@utility surface-vellum {
+  --background: light-dark(#f7edd2, #3c2a1d);
+  --raised: light-dark(#fdf7e6, #4a3527);
+  --sunken: light-dark(#ebdcb7, #291d14);
+  --foreground: light-dark(#1d1420, #eadcbd);
+  --muted-foreground: light-dark(#54433d, #d0bd9f);
+  --faint: light-dark(#685647, #bba88e);
+  --line: light-dark(#d3bf90, #5e4937);
+  --line-strong: light-dark(#8b7350, #a08a6e);
+  --quill: light-dark(#1d1420, #cdb994);
+  --wash: light-dark(rgb(84 56 20 / 0.12), rgb(234 220 189 / 0.1));
+  --gold-ink: light-dark(#7a5000, #e2b765);
+  --link: light-dark(#a32015, #f2937c);
+  --success: light-dark(#2c5f45, #93c9a0);
+  --info: light-dark(#1d3f8f, #a5bdf0);
+  --ring: light-dark(#1f55c4, #f3c765);
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+/* ------------------------------------------------------- theme (Tailwind) */
+
+/* Tailwind's own palette and sizes are off: only the tokens below exist. */
+@theme {
+  --color-*: initial;
+  --text-*: initial;
+  --font-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --ease-*: initial;
+}
+
+@theme inline {
+  /* Surface colours: they change with .surface-table and .surface-vellum */
+  --color-background: var(--background);
+  --color-raised: var(--raised);
+  --color-sunken: var(--sunken);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-quill: var(--quill);
+  --color-wash: var(--wash);
+  --color-gold-ink: var(--gold-ink);
+  --color-link: var(--link);
+  --color-success: var(--success);
+  --color-info: var(--info);
+  --color-ring: var(--ring);
+
+  /* shadcn names, so new shadcn components work unchanged */
+  --color-card: var(--background);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--background);
+  --color-popover-foreground: var(--foreground);
+  --color-secondary: var(--raised);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--sunken);
+  --color-accent: var(--wash);
+  --color-accent-foreground: var(--foreground);
+  --color-border: var(--line);
+  --color-input: var(--raised);
+  --color-primary: var(--color-vermilion);
+  --color-primary-foreground: var(--color-on-vermilion);
+  /* As text, "primary" must read on both surfaces: it is the link colour */
+  --text-color-primary: var(--link);
+  --color-destructive: var(--link);
+  --color-destructive-foreground: var(--background);
+}
+
+@theme static {
+  /* Pigments: the same on every surface */
+  --color-ink: #1d1420;
+  /* The ground of painted signs and of the cards: light at night too */
+  --color-parchment: #f7edd2;
+  --color-vermilion: light-dark(#b3271b, #a3291c);
+  --color-vermilion-deep: light-dark(#96190f, #861d12);
+  --color-on-vermilion: #fff8e8;
+  --color-gold: light-dark(#dca035, #c08e36);
+  --color-teal: #4f9c9a;
+  --color-overlay: rgb(16 9 6 / 0.66);
+
+  /* Terrain and resources. Text on each one: text-on-<name> */
+  --color-forest: #2c5f45;
+  --color-hills: #d67a45;
+  --color-pasture: #c6d078;
+  --color-fields: #e2a23a;
+  --color-mountains: #a4aecb;
+  --color-desert: #f4e2b4;
+  --color-sea: #1d3f8f;
+  --color-wood: #2c5f45;
+  --color-brick: #d67a45;
+  --color-wool: #c6d078;
+  --color-wheat: #e2a23a;
+  --color-ore: #a4aecb;
+  --color-on-wood: #fff8e8;
+  --color-on-brick: #1d1420;
+  --color-on-wool: #1d1420;
+  --color-on-wheat: #1d1420;
+  --color-on-ore: #1d1420;
+
+  /* Players, by the colour codes of the rules contract. The same values as PLAYER in
+     features/board3d/palette.ts. Never alone: always with the crest or the road pattern */
+  --color-player-blue: #1450e0;
+  --color-player-red: #c60b26;
+  --color-player-orange: #ff8f00;
+  --color-player-white: #ffffff;
+  --color-player-green: #03a68b;
+  --color-player-brown: #290c03;
+  --color-on-player-blue: #fff8e8;
+  --color-on-player-red: #fff8e8;
+  --color-on-player-orange: #1d1420;
+  --color-on-player-white: #1d1420;
+  --color-on-player-green: #1d1420;
+  --color-on-player-brown: #fff8e8;
+
+  /* Google's button. The values are its rules, light theme, also at night:
+     https://developers.google.com/identity/branding-guidelines */
+  --color-google: #ffffff;
+  --color-google-line: #747775;
+  --color-on-google: #1f1f1f;
+  --color-google-blue: #4285f4;
+  --color-google-green: #34a853;
+  --color-google-yellow: #fbbc05;
+  --color-google-red: #ea4335;
+  --font-google: 'Roboto', Arial, sans-serif;
+
+  /* Type. Nothing is smaller than 14 px. font-display starts at text-xl */
+  --font-sans: 'Alegreya Sans', 'Gill Sans', 'Trebuchet MS', sans-serif;
+  --font-display: 'Grenze Gotisch', 'Alegreya Sans', serif;
+  /* ss01: capitals that read at a glance. The ornate ones are in the utility "initials". */
+  --font-display--font-feature-settings: 'ss01';
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.1875rem;
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.4375rem;
+  --text-xl--line-height: 1.625rem;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 1.9375rem;
+  --text-3xl: 2.25rem;
+  --text-3xl--line-height: 2.375rem;
+  --text-4xl: 3rem;
+  --text-4xl--line-height: 3rem;
+  --text-5xl: 4rem;
+  --text-5xl--line-height: 3.875rem;
+
+  /* Space: Tailwind's 4 px steps, plus the touch size. In px: a finger does not grow with the
+     text. min-h-touch for what holds text, size-touch for an icon alone. */
+  --spacing-touch: 44px;
+
+  /* Corners: cut parchment, not pills */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 9px;
+  --radius-xl: 14px;
+
+  /* Depth: things lie on the table, lit from above */
+  --shadow-chip: 0 1px 2px rgb(16 9 6 / 0.35);
+  --shadow-panel:
+    0 1px 1px rgb(16 9 6 / 0.5), 0 4px 6px -1px rgb(16 9 6 / 0.4),
+    0 16px 26px -10px rgb(16 9 6 / 0.75);
+  --shadow-float: 0 2px 4px rgb(16 9 6 / 0.35), 0 18px 40px -10px rgb(16 9 6 / 0.7);
+
+  /* Motion */
+  --transition-duration-press: 120ms;
+  --transition-duration-quick: 160ms;
+  --transition-duration-ui: 220ms;
+  --transition-duration-sheet: 280ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --animate-spin: spin 0.9s linear infinite;
+  --animate-breathe: breathe 1.6s ease-in-out infinite;
+  --animate-fade-in: fade-in 160ms ease-out;
+  --animate-fade-out: fade-out 140ms ease-out forwards;
+  --animate-pop-in: pop-in 220ms cubic-bezier(0.23, 1, 0.32, 1);
+  --animate-pop-out: pop-out 160ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  --animate-sheet-in: sheet-in 280ms cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-sheet-out: sheet-out 240ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes breathe {
+    50% {
+      opacity: 0.5;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+  @keyframes pop-out {
+    to {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+  @keyframes sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes sheet-out {
+    to {
+      transform: translateY(100%);
+    }
+  }
+}
+
+/* ------------------------------------------------------------- z-order */
+
+@utility z-board {
+  z-index: 0;
+}
+@utility z-piece {
+  z-index: 10;
+}
+@utility z-hud {
+  z-index: 20;
+}
+@utility z-nav {
+  z-index: 30;
+}
+@utility z-dialog {
+  z-index: 50;
+}
+@utility z-popover {
+  z-index: 60;
+}
+@utility z-toast {
+  z-index: 70;
+}
+
+/* ------------------------------------------------------ reduced motion */
+
+/* Things fade; nothing moves, turns or slides. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --animate-spin: breathe 1.6s ease-in-out infinite;
+    --animate-pop-in: fade-in 160ms ease-out;
+    --animate-pop-out: fade-out 140ms ease-out forwards;
+    --animate-sheet-in: fade-in 160ms ease-out;
+    --animate-sheet-out: fade-out 140ms ease-out forwards;
+  }
+}

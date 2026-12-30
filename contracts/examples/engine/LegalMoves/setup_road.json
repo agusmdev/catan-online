@@ -1,0 +1,9 @@
+{
+  "seat": 0,
+  "moves": [
+    {"type": "place_road", "edge": 51}, {"type": "place_road", "edge": 57},
+    {"type": "place_road", "edge": 58}
+  ],
+  "limit": null,
+  "default": {"type": "place_road", "edge": 51}
+}

@@ -1,0 +1,112 @@
+/// E12. What each viewer sees (O-VIEW). This is the only code that turns a State into a View.
+namespace engine
+
+pub fn views_for(state: State, viewer: Viewer) -> View {
+    match viewer {
+        .Seat { seat } => .Seat(views_seat(state, seat))
+        .Spectator => .Spectator(views_public(state))
+    }
+}
+
+pub fn views_seat(state: State, seat: u8) -> SeatView {
+    let own = OwnCards {
+        resources: state.players[seat].resources
+        development: state.players[seat].development
+        development_new: state.bought_by(seat)
+        points: state.points(seat)
+    }
+    SeatView { seat, own, public: views_public(state) }
+}
+
+/// The same for every viewer (O-VIEW-2).
+pub fn views_public(state: State) -> PublicView {
+    let players: Vec<PublicPlayer> = []
+    for seat in 0..state.seats() { players.push(views_player(state, seat)) }
+    PublicView {
+        mode: state.config.mode
+        board: state.board.clone()
+        robber: state.robber
+        buildings: state.buildings.clone()
+        roads: state.roads.clone()
+        players
+        supply: views_supply(state.supply)
+        deck_cards: state.deck.len().to_u8()
+        longest_road: state.longest_road
+        largest_army: state.largest_army
+        phase: views_phase(state)
+        must_act: views_must_act(state.phase)
+    }
+}
+
+priv fn views_player(state: State, seat: u8) -> PublicPlayer {
+    let player = state.players[seat]
+    let on = pieces_on_board(state.buildings, state.roads, seat)
+    PublicPlayer {
+        seat
+        colour: state.config.colours[seat]
+        resource_cards: player.resources.total()
+        development_cards: player.development.total() + state.bought_by(seat).total()
+        played: player.played
+        roads_left: PIECES.roads - on.roads
+        settlements_left: PIECES.settlements - on.settlements
+        cities_left: PIECES.cities - on.cities
+        route_length: longest_road_length(state.buildings, state.roads, seat)
+        public_points: state.public_points(seat)
+        rates: supply_trade_rates(state.board, state.buildings, seat)
+    }
+}
+
+/// O-VIEW-3.
+priv fn views_supply(supply: ResourceCounts) -> SupplyLevels {
+    let levels: [SupplyLevel; 5] = [.TwoOrMore; 5]
+    for i in 0..5u64 {
+        if supply.by[i] == 0 { levels[i] = .None }
+        if supply.by[i] == 1 { levels[i] = .One }
+    }
+    SupplyLevels { by: levels }
+}
+
+priv fn views_turn(turn: Turn) -> PublicTurn {
+    PublicTurn { number: turn.number, first: turn.first, active: turn.active, development_played: turn.development_played }
+}
+
+priv fn views_phase(state: State) -> ViewPhase {
+    match state.phase {
+        .FirstPlayer { round } => .FirstPlayer(round.clone())
+        .SetupSettlement { first, round, active } => .SetupSettlement { first, round, active }
+        .SetupRoad { first, round, active, settlement } => .SetupRoad { first, round, active, settlement }
+        .Roll { turn } => .Roll(views_turn(turn))
+        .Discard { turn, dice, pending } => {
+            let owed: Vec<DiscardOwed> = []
+            for seat in pending { owed.push(DiscardOwed { seat, count: robber_owed(state.players[seat].resources.total()) }) }
+            .Discard { turn: views_turn(turn), dice, owed }
+        }
+        .MoveRobber { turn, cause, resume } => .MoveRobber { turn: views_turn(turn), cause, resume }
+        .Steal { turn, resume } => .Steal { turn: views_turn(turn), resume, targets: robber_targets(state.buildings, state.robber, turn.active) }
+        .Main { turn, dice, trade } => .Main { turn: views_turn(turn), dice, trade: trade.clone() }
+        .RoadBuilding { turn, remaining, resume } => .RoadBuilding { turn: views_turn(turn), remaining, resume }
+        .Finished { turn } => .Finished { turn: views_turn(turn), winner: turn.active, results: state.results() }
+    }
+}
+
+/// Whom the game waits for, ascending (O-TIME-3).
+priv fn views_must_act(phase: Phase) -> Vec<u8> {
+    match phase {
+        .FirstPlayer { round } => {
+            let seats: Vec<u8> = []
+            for roll in round {
+                if roll.dice.is_none() { seats.push(roll.seat) }
+            }
+            seats
+        }
+        .SetupSettlement { active, .. } => [active]
+        .SetupRoad { active, .. } => [active]
+        .Discard { pending, .. } => pending.clone()
+        .Finished { .. } => []
+        .Roll { turn } => [turn.active]
+        .MoveRobber { turn, .. } => [turn.active]
+        .Steal { turn, .. } => [turn.active]
+        .Main { turn, .. } => [turn.active]
+        .RoadBuilding { turn, .. } => [turn.active]
+    }
+}

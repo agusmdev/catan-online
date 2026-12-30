@@ -1,0 +1,166 @@
+# Without this Docker keeps every line for ever, and fills the disk.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "5" }
+
+services:
+  db:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    logging: *logging
+    # One broken or attacked service must not take the whole machine. Each connection of
+    # DB_CONNECTIONS that is open takes about 9 MB, and the rest keeps the tables at hand.
+    mem_limit: 1536m
+    pids_limit: 300
+    # An error in the log of Postgres would quote the row: hidden cards, tokens, emails.
+    # The servers share DB_CONNECTIONS of max_connections; the rest is for migrations and
+    # operators.
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "max_connections=200"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app}
+      POSTGRES_DB: ${POSTGRES_DB:-app}
+    ports:
+      # Always this machine only, whatever BIND_ADDRESS says: the default login is public.
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql  # Postgres 18 keeps PGDATA in 18/docker below this
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-app} -d ${POSTGRES_DB:-app}"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 60s # often while it starts, and then rarely: each check is a program
+      start_interval: 1s
+
+  backend:
+    build:
+      context: ./backend
+      additional_contexts:
+        engine: ./engine  # the image builds the rules engine from source
+    restart: unless-stopped
+    stop_grace_period: 30s # Docker kills after 10 s, and the last email alone may take 8
+    logging: *logging
+    mem_limit: ${BACKEND_MEMORY:-1g}
+    pids_limit: 300
+    ports:
+      # Only this machine can connect. A reverse proxy lets players in (README.md,
+      # "Behind a reverse proxy").
+      - "${BIND_ADDRESS:-127.0.0.1}:${BACKEND_PORT:-9095}:9095"
+    environment:
+      # Built from the db service credentials unless DB_URL is set in .env.
+      DB_URL: ${DB_URL:-postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-app}@db:5432/${POSTGRES_DB:-app}}
+      SERVER_PROCESSES: ${SERVER_PROCESSES:-2}
+      # For all processes together, old and new ones during a restart. Postgres must allow
+      # it: max_connections above.
+      DB_CONNECTIONS: ${DB_CONNECTIONS:-120}
+      # 0: the processes share them.
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-0}
+      DB_PLAY_POOL_SIZE: ${DB_PLAY_POOL_SIZE:-0}
+      DB_POOL_TIMEOUT_SECONDS: ${DB_POOL_TIMEOUT_SECONDS:-15}
+      DB_POOL_PRE_PING: ${DB_POOL_PRE_PING:-false}
+      DB_LOCK_TIMEOUT_MS: ${DB_LOCK_TIMEOUT_MS:-3000}
+      DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: ${DB_IDLE_IN_TRANSACTION_TIMEOUT_MS:-10000}
+      DB_TRANSACTION_TIMEOUT_MS: ${DB_TRANSACTION_TIMEOUT_MS:-15000}
+      BUSY_LAG_MS: ${BUSY_LAG_MS:-25}
+      # 0: no metrics. Do not publish these ports: they have no password. The address is
+      # that of the container, which only its network can reach.
+      METRICS_PORT: ${METRICS_PORT:-0}
+      METRICS_HOST: 0.0.0.0
+      APP_NAME: ${APP_NAME:-Catan}
+      ENVIRONMENT: ${ENVIRONMENT:-local}
+      DEBUG_MODE: ${DEBUG_MODE:-false}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-console}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:${FRONTEND_PORT:-3000}}
+      GUEST_LIMIT_PER_HOUR: ${GUEST_LIMIT_PER_HOUR:-20}
+      EMAIL_SIGN_UP: ${EMAIL_SIGN_UP:-false}
+      REGISTRATION_LIMIT_PER_HOUR: ${REGISTRATION_LIMIT_PER_HOUR:-20}
+      WS_SOCKETS_PER_ADDRESS: ${WS_SOCKETS_PER_ADDRESS:-150}
+      LOGIN_SWEEP_SECONDS: ${LOGIN_SWEEP_SECONDS:-600}
+      GUEST_SESSION_DAYS: ${GUEST_SESSION_DAYS:-30}
+      ROOM_ABSENCE_SECONDS: ${ROOM_ABSENCE_SECONDS:-300}
+      GUEST_RETENTION_DAYS: ${GUEST_RETENTION_DAYS:-30}
+      SPECTATOR_DELAY_SECONDS: ${SPECTATOR_DELAY_SECONDS:-60}
+      BOT_PAUSE_SECONDS: ${BOT_PAUSE_SECONDS:-0.9}
+      BOT_BUILD_PAUSE_SECONDS: ${BOT_BUILD_PAUSE_SECONDS:-1.6}
+      BOT_ALONE_PAUSE_SECONDS: ${BOT_ALONE_PAUSE_SECONDS:-0.25}
+      BOT_OFFER_SECONDS: ${BOT_OFFER_SECONDS:-8}
+      # Read by uvicorn: the proxies whose X-Forwarded-For it believes.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
+      # Optional integrations: empty values turn them off.
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0.0}
+      SENTRY_PROFILES_SAMPLE_RATE: ${SENTRY_PROFILES_SAMPLE_RATE:-0.0}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:${BACKEND_PORT:-9095}/auth/oauth/google/callback}
+      # The mail server: without SMTP_HOST the app sends no emails.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-0}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_TLS: ${SMTP_TLS:-starttls}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-}
+      EMAIL_LIMIT_PER_HOUR: ${EMAIL_LIMIT_PER_HOUR:-20}
+      # Optional log context: empty values are left out of the logs.
+      VERSION: ${VERSION:-}
+      COMMIT_HASH: ${COMMIT_HASH:-}
+      INSTANCE_ID: ${INSTANCE_ID:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # Uses the interpreter already in the image — no curl, no extra apt layer.
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:9095/health', timeout=3).status == 200 else 1)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 90s
+      start_interval: 1s
+
+  frontend:
+    build:
+      context: ./frontend
+      additional_contexts:
+        engine: ./engine  # the rules, built into the browser module
+      args:
+        # Baked in at build time by Vite: a new BACKEND_PORT needs a new build.
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:${BACKEND_PORT:-9095}}
+        VITE_APP_NAME: ${APP_NAME:-Catan}
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 512m
+    pids_limit: 200
+    environment:
+      # Only with "local" and "test" there are pages for developers (/dev/..., /diseno).
+      ENVIRONMENT: ${ENVIRONMENT:-local}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      # Not service_healthy: a server whose rules engine is broken is unhealthy, so that
+      # the operator sees it, but accounts and the pages still work and must be served.
+      backend:
+        condition: service_started
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bun",
+          "-e",
+          "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+volumes:
+  postgres_data:

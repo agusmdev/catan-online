@@ -1,0 +1,265 @@
+/// Bots against bots, through the real rules: who wins, how long it takes, and whether any move is illegal.
+///
+///     arena LEVELS GAMES [SEED] [show] [NUMBER=VALUE ..]
+///
+/// LEVELS has one letter for each seat, as in `heee`: e, m, h, d for the default moves of O-TIME-2,
+/// or x for a trial: hard with the numbers of bots/bot_style.blood that you name. The seats
+/// turn with every game. `show` tells the moves of the first game.
+namespace engine.arena
+
+struct Seat { games: u64, wins: u64, points: u64, times: Vec<u64> }
+
+struct Tally {
+    levels: [Seat; 5]
+    games: u64 = 0
+    turns: Vec<u64>
+    moves: Vec<u64>
+    illegal: u64 = 0
+    endless: u64 = 0
+    offers: u64 = 0
+    trades: u64 = 0
+    supply_trades: u64 = 0
+    answers: u64 = 0
+    /// The same refused offer twice in a turn. It must be 0, like `illegal` and `endless`.
+    repeated: u64 = 0
+    longest_turn: u64 = 0
+    /// Winners who held each award.
+    army: u64 = 0
+    road: u64 = 0
+}
+
+/// Chance for a whole tournament.
+struct Dice { at: u64 }
+
+fn Dice.byte(mut dice: Dice) -> u8 {
+    dice.at = (dice.at + 1) * 48271 % 2147483647
+    (dice.at / 128 % 256).to_u8()
+}
+
+fn Dice.bytes(mut dice: Dice, count: u64) -> Vec<u8> {
+    let bytes: Vec<u8> = []
+    for _i in 0..count { bytes.push(dice.byte()) }
+    bytes
+}
+
+fn letter_style(letter: u8, trial: engine.BotStyle) -> Option<engine.BotStyle> {
+    if letter == 'e' { return .Some(engine.bot_style(.Easy)) }
+    if letter == 'm' { return .Some(engine.bot_style(.Medium)) }
+    if letter == 'h' { return .Some(engine.bot_style(.Hard)) }
+    if letter == 'x' { return .Some(trial) }
+    .None
+}
+
+fn letter_index(letter: u8) -> u64 {
+    if let_is(letter, 'e') { 1 } else if let_is(letter, 'm') { 2 } else if let_is(letter, 'h') { 3 } else if let_is(letter, 'x') { 4 } else { 0 }
+}
+
+fn let_is(a: u8, b: u8) -> bool { a == b }
+
+fn show_cards(cards: engine.ResourceCounts) -> str {
+    let names: [str; 5] = ["wood", "brick", "wool", "wheat", "ore"]
+    let text = ""
+    for i in 0..5u64 {
+        if cards.by[i] > 0 { text.push(" ${cards.by[i]} ${names[i]}") }
+    }
+    if text.is_empty() { " nothing" } else { text }
+}
+
+fn show_move(move_: engine.Move) -> str {
+    let w = std.bytes.Bytes.new()
+    match move_ {
+        .TradeSupply { give, rate, get } => "supply trade: $rate ${give.code()} for 1 ${get.code()}"
+        .OfferTrade { give, get } => "offers${show_cards(give)} for${show_cards(get)}"
+        .ConfirmTrade { seat, give, get } => "trades with $seat:${show_cards(give)} for${show_cards(get)}"
+        .ProposeTrade { give, get, .. } => "proposes to give${show_cards(give)} for${show_cards(get)}"
+        .AcceptTrade { .. } => "accepts"
+        .DeclineTrade { .. } => "declines"
+        .Discard { cards } => "discards${show_cards(cards)}"
+        _ => {
+            move_.write(mut w)
+            w.to_str() catch { std.Malformed { .. } => "?" }
+        }
+    }
+}
+
+fn play(letters: [u8], trial: engine.BotStyle, shift: u64, mut dice: Dice, mut tally: Tally, show: bool) needs { std.sys.Stdio } {
+    let seats = letters.len()
+    let colours: Vec<engine.Colour> = []
+    for i in 0..seats { colours.push(engine.COLOUR_ALL[i]) }
+    let chance = engine.Chance.new(dice.bytes(192))
+    let state = engine.generation_new(engine.Config { mode: .Variable, colours }, mut chance)
+    let moves: u64 = 0
+    let turn: u32 = 0
+    let in_turn: u64 = 0
+    let story = ""
+    let offered: Vec<(engine.ResourceCounts, engine.ResourceCounts)> = []
+    if show { std.sys.Stdio.eprintln("board: ${show_board(state)}") }
+    while moves < 30000 {
+        if state.phase is .Finished { .. } { break }
+        // As the server does: first everybody who may answer, then whoever must act.
+        let open = state.phase is .Main { trade, .. } && trade.offer.is_some()
+        let must = engine.views_public(state).must_act.clone()
+        let mover: Option<(u8, engine.Move)> = .None
+        for round in 0..2u64 {
+            if mover.is_some() || (round == 0 && !open) { continue }
+            for seat in 0..seats.to_u8() {
+                if mover.is_some() || must.contains(seat) != (round == 1) { continue }
+                let letter = letters[(seat.to_u64() + shift) % seats]
+                let view = engine.views_seat(state, seat)
+                let bytes = dice.bytes(8)
+                let from = std.perf.now_ns()
+                let move_ = if letter_style(letter, trial) is .Some(style) { engine.bot_choose(view, style, bytes) } else { engine.legal_moves(view).default }
+                let took = std.perf.now_ns() - from
+                if move_ is .Some(chosen) {
+                    tally.levels[letter_index(letter)].times.push(took)
+                    mover = .Some((seat, chosen))
+                }
+            }
+        }
+        let .Some(one) = mover else {
+            tally.illegal += 1
+            std.sys.Stdio.eprintln("nobody moves, though somebody must")
+            return
+        }
+        let view = engine.views_seat(state, one.0)
+        if !engine.bot_is_legal(view, one.1) {
+            tally.illegal += 1
+            std.sys.Stdio.eprintln("illegal: seat ${one.0} ${show_move(one.1)}")
+            return
+        }
+        let now: u32 = if state.phase.turn() is .Some(t) { t.number } else { 0 }
+        if now != turn {
+            turn = now
+            in_turn = 0
+            offered.clear()
+            story = ""
+        }
+        in_turn += 1
+        story.push(" | ${one.0}${show_cards(state.players[one.0].resources)}: ${show_move(one.1)}")
+        tally.longest_turn = std.num.max(tally.longest_turn, in_turn)
+        match one.1 {
+            .OfferTrade { give, get } => {
+                tally.offers += 1
+                if offered.contains((give, get)) {
+                    tally.repeated += 1
+                    std.sys.Stdio.eprintln("repeated: t$now ${show_move(one.1)}: ${story}")
+                }
+                offered.push((give, get))
+            }
+            .ConfirmTrade { give, get, .. } => {
+                tally.trades += 1
+                // Not refused after all.
+                offered = [old for old in offered if old != (give, get)]
+            }
+            .TradeSupply { .. } => tally.supply_trades += 1
+            _ => {}
+        }
+        if show { std.sys.Stdio.eprintln("t$now seat ${one.0} [${show_cards(state.players[one.0].resources)} ] ${show_move(one.1)}") }
+        let step = engine.Step { state: state.clone(), seat: one.0, chance: engine.Chance.new(dice.bytes(8)), log: engine.Log.new() }
+        step.run(one.1)
+        if show && one.1 == .RollDice {
+            if step.state.phase is .Main { dice: d, .. } { std.sys.Stdio.eprintln("    rolled ${d[0] + d[1]}; points ${show_points(step.state)}") } else { std.sys.Stdio.eprintln("    rolled 7") }
+        }
+        state = step.state.clone()
+        moves += 1
+    }
+    tally.games += 1
+    tally.moves.push(moves)
+    let .Finished { turn: last } = state.phase else {
+        tally.endless += 1
+        std.sys.Stdio.eprintln("no end after $moves moves: points ${show_points(state)}")
+        return
+    }
+    tally.turns.push(last.number.to_u64())
+    if state.longest_road == .Some(last.active) { tally.road += 1 }
+    if state.largest_army == .Some(last.active) { tally.army += 1 }
+    for seat in 0..seats {
+        let i = letter_index(letters[(seat + shift) % seats])
+        tally.levels[i].games += 1
+        tally.levels[i].points += state.points(seat.to_u8()).to_u64()
+        if seat == last.active { tally.levels[i].wins += 1 }
+    }
+}
+
+fn show_points(state: engine.State) -> str {
+    let text = ""
+    for seat in 0..state.seats() { text.push(" ${state.points(seat)}") }
+    text
+}
+
+fn show_board(state: engine.State) -> str {
+    let text = ""
+    for hex in state.board.hexes {
+        match hex {
+            .Desert => text.push(" desert")
+            .Land { terrain, number } => text.push(" ${terrain.resource().code()}$number")
+        }
+    }
+    text
+}
+
+fn at(sorted: [u64], thousandths: u64) -> u64 { if sorted.len() == 0 { 0 } else { sorted[(sorted.len() - 1) * thousandths / 1000] } }
+
+fn mean_tenths(all: [u64]) -> u64 {
+    let sum: u64 = 0
+    for one in all { sum += one }
+    sum * 10 / std.num.max(all.len(), 1)
+}
+
+/// One number of the trial style, as in `depth=2`.
+fn set(mut style: engine.BotStyle, text: str) fails { std.Malformed, std.Overflow } {
+    let parts = text.split("=")
+    let n = std.num.parse_i64(parts[1])?
+    if parts[0] == "route" { return style.route = n }
+    if parts[0] == "route_value" { return style.route_value = n }
+    if parts[0] == "growth" { return style.growth = n }
+    if parts[0] == "pace" { return style.pace = n }
+    if parts[0] == "patience_low" { return style.patience_low = n }
+    if parts[0] == "patience_high" { return style.patience_high = n }
+    if parts[0] == "contested" { return style.contested = n }
+    if parts[0] == "development" { return style.development = n }
+    if parts[0] == "margin" { return style.margin = n }
+    if parts[0] == "margin_ahead" { return style.margin_ahead = n }
+    if parts[0] == "offers" { return style.offers = n }
+    if parts[0] == "plenty" { return style.plenty = n }
+    if parts[0] == "monopoly" { return style.monopoly = n }
+    if parts[0] == "variety" { return style.variety = n }
+    if parts[0] == "harmony" { return style.harmony = n }
+    if parts[0] == "ports" { return style.ports = n }
+    if parts[0] == "ore" { return style.ore = n }
+    if parts[0] == "loose" { return style.loose = n }
+    if parts[0] == "depth" { return style.depth = n.to_u64() }
+    if parts[0] == "worth_depth" { return style.worth_depth = n.to_u64() }
+    if parts[0] == "ahead" { return style.ahead = n > 0 }
+    fail std.Malformed { at: 0 }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let letters = std.bytes.of_str(args[0])
+        let games = std.num.parse_u64(args[1])?
+        let seed: u64 = if args.len() > 2 { std.num.parse_u64(args[2])? } else { 1 }
+        let show = false
+        let trial = engine.bot_style(.Hard)
+        for i in 3..args.len() {
+            if args[i] == "show" { show = true } else { set(mut trial, args[i])? }
+        }
+        let dice = Dice { at: seed * 1000003 % 2147483647 }
+        let nobody = Seat { games: 0, wins: 0, points: 0, times: [] }
+        let tally = Tally { levels: [nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone()], turns: [], moves: [] }
+        for game in 0..games { play(letters, trial, game % letters.len(), mut dice, mut tally, show && game == 0) }
+        let names: [str; 5] = ["default", "easy", "medium", "hard", "trial"]
+        for i in 0..5u64 {
+            let one = tally.levels[i].clone()
+            if one.games == 0 { continue }
+            one.times.sort()
+            std.sys.Stdio.write_out("${names[i]} seats ${one.games} wins ${one.wins} points ${one.points} | us p50 ${at(one.times, 500) / 1000} p99 ${at(one.times, 990) / 1000} p999 ${at(one.times, 999) / 1000} max ${at(one.times, 1000) / 1000} of ${one.times.len()}\n")?
+        }
+        tally.turns.sort()
+        tally.moves.sort()
+        std.sys.Stdio.write_out("games ${tally.games} illegal ${tally.illegal} endless ${tally.endless} | turns x10 ${mean_tenths(tally.turns)} p5 ${at(tally.turns, 50)} p95 ${at(tally.turns, 950)} max ${at(tally.turns, 1000)} | moves x10 ${mean_tenths(tally.moves)} max ${at(tally.moves, 1000)} longest turn ${tally.longest_turn}\n")?
+        std.sys.Stdio.write_out("offers ${tally.offers} repeated ${tally.repeated} trades ${tally.trades} supply ${tally.supply_trades} | winners with road ${tally.road} army ${tally.army}\n")?
+        if tally.illegal + tally.endless + tally.repeated > 0 { fail std.Malformed { at: tally.illegal } }
+    }
+}

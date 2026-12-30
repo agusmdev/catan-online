@@ -1,0 +1,228 @@
+/** Runs in the browser: puts models on a board and takes pictures. look.ts drives it. */
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { CAMERA, lightHall } from './hall-light.js'
+
+const PLAYERS = { blue: '#1450e0', orange: '#ff8f00', red: '#c60b26', white: '#ffffff' }
+const GROUND = { forest: '#3f6a3a', hills: '#a55c38', pasture: '#8fae4e', fields: '#d8a942', mountains: '#7d818d', desert: '#dcbc82' }
+// The fixed board of the rules: rows from the back to the front.
+const TERRAINS = 'mountains pasture forest fields hills pasture hills fields forest desert forest mountains forest mountains fields pasture hills fields pasture'.split(' ')
+const PORTS = { 0: 'any', 3: 'wool', 17: 'any', 18: 'ore', 38: 'any', 49: 'wheat', 61: 'brick', 66: 'any', 69: 'wood' } // R-FIX-3
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+document.body.append(renderer.domElement)
+const nodes = new Map() // name: object with its meshes
+let board
+const hall = {} // light: numbers. day, night: { environment, room }
+
+export async function start(boardJson, folder) {
+  board = boardJson
+  hall.light = await (await fetch(`${folder}/hall_light.json`)).json()
+  for (const time of ['day', 'night']) {
+    const { environment, room } = hall.light[time]
+    hall[time] = { environment: await new HDRLoader().loadAsync(`${folder}/${environment.file}`), room: await new THREE.TextureLoader().loadAsync(`${folder}/${room}`) }
+    hall[time].room.flipY = false
+    hall[time].room.colorSpace = THREE.SRGBColorSpace
+  }
+}
+
+/** Light a scene as the game does. */
+const light = (scene, time, more) => lightHall(THREE, renderer, scene, time, { data: hall.light, environment: hall[time].environment, ...more })
+
+/** The file of the low level has one version of each node, so there `x_low` is simply `x`. */
+export async function load(files, low) {
+  const mine = new Map() // of these files only
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  for (const url of files) {
+    const { scene } = await loader.loadAsync(url)
+    for (const node of [...scene.children]) {
+      const name = low ? node.name.replace(/_low$/, '') : node.name
+      nodes.set(name, node)
+      mine.set(name, node)
+    }
+  }
+  return [...mine].map(([name, node]) => {
+    const box = new THREE.Box3().setFromObject(node)
+    let triangles = 0
+    node.traverse(o => (triangles += o.isMesh ? o.geometry.index.count / 3 : 0))
+    return { name, triangles, size: box.getSize(new THREE.Vector3()).toArray() }
+  })
+}
+
+function copy(name, colour) {
+  const node = nodes.get(name).clone()
+  node.traverse(o => {
+    if (!o.isMesh) return
+    o.castShadow = o.receiveShadow = true
+    if (o.material.name === 'player' && colour) {
+      o.material = o.material.clone()
+      o.material.color.set(PLAYERS[colour])
+    }
+  })
+  return node
+}
+
+const PROPS = /^(candle|tankard|map|dicecup|coins|nuts|chairs)(_low)?$/
+/** Shown as it is, without light or shadow. */
+function plainly(holder, look) {
+  holder.traverse(o => {
+    if (!o.isMesh) return
+    o.material = new THREE.MeshBasicMaterial({ toneMapped: false, ...look })
+    o.castShadow = o.receiveShadow = false
+  })
+}
+const plain = (colour, rough = 0.85) => new THREE.MeshStandardMaterial({ color: colour, roughness: rough })
+/** What another family still has to make: a plain body of the right size. */
+function standIn(name, colour) {
+  const at = (geometry, y, paint) => {
+    const mesh = new THREE.Mesh(geometry, plain(paint))
+    mesh.position.y = y
+    mesh.castShadow = mesh.receiveShadow = true
+    return mesh
+  }
+  const terrain = /^terrain_(\w+?)_/.exec(name)
+  if (terrain) return at(new THREE.CylinderGeometry(0.97, 0.96, 0.14, 6), -0.07, GROUND[terrain[1]])
+  if (name === 'token') return at(new THREE.CylinderGeometry(0.26, 0.27, 0.06, 32), 0.03, '#e6d3a5')
+  if (name === 'road') return at(new THREE.BoxGeometry(0.6, 0.11, 0.13), 0.055, PLAYERS[colour])
+  if (name === 'settlement') return at(new THREE.BoxGeometry(0.26, 0.24, 0.26), 0.12, PLAYERS[colour])
+  if (name === 'city') return at(new THREE.BoxGeometry(0.4, 0.4, 0.3), 0.2, PLAYERS[colour])
+  if (name === 'robber') return at(new THREE.CapsuleGeometry(0.11, 0.36, 4, 12), 0.29, '#2c2630')
+  return null
+}
+
+function put(scene, name, x, z, { y = 0, turn = 0, colour } = {}) {
+  const node = nodes.has(name) ? copy(name, colour) : standIn(name, colour)
+  if (!node) return
+  const holder = new THREE.Group()
+  holder.add(node)
+  holder.position.set(x, y, z)
+  holder.rotation.y = turn
+  scene.add(holder)
+  return holder
+}
+
+const SX = Math.sqrt(3) / 2
+const spot = ({ x, y }) => [(x - 5) * SX, (y - 8) / 2]
+
+/** The whole board. Everything that has no place in the game stands in the sea in front. */
+function game(low, time) {
+  const scene = new THREE.Scene()
+  const middle = edge => {
+    const [a, b] = board.edges[edge].corners.map(c => spot(board.corners[c]))
+    return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(-(b[1] - a[1]), b[0] - a[0])]
+  }
+  const seen = {}
+  board.hexes.forEach((hex, i) => {
+    const [x, z] = spot(hex)
+    const kind = TERRAINS[i]
+    seen[kind] = (seen[kind] ?? 0) + 1
+    const variant = seen[kind] % 2 || !nodes.has(`terrain_${kind}_b`) ? 'a' : 'b'
+    put(scene, `terrain_${kind}_${variant}`, x, z)
+    if (kind === 'desert') put(scene, 'robber', x - 0.42, z)
+    else put(scene, 'token', x, z, { y: 0.01 })
+  })
+  const corners = { settlement: { 8: 'blue', 35: 'red', 13: 'orange', 44: 'white', 40: 'blue' }, city: { 19: 'red', 29: 'white', 24: 'blue', 31: 'orange' } }
+  for (const [name, places] of Object.entries(corners)) for (const [c, colour] of Object.entries(places)) put(scene, name, ...spot(board.corners[c]), { colour })
+  for (const [corner, colour] of [[8, 'blue'], [35, 'red'], [13, 'orange'], [44, 'white'], [19, 'red'], [29, 'white'], [24, 'blue'], [31, 'orange']])
+    for (const edge of board.corners[corner].edges.slice(0, 2)) {
+      const [x, z, turn] = middle(edge)
+      put(scene, 'road', x, z, { turn, colour })
+    }
+  for (const [edge, kind] of Object.entries(PORTS)) {
+    const [x, z] = middle(edge)
+    const [hx, hz] = spot(board.hexes[board.edges[edge].hexes[0]])
+    // Out to sea by half the way to the middle of the sea hexagon. +Z of a harbour looks out to sea.
+    const [px, pz, turn] = [x + (x - hx) / 2, z + (z - hz) / 2, Math.atan2(x - hx, z - hz)]
+    put(scene, `port_${kind}`, px, pz, { turn })
+    // The sail hangs on the mast, 0.15 further out and 0.50 high, and always looks to the player.
+    if (nodes.has('port_sign')) put(scene, 'port_sign', px + Math.sin(turn) * 0.15, pz + Math.cos(turn) * 0.15, { y: 0.5 }).rotation.x = -0.5
+  }
+  if (nodes.has('table')) put(scene, 'table', 0, 0)
+  else {
+    const table = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), plain('#4a2d18', 0.6))
+    table.position.y = -0.26
+    table.receiveShadow = true
+    scene.add(table)
+  }
+  // The room has a picture of its own, painted with its light. The rest of the hall stands in place.
+  if (nodes.has('hall') && !low) plainly(put(scene, 'hall', 0, 0), { map: hall[time].room })
+  if (nodes.has('flame') && time === 'night') plainly(put(scene, 'flame', 0, 0), { color: '#ffd890' })
+  for (const n of nodes.keys()) if (PROPS.test(n) && !n.endsWith('_low')) put(scene, n, 0, 0)
+  if (nodes.has('sea')) put(scene, 'sea', 0, 0)
+  else {
+    const sea = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.6, 0.08, 6).rotateY(Math.PI / 6), plain('#1d4468', 0.3))
+    sea.position.y = -0.15
+    sea.receiveShadow = true
+    scene.add(sea)
+  }
+  for (const n of nodes.keys()) if (/^(frame_|coast)/.test(n) && !n.endsWith('_low')) put(scene, n, 0, 0)
+  if (nodes.has('die')) for (const [x, turn] of [[-0.3, 0.4], [0.25, -0.7]]) put(scene, x > 0 && nodes.has('die_red') ? 'die_red' : 'die', x + 3.6, 4.6, { y: 0, turn })
+  const others = [...nodes.keys()].filter(n => !/^(terrain_|token|road|settlement|city|robber|port_|table|hall|sea|coast|frame_|die|flame|candle|tankard|map|dicecup|coins|nuts|chairs)/.test(n))
+  others.forEach((name, i) => {
+    put(scene, name, (i - (others.length - 1) / 2) * 0.7, 4.75, { y: -0.11 })
+    for (const hex of [3, 9, 15]) put(scene, name, spot(board.hexes[hex])[0] + 0.42 + i * 0.3, spot(board.hexes[hex])[1] + 0.1)
+  })
+  return scene
+}
+
+function aim(width, height, fit, at = [0, 0, 0], tilt = CAMERA.tilt, turn = 0) {
+  const camera = new THREE.PerspectiveCamera(CAMERA.fov, width / height, 0.05, 100)
+  const half = Math.tan((CAMERA.fov * Math.PI) / 360)
+  const far = Math.max(fit[0] / 2 / (half * (width / height)), fit[1] / 2 / half)
+  const t = (tilt * Math.PI) / 180
+  camera.position.set(at[0] + Math.sin(turn) * Math.sin(t) * far, at[1] + Math.cos(t) * far, at[2] + Math.cos(turn) * Math.sin(t) * far)
+  camera.lookAt(...at)
+  return camera
+}
+
+function shoot(scene, camera, width, height, ratio) {
+  renderer.setPixelRatio(ratio)
+  renderer.setSize(width, height)
+  renderer.render(scene, camera)
+  return renderer.domElement.toDataURL('image/png')
+}
+
+/** views: [{ width, height, ratio, zoom, at }]. One scene for all of them. */
+export function board3d(time, views, low) {
+  const scene = game(low, time)
+  light(scene, time, { shadow: 2048, level: low ? 'low' : 'high' })
+  const pictures = views.map(({ width, height, ratio = 1, zoom = 1, at = [0, 0, 0.45] }) =>
+    shoot(scene, aim(width, height, [10.6 / zoom, 9.4 / zoom], at), width, height, ratio),
+  )
+  return { pictures, ...renderer.info.render }
+}
+
+/** One model on the table from four sides, near the height of the player's eyes. */
+export function turntable(name, time, side, tilt = 58) {
+  const scene = new THREE.Scene()
+  const box = new THREE.Box3().setFromObject(nodes.get(name))
+  const size = box.getSize(new THREE.Vector3())
+  const middle = box.getCenter(new THREE.Vector3())
+  let round = 0 // the circle that it turns in
+  const point = new THREE.Vector3()
+  nodes.get(name).traverse(o => {
+    if (!o.isMesh) return
+    const position = o.geometry.getAttribute('position')
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld)
+      round = Math.max(round, Math.hypot(point.x - middle.x, point.z - middle.z))
+    }
+  })
+  const wide = Math.max(2 * round, size.y * 0.85 + round * 1.06)
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), plain('#5b3a20', 0.7))
+  floor.position.y = box.min.y - 0.001
+  floor.receiveShadow = true
+  scene.add(floor)
+  const model = copy(name, 'blue')
+  const holder = new THREE.Group()
+  holder.add(model)
+  scene.add(holder)
+  light(scene, time, { shadow: 1024, level: 'low', reach: wide })
+  return [0, 1, 2, 3].map(i => {
+    holder.rotation.y = (i * Math.PI) / 2
+    return shoot(scene, aim(side, side, [wide * 1.12, wide * 1.12], middle.toArray(), tilt, 0.35), side, side, 1)
+  })
+}
+window.look = { start, load, board3d, turntable }

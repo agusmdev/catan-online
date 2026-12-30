@@ -1,0 +1,175 @@
+/// One game with every check after every move.
+namespace play
+
+@derive(Copy, Eq)
+pub struct Played { pub seat: u8, pub move_: engine.Move, pub bytes: [u8; 8] }
+
+pub struct Tally { pub counts: Map<str, u64> }
+
+pub fn Tally.add(mut t: Tally, name: str) { t.more(name, 1) }
+
+pub fn Tally.more(mut t: Tally, name: str, n: u64) {
+    let had = t.counts.lookup(name) ?? 0
+    t.counts.insert(name.clone(), had + n)
+}
+
+pub struct Game {
+    map: Island
+    pub state: engine.State
+    routes: [u8; 6]
+    listeners: Vec<Listener>
+    pub moves: u64 = 0
+    /// Looks at everything after every move. Else a part, which changes from move to move.
+    deep: bool
+}
+
+pub fn Game.start(config: engine.Config, entropy: Vec<u8>, deep: bool, mut tally: Tally) -> Game fails { Broken } {
+    let map = Island.new(config.colours.len() > 4)
+    let chance = engine.Chance.new(entropy.clone())
+    let state = engine.generation_new(config, mut chance)
+    must(state == new_game(map, config, entropy), "NEW", "engine_new gives another board, deck or hand than the rules")?
+    let listeners = [Listener.new(state, one) for one in 0..seats_of(state)]
+    listeners.push(Listener.new(state, NOWHERE))
+    let g = Game { map, routes: routes(map, state), state, listeners, deep }
+    g.look(Luck.of_bytes(entropy, 2), mut tally)?
+    g
+}
+
+pub fn text_of(m: engine.Move) -> str {
+    let w = std.bytes.Bytes.new()
+    m.write(mut w)
+    w.to_str() ?? ""
+}
+
+/// Whether the seat may do this. Broken if engine and referee do not agree, on the error too.
+priv fn Game.may(g: Game, view: engine.SeatView, m: engine.Move, mut tally: Tally) -> bool fails { Broken } {
+    let text = text_of(m)
+    let r = engine.Reader { src: text }
+    let sent = r.sent_move() catch { engine.Bad { .. } => fail Broken { what: "INV-4", detail: "unreadable $text" } }
+    let want = judge(g.map, g.state, view.seat, m)
+    let refused: Option<engine.Refusal> = try {
+        let _ = engine.order_check(view, sent)?
+        .None
+    } catch { engine.Refusal { code, rule } => .Some(engine.Refusal { code, rule: rule.clone() }) }
+    if want is .Some(no) {
+        if refused is .Some(got) {
+            must(got.code == no.code && got.rule == no.rule, "INV-4", "seat ${view.seat} gets the error ${got.code.code()} ${got.rule} instead of ${no.code.code()} ${no.rule} for $text")?
+            tally.add("error ${no.code.code()} ${no.rule}: ${no.why}")
+            return false
+        }
+        must(false, "INV-4", "seat ${view.seat} may do $text, against ${no.rule}")?
+    }
+    if refused is .Some(got) { must(false, "INV-4", "seat ${view.seat} may not do the legal $text: ${got.rule}")? }
+    true
+}
+
+/// The legal moves of a seat, checked. Also throws a few wild moves at the engine.
+pub fn Game.ask(g: Game, seat: u8, mut luck: Luck, mut tally: Tally) -> engine.LegalMoves fails { Broken } {
+    let view = engine.views_seat(g.state, seat)
+    let legal = engine.legal_moves(view)
+    legal_holds(g.map, g.state, seat, legal)?
+    for _i in 0..(if g.deep { 12u64 } else { 3 }) { let _ = g.may(view, wild(g.state, seat, mut luck), mut tally)? }
+    legal
+}
+
+/// Every seat is asked, with many wild moves. The end of a replay: a game can also fail between two moves.
+pub fn Game.ask_all(g: Game, mut tally: Tally) fails { Broken } {
+    let luck = Luck.new(g.moves, 5)
+    for seat in 0..seats_of(g.state) {
+        let view = engine.views_seat(g.state, seat)
+        let _ = g.ask(seat, mut luck, mut tally)?
+        for _i in 0..1000u64 { let _ = g.may(view, wild(g.state, seat, mut luck), mut tally)? }
+    }
+}
+
+/// Plays one move with 8 bytes of entropy. False if it is not legal: then nothing changes.
+pub fn Game.play(mut g: Game, seat: u8, m: engine.Move, bytes: [u8; 8], mut tally: Tally) -> bool fails { Broken } {
+    let entropy = bytes.to_vec()
+    if g.deep {
+        for one in 0..seats_of(g.state) {
+            let luck = Luck.of_bytes(entropy, 10 + one.to_u64())
+            let _ = g.ask(one, mut luck, mut tally)?
+        }
+    }
+    if seat >= seats_of(g.state) || !g.may(engine.views_seat(g.state, seat), m, mut tally)? { return false }
+    let step = engine.Step { state: g.state.clone(), seat, chance: engine.Chance.new(entropy.clone()), log: engine.Log.new() }
+    step.run(m)
+    let told = step.log.deliveries(seats_of(g.state))
+    g.moves += 1
+    let book = Book.of(g.state, g.routes)
+    book.play(g.map, seat, m, entropy)
+    let before = g.state.phase.clone()
+    // Measured on what the engine built, not on what the book expects. It is slow, and most moves build nothing.
+    if step.state.roads != g.state.roads || step.state.buildings != g.state.buildings { g.routes = routes(g.map, step.state) }
+    g.state = step.state.clone()
+    // The promises first: their names say more than a difference from the book.
+    state_holds(g.map, g.state, g.routes)?
+    must(g.state == book.state, "RULES", "${difference(g.state, book.state)} is not what the rules give after ${text_of(m)}")?
+    must(told == book.deliveries(), "RULES", "the events of ${text_of(m)}")?
+    for i in 0..told.len() { g.listeners[i].hear_all(told[i]) }
+    if told[told.len() - 1] is .Spectator { events } { note(mut tally, before, m, events, g.state) }
+    g.look(Luck.of_bytes(entropy, 3), mut tally)?
+    true
+}
+
+/// Plays one move and checks nothing. For the way to the move that fails.
+pub fn Game.pass(mut g: Game, seat: u8, m: engine.Move, bytes: [u8; 8]) -> bool {
+    if seat >= seats_of(g.state) { return false }
+    let legal = engine.order_check(engine.views_seat(g.state, seat), .Good(m)) catch { engine.Refusal { .. } => return false }
+    let step = engine.Step { state: g.state.clone(), seat, chance: engine.Chance.new(bytes.to_vec()), log: engine.Log.new() }
+    step.run(legal)
+    let told = step.log.deliveries(seats_of(g.state))
+    for i in 0..told.len() { g.listeners[i].hear_all(told[i]) }
+    g.state = step.state.clone()
+    true
+}
+
+/// After `pass`, before the next `play`.
+pub fn Game.catch_up(mut g: Game) { g.routes = routes(g.map, g.state) }
+
+/// The views of the new state: one audience, or all. A seat also tries moves, mostly when it may not act.
+priv fn Game.look(g: Game, from: Luck, mut tally: Tally) fails { Broken } {
+    let seats = seats_of(g.state)
+    let luck = from
+    let one = luck.below(seats.to_u64() + 1)
+    for i in 0..g.listeners.len() {
+        if i != one && !g.deep { continue }
+        let viewer: engine.Viewer = if i == seats { .Spectator } else { .Seat(i.to_u8()) }
+        let view = engine.views_for(g.state, viewer)
+        view_holds(g.map, g.state, g.routes, viewer, view)?
+        g.listeners[i].agrees(view)?
+        let twin = twin_of(g.state, if i == seats { NOWHERE } else { i.to_u8() }, mut luck)
+        must(engine.views_for(twin, viewer) == view, "INV-5", "a view changes with what it must hide")?
+        if view is .Seat(own) {
+            for _i in 0..2u64 { let _ = g.may(own, wild(g.state, own.seat, mut luck), mut tally)? }
+            if luck.below(4) == 0 { legal_holds(g.map, g.state, own.seat, engine.legal_moves(own))? }
+        }
+    }
+}
+
+/// Names the part that differs.
+priv fn difference(a: engine.State, b: engine.State) -> str {
+    if a.buildings != b.buildings { return "buildings" }
+    if a.roads != b.roads { return "roads" }
+    if a.players != b.players { return "a hand" }
+    if a.supply != b.supply { return "the supply" }
+    if a.deck != b.deck { return "the deck" }
+    if a.robber != b.robber { return "the robber" }
+    if a.longest_road != b.longest_road { return "longest_road" }
+    if a.largest_army != b.largest_army { return "largest_army" }
+    if a.phase != b.phase { return "the phase" }
+    "the board"
+}
+
+/// INV-7: the engine alone, from the log.
+pub fn again(config: engine.Config, entropy: Vec<u8>, log: Vec<Played>) -> Option<engine.State> {
+    let chance = engine.Chance.new(entropy.clone())
+    let state = engine.generation_new(config, mut chance)
+    for one in log {
+        let legal = engine.order_check(engine.views_seat(state, one.seat), .Good(one.move_)) catch { engine.Refusal { .. } => return .None }
+        let step = engine.Step { state: state.clone(), seat: one.seat, chance: engine.Chance.new(one.bytes.to_vec()), log: engine.Log.new() }
+        step.run(legal)
+        state = step.state.clone()
+    }
+    .Some(state)
+}

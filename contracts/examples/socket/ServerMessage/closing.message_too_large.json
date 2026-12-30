@@ -1,0 +1,1 @@
+{"type": "closing", "reason": "message_too_large", "action": "stop", "retry_after_ms": 0}

@@ -1,0 +1,74 @@
+# The 3D table
+
+The game is an immersive table in 3D. This file is the contract between everybody who builds it. It wins over `DESIGN.md` for the game screen, the art and the look of panels; `DESIGN.md` keeps its rules on type, touch, large text and access.
+
+## What it must feel like
+
+You sit at a heavy oak table in a medieval hall. In front of you lies an island that a master craftsman carved and painted by hand: real little trees, brick kilns, sheep, wheat that catches the light, snow on the peaks, a sea with depth and small ships at the harbours. Pieces have weight and throw shadows. Dice of bone roll over the wood. By day the light of a high window falls across the table; at night candles and a fire do it.
+
+- **A painted miniature, seen from close by.** Rich materials (wood grain, wool, clay, stone, gold leaf), crisp silhouettes, small stories in the details. Not plastic, not flat cartoon, not a photo.
+- **Readable first.** From the normal camera at 360 px wide everybody tells the six terrains, the numbers, whose piece it is and where the robber stands, in one second. Colour is never the only signal: each player keeps their pattern and crest.
+- **One world.** Cards, icons, dice, pieces and panels come from the same hands: the same resources look the same everywhere.
+- **Our own art.** Never the logo, artwork, card designs, piece shapes or layouts of CATAN editions. Free sources with a CC0 licence (for example Poly Haven or ambientCG for textures) may be used as raw material; list each file in `assets/LICENSES.md`. No other licence, no paid source, no picture from a search.
+
+The rules, the server and what a player may know do not change in any way.
+
+## How it is built
+
+- **three.js with @react-three/fiber**, exact versions pinned, in `frontend/src/features/board3d/`. It loads only on a page that shows the table, never on the first load of the site.
+- **`Board3D` takes the same props and handle as `Board`** (`features/board/Board.tsx`: `view`, `targets`, `quiet`, `selection`, `onPick`, `onAim`, `pending`, `insets`, `children`, `ref`). The game screen, placing and the tutorial do not care which one they get.
+- **The flat board stays** as "vista sencilla": for browsers without WebGL2, when the 3D view fails or is too slow, and for who prefers it in the settings. A lost graphics context recovers or falls back, and the game goes on.
+- **What stands on the table stands beside the panels.** `PROPS` in `assets/src3d/hall/models.py` has the places that no plate covers at 1280, 1440 and 1920 px. After a change of the camera or of a plate look at all three.
+- **Access stays in HTML.** Targets are real buttons placed over the scene by projecting their points, with the same names, order and keyboard rules as today. The canvas is hidden from screen readers.
+- **Draw only when something changes.** A still table uses no processor and no battery. Small living details (water, candle, smoke, sheep) are rare, cheap, and off with reduced motion and in the low level.
+- **Three levels**, chosen by measuring the device and changeable in the settings: low, medium, high. Shadows, size of textures, details and the hall depend on it, never what a player can see or do.
+
+| Budget | Low | High |
+|---|---|---|
+| Triangles in view, whole board full of pieces | 80,000 | 250,000 |
+| Draw calls | 60 | 150 |
+| Download for the table, code included, compressed | 3 MB | 7 MB |
+| Frame while the camera moves | 33 ms on a cheap phone | 16 ms on a laptop with integrated graphics |
+
+Triangles and draw calls count everything of one frame, the shadow pass too: the card draws it as well. Medium has the budget of high, because it draws the same models. The shadow pass leaves out the triangles that lie flat (`shadows.ts`), and a piece that something else stands in for is not drawn. `e2e/look3d.spec.ts` measures the fullest table. While something moves, dice and goods in the air come on top, so leave room for them.
+
+**How the table comes.** First the island with its pieces and numbers, then the sea, then the hall, one file after the other. The sea is in the first picture only if it comes within 0.4 s, and the hall always joins later. Until the island is whole a player reads "Preparando la mesa…", and never sees simple shapes in place of the models. Who has to act gets the flat board after 4 seconds, and the 3D table takes its place when their move is over. A file that fails is asked for three times more, with growing pauses. If a part of the island never comes, the flat board stays. Without the sea or the hall a plain sea, a plain frame and plain planks stay.
+
+## Measures
+
+One unit is the side of a hexagon, which is also the distance from its centre to a corner. Hexagons stand on a point. In the browser and in the files: X right, Y up, Z towards the player (Blender: export with "+Y up"). `features/board/geometry.ts` has the places; a point (x, y) there is (x, 0, z) here.
+
+| Thing | Origin | Size |
+|---|---|---|
+| Terrain tile | centre of the top surface, Y = 0 | hexagon of side 0.97, body down to Y = -0.14, details up to 0.55 |
+| Free of details on a tile | | circle of 0.31 in the centre (number), circle of 0.24 around each corner (house), band of 0.13 along each side (road) |
+| Place of the robber | (-0.42, 0) from the centre of the tile | circle of 0.17 kept low: no detail above 0.12 there |
+| Number token | centre of its bottom | radius 0.27, height 0.06, tilted towards the camera by the code |
+| Road | middle of its bottom, along X | 0.83 long, 0.15 wide, 0.09 high: it ends under the houses, and short of the other roads of its corner |
+| Settlement | centre of its bottom, front towards +Z | fits 0.40 x 0.34, 0.42 high. A house with its gable to the player |
+| City | the same | fits 0.52 x 0.34, 0.56 high. A castle with teeth and without a roof. What is high stands in front, so that it does not cover the number behind it |
+| Robber | the same | circle of 0.15, 0.60 high. The code draws a pale edge around him, at least 1.8 px wide, because he is as dark as forest and rock |
+| Ship or harbour | centre of the sea hexagon's near half | fits a circle of 0.42, 0.7 high |
+| Die | centre | side 0.30; on a small screen the code makes it larger, so that it is at least 26 px wide (`readableSide()` in `board3d/dice/`) |
+
+## Files
+
+- The island of 5 and 6 players has its own water, shore and rim: `sea_large`, `coast_large` and `frame_large` in `sea_large.glb`, built by `assets/src3d/sea_large/build.py` with the scripts of `sea`. Only those games load it. The flat board has `board/page-large`.
+- Models are Blender scripts, one folder for each family: `assets/src3d/<family>/build.py`. Running it writes the same file every time. Shared materials, colours, light, export and preview are in `assets/src3d/common/`.
+- They export `frontend/public/assets3d/<family>.glb` with these node names: `terrain_forest`, `terrain_hills`, `terrain_pasture`, `terrain_fields`, `terrain_mountains`, `terrain_desert`, each with variants `_a` and `_b`, and `_low` for the low level; `road`, `settlement`, `city`, `robber`, `token`, `die`, `port_<resource>`, `port_any`, `sea`, `frame_<n>`, `table`, `hall`.
+- One material for each family with one atlas: base colour, normal, and roughness with metal and occlusion in one picture. 2048 px at most, 1024 for the low level. Light is not painted into the base colour, only soft occlusion.
+- The colour of a player is a second material called `player`, white in the file. The code sets colour and pattern. Road, settlement and city are of nothing else: windows, planks and stones are relief and shade, never another colour. `PLAYER` in `frontend/src/features/board3d/palette.ts` is the one place for the four colours, and a piece takes only its brightness from the light (`player.light.glsl`), so that candles do not turn orange brown.
+- The code draws a dark line and a pale one around these three (`outline.ts`), at least 2.4 px together. That is what parts red from clay and orange from wheat for who does not tell them apart by colour.
+- Triangles at most: terrain tile 5,000 (low 1,200), road 200, settlement 1,000, city 2,200, robber 1,500, token 300, die 400, port 2,500, table and hall 20,000 together.
+- Drawings for cards, icons and panels are pictures: `assets/src3d/<family>/`, rendered or painted by script, written to `frontend/public/assets3d/art/` as WebP in one and two sizes.
+- `assets/pack3d --check` proves names, sizes and budgets without opening Blender.
+
+## Sound
+
+The table sounds like what it is made of: dice of bone on oak, wood that is set down, paper, a pouch of silver, stone. All sounds are our own, made by `assets/sound/` (the same rules as for the art: a source, a build, a check). They follow the movements and are cut with them. Effects are on at a moderate volume; the fire and the sea of the hall wait until somebody asks. Nothing is told by sound alone, and no sound tells what the player may not know.
+
+## Proof
+
+A family is done when its preview sheet shows it from the game's camera at 360 and 1440 px by day and by night, next to its neighbours, and the one who made it has LOOKED at the picture, said what is weakest, and improved it at least twice. Ask: would a stranger take this for a finished commercial game? If not, it is not done.
+
+Blender and other heavy renders run through `tools/slot --light` with two threads (`-t 2`); a preview takes seconds with few samples. Final renders are the exception, not the way to look at a model.

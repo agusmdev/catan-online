@@ -1,0 +1,249 @@
+namespace engine
+
+priv const PLAYER_TRADE_WOOD: ResourceCounts = ResourceCounts { by: [1, 0, 0, 0, 0] }
+priv const PLAYER_TRADE_BRICK: ResourceCounts = ResourceCounts { by: [0, 1, 0, 0, 0] }
+priv const PLAYER_TRADE_TWO_ORE: ResourceCounts = ResourceCounts { by: [0, 0, 0, 0, 2] }
+priv const PLAYER_TRADE_TWO_KINDS: ResourceCounts = ResourceCounts { by: [2, 0, 1, 0, 0] }
+
+/// Turn 1 of seat 0, who holds 1 wood. Seats 1 and 2 hold 2 ore and 1 brick each, and seat 3 nothing.
+priv fn player_trade_test_table() -> State {
+    let state = fixture_main()
+    state.receive(0, PLAYER_TRADE_WOOD)
+    for seat in [1u8, 2] { state.receive(seat, PLAYER_TRADE_TWO_ORE.plus(PLAYER_TRADE_BRICK)) }
+    state
+}
+
+priv fn player_trade_test_ask(state: State, seat: u8, move_: Move) -> str { fixture_answer(state, seat, .Good(move_)) }
+
+/// Plays a legal move and checks that nothing but one public event comes of it.
+priv fn player_trade_test_after(state: State, seat: u8, move_: Move, event: PublicEvent) -> State fails { Refusal } {
+    let s = fixture_play(state, seat, move_, [0, 0, 0, 0, 0, 0, 0, 0])?
+    let all = s.log.deliveries(4)
+    for viewer in 0..4u8 { assert all[viewer] == .Seat { seat: viewer, events: [.Public(event.clone())] } }
+    assert all[4] == .Spectator([event.clone()])
+    assert state_is_sound(s.state)
+    s.state.clone()
+}
+
+priv fn player_trade_test_offered(state: State, give: ResourceCounts, get: ResourceCounts) -> State fails { Refusal } {
+    player_trade_test_after(state, 0, .OfferTrade { give, get }, .OfferMade { seat: 0, give, get })?
+}
+
+priv fn player_trade_test_accepted(state: State, seat: u8, give: ResourceCounts, get: ResourceCounts) -> State fails { Refusal } {
+    player_trade_test_after(state, seat, .AcceptTrade { turn: 1, give, get }, .OfferAccepted(seat))?
+}
+
+priv fn player_trade_test_declined(state: State, seat: u8, give: ResourceCounts, get: ResourceCounts) -> State fails { Refusal } {
+    player_trade_test_after(state, seat, .DeclineTrade { turn: 1, give, get }, .OfferDeclined(seat))?
+}
+
+priv fn player_trade_test_proposed(state: State, seat: u8, give: ResourceCounts, get: ResourceCounts) -> State fails { Refusal } {
+    player_trade_test_after(state, seat, .ProposeTrade { turn: 1, give, get }, .ProposalMade { seat, give, get })?
+}
+
+priv fn player_trade_test_open(state: State) -> Trade { player_trade_seen(views_seat(state, 0)) }
+
+priv fn player_trade_test_answers(state: State) -> Vec<TradeAnswer> {
+    if player_trade_test_open(state).offer is .Some(offer) && offer is .Offer { answers, .. } { answers.clone() } else { [] }
+}
+
+priv fn player_trade_test_said(seat: u8, accepted: bool) -> TradeAnswer { TradeAnswer { seat, accepted } }
+
+test "O-TRADE-1 and R-TRADE-7: one open offer, seen by all; a new one replaces it and its answers, not the proposals" {
+    let state = player_trade_test_offered(player_trade_test_table(), PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?
+    assert player_trade_test_open(state).offer == .Some(.Offer { give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK, answers: [] })
+    state = player_trade_test_declined(player_trade_test_accepted(state, 2, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?, 3, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?
+    state = player_trade_test_proposed(state, 1, PLAYER_TRADE_TWO_ORE, PLAYER_TRADE_WOOD)?
+    assert player_trade_test_answers(state) == [player_trade_test_said(2, true), player_trade_test_said(3, false)]
+    state = player_trade_test_offered(state, PLAYER_TRADE_WOOD, PLAYER_TRADE_TWO_ORE)?
+    assert player_trade_test_open(state) == Trade { offer: .Some(.Offer { give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_TWO_ORE, answers: [] }), proposals: [TradeProposal { seat: 1, give: PLAYER_TRADE_TWO_ORE, get: PLAYER_TRADE_WOOD }] }
+    for viewer in 0..4u8 { assert player_trade_seen(views_seat(state, viewer)) == player_trade_test_open(state) }
+}
+
+test "O-TRADE-1: the same terms again also clear the answers" {
+    let state = player_trade_test_accepted(player_trade_test_offered(player_trade_test_table(), PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?, 1, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?
+    assert player_trade_test_answers(player_trade_test_offered(state, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?).is_empty()
+}
+
+test "O-TRADE-1 and O-TRADE-3: cancelling clears the offer and its answers, not the proposals" {
+    let state = player_trade_test_proposed(player_trade_test_accepted(player_trade_test_offered(player_trade_test_table(), PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?, 1, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?, 2, PLAYER_TRADE_BRICK, PLAYER_TRADE_WOOD)?
+    state = player_trade_test_after(state, 0, .CancelOffer, .OfferCancelled(0))?
+    assert player_trade_test_open(state) == Trade { offer: .None, proposals: [TradeProposal { seat: 2, give: PLAYER_TRADE_BRICK, get: PLAYER_TRADE_WOOD }] }
+    assert player_trade_test_ask(state, 0, .CancelOffer) == "illegal_target O-TRADE-3"
+    assert player_trade_test_ask(state, 1, .AcceptTrade { turn: 1, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }) == "illegal_target O-TRADE-2"
+    assert player_trade_test_ask(state, 0, .ConfirmTrade { seat: 1, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }) == "illegal_target O-TRADE-5"
+}
+
+test "O-TRADE-2: an answer can change while the offer is open, and repeating it is refused" {
+    let state = player_trade_test_offered(player_trade_test_table(), PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?
+    let accept = Move.AcceptTrade { turn: 1, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }
+    let decline = Move.DeclineTrade { turn: 1, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }
+    state = player_trade_test_accepted(state, 1, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?
+    assert player_trade_test_ask(state, 1, accept) == "illegal_target O-MOVE-1"
+    state = player_trade_test_declined(state, 1, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?
+    assert player_trade_test_answers(state) == [player_trade_test_said(1, false)]
+    assert player_trade_test_ask(state, 1, decline) == "illegal_target O-MOVE-1"
+    assert player_trade_test_answers(player_trade_test_accepted(state, 1, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?) == [player_trade_test_said(1, true)]
+}
+
+test "O-TRADE-2: a late answer never counts for other terms or another turn, and counts for the same ones again" {
+    let state = player_trade_test_offered(player_trade_test_table(), PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?
+    let late = [Move.AcceptTrade { turn: 1, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }, Move.DeclineTrade { turn: 1, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }]
+    for answer in late { assert player_trade_test_ask(state, 1, answer) == "ok" }
+    for terms in [(PLAYER_TRADE_WOOD, PLAYER_TRADE_TWO_ORE), (PLAYER_TRADE_TWO_KINDS, PLAYER_TRADE_BRICK), (PLAYER_TRADE_BRICK, PLAYER_TRADE_WOOD)] {
+        let other = player_trade_test_offered(state, terms.0, terms.1)?
+        for answer in late { assert player_trade_test_ask(other, 1, answer) == "illegal_target O-TRADE-2" }
+        let again = player_trade_test_offered(other, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?
+        for answer in late { assert player_trade_test_ask(again, 1, answer) == "ok" }
+    }
+    for turn in [0u32, 2, 4_000_000_000] {
+        assert player_trade_test_ask(state, 1, .AcceptTrade { turn, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }) == "illegal_target O-TRADE-2"
+        assert player_trade_test_ask(state, 1, .DeclineTrade { turn, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }) == "illegal_target O-TRADE-2"
+    }
+}
+
+test "O-TRADE-2, O-TRADE-3 and R-TRADE-1: the active player does not answer, and opponents do not offer or confirm" {
+    let state = player_trade_test_offered(player_trade_test_table(), PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?
+    assert player_trade_test_ask(state, 0, .AcceptTrade { turn: 1, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }) == "seat_may_not_act O-TRADE-2"
+    assert player_trade_test_ask(state, 0, .DeclineTrade { turn: 1, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }) == "seat_may_not_act O-TRADE-2"
+    assert player_trade_test_ask(state, 0, .ProposeTrade { turn: 1, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }) == "seat_may_not_act O-TRADE-3"
+    assert player_trade_test_ask(state, 0, .WithdrawProposal) == "seat_may_not_act O-TRADE-3"
+    assert player_trade_test_ask(state, 1, .OfferTrade { give: PLAYER_TRADE_BRICK, get: PLAYER_TRADE_WOOD }) == "seat_may_not_act R-TURN-6"
+    assert player_trade_test_ask(state, 1, .CancelOffer) == "seat_may_not_act R-TURN-6"
+    assert player_trade_test_ask(state, 1, .ConfirmTrade { seat: 2, give: PLAYER_TRADE_BRICK, get: PLAYER_TRADE_WOOD }) == "seat_may_not_act R-TURN-6"
+}
+
+test "O-TRADE-3: proposals with or without an offer, replaced and withdrawn, in the order of the seats" {
+    let state = player_trade_test_proposed(player_trade_test_table(), 2, PLAYER_TRADE_BRICK, PLAYER_TRADE_WOOD)?
+    state = player_trade_test_proposed(state, 1, PLAYER_TRADE_TWO_ORE, PLAYER_TRADE_WOOD)?
+    assert player_trade_test_open(state).proposals == [TradeProposal { seat: 1, give: PLAYER_TRADE_TWO_ORE, get: PLAYER_TRADE_WOOD }, TradeProposal { seat: 2, give: PLAYER_TRADE_BRICK, get: PLAYER_TRADE_WOOD }]
+    state = player_trade_test_proposed(state, 1, PLAYER_TRADE_BRICK, PLAYER_TRADE_TWO_KINDS)?
+    assert player_trade_test_open(state).proposals[0] == TradeProposal { seat: 1, give: PLAYER_TRADE_BRICK, get: PLAYER_TRADE_TWO_KINDS }
+    state = player_trade_test_after(state, 1, .WithdrawProposal, .ProposalWithdrawn(1))?
+    assert player_trade_test_open(state).proposals == [TradeProposal { seat: 2, give: PLAYER_TRADE_BRICK, get: PLAYER_TRADE_WOOD }]
+    assert player_trade_test_ask(state, 1, .WithdrawProposal) == "illegal_target O-TRADE-3"
+    for turn in [0u32, 2] { assert player_trade_test_ask(state, 1, .ProposeTrade { turn, give: PLAYER_TRADE_BRICK, get: PLAYER_TRADE_WOOD }) == "illegal_target O-TRADE-3" }
+}
+
+test "O-TRADE-3: a proposal withdraws the acceptance, and accepting withdraws the proposal; a refusal goes with one" {
+    let state = player_trade_test_accepted(player_trade_test_offered(player_trade_test_table(), PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?, 1, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?
+    state = player_trade_test_proposed(state, 1, PLAYER_TRADE_TWO_ORE, PLAYER_TRADE_WOOD)?
+    assert player_trade_test_answers(state).is_empty()
+    assert player_trade_test_ask(state, 0, .ConfirmTrade { seat: 1, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }) == "illegal_target O-TRADE-5"
+    state = player_trade_test_declined(state, 1, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?
+    assert player_trade_test_answers(state) == [player_trade_test_said(1, false)] && player_trade_test_open(state).proposals.len() == 1
+    assert player_trade_test_answers(player_trade_test_proposed(state, 1, PLAYER_TRADE_BRICK, PLAYER_TRADE_WOOD)?) == [player_trade_test_said(1, false)]
+    state = player_trade_test_accepted(state, 1, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?
+    assert player_trade_test_answers(state) == [player_trade_test_said(1, true)] && player_trade_test_open(state).proposals.is_empty()
+}
+
+test "O-TRADE-4 and R-TRADE-3: acceptances and proposals need the cards, offers do not" {
+    let state = player_trade_test_offered(player_trade_test_table(), PLAYER_TRADE_TWO_KINDS, PLAYER_TRADE_TWO_ORE)?
+    assert player_trade_test_ask(state, 3, .AcceptTrade { turn: 1, give: PLAYER_TRADE_TWO_KINDS, get: PLAYER_TRADE_TWO_ORE }) == "not_enough_cards O-TRADE-4"
+    assert player_trade_test_ask(state, 3, .DeclineTrade { turn: 1, give: PLAYER_TRADE_TWO_KINDS, get: PLAYER_TRADE_TWO_ORE }) == "ok"
+    assert player_trade_test_ask(state, 3, .ProposeTrade { turn: 1, give: PLAYER_TRADE_BRICK, get: PLAYER_TRADE_WOOD }) == "not_enough_cards O-TRADE-4"
+    assert player_trade_test_ask(state, 1, .ProposeTrade { turn: 1, give: PLAYER_TRADE_BRICK.plus(PLAYER_TRADE_BRICK), get: PLAYER_TRADE_WOOD }) == "not_enough_cards O-TRADE-4"
+    assert player_trade_test_ask(state, 1, .ProposeTrade { turn: 1, give: PLAYER_TRADE_BRICK, get: cards_of(.Wood, 19) }) == "ok"
+    assert player_trade_test_ask(state, 0, .OfferTrade { give: ResourceCounts { by: [19, 19, 19, 0, 0] }, get: ResourceCounts { by: [0, 0, 0, 19, 19] } }) == "ok"
+}
+
+test "O-MOVE-1: the turn and the terms come before the hand" {
+    let state = player_trade_test_offered(player_trade_test_table(), PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?
+    assert player_trade_test_ask(state, 3, .AcceptTrade { turn: 2, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }) == "illegal_target O-TRADE-2"
+    assert player_trade_test_ask(state, 3, .ProposeTrade { turn: 2, give: PLAYER_TRADE_BRICK, get: PLAYER_TRADE_WOOD }) == "illegal_target O-TRADE-3"
+    assert player_trade_test_ask(state, 0, .ConfirmTrade { seat: 1, give: PLAYER_TRADE_TWO_ORE, get: PLAYER_TRADE_BRICK }) == "illegal_target O-TRADE-5"
+}
+
+test "O-TRADE-5, O-TRADE-7 and R-TRADE-2: a confirmed acceptance exchanges the cards and closes everything" {
+    let state = player_trade_test_proposed(player_trade_test_accepted(player_trade_test_offered(player_trade_test_table(), PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?, 1, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?, 2, PLAYER_TRADE_TWO_ORE, PLAYER_TRADE_WOOD)?
+    assert state.players[0].resources == PLAYER_TRADE_WOOD && state.players[1].resources == PLAYER_TRADE_TWO_ORE.plus(PLAYER_TRADE_BRICK)
+    state = player_trade_test_after(state, 0, .ConfirmTrade { seat: 1, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }, .TradeCompleted { seat: 0, partner: 1, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK })?
+    assert state.players[0].resources == PLAYER_TRADE_BRICK && state.players[1].resources == PLAYER_TRADE_TWO_ORE.plus(PLAYER_TRADE_WOOD)
+    assert player_trade_test_open(state) == Trade.none()
+}
+
+test "O-TRADE-5: a proposal is confirmed from the active player's side" {
+    let state = player_trade_test_proposed(player_trade_test_offered(player_trade_test_table(), PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?, 2, PLAYER_TRADE_TWO_ORE, PLAYER_TRADE_WOOD)?
+    assert player_trade_test_ask(state, 0, .ConfirmTrade { seat: 2, give: PLAYER_TRADE_TWO_ORE, get: PLAYER_TRADE_WOOD }) == "illegal_target O-TRADE-5"
+    let move_ = Move.ConfirmTrade { seat: 2, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_TWO_ORE }
+    state = player_trade_test_after(state, 0, move_, .TradeCompleted { seat: 0, partner: 2, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_TWO_ORE })?
+    assert state.players[0].resources == PLAYER_TRADE_TWO_ORE && state.players[2].resources == PLAYER_TRADE_BRICK.plus(PLAYER_TRADE_WOOD)
+}
+
+test "O-TRADE-5: only the open terms of that seat, and only a seat that agreed" {
+    let state = player_trade_test_proposed(player_trade_test_declined(player_trade_test_accepted(player_trade_test_offered(player_trade_test_table(), PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?, 1, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?, 3, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?, 2, PLAYER_TRADE_TWO_ORE, PLAYER_TRADE_WOOD)?
+    assert player_trade_test_ask(state, 0, .ConfirmTrade { seat: 1, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_TWO_ORE }) == "illegal_target O-TRADE-5"
+    for partner in [0u8, 2, 3] { assert player_trade_test_ask(state, 0, .ConfirmTrade { seat: partner, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }) == "illegal_target O-TRADE-5" }
+    let three = fixture_main()
+    three.players = [three.players[0], three.players[1], three.players[2]]
+    assert player_trade_test_ask(three, 0, .ConfirmTrade { seat: 3, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }) == "illegal_target O-TRADE-5"
+}
+
+test "O-TRADE-6: a confirmation that cannot be paid is refused to its sender, from an offer or a proposal" {
+    let state = player_trade_test_accepted(player_trade_test_offered(player_trade_test_table(), PLAYER_TRADE_TWO_KINDS, PLAYER_TRADE_BRICK)?, 1, PLAYER_TRADE_TWO_KINDS, PLAYER_TRADE_BRICK)?
+    assert player_trade_test_ask(state, 0, .ConfirmTrade { seat: 1, give: PLAYER_TRADE_TWO_KINDS, get: PLAYER_TRADE_BRICK }) == "not_enough_cards O-TRADE-6"
+    state = player_trade_test_proposed(state, 2, PLAYER_TRADE_BRICK, PLAYER_TRADE_TWO_KINDS)?
+    assert player_trade_test_ask(state, 0, .ConfirmTrade { seat: 2, give: PLAYER_TRADE_TWO_KINDS, get: PLAYER_TRADE_BRICK }) == "not_enough_cards O-TRADE-6"
+}
+
+test "O-TRADE-7: any other move of the active player closes everything" {
+    let start = player_trade_test_table()
+    start.receive(0, cards_of(.Wood, 3))
+    let state = player_trade_test_proposed(player_trade_test_accepted(player_trade_test_offered(start, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?, 1, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?, 2, PLAYER_TRADE_TWO_ORE, PLAYER_TRADE_WOOD)?
+    let traded = fixture_play(state, 0, .TradeSupply { give: .Wood, rate: 4, get: .Wool }, [0, 0, 0, 0, 0, 0, 0, 0])?
+    assert player_trade_test_open(traded.state) == Trade.none()
+    let ended = fixture_play(state, 0, .EndTurn, [0, 0, 0, 0, 0, 0, 0, 0])?
+    assert ended.state.phase is .Roll { .. }
+    assert player_trade_test_ask(ended.state, 1, .AcceptTrade { turn: 1, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }) == "wrong_phase R-TURN-3"
+    // They can be made again.
+    assert player_trade_test_open(player_trade_test_proposed(traded.state, 2, PLAYER_TRADE_TWO_ORE, PLAYER_TRADE_WOOD)?).proposals.len() == 1
+}
+
+test "O-TRADE-8: the active player trades with the supply and ends the turn with offers unanswered" {
+    let state = player_trade_test_offered(player_trade_test_table(), PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?
+    assert player_trade_test_ask(state, 0, .EndTurn) == "ok"
+    assert player_trade_test_ask(player_trade_test_proposed(state, 1, PLAYER_TRADE_BRICK, PLAYER_TRADE_WOOD)?, 0, .EndTurn) == "ok"
+}
+
+test "O-TRADE-9: an open request is answered only with a proposal, and is replaced and cancelled like an offer" {
+    for terms in [(NO_CARDS, PLAYER_TRADE_BRICK), (PLAYER_TRADE_WOOD, NO_CARDS)] {
+        let state = player_trade_test_offered(player_trade_test_table(), terms.0, terms.1)?
+        assert player_trade_test_open(state).offer == .Some(.Request { give: terms.0, get: terms.1 })
+        for turn in [1u32, 2] {
+            assert player_trade_test_ask(state, 1, .AcceptTrade { turn, give: terms.0, get: terms.1 }) == "illegal_target O-TRADE-9"
+            assert player_trade_test_ask(state, 1, .DeclineTrade { turn, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }) == "illegal_target O-TRADE-9"
+        }
+        assert player_trade_test_ask(state, 0, .ConfirmTrade { seat: 1, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }) == "illegal_target O-TRADE-5"
+        let answered = player_trade_test_proposed(state, 1, PLAYER_TRADE_BRICK, PLAYER_TRADE_WOOD)?
+        assert player_trade_test_ask(answered, 0, .ConfirmTrade { seat: 1, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }) == "ok"
+        assert player_trade_test_answers(player_trade_test_offered(answered, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?).is_empty()
+        assert player_trade_test_open(player_trade_test_after(answered, 0, .CancelOffer, .OfferCancelled(0))?).offer.is_none()
+    }
+}
+
+test "O-TRADE-10: opponents and spectators get the same view and errors whether or not the offer can be paid" {
+    let can = player_trade_test_accepted(player_trade_test_offered(player_trade_test_table(), PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?, 1, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?
+    let cannot = can.clone()
+    cannot.players[0].resources = cards_of(.Wheat, 1)
+    cannot.supply = ResourceCounts { by: [19, 17, 19, 18, 15] }
+    assert state_is_sound(cannot)
+    assert views_public(can) == views_public(cannot)
+    for seat in [1u8, 2, 3] {
+        assert views_seat(can, seat) == views_seat(cannot, seat)
+        for move_ in [Move.AcceptTrade { turn: 1, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }, .DeclineTrade { turn: 1, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }] {
+            assert player_trade_test_ask(can, seat, move_) == player_trade_test_ask(cannot, seat, move_)
+        }
+    }
+    assert player_trade_test_ask(can, 0, .ConfirmTrade { seat: 1, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }) == "ok"
+    assert player_trade_test_ask(cannot, 0, .ConfirmTrade { seat: 1, give: PLAYER_TRADE_WOOD, get: PLAYER_TRADE_BRICK }) == "not_enough_cards O-TRADE-6"
+}
+
+test "O-TRADE-2 and O-TRADE-8: answers stay in the order of the seats, whoever is first, and the turn can end" {
+    let state = player_trade_test_table()
+    state.receive(3, PLAYER_TRADE_BRICK)
+    state = player_trade_test_offered(state, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?
+    for seat in [3u8, 1] { state = player_trade_test_accepted(state, seat, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)? }
+    state = player_trade_test_declined(state, 2, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?
+    assert player_trade_test_answers(state) == [player_trade_test_said(1, true), player_trade_test_said(2, false), player_trade_test_said(3, true)]
+    assert player_trade_test_ask(state, 0, .EndTurn) == "ok"
+}

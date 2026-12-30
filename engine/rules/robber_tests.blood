@@ -1,0 +1,176 @@
+namespace engine
+
+priv fn robber_hand(by: [u8; 5]) -> ResourceCounts { ResourceCounts { by } }
+
+/// Before the robber moves from the desert, after a 7.
+priv fn robber_state(hands: [[u8; 5]; 4]) -> State {
+    let state = production_state(hands)
+    state.phase = .MoveRobber { turn: fixture_turn(), cause: .Seven, resume: .Main([3, 4]) }
+    state
+}
+
+priv fn robber_main() -> Phase { .Main { turn: fixture_turn(), dice: [3, 4], trade: Trade.none() } }
+
+/// Seats 0, 1 and 3 owe 4, 4 and 9 cards. Seat 2 has just 7.
+priv const ROBBER_FULL: [[u8; 5]; 4] = [[2, 2, 2, 2, 1], [2, 2, 2, 1, 1], [1, 1, 1, 2, 2], [4, 4, 4, 4, 3]]
+
+priv fn robber_rolled_seven() -> State fails { Refusal } {
+    let s = fixture_play(production_state(ROBBER_FULL), 0, .RollDice, production_entropy(2, 3))?
+    s.state.clone()
+}
+
+test "R-SEVEN-1: more than 7 cards discard half, rounded down" {
+    assert robber_owed(0) == 0 && robber_owed(7) == 0 && robber_owed(8) == 4 && robber_owed(9) == 4 && robber_owed(10) == 5 && robber_owed(95) == 47
+    let state = robber_rolled_seven()?
+    assert state.phase == .Discard { turn: fixture_turn(), dice: [3, 4], pending: [0, 1, 3] }
+    let view = views_public(state)
+    assert view.phase is .Discard { owed, .. } && owed == [DiscardOwed { seat: 0, count: 4 }, DiscardOwed { seat: 1, count: 4 }, DiscardOwed { seat: 3, count: 9 }]
+}
+
+test "R-SEVEN-1: who may discard and what" {
+    let state = robber_rolled_seven()?
+    assert fixture_answer(state, 2, .Good(.Discard(robber_hand([1, 1, 1, 0, 0])))) == "seat_may_not_act R-SEVEN-1"
+    assert fixture_answer(state, 0, .Good(.Discard(robber_hand([2, 1, 0, 0, 0])))) == "illegal_target R-SEVEN-1"
+    assert fixture_answer(state, 0, .Good(.Discard(robber_hand([2, 2, 1, 0, 0])))) == "illegal_target R-SEVEN-1"
+    assert fixture_answer(state, 0, .Good(.Discard(robber_hand([5, 0, 0, 0, 0])))) == "illegal_target R-SEVEN-1"
+    assert fixture_answer(state, 0, .Good(.Discard(robber_hand([0, 0, 0, 0, 4])))) == "not_enough_cards R-SEVEN-1"
+    assert fixture_answer(state, 0, .Malformed { kind: .Some(.Discard), broken: .Some(.NoCards) }) == "malformed_move R-SEVEN-1"
+    assert fixture_answer(state, 0, .Good(.Discard(robber_hand([1, 1, 1, 0, 1])))) == "ok"
+    assert fixture_answer(production_state(ROBBER_FULL), 0, .Good(.Discard(robber_hand([1, 1, 1, 0, 1])))) == "wrong_phase O-MOVE-1"
+}
+
+test "R-SEVEN-2: development cards do not count towards the 7" {
+    let state = production_state([PRODUCTION_NONE, [7, 0, 0, 0, 0], PRODUCTION_NONE, PRODUCTION_NONE])
+    for _i in 0..3u64 { development_deal(mut state, 1, .Knight) }
+    let s = fixture_play(state, 0, .RollDice, production_entropy(0, 5))?
+    assert s.state.phase == .MoveRobber { turn: fixture_turn(), cause: .Seven, resume: .Main([1, 6]) }
+}
+
+test "R-SEVEN-3 and O-MOVE-5: a discard goes to the supply, is public, and comes once" {
+    let state = robber_rolled_seven()?
+    let cards = robber_hand([2, 2, 2, 2, 1])
+    let s = fixture_play(state, 3, .Discard(cards), b"")?
+    assert production_told(s) == [.CardsDiscarded { seat: 3, cards }]
+    assert s.state.players[3].resources == robber_hand([2, 2, 2, 2, 2]) && s.state.supply == state.supply.plus(cards)
+    assert s.state.phase == .Discard { turn: fixture_turn(), dice: [3, 4], pending: [0, 1] }
+    // Ten cards are left, and no second discard is due.
+    assert fixture_answer(s.state, 3, .Good(.Discard(robber_hand([1, 1, 1, 1, 1])))) == "seat_may_not_act R-SEVEN-1"
+}
+
+test "R-SEVEN-4: discards in any order give the same state, and the robber waits for the last" {
+    let discards: [ResourceCounts; 4] = [robber_hand([1, 1, 1, 1, 0]), robber_hand([0, 0, 2, 1, 1]), NO_CARDS, robber_hand([0, 1, 1, 4, 3])]
+    let orders: [[u8; 3]; 6] = [[0, 1, 3], [0, 3, 1], [1, 0, 3], [1, 3, 0], [3, 0, 1], [3, 1, 0]]
+    let ends: Vec<State> = []
+    for order in orders {
+        let state = robber_rolled_seven()?
+        for seat in order {
+            assert state.phase is .Discard { .. }
+            assert fixture_answer(state, 0, .Good(.MoveRobber(5))) == "wrong_phase O-MOVE-1"
+            let s = fixture_play(state, seat, .Discard(discards[seat]), b"")?
+            state = s.state.clone()
+        }
+        assert state.phase == .MoveRobber { turn: fixture_turn(), cause: .Seven, resume: .Main([3, 4]) } && state_is_sound(state)
+        ends.push(state.clone())
+    }
+    for one in ends { assert one == ends[0] }
+}
+
+test "R-SEVEN-5, R-ROB-1 and R-ROB-6: the active player moves the robber, and with nobody there the action phase starts" {
+    let state = robber_state([[1, 0, 0, 0, 0], [1, 0, 0, 0, 0], PRODUCTION_NONE, PRODUCTION_NONE])
+    assert fixture_answer(state, 1, .Good(.MoveRobber(7))) == "seat_may_not_act R-TURN-6"
+    assert fixture_answer(fixture_main(), 0, .Good(.MoveRobber(7))) == "wrong_phase O-MOVE-1"
+    let s = fixture_play(state, 0, .MoveRobber(7), b"")?
+    assert production_told(s) == [.RobberMoved { seat: 0, origin: 0, hex: 7 }]
+    assert s.state.robber == 7 && s.state.phase == robber_main() && s.state.players == state.players
+}
+
+test "R-ROB-2: any hex but the one it is on, the desert included" {
+    let state = robber_state([PRODUCTION_NONE; 4])
+    state.robber = 9
+    for hex in 0..19u8 {
+        assert fixture_answer(state, 0, .Good(.MoveRobber(hex))) == (if hex == 9 { "illegal_target R-ROB-2" } else { "ok" })
+    }
+}
+
+test "R-ROB-3, R-ROB-7, O-MOVE-4 and O-VIEW-5: one opponent is robbed at once, and only the two see the card" {
+    let state = robber_state([PRODUCTION_NONE, PRODUCTION_NONE, PRODUCTION_NONE, [2, 0, 1, 0, 3]])
+    // A second building of the same opponent on the hex asks nothing more.
+    state.buildings[42] = .Some(Building { seat: 3, piece: .Settlement })
+    let s = fixture_play(state, 0, .MoveRobber(15), production_entropy(2, 0))?
+    assert s.state.phase == robber_main() && state_is_sound(s.state)
+    assert s.state.players[0].resources == cards_of(.Wool, 1) && s.state.players[3].resources == robber_hand([2, 0, 0, 0, 3])
+    let moved = PublicEvent.RobberMoved { seat: 0, origin: 0, hex: 15 }
+    let hidden = PublicEvent.TheftHidden { thief: 0, victim: 3 }
+    let card = SecretEvent.TheftSeen { thief: 0, victim: 3, resource: .Wool }
+    assert s.log.deliveries(4) == [
+        .Seat { seat: 0, events: [.Public(moved.clone()), .Secret(card)] },
+        .Seat { seat: 1, events: [.Public(moved.clone()), .Public(hidden.clone())] },
+        .Seat { seat: 2, events: [.Public(moved.clone()), .Public(hidden.clone())] },
+        .Seat { seat: 3, events: [.Public(moved.clone()), .Secret(card)] },
+        .Spectator([moved.clone(), hidden.clone()]),
+    ]
+}
+
+test "R-ROB-4 and O-VIEW-5: with more opponents the active player chooses, and only the two see the card" {
+    let state = robber_state([[1, 0, 0, 0, 0], [0, 1, 0, 0, 1], PRODUCTION_NONE, PRODUCTION_NONE])
+    let moved = fixture_play(state, 0, .MoveRobber(13), b"")?
+    assert production_told(moved) == [.RobberMoved { seat: 0, origin: 0, hex: 13 }]
+    assert moved.state.phase == .Steal { turn: fixture_turn(), resume: .Main([3, 4]) }
+    assert views_public(moved.state).phase is .Steal { targets, .. } && targets == [1, 3]
+    // Itself, somebody who is not there, and a seat that is not in the game.
+    for victim in [0u8, 2, 4] { assert fixture_answer(moved.state, 0, .Good(.Steal(victim))) == "illegal_target R-ROB-4" }
+    assert fixture_answer(moved.state, 1, .Good(.Steal(3))) == "seat_may_not_act R-TURN-6"
+    assert fixture_answer(state, 0, .Good(.Steal(1))) == "wrong_phase O-MOVE-1"
+    assert fixture_answer(moved.state, 0, .Good(.EndTurn)) == "wrong_phase O-MOVE-1"
+    let s = fixture_play(moved.state, 0, .Steal(1), production_entropy(1, 0))?
+    assert s.state.phase == robber_main() && state_is_sound(s.state)
+    assert s.state.players[0].resources == robber_hand([1, 0, 0, 0, 1]) && s.state.players[1].resources == cards_of(.Brick, 1)
+    let hidden = PublicEvent.TheftHidden { thief: 0, victim: 1 }
+    let card = SecretEvent.TheftSeen { thief: 0, victim: 1, resource: .Ore }
+    assert s.log.deliveries(4) == [
+        .Seat { seat: 0, events: [.Secret(card)] },
+        .Seat { seat: 1, events: [.Secret(card)] },
+        .Seat { seat: 2, events: [.Public(hidden.clone())] },
+        .Seat { seat: 3, events: [.Public(hidden.clone())] },
+        .Spectator([hidden.clone()]),
+    ]
+}
+
+test "R-ROB-4 and R-ROB-5: an opponent without cards can be the only one or the chosen one, and nothing is stolen" {
+    let state = robber_state([PRODUCTION_NONE, [0, 1, 0, 0, 0], PRODUCTION_NONE, PRODUCTION_NONE])
+    // Development cards cannot be stolen (R-ROB-7).
+    development_deal(mut state, 3, .Monopoly)
+    let only = fixture_play(state, 0, .MoveRobber(15), b"")?
+    assert production_told(only) == [.RobberMoved { seat: 0, origin: 0, hex: 15 }, .TheftEmpty { thief: 0, victim: 3 }]
+    assert only.state.phase == robber_main() && only.state.players == state.players
+    let moved = fixture_play(state, 0, .MoveRobber(13), b"")?
+    let chosen = fixture_play(moved.state, 0, .Steal(3), b"")?
+    assert production_told(chosen) == [.TheftEmpty { thief: 0, victim: 3 }]
+    assert chosen.state.phase == robber_main() && chosen.state.players == state.players
+}
+
+test "R-ROB-6: only the own building on the hex means no theft" {
+    let state = robber_state([[1, 1, 1, 1, 1], PRODUCTION_NONE, PRODUCTION_NONE, PRODUCTION_NONE])
+    let s = fixture_play(state, 0, .MoveRobber(17), b"")?
+    assert production_told(s) == [.RobberMoved { seat: 0, origin: 0, hex: 17 }]
+    assert s.state.phase == robber_main() && s.state.players == state.players
+}
+
+test "R-ROB-7 and O-RAND-5: each card in the hand has its own draw" {
+    let hand: [u8; 5] = [2, 0, 1, 0, 3]
+    let taken = NO_CARDS
+    for draw in 0..6u8 {
+        let s = fixture_play(robber_state([PRODUCTION_NONE, PRODUCTION_NONE, PRODUCTION_NONE, hand]), 0, .MoveRobber(15), production_entropy(draw, 0))?
+        assert s.state.players[0].resources.total() == 1
+        taken = taken.plus(s.state.players[0].resources)
+    }
+    assert taken == robber_hand(hand)
+}
+
+test "R-ROB-8: the desert also has its theft" {
+    let state = robber_state([PRODUCTION_NONE, [0, 0, 0, 1, 0], PRODUCTION_NONE, PRODUCTION_NONE])
+    state.robber = 9
+    state.buildings[4] = .Some(Building { seat: 1, piece: .Settlement })
+    let s = fixture_play(state, 0, .MoveRobber(0), b"\x00\x00\x00\x00\x00\x00\x00\x00")?
+    assert s.state.players[0].resources == cards_of(.Wheat, 1) && s.state.phase == robber_main()
+}

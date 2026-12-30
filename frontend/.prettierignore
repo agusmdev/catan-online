@@ -1,0 +1,14 @@
+node_modules
+.output
+.tanstack
+dist
+build
+playwright-report
+test-results
+blob-report
+package-lock.json
+bun.lock
+src/routeTree.gen.ts
+# Written by the programs of the art.
+public/assets3d/hall_light.json
+src/features/board3d/outlines.json

@@ -1,0 +1,169 @@
+#!/bin/sh
+# Back up and restore the database of the game. Needs only Docker and a shell.
+#
+#   tools/backup                          make a backup, check it, delete old ones
+#   tools/backup list                     the backups of this game, the newest last
+#   tools/backup check FILE               read a backup from start to end
+#   tools/backup restore FILE             restore into an empty database
+#   tools/backup restore FILE --overwrite replace a database that holds data
+#
+# Making a backup does not stop the game. A restore stops the backend and leaves it stopped.
+# With --overwrite it first backs up what it replaces.
+#
+#   BACKUP_DIR        where backups go (default: comarca-backups in your home folder)
+#   BACKUP_KEEP       how many of the newest to keep (24)
+#   BACKUP_KEEP_DAYS  and the newest of each of this many days (14)
+#
+# A backup holds emails, password hashes, sign-in tokens and hidden cards. Encrypt it before
+# it leaves this machine: docs/RUNBOOK.md, "Copy backups to another place".
+set -eu
+umask 077
+
+stopped=""
+die() { echo "backup: $*$stopped" >&2; exit 1; }
+usage() { sed -n '2,18s/^# \{0,1\}//p' "$0"; }
+
+# --- Which game -----------------------------------------------------------------
+
+find_game() {
+  config="$(docker compose config)" || die "Docker Compose cannot read docker-compose.yml"
+  project="$(printf '%s\n' "$config" | sed -n 's/^name: //p')"
+  [ -n "$project" ] || die "Docker Compose gives no project name"
+  # With another database in DB_URL, the one in the db container is not the game's.
+  printf '%s\n' "$config" | grep -q '^ *DB_URL: .*@db:5432/' ||
+    die "DB_URL points to another database than the db container: back it up where it runs"
+}
+
+image() { docker compose config --images db; }
+
+# Runs a shell line in the db container, where $POSTGRES_USER and $POSTGRES_DB are set.
+in_db() { docker compose exec -T db sh -c "set -o pipefail; $1"; }
+
+ask_db() {
+  in_db 'psql -X -At -v ON_ERROR_STOP=1 -v VERBOSITY=terse -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+}
+
+# --- Backups ----------------------------------------------------------------------
+
+# The backups of this project only, the oldest first.
+names() {
+  # shellcheck disable=SC2010 # the pattern allows no strange names
+  ls "$dir" | grep -E "^${project}_[0-9]{8}T[0-9]{6}Z\.dump\.gz\$" || true
+}
+
+is_number() { case "$1" in '' | *[!0-9]* | 0*) return 1 ;; esac; }
+
+check_file() {
+  [ -f "$1" ] && [ -r "$1" ] || die "cannot read the file $1"
+  # gzip has a checksum of everything. pg_restore alone takes some changed bytes for good:
+  # it has none for the definitions of the tables. The cat lets gunzip read to the end.
+  tables="$(docker run --rm -i --network none --entrypoint sh "$(image)" -c \
+    'set -o pipefail; gunzip | {
+      pg_restore -f - | grep -cE "^COPY public\.(alembic_version|games|game_moves) " && cat >/dev/null
+    }' <"$1")" ||
+    die "$1 is damaged, or is not a backup of this game"
+  [ "$tables" -ge 3 ] || die "$1 is not a complete backup of this game"
+}
+
+make_backup() {
+  mkdir -p "$dir"
+  size="$(echo 'SELECT pg_database_size(current_database()) / 1024' | ask_db)" ||
+    die "the database does not answer: docker compose ps"
+  free="$(df -Pk "$dir" | awk 'NR == 2 { print $4 }')"
+  # A full disk would also stop the database.
+  [ "$free" -gt "$size" ] ||
+    die "the disk of $dir has $((free / 1024)) MB free and the database has $((size / 1024)) MB"
+  file="$dir/${project}_$(date -u +%Y%m%dT%H%M%SZ).dump.gz"
+  part="$file.$$.part"
+  trap 'rm -f "$part"' EXIT
+  trap 'exit 1' HUP INT TERM
+  in_db 'pg_dump -Fc -Z0 --no-owner --no-privileges --lock-wait-timeout=30s \
+    -U "$POSTGRES_USER" -d "$POSTGRES_DB" | gzip' >"$part" || die "pg_dump failed, no backup was made"
+  check_file "$part"
+  [ ! -e "$file" ] || die "$file is there already"
+  mv "$part" "$file"
+  echo "backup: $file ($(du -h "$file" | cut -f1)), checked"
+}
+
+delete_old() {
+  names | sort -r | awk -v keep="$keep" -v days="$keep_days" '{
+    day = substr($0, length($0) - 23, 8)
+    newest = !(day in seen); seen[day] = 1; found += newest
+    if (NR > keep && !(newest && found <= days)) print
+  }' | while read -r name; do
+    rm -f "$dir/$name"
+    echo "backup: deleted the old $name"
+  done
+  # What a backup left that was killed or lost its power, but not one that runs now.
+  find "$dir" -name "${project}_[0-9]*T[0-9]*Z.dump.gz.*.part" -mmin +1440 -exec rm -f {} +
+}
+
+# --- Restore ------------------------------------------------------------------------
+
+# A server that nobody used yet has tables, but rows only in these three.
+holds_data() {
+  rows="$(ask_db <<'SQL'
+SELECT format('SELECT 1 FROM %I.%I LIMIT 1', schemaname, tablename) FROM pg_tables
+WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
+  AND tablename NOT IN ('alembic_version', 'server_processes', 'outages')
+\gexec
+SQL
+  )" || die "cannot look into the database, so nothing was changed"
+  [ -n "$rows" ]
+}
+
+restore() {
+  check_file "$1"
+  docker compose up -d --wait db || die "the database does not start: docker compose logs db"
+  if [ -z "$overwrite" ] && holds_data; then
+    die "the database of '$project' holds data, and nothing was changed.
+To replace it all with the backup: tools/backup restore $1 --overwrite"
+  fi
+  docker compose stop backend
+  stopped=". The backend is stopped: docker compose up -d --wait starts it"
+  if holds_data; then
+    [ -n "$overwrite" ] || die "somebody just used the game, and nothing was changed"
+    echo "backup: first, a backup of what will be replaced"
+    make_backup
+  fi
+  # All or nothing: without the COMMIT, which needs the whole file, the old data stays.
+  in_db '{
+      echo "BEGIN; SET LOCAL lock_timeout = 10000;"
+      echo "DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION pg_database_owner;"
+      # As in a new database.
+      echo "GRANT USAGE ON SCHEMA public TO PUBLIC;"
+      echo "COMMENT ON SCHEMA public IS \$\$standard public schema\$\$;"
+      gunzip | { pg_restore --no-owner --no-privileges -f - && cat >/dev/null; } &&
+        echo "COMMIT;"
+    } | PGOPTIONS="-c client_min_messages=warning" psql -X -q -o /dev/null \
+      -v ON_ERROR_STOP=1 -v VERBOSITY=terse -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <"$1" ||
+    die "the restore failed and the database is as it was"
+  # Only makes the first queries faster, so its failure is no failure of the restore.
+  echo 'ANALYZE;' | ask_db >/dev/null || echo "backup: ANALYZE failed. Postgres does it later by itself" >&2
+  echo "backup: restored $1 into '$project'. Start the game: docker compose up -d --wait"
+}
+
+# --- Main ---------------------------------------------------------------------------
+
+keep="${BACKUP_KEEP:-24}" keep_days="${BACKUP_KEEP_DAYS:-14}"
+is_number "$keep" && is_number "$keep_days" || die "BACKUP_KEEP and BACKUP_KEEP_DAYS must be 1 or more"
+absolute() { case "$1" in /*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }
+dir="$(absolute "${BACKUP_DIR:-${HOME:?}/comarca-backups}")"
+
+action="${1:-create}" given="${2:-}" overwrite=""
+case "$action $#" in
+  "create 0" | "create 1" | "list 1" | "check 2" | "restore 2") ;;
+  "restore 3") [ "$3" = --overwrite ] || die "unknown option $3"; overwrite=1 ;;
+  "help 1" | "-h 1" | "--help 1") usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
+[ -z "$given" ] || given="$(absolute "$given")"
+cd "$(dirname "$0")/.."
+find_game
+
+case "$action" in
+  create) make_backup; delete_old ;;
+  list) [ ! -d "$dir" ] || names | while read -r name; do du -h "$dir/$name"; done ;;
+  check) check_file "$given"; echo "backup: $given can be read" ;;
+  restore) restore "$given" ;;
+esac

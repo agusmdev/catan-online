@@ -1,0 +1,46 @@
+namespace engine
+
+test "a hand is read" {
+    let r = Reader { src: "{\"wood\":2,\"brick\":1,\"wool\":3,\"wheat\":1,\"ore\":2}" }
+    assert ResourceCounts.read(mut r)? == ResourceCounts { by: [2, 1, 3, 1, 2] }
+}
+
+test "a move is read" {
+    let r = Reader { src: "{\"type\":\"discard\",\"cards\":{\"wood\":2,\"brick\":1,\"wool\":3,\"wheat\":1,\"ore\":2}}" }
+    assert Move.read(mut r)? == .Discard(ResourceCounts { by: [2, 1, 3, 1, 2] })
+}
+
+test "keys may come in any order, each once" {
+    let good = Reader { src: " {\"ore\":2, \"wood\":2,\"brick\":1,\"wheat\":1 ,\"wool\":3 } " }
+    assert ResourceCounts.read(mut good)? == ResourceCounts { by: [2, 1, 3, 1, 2] }
+    good.end()?
+    let bad: Vec<str> = [
+        "{\"wood\":2,\"brick\":1,\"wool\":3,\"wheat\":1}"
+        "{\"wood\":2,\"brick\":1,\"wool\":3,\"wheat\":1,\"ore\":2,\"ore\":2}"
+        "{\"ore\":2,\"ore\":2,\"wood\":2,\"brick\":1,\"wool\":3,\"wheat\":1}"
+        "{\"ore\":2,\"gold\":2,\"wood\":2,\"brick\":1,\"wool\":3,\"wheat\":1}"
+        "{\"ore\":2.5,\"wood\":2,\"brick\":1,\"wool\":3,\"wheat\":1}"
+        "{\"wood\":2,\"ore\":2,\"brick\":1,\"wool\":3,\"wheat\":1.0}"
+        "{\"wood\":02,\"brick\":1,\"wool\":3,\"wheat\":1,\"ore\":2}"
+        "{\"wood\":2,\"brick\":1,\"wool\":3,\"wheat\":1,\"ore\":2,}"
+    ]
+    for text in bad {
+        let r = Reader { src: text }
+        assert (try ResourceCounts.read(mut r)).is_err()
+    }
+}
+
+test "any number but 1 is another version, in any order of keys and among any number of them" {
+    for number in ["2", "0", "-1", "1.5", "10000000000", "1e10", "1e999", "1.01", "11"] {
+        assert text_is_of_other_version("{\"state\":{\"rules_version\":$number}}", "state", "")
+        assert text_is_of_other_version("{\"seat\":0,\"view\":{\"seat\":0,\"public\":{\"a\":[1],\"rules_version\":$number}}}", "view", "public")
+    }
+    for other in ["1", "1.0", "\"2\"", "null", "true", "[2]", "-"] {
+        assert !text_is_of_other_version("{\"state\":{\"rules_version\":$other}}", "state", "")
+    }
+    let keys = ""
+    for i in 0..40u64 { keys.push("\"key_$i\":{\"rules_version\":1},") }
+    assert text_is_of_other_version("{\"seat\":0,\"state\":{$keys\"rules_version\":2}}", "state", "")
+    assert !text_is_of_other_version("{\"seat\":0,\"state\":{$keys\"rules_version\":1}}", "state", "")
+    assert !text_is_of_other_version("{\"seat\":0,\"state\":{$keys\"more\":2}}", "state", "")
+}

@@ -1,0 +1,6 @@
+{
+  "type": "monopoly_taken",
+  "seat": 0,
+  "resource": "wheat",
+  "losses": [{"seat": 1, "count": 2}, {"seat": 2, "count": 2}]
+}

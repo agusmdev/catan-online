@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Land this worktree's commits on main: rebase, check what changed, push. No PR.
+# Landings that wait for each other are checked and pushed together: see landing.py.
+exec python3 -I "$(dirname "${BASH_SOURCE[0]}")/landing.py"

@@ -1,0 +1,166 @@
+/// The one home of O-MOVE-1: whether a seat may make a move, and which error it gets.
+///
+/// It sees a SeatView, never the State. So the answer can depend only on what that seat sees (O-MOVE-2), and
+/// `engine_legal` can ask the same question in the browser.
+namespace engine
+
+/// The move, if it is legal. The rules in the errors are those of contracts/engine.md.
+pub fn order_check(view: SeatView, sent: SentMove) -> Move fails { Refusal } {
+    let phase = view.public.phase
+    if phase is .Finished { .. } { fail Refusal { code: .GameFinished, rule: "O-MOVE-1" } }
+    let known: Option<MoveKind> = match sent {
+        .Good(move_) => .Some(move_.kind())
+        .Malformed { kind, .. } => kind
+    }
+    if known is .Some(kind) {
+        if !order_phase_allows(phase, kind) { fail Refusal { code: .WrongPhase, rule: order_phase_rule(phase, kind) } }
+        // The partner's part of a paired turn has no trade between players (R-BIG-10).
+        if phase is .Main { turn, .. } && turns_is_paired(turn.number, view.public.players.len()) && order_is_player_trade(kind) {
+            fail Refusal { code: .SeatMayNotAct, rule: "R-BIG-10" }
+        }
+        if !order_seat_may(phase, kind, view.seat) { fail Refusal { code: .SeatMayNotAct, rule: order_seat_rule(phase, kind) } }
+    }
+    match sent {
+        .Malformed { kind, broken } => fail Refusal { code: .MalformedMove, rule: order_malformed_rule(kind, broken) }
+        .Good(move_) => {
+            if !order_fits_board(view.public, move_) { fail Refusal { code: .MalformedMove, rule: "O-MOVE-1" } }
+            if order_checks(view, move_).first() is .Some(refusal) { fail Refusal { code: refusal.code, rule: refusal.rule.clone() } }
+            move_
+        }
+    }
+}
+
+/// The table of rules.md section 14, by move.
+priv fn order_phase_allows(phase: ViewPhase, kind: MoveKind) -> bool {
+    match kind {
+        .RollFirst => phase is .FirstPlayer { .. }
+        .PlaceSettlement => phase is .SetupSettlement { .. }
+        .PlaceRoad => phase is .SetupRoad { .. } || phase is .RoadBuilding { .. }
+        .RollDice => phase is .Roll { .. }
+        .PlayKnight | .PlayRoadBuilding | .PlayYearOfPlenty | .PlayMonopoly => phase is .Roll { .. } || phase is .Main { .. }
+        .Discard => phase is .Discard { .. }
+        .MoveRobber => phase is .MoveRobber { .. }
+        .Steal => phase is .Steal { .. }
+        .BuildRoad | .BuildSettlement | .BuildCity | .BuyDevelopment | .TradeSupply | .EndTurn => phase is .Main { .. }
+        .OfferTrade | .CancelOffer | .ConfirmTrade => phase is .Main { .. }
+        .AcceptTrade | .DeclineTrade | .ProposeTrade | .WithdrawProposal => phase is .Main { .. }
+    }
+}
+
+priv fn order_phase_rule(phase: ViewPhase, kind: MoveKind) -> str {
+    let early = phase is .Roll { .. } || phase is .Discard { .. } || phase is .MoveRobber { .. } || phase is .Steal { .. }
+    match kind {
+        .RollFirst | .PlaceSettlement | .PlaceRoad | .RollDice | .PlayKnight | .PlayRoadBuilding | .PlayYearOfPlenty | .PlayMonopoly => "O-MOVE-1"
+        .Discard | .MoveRobber | .Steal | .EndTurn => "O-MOVE-1"
+        .BuildRoad | .BuildSettlement | .BuildCity | .BuyDevelopment | .TradeSupply => if early { "R-TURN-3" } else { "O-MOVE-1" }
+        .OfferTrade | .CancelOffer | .ConfirmTrade => if early { "R-TURN-3" } else { "O-MOVE-1" }
+        .AcceptTrade | .DeclineTrade | .ProposeTrade | .WithdrawProposal => if early { "R-TURN-3" } else { "O-MOVE-1" }
+    }
+}
+
+pub fn order_is_answer(kind: MoveKind) -> bool { kind is .AcceptTrade | .DeclineTrade | .ProposeTrade | .WithdrawProposal }
+
+/// Whether the places and numbers of cards exist in this game. The shape of a move has room for the large board and
+/// its 24 cards of each resource (R-BIG-1, O-BIG-4), so a game of 3 or 4 has to refuse what only fits there.
+priv fn order_fits_board(all: PublicView, move_: Move) -> bool {
+    let most = cards_of_each(is_large(all.buildings.len()))
+    match move_ {
+        .PlaceSettlement { corner } | .BuildSettlement { corner } | .BuildCity { corner } => corner < all.buildings.len()
+        .PlaceRoad { edge } | .BuildRoad { edge } => edge < all.roads.len()
+        .MoveRobber { hex } => hex < all.board.hexes.len()
+        .PlayYearOfPlenty { cards } | .Discard { cards } => order_most(cards) <= most
+        .OfferTrade { give, get } | .ConfirmTrade { give, get, .. } => order_most(give) <= most && order_most(get) <= most
+        .AcceptTrade { give, get, .. } | .DeclineTrade { give, get, .. } | .ProposeTrade { give, get, .. } => order_most(give) <= most && order_most(get) <= most
+        _ => true
+    }
+}
+
+priv fn order_most(cards: ResourceCounts) -> u8 {
+    let most: u8 = 0
+    for count in cards.by { most = std.num.max(most, count) }
+    most
+}
+
+/// Moves of a trade between players, of either side.
+priv fn order_is_player_trade(kind: MoveKind) -> bool { order_is_answer(kind) || kind is .OfferTrade | .CancelOffer | .ConfirmTrade }
+
+/// The column "who may act" of rules.md section 14.
+priv fn order_seat_may(phase: ViewPhase, kind: MoveKind, seat: u8) -> bool {
+    match phase {
+        .FirstPlayer { round } => {
+            for roll in round {
+                if roll.seat == seat { return roll.dice.is_none() }
+            }
+            false
+        }
+        .SetupSettlement { active, .. } => active == seat
+        .SetupRoad { active, .. } => active == seat
+        .Discard { owed, .. } => {
+            for one in owed {
+                if one.seat == seat { return true }
+            }
+            false
+        }
+        .Main { turn, .. } => (turn.active == seat) != order_is_answer(kind)
+        .Roll { turn } => turn.active == seat
+        .MoveRobber { turn, .. } => turn.active == seat
+        .Steal { turn, .. } => turn.active == seat
+        .RoadBuilding { turn, .. } => turn.active == seat
+        .Finished { .. } => false
+    }
+}
+
+priv fn order_seat_rule(phase: ViewPhase, kind: MoveKind) -> str {
+    match phase {
+        .FirstPlayer { .. } => "R-FIRST-1"
+        .SetupSettlement { .. } => "R-SET-1"
+        .SetupRoad { .. } => "R-SET-1"
+        .Discard { .. } => "R-SEVEN-1"
+        _ => match kind {
+            .AcceptTrade | .DeclineTrade => "O-TRADE-2"
+            .ProposeTrade | .WithdrawProposal => "O-TRADE-3"
+            _ => "R-TURN-6"
+        }
+    }
+}
+
+priv fn order_malformed_rule(kind: Option<MoveKind>, broken: Option<Broken>) -> str {
+    let .Some(what) = broken else { return "O-MOVE-1" }
+    match what {
+        .Rate => "R-TRADE-8"
+        .NoCards => if kind == .Some(.Discard) { "R-SEVEN-1" } else { "R-TRADE-2" }
+        .EmptyOffer => "O-TRADE-9"
+        .SharedResource => "R-TRADE-5"
+        .Other => "O-MOVE-1"
+    }
+}
+
+/// Asks the module of each move for its checks.
+priv fn order_checks(view: SeatView, move_: Move) -> Checks {
+    match move_ {
+        .RollFirst => Checks {}
+        .PlaceSettlement { corner } => setup_settlement_check(view, corner)
+        .PlaceRoad { edge } => if view.public.phase is .SetupRoad { .. } { setup_road_check(view, edge) } else { development_free_road_check(view, edge) }
+        .RollDice => Checks {}
+        .PlayKnight => development_knight_check(view)
+        .PlayRoadBuilding => development_road_building_check(view)
+        .PlayYearOfPlenty { cards } => development_year_of_plenty_check(view, cards)
+        .PlayMonopoly { .. } => development_monopoly_check(view)
+        .Discard { cards } => robber_discard_check(view, cards)
+        .MoveRobber { hex } => robber_move_check(view, hex)
+        .Steal { seat } => robber_steal_check(view, seat)
+        .BuildRoad { edge } => building_road_check(view, edge)
+        .BuildSettlement { corner } => building_settlement_check(view, corner)
+        .BuildCity { corner } => building_city_check(view, corner)
+        .BuyDevelopment => development_buy_check(view)
+        .TradeSupply { give, rate, get } => supply_trade_check(view, give, rate, get)
+        .OfferTrade { .. } => Checks {}
+        .CancelOffer => player_trade_cancel_check(view)
+        .ConfirmTrade { seat, give, get } => player_trade_confirm_check(view, seat, give, get)
+        .EndTurn => Checks {}
+        .AcceptTrade { turn, give, get } => player_trade_accept_check(view, turn, give, get)
+        .DeclineTrade { turn, give, get } => player_trade_decline_check(view, turn, give, get)
+        .ProposeTrade { turn, give, get } => player_trade_propose_check(view, turn, give, get)
+        .WithdrawProposal => player_trade_withdraw_check(view)
+    }
+}

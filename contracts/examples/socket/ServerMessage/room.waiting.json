@@ -1,0 +1,59 @@
+{
+  "type": "room",
+  "room": {
+    "room_id": "00000000-0000-4000-8000-000000000200",
+    "version": 3,
+    "code": "K7WQ2MZX",
+    "host": "00000000-0000-4000-8000-000000000001",
+    "settings": {"board": "variable", "players": 4, "turn_seconds": 90, "bots": null},
+    "seats": [
+      {
+        "seat": 0,
+        "colour": "red",
+        "occupant": {
+          "type": "person",
+          "player": {
+            "user_id": "00000000-0000-4000-8000-000000000001",
+            "display_name": "Ana",
+            "avatar": "lion",
+            "is_guest": false
+          },
+          "ready": false,
+          "connected": true
+        }
+      },
+      {
+        "seat": 1,
+        "colour": null,
+        "occupant": {
+          "type": "person",
+          "player": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "display_name": "Bruno",
+            "avatar": "ship",
+            "is_guest": false
+          },
+          "ready": true,
+          "connected": true
+        }
+      },
+      {
+        "seat": 2,
+        "colour": "blue",
+        "occupant": {
+          "type": "person",
+          "player": {
+            "user_id": "00000000-0000-4000-8000-000000000003",
+            "display_name": "Invitado 4821",
+            "avatar": "oak",
+            "is_guest": true
+          },
+          "ready": false,
+          "connected": false
+        }
+      },
+      {"seat": 3, "colour": null, "occupant": {"type": "empty"}}
+    ],
+    "game_id": null
+  }
+}

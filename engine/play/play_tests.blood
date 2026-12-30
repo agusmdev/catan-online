@@ -1,0 +1,49 @@
+/// The checks themselves: what they say on states where the answer is known.
+namespace play
+
+priv fn roads_along(map: Island, corners: Vec<u8>, mut roads: [Option<u8>]) {
+    for i in 1..corners.len() {
+        for edge in 0..72u8 {
+            if map.touches(edge, corners[i - 1]) && map.touches(edge, corners[i]) { roads[edge] = .Some(0) }
+        }
+    }
+}
+
+test "R-LONG-1 to R-LONG-3: routes by subsets" {
+    let map = Island.new(false)
+    let buildings: [Option<engine.Building>; 54] = [.None; 54]
+    let roads: [Option<u8>; 72] = [.None; 72]
+    assert route(map, buildings, roads, 0) == 0
+    // A ring of six and a tail of two (R-LONG-2), then a branch that does not add up.
+    roads_along(map, [18, 24, 30, 35, 29, 23, 18, 13, 8], mut roads)
+    assert route(map, buildings, roads, 0) == 8
+    roads_along(map, [13, 9], mut roads)
+    assert route(map, buildings, roads, 0) == 8
+    // The own building does not cut the route. A rival's does, at the corner where the tail leaves the ring.
+    buildings[18] = .Some(engine.Building { seat: 0, piece: .City })
+    assert route(map, buildings, roads, 0) == 8
+    buildings[18] = .Some(engine.Building { seat: 1, piece: .Settlement })
+    assert route(map, buildings, roads, 0) == 6
+}
+
+test "the same seed gives the same luck, and streams differ" {
+    let one = Luck.new(7, 1)
+    let two = Luck.new(7, 1)
+    let other = Luck.new(7, 2)
+    let a = one.bytes(16)
+    assert a == two.bytes(16) && a != other.bytes(16)
+}
+
+test "a missing card breaks INV-1, and a wrong award INV-9" {
+    let map = Island.new(false)
+    let luck = Luck.new(1, 0)
+    let state = new_game(map, engine.Config { mode: .Fixed, colours: [.Blue, .Red, .Orange] }, luck.bytes(192))
+    let none: [u8; 6] = [1, 1, 1, 0, 0, 0]
+    state_holds(map, state, none)?
+    let poor = state.clone()
+    poor.players[0].resources.by[1] -= 1
+    assert (try state_holds(map, poor, none)) is .Err(broken) && broken.what == "INV-1"
+    let proud = state.clone()
+    proud.longest_road = .Some(1)
+    assert (try state_holds(map, proud, none)) is .Err(broken) && broken.what == "INV-9"
+}

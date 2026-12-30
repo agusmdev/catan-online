@@ -1,0 +1,56 @@
+{
+  "type": "game_status",
+  "game_id": "00000000-0000-4000-8000-000000000100",
+  "seq": 42,
+  "clocks": {"server_time": 1798394400000, "seats": []},
+  "players": [
+    {
+      "type": "person",
+      "seat": 0,
+      "player": {
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "display_name": "Ana",
+        "avatar": "lion",
+        "is_guest": false
+      },
+      "connected": false,
+      "control": {"type": "bot", "reason": "disconnected"}
+    },
+    {
+      "type": "person",
+      "seat": 1,
+      "player": {
+        "user_id": "00000000-0000-4000-8000-000000000002",
+        "display_name": "Bruno",
+        "avatar": "ship",
+        "is_guest": false
+      },
+      "connected": true,
+      "control": {"type": "player"}
+    },
+    {
+      "type": "person",
+      "seat": 2,
+      "player": {
+        "user_id": "00000000-0000-4000-8000-000000000003",
+        "display_name": "Invitado 4821",
+        "avatar": "oak",
+        "is_guest": true
+      },
+      "connected": true,
+      "control": {"type": "player"}
+    },
+    {
+      "type": "person",
+      "seat": 3,
+      "player": {
+        "user_id": "00000000-0000-4000-8000-000000000004",
+        "display_name": "Ana",
+        "avatar": "wolf",
+        "is_guest": false
+      },
+      "connected": true,
+      "control": {"type": "player"}
+    }
+  ]
+}

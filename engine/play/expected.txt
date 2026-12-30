@@ -1,0 +1,140 @@
+award largest_army changes hands
+award largest_army taken
+award longest_road changes hands
+award longest_road lost to nobody
+award longest_road moved by a settlement: changes hands
+award longest_road taken
+card played in main
+card played in roll
+discards owed by 1 players
+discards owed by 2 players
+discards owed by 3 players
+discards owed by 4 players
+error card_not_playable O-MOVE-1: no such card
+error card_not_playable R-DEV-3: second card this turn
+error card_not_playable R-DEV-4: bought this turn
+error game_finished O-MOVE-1: finished
+error illegal_target O-MOVE-1: same answer again
+error illegal_target O-TRADE-2: no such offer
+error illegal_target O-TRADE-3: no offer to cancel
+error illegal_target O-TRADE-3: no proposal to withdraw
+error illegal_target O-TRADE-3: proposal for another turn
+error illegal_target O-TRADE-5: not the open terms
+error illegal_target O-TRADE-9: answer to a request
+error illegal_target R-BLD-3: edge taken
+error illegal_target R-BLD-4: not connected
+error illegal_target R-BLD-5: corner taken or no own road
+error illegal_target R-BLD-6: too close
+error illegal_target R-BLD-6: too close in setup
+error illegal_target R-BLD-7: no own settlement
+error illegal_target R-DEV-10: wrong number of cards
+error illegal_target R-ROB-2: same hex
+error illegal_target R-ROB-4: not a target
+error illegal_target R-SET-3: corner taken in setup
+error illegal_target R-SET-4: setup road
+error illegal_target R-SEVEN-1: wrong number of cards
+error illegal_target R-TRADE-10: no right to rate 2
+error illegal_target R-TRADE-9: no right to rate 3
+error malformed_move O-TRADE-9: both sides empty
+error malformed_move R-SEVEN-1: discard of nothing
+error malformed_move R-TRADE-2: an empty side
+error malformed_move R-TRADE-5: one resource on both sides
+error malformed_move R-TRADE-8: trade_supply
+error not_enough_cards O-TRADE-4: accept_trade
+error not_enough_cards O-TRADE-4: propose_trade
+error not_enough_cards O-TRADE-6: confirm_trade
+error not_enough_cards R-BLD-1: city
+error not_enough_cards R-BLD-1: development card
+error not_enough_cards R-BLD-1: road
+error not_enough_cards R-BLD-1: settlement
+error not_enough_cards R-SEVEN-1: discard
+error not_enough_cards R-TRADE-8: trade_supply
+error nothing_left R-BLD-2: city
+error nothing_left R-BLD-2: road
+error nothing_left R-BLD-2: settlement
+error nothing_left R-DEV-1: empty deck
+error seat_may_not_act O-TRADE-2: the active player answers
+error seat_may_not_act O-TRADE-3: the active player proposes
+error seat_may_not_act R-FIRST-1: rolled already
+error seat_may_not_act R-SET-1: setup
+error seat_may_not_act R-SEVEN-1: owes no discard
+error seat_may_not_act R-TURN-6: an opponent
+error supply_empty R-DEV-11: year_of_plenty
+error supply_empty R-TRADE-12: trade_supply
+error wrong_phase O-MOVE-1: other
+error wrong_phase R-TURN-3: builds or trades too early
+10 points in another player's turn
+first player tied, 2 players
+first player tied, 3 players
+first player tied, 4 players
+games finished, pure chance
+games finished, weighted
+games fixed, 3 players
+games fixed, 4 players
+games variable, 3 players
+games variable, 4 players
+monopoly, 0 players pay
+monopoly, 1 players pay
+monopoly, 2 players pay
+monopoly, 3 players pay
+move accept_trade
+move build_city
+move build_road
+move build_settlement
+move buy_development
+move cancel_offer
+move confirm_trade
+move decline_trade
+move discard
+move end_turn
+move move_robber
+move offer_trade
+move place_road
+move place_settlement
+move play_knight
+move play_monopoly
+move play_road_building
+move play_year_of_plenty
+move propose_trade
+move roll_dice
+move roll_first
+move steal
+move trade_supply
+move withdraw_proposal
+phase discard
+phase finished
+phase first_player
+phase main
+phase move_robber
+phase road_building
+phase roll
+phase setup_road
+phase setup_settlement
+phase steal
+road_building with no road possible
+road_building with only one road possible
+shortage of 2 resources in one roll
+shortage: nobody gets any
+shortage: one player takes the rest
+shortage: one player, nothing left
+supply trade at 2
+supply trade at 3
+supply trade at 4
+theft from an empty hand
+theft of a card
+trade: bluff
+trade: confirmed from a proposal
+trade: confirmed from the offer
+trade: offer that can be paid
+trade: open request
+won by build_city in main
+won by build_road in main
+won by build_settlement in main
+won by buy_development in main
+won by end_turn in main
+won by place_road in road_building
+won by play_knight in main
+won by play_knight in roll
+year_of_plenty of 0 cards
+year_of_plenty of 1 cards
+year_of_plenty of 2 cards

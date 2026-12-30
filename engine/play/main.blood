@@ -1,0 +1,212 @@
+/// The simulator. play.py runs it on several cores, continues a run and shrinks a failure.
+///
+///     play run FIRST COUNT     the games of these seeds, then what came up
+///     play trace SEED          one game as a log, each move before it is played
+///     play replay FILE         a log, with every check after every move
+///     play last FILE           the same, but checked only at the last move
+///
+/// A log has the input of engine_new in its first line, then `seat entropy move` in each line. A line that starts
+/// with `=` holds the last state.
+namespace play
+
+pub fn main() -> u8 fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() == 3 && args[0] == "run" { return run(number(args[1]), number(args[2]))? }
+        if args.len() == 2 && args[0] == "trace" { return trace(number(args[1]))? }
+        if args.len() == 2 && (args[0] == "replay" || args[0] == "last") { return replay(std.sys.Fs.read_text(args[1])?, args[0] == "last")? }
+        std.sys.Stdio.eprintln("play run FIRST COUNT | trace SEED | replay FILE | last FILE")
+        2
+    }
+}
+
+priv fn number(text: str) -> u64 { std.num.parse_u64(text) ?? 0 }
+
+/// Games that take longer than this stop. Only pure chance gets there.
+const MOST_MOVES: u64 = 4000
+
+priv fn config_of(seed: u64) -> engine.Config {
+    let luck = Luck.new(seed, 4)
+    // Every third game has 5 or 6 players, on the large board.
+    if seed % 3 == 0 {
+        let all = engine.COLOUR_ALL
+        let from = luck.below(6)
+        return engine.Config { mode: .Variable, colours: [all[(from + i) % 6] for i in 0..5 + luck.below(2)] }
+    }
+    let mode: engine.BoardMode = if luck.below(2) == 0 { .Fixed } else { .Variable }
+    let seats = 3 + luck.below(2)
+    // White is left out of a fixed game with 3 players (R-FIX-6).
+    let left: Vec<engine.Colour> = if mode == .Fixed && seats == 3 { [.Blue, .Red, .Orange] } else { [.Blue, .Red, .Orange, .White] }
+    let colours: Vec<engine.Colour> = []
+    while colours.len() < seats {
+        let one = left[luck.below(left.len())]
+        if !colours.contains(one) { colours.push(one) }
+    }
+    engine.Config { mode, colours }
+}
+
+priv fn header(config: engine.Config, entropy: Vec<u8>) -> str {
+    let w = std.bytes.Bytes.new()
+    w.push_str("{\"config\":")
+    config.write(mut w)
+    w.push_str(",\"entropy\":")
+    engine.write_hex(entropy, mut w)
+    w.push_str("}\n")
+    w.to_str() ?? ""
+}
+
+priv fn line(one: Played) -> str {
+    let w = std.bytes.Bytes.new()
+    engine.write_hex(one.bytes.to_vec(), mut w)
+    "${one.seat} ${(w.to_str() ?? "").replace("\"", "")} ${text_of(one.move_)}\n"
+}
+
+priv fn state_bytes(state: engine.State) -> str {
+    let w = std.bytes.Bytes.with_capacity(8192)
+    state.write(mut w)
+    w.to_str() ?? ""
+}
+
+/// Plays the game of a seed. With `show` the log goes out before each move, so that a trap leaves it behind.
+priv fn play_seed(seed: u64, show: bool, mut tally: Tally) -> u64 needs { std.sys.Stdio } fails { Broken, std.sys.IoError } {
+    let luck = Luck.new(seed, 0)
+    let config = config_of(seed)
+    let entropy = luck.bytes(if config.colours.len() > 4 { 416 } else { 192 })
+    if show { std.sys.Stdio.write_out(header(config, entropy))? }
+    let style = Style.new(seed)
+    let g = Game.start(config, entropy, false, mut tally) catch { Broken { what, detail } => fail Broken { what, detail: "$detail (move 0)" } }
+    let log: Vec<Played> = []
+    let lost: u64 = 0
+    while !(g.state.phase is .Finished { .. }) && g.moves < MOST_MOVES && lost < 1000 {
+        let seat = style.next_seat(g.state, mut luck)
+        try {
+            let legal = g.ask(seat, mut luck, mut tally)?
+            let .Some(move_) = style.choose(g.map, g.state, legal, mut luck) else {
+                lost += 1
+                continue
+            }
+            let bytes: [u8; 8] = [0; 8]
+            for i in 0..8u64 { bytes[i] = luck.below(256).to_u8() }
+            let one = Played { seat, move_, bytes }
+            log.push(one)
+            if show { std.sys.Stdio.write_out(line(one))? }
+            must(g.play(seat, move_, bytes, mut tally)?, "INV-4", "a legal move is refused: ${text_of(move_)}")?
+        } catch {
+            Broken { what, detail } => fail Broken { what, detail: "$detail (move ${log.len()})" }
+            std.sys.IoError { path, kind } => fail std.sys.IoError { path, kind }
+        }
+    }
+    let end = again(config, entropy, log)
+    let same = if end is .Some(state) { state_bytes(state) == state_bytes(g.state) } else { false }
+    must(same, "INV-7", "the log does not give the same last state")?
+    if show { std.sys.Stdio.write_out("=${state_bytes(g.state)}\n")? }
+    tally.more("moves", g.moves)
+    tally.more("turns", turn_number(g.state).to_u64())
+    let kind = if style.pure { "pure chance" } else { "weighted" }
+    tally.add(if g.state.phase is .Finished { .. } { "games finished, $kind" } else { "games stopped at $MOST_MOVES moves, $kind" })
+    tally.add("games ${if config.mode == .Fixed { "fixed" } else { "variable" }}, ${config.colours.len()} players")
+    g.moves
+}
+
+priv fn run(first: u64, count: u64) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let tally = Tally { counts: Map.new<str, u64>() }
+    let failed: u8 = 0
+    for seed in first..first + count {
+        // Before the game: after a trap the last seed in the output is the guilty one.
+        std.sys.Stdio.write_out("seed $seed\n")?
+        try { let _ = play_seed(seed, false, mut tally)? } catch {
+            Broken { what, detail } => {
+                std.sys.Stdio.write_out("broken $seed $what: $detail\n")?
+                failed = 1
+            }
+            std.sys.IoError { path, kind } => fail std.sys.IoError { path, kind }
+        }
+    }
+    for name in tally.counts.keys() { std.sys.Stdio.write_out("count ${tally.counts.lookup(name) ?? 0} $name\n")? }
+    failed
+}
+
+priv fn trace(seed: u64) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let tally = Tally { counts: Map.new<str, u64>() }
+    try {
+        let _ = play_seed(seed, true, mut tally)?
+        0
+    } catch {
+        Broken { what, detail } => {
+            std.sys.Stdio.eprintln("broken $what: $detail")
+            1
+        }
+        std.sys.IoError { path, kind } => fail std.sys.IoError { path, kind }
+    }
+}
+
+priv fn hex_bytes(text: str) -> Vec<u8> {
+    let r = engine.Reader { src: "\"$text\"" }
+    r.entropy(8) catch { engine.Bad { .. } => [0, 0, 0, 0, 0, 0, 0, 0] }
+}
+
+/// The moves of a log. A line that is no move is left out.
+priv fn read_moves(lines: Vec<str>) -> Vec<Played> {
+    let moves: Vec<Played> = []
+    for i in 1..lines.len() {
+        let parts = lines[i].split(" ")
+        if parts.len() != 3 { continue }
+        let m = engine.Reader { src: parts[2] }
+        let move_ = engine.Move.read(mut m) catch { engine.Bad { .. } => continue }
+        let from = hex_bytes(parts[1])
+        let bytes: [u8; 8] = [0; 8]
+        for k in 0..8u64 { bytes[k] = from[k] }
+        moves.push(Played { seat: number(parts[0]).to_u8(), move_, bytes })
+    }
+    moves
+}
+
+/// The input of engine_apply for this move.
+priv fn call_of(state: engine.State, one: Played) -> str {
+    let w = std.bytes.Bytes.new()
+    engine.write_hex(one.bytes.to_vec(), mut w)
+    "{\"state\":${state_bytes(state)},\"seat\":${one.seat},\"move\":${text_of(one.move_)},\"entropy\":${w.to_str() ?? ""}}"
+}
+
+/// Moves that are not legal are passed over, so that a shorter log still runs. With `only_last` nothing is checked
+/// before the last move. First go out the numbers of the moves that were legal, for the shrinker, and the last move as a
+/// call of engine_apply.
+priv fn replay(text: str, only_last: bool) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let tally = Tally { counts: Map.new<str, u64>() }
+    let lines = text.lines()
+    let r = engine.Reader { src: lines[0] }
+    let call = engine.NewInput.read(mut r) catch { engine.Bad { .. } => {
+        std.sys.Stdio.eprintln("the first line is not an input of engine_new")
+        return 2
+    } }
+    let moves = read_moves(lines)
+    let played: u64 = 0
+    try {
+        let g = Game.start(call.config, call.entropy, true, mut tally)?
+        if only_last && moves.len() > 0 {
+            let legal = "legal"
+            for i in 0..moves.len() - 1 {
+                if g.pass(moves[i].seat, moves[i].move_, moves[i].bytes) { legal.push(" $i") }
+            }
+            std.sys.Stdio.write_out("$legal\n")?
+            let end = moves[moves.len() - 1]
+            std.sys.Stdio.write_out("call ${call_of(g.state, end)}\n")?
+            g.catch_up()
+            let _ = g.play(end.seat, end.move_, end.bytes, mut tally)?
+            g.ask_all(mut tally)?
+            return 0
+        }
+        for one in moves {
+            if g.play(one.seat, one.move_, one.bytes, mut tally)? { played += 1 }
+        }
+        g.ask_all(mut tally)?
+        std.sys.Stdio.write_out("holds after $played moves, now in ${phase_name(g.state.phase)}\n")?
+        0
+    } catch {
+        Broken { what, detail } => {
+            std.sys.Stdio.write_out("broken $what: $detail (after $played moves)\n")?
+            1
+        }
+        std.sys.IoError { path, kind } => fail std.sys.IoError { path, kind }
+    }
+}

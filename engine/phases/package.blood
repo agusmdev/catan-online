@@ -1,0 +1,5 @@
+Package {
+    name: "phases"
+    entry: "phases.main"
+    deps: [Dep { name: "engine", source: .Path { path: "../engine" } }, Dep { name: "verify", source: .Blood }]
+}

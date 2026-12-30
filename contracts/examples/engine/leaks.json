@@ -1,0 +1,65 @@
+[
+  {"why": "the deck in the public view", "type": "PublicView", "add": {"$ref": "#/$defs/Deck"}},
+  {
+    "why": "a list of hidden cards in the public view",
+    "type": "PublicView",
+    "add": {"type": "array", "items": {"$ref": "#/$defs/DevelopmentCard"}}
+  },
+  {
+    "why": "the exact supply in the public view",
+    "type": "PublicView",
+    "add": {"$ref": "#/$defs/SupplyCounts"}
+  },
+  {"why": "the whole state in the public view", "type": "PublicView", "add": {"$ref": "#/$defs/State"}},
+  {
+    "why": "an error, meant for one seat, in the public view",
+    "type": "PublicView",
+    "add": {"$ref": "#/$defs/EngineError"}
+  },
+  {
+    "why": "a hand among what everyone sees of a player",
+    "type": "PublicPlayer",
+    "add": {"$ref": "#/$defs/Hand"}
+  },
+  {
+    "why": "hidden development cards among what everyone sees of a player",
+    "type": "PublicPlayer",
+    "add": {"$ref": "#/$defs/DevelopmentCounts"}
+  },
+  {
+    "why": "the stolen card in the event for everyone",
+    "type": "EventTheftHidden",
+    "add": {"$ref": "#/$defs/StolenCard"}
+  },
+  {
+    "why": "the bought card in the event for everyone",
+    "type": "EventDevelopmentBoughtHidden",
+    "add": {"$ref": "#/$defs/DevelopmentCard"}
+  },
+  {
+    "why": "the event for thief and victim among the public ones",
+    "type": "PublicEvent",
+    "add": {"$ref": "#/$defs/EventTheftSeen"}
+  },
+  {"why": "legal moves for a spectator", "type": "SpectatorView", "add": {"$ref": "#/$defs/LegalMoves"}},
+  {
+    "why": "the supply, meant for the server, in a player's own cards",
+    "type": "OwnCards",
+    "add": {"$ref": "#/$defs/SupplyCounts"}
+  },
+  {
+    "why": "an x-audience on a field, which would protect nothing",
+    "type": "PublicPlayer",
+    "add": {"type": "integer", "x-audience": "server"}
+  },
+  {
+    "why": "a new type without x-audience that holds the state",
+    "type": "Unmarked",
+    "add": {"$ref": "#/$defs/State"}
+  },
+  {
+    "why": "the bare code of an error in the public view",
+    "type": "PublicView",
+    "add": {"$ref": "#/$defs/ErrorCode"}
+  }
+]

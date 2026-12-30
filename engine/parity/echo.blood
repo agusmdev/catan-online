@@ -1,0 +1,40 @@
+/// A test library, never shipped: reads a value of any contract type and writes it again.
+namespace parity
+
+/// `input` is the type's name, a space and the JSON. The answer is the JSON, or `refused`.
+@export("parity_echo")
+pub fn echo(input: [u8], mut out: [u8]) -> u64 {
+    let split: u64 = 0
+    while split < input.len() && input[split] != ' ' { split += 1 }
+    let w = std.bytes.Bytes.with_capacity(8192)
+    if split < input.len() {
+        let r = engine.Reader { src: input, at: split + 1 }
+        try { echo_type(input[0..split], mut r, mut w)? } catch {
+            engine.Bad { .. } => {
+                w.clear()
+                w.push_str("refused")
+            }
+        }
+    }
+    let _ = std.slice.copy_bytes(mut out, w)
+    w.len()
+}
+
+priv fn echo_type(name: [u8], mut r: engine.Reader, mut w: std.bytes.Bytes) fails { engine.Bad } {
+    if std.bytes.eq(name, "State") { engine.State.read(mut r)?.write(mut w) }
+    else if std.bytes.eq(name, "View") { engine.View.read(mut r)?.write(mut w) }
+    else if std.bytes.eq(name, "Move") { engine.Move.read(mut r)?.write(mut w) }
+    else if std.bytes.eq(name, "Config") { engine.Config.read(mut r)?.write(mut w) }
+    else if std.bytes.eq(name, "GameEvent") { engine.GameEvent.read(mut r)?.write(mut w) }
+    else if std.bytes.eq(name, "EngineError") { engine.EngineError.read(mut r)?.write(mut w) }
+    else if std.bytes.eq(name, "LegalMoves") { engine.LegalMoves.read(mut r)?.write(mut w) }
+    else if std.bytes.eq(name, "NewOutput") { engine.NewOutput.read(mut r)?.write(mut w) }
+    else if std.bytes.eq(name, "ApplyOutput") { engine.ApplyOutput.read(mut r)?.write(mut w) }
+    else if std.bytes.eq(name, "ViewInput") { engine.ViewInput.read(mut r)?.write(mut w) }
+    else if std.bytes.eq(name, "ViewOutput") { engine.ViewOutput.read(mut r)?.write(mut w) }
+    else if std.bytes.eq(name, "LegalInput") { engine.LegalInput.read(mut r)?.write(mut w) }
+    else if std.bytes.eq(name, "LegalOutput") { engine.LegalOutput.read(mut r)?.write(mut w) }
+    else if std.bytes.eq(name, "BotOutput") { engine.BotOutput.read(mut r)?.write(mut w) }
+    else { fail engine.Bad {} }
+    r.end()?
+}

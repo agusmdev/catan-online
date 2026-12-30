@@ -1,0 +1,506 @@
+#!/usr/bin/env python3
+"""Test tools/land on throwaway repositories with a remote of their own, in a temporary folder.
+
+  tools/test-land              every scenario, three at a time (2 to 4 minutes)
+  tools/test-land bad killed   the ones with these words in their name
+
+The landings are real: Git, uv, ruff, pytest, the lock and the kills. Only the project they
+land is small. Run it after a change to tools/land or tools/landing.py.
+"""
+
+from __future__ import annotations
+
+import os
+import random
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+HERE = Path(__file__).resolve().parent
+SLOW = 6  # seconds that the small suite takes, so that others can join the queue
+
+FILES = {
+    ".gitignore": "__pycache__/\n.venv/\n.pytest_cache/\n",
+    "backend/pyproject.toml": """[project]
+name = "small"
+version = "0"
+requires-python = ">=3.12"
+dependencies = ["pytest", "pytest-xdist", "ruff"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+""",
+    "backend/app/__init__.py": "",
+    "backend/app/shared.py": "".join(f"LINE_{n} = {n}\n" for n in range(20)),
+    "backend/tests/e2e/test_slow.py": f"import time\n\n\ndef test_slow() -> None:\n    time.sleep({SLOW})\n",
+    "backend/tests/e2e/test_one_head.py": """from pathlib import Path
+
+
+def test_one_head() -> None:
+    assert len(list(Path("app").glob("head_*"))) < 2
+""",
+    "docs/notes.md": "notes\n",
+}
+
+
+def run(*args: str, cwd: Path) -> str:
+    result = subprocess.run(args, cwd=cwd, capture_output=True, text=True, check=False)
+    assert result.returncode == 0, f"{args}: {result.stdout}{result.stderr}"
+    return result.stdout.strip()
+
+
+class Landing:
+    def __init__(self, tree: Path, env: dict[str, str]) -> None:
+        self.tree = tree
+        self.output = tree.with_suffix(f".{time.time_ns()}.out")
+        with self.output.open("w") as file:
+            self.process = subprocess.Popen(
+                ["tools/land"],
+                cwd=tree,
+                stdout=file,
+                stderr=file,
+                env={**os.environ, **env},
+                start_new_session=True,
+            )
+
+    def text(self) -> str:
+        return self.output.read_text()
+
+    def says(self, words: str) -> None:
+        deadline = time.monotonic() + 60
+        while words not in self.text():
+            assert time.monotonic() < deadline, f"never said {words!r}:\n{self.text()}"
+            time.sleep(0.05)
+
+    def lands(self) -> str:
+        code = self.process.wait(timeout=240)
+        assert code == 0, f"{self.tree.name} did not land ({code}):\n{self.text()}"
+        last = self.text().splitlines()[-1]
+        head = run("git", "rev-parse", "--short", "HEAD", cwd=self.tree)
+        assert last == f"land: {head} is on main", self.text()
+        run("git", "merge-base", "--is-ancestor", head, "origin/main", cwd=self.tree)
+        return self.text()
+
+    def fails(self, words: str) -> str:
+        code = self.process.wait(timeout=240)
+        assert code == 1, f"{self.tree.name}: exit code {code}\n{self.text()}"
+        assert words in self.text(), f"{words!r} is not in:\n{self.text()}"
+        return self.text()
+
+
+class World:
+    """A remote, a main checkout and worktrees, as on a machine with agents."""
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+        self.main = folder / "small"
+        run("git", "init", "-q", "--bare", "-b", "main", str(folder / "origin.git"), cwd=folder)
+        run("git", "clone", "-q", str(folder / "origin.git"), str(self.main), cwd=folder)
+        run("git", "config", "user.name", "lander", cwd=self.main)
+        run("git", "config", "user.email", "lander@example.com", cwd=self.main)
+        for name, content in FILES.items():
+            (self.main / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.main / name).write_text(content)
+        run("uv", "lock", "-q", cwd=self.main / "backend")
+        (self.main / "tools").mkdir()
+        for name in ("land", "landing.py", "room"):
+            shutil.copy(HERE / name, self.main / "tools" / name)
+        run("git", "add", "-A", cwd=self.main)
+        run("git", "commit", "-qm", "start", cwd=self.main)
+        run("git", "push", "-q", "origin", "HEAD:main", cwd=self.main)
+
+    def tree(self, name: str, files: dict[str, str] | None = None) -> Path:
+        tree = self.folder / name
+        run("git", "worktree", "add", "-q", "-b", name, str(tree), "origin/main", cwd=self.main)
+        if files:
+            self.commit(tree, files)
+        return tree
+
+    def commit(self, tree: Path, files: dict[str, str], subject: str = "") -> None:
+        for path, content in files.items():
+            (tree / path).parent.mkdir(parents=True, exist_ok=True)
+            (tree / path).write_text(content)
+        run("git", "add", "-A", cwd=tree)
+        author = f"--author={tree.name} <{tree.name}@example.com>"
+        run("git", "commit", "-qm", subject or f"work of {tree.name}", author, cwd=tree)
+
+    def land(self, tree: Path, **env: str) -> Landing:
+        return Landing(tree, env)
+
+    def land_together(self, *trees: Path) -> tuple[Landing, list[Landing]]:
+        """Start one landing, and the others while it runs its checks: they go together."""
+        first = self.land(self.tree(f"first-{time.time_ns()}", {"backend/app/first.py": f"T = {time.time_ns()}\n"}))
+        first.says("checking")
+        others = []
+        for tree in trees:
+            others.append(self.land(tree))
+            others[-1].says("goes with the next one")
+        return first, others
+
+    def subjects(self) -> list[str]:
+        """What is on the remote, oldest first, as `author: subject`."""
+        log = run("git", "log", "--reverse", "--format=%an: %s", "main", cwd=self.folder / "origin.git")
+        return [line for line in log.splitlines()[1:] if not line.startswith("first-")]
+
+    def runs(self) -> list[str]:
+        """The processes of runs that still go on."""
+        lines = run("ps", "-eo", "args", cwd=self.folder).splitlines()
+        return [line for line in lines if f"{self.folder}/small-land" in line or f"landing.py {self.folder}/" in line]
+
+    def is_clean(self) -> None:
+        """No landing left a process, a request or a taken lock."""
+        common = self.main / ".git"
+        run("flock", "-w", "20", str(common / "land.lock"), "true", cwd=self.folder)
+        # What a killed one left goes with the next landing.
+        self.land(self.tree(f"last-{time.time_ns()}", {"backend/app/last.py": f"T = {time.time_ns()}\n"})).lands()
+        left = [file.name for file in (common / "landings").iterdir() if file.is_file()]
+        assert not left, left
+        assert not run("git", "status", "--porcelain", cwd=self.folder / "small-land")
+
+
+def python(name: str, body: str = "X = 1") -> dict[str, str]:
+    return {f"backend/app/{name}.py": f"{body}\n"}
+
+
+def failing_test(name: str) -> dict[str, str]:
+    return {
+        f"backend/tests/e2e/test_{name}.py": f"def test_{name}() -> None:\n    total = 1 + 1\n    assert total == 3\n"
+    }
+
+
+def together(world: World) -> None:
+    """Three that wait land with one run of the checks, in order, and keep author and message."""
+    trees = [world.tree(name, python(name)) for name in ("a", "b", "c")]
+    world.commit(trees[1], python("b2"), "second of b")
+    first, others = world.land_together(*trees)
+    first.lands()
+    texts = [other.lands() for other in others]
+    assert all("a (work of a) + b (second of b) + c (work of c)" in text for text in texts), texts
+    assert all(text.count("land: checking") == 1 for text in texts), texts
+    assert world.subjects() == ["a: work of a", "b: work of b", "b: second of b", "c: work of c"]
+
+
+def conflict(world: World) -> None:
+    """Two change the same line: the second is told, and the third lands."""
+    line = FILES["backend/app/shared.py"]
+    a = world.tree("a", {"backend/app/shared.py": line.replace("LINE_3 = 3", "LINE_3 = 33")})
+    b = world.tree("b", {"backend/app/shared.py": line.replace("LINE_3 = 3", "LINE_3 = 44")})
+    c = world.tree("c", python("c"))
+    before = run("git", "rev-parse", "HEAD", cwd=b)
+    _, (first, second, third) = world.land_together(a, b, c)
+    first.lands()
+    third.lands()
+    second.fails("conflict with main in backend/app/shared.py: rebase by hand, then run again")
+    assert run("git", "log", "-1", "--format=%s", cwd=b) == "work of b"
+    assert not run("git", "status", "--porcelain", cwd=b), before
+    assert world.subjects() == ["a: work of a", "c: work of c"]
+    # Known at once when main already has the other side.
+    world.land(b).fails("conflict with main in backend/app/shared.py")
+
+
+def bad_in_the_middle(world: World) -> None:
+    """One failing test: its owner gets the output, the others land with one more run."""
+    a, c = (world.tree(name, python(name)) for name in ("a", "c"))
+    b = world.tree("b", failing_test("broken"))
+    _, (first, second, third) = world.land_together(a, b, c)
+    text = second.fails("checks failed (backend)")
+    assert "assert 2 == 3" in text
+    assert "failed together: backend tests/e2e/test_broken.py::test_broken" in first.lands()
+    assert "assert 2 == 3" not in third.lands()
+    assert world.subjects() == ["a: work of a", "c: work of c"]
+
+
+def two_bad(world: World) -> None:
+    """Two with failures of their own, one a lint error: each gets its own output."""
+    trees = [
+        world.tree("a", python("a", "import os")),
+        world.tree("b", python("b")),
+        world.tree("c", failing_test("broken")),
+        world.tree("d", python("d")),
+    ]
+    _, (a, b, c, d) = world.land_together(*trees)
+    text = a.fails("checks failed (backend)")
+    assert "`os` imported but unused" in text
+    assert "test_broken" not in text
+    text = c.fails("checks failed (backend)")
+    assert "assert 2 == 3" in text
+    assert "imported but unused" not in text
+    b.lands()
+    d.lands()
+    assert world.subjects() == ["b: work of b", "d: work of d"]
+
+
+def bad_only_together(world: World) -> None:
+    """As two migrations with one parent: each passes alone. The later one is told."""
+    trees = [world.tree(name, python(f"head_{name}")) for name in ("a", "b")]
+    _, (first, second) = world.land_together(*trees)
+    first.lands()
+    assert "on top of a (work of a)" in second.fails("checks failed (backend)")
+    assert world.subjects() == ["a: work of a"]
+
+
+def bad_main(world: World) -> None:
+    """Main itself fails: all are told so, and the one that repairs it lands."""
+    world.commit(world.main, failing_test("broken"))
+    run("git", "push", "-q", "origin", "HEAD:main", cwd=world.main)
+    trees = [world.tree(name, python(name)) for name in ("a", "b")]
+    first = world.land(world.tree("start", python("start")))
+    first.says("checking")
+    others = [world.land(tree) for tree in trees]
+    first.fails("checks failed (backend)")
+    for other in others:
+        other.fails("main needs a fix first")
+    fix = world.tree("fix", {"backend/tests/e2e/test_broken.py": "def test_broken() -> None:\n    assert True\n"})
+    world.land(fix).lands()
+
+
+def fails_once(world: World) -> None:
+    """A failure that does not come back blames nobody: smaller groups land."""
+    flag = world.folder / "failed-once"
+    body = f"""from pathlib import Path
+
+
+def test_once() -> None:
+    flag = Path("{flag}")
+    if len(list(Path("app").glob("[ab].py"))) == 2 and not flag.exists():
+        flag.touch()
+        raise AssertionError("only once")
+"""
+    a = world.tree("a", {**python("a"), "backend/tests/e2e/test_once.py": body})
+    _, others = world.land_together(a, world.tree("b", python("b")))
+    texts = [other.lands() for other in others]
+    assert "does not fail again" in "".join(texts), texts
+
+
+def two_in_a_row(world: World) -> None:
+    """The same worktree lands, works on and lands again."""
+    a = world.tree("a", python("a"))
+    world.land(a).lands()
+    world.commit(a, python("a2"), "more of a")
+    world.land(a).lands()
+    world.land(a).fails("nothing to land")
+    assert world.subjects() == ["a: work of a", "a: more of a"]
+
+
+def from_the_main_checkout(world: World) -> None:
+    """Its Git folder is also the one of the queue: the requests of the others must stay."""
+    a, b = (world.tree(name, python(name)) for name in ("a", "b"))
+    first, (second,) = world.land_together(a)
+    world.commit(world.main, python("main"))
+    third = world.land(world.main)
+    third.says("goes with the next one")
+    fourth = world.land(b)
+    for landing in (first, second, third, fourth):
+        landing.lands()
+    assert world.subjects() == ["a: work of a", "small: work of small", "b: work of b"]
+
+
+def lost_request(world: World) -> None:
+    """The files of the queue are gone: everybody ends with an error, and the lock is free."""
+    first, others = world.land_together(*(world.tree(name, python(name)) for name in ("a", "b")))
+    shutil.rmtree(world.main / ".git/landings")
+    for landing in (first, *others):
+        code = landing.process.wait(timeout=60)
+        assert code != 0, landing.text()
+        assert "is gone, so nothing was pushed" in landing.text(), landing.text()
+    assert world.subjects() == []
+    world.is_clean()
+
+
+def killed(world: World) -> None:
+    """A landing is killed in its checks, in both ways, alone and with others in the same run."""
+    for number, how in enumerate((signal.SIGTERM, signal.SIGKILL)):
+        a, b, c = (world.tree(f"{name}{number}", python(f"{name}{number}")) for name in ("a", "b", "c"))
+        first, (second, third) = world.land_together(a, b)
+        # Nobody else is in this run: it stops, and nothing lands.
+        first.process.send_signal(how)
+        first.process.wait()
+        # The next run has both. The one that started it is killed, and it goes on for the other.
+        second.says("checking")
+        third.says("work of a")
+        second.process.send_signal(how)
+        second.process.wait()
+        assert third.lands().count("land: checking") == 1
+        world.land(a).fails("nothing to land")
+        world.land(c).lands()
+    assert world.subjects() == [f"{name}{n}: work of {name}{n}" for n in (0, 1) for name in ("a", "b", "c")]
+    world.is_clean()
+    assert not world.runs()
+
+
+def killed_while_waiting(world: World) -> None:
+    """Killed before a run took it: its commits do not land."""
+    first, (second, third) = world.land_together(*(world.tree(name, python(name)) for name in ("a", "b")))
+    second.process.kill()
+    second.process.wait()
+    first.lands()
+    third.lands()
+    assert world.subjects() == ["b: work of b"]
+    world.is_clean()
+
+
+def killed_at_random(world: World) -> None:
+    """Landings and runs are killed at random moments. Whoever is left lands, once each."""
+    seed = int(os.environ.get("SEED", time.time()))
+    rng = random.Random(seed)
+    print(f"     killed_at_random: SEED={seed}", flush=True)
+    fast = FILES["backend/tests/e2e/test_slow.py"].replace(f"sleep({SLOW})", "sleep(1)")
+    world.land(world.tree("start", {"backend/tests/e2e/test_slow.py": fast})).lands()
+    trees = [world.tree(f"t{n}", python(f"t{n}")) for n in range(14)]
+    bad = world.tree("bad", failing_test("broken"))
+    alive: list[Landing] = []
+    killed: list[Landing] = []
+    for tree in [*trees[:7], bad, *trees[7:]]:
+        alive.append(world.land(tree))
+        time.sleep(rng.uniform(0, 3))
+        how = rng.choice((signal.SIGTERM, signal.SIGKILL))
+        chance = rng.random()
+        victims = [one for one in alive if one.process.poll() is None and one.tree != bad]
+        if chance < 0.45 and victims:
+            # Any of them, or the one that started the run, which is the oldest.
+            victim = rng.choice([rng.choice(victims), victims[0]])
+            victim.process.send_signal(how)
+            victim.process.wait()
+            alive.remove(victim)
+            killed.append(victim)
+        elif chance < 0.65:
+            subprocess.run(["pkill", f"-{int(how)}", "-f", f"landing.py {world.folder}/"], check=False)
+    for landing in alive:
+        if landing.tree == bad:
+            assert "assert 2 == 3" in landing.fails("checks failed (backend)")
+        else:
+            landing.lands()
+    landed = [line.split(":")[0] for line in world.subjects()]
+    assert len(set(landed)) == len(landed), landed
+    assert {one.tree.name for one in alive} - {"bad"} <= set(landed), landed
+    for one in killed:  # Its worktree is as it was, and what did not land can land now.
+        assert not run("git", "status", "--porcelain", cwd=one.tree)
+    for again in [world.land(one.tree) for one in killed if one.tree.name not in landed]:
+        again.lands()
+    print(f"     {len(killed)} killed, of which {len({k.tree.name for k in killed} & set(landed))} landed", flush=True)
+    world.is_clean()
+    assert not world.runs()
+
+
+def killed_group(world: World) -> None:
+    """The whole process group goes at once, as when a tool's time is over."""
+    a = world.land(world.tree("a", python("a")))
+    a.says("checking")
+    os.killpg(a.process.pid, signal.SIGKILL)
+    a.process.wait()
+    world.is_clean()
+    assert not world.runs()
+
+
+def killed_after_push(world: World) -> None:
+    """The run is killed between the push and the news: all of them still hear that they landed."""
+    hook = world.folder / "origin.git/hooks/post-receive"
+    first, others = world.land_together(*(world.tree(name, python(name)) for name in ("a", "b", "c")))
+    first.lands()
+    others[0].says("checking")
+    hook.write_text(f"#!/bin/sh\nrm {hook}\npkill -9 -f 'landing.py {world.folder}/'\n")
+    hook.chmod(0o755)
+    for other in others:
+        other.lands()
+    assert not hook.exists()
+    assert world.subjects() == ["a: work of a", "b: work of b", "c: work of c"]
+    world.is_clean()
+
+
+def main_moves(world: World) -> None:
+    """Main gets a commit under the checks: docs need no second run, backend code does."""
+    a = world.land(world.tree("a", python("a")))
+    a.says("checking")
+    world.land(world.tree("docs", {"docs/more.md": "more\n"})).lands()  # does not wait
+    assert a.process.poll() is None
+    assert a.lands().count("land: checking") == 1
+    b = world.land(world.tree("b", python("b")))
+    b.says("checking")
+    other = world.tree("machine", python("machine"))  # the other machine has another lock
+    run("git", "push", "-q", "origin", "HEAD:main", cwd=other)
+    assert b.lands().count("land: checking") == 2
+    assert [line.split(":")[0] for line in world.subjects()] == ["docs", "a", "machine", "b"]
+
+
+def guards(world: World) -> None:
+    """Old versions of files, deleted new files, uncommitted work."""
+    old = FILES["backend/app/shared.py"]
+    world.land(world.tree("a", {"backend/app/shared.py": old + "MORE = 1\n"})).lands()
+    b = world.tree("b", {"backend/app/shared.py": old})
+    world.land(b).fails("these files go back to an old version of main: backend/app/shared.py")
+    world.land(world.tree("c", python("c"))).lands()
+    d = world.tree("d")
+    run("git", "rm", "-q", "backend/app/c.py", cwd=d)
+    run("git", "commit", "-qm", "remove", cwd=d)
+    world.land(d).fails("this deletes files that were just added to main: backend/app/c.py")
+    world.land(d, LAND_OLD_FILES="1").lands()
+    (d / "backend/app/new.py").write_text("")
+    world.land(d).fails("commit or discard your changes first")
+
+
+def work_while_waiting(world: World) -> None:
+    """An agent commits more while it waits: only what it had asked for lands, nothing is lost."""
+    a = world.tree("a", python("a"))
+    _, (landing,) = world.land_together(a)
+    world.commit(a, python("a2"), "more of a")
+    assert landing.process.wait(timeout=120) == 0
+    assert "run `git rebase origin/main`" in landing.text()
+    run("git", "rebase", "-q", "origin/main", cwd=a)
+    assert run("git", "log", "--format=%s", "origin/main..HEAD", cwd=a) == "more of a"
+    assert world.subjects() == ["a: work of a"]
+
+
+SCENARIOS = [
+    together,
+    conflict,
+    bad_in_the_middle,
+    two_bad,
+    bad_only_together,
+    bad_main,
+    fails_once,
+    two_in_a_row,
+    from_the_main_checkout,
+    lost_request,
+    killed,
+    killed_while_waiting,
+    killed_at_random,
+    killed_group,
+    killed_after_push,
+    main_moves,
+    guards,
+    work_while_waiting,
+]
+
+
+def play(scenario: Callable[[World], None]) -> bool:
+    folder = Path(tempfile.mkdtemp(prefix="test-land-"))
+    start = time.monotonic()
+    try:
+        scenario(World(folder))
+    except (AssertionError, subprocess.TimeoutExpired) as problem:
+        print(f"FAIL {scenario.__name__}: {scenario.__doc__}\n{problem}\n(kept: {folder})", flush=True)
+        return False
+    shutil.rmtree(folder)
+    print(f"ok   {scenario.__name__} ({time.monotonic() - start:.0f} s): {scenario.__doc__}", flush=True)
+    return True
+
+
+def main() -> None:
+    words = sys.argv[1:]
+    chosen = [one for one in SCENARIOS if not words or any(word in one.__name__ for word in words)]
+    # They wait more than they work, and each has a folder and a lock of its own.
+    with ThreadPoolExecutor(3) as pool:
+        results = list(pool.map(play, chosen))
+    sys.exit(0 if results and all(results) else 1)
+
+
+if __name__ == "__main__":
+    main()

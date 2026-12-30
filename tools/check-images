@@ -1,0 +1,750 @@
+#!/usr/bin/env python3
+"""Build the Docker images from a clean copy of a commit, and play a game on them.
+
+    tools/check-images             check HEAD, with Docker's build cache
+    tools/check-images COMMIT      check another commit
+    tools/check-images --cold      build every step again (the downloads of uv and bun stay cached)
+
+Push CI tests the code but never builds the images: run this once a day and before each
+milestone. What is not committed is not checked. It needs Docker and the tools of
+tools/setup-machine.
+
+It starts docker-compose.yml as the project `comarca-check`, on ports of its own, and removes
+its containers, networks, volumes and images at the end, also after a failure or Ctrl-C. It
+touches no other project. The build cache stays: it makes the next run fast.
+"""
+
+import argparse
+import ctypes
+import fcntl
+import json
+import os
+import random
+import re
+import secrets
+import shutil
+import signal
+import socket
+import ssl
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import urllib.error
+import urllib.request
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from pathlib import Path
+from urllib.parse import urljoin
+
+ROOT = Path(__file__).resolve().parent.parent
+PROJECT = "comarca-check"
+SERVICES = ("backend", "frontend")
+# Preferred, because the frontend image holds the backend's address: other ports build it again.
+PORTS = {"BACKEND_PORT": 39095, "FRONTEND_PORT": 33000, "DB_PORT": 35432}
+BUILD_SECONDS, HEALTH_SECONDS, STEP_SECONDS = 1500, 90, 180
+# What Docker needs. Nothing else of this shell may change what compose builds.
+KEPT = ("PATH", "HOME", "USER", "LANG", "TMPDIR", "XDG_RUNTIME_DIR", "XDG_CACHE_HOME")
+TYPES = {
+    ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
+    ".webp": "image/webp", ".png": "image/png", ".ico": "image/", ".woff2": "font/woff2",
+    ".wasm": "application/wasm", ".webmanifest": "application/",  # JSON: browsers take any
+}  # fmt: skip
+# What a server online would use, for docs/nginx.conf.
+PROXY = f"{PROJECT}-proxy"
+PROXY_IMAGE = "nginx:1.30.9-alpine"
+PAGES_NAME, API_NAME = "comarca.example", "api.comarca.example"
+COMPRESSED = (".js", ".css", ".svg", ".wasm")
+
+# Runs in the copy's frontend/e2e, with the helpers of the browser suite.
+BROWSER_CONFIG = """
+import { defineConfig, devices } from '@playwright/test'
+export default defineConfig({
+  testDir: './e2e', testMatch: 'images.spec.ts', reporter: 'line', timeout: 60_000,
+  expect: { timeout: 15_000 },
+  use: { ...devices['Desktop Chrome'], baseURL: process.env.PAGES },
+})
+"""
+BROWSER_SPEC = """
+import { t } from '../src/i18n/es'
+import { test, expect, authHeaders, createGuest, gamePage, joinRoom } from './fixtures'
+
+test('a guest opens a room and the game starts', async ({ page, api }) => {
+  const problems: string[] = []
+  const sockets: string[] = []
+  const messages: string[] = []
+  const engines: string[] = []
+  page.on('console', m => { if (m.type() === 'error') problems.push(`console: ${m.text()}`) })
+  page.on('requestfailed', r => {
+    // A page that moves on drops what it no longer needs.
+    const why = r.failure()?.errorText
+    if (why !== 'net::ERR_ABORTED') problems.push(`${r.url()}: ${why}`)
+  })
+  page.on('response', r => {
+    if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`)
+    if (r.url().endsWith('.wasm')) engines.push(`${r.status()}`)
+  })
+  page.on('websocket', socket => {
+    sockets.push(socket.url())
+    socket.on('framereceived', ({ payload }) => messages.push(JSON.parse(String(payload)).type))
+  })
+  try {
+    await page.goto('/')
+    await page.getByRole('button', { name: t.home.landing.playAsGuest }).click()
+    await expect(page).toHaveURL('/home?nuevo=true')
+    await page.getByRole('button', { name: t.room.start.create.action, exact: true }).click()
+    await expect(page.getByRole('heading', { name: t.room.yourTitle })).toBeVisible()
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.getByRole('button', { name: t.room.invite.copyLink, exact: true }).click()
+    await expect(page.getByRole('button', { name: t.room.invite.copied, exact: true })).toBeVisible()
+    const link = await page.evaluate(() => navigator.clipboard.readText())
+    expect(link).toContain(`${process.env.PAGES}/unirse/`)
+
+    // The page hears of the friend only through the live connection.
+    const friend = await createGuest(api, 'Marta')
+    const room = await joinRoom(api, friend, link.split('/').at(-1)!)
+    await expect(page.getByRole('listitem').filter({ hasText: 'Marta' })).toBeVisible()
+    await api.put(`/rooms/${room.room_id}/ready`, { headers: authHeaders(friend), data: { ready: true } })
+    for (const seat of [2, 3]) {
+      await page.getByRole('button', { name: t.room.seats.addBotAt(seat), exact: true }).click()
+    }
+    await page.getByRole('button', { name: t.room.begin.action, exact: true }).click()
+    await expect(page).toHaveURL(/\\/partida\\//)
+    await expect(gamePage(page).board).toBeVisible()
+    await expect.poll(() => engines).toContain('200')
+    await expect.poll(() => messages).toContain('seat_snapshot')
+    expect(new Set(sockets)).toEqual(new Set([`${process.env.API!.replace('http', 'ws')}/ws`]))
+  } finally {
+    // Also when a step above fails: this is usually the reason.
+    expect(problems).toEqual([])
+  }
+})
+"""
+
+
+class Failed(Exception):
+    """The images are not good, or the check could not run. The message says why."""
+
+
+def need(condition: object, message: str) -> None:
+    if not condition:
+        raise Failed(message)
+
+
+# --- Programs -----------------------------------------------------------------
+
+running: list[subprocess.Popen] = []
+
+
+def start(command: list, **options) -> subprocess.Popen:
+    # A session of its own: Ctrl-C reaches only this script, which then stops them all.
+    process = subprocess.Popen(
+        [str(part) for part in command], start_new_session=True, text=True,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **options,
+    )  # fmt: skip
+    running.append(process)
+    return process
+
+
+def finish(process: subprocess.Popen, seconds: float = STEP_SECONDS, lines: int = 60) -> str:
+    """Wait for a program and return what it printed. Fail if it failed."""
+    try:
+        output, _ = process.communicate(timeout=seconds)
+    except subprocess.TimeoutExpired:
+        raise Failed(f"no end after {seconds} s: {' '.join(process.args)}") from None
+    if process.returncode:
+        tail = "\n".join(output.splitlines()[-lines:])
+        raise Failed(f"exit code {process.returncode}: {' '.join(process.args)}\n{tail}")
+    return output
+
+
+def run(*command: object, seconds: float = STEP_SECONDS, **options) -> str:
+    return finish(start(list(command), **options), seconds)
+
+
+def docker(*arguments: str) -> str:
+    return run("docker", *arguments).strip()
+
+
+def stop_programs() -> None:
+    for process in running:
+        if process.poll() is None:
+            try:
+                os.killpg(process.pid, signal.SIGTERM)
+                process.wait(10)
+            except (ProcessLookupError, subprocess.TimeoutExpired):
+                process.kill()
+
+
+# --- What this script created ---------------------------------------------------
+
+
+def remove_project() -> None:
+    """Remove what carries the label or the image name of this project, and nothing else."""
+    mine = f"label=com.docker.compose.project={PROJECT}"
+    images = [part for name in SERVICES for part in ("--filter", f"reference={PROJECT}-{name}")]
+    for listing, removing in (
+        (["ps", "-aq", "--filter", mine], ["rm", "-f", "-v"]),
+        (["network", "ls", "-q", "--filter", mine], ["network", "rm"]),
+        (["volume", "ls", "-q", "--filter", mine], ["volume", "rm"]),
+        # By name: an image with the same content may also have a name of another project.
+        (["images", "--format", "{{.Repository}}:{{.Tag}}", *images], ["rmi"]),
+    ):
+        if found := docker(*listing).split():
+            docker(*removing, *found)
+        need(not (left := docker(*listing)), f"still there: {left}")
+
+
+# --- The stack ------------------------------------------------------------------
+
+
+def free_ports() -> dict[str, str]:
+    chosen, held = {}, []
+    for name, port in PORTS.items():
+        for candidate in (port, 0):
+            listener = socket.socket()
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                listener.bind(("127.0.0.1", candidate))
+            except OSError:
+                listener.close()
+                continue
+            held.append(listener)
+            chosen[name] = str(listener.getsockname()[1])
+            break
+    for listener in held:
+        listener.close()
+    return chosen
+
+
+class Stack:
+    def __init__(self, copy: Path) -> None:
+        self.copy = copy
+        self.clean = {k: v for k, v in os.environ.items() if k in KEPT or k.startswith("DOCKER_")}
+        self.ports = free_ports()
+        self.pages = f"http://localhost:{self.ports['FRONTEND_PORT']}"
+        self.api = f"http://localhost:{self.ports['BACKEND_PORT']}"
+
+    def compose(self, *arguments: str, seconds: float = STEP_SECONDS) -> str:
+        command = ["docker", "compose", "-p", PROJECT, "--progress", "plain", *arguments]
+        return run(*command, seconds=seconds, cwd=self.copy, env=self.clean | self.ports)
+
+    def container(self, service: str) -> str:
+        return f"{PROJECT}-{service}-1"
+
+    def up(self) -> None:
+        limit = str(HEALTH_SECONDS)
+        try:
+            self.compose("up", "-d", "--no-build", "--wait", "--wait-timeout", limit)
+        except Failed as failure:
+            logs = self.compose("logs", "--no-color", "--tail", "40")
+            raise Failed(f"{failure}\n--- logs\n{logs}") from None
+
+
+def check_settings(stack: Stack) -> None:
+    """The defaults fit together, and .env.example says the same as they do."""
+
+    def config(*options: str) -> dict:
+        command = ["docker", "compose", "-p", PROJECT, *options, "config", "--format", "json"]
+        return json.loads(run(*command, cwd=stack.copy, env=stack.clean))
+
+    defaults = config()
+    need(defaults == config("--env-file", ".env.example"), ".env.example changes a default")
+    services = defaults["services"]
+    port = {name: services[name]["ports"][0]["published"] for name in SERVICES}
+    address = services["frontend"]["build"]["args"]["VITE_API_BASE_URL"]
+    need(address == f"http://localhost:{port['backend']}", f"the pages call {address}")
+    origin = services["backend"]["environment"]["FRONTEND_URL"]
+    need(origin == f"http://localhost:{port['frontend']}", f"the server expects {origin}")
+
+
+# --- Pages and files --------------------------------------------------------------
+
+
+def get(url: str) -> tuple[str, str, bytes]:
+    """Return the type, the compression and the body as sent."""
+    request = urllib.request.Request(url, headers={"Accept-Encoding": "gzip, br"})
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            headers = response.headers
+            return headers["Content-Type"] or "", headers["Content-Encoding"] or "", response.read()
+    except urllib.error.HTTPError as error:
+        raise Failed(f"{url}: HTTP {error.code}") from None
+
+
+def check_files(stack: Stack) -> str:
+    kind, packed, _ = get(f"{stack.pages}/")
+    need(kind.startswith("text/html") and packed, f"/ is {kind!r}, compressed {packed!r}")
+    with urllib.request.urlopen(f"{stack.pages}/", timeout=15) as response:
+        page = response.read().decode()
+    paths = set(re.findall(r'(?<=[" ,])/[\w./-]+\.\w+(?=[" ])', page))
+    assets = ".output/public/assets"
+    listed = docker("exec", stack.container("frontend"), "ls", assets).split()
+    engines = [name for name in listed if name.endswith(".wasm")]
+    need(len(engines) == 1, f"one engine file expected in the image, not {engines}")
+    paths.add(f"/assets/{engines[0]}")
+    paths.add("/assets3d/art/panel-oak-day.svg")  # of the game screen: the landing page has no .svg
+    for style in [path for path in paths if path.endswith(".css")]:
+        with urllib.request.urlopen(stack.pages + style, timeout=15) as response:
+            found = re.findall(r"url\(([^)\"']+)\)", response.read().decode())
+        paths |= {urljoin(style, name) for name in found if not name.startswith("data:")}
+
+    def check(path: str) -> None:
+        kind, packed, body = get(stack.pages + path)
+        ending = Path(path).suffix
+        need(ending in TYPES, f"{path}: check-images does not know this type of file")
+        need(kind.startswith(TYPES[ending]), f"{path} has the type {kind!r}")
+        need(body, f"{path} is empty")
+        # Nitro leaves files under 1 KB as they are: compression gains nothing there.
+        plain = ending not in COMPRESSED or len(body) < 1024
+        need(plain or packed in ("br", "gzip"), f"{path} is not compressed")
+
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(check, paths))
+    for ending in (".js", ".css", ".svg", ".webp", ".woff2", ".wasm"):
+        need(any(path.endswith(ending) for path in paths), f"the page has no {ending} file")
+    return f"{len(paths)} files of the landing page, engine included"
+
+
+# --- Containers and images ----------------------------------------------------------
+
+
+def check_containers(stack: Stack) -> str:
+    for service in (*SERVICES, "db"):
+        status = docker("exec", stack.container(service), "cat", "/proc/1/status")
+        user = re.search(r"^Uid:\s+(\d+)", status, re.M)
+        need(user and user[1] != "0", f"{service} runs as root")
+        about = json.loads(docker("inspect", stack.container(service)))[0]
+        ports = about["NetworkSettings"]["Ports"]
+        hosts = {place["HostIp"] for places in ports.values() for place in places or []}
+        need(hosts == {"127.0.0.1"}, f"{service} is published on {hosts}")
+    # No packet leaves: this only asks which address the machine would use.
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            probe.connect(("192.0.2.1", 9))
+        except OSError:
+            return "no root, 127.0.0.1 only (no network here to try from)"
+        address = probe.getsockname()[0]
+    for name, port in stack.ports.items():
+        with socket.socket() as visitor:
+            visitor.settimeout(3)
+            need(visitor.connect_ex((address, int(port))), f"{name} is open on {address}")
+    return f"no root, 127.0.0.1 only, closed on {address}"
+
+
+# --- Behind the proxy of docs/nginx.conf ---------------------------------------------------
+
+
+def ask(port: int, name: str, request: bytes, seconds: float = 25) -> tuple[bytes, float]:
+    """Send bytes over https as they are. Return all of the answer, and when it ended."""
+    trust = ssl.create_default_context()
+    trust.check_hostname, trust.verify_mode = False, ssl.CERT_NONE  # a certificate of our own
+    answer = b""
+    with (
+        socket.create_connection(("127.0.0.1", port), 10) as plain,
+        trust.wrap_socket(plain, server_hostname=name) as secure,
+    ):
+        secure.settimeout(seconds)
+        started = time.monotonic()
+        secure.sendall(request.replace(b"NAME", name.encode()))
+        try:
+            while more := secure.recv(65536):
+                answer += more
+                if answer.startswith(b"HTTP/1.1 101 "):  # it stays open
+                    break
+        except TimeoutError:
+            raise Failed(f"{name} still waits after {seconds} s for the rest of {request[:40]}")
+        except (ConnectionResetError, ssl.SSLEOFError):
+            pass
+        return answer, time.monotonic() - started
+
+
+def check_proxy(stack: Stack) -> str:
+    folder = stack.copy / "letsencrypt" / "live" / PAGES_NAME
+    folder.mkdir(parents=True)
+    settings = stack.copy / "proxy.conf"
+    text = (stack.copy / "docs/nginx.conf").read_text()
+    for port, service in ((3000, "frontend"), (9095, "backend")):
+        need(f"127.0.0.1:{port}" in text, f"docs/nginx.conf does not lead to port {port}")
+        text = text.replace(f"127.0.0.1:{port}", f"{service}:{port}")
+    # The app says why it refuses a socket, so the proxy must let more through. A small number
+    # shows that the limit works: to open hundreds takes a busy machine too long.
+    limit = re.search(r"limit_conn api_connections (\d+);", text)
+    compose = (stack.copy / "docker-compose.yml").read_text()
+    sockets = re.search(r"WS_SOCKETS_PER_ADDRESS:-(\d+)", compose)
+    need(limit and sockets and int(limit[1]) > int(sockets[1]),
+         "docs/nginx.conf must allow more connections than WS_SOCKETS_PER_ADDRESS")  # fmt: skip
+    text = text.replace(limit[0], "limit_conn api_connections 20;")
+    settings.write_text(text)
+    run("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj",
+        f"/CN={PAGES_NAME}", "-keyout", folder / "privkey.pem", "-out", folder / "fullchain.pem")  # fmt: skip
+    docker(
+        "create", "--name", PROXY, "--label", f"com.docker.compose.project={PROJECT}",
+        "--network", f"{PROJECT}_default", "--publish", "127.0.0.1::443", PROXY_IMAGE,
+    )  # fmt: skip
+    docker("cp", str(settings), f"{PROXY}:/etc/nginx/conf.d/default.conf")
+    docker("cp", str(stack.copy / "letsencrypt"), f"{PROXY}:/etc/letsencrypt")
+    docker("start", PROXY)
+    port = int(docker("port", PROXY, "443/tcp").rsplit(":", 1)[1])
+    for _ in range(50):
+        try:
+            ask(port, API_NAME, b"GET /health HTTP/1.1\r\nHost: NAME\r\nConnection: close\r\n\r\n")
+            break
+        except OSError:
+            time.sleep(0.2)
+
+    forged = (
+        b"GET /%s HTTP/1.1\r\nHost: NAME\r\nConnection: close\r\nAccept: text/html\r\n"
+        b"X-Forwarded-Host: forged.example\r\nX-Forwarded-Proto: http\r\n\r\n"
+    )
+    page, _ = ask(port, PAGES_NAME, forged % b"")
+    need(page.startswith(b"HTTP/1.1 200 "), f"the page through the proxy: {page[:300]!r}")
+    need(b"forged.example" not in page, "the proxy passes X-Forwarded-Host on")
+    need(f"https://{PAGES_NAME}/share.png".encode() in page, "the page does not know its address")
+    need(b"strict-transport-security" in page.lower(), "the page has no HSTS over https")
+    health, _ = ask(port, API_NAME, forged % b"health")
+    need(health.startswith(b"HTTP/1.1 200 "), f"/health through the proxy: {health[:300]!r}")
+    opened, _ = ask(port, API_NAME, (
+        b"GET /ws HTTP/1.1\r\nHost: NAME\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+        b"Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\n"
+        b"Origin: " + stack.pages.encode() + b"\r\n\r\n"))  # fmt: skip
+    need(opened.startswith(b"HTTP/1.1 101 "), f"the socket through the proxy: {opened[:300]!r}")
+
+    headers = b"POST /auth/login HTTP/1.1\r\nHost: NAME\r\n"
+    body = headers + b"Content-Type: application/json\r\nContent-Length: 1000\r\n\r\n{"
+    with ThreadPoolExecutor(31) as pool:
+        # More than one address may have, and all at once. The rest gets its answer first.
+        bodies = [pool.submit(ask, port, API_NAME, body) for _ in range(30)]
+        half = pool.submit(ask, port, API_NAME, headers)
+        ends = [end.result() for end in (*bodies, half)]
+    refused = sum(answer.startswith(b"HTTP/1.1 429 ") for answer, _ in ends)
+    need(refused == 10, f"{refused} of 30 connections from one address were refused, not 10")
+    slowest = max(seconds for _, seconds in ends)
+    docker("rm", "-f", "-v", PROXY)
+    return f"half-sent requests end after {slowest:.0f} s, {limit[1]} connections for each address"
+
+
+def plant_secrets(copy: Path) -> bytes:
+    """Put .env files where a person has them. No image may hold them."""
+    marker = f"planted-{secrets.token_hex(16)}"
+    for name in ("backend/.env", "backend/app/.env", "frontend/.env",
+                 "frontend/.env.production", "frontend/public/.env", "engine/.env"):  # fmt: skip
+        if (copy / name).parent.is_dir():
+            (copy / name).write_text(f"PLANTED_SECRET={marker}\n")
+    return marker.encode()
+
+
+def check_image(stack: Stack, service: str, marker: bytes) -> str:
+    image = f"{PROJECT}-{service}"
+    about = json.loads(docker("image", "inspect", image))[0]
+    need(about["Config"].get("User") not in (None, "", "0", "root"), f"{image} starts as root")
+    recipe = docker("history", "--no-trunc", "--format", "{{.CreatedBy}}", image)
+    said = "\n".join([*about["Config"]["Env"], recipe])
+    found = re.search(r"\w*(PASSWORD|SECRET|DB_URL|DSN)\w*=\S+", said)
+    need(not found, f"{image} holds a setting that may be secret: {found and found[0]}")
+
+    size = 0
+    command = ["docker", "export", stack.container(service)]
+    with subprocess.Popen(command, stdout=subprocess.PIPE) as export:
+        with tarfile.open(fileobj=export.stdout, mode="r|") as files:
+            for file in files:
+                size += file.size
+                name = Path(file.name)
+                need(not name.name.startswith(".env"), f"{image} holds /{name}")
+                need(".git" not in name.parts, f"{image} holds /{name}")
+                if file.isfile() and name.parts[0] == "app":
+                    need(marker not in files.extractfile(file).read(),
+                         f"a planted secret is in /{name} of {image}")  # fmt: skip
+    need(export.returncode == 0, f"docker export {service} failed")
+    layers = docker("images", "--format", "{{.Size}}", image)
+    return f"{service} {size / 1e6:.0f} MB of files ({layers} in docker images)"
+
+
+# --- The browser -----------------------------------------------------------------------
+
+
+def start_browser(stack: Stack) -> subprocess.Popen:
+    frontend = stack.copy / "frontend"
+    (frontend / "images.config.ts").write_text(BROWSER_CONFIG)
+    (frontend / "e2e/images.spec.ts").write_text(BROWSER_SPEC)
+    environment = os.environ | {
+        "PAGES": stack.pages, "API": stack.api, "E2E_DB_PORT": stack.ports["DB_PORT"],
+        "E2E_BACKEND_PORT": stack.ports["BACKEND_PORT"],
+        "E2E_FRONTEND_PORT": stack.ports["FRONTEND_PORT"],
+    }  # fmt: skip
+    command = ["node_modules/.bin/playwright", "test", "-c", "images.config.ts"]
+    return start(command, cwd=frontend, env=environment)
+
+
+def finish_browser(stack: Stack, browser: subprocess.Popen) -> None:
+    for attempts_left in (2, 1, 0):
+        try:
+            finish(browser)
+            return
+        except Failed as failure:
+            # Another project started a container: Chromium drops its requests, also local ones.
+            if "ERR_NETWORK_CHANGED" not in str(failure) or not attempts_left:
+                raise
+            browser = start_browser(stack)
+
+
+# --- The players: a second process, with the Python packages of the copy's backend -------
+
+
+def start_players(stack: Stack, act: str) -> subprocess.Popen:
+    game = stack.copy / "game.json"
+    command = ["uv", "run", "--frozen", "-q", "--project", "backend", "python", __file__]
+    environment = os.environ | {"PYTHONPATH": str(stack.copy / "backend")}
+    # Its arguments: what to do, the game's notes, the engine of the image, the two addresses.
+    command += ["--players", act, game, stack.copy / "libengine.so", stack.api, stack.pages]
+    return start(command, cwd=stack.copy, env=environment)
+
+
+def play_with_bots(api: str, origin: str, legal_moves) -> str:
+    """One guest and two bots, until each bot has played two turns of its own."""
+    import httpx
+    from tests.e2e.helpers import create_guest, start_room
+    from tests.e2e.sockets import SocketClient
+
+    with httpx.Client(base_url=api, timeout=15) as client:
+        token = create_guest(client, display_name="Sola")["id"]
+    client = httpx.Client(base_url=api, timeout=15, headers={"Authorization": f"Bearer {token}"})
+    with client:
+        game_id = start_room(client)["game_id"]
+    player = SocketClient(api, origin=origin)
+    player.hello(token)
+    player.send({"type": "watch", "target": {"type": "game", "game_id": game_id}})
+    news = player.receive("seat_snapshot", timeout=30)
+    ended = {1: 0, 2: 0}
+    by_bots = 0
+    deadline = time.monotonic() + 150
+    while min(ended.values()) < 2 and news["view"]["public"]["phase"]["type"] != "finished":
+        need(time.monotonic() < deadline, f"the bots are slow: {by_bots} moves, turns {ended}")
+        seq, public = news["seq"], news["view"]["public"]
+        if 0 in public["must_act"]:
+            moves = legal_moves(news["view"])
+            # A trade asks the bots, who may take their time: this is about their own turns.
+            moves = [move for move in moves if "trade" not in move["type"]] or moves
+            ends = [move for move in moves if move["type"] == "end_turn"]
+            player.send({
+                "type": "move", "game_id": game_id, "expected_seq": seq,
+                "client_move_id": str(uuid.uuid4()), "move": random.choice(ends or moves),
+            })  # fmt: skip
+        # A refused move is no failure: a bot may have moved first. Then its update is next.
+        news = player.receive("seat_update", lambda update: update["seq"] > seq, timeout=30)
+        if news["origin"] == "bot":
+            by_bots += 1
+            for event in news["events"]:
+                if event["type"] == "turn_started" and public["phase"]["type"] == "main":
+                    ended[public["phase"]["turn"]["active"]] += 1
+    player.close()
+    return f"a guest and two bots, {by_bots} moves of the bots"
+
+
+def play(act: str, notes: Path, library: Path, api: str, origin: str) -> None:
+    import httpx
+    from tests.e2e.helpers import create_guest, create_room, join_room
+    from tests.e2e.sockets import SocketClient
+    from tests.e2e.table import Table
+    from websockets.exceptions import InvalidStatus
+
+    engine = ctypes.CDLL(str(library)).engine_legal
+    engine.restype = ctypes.c_uint64
+    engine.argtypes = [ctypes.c_char_p, ctypes.c_size_t] * 2
+
+    def legal_moves(view: dict) -> list[dict]:
+        """Ask the image's own engine, as the browser asks its copy (WS-MOVE-6)."""
+        text = json.dumps({"view": view}).encode()
+        answer = ctypes.create_string_buffer(65536)
+        size = engine(text, len(text), answer, len(answer))
+        need(size <= len(answer), "the engine's answer is too long")
+        legal = json.loads(ctypes.string_at(answer, size))
+        need(legal["type"] == "ok", f"engine_legal: {legal}")
+        return legal["legal"]["moves"]
+
+    def sit(game: dict) -> Table:
+        players = []
+        for token in game["tokens"]:
+            players.append(SocketClient(api, origin=origin))
+            players[-1].hello(token)
+        return Table(game["id"], players)
+
+    def move_once(table: Table) -> str:
+        seat = table.views[0]["public"]["must_act"][0]
+        moves = legal_moves(table.views[seat])
+        move = random.choice(moves)
+        table.play(seat, move)
+        return move["type"]
+
+    if act == "begin":
+        for wrong in ("http://localhost:1", None):
+            try:
+                SocketClient(api, origin=wrong)
+            except InvalidStatus as refused:
+                need(refused.response.status_code == 403, f"Origin {wrong}: {refused}")
+            else:
+                raise Failed(f"the socket opens for the Origin {wrong}")
+        tokens = []
+        with httpx.Client(base_url=api, timeout=15) as client:
+            tokens = [create_guest(client, display_name=n)["id"] for n in ("Ana", "Luis", "Eva")]
+        people = [
+            httpx.Client(base_url=api, timeout=15, headers={"Authorization": f"Bearer {token}"})
+            for token in tokens
+        ]
+        host, *friends = people
+        # No clock: the restarts below take longer than some turns.
+        room = create_room(host, players=3, turn_seconds=None)
+        for friend in friends:
+            join_room(friend, room)
+            friend.put(f"/rooms/{room['room_id']}/ready", json={"ready": True}).raise_for_status()
+        started = host.post(f"/rooms/{room['room_id']}/start").raise_for_status().json()
+        game = {"id": started["game_id"], "tokens": tokens}
+        table = sit(game)
+        done: list[str] = []
+        while table.phase["type"] != "main" and len(done) < 60:
+            done.append(move_once(table))
+        for kind, times in (("place_settlement", 6), ("place_road", 6), ("roll_dice", 1)):
+            need(done.count(kind) == times, f"{kind} {times} times expected in {done}")
+        what = f"{len(done)} moves: the setup and the first roll"
+        what += "; " + play_with_bots(api, origin, legal_moves)
+    else:
+        game = json.loads(notes.read_text())
+        table = sit(game)
+        need(table.seq == game["seq"], f"the game is at {table.seq}, not {game['seq']}")
+        for seat, view in enumerate(game["views"]):
+            need(table.views[seat] == view, f"seat {seat} sees another game than before")
+        turn = table.views[0]["public"]["must_act"][0]
+        table.play(turn, {"type": "end_turn"})
+        while table.phase["type"] != "main":
+            move_once(table)
+        what = f"same game at move {game['seq']}, and it goes on to {table.seq}"
+    game |= {"seq": table.seq, "views": [table.views[seat] for seat in range(3)]}
+    notes.write_text(json.dumps(game))
+    for player in table.players:
+        player.close()
+    print(what)
+
+
+# --- All of it ----------------------------------------------------------------------------
+
+
+@contextmanager
+def step(name: str):
+    """Print how long a part took, and what it found."""
+    started = time.monotonic()
+    found: list[str] = []
+    result = "FAILED"
+    try:
+        yield found.append
+        result = "ok"
+    finally:
+        print(f"  {result} {time.monotonic() - started:6.1f} s  {name}", flush=True)
+        for line in found:
+            print(f"{'':16}{line}", flush=True)
+
+
+def prepare(commit: str, copy: Path) -> None:
+    archive = copy / "commit.tar"
+    run("git", "-C", ROOT, "archive", "-o", archive, commit)
+    with tarfile.open(archive) as files:
+        files.extractall(copy, filter="data")
+    archive.unlink()
+
+
+def check(commit: str, cold: bool, copy: Path) -> None:
+    prepare(commit, copy)
+    stack = Stack(copy)
+    marker = plant_secrets(copy)
+    with step("settings: the defaults fit together, .env.example repeats them"):
+        check_settings(stack)
+    with step(f"build, {'cold' if cold else 'with the cache'}"):
+        stack.compose("build", *(["--no-cache"] if cold else []), seconds=BUILD_SECONDS)
+    with step("tools of the players and the browser"):
+        installs = [
+            start(["uv", "sync", "--frozen", "-q", "--project", "backend"], cwd=copy),
+            start(["bun", "install", "--frozen-lockfile"], cwd=copy / "frontend"),
+        ]
+        for install in installs:
+            finish(install)
+    with step("start: every container is healthy"):
+        stack.up()
+    library = f"{stack.container('backend')}:/app/libraries/1/libengine.so"
+    docker("cp", library, str(copy / "libengine.so"))
+
+    with step("at the same time") as found, ThreadPoolExecutor(2) as pool:
+        browser, players = start_browser(stack), start_players(stack, "begin")
+        images = [pool.submit(check_image, stack, name, marker) for name in SERVICES]
+        found(check_files(stack))
+        found(check_containers(stack))
+        found("three guests, " + finish(players).strip())
+        finish_browser(stack, browser)
+        found("browser: guest, room, a friend arrives live, bots, the game opens, no errors")
+        for image in images:
+            found(image.result() + ", no secrets")
+    with step("behind the proxy of docs/nginx.conf") as found:
+        found(check_proxy(stack))
+    with step("restart of the backend") as found:
+        stack.compose("restart", "-t", "15", "backend")
+        stack.up()
+        found(finish(start_players(stack, "go-on")).strip())
+    with step("docker compose down, then up") as found:
+        stack.compose("down", "-t", "15")
+        stack.up()
+        found(finish(start_players(stack, "go-on")).strip())
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("commit", nargs="?", default="HEAD")
+    parser.add_argument("--cold", action="store_true", help="build without the cache")
+    options = parser.parse_args()
+
+    # The pinned tools, and rootless Docker where a machine has it.
+    setup = f'eval "$({ROOT}/tools/setup-machine --env)"; env -0'
+    shell = subprocess.run(["bash", "-c", setup], capture_output=True, text=True, check=True)
+    os.environ.update(line.split("=", 1) for line in shell.stdout.split("\0") if "=" in line)
+    for tool in ("docker", "git", "uv", "bun", "node", "openssl"):
+        need(shutil.which(tool), f"{tool} is missing: run tools/setup-machine")
+
+    lock = open(Path(tempfile.gettempdir()) / f"{PROJECT}-{os.getuid()}.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise Failed("another check-images runs on this machine") from None
+
+    def interrupted(number: int, _frame: object) -> None:
+        raise Failed(f"stopped by {signal.Signals(number).name}")
+
+    for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, interrupted)
+    started = time.monotonic()
+    commit = run("git", "-C", ROOT, "rev-parse", "--short", f"{options.commit}^{{commit}}").strip()
+    print(f"check-images: {commit}", flush=True)
+    copy = Path(tempfile.mkdtemp(prefix=f"{PROJECT}-"))
+    try:
+        remove_project()  # what a killed run left
+        check(commit, options.cold, copy)
+    finally:
+        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            signal.signal(number, signal.SIG_IGN)
+        stop_programs()
+        remove_project()
+        shutil.rmtree(copy, ignore_errors=True)
+        print("  removed its containers, networks, volumes, images and files", flush=True)
+    print(f"check-images: {commit} is good, {time.monotonic() - started:.0f} s")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        if sys.argv[1:2] == ["--players"]:
+            act, notes, library, api, origin = sys.argv[2:]
+            play(act, Path(notes), Path(library), api, origin)
+        else:
+            sys.exit(main())
+    except Failed as failure:
+        sys.exit(f"check-images: FAILED: {failure}")

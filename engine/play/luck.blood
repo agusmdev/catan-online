@@ -1,0 +1,39 @@
+/// Chance for the simulator itself. The same seed gives the same game on every machine.
+namespace play
+
+@derive(Copy)
+pub struct Luck { at: u64 }
+
+@overflow(wrap)
+priv fn mix(x: u64) -> u64 {
+    let z = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9
+    let y = (z ^ (z >> 27)) * 0x94D049BB133111EB
+    y ^ (y >> 31)
+}
+
+/// `stream` keeps the uses of one seed apart.
+@overflow(wrap)
+pub fn Luck.new(seed: u64, stream: u64) -> Luck { Luck { at: mix(seed * 0x9E3779B97F4A7C15 + stream) } }
+
+/// The luck of the checks around one move comes from its own bytes, so that it stays when other moves are taken out.
+pub fn Luck.of_bytes(bytes: Vec<u8>, stream: u64) -> Luck {
+    let seed: u64 = 0
+    for b in bytes { seed = (seed << 8) | b.to_u64() }
+    Luck.new(seed, stream)
+}
+
+/// A number below `n`.
+@overflow(wrap)
+pub fn Luck.below(mut l: Luck, n: u64) -> u64 {
+    l.at = l.at + 0x9E3779B97F4A7C15
+    (mix(l.at) >> 11) % n
+}
+
+/// True `n` times in 100.
+pub fn Luck.percent(mut l: Luck, n: u64) -> bool { l.below(100) < n }
+
+pub fn Luck.bytes(mut l: Luck, n: u64) -> Vec<u8> {
+    let bytes = Vec.with_capacity<u8>(n)
+    for _i in 0..n { bytes.push(l.below(256).to_u8()) }
+    bytes
+}

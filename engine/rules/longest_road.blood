@@ -1,0 +1,61 @@
+/// E10. Route lengths and the longest road (R-LONG).
+namespace engine
+
+const LONGEST_ROAD_SMALLEST: u8 = 5
+
+/// The longest route of a player: the largest number of their roads in one line that uses none twice and does
+/// not pass through a building of another player (R-LONG-1 to R-LONG-3).
+pub fn longest_road_length(buildings: [Option<Building>], roads: [Option<u8>], seat: u8) -> u8 {
+    let best: u8 = 0
+    let large = is_large(roads.len())
+    let used: [bool; 109] = [false; 109]
+    for edge in 0..roads.len().to_u8() {
+        if roads[edge] != .Some(seat) { continue }
+        used[edge] = true
+        for end in edge_corners(large, edge) { best = std.num.max(best, longest_road_from(buildings, roads, seat, end, mut used) + 1) }
+        used[edge] = false
+    }
+    best
+}
+
+/// The most unused roads in a line that goes on from this corner.
+priv fn longest_road_from(buildings: [Option<Building>], roads: [Option<u8>], seat: u8, corner: u8, mut used: [bool]) -> u8 {
+    if buildings[corner] is .Some(building) && building.seat != seat { return 0 }
+    let best: u8 = 0
+    let large = is_large(roads.len())
+    for edge in corner_edges(large, corner) {
+        if used[edge] || roads[edge] != .Some(seat) { continue }
+        used[edge] = true
+        best = std.num.max(best, longest_road_from(buildings, roads, seat, edge_far_end(large, edge, corner), mut used) + 1)
+        used[edge] = false
+    }
+    best
+}
+
+/// After every move: who holds the award (R-LONG-5), and the event if that changed. Only a road or a settlement
+/// can change it; after any other move this finds the same holder.
+pub fn longest_road_update(mut s: Step) {
+    let longest: u8 = 0
+    let leader: Option<u8> = .None
+    let holder_length: u8 = 0
+    let previous = s.state.longest_road
+    for seat in 0..s.state.seats() {
+        let length = longest_road_length(s.state.buildings, s.state.roads, seat)
+        if previous == .Some(seat) { holder_length = length }
+        if length > longest {
+            longest = length
+            leader = .Some(seat)
+        } else if length == longest {
+            leader = .None
+        }
+    }
+    let holder = leader
+    if longest < LONGEST_ROAD_SMALLEST {
+        holder = .None
+    } else if previous.is_some() && holder_length == longest {
+        holder = previous
+    }
+    if holder == previous { return }
+    s.state.longest_road = holder
+    s.log.tell(.AwardChanged { award: .LongestRoad, previous, holder })
+}

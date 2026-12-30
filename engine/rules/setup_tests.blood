@@ -1,0 +1,231 @@
+/// Every move here goes through order_check and Step.run, as in engine_apply.
+namespace engine
+
+struct SetupTestDone { state: State, events: Vec<PublicEvent> }
+
+fn setup_test_play(state: State, seat: u8, move_: Move, dice: [u8; 2]) -> SetupTestDone fails { Refusal } {
+    let s = fixture_play(state, seat, move_, [0, 0, 0, dice[0] - 1, 0, 0, 0, dice[1] - 1])?
+    let events: Vec<PublicEvent> = []
+    for delivery in s.log.deliveries(s.state.seats()) {
+        if delivery is .Spectator { events: told } { events = told.clone() }
+    }
+    SetupTestDone { state: s.state.clone(), events }
+}
+
+/// Whether the move is refused with this error.
+fn setup_test_refuses(state: State, seat: u8, move_: Move, code: ErrorCode, rule: str) -> bool {
+    fixture_answer(state, seat, .Good(move_)) == "${code.code()} $rule"
+}
+
+/// The fixed terrain and discs, empty or with the pieces of `fixed`.
+fn setup_test_new(mode: BoardMode, seats: u64) -> State {
+    let all: [Colour; 4] = [.Blue, .Red, .Orange, .White]
+    let colours: Vec<Colour> = []
+    for i in 0..seats { colours.push(all[i]) }
+    let bytes: Vec<u8> = []
+    for _i in 0..192u64 { bytes.push(0) }
+    let fixed_chance = Chance.new(bytes.clone())
+    let fixed = generation_new(Config { mode: .Fixed, colours: colours.clone() }, mut fixed_chance)
+    if mode == .Fixed { return fixed }
+    let chance = Chance.new(bytes)
+    let state = generation_new(Config { mode, colours }, mut chance)
+    state.board = fixed.board
+    state.robber = fixed.robber
+    state
+}
+
+/// A variable game in which `first` won the roll.
+fn setup_test_placing(seats: u8, first: u8) -> State {
+    let state = setup_test_new(.Variable, seats.to_u64())
+    state.phase = .SetupSettlement { first, round: 1, active: first }
+    state
+}
+
+fn setup_test_edge(a: u8, b: u8) -> u8 { edge_between(false, a, b) ?? 99 }
+
+/// The seats that still have to roll.
+fn setup_test_waiting(state: State) -> Vec<u8> { views_public(state).must_act }
+
+test "the highest total goes first and places first (R-FIRST-1, R-VAR-9)" {
+    let state = setup_test_new(.Variable, 3)
+    // Any order of rolling.
+    let one = setup_test_play(state, 2, .RollFirst, [3, 4])?
+    assert one.events == [.FirstPlayerRolled { seat: 2, dice: [3, 4] }]
+    assert one.state.phase == .FirstPlayer([
+        FirstPlayerRoll { seat: 0, dice: .None }, FirstPlayerRoll { seat: 1, dice: .None }, FirstPlayerRoll { seat: 2, dice: .Some([3, 4]) },
+    ])
+    assert setup_test_waiting(one.state) == [0, 1]
+    let two = setup_test_play(one.state, 0, .RollFirst, [6, 2])?
+    let three = setup_test_play(two.state, 1, .RollFirst, [1, 6])?
+    assert three.events == [.FirstPlayerRolled { seat: 1, dice: [1, 6] }, .FirstPlayerChosen(0)]
+    assert three.state.phase == .SetupSettlement { first: 0, round: 1, active: 0 }
+}
+
+test "fixed: the winner of the roll takes the first turn, after the starting cards are told (R-FIX-8, R-FIX-7, O-VIEW-4)" {
+    for seats in 3..5u8 {
+        let state = setup_test_new(.Fixed, seats.to_u64())
+        for seat in 0..seats - 1 { state = setup_test_play(state, seat, .RollFirst, [1, 2])?.state }
+        let last = seats - 1
+        let done = setup_test_play(state, last, .RollFirst, [2, 2])?
+        let hands: [[u8; 5]; 4] = [[0, 1, 0, 1, 1], [1, 0, 1, 1, 0], [0, 1, 1, 1, 0], [0, 2, 0, 1, 0]]
+        let want: Vec<PublicEvent> = [.FirstPlayerRolled { seat: last, dice: [2, 2] }, .FirstPlayerChosen(last)]
+        for seat in 0..seats { want.push(.StartingResources { seat, cards: ResourceCounts { by: hands[seat] } }) }
+        want.push(.TurnStarted { seat: last, number: 1 })
+        assert done.events == want
+        assert done.state.phase == .Roll(Turn { number: 1, first: last, active: last, development_played: false, bought: NO_DEVELOPMENT })
+        assert done.state.players == state.players && done.state.supply == state.supply
+    }
+}
+
+test "2 tied players roll again, and only they (R-FIRST-2)" {
+    let state = setup_test_new(.Variable, 4)
+    state = setup_test_play(state, 0, .RollFirst, [5, 4])?.state
+    state = setup_test_play(state, 1, .RollFirst, [1, 1])?.state
+    state = setup_test_play(state, 2, .RollFirst, [4, 4])?.state
+    let tied = setup_test_play(state, 3, .RollFirst, [3, 6])?
+    assert tied.events == [.FirstPlayerRolled { seat: 3, dice: [3, 6] }, .FirstPlayerTied([0, 3])]
+    assert tied.state.phase == .FirstPlayer([FirstPlayerRoll { seat: 0, dice: .None }, FirstPlayerRoll { seat: 3, dice: .None }])
+    for seat in [1u8, 2] { assert setup_test_refuses(tied.state, seat, .RollFirst, .SeatMayNotAct, "R-FIRST-1") }
+    // A lower total than in the first round still wins this one.
+    state = setup_test_play(tied.state, 3, .RollFirst, [1, 2])?.state
+    let done = setup_test_play(state, 0, .RollFirst, [1, 1])?
+    assert done.events == [.FirstPlayerRolled { seat: 0, dice: [1, 1] }, .FirstPlayerChosen(3)]
+    assert done.state.phase == .SetupSettlement { first: 3, round: 1, active: 3 }
+}
+
+test "3 tied players, then 2 of them, then one (R-FIRST-2)" {
+    let state = setup_test_new(.Fixed, 4)
+    for seat in [0u8, 1, 3] { state = setup_test_play(state, seat, .RollFirst, [6, 6])?.state }
+    let three = setup_test_play(state, 2, .RollFirst, [6, 5])?
+    assert three.events == [.FirstPlayerRolled { seat: 2, dice: [6, 5] }, .FirstPlayerTied([0, 1, 3])]
+    state = setup_test_play(three.state, 0, .RollFirst, [1, 3])?.state
+    state = setup_test_play(state, 1, .RollFirst, [5, 5])?.state
+    let two = setup_test_play(state, 3, .RollFirst, [4, 6])?
+    assert two.events == [.FirstPlayerRolled { seat: 3, dice: [4, 6] }, .FirstPlayerTied([1, 3])]
+    assert setup_test_waiting(two.state) == [1, 3]
+    state = setup_test_play(two.state, 1, .RollFirst, [2, 3])?.state
+    let done = setup_test_play(state, 3, .RollFirst, [2, 2])?
+    assert done.state.phase.turn() == .Some(Turn { number: 1, first: 1, active: 1, development_played: false, bought: NO_DEVELOPMENT })
+}
+
+test "4 tied players all roll again (R-FIRST-2)" {
+    let state = setup_test_new(.Variable, 4)
+    for seat in 0..3u8 { state = setup_test_play(state, seat, .RollFirst, [seat + 1, 6 - seat])?.state }
+    let tied = setup_test_play(state, 3, .RollFirst, [4, 3])?
+    assert tied.events == [.FirstPlayerRolled { seat: 3, dice: [4, 3] }, .FirstPlayerTied([0, 1, 2, 3])]
+    assert setup_test_waiting(tied.state) == [0, 1, 2, 3]
+}
+
+test "nobody rolls twice in a round (R-FIRST-1)" {
+    let state = setup_test_play(setup_test_new(.Variable, 3), 1, .RollFirst, [6, 6])?.state
+    assert setup_test_refuses(state, 1, .RollFirst, .SeatMayNotAct, "R-FIRST-1")
+}
+
+test "snake order with 3 and 4 players, then the first turn (R-FIRST-3, R-SET-1, R-SET-2, R-SET-5, R-SET-7)" {
+    // Far enough apart, each with a road to the next corner.
+    let spots: [[u8; 2]; 8] = [[0, 3], [2, 5], [7, 11], [9, 13], [20, 15], [28, 22], [35, 29], [37, 31]]
+    for seats in 3..5u8 {
+        for first in 0..seats {
+            let order: Vec<u8> = []
+            for i in 0..seats { order.push((first + i) % seats) }
+            for i in 0..seats { order.push((first + seats - 1 - i) % seats) }
+            let state = setup_test_placing(seats, first)
+            for i in 0..order.len() {
+                let seat = order[i]
+                let round: u8 = if i < seats { 1 } else { 2 }
+                assert state.phase == .SetupSettlement { first, round, active: seat }
+                let corner = spots[i][0]
+                for other in 0..seats {
+                    if other != seat { assert setup_test_refuses(state, other, .PlaceSettlement(corner), .SeatMayNotAct, "R-SET-1") }
+                }
+                let placed = setup_test_play(state, seat, .PlaceSettlement(corner), [1, 1])?
+                assert placed.events[0] == .SettlementBuilt { seat, corner, source: .Setup }
+                assert placed.events.len() == round
+                assert placed.state.phase == .SetupRoad { first, round, active: seat, settlement: corner }
+                let edge = setup_test_edge(corner, spots[i][1])
+                for other in 0..seats {
+                    if other != seat { assert setup_test_refuses(placed.state, other, .PlaceRoad(edge), .SeatMayNotAct, "R-SET-1") }
+                }
+                let road = setup_test_play(placed.state, seat, .PlaceRoad(edge), [1, 1])?
+                let want: Vec<PublicEvent> = [.RoadBuilt { seat, edge, source: .Setup }]
+                if i + 1 == order.len() { want.push(.TurnStarted { seat: first, number: 1 }) }
+                assert road.events == want
+                state = road.state
+            }
+            assert state.phase == .Roll(Turn { number: 1, first, active: first, development_played: false, bought: NO_DEVELOPMENT })
+            for seat in 0..seats {
+                assert pieces_on_board(state.buildings, state.roads, seat) == Pieces { roads: 2, settlements: 2, cities: 0 }
+            }
+            assert state_is_sound(state)
+        }
+    }
+}
+
+test "a settlement needs an empty corner and distance, and may stand on the coast (R-SET-3, R-BLD-6)" {
+    let state = setup_test_placing(3, 0)
+    state = setup_test_play(state, 0, .PlaceSettlement(18), [1, 1])?.state
+    state = setup_test_play(state, 0, .PlaceRoad(setup_test_edge(18, 24)), [1, 1])?.state
+    assert setup_test_refuses(state, 1, .PlaceSettlement(18), .IllegalTarget, "R-SET-3")
+    for near in [13u8, 23, 24] { assert setup_test_refuses(state, 1, .PlaceSettlement(near), .IllegalTarget, "R-BLD-6") }
+    // Two edges away, and a coast corner with a port.
+    for far in [8u8, 9, 17, 29, 30, 19, 0] { assert setup_test_play(state, 1, .PlaceSettlement(far), [1, 1])?.state.buildings[far].is_some() }
+    // A taken corner is reported before the distance.
+    state.buildings[17] = .Some(Building { seat: 2, piece: .Settlement })
+    assert setup_test_refuses(state, 1, .PlaceSettlement(17), .IllegalTarget, "R-SET-3")
+}
+
+test "a road goes on an empty edge at the settlement just placed, not at the other one (R-SET-4)" {
+    let state = setup_test_placing(3, 0)
+    state.phase = .SetupSettlement { first: 0, round: 2, active: 1 }
+    state.buildings[40] = .Some(Building { seat: 1, piece: .Settlement })
+    state.roads[setup_test_edge(40, 44)] = .Some(1)
+    // An opponent's road already ends at corner 18.
+    state.roads[setup_test_edge(18, 24)] = .Some(2)
+    state = setup_test_play(state, 1, .PlaceSettlement(18), [1, 1])?.state
+    for wrong in [setup_test_edge(40, 45), setup_test_edge(18, 24), setup_test_edge(8, 13), setup_test_edge(40, 44)] {
+        assert setup_test_refuses(state, 1, .PlaceRoad(wrong), .IllegalTarget, "R-SET-4")
+    }
+    for right in [setup_test_edge(18, 13), setup_test_edge(18, 23)] {
+        assert setup_test_play(state, 1, .PlaceRoad(right), [1, 1])?.state.roads[right] == .Some(1)
+    }
+}
+
+test "the second settlement pays one card for each hex, none for the desert or the sea (R-SET-6)" {
+    // Terrain of the fixed board. Corner, then wood, brick, wool, wheat, ore.
+    let corners: [u8; 7] = [18, 0, 8, 2, 33, 4, 12]
+    let cards: [[u8; 5]; 7] = [
+        [1, 1, 1, 0, 0]  // hexes 4, 5 and 9: pasture, forest, hills
+        [0, 0, 0, 0, 0]  // hex 0 alone, the desert
+        [0, 0, 1, 1, 0]  // the desert, fields and pasture
+        [0, 0, 1, 0, 0]  // the coast: hex 2 alone
+        [1, 0, 0, 1, 0]  // the coast: hexes 7 and 12
+        [0, 0, 0, 1, 0]  // the coast next to the desert
+        [0, 1, 1, 0, 0]  // the desert, hills and pasture
+    ]
+    for i in 0..7u64 {
+        let state = setup_test_placing(3, 1)
+        let first = setup_test_play(state, 1, .PlaceSettlement(corners[i]), [1, 1])?
+        assert first.events.len() == 1 && first.state.players == state.players && first.state.supply == state.supply
+        state.phase = .SetupSettlement { first: 1, round: 2, active: 0 }
+        let second = setup_test_play(state, 0, .PlaceSettlement(corners[i]), [1, 1])?
+        let want = ResourceCounts { by: cards[i] }
+        assert second.events == [.SettlementBuilt { seat: 0, corner: corners[i], source: .Setup }, .StartingResources { seat: 0, cards: want }]
+        assert second.state.players[0].resources == want
+        assert second.state.supply.plus(want).by == [19; 5]
+    }
+}
+
+test "moves of another phase are refused, whoever sends them (O-MOVE-1)" {
+    let rolling = setup_test_new(.Variable, 3)
+    let placing = setup_test_placing(3, 0)
+    let road = setup_test_play(placing, 0, .PlaceSettlement(18), [1, 1])?.state
+    for seat in 0..3u8 {
+        assert setup_test_refuses(rolling, seat, .PlaceSettlement(18), .WrongPhase, "O-MOVE-1")
+        assert setup_test_refuses(rolling, seat, .PlaceRoad(1), .WrongPhase, "O-MOVE-1")
+        assert setup_test_refuses(placing, seat, .RollFirst, .WrongPhase, "O-MOVE-1")
+        assert setup_test_refuses(placing, seat, .PlaceRoad(1), .WrongPhase, "O-MOVE-1")
+        assert setup_test_refuses(placing, seat, .RollDice, .WrongPhase, "O-MOVE-1")
+        assert setup_test_refuses(road, seat, .PlaceSettlement(0), .WrongPhase, "O-MOVE-1")
+        assert setup_test_refuses(road, seat, .EndTurn, .WrongPhase, "O-MOVE-1")
+    }
+}

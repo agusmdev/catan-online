@@ -1,0 +1,396 @@
+namespace engine
+
+/// Repeatable choices for generated states.
+pub struct ViewsLuck { at: u64 }
+
+pub fn ViewsLuck.below(mut luck: ViewsLuck, n: u64) -> u64 {
+    luck.at = luck.at * 48271 % 2147483647
+    luck.at / 7 % n
+}
+
+/// A sound state in phase `kind` (0 to 9, in the order of Phase) with cards, pieces and trades dealt at random.
+/// Pieces ignore the distance rule: no view depends on it.
+pub fn views_test_state(kind: u64, mut luck: ViewsLuck) -> State {
+    let state = fixture_main()
+    let seats: u8 = 4
+    if luck.below(3) == 0 {
+        state = fixture_state(.Main { turn: fixture_turn(), dice: [3, 5], trade: Trade.none() })
+        state.config.colours = [.Blue, .Red, .Orange]
+        state.players = [state.players[0], state.players[0], state.players[0]]
+        for corner in 0..54u64 {
+            if state.buildings[corner] is .Some(b) && b.seat == 3 { state.buildings[corner] = .None }
+        }
+        for edge in 0..72u64 {
+            if state.roads[edge] == .Some(3) { state.roads[edge] = .None }
+        }
+        seats = 3
+    }
+    let count = seats.to_u64()
+    let active = luck.below(count).to_u8()
+    state.robber = luck.below(19).to_u8()
+    for _i in 0..luck.below(12) {
+        let spot = luck.below(54)
+        let one = Building { seat: luck.below(count).to_u8(), piece: if luck.below(3) == 0 { .City } else { .Settlement } }
+        let on = pieces_on_board(state.buildings, state.roads, one.seat)
+        if state.buildings[spot].is_none() && on.settlements < 5 && on.cities < 4 { state.buildings[spot] = .Some(one) }
+    }
+    let hands: [u64; 4] = [0, 4, 12, 24]
+    // In setup nobody has more than the cards of one corner (R-SET-6).
+    let limit = if kind < 3 { 3 } else { hands[luck.below(4)] }
+    for seat in 0..seats {
+        for _i in 0..luck.below(limit + 1) {
+            let i = luck.below(5)
+            if state.supply.by[i] > 0 { state.receive(seat, cards_of(RESOURCE_ALL[i], 1)) }
+        }
+    }
+    views_test_shuffle(mut state.deck, mut luck)
+    let turn = Turn { number: 1 + luck.below(90).to_u32(), first: luck.below(count).to_u8(), active, development_played: luck.below(3) == 0, bought: NO_DEVELOPMENT }
+    if kind >= 3 {
+        for _i in 0..luck.below(26) {
+            let Some(card) = (try state.deck.pop()).ok() else { break }
+            let seat = luck.below(count)
+            match luck.below(4) {
+                0 => turn.bought.by[card.index()] += 1
+                1 => {
+                    let played = false
+                    for playable in PLAYABLE_CARD_ALL {
+                        if playable.held() == card {
+                            state.players[seat].played.by[playable.index()] += 1
+                            played = true
+                        }
+                    }
+                    if !played { state.deck.push(card) }
+                }
+                _ => state.players[seat].development.by[card.index()] += 1
+            }
+        }
+    }
+    state.phase = views_test_phase(state, kind, turn, mut luck)
+    state
+}
+
+priv fn views_test_shuffle<T: std.Copy>(mut items: [T], mut luck: ViewsLuck) {
+    for i in 1..items.len() {
+        let j = luck.below(i + 1)
+        let kept = items[i]
+        items[i] = items[j]
+        items[j] = kept
+    }
+}
+
+/// The phase, or `roll` when the dealt cards and pieces allow no `discard`, `steal` or setup road.
+priv fn views_test_phase(state: State, kind: u64, turn: Turn, mut luck: ViewsLuck) -> Phase {
+    let resume = if luck.below(2) == 0 { Resume.Roll } else { Resume.Main([2, 6]) }
+    match kind {
+        0 => {
+            let round: Vec<FirstPlayerRoll> = []
+            let waiting = luck.below(state.players.len()).to_u8()
+            for seat in 0..state.seats() {
+                round.push(FirstPlayerRoll { seat, dice: if seat == waiting || luck.below(2) == 0 { .None } else { .Some([2, 5]) } })
+            }
+            return .FirstPlayer(round)
+        }
+        1 => return .SetupSettlement { first: turn.first, round: 2, active: turn.active }
+        2 => {
+            for corner in 0..54u8 {
+                if state.buildings[corner] == .Some(Building { seat: turn.active, piece: .Settlement }) {
+                    return .SetupRoad { first: turn.first, round: 2, active: turn.active, settlement: corner }
+                }
+            }
+        }
+        4 => {
+            let pending: Vec<u8> = []
+            for seat in 0..state.seats() {
+                if robber_owed(state.players[seat].resources.total()) > 0 && (pending.is_empty() || luck.below(3) > 0) { pending.push(seat) }
+            }
+            if !pending.is_empty() { return .Discard { turn, dice: [3, 4], pending } }
+        }
+        5 => return .MoveRobber { turn, cause: .Knight, resume }
+        6 => {
+            if robber_targets(state.buildings, state.robber, turn.active).len() >= 2 { return .Steal { turn, resume } }
+        }
+        7 => return .Main { turn, dice: [2, 6], trade: views_test_trade(state, turn.active, mut luck) }
+        8 => return .RoadBuilding { turn, remaining: 1 + luck.below(2).to_u8(), resume }
+        9 => return .Finished(turn)
+        _ => {}
+    }
+    .Roll(turn)
+}
+
+/// One or two cards of a kind on each side.
+priv fn views_test_terms(mut luck: ViewsLuck) -> (ResourceCounts, ResourceCounts) {
+    let i = luck.below(5)
+    let j = (i + 1 + luck.below(4)) % 5
+    (cards_of(RESOURCE_ALL[i], 1 + luck.below(2).to_u8()), cards_of(RESOURCE_ALL[j], 1 + luck.below(2).to_u8()))
+}
+
+priv fn views_test_trade(state: State, active: u8, mut luck: ViewsLuck) -> Trade {
+    let trade = Trade.none()
+    let answers: Vec<TradeAnswer> = []
+    let terms = views_test_terms(mut luck)
+    for seat in 0..state.seats() {
+        if seat == active { continue }
+        let hand = state.players[seat].resources
+        let own = views_test_terms(mut luck)
+        match luck.below(4) {
+            0 => if hand.holds(terms.1) { answers.push(TradeAnswer { seat, accepted: true }) }
+            1 => answers.push(TradeAnswer { seat, accepted: false })
+            2 => if hand.holds(own.0) { trade.proposals.push(TradeProposal { seat, give: own.0, get: own.1 }) }
+            _ => {}
+        }
+    }
+    match luck.below(6) {
+        0 => {}
+        1 => trade.offer = .Some(.Request { give: NO_CARDS, get: terms.1 })
+        _ => trade.offer = .Some(.Offer { give: terms.0, get: terms.1, answers })
+    }
+    trade
+}
+
+/// Another sound state that differs only in what the viewer may not see: who holds which resource and
+/// development card, and the order of the deck. A spectator is a viewer above every seat.
+pub fn views_test_twin(state: State, viewer: u8, mut luck: ViewsLuck) -> State {
+    let twin = state.clone()
+    // Holders are the seats, and one more: the supply for resources, the deck for development cards.
+    let holders = state.players.len() + 1
+    for _i in 0..40u64 {
+        let one = luck.below(holders)
+        let two = luck.below(holders)
+        if one == two || one == viewer || two == viewer { continue }
+        if luck.below(3) > 0 { views_test_swap_resources(mut twin, one, two, luck.below(5), luck.below(5)) } else { views_test_swap_cards(mut twin, one, two, luck.below(5), luck.below(5)) }
+    }
+    views_test_shuffle(mut twin.deck, mut luck)
+    twin
+}
+
+/// One card each way, unless that shows in a supply level or takes a card that a trade proves.
+priv fn views_test_swap_resources(mut state: State, one: u64, two: u64, i: u64, j: u64) {
+    let bank = state.players.len()
+    let before = state.clone()
+    let from_one = if one == bank { state.supply } else { state.players[one].resources }
+    let from_two = if two == bank { state.supply } else { state.players[two].resources }
+    if from_one.by[i] == 0 || from_two.by[j] == 0 { return }
+    from_one.by[i] -= 1
+    from_one.by[j] += 1
+    from_two.by[j] -= 1
+    from_two.by[i] += 1
+    if one == bank { state.supply = from_one } else { state.players[one].resources = from_one }
+    if two == bank { state.supply = from_two } else { state.players[two].resources = from_two }
+    if views_supply(state.supply) != views_supply(before.supply) || !state_is_sound(state) { state = before }
+}
+
+/// Unplayed cards one each way. At the end of the game victory points are public (O-VIEW-7), so they stay.
+priv fn views_test_swap_cards(mut state: State, one: u64, two: u64, i: u64, j: u64) {
+    let over = state.phase is .Finished { .. }
+    let points = DevelopmentCard.VictoryPoint.index().to_u64()
+    if over && (i == points || j == points) { return }
+    let before = state.clone()
+    if !views_test_take(mut state, one, i) || !views_test_take(mut state, two, j) {
+        state = before
+        return
+    }
+    views_test_give(mut state, one, j)
+    views_test_give(mut state, two, i)
+}
+
+priv fn views_test_take(mut state: State, holder: u64, card: u64) -> bool {
+    if holder == state.players.len() {
+        for at in 0..state.deck.len() {
+            if state.deck[at] == DEVELOPMENT_CARD_ALL[card] {
+                let _ = try state.deck.swap_remove(at)
+                return true
+            }
+        }
+        return false
+    }
+    if state.players[holder].development.by[card] == 0 { return false }
+    state.players[holder].development.by[card] -= 1
+    true
+}
+
+priv fn views_test_give(mut state: State, holder: u64, card: u64) {
+    if holder == state.players.len() { state.deck.push(DEVELOPMENT_CARD_ALL[card]) } else { state.players[holder].development.by[card] += 1 }
+}
+
+/// Any move with small random data, for a seat that may or may not send it.
+pub fn views_test_move(state: State, mut luck: ViewsLuck) -> Move {
+    let terms = views_test_terms(mut luck)
+    let turn: u32 = if state.phase.turn() is .Some(t) { t.number } else { 1 }
+    if player_trade_seen(views_seat(state, 0)).offer is .Some(open) && open is .Offer { give, get, .. } && luck.below(2) == 0 { terms = (give, get) }
+    let seat = luck.below(4).to_u8()
+    match luck.below(24) {
+        0 => .RollFirst
+        1 => .PlaceSettlement(luck.below(54).to_u8())
+        2 => .PlaceRoad(luck.below(72).to_u8())
+        3 => .RollDice
+        4 => .PlayKnight
+        5 => .PlayRoadBuilding
+        6 => .PlayYearOfPlenty(terms.0)
+        7 => .PlayMonopoly(RESOURCE_ALL[luck.below(5)])
+        8 => .Discard(terms.0.plus(terms.1))
+        9 => .MoveRobber(luck.below(19).to_u8())
+        10 => .Steal(seat)
+        11 => .BuildRoad(luck.below(72).to_u8())
+        12 => .BuildSettlement(luck.below(54).to_u8())
+        13 => .BuildCity(luck.below(54).to_u8())
+        14 => .BuyDevelopment
+        15 => {
+            let i = luck.below(5)
+            .TradeSupply { give: RESOURCE_ALL[i], rate: 2 + luck.below(3).to_u8(), get: RESOURCE_ALL[(i + 1 + luck.below(4)) % 5] }
+        }
+        16 => .OfferTrade { give: terms.0, get: terms.1 }
+        17 => .CancelOffer
+        18 => .ConfirmTrade { seat, give: terms.0, get: terms.1 }
+        19 => .EndTurn
+        20 => .AcceptTrade { turn, give: terms.0, get: terms.1 }
+        21 => .DeclineTrade { turn, give: terms.0, get: terms.1 }
+        22 => .ProposeTrade { turn, give: terms.0, get: terms.1 }
+        _ => .WithdrawProposal
+    }
+}
+
+priv fn views_test_bytes(state: State, viewer: Viewer) -> str {
+    let w = std.bytes.Bytes.new()
+    views_for(state, viewer).write(mut w)
+    w.to_str() ?? "not text"
+}
+
+test "INV-5, R-INFO-1, R-INFO-2 and O-TRADE-10: hidden cards change no byte of a view" {
+    let luck = ViewsLuck { at: 11 }
+    let differ: u64 = 0
+    for n in 0..300u64 {
+        let state = views_test_state(n % 10, mut luck)
+        assert state_is_sound(state)
+        let viewer = luck.below(state.players.len() + 1).to_u8()
+        let who: Viewer = if viewer == state.seats() { .Spectator } else { .Seat(viewer) }
+        // A spectator shares its number with the supply and the deck, which must still take part.
+        let twin = views_test_twin(state, if who == .Spectator { 9 } else { viewer }, mut luck)
+        assert state_is_sound(twin)
+        if twin != state { differ += 1 }
+        assert views_test_bytes(twin, who) == views_test_bytes(state, who)
+    }
+    assert differ > 200
+}
+
+test "O-MOVE-2 and INV-5: hidden cards change no error" {
+    let luck = ViewsLuck { at: 12 }
+    for n in 0..200u64 {
+        let state = views_test_state(n % 10, mut luck)
+        let seat = luck.below(state.players.len()).to_u8()
+        let twin = views_test_twin(state, seat, mut luck)
+        for _i in 0..30u64 {
+            let move_ = views_test_move(state, mut luck)
+            assert fixture_answer(state, seat, .Good(move_)) == fixture_answer(twin, seat, .Good(move_))
+        }
+    }
+}
+
+test "O-TRADE-10: whether the active player can pay an open offer changes no byte for anybody else" {
+    let luck = ViewsLuck { at: 13 }
+    let pairs: u64 = 0
+    for _i in 0..1500u64 {
+        let state = views_test_state(7, mut luck)
+        let .Some(open) = player_trade_seen(views_seat(state, 0)).offer else { continue }
+        let .Offer { give, .. } = open else { continue }
+        let .Some(turn) = state.phase.turn() else { continue }
+        let viewer = seat_after(turn.active, state.seats())
+        let twin = views_test_twin(state, viewer, mut luck)
+        if state.players[turn.active].resources.holds(give) == twin.players[turn.active].resources.holds(give) { continue }
+        pairs += 1
+        assert views_test_bytes(twin, .Seat(viewer)) == views_test_bytes(state, .Seat(viewer))
+    }
+    assert pairs > 10
+}
+
+test "O-VIEW-1: a seat sees its own cards, with those bought this turn apart, and its points" {
+    let state = fixture_main()
+    state.receive(2, ResourceCounts { by: [1, 2, 0, 0, 3] })
+    state.players[2].development.by[1] = 2
+    let turn = fixture_turn()
+    turn.active = 2
+    turn.bought.by = [1, 1, 0, 0, 0]
+    state.set_turn(turn)
+    assert views_seat(state, 2).own == OwnCards {
+        resources: ResourceCounts { by: [1, 2, 0, 0, 3] }
+        development: DevelopmentCounts { by: [0, 2, 0, 0, 0] }
+        development_new: DevelopmentCounts { by: [1, 1, 0, 0, 0] }
+        points: 5
+    }
+    assert views_seat(state, 1).own == OwnCards { resources: NO_CARDS, development: NO_DEVELOPMENT, development_new: NO_DEVELOPMENT, points: 2 }
+}
+
+test "O-VIEW-2 and R-INFO-3: what everyone sees of a player and of the turn" {
+    let state = fixture_main()
+    state.receive(2, ResourceCounts { by: [1, 2, 0, 0, 3] })
+    state.players[2].development.by = [1, 2, 0, 0, 0]
+    state.players[2].played.by = [3, 0, 1, 0]
+    state.largest_army = .Some(2)
+    state.deck = [.Knight, .Monopoly]
+    let turn = Turn { number: 8, first: 1, active: 2, development_played: true, bought: DevelopmentCounts { by: [0, 1, 0, 0, 0] } }
+    state.set_turn(turn)
+    let all = views_public(state)
+    let seen = all.players[2].clone()
+    assert seen.resource_cards == 6 && seen.development_cards == 4 && seen.played == PlayedCounts { by: [3, 0, 1, 0] }
+    assert seen.colour == .Orange && seen.route_length == 1 && seen.public_points == 4
+    assert seen.roads_left == 13 && seen.settlements_left == 3 && seen.cities_left == 4
+    assert all.deck_cards == 2 && all.largest_army == .Some(2) && all.longest_road.is_none()
+    assert all.phase is .Main { turn: shown, .. } && shown == PublicTurn { number: 8, first: 1, active: 2, development_played: true }
+    for viewer in 0..4u8 { assert views_seat(state, viewer).public == all }
+    assert views_for(state, .Spectator) == .Spectator(all)
+}
+
+test "O-VIEW-3 and R-INFO-4: a supply stack shows none, one or two_or_more" {
+    let state = fixture_main()
+    state.supply = ResourceCounts { by: [0, 1, 2, 3, 19] }
+    assert views_public(state).supply == SupplyLevels { by: [.None, .One, .TwoOrMore, .TwoOrMore, .TwoOrMore] }
+}
+
+test "O-VIEW-2 and O-TIME-3: who must act, and what each still owes" {
+    let round: Vec<FirstPlayerRoll> = [FirstPlayerRoll { seat: 0, dice: .Some([1, 2]) }, FirstPlayerRoll { seat: 1, dice: .None }, FirstPlayerRoll { seat: 3, dice: .None }]
+    assert views_public(fixture_state(.FirstPlayer(round))).must_act == [1, 3]
+    assert views_public(fixture_state(.SetupSettlement { first: 1, round: 1, active: 2 })).must_act == [2]
+    assert views_public(fixture_state(.SetupRoad { first: 1, round: 1, active: 2, settlement: 19 })).must_act == [2]
+    let turn = fixture_turn()
+    turn.active = 1
+    for phase in [Phase.Roll(turn), .MoveRobber { turn, cause: .Seven, resume: .Roll }, .Steal { turn, resume: .Roll }, .Main { turn, dice: [1, 1], trade: Trade.none() }, .RoadBuilding { turn, remaining: 2, resume: .Roll }] {
+        assert views_public(fixture_state(phase)).must_act == [1]
+    }
+    assert views_public(fixture_state(.Finished(turn))).must_act.is_empty()
+    let discard = fixture_state(.Discard { turn, dice: [3, 4], pending: [0, 2] })
+    discard.receive(0, cards_of(.Ore, 8))
+    discard.receive(2, cards_of(.Wood, 15))
+    assert views_public(discard).must_act == [0, 2]
+    assert views_public(discard).phase is .Discard { owed, .. } && owed == [DiscardOwed { seat: 0, count: 4 }, DiscardOwed { seat: 2, count: 7 }]
+}
+
+test "O-VIEW-2 and R-ROB-4: the targets of a theft are public" {
+    let state = fixture_state(.Steal { turn: fixture_turn(), resume: .Roll })
+    let corners: Vec<u8> = []
+    for corner in HEX_CORNERS[9] {
+        state.buildings[corner] = .None
+        corners.push(corner)
+    }
+    state.robber = 9
+    state.buildings[corners[0]] = .Some(Building { seat: 3, piece: .City })
+    state.buildings[corners[2]] = .Some(Building { seat: 1, piece: .Settlement })
+    state.buildings[corners[4]] = .Some(Building { seat: 0, piece: .Settlement })
+    assert views_public(state).phase is .Steal { targets, .. } && targets == [1, 3]
+}
+
+test "O-VIEW-7 and R-WIN-6: at the end everyone sees victory points and totals, and no other hidden card" {
+    let turn = fixture_turn()
+    turn.bought.by = [1, 1, 0, 0, 0]
+    let state = fixture_state(.Finished(turn))
+    state.players[0].development.by = [0, 2, 0, 0, 1]
+    state.players[3].development.by = [2, 1, 0, 1, 0]
+    state.receive(3, cards_of(.Ore, 4))
+    let all = views_public(state)
+    assert all.phase is .Finished { winner, results, .. } && winner == 0 && results == [
+        PlayerResult { seat: 0, victory_point_cards: 3, points: 5 }, PlayerResult { seat: 1, victory_point_cards: 0, points: 2 },
+        PlayerResult { seat: 2, victory_point_cards: 0, points: 2 }, PlayerResult { seat: 3, victory_point_cards: 1, points: 3 },
+    ]
+    assert all.players[3].development_cards == 4 && all.players[3].resource_cards == 4 && all.players[3].public_points == 2
+    let other = state.clone()
+    other.players[3].development.by = [1, 1, 1, 1, 0]
+    assert views_public(other) == all
+}

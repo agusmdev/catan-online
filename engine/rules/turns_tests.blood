@@ -1,0 +1,74 @@
+namespace engine
+
+test "R-TURN-5, R-FIRST-3 and R-DEV-4: the next seat rolls and bought cards become playable" {
+    let state = fixture_main()
+    let _ = state.deck.remove(0)?
+    let turn = fixture_turn()
+    turn.bought.by[0] = 1
+    turn.active = 3
+    state.set_turn(turn)
+    let s = fixture_play(state, 3, .EndTurn, b"\x00\x00\x00\x00\x00\x00\x00\x00")?
+    assert s.state.players[3].development.of(.Knight) == 1
+    assert s.state.phase == .Roll(Turn { number: 2, ..fixture_turn() })
+    let all = s.log.deliveries(4)
+    assert all[4] == .Spectator([.TurnStarted { seat: 0, number: 2 }])
+}
+
+test "R-TURN-1 R-TURN-5 a turn ends when its player says so, and the next one starts with the roll" {
+    let state = building_game()
+    let after = building_play(state, 0, .EndTurn)?
+    assert after.state.phase == .Roll(Turn { number: 6, first: 0, active: 1, development_played: false, bought: NO_DEVELOPMENT })
+    assert after.log.told == [.Everyone(.TurnStarted { seat: 1, number: 6 })]
+    after.state.phase = state.phase.clone()
+    assert after.state == state
+}
+
+test "R-FIRST-3 the last seat is followed by seat 0" {
+    let state = building_game()
+    state.phase = .Main { turn: building_turn(3), dice: [3, 5], trade: Trade.none() }
+    let .Some(turn) = building_play(state, 3, .EndTurn)?.state.phase.turn() else { assert false }
+    assert turn.active == 0 && turn.number == 6
+}
+
+test "R-TURN-5 only the active player ends the turn, and only in the action phase" {
+    let state = building_game()
+    assert building_refused(state, 1, .EndTurn, .SeatMayNotAct, "R-TURN-6")
+    let turn = building_turn(0)
+    let others: [Phase; 5] = [
+        .Roll(turn), .Discard { turn, dice: [3, 4], pending: [0] }, .MoveRobber { turn, cause: .Seven, resume: .Main([3, 4]) },
+        .Steal { turn, resume: .Main([3, 4]) }, .RoadBuilding { turn, remaining: 1, resume: .Main([3, 4]) },
+    ]
+    for phase in others {
+        state.phase = phase.clone()
+        assert building_refused(state, 0, .EndTurn, .WrongPhase, "O-MOVE-1")
+    }
+}
+
+test "R-TURN-2 the dice are rolled once, before the action phase" {
+    let state = building_game()
+    assert building_refused(state, 0, .RollDice, .WrongPhase, "O-MOVE-1")
+    state.phase = .Roll(building_turn(0))
+    assert order_check(views_seat(state, 0), .Good(.RollDice))? == Move.RollDice
+}
+
+test "R-DEV-3 R-DEV-4 the end of a turn makes bought cards playable and allows a card again" {
+    let state = building_game()
+    let turn = building_turn(0)
+    turn.development_played = true
+    turn.bought = DevelopmentCounts { by: [2, 1, 0, 0, 1] }
+    state.set_turn(turn)
+    state.players[0].development = DevelopmentCounts { by: [1, 0, 1, 0, 0] }
+    let after = building_play(state, 0, .EndTurn)?.state.clone()
+    assert after.players[0].development == DevelopmentCounts { by: [3, 1, 1, 0, 1] }
+    assert after.players[1].development == NO_DEVELOPMENT
+    let .Some(next) = after.phase.turn() else { assert false }
+    assert !next.development_played && next.bought == NO_DEVELOPMENT
+}
+
+test "O-TRADE-7 the end of the turn closes what was open" {
+    let state = building_game()
+    let proposal = TradeProposal { seat: 1, give: cards_of(.Wood, 1), get: cards_of(.Ore, 1) }
+    state.receive(1, cards_of(.Wood, 1))
+    state.set_trade(Trade { offer: .Some(.Request { give: NO_CARDS, get: cards_of(.Wood, 1) }), proposals: [proposal] })
+    assert building_play(state, 0, .EndTurn)?.state.phase is .Roll { .. }
+}

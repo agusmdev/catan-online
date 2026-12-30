@@ -1,0 +1,135 @@
+/// E9. Development cards (R-DEV). A knight counts when played (R-ARMY-3): core/step.blood updates the award
+/// after the move. `s.state.phase.resume()` is the return phase of a card.
+namespace engine
+
+/// The deck and the cards.
+pub fn development_buy_check(view: SeatView) -> Checks {
+    Checks {
+        nothing_left: broken(view.public.deck_cards == 0, "R-DEV-1")
+        not_enough_cards: broken(!view.own.resources.holds(COST_DEVELOPMENT), "R-BLD-1")
+    }
+}
+
+/// Takes the top card into `turn.bought`, where it waits for the end of the turn (R-DEV-4).
+pub fn development_buy(mut s: Step) {
+    let .Some(turn) = s.state.phase.turn() else { return }
+    let card = s.state.deck[0]
+    let _ = s.state.deck.remove(0) ?? card
+    s.state.pay(s.seat, COST_DEVELOPMENT)
+    turn.bought.by[card.index()] += 1
+    s.state.set_turn(turn)
+    s.log.whisper(.DevelopmentBoughtSeen { seat: s.seat, card })
+}
+
+/// Why the seat cannot play this card now, in the order of contracts/engine.md.
+priv fn development_unplayable(view: SeatView, card: PlayableCard) -> Option<str> {
+    let held = card.held()
+    if view.own.development.of(held) == 0 {
+        return if view.own.development_new.of(held) == 0 { .Some("O-MOVE-1") } else { .Some("R-DEV-4") }
+    }
+    let played = match view.public.phase {
+        .Roll { turn } => turn.development_played
+        .Main { turn, .. } => turn.development_played
+        _ => false
+    }
+    broken(played, "R-DEV-3")
+}
+
+/// Spends the card. Returns the turn, which now has its one card played (R-DEV-3).
+priv fn development_spend(mut s: Step, turn: Turn, card: PlayableCard) -> Turn {
+    s.state.players[s.seat].development.by[card.held().index()] -= 1
+    s.state.players[s.seat].played.by[card.index()] += 1
+    s.log.tell(.DevelopmentPlayed { seat: s.seat, card })
+    let after = Turn { development_played: true, ..turn }
+    s.state.set_turn(after)
+    after
+}
+
+/// That a knight is playable now.
+pub fn development_knight_check(view: SeatView) -> Checks {
+    Checks { card_not_playable: development_unplayable(view, .Knight) }
+}
+
+/// Plays it and enters `move_robber`. Nobody discards (R-ROB-10).
+pub fn development_knight(mut s: Step) {
+    let .Some(turn) = s.state.phase.turn() else { return }
+    let resume = s.state.phase.resume()
+    let after = development_spend(mut s, turn, .Knight)
+    s.state.phase = .MoveRobber { turn: after, cause: .Knight, resume }
+}
+
+/// That the card is playable now. No road or edge is needed (R-DEV-9).
+pub fn development_road_building_check(view: SeatView) -> Checks {
+    Checks { card_not_playable: development_unplayable(view, .RoadBuilding) }
+}
+
+/// Plays it and enters `road_building`, or stays if road_possible says no.
+pub fn development_road_building(mut s: Step) {
+    let .Some(turn) = s.state.phase.turn() else { return }
+    let resume = s.state.phase.resume()
+    let after = development_spend(mut s, turn, .RoadBuilding)
+    if road_possible(s.state.buildings, s.state.roads, s.seat) { s.state.phase = .RoadBuilding { turn: after, remaining: 2, resume } }
+}
+
+/// The edge.
+pub fn development_free_road_check(view: SeatView, edge: u8) -> Checks {
+    let all = view.public
+    if all.roads[edge].is_some() { return Checks { illegal_target: .Some("R-BLD-3") } }
+    Checks { illegal_target: broken(!edge_joins_network(all.buildings, all.roads, view.seat, edge), "R-BLD-4") }
+}
+
+/// The road; then the second one if it can be built (R-DEV-9), or the return phase.
+pub fn development_free_road(mut s: Step, edge: u8) {
+    let .RoadBuilding { turn, remaining, resume } = s.state.phase else { return }
+    s.state.roads[edge] = .Some(s.seat)
+    s.log.tell(.RoadBuilt { seat: s.seat, edge, source: .RoadBuilding })
+    let again = remaining == 2 && road_possible(s.state.buildings, s.state.roads, s.seat)
+    s.state.phase = if again { .RoadBuilding { turn, remaining: 1, resume } } else { resume.phase(turn) }
+}
+
+/// That the card is playable, how many cards (R-DEV-11) and the supply.
+pub fn development_year_of_plenty_check(view: SeatView, cards: ResourceCounts) -> Checks {
+    let seen: u8 = 0
+    let short = false
+    for i in 0..5u64 {
+        let there: u8 = match view.public.supply.by[i] {
+            .None => 0
+            .One => 1
+            .TwoOrMore => 2
+        }
+        seen += there
+        if cards.by[i] > there { short = true }
+    }
+    Checks {
+        card_not_playable: development_unplayable(view, .YearOfPlenty)
+        illegal_target: broken(cards.total() != std.num.min(seen, 2), "R-DEV-10")
+        supply_empty: broken(short, "R-DEV-11")
+    }
+}
+
+/// Plays it and takes the cards.
+pub fn development_year_of_plenty(mut s: Step, cards: ResourceCounts) {
+    let .Some(turn) = s.state.phase.turn() else { return }
+    let _ = development_spend(mut s, turn, .YearOfPlenty)
+    s.state.receive(s.seat, cards)
+    s.log.tell(.YearOfPlentyTaken { seat: s.seat, cards })
+}
+
+/// That the card is playable now.
+pub fn development_monopoly_check(view: SeatView) -> Checks {
+    Checks { card_not_playable: development_unplayable(view, .Monopoly) }
+}
+
+/// Plays it and collects the cards.
+pub fn development_monopoly(mut s: Step, resource: Resource) {
+    let .Some(turn) = s.state.phase.turn() else { return }
+    let _ = development_spend(mut s, turn, .Monopoly)
+    let losses: Vec<MonopolyLoss> = []
+    for seat in 0..s.state.seats() {
+        let count = s.state.players[seat].resources.of(resource)
+        if seat == s.seat || count == 0 { continue }
+        s.state.hand_over(seat, s.seat, cards_of(resource, count))
+        losses.push(MonopolyLoss { seat, count })
+    }
+    s.log.tell(.MonopolyTaken { seat: s.seat, resource, losses })
+}

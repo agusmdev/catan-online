@@ -1,0 +1,80 @@
+namespace engine
+
+test "cards that move keep the total (INV-1)" {
+    let state = fixture_main()
+    state.receive(1, ResourceCounts { by: [1, 2, 0, 0, 3] })
+    state.hand_over(1, 2, cards_of(.Ore, 2))
+    state.pay(1, cards_of(.Brick, 1))
+    assert state.players[1].resources == ResourceCounts { by: [1, 1, 0, 0, 1] }
+    assert state.players[2].resources == cards_of(.Ore, 2)
+    assert state.supply == ResourceCounts { by: [18, 18, 19, 19, 16] }
+    assert state_is_sound(state)
+}
+
+test "R-WIN-1: points" {
+    let state = fixture_main()
+    assert state.points(0) == 2
+    state.buildings[31] = .Some(Building { seat: 0, piece: .City })
+    state.longest_road = .Some(0)
+    state.largest_army = .Some(0)
+    state.players[0].development.by[DevelopmentCard.VictoryPoint.index()] = 1
+    let turn = fixture_turn()
+    turn.bought.by[DevelopmentCard.VictoryPoint.index()] = 1
+    state.set_turn(turn)
+    assert state.public_points(0) == 7 && state.points(0) == 9 && state.points(1) == 2
+}
+
+test "placement: the distance rule and connections (R-BLD-4 to R-BLD-6)" {
+    let state = fixture_main()
+    assert !corner_keeps_distance(state.buildings, 36) && corner_keeps_distance(state.buildings, 0)
+    assert corner_on_own_road(state.roads, 0, 36) && !corner_on_own_road(state.roads, 1, 36)
+    let on = edge_between(false, 36, 41) ?? 99
+    assert edge_joins_network(state.buildings, state.roads, 0, on)
+    // 41 has a building of seat 3, so seat 0 cannot go on from there, but can still reach it from 36.
+    state.roads[on] = .Some(0)
+    assert !edge_joins_network(state.buildings, state.roads, 0, edge_between(false, 41, 46) ?? 99)
+    assert road_possible(state.buildings, state.roads, 0)
+}
+
+test "impossible states are refused, not trusted" {
+    let seat = fixture_main()
+    seat.longest_road = .Some(4)
+    assert !state_is_sound(seat)
+    let cards = fixture_main()
+    cards.supply.by[0] = 18
+    assert !state_is_sound(cards)
+    let deck = fixture_main()
+    deck.deck.push(.Knight)
+    assert !state_is_sound(deck)
+    let colours = fixture_main()
+    colours.config.colours.push(.Blue)
+    assert !state_is_sound(colours)
+    assert !state_is_sound(fixture_state(.Discard { turn: fixture_turn(), dice: [3, 4], pending: [0] }))
+    assert !state_is_sound(fixture_state(.Steal { turn: fixture_turn(), resume: .Roll }))
+    assert !state_is_sound(fixture_state(.SetupRoad { first: 0, round: 1, active: 1, settlement: 31 }))
+}
+
+test "R-BLD-6: the distance rule at all 54 corners, on every side" {
+    for built in 0..54u8 {
+        let buildings: [Option<Building>; 54] = [.None; 54]
+        buildings[built] = .Some(Building { seat: 2, piece: .Settlement })
+        for corner in 0..54u8 {
+            let near = false
+            for ends in EDGE_CORNERS {
+                if (ends[0] == built && ends[1] == corner) || (ends[1] == built && ends[0] == corner) { near = true }
+            }
+            assert corner_keeps_distance(buildings, corner) == !near
+        }
+    }
+}
+
+test "R-SET-6: a hand that setup cannot give is refused, so the supply can always pay the starting cards" {
+    let state = fixture_state(.SetupSettlement { first: 1, round: 2, active: 0 })
+    assert state_is_sound(state)
+    state.receive(1, cards_of(.Wood, 3))
+    assert state_is_sound(state)
+    state.receive(1, cards_of(.Wood, 16))
+    assert !state_is_sound(state)
+    state.phase = fixture_main().phase
+    assert state_is_sound(state)
+}

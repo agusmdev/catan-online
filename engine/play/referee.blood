@@ -1,0 +1,338 @@
+/// Who may do what: O-MOVE-1 and the table of contracts/engine.md, written again from the contracts. It reads the
+/// whole state, not a view, so it also shows when a view lacks something that a rule needs.
+namespace play
+
+/// The error a seat must get, and the row of the table in words.
+@derive(Eq)
+pub struct Refused { pub code: engine.ErrorCode, pub rule: str, pub why: str }
+
+priv fn no(code: engine.ErrorCode, rule: str, why: str) -> Option<Refused> { .Some(Refused { code, rule: rule.clone(), why: why.clone() }) }
+
+pub fn sum(by: [u8; 5]) -> u32 { by[0].to_u32() + by[1].to_u32() + by[2].to_u32() + by[3].to_u32() + by[4].to_u32() }
+
+pub fn covers(have: [u8; 5], want: [u8; 5]) -> bool {
+    have[0] >= want[0] && have[1] >= want[1] && have[2] >= want[2] && have[3] >= want[3] && have[4] >= want[4]
+}
+
+pub fn seats_of(state: engine.State) -> u8 { state.players.len().to_u8() }
+
+/// Whether this number is the partner's part of a turn (R-BIG-8, O-BIG-1).
+pub fn is_partner(state: engine.State, number: u32) -> bool { many(state) && number % 2 == 0 }
+
+/// The error for this move, or none if it is legal.
+pub fn judge(map: Island, state: engine.State, seat: u8, move_: engine.Move) -> Option<Refused> {
+    if state.phase is .Finished { .. } { return no(.GameFinished, "O-MOVE-1", "finished") }
+    if wrong_phase(state.phase, move_) is .Some(refused) { return .Some(refused) }
+    if wrong_seat(state, seat, move_) is .Some(refused) { return .Some(refused) }
+    if malformed(move_) is .Some(refused) { return .Some(refused) }
+    if off_board(state, move_) { return no(.MalformedMove, "O-MOVE-1", "a place or number that this game does not have") }
+    let hand = state.players[seat].resources.by
+    match move_ {
+        .RollFirst | .RollDice | .EndTurn | .OfferTrade { .. } => .None
+        .PlaceSettlement { corner } => {
+            if state.buildings[corner].is_some() { return no(.IllegalTarget, "R-SET-3", "corner taken in setup") }
+            if crowded(map, state, corner) { return no(.IllegalTarget, "R-BLD-6", "too close in setup") }
+            .None
+        }
+        .PlaceRoad { edge } => {
+            if state.phase is .SetupRoad { settlement, .. } {
+                if state.roads[edge].is_some() || !map.touches(edge, settlement) { return no(.IllegalTarget, "R-SET-4", "setup road") }
+                return .None
+            }
+            bad_edge(map, state, seat, edge)
+        }
+        .PlayKnight => unplayable(state, seat, 0)
+        .PlayRoadBuilding => unplayable(state, seat, 2)
+        .PlayMonopoly { .. } => unplayable(state, seat, 4)
+        .PlayYearOfPlenty { cards } => {
+            if unplayable(state, seat, 3) is .Some(refused) { return .Some(refused) }
+            if sum(cards.by) != std.num.min(sum(state.supply.by), 2) { return no(.IllegalTarget, "R-DEV-10", "wrong number of cards") }
+            if !covers(state.supply.by, cards.by) { return no(.SupplyEmpty, "R-DEV-11", "year_of_plenty") }
+            .None
+        }
+        .Discard { cards } => {
+            if sum(cards.by) != sum(hand) / 2 { return no(.IllegalTarget, "R-SEVEN-1", "wrong number of cards") }
+            if !covers(hand, cards.by) { return no(.NotEnoughCards, "R-SEVEN-1", "discard") }
+            .None
+        }
+        .MoveRobber { hex } => if hex == state.robber { no(.IllegalTarget, "R-ROB-2", "same hex") } else { .None }
+        .Steal { seat: victim } => if victims(state, state.robber, seat)[victim] { .None } else { no(.IllegalTarget, "R-ROB-4", "not a target") }
+        .BuildRoad { edge } => {
+            if count_roads(state, seat) >= 15 { return no(.NothingLeft, "R-BLD-2", "road") }
+            if bad_edge(map, state, seat, edge) is .Some(refused) { return .Some(refused) }
+            unpaid(hand, PRICE_ROAD, "road")
+        }
+        .BuildSettlement { corner } => {
+            if count_buildings(state, seat, .Settlement) >= 5 { return no(.NothingLeft, "R-BLD-2", "settlement") }
+            let joined = false
+            for edge in map.roads_at[corner] {
+                if edge != NOWHERE && state.roads[edge] == .Some(seat) { joined = true }
+            }
+            if state.buildings[corner].is_some() || !joined { return no(.IllegalTarget, "R-BLD-5", "corner taken or no own road") }
+            if crowded(map, state, corner) { return no(.IllegalTarget, "R-BLD-6", "too close") }
+            unpaid(hand, PRICE_SETTLEMENT, "settlement")
+        }
+        .BuildCity { corner } => {
+            if count_buildings(state, seat, .City) >= 4 { return no(.NothingLeft, "R-BLD-2", "city") }
+            let own = if state.buildings[corner] is .Some(b) { b.seat == seat && b.piece == .Settlement } else { false }
+            if !own { return no(.IllegalTarget, "R-BLD-7", "no own settlement") }
+            unpaid(hand, PRICE_CITY, "city")
+        }
+        .BuyDevelopment => {
+            if state.deck.is_empty() { return no(.NothingLeft, "R-DEV-1", "empty deck") }
+            unpaid(hand, PRICE_CARD, "development card")
+        }
+        .TradeSupply { give, rate, get } => {
+            if !has_rate(map, state, seat, give.index(), rate) {
+                return if rate == 3 { no(.IllegalTarget, "R-TRADE-9", "no right to rate 3") } else { no(.IllegalTarget, "R-TRADE-10", "no right to rate 2") }
+            }
+            if hand[give.index()] < rate { return no(.NotEnoughCards, "R-TRADE-8", "trade_supply") }
+            if state.supply.by[get.index()] == 0 { return no(.SupplyEmpty, "R-TRADE-12", "trade_supply") }
+            .None
+        }
+        .CancelOffer => if table(state).offer.is_none() { no(.IllegalTarget, "O-TRADE-3", "no offer to cancel") } else { .None }
+        .WithdrawProposal => {
+            for one in table(state).proposals {
+                if one.seat == seat { return .None }
+            }
+            no(.IllegalTarget, "O-TRADE-3", "no proposal to withdraw")
+        }
+        .ConfirmTrade { seat: partner, give, get } => {
+            let open = false
+            for one in table(state).proposals {
+                if one.seat == partner && one.get == give && one.give == get { open = true }
+            }
+            if table(state).offer is .Some(offer) && offer is .Offer { give: g, get: q, answers } && g == give && q == get {
+                for one in answers {
+                    if one.seat == partner && one.accepted { open = true }
+                }
+            }
+            if !open { return no(.IllegalTarget, "O-TRADE-5", "not the open terms") }
+            if !covers(hand, give.by) { return no(.NotEnoughCards, "O-TRADE-6", "confirm_trade") }
+            .None
+        }
+        .AcceptTrade { turn, give, get } => {
+            if bad_answer(state, seat, turn, give, get, true) is .Some(refused) { return .Some(refused) }
+            if !covers(hand, get.by) { return no(.NotEnoughCards, "O-TRADE-4", "accept_trade") }
+            .None
+        }
+        .DeclineTrade { turn, give, get } => bad_answer(state, seat, turn, give, get, false)
+        .ProposeTrade { turn, give, .. } => {
+            if turn != turn_number(state) { return no(.IllegalTarget, "O-TRADE-3", "proposal for another turn") }
+            if !covers(hand, give.by) { return no(.NotEnoughCards, "O-TRADE-4", "propose_trade") }
+            .None
+        }
+    }
+}
+
+/// The table of rules.md section 14, phase by phase.
+priv fn wrong_phase(phase: engine.Phase, m: engine.Move) -> Option<Refused> {
+    let card = m is .PlayKnight | .PlayRoadBuilding | .PlayYearOfPlenty { .. } | .PlayMonopoly { .. }
+    let builds = m is .BuildRoad { .. } | .BuildSettlement { .. } | .BuildCity { .. } | .BuyDevelopment
+    let trades = m is .TradeSupply { .. } | .OfferTrade { .. } | .CancelOffer | .ConfirmTrade { .. } || is_answer(m)
+    let fits = match phase {
+        .FirstPlayer { .. } => m is .RollFirst
+        .SetupSettlement { .. } => m is .PlaceSettlement { .. }
+        .SetupRoad { .. } => m is .PlaceRoad { .. }
+        .Roll { .. } => card || m is .RollDice
+        .Discard { .. } => m is .Discard { .. }
+        .MoveRobber { .. } => m is .MoveRobber { .. }
+        .Steal { .. } => m is .Steal { .. }
+        .Main { .. } => card || builds || trades || m is .EndTurn
+        .RoadBuilding { .. } => m is .PlaceRoad { .. }
+        .Finished { .. } => false
+    }
+    if fits { return .None }
+    let before_action = phase is .Roll { .. } | .Discard { .. } | .MoveRobber { .. } | .Steal { .. }
+    if before_action && (builds || trades) { no(.WrongPhase, "R-TURN-3", "builds or trades too early") } else { no(.WrongPhase, "O-MOVE-1", "other") }
+}
+
+pub fn is_answer(m: engine.Move) -> bool { m is .AcceptTrade { .. } | .DeclineTrade { .. } | .ProposeTrade { .. } | .WithdrawProposal }
+
+priv fn wrong_seat(state: engine.State, seat: u8, m: engine.Move) -> Option<Refused> {
+    match state.phase {
+        .FirstPlayer { round } => {
+            for one in round {
+                if one.seat == seat && one.dice.is_none() { return .None }
+            }
+            no(.SeatMayNotAct, "R-FIRST-1", "rolled already")
+        }
+        .SetupSettlement { active, .. } => if active == seat { .None } else { no(.SeatMayNotAct, "R-SET-1", "setup") }
+        .SetupRoad { active, .. } => if active == seat { .None } else { no(.SeatMayNotAct, "R-SET-1", "setup") }
+        .Discard { pending, .. } => if pending.contains(seat) { .None } else { no(.SeatMayNotAct, "R-SEVEN-1", "owes no discard") }
+        _ => {
+            let talks = is_answer(m) || m is .OfferTrade { .. } | .CancelOffer | .ConfirmTrade { .. }
+            if talks && is_partner(state, turn_number(state)) { return no(.SeatMayNotAct, "R-BIG-10", "a trade in the partner's part") }
+            let own = active_of(state) == seat
+            if own != is_answer(m) { return .None }
+            if !own { return no(.SeatMayNotAct, "R-TURN-6", "an opponent") }
+            if m is .AcceptTrade { .. } | .DeclineTrade { .. } { no(.SeatMayNotAct, "O-TRADE-2", "the active player answers") } else { no(.SeatMayNotAct, "O-TRADE-3", "the active player proposes") }
+        }
+    }
+}
+
+/// A game of 3 or 4 has 54 corners, 72 edges, 19 hexes and 19 cards of a kind; the large one 80, 109, 30 and 24.
+priv fn off_board(state: engine.State, m: engine.Move) -> bool {
+    if many(state) { return false }
+    match m {
+        .PlaceSettlement { corner } | .BuildSettlement { corner } | .BuildCity { corner } => corner > 53
+        .PlaceRoad { edge } | .BuildRoad { edge } => edge > 71
+        .MoveRobber { hex } => hex > 18
+        .PlayYearOfPlenty { cards } | .Discard { cards } => over_19(cards)
+        .OfferTrade { give, get } | .ConfirmTrade { give, get, .. } => over_19(give) || over_19(get)
+        .AcceptTrade { give, get, .. } | .DeclineTrade { give, get, .. } | .ProposeTrade { give, get, .. } => over_19(give) || over_19(get)
+        _ => false
+    }
+}
+
+priv fn over_19(c: engine.ResourceCounts) -> bool { c.by[0] > 19 || c.by[1] > 19 || c.by[2] > 19 || c.by[3] > 19 || c.by[4] > 19 }
+
+/// What the values of a Move can still have wrong.
+priv fn malformed(m: engine.Move) -> Option<Refused> {
+    match m {
+        .TradeSupply { give, rate, get } => if rate < 2 || rate > 4 || give == get { no(.MalformedMove, "R-TRADE-8", "trade_supply") } else { .None }
+        .Discard { cards } => if sum(cards.by) == 0 { no(.MalformedMove, "R-SEVEN-1", "discard of nothing") } else { .None }
+        .OfferTrade { give, get } => {
+            if sum(give.by) == 0 && sum(get.by) == 0 { return no(.MalformedMove, "O-TRADE-9", "both sides empty") }
+            both_sides(give, get)
+        }
+        .ConfirmTrade { give, get, .. } => two_sided(give, get)
+        .AcceptTrade { give, get, .. } => two_sided(give, get)
+        .DeclineTrade { give, get, .. } => two_sided(give, get)
+        .ProposeTrade { give, get, .. } => two_sided(give, get)
+        _ => .None
+    }
+}
+
+priv fn two_sided(give: engine.ResourceCounts, get: engine.ResourceCounts) -> Option<Refused> {
+    if sum(give.by) == 0 || sum(get.by) == 0 { return no(.MalformedMove, "R-TRADE-2", "an empty side") }
+    both_sides(give, get)
+}
+
+priv fn both_sides(give: engine.ResourceCounts, get: engine.ResourceCounts) -> Option<Refused> {
+    for i in 0..5u64 {
+        if give.by[i] != 0 && get.by[i] != 0 { return no(.MalformedMove, "R-TRADE-5", "one resource on both sides") }
+    }
+    .None
+}
+
+/// R-BLD-6.
+priv fn crowded(map: Island, state: engine.State, corner: u8) -> bool {
+    for edge in map.roads_at[corner] {
+        if edge != NOWHERE && state.buildings[map.other_end(edge, corner)].is_some() { return true }
+    }
+    false
+}
+
+/// R-BLD-3 and R-BLD-4.
+pub fn bad_edge(map: Island, state: engine.State, seat: u8, edge: u8) -> Option<Refused> {
+    if state.roads[edge].is_some() { return no(.IllegalTarget, "R-BLD-3", "edge taken") }
+    for corner in map.ends[edge] {
+        if state.buildings[corner] is .Some(b) {
+            if b.seat == seat { return .None }
+            continue
+        }
+        for other in map.roads_at[corner] {
+            if other != NOWHERE && state.roads[other] == .Some(seat) { return .None }
+        }
+    }
+    no(.IllegalTarget, "R-BLD-4", "not connected")
+}
+
+/// R-DEV-9.
+pub fn can_lay_road(map: Island, state: engine.State, seat: u8) -> bool {
+    if count_roads(state, seat) >= 15 { return false }
+    for edge in 0..state.roads.len().to_u8() {
+        if bad_edge(map, state, seat, edge).is_none() { return true }
+    }
+    false
+}
+
+priv fn unpaid(hand: [u8; 5], price: [u8; 5], what: str) -> Option<Refused> { if covers(hand, price) { .None } else { no(.NotEnoughCards, "R-BLD-1", what) } }
+
+priv fn unplayable(state: engine.State, seat: u8, kind: u64) -> Option<Refused> {
+    let .Some(turn) = turn_of(state.phase) else { return .None }
+    if state.players[seat].development.by[kind] == 0 {
+        return if turn.bought.by[kind] == 0 { no(.CardNotPlayable, "O-MOVE-1", "no such card") } else { no(.CardNotPlayable, "R-DEV-4", "bought this turn") }
+    }
+    if turn.development_played { no(.CardNotPlayable, "R-DEV-3", "second card this turn") } else { .None }
+}
+
+/// R-TRADE-8 to R-TRADE-11.
+pub fn has_rate(map: Island, state: engine.State, seat: u8, give: u8, rate: u8) -> bool {
+    if rate == 4 { return true }
+    for corner in 0..state.buildings.len().to_u8() {
+        let mine = if state.buildings[corner] is .Some(b) { b.seat == seat } else { false }
+        if !mine { continue }
+        for port in state.board.ports {
+            let fits = match port {
+                .Any { edge } => rate == 3 && map.touches(edge, corner)
+                .Resource { edge, resource } => rate == 2 && resource.index() == give && map.touches(edge, corner)
+            }
+            if fits { return true }
+        }
+    }
+    false
+}
+
+priv fn bad_answer(state: engine.State, seat: u8, turn: u32, give: engine.ResourceCounts, get: engine.ResourceCounts, yes: bool) -> Option<Refused> {
+    let .Some(open) = table(state).offer else { return no(.IllegalTarget, "O-TRADE-2", "no such offer") }
+    match open {
+        .Request { .. } => no(.IllegalTarget, "O-TRADE-9", "answer to a request")
+        .Offer { give: g, get: q, answers } => {
+            if turn != turn_number(state) || g != give || q != get { return no(.IllegalTarget, "O-TRADE-2", "no such offer") }
+            for one in answers {
+                if one.seat == seat && one.accepted == yes { return no(.IllegalTarget, "O-MOVE-1", "same answer again") }
+            }
+            .None
+        }
+    }
+}
+
+/// Opponents of `active` with a building on the hex (R-ROB-3).
+pub fn victims(state: engine.State, hex: u8, active: u8) -> [bool; 6] {
+    let there: [bool; 6] = [false; 6]
+    for corner in corners_of(many(state), hex) {
+        if state.buildings[corner] is .Some(b) && b.seat != active { there[b.seat] = true }
+    }
+    there
+}
+
+pub fn count_roads(state: engine.State, seat: u8) -> u8 {
+    let n: u8 = 0
+    for one in state.roads {
+        if one is .Some(s) && s == seat { n += 1 }
+    }
+    n
+}
+
+pub fn count_buildings(state: engine.State, seat: u8, piece: engine.Piece) -> u8 {
+    let n: u8 = 0
+    for one in state.buildings {
+        if one is .Some(b) && b.seat == seat && b.piece == piece { n += 1 }
+    }
+    n
+}
+
+pub fn turn_of(phase: engine.Phase) -> Option<engine.Turn> {
+    match phase {
+        .FirstPlayer { .. } | .SetupSettlement { .. } | .SetupRoad { .. } => .None
+        .Roll { turn } => .Some(turn)
+        .Discard { turn, .. } => .Some(turn)
+        .MoveRobber { turn, .. } => .Some(turn)
+        .Steal { turn, .. } => .Some(turn)
+        .Main { turn, .. } => .Some(turn)
+        .RoadBuilding { turn, .. } => .Some(turn)
+        .Finished { turn } => .Some(turn)
+    }
+}
+
+/// The active player, or NOWHERE before the first turn.
+pub fn active_of(state: engine.State) -> u8 { if turn_of(state.phase) is .Some(turn) { turn.active } else { NOWHERE } }
+
+pub fn turn_number(state: engine.State) -> u32 { if turn_of(state.phase) is .Some(turn) { turn.number } else { 0 } }
+
+/// What is open between players.
+pub fn table(state: engine.State) -> engine.Trade {
+    if state.phase is .Main { trade, .. } { trade.clone() } else { engine.Trade { offer: .None, proposals: [] } }
+}

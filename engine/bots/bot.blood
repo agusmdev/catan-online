@@ -1,0 +1,127 @@
+/// Bots (O-BOT). `bot_move` answers for one seat, from what that seat sees and nothing else. It has no memory:
+/// everything it must know about the turn so far is in the view.
+///
+/// A turn always ends. Each move of the active player spends cards, plays the one card of the turn, climbs the
+/// two steps of an offer, or takes a trade that raises `bot_worth`, which cannot go on.
+namespace engine
+
+/// The bot's move, or none if it has nothing to do.
+pub fn bot_move(view: SeatView, level: BotLevel, entropy: [u8]) -> Option<Move> {
+    let chosen = bot_choose(view, bot_style(level), entropy)
+    // The tests show that every choice is legal. If one ever is not, a game must still go on.
+    if chosen is .Some(move_) && !bot_is_legal(view, move_) { return legal_moves(view).default }
+    chosen
+}
+
+pub fn bot_is_legal(view: SeatView, move_: Move) -> bool {
+    try {
+        let _ = order_check(view, .Good(move_))?
+        true
+    } catch {
+        Refusal { .. } => false
+    }
+}
+
+/// The choice before the safety net of `bot_move`.
+pub fn bot_choose(view: SeatView, style: BotStyle, entropy: [u8]) -> Option<Move> {
+    let all = view.public
+    let luck = BotLuck.new(entropy)
+    if !all.must_act.contains(view.seat) {
+        if all.phase is .Main { turn, trade, .. } { return bot_trade_answer(view, style, turn, trade) }
+        return .None
+    }
+    match all.phase {
+        .FirstPlayer { .. } => .Some(.RollFirst)
+        .SetupSettlement { first, round, .. } => .Some(.PlaceSettlement(bot_setup_corner(bot_sight(view, style), first, round, mut luck)))
+        .SetupRoad { settlement, .. } => .Some(.PlaceRoad(bot_setup_edge(bot_sight(view, style), settlement)))
+        .Roll { turn } => {
+            if !turn.development_played && view.own.development.of(.Knight) > 0 && bot_knight_first(bot_sight(view, style), view) { return .Some(.PlayKnight) }
+            .Some(.RollDice)
+        }
+        .Discard { .. } => .Some(.Discard(bot_discard(bot_sight(view, style), view)))
+        .MoveRobber { .. } => .Some(.MoveRobber(bot_robber_hex(bot_sight(view, style), view, mut luck)))
+        .Steal { targets, .. } => .Some(.Steal(bot_robber_victim(bot_sight(view, style), targets)))
+        .Main { turn, trade, .. } => .Some(bot_main(view, style, turn, trade))
+        .RoadBuilding { .. } => .Some(.PlaceRoad(bot_free_road(bot_sight(view, style), view)))
+        .Finished { .. } => .None
+    }
+}
+
+/// The active player's next move.
+priv fn bot_main(view: SeatView, style: BotStyle, turn: PublicTurn, trade: Trade) -> Move {
+    let b = bot_sight(view, style)
+    let goals = bot_goals(b, view)
+    if bot_trade_confirm(b, view, goals, trade) is .Some(move_) { return move_ }
+    if !turn.development_played && bot_card(b, view, goals) is .Some(move_) { return move_ }
+    let plan = bot_plan(b, goals)
+    if plan.first is .Some(n) {
+        let goal = goals[n]
+        let step = bot_step(goal)
+        if b.hand.holds(step.1) { return step.0 }
+        if plan.ticks > 0 && bot_spare_card(b, view, goals, goal) is .Some(move_) { return move_ }
+        // Nobody trades with the partner of a paired turn (R-BIG-10).
+        if !turns_is_paired(turn.number, view.public.players.len()) && bot_trade_offer(b, view, goal, plan.ticks, trade) is .Some(move_) { return move_ }
+        if plan.ticks == 0 && bot_supply_trade(b, view, goal.cost) is .Some(move_) { return move_ }
+    }
+    .EndTurn
+}
+
+/// The next piece of a goal, and its cost.
+priv fn bot_step(goal: BotGoal) -> (Move, ResourceCounts) {
+    if goal.roads > 0 { return (.BuildRoad(goal.edge), COST_ROAD) }
+    match goal.aim {
+        .Settlement { corner } => (.BuildSettlement(corner), COST_SETTLEMENT)
+        .City { corner } => (.BuildCity(corner), COST_CITY)
+        .Development | .Route => (.BuyDevelopment, COST_DEVELOPMENT)
+    }
+}
+
+/// The first of the trades with the supply that pay for something, if they do (R-TRADE-8 to R-TRADE-12).
+priv fn bot_supply_trade(b: BotSight, view: SeatView, cost: ResourceCounts) -> Option<Move> {
+    let get: Option<Resource> = .None
+    for resource in RESOURCE_ALL {
+        if b.hand.of(resource) < cost.of(resource) {
+            if view.public.supply.by[resource.index()] == .None { return .None }
+            get = .Some(resource)
+        }
+    }
+    let .Some(wanted) = get else { return .None }
+    let rates = b.sides[b.seat].rates
+    let give: Option<Resource> = .None
+    let best: i64 = 0
+    for resource in RESOURCE_ALL {
+        if resource == wanted { continue }
+        let left = b.hand.of(resource).to_i64() - cost.of(resource).to_i64()
+        let rate = rates[resource.index()]
+        if left < rate { continue }
+        // The lowest rate, then the largest heap.
+        let worth = 100 - rate * 20 + left
+        if worth > best {
+            best = worth
+            give = .Some(resource)
+        }
+    }
+    let .Some(paid) = give else { return .None }
+    .Some(.TradeSupply { give: paid, rate: rates[paid.index()].to_u8(), get: wanted })
+}
+
+/// With more than 7 cards and nothing to buy, turns what its goal does not need into a card it lacks (R-SEVEN-1).
+priv fn bot_spare_card(b: BotSight, view: SeatView, goals: [BotGoal], goal: BotGoal) -> Option<Move> {
+    if b.hand.total() <= 7 || b.style.beginner { return .None }
+    let best = bot_worth(b, goals, b.hand) + 20
+    let pick: Option<Move> = .None
+    let rates = b.sides[b.seat].rates
+    for give in RESOURCE_ALL {
+        let rate = rates[give.index()].to_u8()
+        if b.hand.of(give) < goal.cost.of(give) + rate { continue }
+        for get in RESOURCE_ALL {
+            if b.hand.of(get) >= goal.cost.of(get) || view.public.supply.by[get.index()] == .None { continue }
+            let worth = bot_worth(b, goals, b.hand.minus(cards_of(give, rate)).plus(cards_of(get, 1)))
+            if worth > best {
+                best = worth
+                pick = .Some(.TradeSupply { give, rate, get })
+            }
+        }
+    }
+    pick
+}

@@ -1,0 +1,22 @@
+namespace engine
+
+test "O-RAND-1: a draw takes 4 bytes, big-endian" {
+    let bytes: Vec<u8> = b"\x00\x00\x01\x02\xff\xff\xff\xff"
+    let chance = Chance.new(move bytes)
+    assert chance.draw(100) == 58
+    assert chance.draw(6) == 3
+}
+
+test "O-RAND-2: a shuffle swaps from the last item down" {
+    let bytes: Vec<u8> = b"\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x00"
+    let chance = Chance.new(move bytes)
+    let items: [u8; 4] = [10, 11, 12, 13]
+    chance.shuffle(mut items)
+    assert items == [12, 13, 11, 10]
+}
+
+test "O-RAND-5: two dice from 8 bytes" {
+    let bytes: Vec<u8> = b"\x00\x00\x00\x05\x00\x00\x00\x06"
+    let chance = Chance.new(move bytes)
+    assert chance.dice() == [6, 1]
+}

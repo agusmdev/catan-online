@@ -1,0 +1,124 @@
+/// The five exports (docs/ARCHITECTURE.md). Each reads one JSON object, writes one, and returns the length of
+/// the answer. If that is more than `out` holds, `out` has only its start: call again with a larger buffer.
+namespace engine
+
+@export("engine_new")
+pub fn export_new(input: [u8], mut out: [u8]) -> u64 { deliver(answer_new(input), mut out) }
+
+@export("engine_apply")
+pub fn export_apply(input: [u8], mut out: [u8]) -> u64 { deliver(answer_apply(input), mut out) }
+
+@export("engine_view")
+pub fn export_view(input: [u8], mut out: [u8]) -> u64 { deliver(answer_view(input), mut out) }
+
+@export("engine_legal")
+pub fn export_legal(input: [u8], mut out: [u8]) -> u64 { deliver(answer_legal(input), mut out) }
+
+@export("engine_bot")
+pub fn export_bot(input: [u8], mut out: [u8]) -> u64 { deliver(answer_bot(input), mut out) }
+
+priv fn deliver(answer: std.bytes.Bytes, mut out: [u8]) -> u64 {
+    let _ = std.slice.copy_bytes(mut out, answer)
+    answer.len()
+}
+
+pub fn answer_new(input: [u8]) -> std.bytes.Bytes {
+    let w = std.bytes.Bytes.with_capacity(8192)
+    try {
+        let r = Reader { src: input }
+        let call = NewInput.read(mut r)?
+        call_is_sound(mut r, true)?
+        // The reader asks for what the small board needs (O-BIG-3).
+        if seats_need_large(call.config.colours.len()) && call.entropy.len() < 416 { fail Refusal { code: .NotEnoughEntropy, rule: "O-RAND-6" } }
+        let chance = Chance.new(call.entropy.clone())
+        let state = generation_new(call.config, mut chance)
+        NewOutput.Ok(state).write(mut w)
+    } catch {
+        Bad { .. } => write_refusal(.InvalidInput, "", mut w)
+        Refusal { code, rule } => write_refusal(code, rule, mut w)
+    }
+    w
+}
+
+pub fn answer_apply(input: [u8]) -> std.bytes.Bytes {
+    let w = std.bytes.Bytes.with_capacity(8192)
+    try {
+        call_version(input, "state", "")?
+        let r = Reader { src: input }
+        let call = ApplyInput.read(mut r)?
+        call_is_sound(mut r, state_is_sound(call.state) && call.seat < call.state.seats())?
+        let legal = order_check(views_seat(call.state, call.seat), call.move_)?
+        let s = Step { state: call.state.clone(), seat: call.seat, chance: Chance.new(call.entropy.clone()), log: Log.new() }
+        s.run(legal)
+        let deliveries = s.log.deliveries(s.state.seats())
+        ApplyOutput.Ok { state: s.state.clone(), deliveries }.write(mut w)
+    } catch {
+        Bad { .. } => write_refusal(.InvalidInput, "", mut w)
+        Refusal { code, rule } => write_refusal(code, rule, mut w)
+    }
+    w
+}
+
+pub fn answer_view(input: [u8]) -> std.bytes.Bytes {
+    let w = std.bytes.Bytes.with_capacity(8192)
+    try {
+        call_version(input, "state", "")?
+        let r = Reader { src: input }
+        let call = ViewInput.read(mut r)?
+        let known = if call.viewer is .Seat(seat) { seat < call.state.seats() } else { true }
+        call_is_sound(mut r, state_is_sound(call.state) && known)?
+        ViewOutput.Ok(views_for(call.state, call.viewer)).write(mut w)
+    } catch {
+        Bad { .. } => write_refusal(.InvalidInput, "", mut w)
+        Refusal { code, rule } => write_refusal(code, rule, mut w)
+    }
+    w
+}
+
+pub fn answer_legal(input: [u8]) -> std.bytes.Bytes {
+    let w = std.bytes.Bytes.with_capacity(8192)
+    try {
+        call_version(input, "view", "public")?
+        let r = Reader { src: input }
+        let call = LegalInput.read(mut r)?
+        call_is_sound(mut r, view_is_sound(call.view_))?
+        LegalOutput.Ok(legal_moves(call.view_)).write(mut w)
+    } catch {
+        Bad { .. } => write_refusal(.InvalidInput, "", mut w)
+        Refusal { code, rule } => write_refusal(code, rule, mut w)
+    }
+    w
+}
+
+pub fn answer_bot(input: [u8]) -> std.bytes.Bytes {
+    let w = std.bytes.Bytes.with_capacity(256)
+    try {
+        call_version(input, "view", "public")?
+        let r = Reader { src: input }
+        let call = BotInput.read(mut r)?
+        call_is_sound(mut r, view_is_sound(call.view_))?
+        BotOutput.Ok(bot_move(call.view_, call.level, call.entropy)).write(mut w)
+    } catch {
+        Bad { .. } => write_refusal(.InvalidInput, "", mut w)
+        Refusal { code, rule } => write_refusal(code, rule, mut w)
+    }
+    w
+}
+
+/// What is left of the call: its end, then the sense of its data, then its entropy.
+priv fn call_is_sound(mut r: Reader, sound: bool) fails { Bad, Refusal } {
+    r.end()?
+    if !sound { fail Bad {} }
+    if r.short_entropy { fail Refusal { code: .NotEnoughEntropy, rule: "O-RAND-6" } }
+}
+
+priv fn call_version(input: [u8], outer: str, inner: str) fails { Refusal } {
+    if text_is_of_other_version(input, outer, inner) { fail Refusal { code: .UnsupportedRulesVersion } }
+}
+
+priv fn write_refusal(code: ErrorCode, rule: str, mut w: std.bytes.Bytes) {
+    w.clear()
+    w.push_str("{\"type\":\"error\",\"error\":")
+    EngineError { code, rule: if rule.is_empty() { .None } else { .Some(rule.clone()) } }.write(mut w)
+    w.push_byte('}')
+}

@@ -1,0 +1,40 @@
+/// From the reduced game to the real one. With the missing cards back in the supply and the deck, every state must be
+/// one that engine_apply takes, and engine_apply must refuse there what the table does not allow.
+namespace phases
+
+const DEVELOPMENT: [u32; 5] = [14, 5, 2, 2, 2]
+
+priv fn completed(state: engine.State) -> engine.State {
+    let full = state.clone()
+    let have = all_cards(state)
+    for i in 0..5u64 {
+        full.supply.by[i] += (19 - have[i]).to_u8()
+        for _n in have[5 + i]..DEVELOPMENT[i] { full.deck.push(engine.DEVELOPMENT_CARD_ALL[i]) }
+    }
+    full
+}
+
+/// Adds the kind of state to `asked`. The first state of each kind asks engine_apply about every move that the table
+/// refuses: JSON is slow, and `check` has asked order_check about these moves in every state.
+pub fn export_differs(world: World, s: Spot, kind: str, mut asked: Map<str, u64>) -> str {
+    let full = completed(s.state)
+    if !engine.state_is_sound(full) { return "not a state that engine_apply takes" }
+    if asked.lookup(kind) is .Some(_) { return "" }
+    let w = std.bytes.Bytes.with_capacity(8192)
+    full.write(mut w)
+    let text = w.to_str() ?? ""
+    let calls: u64 = 0
+    for seat in 0..SEATS {
+        for move_ in moves(world, s.state, seat) {
+            if table_allows(s.state, s.memory, seat, move_.kind()) { continue }
+            let call = "{\"state\":$text,\"seat\":$seat,\"move\":${move_text(move_)},\"entropy\":\"0000000000000000\"}"
+            let answer = engine.answer_apply(call).to_str() ?? ""
+            calls += 1
+            if !answer.starts_with("{\"type\":\"error\"") || answer.contains("invalid_input") {
+                return "engine_apply does not refuse ${move_text(move_)}"
+            }
+        }
+    }
+    asked.insert(kind.clone(), calls)
+    ""
+}

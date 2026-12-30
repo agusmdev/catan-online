@@ -1,0 +1,48 @@
+/// The `not` conditions of the contract, called by contract/read.blood. They note what is wrong and let the
+/// reading go on, because a wrong shape further on counts first (contracts/engine.md).
+namespace engine
+
+@derive(Copy, Eq)
+pub enum Broken { Rate, NoCards, SharedResource, EmptyOffer, Other }
+
+/// Keeps the first.
+priv fn Reader.note(mut r: Reader, is_broken: bool, what: Broken) {
+    if is_broken && r.broken.is_none() { r.broken = .Some(what) }
+}
+
+pub fn pattern_no_cards(v: ResourceCounts, mut r: Reader) { r.note(v.is_empty(), .NoCards) }
+
+pub fn pattern_shared_resource(give: ResourceCounts, get: ResourceCounts, mut r: Reader) {
+    for i in 0..5u64 { r.note(give.by[i] > 0 && get.by[i] > 0, .SharedResource) }
+}
+
+pub fn pattern_same_resource(give: Resource, get: Resource, mut r: Reader) { r.note(give == get, .Rate) }
+
+/// An offer may leave one side empty, not both (O-TRADE-9).
+pub fn pattern_offer(give: ResourceCounts, get: ResourceCounts, mut r: Reader) {
+    r.note(give.is_empty() && get.is_empty(), .EmptyOffer)
+    pattern_shared_resource(give, get, mut r)
+}
+
+/// An open request has exactly one empty side (O-TRADE-9).
+pub fn pattern_request(give: ResourceCounts, get: ResourceCounts, mut r: Reader) { r.note(give.is_empty() == get.is_empty(), .Other) }
+
+/// The fixed board has no white with 3 players (R-FIX-6), and is not for 5 or 6 (R-BIG-5). Green and brown are only
+/// for those (R-BIG-7).
+pub fn pattern_config(mode: BoardMode, colours: Vec<Colour>, mut r: Reader) {
+    r.note(mode == .Fixed && ((colours.len() == 3 && colours.contains(.White)) || seats_need_large(colours.len())), .Other)
+    r.note(!seats_need_large(colours.len()) && (colours.contains(.Green) || colours.contains(.Brown)), .Other)
+}
+
+pub fn pattern_unique<T: std.Eq>(items: Vec<T>, mut r: Reader) {
+    for i in 0..items.len() {
+        for j in 0..i { r.note(items[i] == items[j], .Other) }
+    }
+}
+
+/// The rate of a supply trade.
+pub fn Reader.rate(mut r: Reader) -> u8 fails { Bad } {
+    let rate = r.count(0, NO_MAXIMUM)?
+    r.note(rate < 2 || rate > 4, .Rate)
+    std.num.min(rate, 5).to_u8()
+}

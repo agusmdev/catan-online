@@ -1,0 +1,34 @@
+/// Why a call is refused.
+namespace engine
+
+/// A typed error of the contract. `rule` is empty for a fault of the caller.
+pub struct Refusal {
+    pub code: ErrorCode
+    pub rule: str = ""
+}
+
+/// Checks 5 to 9 of O-MOVE-1 for one move, plus 4 where only the game can tell. A rule module fills in the
+/// rule ID of every check that fails, in any order. core/order.blood reports the first by O-MOVE-1.
+pub struct Checks {
+    pub malformed_move: Option<str> = .None
+    pub nothing_left: Option<str> = .None
+    pub card_not_playable: Option<str> = .None
+    pub illegal_target: Option<str> = .None
+    pub not_enough_cards: Option<str> = .None
+    pub supply_empty: Option<str> = .None
+}
+
+/// For `Checks`: the rule if it is broken.
+pub fn broken(is_broken: bool, rule: str) -> Option<str> {
+    if is_broken { .Some(rule.clone()) } else { .None }
+}
+
+pub fn Checks.first(checks: Checks) -> Option<Refusal> {
+    if checks.malformed_move is .Some(rule) { return .Some(Refusal { code: .MalformedMove, rule: rule.clone() }) }
+    if checks.nothing_left is .Some(rule) { return .Some(Refusal { code: .NothingLeft, rule: rule.clone() }) }
+    if checks.card_not_playable is .Some(rule) { return .Some(Refusal { code: .CardNotPlayable, rule: rule.clone() }) }
+    if checks.illegal_target is .Some(rule) { return .Some(Refusal { code: .IllegalTarget, rule: rule.clone() }) }
+    if checks.not_enough_cards is .Some(rule) { return .Some(Refusal { code: .NotEnoughCards, rule: rule.clone() }) }
+    if checks.supply_empty is .Some(rule) { return .Some(Refusal { code: .SupplyEmpty, rule: rule.clone() }) }
+    .None
+}

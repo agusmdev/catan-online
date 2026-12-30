@@ -1,0 +1,202 @@
+/// Five and six players: the large board (R-BIG-1 to R-BIG-7) and the paired turn (R-BIG-8 to R-BIG-12).
+/// Expectations are typed from rules.md section 17.
+namespace engine
+
+priv const PAIRED_COLOURS: [Colour; 6] = [.Blue, .Red, .Orange, .White, .Green, .Brown]
+
+priv fn paired_new(seats: u64, seed: u64) -> State {
+    let bytes: Vec<u8> = []
+    let x = seed * 7919 + 1
+    for _i in 0..416u64 {
+        x = (x * 48271) % 2147483647
+        bytes.push(((x / 1024) % 256).to_u8())
+    }
+    let colours: Vec<Colour> = []
+    for i in 0..seats { colours.push(PAIRED_COLOURS[i]) }
+    let chance = Chance.new(move bytes)
+    generation_new(Config { mode: .Variable, colours }, mut chance)
+}
+
+/// A game in `main`, in the part with this number, with seat `first` as first player.
+priv fn paired_main(seats: u64, number: u32, first: u8, active: u8) -> State {
+    let state = paired_new(seats, 5)
+    state.phase = .Main { turn: Turn { number, first, active, development_played: false, bought: NO_DEVELOPMENT }, dice: [3, 5], trade: Trade.none() }
+    state
+}
+
+test "a game of 5 or 6 has the large board and its cards (R-BIG-1 to R-BIG-4, R-BIG-6)" {
+    for seats in 5..7u64 {
+        for seed in 0..20u64 {
+            let state = paired_new(seats, seed)
+            assert state_is_sound(state) && state.seats() == seats
+            assert state.board.hexes.len() == 30 && state.buildings.len() == 80 && state.roads.len() == 109
+            let deserts: Vec<u8> = []
+            for hex in 0..30u8 {
+                if state.board.hexes[hex] is .Desert { deserts.push(hex) }
+            }
+            assert deserts.len() == 2 && state.robber == deserts[0]
+            assert state.supply == ResourceCounts { by: [24; 5] }
+            let kinds = NO_DEVELOPMENT
+            for card in state.deck { kinds.by[card.index()] += 1 }
+            assert kinds.by == [20, 5, 3, 3, 3]
+            let any: u64 = 0
+            let wool: u64 = 0
+            for i in 0..11u64 {
+                if i > 0 { assert state.board.ports[i - 1].edge() < state.board.ports[i].edge() }
+                if state.board.ports[i] is .Any { .. } { any += 1 }
+                if state.board.ports[i] is .Resource { resource, .. } && resource == .Wool { wool += 1 }
+            }
+            assert state.board.ports.len() == 11 && any == 5 && wool == 2
+        }
+    }
+}
+
+test "a game of 3 or 4 keeps the small board" {
+    for seats in 3..5u64 {
+        let state = paired_new(seats, 9)
+        assert state_is_sound(state) && state.board.hexes.len() == 19 && state.buildings.len() == 54 && state.roads.len() == 72
+        assert state.supply == ResourceCounts { by: [19; 5] } && state.deck.len() == 25
+    }
+}
+
+test "a state with the board of another number of players is not sound" {
+    assert !state_is_sound(paired_with_players(paired_new(6, 1), 4)) && !state_is_sound(paired_with_players(paired_new(4, 1), 5))
+}
+
+priv fn paired_with_players(state: State, seats: u64) -> State {
+    let other = state.clone()
+    other.players = paired_new(seats, 1).players.clone()
+    other.config = paired_new(seats, 1).config.clone()
+    other.phase = paired_new(seats, 1).phase.clone()
+    other
+}
+
+test "every lookup of the large board agrees with the others" {
+    for hex in 0..30u8 {
+        assert hex_corners(true, hex).len() == 6
+        for corner in hex_corners(true, hex) { assert corner_hexes(true, corner).has(hex) }
+    }
+    for edge in 0..109u8 {
+        let ends = edge_corners(true, edge)
+        assert ends[0] < ends[1] && edge_between(true, ends[0], ends[1]) == .Some(edge) && edge_far_end(true, edge, ends[0]) == ends[1]
+        assert corner_neighbours(true, ends[0]).has(ends[1]) && corner_neighbours(true, ends[1]).has(ends[0])
+    }
+}
+
+/// Who has the current part, and its number.
+priv fn paired_part(state: State) -> (u8, u32) { if state.phase.turn() is .Some(turn) { (turn.active, turn.number) } else { (99, 0) } }
+
+test "the partner sits three seats on, and then the turn passes by one (R-BIG-8, O-BIG-1)" {
+    for seats in 5..7u64 {
+        let n = seats.to_u8()
+        let first: u8 = 2
+        let state = paired_main(seats, 1, first, first)
+        for k in 0..14u32 {
+            let owner = (first + (k % seats.to_u32()).to_u8()) % n
+            assert paired_part(state) == (owner, 2 * k + 1)
+            // The first part begins with a roll. Skip it here.
+            if state.phase is .Roll { turn } { state.phase = .Main { turn, dice: [2, 4], trade: Trade.none() } }
+            state = (fixture_play(state, owner, .EndTurn, [0, 0, 0, 0, 0, 0, 0, 0]) catch { Refusal { .. } => return assert false }).state.clone()
+            let partner = (owner + 3) % n
+            assert state.phase is .Main { .. }
+            assert paired_part(state) == (partner, 2 * k + 2)
+            state = (fixture_play(state, partner, .EndTurn, [0, 0, 0, 0, 0, 0, 0, 0]) catch { Refusal { .. } => return assert false }).state.clone()
+            assert state.phase is .Roll { .. }
+        }
+    }
+}
+
+test "with 4 players nobody has a second part" {
+    let after = fixture_play(fixture_main(), 0, .EndTurn, [0, 0, 0, 0, 0, 0, 0, 0]) catch { Refusal { .. } => return assert false }
+    assert after.state.phase is .Roll { .. } && paired_part(after.state) == (1, 2)
+}
+
+test "the partner builds, buys and trades with the supply, but not with players (R-BIG-9, R-BIG-10)" {
+    let state = paired_main(6, 2, 0, 3)
+    state.receive(3, ResourceCounts { by: [4, 1, 1, 1, 1] })
+    assert fixture_answer(state, 3, .Good(.BuyDevelopment)) == "ok"
+    assert fixture_answer(state, 3, .Good(.TradeSupply { give: .Wood, rate: 4, get: .Ore })) == "ok"
+    assert fixture_answer(state, 3, .Good(.RollDice)) == "wrong_phase O-MOVE-1"
+    let give = cards_of(.Wood, 1)
+    let get = cards_of(.Ore, 1)
+    assert fixture_answer(state, 3, .Good(.OfferTrade { give, get })) == "seat_may_not_act R-BIG-10"
+    assert fixture_answer(state, 0, .Good(.ProposeTrade { turn: 2, give, get })) == "seat_may_not_act R-BIG-10"
+    assert fixture_answer(state, 0, .Good(.BuyDevelopment)) == "seat_may_not_act R-TURN-6"
+    // The same seat may offer in its own turn.
+    assert fixture_answer(paired_main(6, 7, 0, 3), 3, .Good(.OfferTrade { give, get })) == "ok"
+    assert legal_moves(views_seat(paired_main(6, 7, 0, 3), 3)).limit == .Some(.OfferTrade(24))
+    for seat in 0..6u8 {
+        let list = legal_moves(views_seat(state, seat))
+        assert list.limit.is_none() && (list.default == .Some(.EndTurn)) == (seat == 3)
+    }
+}
+
+test "a card bought in one part can be played in the next part of that player (R-BIG-11)" {
+    let state = paired_main(6, 1, 0, 0)
+    state.receive(0, COST_DEVELOPMENT)
+    let knight: u64 = 0
+    while state.deck[knight] != .Knight { knight += 1 }
+    let top = state.deck[0]
+    state.deck[0] = .Knight
+    state.deck[knight] = top
+    let bought = fixture_play(state, 0, .BuyDevelopment, [0, 0, 0, 0, 0, 0, 0, 0]) catch { Refusal { .. } => return assert false }
+    assert fixture_answer(bought.state, 0, .Good(.PlayKnight)) == "card_not_playable R-DEV-4"
+    let ended = fixture_play(bought.state, 0, .EndTurn, [0, 0, 0, 0, 0, 0, 0, 0]) catch { Refusal { .. } => return assert false }
+    let later = ended.state.clone()
+    // Seat 0 is the partner of seat 3, whose turn has the numbers 7 and 8.
+    later.phase = .Main { turn: Turn { number: 8, first: 0, active: 0, development_played: false, bought: NO_DEVELOPMENT }, dice: [3, 5], trade: Trade.none() }
+    assert fixture_answer(later, 0, .Good(.PlayKnight)) == "ok"
+}
+
+test "a small board refuses the places of the large one, and never reads them" {
+    let state = fixture_main()
+    assert fixture_answer(state, 0, .Good(.BuildRoad(72))) == "malformed_move O-MOVE-1"
+    assert fixture_answer(state, 0, .Good(.BuildCity(79))) == "malformed_move O-MOVE-1"
+    assert fixture_answer(fixture_state(.MoveRobber { turn: fixture_turn(), cause: .Seven, resume: .Main([3, 4]) }), 0, .Good(.MoveRobber(19))) == "malformed_move O-MOVE-1"
+    assert fixture_answer(state, 0, .Good(.OfferTrade { give: cards_of(.Wood, 20), get: cards_of(.Ore, 1) })) == "malformed_move O-MOVE-1"
+    state.robber = 19
+    assert !state_is_sound(state)
+}
+
+test "bots finish a game of 5 and of 6, with legal moves only" {
+    for seats in 5..7u64 {
+        let state = paired_new(seats, 40 + seats)
+        let levels: [BotLevel; 3] = [.Easy, .Medium, .Hard]
+        let x: u64 = 77 + seats
+        let moves: u64 = 0
+        while !(state.phase is .Finished { .. }) {
+            assert moves < 6000
+            for seat in 0..seats.to_u8() {
+                let bytes: Vec<u8> = []
+                for _i in 0..8u64 {
+                    x = x * 48271 % 2147483647
+                    bytes.push(((x / 1024) % 256).to_u8())
+                }
+                let view = views_seat(state, seat)
+                let .Some(move_) = bot_choose(view, bot_style(levels[seat % 3]), bytes) else {
+                    assert !view.public.must_act.contains(seat)
+                    continue
+                }
+                assert bot_is_legal(view, move_)
+                state = (fixture_play(state, seat, move_, bytes) catch { Refusal { .. } => return assert false }).state.clone()
+                moves += 1
+                if state.phase is .Finished { .. } { break }
+            }
+        }
+        assert state_is_sound(state)
+    }
+}
+
+priv fn paired_answer(bytes: u64) -> str {
+    let w = std.bytes.Bytes.new()
+    w.push_str("{\"config\":{\"mode\":\"variable\",\"colours\":[\"blue\",\"red\",\"orange\",\"white\",\"green\"]},\"entropy\":")
+    write_hex([7u8 for _i in 0..bytes], mut w)
+    w.push_byte('}')
+    let input = w.to_str() ?? ""
+    answer_new(input).to_str() ?? ""
+}
+
+test "a large game with too few bytes is refused, and does not trap (O-BIG-3, O-RAND-6)" {
+    for bytes in [0u64, 192, 395, 396, 415] { assert paired_answer(bytes).contains("not_enough_entropy") }
+    assert paired_answer(416).starts_with("{\"type\":\"ok\"")
+}
