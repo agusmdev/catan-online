@@ -37,6 +37,23 @@ test('the landing page says what the game is and offers every way in', async ({ 
   await expect(page).toHaveURL('/register')
 })
 
+test('the source and the notices of others are one click away', async ({ page, request }) => {
+  await page.goto('/')
+  const footer = page.locator('footer')
+  await expect(footer.getByRole('link', { name: t.common.footer.source })).toHaveAttribute(
+    'href',
+    /^https:\/\//
+  )
+  const link = footer.getByRole('link', { name: t.common.footer.licenses })
+  const file = await request.get((await link.getAttribute('href')) ?? '')
+  expect(file.headers()['content-type']).toContain('text/plain')
+  const text = await file.text()
+  for (const owner of ['three.js authors', 'Lucide Contributors', 'Meta Platforms', 'shadcn'])
+    expect(text).toContain(owner)
+  await link.click()
+  await expect(page).toHaveURL('/licenses.txt')
+})
+
 test('on a phone, the first screen has the board, the game and the way in', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 })
   await page.goto('/')

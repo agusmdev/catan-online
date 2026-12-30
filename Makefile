@@ -240,14 +240,8 @@ setup: ## Initial setup (copy .env.example files, install deps)
 	$(MAKE) frontend-install
 
 check-ports: ## Check if default ports are available
-	@command -v lsof >/dev/null || { echo "lsof is missing: install it to check the ports"; exit 1; }
-	@echo "Checking default ports..."
-	@echo "Backend (9095):"
-	@lsof -i :9095 || echo "  ✓ Available"
-	@echo "Frontend (3000):"
-	@lsof -i :3000 || echo "  ✓ Available"
-	@echo "Database (5432):"
-	@lsof -i :5432 || echo "  ✓ Available"
+	@bash -c 'check() { if (exec 3<>/dev/tcp/127.0.0.1/$$2) 2>/dev/null; then echo "$$1 ($$2): ✗ in use"; else echo "$$1 ($$2): ✓ Available"; fi; }; \
+		check Backend 9095; check Frontend 3000; check Database 5432'
 
 # ============================================================================
 # Quick Start Commands

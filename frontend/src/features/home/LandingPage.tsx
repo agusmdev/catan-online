@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { Scene } from '@/components/Scene'
+import { SiteFooter } from '@/components/SiteFooter'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { useGuestStart } from '@/features/auth/useGuestStart'
 import { useHydrated } from '@/hooks/useHydrated'
@@ -17,6 +18,7 @@ export function LandingPage() {
       <div aria-hidden className="table-edge relative under:hidden" />
       <Turn />
       <Ways />
+      <SiteFooter className="mx-auto max-w-6xl px-3 pb-6 sm:px-4 lg:px-6" />
     </div>
   )
 }

@@ -32,6 +32,7 @@ test('a bot plays on for who leaves, and they can still report somebody', async 
   api,
   loginAs,
 }, info) => {
+  test.setTimeout(60_000) // three people, a bot and four widths: 23 s on a quiet machine
   const people = [await registerUser(api), await createGuest(api), await createGuest(api)]
   const [ana, beto, eva] = people
   const gameId = await startGame(api, people)

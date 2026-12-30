@@ -4,6 +4,10 @@ export const common = {
     label: 'Principal',
     home: 'Inicio',
   },
+  footer: {
+    source: 'Código fuente (AGPL-3.0)',
+    licenses: 'Licencias de terceros',
+  },
   close: 'Cerrar',
   retry: 'Intentar de nuevo',
   notifications: 'Notificaciones',

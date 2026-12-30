@@ -48,9 +48,11 @@ COPY --from=engine-build /engine.wasm /engine.wasm
 
 ARG VITE_API_BASE_URL=http://localhost:9095
 ARG VITE_APP_NAME=Catan
+ARG VITE_SOURCE_URL=https://github.com/agusmdev/catan-online
 ENV ENGINE_WASM=/engine.wasm \
     VITE_API_BASE_URL=$VITE_API_BASE_URL \
     VITE_APP_NAME=$VITE_APP_NAME \
+    VITE_SOURCE_URL=$VITE_SOURCE_URL \
     NODE_ENV=production
 
 RUN bun run build

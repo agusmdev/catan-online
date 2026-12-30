@@ -22,6 +22,7 @@ To change an address, change it in Domains and in the variable below, and deploy
 | `DB_URL` | The internal address that Coolify shows on the page of `comarca-db`, as it is. It holds the password: copy it there by hand, never through a chat or Git |
 | `FRONTEND_URL` | The address of the pages |
 | `VITE_API_BASE_URL` | The address of the API. Baked into the pages: after a change, deploy again |
+| `SOURCE_URL` | The address of your source, if you changed the game: [README](../README.md#license) |
 | `GOOGLE_*`, `SMTP_*`, `MAIL_*`, `SENTRY_DSN` | Optional, as in the [README](../README.md#root-env-variables). Without `SMTP_HOST` nobody can recover a password |
 
 The app needs "Connect to predefined network", or it cannot reach the database. The database needs `max_connections = 200` and `log_error_verbosity = terse` in its Postgres configuration, as in `docker-compose.yml`.

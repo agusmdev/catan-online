@@ -18,7 +18,7 @@ Included: live games over a WebSocket, session auth (new accounts with Google, l
 
 ## 1. Start the game
 
-You only need Docker, with Compose v2.17 or newer. In the folder of this file:
+You only need Docker Engine 25 or newer, with Compose 2.20.2 or newer. In the folder of this file:
 
 ```bash
 docker compose up -d --build --wait
@@ -30,7 +30,8 @@ Open it as `localhost`, not `127.0.0.1`: the server accepts only the address in 
 
 | What | Without settings |
 |---|---|
-| Guests, accounts, private rooms, live games | Work |
+| Guests, private rooms, live games | Work |
+| New accounts | Off until you set up [Google sign-in](#google-sign-in). Without it people play as guests, and ranked games need an account |
 | Bots | They fill free seats in a room and play the whole game. One also plays for a person who is away too long |
 | Google sign-in | Off, and the pages show no button. To turn it on: [Google sign-in](#google-sign-in) |
 | Emails (forgotten password, confirm the address) | Off, and the pages say so: nobody can recover a password. To turn them on you need a mail server: [Emails](#emails) |
@@ -94,7 +95,7 @@ There are two sets of settings:
 |---|---|---|
 | `.env` (from `.env.example`) | Docker Compose | Ports, Postgres credentials, every backend setting for the container, the frontend build URL |
 | `backend/.env` (from `backend/.env.example`) | the backend when you run it **outside** Docker (`make run`) | Same backend settings; `DB_URL` points at `localhost` |
-| `frontend/.env` (from `frontend/.env.example`, optional) | `bun run dev` / `bun run build` outside Docker | `VITE_API_BASE_URL`, `VITE_APP_NAME` (Compose sets it from `APP_NAME`) |
+| `frontend/.env` (from `frontend/.env.example`, optional) | `bun run dev` / `bun run build` outside Docker | `VITE_API_BASE_URL`, `VITE_APP_NAME` and `VITE_SOURCE_URL` (Compose sets them from `APP_NAME` and `SOURCE_URL`) |
 
 Docker Compose does **not** read `backend/.env`. The backend container gets its settings only from `docker-compose.yml`, which takes them from the root `.env` (with defaults). All `.env` files are git-ignored; the `.env.example` files are committed.
 
@@ -118,6 +119,7 @@ Docker Compose does **not** read `backend/.env`. The backend container gets its 
 | `DB_TRANSACTION_TIMEOUT_MS` | `15000` | How long a transaction may last in all before Postgres ends it, so that a server that hangs cannot keep a game locked |
 | `METRICS_PORT` | `0` | The first port of the metrics, inside the backend container. `0`: off. See [Metrics and alerts](#metrics-and-alerts) |
 | `APP_NAME` | `Catan` | The name players see (page title, screens), the API title and `service` in the logs. Baked into the frontend image: rebuild after a change |
+| `SOURCE_URL` | this repository | The link "Código fuente" of the pages, baked in at build time. If you run a changed version for other people, put the address of your source here: the licence asks for it |
 | `ENVIRONMENT`, `DEBUG_MODE` | `local`, `false` | Online, `production` and `false`: see [Put it online](#put-it-online). Sentry is off when `ENVIRONMENT` is `local` or `test` (the test suites) |
 | `LOG_LEVEL`, `LOG_FORMAT` | `INFO`, `console` | `json` = one wide event per request, for log shipping |
 | `FRONTEND_URL` | `http://localhost:${FRONTEND_PORT}` | The address players open. The backend accepts pages and sockets from this address only, and the Google sign-in comes back to it |
@@ -366,13 +368,17 @@ Run `make help` for the full list. The most used:
 
 ## License
 
-Copyright (C) 2026 Agustín Marchi. [GNU Affero General Public License, version 3 only](LICENSE): if you run a changed version for other people, you must offer them its source.
+Copyright (C) 2026 Agustín Marchi. [GNU Affero General Public License, version 3 only](LICENSE): if you run a changed version for other people, you must offer them its source. Set `SOURCE_URL` to its address, and the pages link to it.
 
 Some files are the work of others and keep their own licence:
 
 | Files | Licence |
 |---|---|
 | `engine/toolchain/install.sh`, from [Blood](https://github.com/anomalyco/blood) | MIT: `engine/toolchain/LICENSE` |
+| `frontend/src/components/ui/`, from [shadcn/ui](https://github.com/shadcn-ui/ui) and changed | MIT: `LICENSE` in that folder |
 | `.claude/skills/impeccable/` | Apache 2.0: `LICENSE` and `NOTICE.md` in that folder |
+| `.claude/skills/impeccable/scripts/modern-screenshot.umd.js`, from [modern-screenshot](https://github.com/qq15725/modern-screenshot) | MIT: `modern-screenshot.LICENSE` beside it |
 | `.claude/skills/animation-vocabulary/`, `choreograph/`, `emil-design-eng/`, `improve-animations/` | MIT: `LICENSE` in each folder |
 | Fonts and raw material of the art | SIL OFL 1.1 and CC0: [assets/LICENSES.md](assets/LICENSES.md) |
+
+The build of the frontend collects the notices of the npm packages that browsers get in `/licenses.txt`.

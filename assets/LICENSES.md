@@ -44,7 +44,7 @@ Cut with `pyftsubset` (fontTools): Basic Latin, `ª « º » ¡ ¿ · ×`, `á �
 | `lucide-react` | ISC | 2025 Lucide Contributors |
 | Parts of it that come from Feather | MIT | 2013-2023 Cole Bemis |
 
-Both allow use, change and redistribution when the copyright notice and the permission stay with the copies. The full text is in `node_modules/lucide-react/LICENSE`.
+Both allow use, change and redistribution when the copyright notice and the permission stay with the copies. The full text is in `node_modules/lucide-react/LICENSE`, and every build puts it in `/licenses.txt`.
 
 **Google's logo.** The "G" on the sign-in button (`frontend/src/components/GoogleLogo.tsx`) is a trademark of Google LLC. It is used unchanged, only on that button, as [Google's branding guidelines](https://developers.google.com/identity/branding-guidelines) ask.
 

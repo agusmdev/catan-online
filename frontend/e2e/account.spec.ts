@@ -216,7 +216,8 @@ test('the home page has the games, the theme and nothing that leads nowhere', as
 
   await page.goto('/home')
   // All at once: the list of public rooms can change meanwhile.
-  const links = page.getByRole('main').getByRole('link')
+  // Only our own pages: the address of the source is on another site.
+  const links = page.getByRole('main').locator('a[href^="/"]')
   await expect(links.first()).toBeVisible()
   for (const target of await links.evaluateAll(all => all.map(a => a.getAttribute('href')!))) {
     expect((await page.request.get(target)).ok()).toBe(true)

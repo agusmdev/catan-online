@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { Page } from '@/components/Page'
 import { PlayerAvatar } from '@/components/PlayerAvatar'
+import { SiteFooter } from '@/components/SiteFooter'
 import { ThemeSwitch } from '@/components/ThemeSwitch'
 import { buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -87,6 +88,7 @@ export function HomePage({ user, isNew, onWelcomed }: HomePageProps) {
             <h3 className="mt-5 mb-2 text-lg font-bold">{t.sound.title}</h3>
             <SoundSettings />
           </Card>
+          <SiteFooter />
         </aside>
       </div>
     </Page>

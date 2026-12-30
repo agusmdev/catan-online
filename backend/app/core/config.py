@@ -6,7 +6,7 @@ from typing import Literal, Self
 from urllib.parse import unquote, urlsplit
 
 from email_validator import EmailNotValidError, validate_email
-from pydantic import Field, SecretStr, ValidationError, model_validator
+from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # For one pool of one server process.
@@ -82,6 +82,15 @@ class MetricsSettings(BaseSettings):
 
 class CORSSettings(BaseSettings):
     FRONTEND_URL: str = Field(default="http://localhost:3000")
+
+    @field_validator("FRONTEND_URL")
+    @classmethod
+    def _as_browsers_write_it(cls, address: str) -> str:
+        # Compared with the Origin of a browser, which has small letters and no path.
+        origin = address.rstrip("/").lower()
+        if "://" in origin and origin.count("/") > 2:
+            raise ValueError("write only the address, without a path")
+        return origin
 
 
 class OAuthSettings(BaseSettings):

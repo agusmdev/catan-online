@@ -7,6 +7,7 @@ import { nitro } from 'nitro/vite'
 import tailwindcss from '@tailwindcss/vite'
 import { assets3d } from './src/features/board3d/vite-plugin'
 import { engineWasm } from './src/lib/engine/vite-plugin'
+import { licenses } from './src/lib/licenses/vite-plugin'
 
 // In development nitro takes a request for a JSON module (/src/x.json?import) or a shader for a page and
 // answers 404, so no page that imports one starts. It leaves addresses that begin with /@ alone.
@@ -36,6 +37,7 @@ const config = defineConfig({
     devtools({ eventBusConfig: { enabled: !process.env.E2E_RUNNER_PID } }),
     engineWasm(),
     assets3d(),
+    licenses(),
     nitro({ plugins: ['./src/nitro-plugin.ts'] }),
     // this is the plugin that enables path aliases
     viteTsConfigPaths({

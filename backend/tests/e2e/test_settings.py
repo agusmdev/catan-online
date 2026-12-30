@@ -10,7 +10,10 @@ import subprocess
 import sys
 from typing import TYPE_CHECKING
 
+import httpx
 import pytest
+from websockets.sync.client import connect
+from websockets.typing import Origin
 
 from tests.e2e.stack import BACKEND_DIR, LiveServer, server_environment
 
@@ -98,6 +101,31 @@ def test_one_unsafe_setting_is_enough(setting: dict[str, str], named: str) -> No
 )
 def test_nothing_to_set_on_this_computer_and_the_home_network(address: str) -> None:
     assert refusal({"FRONTEND_URL": address}) == []
+
+
+def test_the_address_of_the_pages_has_no_path() -> None:
+    path = refusal({**SAFE, "FRONTEND_URL": "https://comarca.example/juego"})
+    assert path[1:] == ["- FRONTEND_URL: write only the address, without a path"]
+
+
+def test_an_address_with_a_slash_at_the_end_lets_browsers_in(
+    database: Database,
+) -> None:
+    server = LiveServer(
+        {
+            **server_environment(database.url),
+            "FRONTEND_URL": "http://LocalHost:3000/",
+        }
+    )
+    server.start()
+    try:
+        origin = "http://localhost:3000"
+        answer = httpx.get(f"{server.base_url}/health", headers={"Origin": origin})
+        assert answer.headers["access-control-allow-origin"] == origin
+        socket = f"{server.base_url.replace('http', 'ws', 1)}/ws"
+        connect(socket, origin=Origin(origin)).close()
+    finally:
+        server.stop()
 
 
 def test_a_server_with_safe_settings_runs(database: Database) -> None:
