@@ -1,4 +1,4 @@
-import type { ExpansionChoice } from '@/lib/engine/contract'
+import type { ExpansionChoice, PublicView } from '@/lib/engine/contract'
 import type { Expansion, ExpansionType } from './parts'
 
 /**
@@ -41,6 +41,13 @@ export function partsOf<Type extends ExpansionType>({ type }: { type: Type }): E
   if (!parts) throw new Error(`The parts of ${type} are not here: this page needs WithExpansion`)
   return parts as unknown as Expansion<Type>
 }
+
+/** Whether the game has the robber, cities, development cards and awards of the base game. */
+export const hasBaseExtras = ({ expansion }: Pick<PublicView, 'expansion'>) =>
+  !expansion || partsOf(expansion).hasBaseExtras !== false
+
+/** Cards left in the development deck, or null in a game without it. */
+export const deckOf = (view: PublicView) => (hasBaseExtras(view) ? view.deck_cards : null)
 
 /** The choice that a room gets with this expansion. */
 export const startOf = (type: ExpansionType): ExpansionChoice => partsOf({ type }).start

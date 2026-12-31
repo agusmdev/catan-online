@@ -1,17 +1,45 @@
 /// The event die (R-EVENT).
 namespace engine
 
-/// Whether the dice can be rolled. Nothing speaks against it in the rules.
-///
-/// To do: remove this, and its call in `expansion_replaces_checks`, when `murallas_event` is there. Until then nobody can
-/// roll, and a game stops at its first turn.
-pub fn murallas_replaces_checks(move_: Move) -> Option<Checks> { if move_ == .RollDice { .Some(murallas_unfinished()) } else { .None } }
-
 /// Draws the event die and carries out its face, before the two dice count (R-EVENT-2 to R-EVENT-4, O-MRAND-2). True if
-/// the raid waits for somebody or the active player has won. Events: `event_rolled` and those of the face.
-///
-/// To do.
-pub fn murallas_event(mut _s: Step, _turn: Turn, _dice: [u8; 2]) -> bool {
-    murallas_unreachable()
-    true
+/// the raid waits for somebody or the active player has won.
+pub fn murallas_event(mut s: Step, turn: Turn, dice: [u8; 2]) -> bool {
+    let face = MURALLAS_FACE_ALL[s.chance.draw(6)]
+    s.log.tell(.Expansion(.Murallas(.EventRolled { seat: turn.active, face })))
+    let waits = match face {
+        .March => murallas_advance(mut s, turn, dice, 1)
+        .ForcedMarch => murallas_advance(mut s, turn, dice, 2)
+        .Muster => murallas_muster(mut s, turn.active)
+        .Works => murallas_draws(mut s, turn.active, dice, .Works)
+        .Fair => murallas_draws(mut s, turn.active, dice, .Fair)
+        .Watch => murallas_draws(mut s, turn.active, dice, .Watch)
+    }
+    // A laurel may be the last point (R-RAID-9).
+    waits || s.state.points(turn.active) >= MURALLAS_POINTS_TO_WIN
+}
+
+/// Of each player the resting banner of the highest rank gets ready, on a tie that on the lowest corner (R-EVENT-3).
+priv fn murallas_muster(mut s: Step, active: u8) -> bool {
+    let .Some(mine) = s.state.murallas() else { return false }
+    for seat in murallas_clockwise(active, s.state.seats()) {
+        let best: Option<MurallasBanner> = .None
+        for one in mine.banners {
+            if one.seat == seat && !one.ready && !(best is .Some(other) && other.rank >= one.rank) { best = .Some(one) }
+        }
+        let .Some(one) = best else { continue }
+        murallas_set_banner(mut mine, MurallasBanner { ready: true, ..one })
+        s.log.tell(.Expansion(.Murallas(.BannerMustered { seat, corner: one.corner })))
+    }
+    s.state.set_murallas(mine)
+    false
+}
+
+/// Who is far enough in the branch draws a card of it (R-EVENT-4).
+priv fn murallas_draws(mut s: Step, active: u8, dice: [u8; 2], branch: MurallasBranch) -> bool {
+    let .Some(mine) = s.state.murallas() else { return false }
+    let needed = std.num.min(dice[0], dice[1])
+    for seat in murallas_clockwise(active, s.state.seats()) {
+        if murallas_level(mine.levels, seat, branch) >= needed { murallas_draw(mut s, seat, branch) }
+    }
+    false
 }

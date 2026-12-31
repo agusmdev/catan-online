@@ -21,6 +21,7 @@ import type {
   ResourceCounts,
   Seat,
   SeatView,
+  ViewPhase,
 } from '@/lib/engine/contract'
 import type { Who } from '@/i18n/es/status'
 import type { RoomSettings } from '@/lib/socket/messages'
@@ -101,6 +102,8 @@ export interface PieceOffer {
   cost: Partial<ResourceCounts> | string
   /** How many the player still has, if they can run out. */
   left?: number
+  /** What it needs on the board, for when it has no place: "Necesitas un embarcadero". */
+  needs?: string
 }
 
 /** A place on the board, and the piece of the expansion that it is about. */
@@ -114,8 +117,10 @@ export interface PieceSpot {
  * A place that the player may choose for a piece: with the move that it is, or with the piece that is
  * asked for after it, for a move in two steps. The second one goes on at once, with no confirmation.
  */
-export type PiecePlace = Omit<PieceSpot, 'piece'> &
-  ({ move: Move; next?: undefined } | { next: string; move?: undefined })
+export type PiecePlace = Omit<PieceSpot, 'piece'> & {
+  /** What stands there, when the name of the place does not tell it from others: "Navío 2, vacío". */
+  name?: string
+} & ({ move: Move; next?: undefined } | { next: string; move?: undefined })
 
 export interface PieceText {
   /** What to do now: "Elige dónde va tu velero". */
@@ -138,9 +143,20 @@ export interface ExpansionPieces<Type extends ExpansionType> {
   offers(view: SeatViewOf<Type>, moves: readonly MoveOf<Type>[]): PieceOffer[]
   /**
    * The piece that a phase of the expansion asks this player for, with no choice, or null. It is asked
-   * of every seat in `must_act`, whoever has the turn.
+   * of every seat in `must_act`, whoever has the turn. A piece without a place is not asked for.
    */
-  asked(phase: Of<ExpansionViewPhase, Type>, view: SeatViewOf<Type>): string | null
+  asked(
+    phase: Of<ExpansionViewPhase, Type>,
+    view: SeatViewOf<Type>,
+    moves: readonly MoveOf<Type>[]
+  ): string | null
+  /** The piece that a phase of the base game asks this player for in place of its own, or null. */
+  askedInstead?(view: SeatViewOf<Type>): string | null
+  /**
+   * Pieces that go where a settlement of the base game may go, with the same move, but have words and
+   * a picture of their own. They need nothing in `places`.
+   */
+  asSettlement?: readonly string[]
   /**
    * The piece that may go in place of the one that a phase of the base game asks for, such as a ship for
    * a free road. The bar then has a button to change between the two. Null: there is none.
@@ -226,6 +242,11 @@ export interface Expansion<Type extends ExpansionType> {
     phase: Of<ExpansionViewPhase, Type>,
     input: { view: PublicView; names: string[]; me: Seat | null }
   ): { own: string; other: string }
+  /** The same for a phase of the placement rounds where the players place something else, or null. */
+  setupPrompt?(
+    phase: Of<ViewPhase, 'setup_settlement' | 'setup_road'>,
+    names: string[]
+  ): { own: string; other: string } | null
   /**
    * What happened, in one short text, and the seat that it is about. `told` is what the event itself
    * does not say.
@@ -263,6 +284,8 @@ export interface Expansion<Type extends ExpansionType> {
    * numbers. Everybody sees them, so only what is public. Use `Stat` of features/game/status.
    */
   SeatNote?: ComponentType<{ view: PublicView; seat: Seat }>
+  /** False: its games have no robber, cities, development cards or awards, so no page shows them. */
+  hasBaseExtras?: false
   /** What the expansion is about in this game: its goal, how far everybody is, what it changes. */
   Guide?: ComponentType<{ view: PublicView; names: string[] }>
   /** Painted over the roads of the flat board, and under its buildings. */

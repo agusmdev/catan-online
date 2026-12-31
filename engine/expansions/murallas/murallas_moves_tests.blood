@@ -1,0 +1,326 @@
+/// Murallas: branches, landmarks, walls, ruins and banners (contracts/murallas.md sections 4 to 8).
+///
+/// Seat 0 has cities on 31 and 40 and roads 31-36 and 40-44. Seat 1 has a city on 39, seat 3 a settlement on 41.
+namespace engine
+
+priv fn murallas_test_works(site: Option<u8>) -> MurallasMove { .Improve { branch: .Works, site } }
+
+priv fn murallas_test_watch(site: Option<u8>) -> MurallasMove { .Improve { branch: .Watch, site } }
+
+test "R-BRANCH-1, R-BRANCH-2 and R-MARK-1: four levels cost 1, 2, 3 and 5 goods, and the third takes the landmark" {
+    let state = murallas_test_main()
+    assert murallas_test_answer(state, 0, .Improve { branch: .Works, site: .None }) == "not_enough_cards R-BRANCH-2"
+    state.receive(0, cards_of(.Tile, 11))
+    let left: [u8; 4] = [10, 8, 5, 0]
+    for i in 0..4u64 {
+        let site: Option<u8> = if i == 2 { .Some(31) } else { .None }
+        let s = murallas_test_play(state, 0, .Improve { branch: .Works, site })?
+        state = s.state.clone()
+        let raised = murallas_test_event(.BranchRaised { seat: 0, branch: .Works, level: i.to_u8() + 1 })
+        assert murallas_test_told(s) == if i == 2 { [raised, murallas_test_event(.LandmarkTaken { seat: 0, branch: .Works, corner: 31, previous: .None })] } else { [raised] }
+        assert state.players[0].resources == cards_of(.Tile, left[i]) && state.points(0) == if i < 2 { 4 } else { 6 }
+    }
+    assert murallas_test_answer(state, 0, .Improve { branch: .Works, site: .None }) == "nothing_left R-BRANCH-1"
+    // Each branch takes its own good.
+    state.receive(0, cards_of(.Ale, 1))
+    assert murallas_test_answer(state, 0, .Improve { branch: .Watch, site: .None }) == "not_enough_cards R-BRANCH-2" && murallas_test_answer(state, 0, .Improve { branch: .Fair, site: .None }) == "ok"
+}
+
+test "R-BRANCH-2, R-MARK-3, R-MARK-4 and O-MMOVE-2: who may improve, and which site a landmark takes" {
+    let state = murallas_test_main()
+    state.receive(0, ResourceCounts { by: [0, 0, 0, 0, 0, 5, 5, 5] })
+    murallas_test_levels(mut state, 0, [2, 2, 0])
+    assert murallas_test_answer(state, 0, murallas_test_works(.None)) == "illegal_target O-MMOVE-2"
+    assert murallas_test_answer(state, 0, .Improve { branch: .Watch, site: .Some(31) }) == "illegal_target O-MMOVE-2"
+    for corner in [36u8, 39, 41, 0] { assert murallas_test_answer(state, 0, murallas_test_works(.Some(corner))) == "illegal_target R-MARK-3" }
+    murallas_test_change(mut state, |mut mine| {
+        mine.levels[0].by[1] = 3
+        mine.landmarks.by[1] = .Some(MurallasLandmark { seat: 0, corner: 31 })
+    })
+    assert murallas_test_answer(state, 0, murallas_test_works(.Some(31))) == "illegal_target R-MARK-3" && murallas_test_answer(state, 0, murallas_test_works(.Some(40))) == "ok"
+    // O-MMOVE-2: one move for each possible city.
+    let sites = [move_ for move_ in legal_moves(views_seat(state, 0)).moves if move_ is .Expansion { move_: one } && one is .Murallas { move_: own } && own is .Improve { branch, .. } && branch == .Works]
+    assert sites == [.Expansion(.Murallas(murallas_test_works(.Some(40))))]
+    murallas_test_change(mut state, |mut mine| mine.ruins = [40])
+    assert murallas_test_answer(state, 0, murallas_test_works(.Some(40))) == "illegal_target R-MARK-4" && murallas_test_answer(state, 0, murallas_test_works(.None)) == "illegal_target R-MARK-4"
+    // A level that takes nothing needs no free city, but a standing one.
+    assert murallas_test_answer(state, 0, .Improve { branch: .Watch, site: .None }) == "ok"
+    murallas_test_change(mut state, |mut mine| mine.ruins = [31, 40])
+    assert murallas_test_answer(state, 0, .Improve { branch: .Watch, site: .None }) == "illegal_target R-BRANCH-2"
+    assert murallas_test_answer(state, 0, murallas_test_works(.Some(31))) == "illegal_target R-BRANCH-2"
+}
+
+test "R-MARK-1, R-MARK-2 and R-MARK-5: a landmark changes hands by a higher level alone, also out of a ruin" {
+    let state = murallas_test_main()
+    state.receive(0, cards_of(.Steel, 8))
+    murallas_test_levels(mut state, 0, [0, 0, 2])
+    murallas_test_levels(mut state, 1, [0, 0, 3])
+    murallas_test_change(mut state, |mut mine| mine.landmarks.by[2] = .Some(MurallasLandmark { seat: 1, corner: 39 }))
+    assert state.points(1) == 5
+    let ruined = state.clone()
+    murallas_test_change(mut ruined, |mut mine| mine.ruins = [39])
+    assert ruined.points(1) == 2
+    // The same level leaves it where it is.
+    assert murallas_test_answer(state, 0, murallas_test_watch(.Some(31))) == "illegal_target O-MMOVE-2"
+    for one in [state.clone(), ruined] {
+        let equal = murallas_test_play(one, 0, murallas_test_watch(.None))?.state
+        assert murallas_test_part(equal).landmarks.by[2] == .Some(MurallasLandmark { seat: 1, corner: 39 }) && equal.points(0) == 4
+        let taken = murallas_test_play(equal, 0, murallas_test_watch(.Some(40)))?
+        assert murallas_test_told(taken) == [murallas_test_event(.BranchRaised { seat: 0, branch: .Watch, level: 4 }), murallas_test_event(.LandmarkTaken { seat: 0, branch: .Watch, corner: 40, previous: .Some(1) })]
+        assert taken.state.points(0) == 6 && taken.state.points(1) == if one == state { 3 } else { 2 }
+    }
+    // Its holder goes on without it moving.
+    let holder = murallas_test_main()
+    holder.receive(0, cards_of(.Steel, 5))
+    murallas_test_levels(mut holder, 0, [0, 0, 3])
+    murallas_test_change(mut holder, |mut mine| mine.landmarks.by[2] = .Some(MurallasLandmark { seat: 0, corner: 40 }))
+    assert murallas_test_answer(holder, 0, murallas_test_watch(.Some(31))) == "illegal_target O-MMOVE-2" && murallas_test_answer(holder, 0, murallas_test_watch(.None)) == "ok"
+}
+
+test "R-MARK-5 and R-RUIN-3: the landmark of a ruin counts again after the repair" {
+    let state = murallas_test_main()
+    murallas_test_levels(mut state, 0, [3, 0, 0])
+    murallas_test_change(mut state, |mut mine| {
+        mine.landmarks.by[0] = .Some(MurallasLandmark { seat: 0, corner: 40 })
+        mine.ruins = [40]
+    })
+    assert state.points(0) == 3
+    state.receive(0, fixture_cards([0, 1, 0, 1, 0]))
+    let s = murallas_test_play(state, 0, .Repair(40))?
+    assert s.state.points(0) == 6 && murallas_test_told(s) == [murallas_test_event(.CityRepaired { seat: 0, corner: 40 })]
+}
+
+test "R-MARK-3 and R-MWIN-2: a landmark that brings the 14th point ends the game in the same move" {
+    let state = murallas_test_main()
+    state.receive(0, cards_of(.Tile, 3))
+    murallas_test_points(mut state, 0, 5)
+    murallas_test_levels(mut state, 0, [2, 0, 0])
+    murallas_test_change(mut state, |mut mine| mine.laurels[0] = 3)
+    assert state.points(0) == 12
+    let s = murallas_test_play(state, 0, .Improve { branch: .Works, site: .Some(40) })?
+    assert s.state.phase is .Finished { .. } && murallas_test_told(s)[2] is .GameFinished { winner: 0, .. }
+}
+
+test "R-WALL-1, R-WALL-2 and R-BRANCH-3: a wall goes around an own standing city, and gives a share and no points" {
+    let state = murallas_test_main()
+    assert murallas_test_answer(state, 0, .BuildWall(31)) == "not_enough_cards R-WALL-1"
+    state.receive(0, fixture_cards([2, 2, 0, 0, 1]))
+    for corner in [36u8, 39, 41, 0] { assert murallas_test_answer(state, 0, .BuildWall(corner)) == "illegal_target R-WALL-1" }
+    let s = murallas_test_play(state, 0, .BuildWall(40))?
+    assert murallas_test_told(s) == [murallas_test_event(.WallBuilt { seat: 0, corner: 40 })]
+    assert s.state.players[0].resources == fixture_cards([1, 1, 0, 0, 0]) && s.state.points(0) == 4
+    assert views_public(s.state).murallas() is .Some(seen) && seen.walls == [40] && seen.raid.shares == [1, 0, 0, 0]
+    assert murallas_test_answer(s.state, 0, .BuildWall(40)) == "illegal_target R-WALL-1" && murallas_test_answer(s.state, 0, .BuildWall(31)) == "not_enough_cards R-WALL-1"
+    // With Andamios it costs no ore. The list stays ascending.
+    murallas_test_levels(mut s.state, 0, [2, 0, 0])
+    let both = murallas_test_play(s.state, 0, .BuildWall(31))?.state
+    assert murallas_test_part(both).walls == [31, 40] && both.players[0].resources.is_empty()
+    murallas_test_change(mut state, |mut mine| mine.ruins = [31])
+    assert murallas_test_answer(state, 0, .BuildWall(31)) == "illegal_target R-WALL-1"
+}
+
+test "R-RUIN-1, R-RUIN-2 and R-RUIN-3: a ruin is worth 1 point until its repair, and is no settlement" {
+    let state = murallas_test_main()
+    murallas_test_change(mut state, |mut mine| mine.ruins = [31, 39])
+    assert state.points(0) == 3
+    assert murallas_test_answer(state, 0, .Repair(31)) == "not_enough_cards R-RUIN-3"
+    state.receive(0, fixture_cards([0, 2, 0, 5, 5]))
+    for corner in [36u8, 39, 40, 41] { assert murallas_test_answer(state, 0, .Repair(corner)) == "illegal_target R-RUIN-3" }
+    assert fixture_answer(state, 0, .Good(.BuildCity(31))) == "illegal_target R-BLD-7"
+    let s = murallas_test_play(state, 0, .Repair(31))?
+    assert murallas_test_told(s) == [murallas_test_event(.CityRepaired { seat: 0, corner: 31 })]
+    assert s.state.points(0) == 4 && s.state.players[0].resources == fixture_cards([0, 1, 0, 4, 4]) && murallas_test_part(s.state).ruins == [39]
+    murallas_test_levels(mut state, 0, [2, 0, 0])
+    assert murallas_test_play(state, 0, .Repair(31))?.state.players[0].resources == fixture_cards([0, 1, 0, 4, 5])
+}
+
+test "R-BAN-1 and R-MUR-4: a new banner rests on a free corner of an own road, and there are 4 of them" {
+    let state = murallas_test_main()
+    assert murallas_test_answer(state, 0, .Recruit(36)) == "not_enough_cards R-BAN-1"
+    state.receive(0, cards_of(.Wood, 6).plus(cards_of(.Wool, 6)))
+    murallas_test_banner(mut state, 44, 1, 1, true)
+    // A building of its own, one of another, a banner, and a corner without an own road.
+    for corner in [31u8, 41, 44, 30] { assert murallas_test_answer(state, 0, .Recruit(corner)) == "illegal_target R-BAN-1" }
+    // Next to two buildings: the distance rule does not apply.
+    let s = murallas_test_play(state, 0, .Recruit(36))?
+    assert murallas_test_told(s) == [murallas_test_event(.BannerRecruited { seat: 0, corner: 36 })]
+    assert murallas_test_part(s.state).banners[0] == MurallasBanner { corner: 36, seat: 0, rank: 1, ready: false, today: .Idle }
+    assert s.state.players[0].resources == cards_of(.Wood, 5).plus(cards_of(.Wool, 5)) && murallas_test_answer(s.state, 0, .Recruit(36)) == "illegal_target R-BAN-1"
+    for corner in [0u8, 1, 2] { murallas_test_banner(mut s.state, corner, 0, 1, true) }
+    murallas_test_roads(mut s.state, 0, [45])
+    assert murallas_test_answer(s.state, 0, .Recruit(30)) == "nothing_left R-MUR-4" && murallas_test_answer(s.state, 0, .Recruit(31)) == "nothing_left R-MUR-4"
+}
+
+test "R-BAN-2: a promotion raises an own banner to rank 3 at most, ready or resting as it was" {
+    let state = murallas_test_main()
+    murallas_test_banner(mut state, 36, 0, 1, true)
+    murallas_test_banner(mut state, 44, 0, 2, false)
+    murallas_test_banner(mut state, 12, 1, 1, false)
+    assert murallas_test_answer(state, 0, .Promote(36)) == "not_enough_cards R-BAN-2"
+    state.receive(0, cards_of(.Wool, 5).plus(cards_of(.Ore, 5)))
+    for corner in [31u8, 12, 30] { assert murallas_test_answer(state, 0, .Promote(corner)) == "illegal_target R-BAN-2" }
+    let once = murallas_test_play(state, 0, .Promote(36))?
+    assert murallas_test_told(once) == [murallas_test_event(.BannerPromoted { seat: 0, corner: 36, rank: 2 })]
+    let last = murallas_test_play(murallas_test_play(once.state, 0, .Promote(36))?.state, 0, .Promote(44))?.state
+    assert murallas_test_answer(last, 0, .Promote(36)) == "illegal_target R-BAN-2"
+    let banners = murallas_test_part(last).banners
+    assert banners[1].rank == 3 && banners[1].ready && banners[2].rank == 3 && !banners[2].ready && last.players[0].resources == cards_of(.Wool, 2).plus(cards_of(.Ore, 2))
+}
+
+test "R-BAN-3 and R-BAN-4: a rallied banner counts at once and cannot act, and one that acted stays done" {
+    let state = murallas_test_main()
+    murallas_test_banner(mut state, 36, 0, 2, false)
+    murallas_test_banner(mut state, 12, 1, 1, false)
+    assert murallas_test_answer(state, 0, .Rally(36)) == "not_enough_cards R-BAN-3"
+    state.receive(0, cards_of(.Wheat, 3))
+    for corner in [31u8, 12, 30] { assert murallas_test_answer(state, 0, .Rally(corner)) == "illegal_target R-BAN-3" }
+    assert murallas_test_answer(state, 0, .March { origin: 36, to: 31 }) == "illegal_target R-BAN-4"
+    let s = murallas_test_play(state, 0, .Rally(36))?
+    assert murallas_test_told(s) == [murallas_test_event(.BannerRallied { seat: 0, corner: 36 })]
+    assert murallas_shares(s.state, murallas_test_part(s.state))[0] == 2 && s.state.players[0].resources == cards_of(.Wheat, 2) && !murallas_test_part(s.state).turn.free_rally_used
+    assert murallas_test_answer(s.state, 0, .Rally(36)) == "illegal_target R-BAN-3" && murallas_test_answer(s.state, 0, .March { origin: 36, to: 31 }) == "illegal_target R-BAN-4"
+    // It acted, and a rally in the same turn does not let it act again.
+    let ready = murallas_test_main()
+    ready.receive(0, cards_of(.Wheat, 3))
+    murallas_test_banner(mut ready, 44, 0, 1, true)
+    murallas_test_roads(mut ready, 0, [63])
+    let marched = murallas_test_play(ready, 0, .March { origin: 44, to: 48 })?.state
+    assert murallas_test_part(marched).banners == [MurallasBanner { corner: 48, seat: 0, rank: 1, ready: false, today: .Acted }]
+    let again = murallas_test_play(marched, 0, .Rally(48))?.state
+    assert murallas_test_part(again).banners == [MurallasBanner { corner: 48, seat: 0, rank: 1, ready: true, today: .Acted }]
+    assert murallas_test_answer(again, 0, .March { origin: 48, to: 44 }) == "illegal_target R-BAN-4" && murallas_test_answer(again, 0, .ChaseRobber(48)) == "illegal_target R-BAN-4"
+}
+
+test "R-BRANCH-3: Toque de alba pays for the first rally after it is there, and for one alone" {
+    let state = murallas_test_main()
+    for corner in [36u8, 44, 48] { murallas_test_banner(mut state, corner, 0, 1, false) }
+    state.receive(0, cards_of(.Wheat, 1))
+    let paid = murallas_test_play(state, 0, .Rally(36))?.state
+    assert paid.players[0].resources.is_empty() && murallas_test_answer(paid, 0, .Rally(44)) == "not_enough_cards R-BAN-3"
+    murallas_test_levels(mut paid, 0, [0, 0, 2])
+    let free = murallas_test_play(paid, 0, .Rally(44))?.state
+    assert murallas_test_part(free).turn.free_rally_used && murallas_test_answer(free, 0, .Rally(48)) == "not_enough_cards R-BAN-3"
+}
+
+priv fn murallas_test_to(corner: u8) -> MurallasMove { .March { origin: 36, to: corner } }
+
+/// Seat 0 has the way 31-36-30-35-40-44, which is the longest road, and a banner of rank 2 on 36.
+priv fn murallas_test_way() -> State {
+    let state = murallas_test_main()
+    murallas_test_roads(mut state, 0, [45, 44, 51])
+    state.longest_road = .Some(0)
+    murallas_test_banner(mut state, 36, 0, 2, true)
+    state
+}
+
+test "R-BAN-5: a march follows own roads past own pieces, and not past those of an opponent" {
+    let state = murallas_test_way()
+    // Through the own city on 40, and an own banner on 30.
+    murallas_test_banner(mut state, 30, 0, 1, false)
+    let s = murallas_test_play(state, 0, murallas_test_to(44))?
+    assert murallas_test_told(s) == [murallas_test_event(.BannerMarched { seat: 0, origin: 36, to: 44 })]
+    assert murallas_test_part(s.state).banners[1] == MurallasBanner { corner: 44, seat: 0, rank: 2, ready: false, today: .Acted }
+    // Where it is, own buildings, and corners without a way.
+    for corner in [36u8, 31, 40, 48, 41] { assert murallas_test_answer(state, 0, murallas_test_to(corner)) == "illegal_target R-BAN-5" }
+    let banner = murallas_test_way()
+    murallas_test_banner(mut banner, 30, 1, 1, true)
+    assert murallas_test_answer(banner, 0, murallas_test_to(35)) == "illegal_target R-BAN-5" && murallas_test_answer(banner, 0, murallas_test_to(30)) == "ok"
+    let house = murallas_test_way()
+    house.buildings[30] = .Some(Building { seat: 1, piece: .Settlement })
+    assert murallas_test_answer(house, 0, murallas_test_to(35)) == "illegal_target R-BAN-5" && murallas_test_answer(house, 0, murallas_test_to(30)) == "illegal_target R-BAN-5"
+    assert murallas_test_answer(state, 0, .March { origin: 35, to: 44 }) == "illegal_target R-BAN-4"
+}
+
+test "R-BAN-6: a march displaces a lower rank alone, and never an own banner" {
+    for rank in 1..4u8 {
+        let state = murallas_test_way()
+        murallas_test_banner(mut state, 30, 1, rank, true)
+        assert murallas_test_answer(state, 0, .March { origin: 36, to: 30 }) == if rank == 1 { "ok" } else { "illegal_target R-BAN-6" }
+    }
+    let own = murallas_test_way()
+    murallas_test_banner(mut own, 30, 0, 1, true)
+    assert murallas_test_answer(own, 0, .March { origin: 36, to: 30 }) == "illegal_target R-BAN-6"
+}
+
+test "R-BAN-7, O-MMOVE-3 and O-MTIME-1: a displaced banner goes home, withdraws alone, or asks its owner" {
+    let state = murallas_test_way()
+    murallas_test_banner(mut state, 30, 3, 1, true)
+    let march = MurallasMove.March { origin: 36, to: 30 }
+    let start: Vec<PublicEvent> = [murallas_test_event(.BannerMarched { seat: 0, origin: 36, to: 30 }), murallas_test_event(.BannerDisplaced { seat: 3, corner: 30 })]
+    let gone = murallas_test_play(state, 0, march)?
+    assert murallas_test_told(gone) == murallas_test_joined(start, murallas_test_event(.BannerDismissed { seat: 3, corner: 30 }))
+    assert murallas_test_part(gone.state).banners.len() == 1 && gone.state.phase is .Main { .. }
+    // One place, 24: it goes there without asking, and rests.
+    murallas_test_roads(mut state, 3, [36])
+    let alone = murallas_test_play(state, 0, march)?
+    assert murallas_test_told(alone) == murallas_test_joined(start, murallas_test_event(.BannerRetreated { seat: 3, origin: 30, to: 24 })) && alone.state.phase is .Main { .. }
+    assert murallas_test_part(alone.state).banners[0] == MurallasBanner { corner: 24, seat: 3, rank: 1, ready: false, today: .Idle }
+    // Two more behind it, and one with a banner that it can pass if it is its own.
+    murallas_test_roads(mut state, 3, [28, 20])
+    let asked = murallas_test_play(state, 0, march)?
+    assert murallas_test_told(asked) == start && views_public(asked.state).must_act == [3]
+    assert asked.state.phase is .Expansion { phase, .. } && phase == .Murallas(.Retreat { dice: [3, 5], seat: 3, rank: 1, origin: 30 })
+    for corner in [30u8, 35, 41, 36] { assert murallas_test_answer(asked.state, 3, .Retreat(corner)) == "illegal_target R-BAN-7" }
+    let legal = legal_moves(views_seat(asked.state, 3))
+    assert legal.moves == [.Expansion(.Murallas(.Retreat(13))), .Expansion(.Murallas(.Retreat(18))), .Expansion(.Murallas(.Retreat(24)))] && legal.default == .Some(legal.moves[0])
+    let back = murallas_test_play(asked.state, 3, .Retreat(18))?
+    assert murallas_test_told(back) == [murallas_test_event(.BannerRetreated { seat: 3, origin: 30, to: 18 })] && back.state.phase == .Main { turn: fixture_turn(), dice: [3, 5], trade: Trade.none() }
+    let banner = murallas_test_banner_on(back.state, 18)
+    assert banner == .Some(MurallasBanner { corner: 18, seat: 3, rank: 1, ready: false, today: .Idle })
+    // Banners of others are in the way.
+    let blocked = state.clone()
+    murallas_test_banner(mut blocked, 24, 1, 1, true)
+    assert murallas_test_told(murallas_test_play(blocked, 0, march)?)[2] == murallas_test_event(.BannerDismissed { seat: 3, corner: 30 })
+}
+
+priv fn murallas_test_banner_on(state: State, corner: u8) -> Option<MurallasBanner> { murallas_banner_at(murallas_test_part(state).banners, corner) }
+
+test "R-BAN-8: a banner on the robber's hex chases him, and the active player moves him and steals" {
+    let state = murallas_test_main()
+    murallas_test_banner(mut state, 36, 0, 1, true)
+    assert murallas_test_answer(state, 0, .ChaseRobber(36)) == "illegal_target R-BAN-8"
+    state.robber = 14
+    assert murallas_test_answer(state, 0, .ChaseRobber(44)) == "illegal_target R-BAN-4"
+    state.receive(1, cards_of(.Steel, 1))
+    let s = murallas_test_play(state, 0, .ChaseRobber(36))?
+    assert murallas_test_told(s) == [murallas_test_event(.RobberChased { seat: 0, corner: 36 })]
+    assert s.state.phase == .MoveRobber { turn: fixture_turn(), cause: .Chase, resume: .Main([3, 5]) } && murallas_test_part(s.state).banners[0].today == .Acted
+    // Hex 12 has only seat 1 beside the desert's neighbours.
+    let moved = fixture_play(s.state, 0, .MoveRobber(12), MURALLAS_TEST_QUIET.to_vec())?.state
+    assert moved.phase == .Main { turn: fixture_turn(), dice: [3, 5], trade: Trade.none() } && moved.robber == 12 && moved.players[0].resources == cards_of(.Steel, 1)
+}
+
+test "R-BAN-9, R-BAN-10 and R-BAN-11: recruiting on a route of an opponent takes the longest road from them" {
+    let state = murallas_test_main()
+    murallas_test_roads(mut state, 2, [1, 7, 12, 19])
+    state.longest_road = .Some(2)
+    state.receive(0, cards_of(.Wood, 1).plus(cards_of(.Wool, 1)))
+    murallas_test_roads(mut state, 0, [13])
+    let s = murallas_test_play(state, 0, .Recruit(8))?
+    assert murallas_test_told(s) == [murallas_test_event(.BannerRecruited { seat: 0, corner: 8 }), .AwardChanged { award: .LongestRoad, previous: .Some(2), holder: .None }]
+    assert s.state.longest_road.is_none()
+}
+
+test "R-BAN-11: the longest road and victory wait until the displaced banner has withdrawn" {
+    // Six roads of seat 2 with its own banner in the middle, and five of seat 0, who has 12 points.
+    let state = murallas_test_way()
+    murallas_test_points(mut state, 0, 5)
+    state.buildings[0] = .None
+    state.buildings[6] = .Some(Building { seat: 0, piece: .Settlement })
+    murallas_test_roads(mut state, 2, [1, 7, 12, 19, 25, 34])
+    murallas_test_roads(mut state, 0, [13])
+    state.longest_road = .Some(2)
+    murallas_test_change(mut state, |mut mine| {
+        mine.laurels[0] = 3
+        mine.banners = [MurallasBanner { corner: 8, seat: 2, rank: 1, ready: true, today: .Idle }, MurallasBanner { corner: 13, seat: 0, rank: 2, ready: true, today: .Idle }]
+    })
+    assert state.points(0) == 12
+    let s = murallas_test_play(state, 0, .March { origin: 13, to: 8 })?
+    assert murallas_test_told(s).len() == 2 && s.state.longest_road == .Some(2) && s.state.phase is .Expansion { .. }
+    // The route is broken already, for everybody to see.
+    assert views_public(s.state).players[2].route_length == 4
+    let done = murallas_test_play(s.state, 2, .Retreat(12))?
+    assert done.state.longest_road == .Some(0) && done.state.phase is .Finished { .. }
+    let told = murallas_test_told(done)
+    assert told.len() == 3 && told[0] == murallas_test_event(.BannerRetreated { seat: 2, origin: 8, to: 12 }) && told[1] == .AwardChanged { award: .LongestRoad, previous: .Some(2), holder: .Some(0) } && told[2] is .GameFinished { winner: 0, .. }
+}
