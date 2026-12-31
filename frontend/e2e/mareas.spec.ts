@@ -7,7 +7,9 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { t } from '../src/i18n/es'
+import type { ReplayPage, ReplayStep } from '../src/types/finished-game'
 import {
+  authHeaders,
   createGuest,
   expect,
   gamePage,
@@ -169,6 +171,9 @@ const openSea = ({ board, expansion }: Prepared) =>
       ? [hex]
       : []
   )
+/** What a screen reader says of each place that is offered now. */
+const namesOf = (page: Page) =>
+  gamePage(page).places.evaluateAll(all => all.map(one => one.getAttribute('aria-label') ?? ''))
 /** A place of the board that is offered now: `edge-12`. */
 const place = (page: Page, key: string) => page.locator(`[data-target="${key}"]`)
 
@@ -200,6 +205,9 @@ test.describe('a person at a table of three, on a phone', () => {
     await page.keyboard.press('Escape')
     await place(page, `edge-${origin}`).press('Enter')
     await expect(gamePage(page).asks(text.pieces['ship-to'].ask)).toBeVisible()
+    const atSea = (await namesOf(page)).filter(name => name.includes(' en el mar, '))
+    expect(atSea.length).toBeGreaterThan(2)
+    expect(new Set(atSea).size).toBe(atSea.length)
     await gamePage(page).places.first().press('Enter')
     await button(page, t.placing.here(text.pieces['ship-to'].confirm)).click()
     await expect(thing(page, `ship-${origin}`)).toHaveCount(0)
@@ -234,10 +242,9 @@ test.describe('a person at a table of three, on a phone', () => {
     await page.keyboard.press('Escape')
     await expect(gamePage(page).asks(text.pieces.corsair.ask)).toBeVisible()
     // Every hex of the sea has a name of its own.
-    const names = await gamePage(page).places.evaluateAll(all =>
-      all.map(one => one.getAttribute('aria-label'))
-    )
-    expect(new Set(names).size).toBeGreaterThan(names.length / 2)
+    const names = await namesOf(page)
+    expect(names.length).toBeGreaterThan(10)
+    expect(new Set(names).size).toBe(names.length)
     await place(page, `hex-${hex}`).press('Enter')
     await button(page, t.placing.here(text.pieces.corsair.confirm)).click()
     const victims = page.getByRole('button', { name: /, 5 / })
@@ -298,6 +305,20 @@ test.describe('a person at a table of three, on a phone', () => {
       const start = way.find(one => !FRAME.hexes[fog].corners.includes(one))
       if (start === undefined) throw new Error('both ends touch the fog')
       settle(prepared, start, 0)
+      // All 15 roads are used, none beside another: only ships are left.
+      const taken = new Set(way)
+      let left = 15
+      prepared.roads = FRAME.edges.map(ends => {
+        const isInland = FRAME.hexes.filter(
+          ({ corners }, id) =>
+            ends.every(end => corners.includes(end)) &&
+            !['sea', 'fog'].includes(prepared.board.hexes[id].type)
+        )
+        if (left === 0 || isInland.length === 0 || ends.some(end => taken.has(end))) return null
+        ends.forEach(end => taken.add(end))
+        left--
+        return 0
+      })
       draw(prepared, 'road_building', 1)
       prepared.players[0].development.road_building = 1
       giveCards(prepared, 0, 0)
@@ -309,10 +330,13 @@ test.describe('a person at a table of three, on a phone', () => {
       .getByRole('dialog', { name: t.hand.play.title('road_building') })
       .getByRole('button', { name: card })
       .click()
-    // Where no road can go, the page asks for the ship at once.
-    const swap = button(page, text.pieces['free-ship'].swap)
-    await expect(swap.or(gamePage(page).asks(text.pieces['free-ship'].ask))).toBeVisible()
-    if (await swap.isVisible()) await swap.click()
+    // Where no road can go, the page asks for the ship at once, and says that another may follow.
+    await expect(gamePage(page).asks(text.pieces['free-ship'].ask)).toBeVisible()
+    await expect(button(page, text.pieces['free-ship'].swap)).toHaveCount(0)
+    const says = (words: string) =>
+      expect(page.getByText(words).filter({ visible: true })).toHaveCount(1)
+    await says(t.placing.hint.freePieces(2))
+    await says(t.status.turn.mine.free_pieces[2])
     await place(page, `edge-${edge}`).press('Enter')
     await button(page, t.placing.here(text.pieces['free-ship'].confirm)).click()
     await expect(thing(page, `ship-${edge}`)).toHaveCount(1)
@@ -379,4 +403,42 @@ test('the replay shows the board of the game, and its help', async ({ api, login
   await expect(sheetOf(page).getByRole('heading', { name, exact: true })).toBeVisible()
   await expect(sheetOf(page)).toContainText(goal)
   expect([...pages]).toEqual(['page_mareas_small'])
+})
+
+test('the replay marks the lair where it is struck, and helps on a phone too', async ({
+  api,
+  loginAs,
+}) => {
+  const ana = await registerUser(api)
+  const expansion = { type: 'mareas', scenario: 'guarida' } as const
+  const game = await storeFinishedGame(api, [ana, null, null], { expansion })
+  const steps: ReplayStep[] = []
+  for (let last = 0; steps.length <= last; ) {
+    const path = `/games/${game}/replay?from_seq=${steps.length}`
+    const page = (await (await api.get(path, { headers: authHeaders(ana) })).json()) as ReplayPage
+    steps.push(...page.steps)
+    last = page.last_seq
+  }
+  const isStrike = ({ events }: ReplayStep) =>
+    events.some(
+      event => event.type === 'expansion' && JSON.stringify(event).includes('lair_struck')
+    )
+  const struck = steps.find(isStrike)
+  if (!struck) throw new Error('nobody struck the lair in this game')
+  const turnOf = ({ view: { public: view } }: ReplayStep) =>
+    'turn' in view.phase ? view.phase.turn.number : 0
+  const turn = turnOf(struck)
+  const first = steps.find(step => turnOf(step) === turn)!
+
+  const page = await loginAs(ana)
+  await page.goto(`/partida/${game}/repeticion?turno=${turn}`)
+  const next = button(page, t.end.replay.nextMove)
+  await expect(next).toBeVisible()
+  for (let seq = first.seq; seq < struck.seq; seq++) await next.click()
+  const { scene } = struck.view.public.expansion as unknown as Mareas
+  await expect(page.locator(`[data-change="hex-${scene.lair}"]`)).toHaveCount(1)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await help(page).click()
+  await expect(sheetOf(page)).toContainText(text.scenarios.guarida.goal)
 })

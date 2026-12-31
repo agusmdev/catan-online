@@ -5,6 +5,7 @@ import { BOARD_ART, type Density } from '@/lib/art'
 import type { Board, Colour, PublicView } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 import type { FlatParts, PieceSpot, Standing } from '../parts'
+import { companyOf } from './company'
 import { mareasOf } from './goal'
 import { MOVES_TO } from './places'
 
@@ -97,13 +98,8 @@ export function Layer({
 
 /** Where the corsair stands in a hex: aside if something else is there. */
 function corsairPoint(view: PublicView, hex: number) {
-  const { hexCentres, map } = layoutOf(view.board)
-  const scene = mareasOf(view)?.scene
-  const isShared =
-    view.board.ports.some(({ edge }) => map.hexes[hex].edges.includes(edge)) ||
-    (scene?.type === 'faros' && scene.lights.some(light => light.hex === hex)) ||
-    (scene?.type === 'guarida' && scene.lair === hex)
-  const [dx, dy] = BOARD_ART.corsair[isShared ? 'beside' : 'alone']
+  const { hexCentres } = layoutOf(view.board)
+  const [dx, dy] = BOARD_ART.corsair[companyOf(view, hex).isShared ? 'beside' : 'alone']
   return { x: hexCentres[hex].x + dx, y: hexCentres[hex].y + dy }
 }
 

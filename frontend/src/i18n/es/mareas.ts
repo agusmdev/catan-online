@@ -42,7 +42,7 @@ export const mareas = (terms: Terms) => {
       guarida: {
         name: 'La guarida',
         about: `${capitalize(corsair.the)} tiene su fuerte entre las dos islas.`,
-        goal: `${flag(2)} Cada golpe a la guarida da 1 punto. Cuando cae, quien más golpeó gana 2 puntos más.`,
+        goal: `${flag(2)} Con ${ship.a} tuyo en un borde de la guarida puedes golpearla una vez por turno, por 1 de ${terms.wood.one} y 1 de ${terms.ore.one}. Cada golpe da 1 punto. Cuando cae, quien más golpeó gana 2 puntos más.`,
       },
       ferias: {
         name: `Ruta de los ${fair.many}`,

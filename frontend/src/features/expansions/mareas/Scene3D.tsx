@@ -6,7 +6,7 @@ import { memo, useEffect, useMemo } from 'react'
 import { MeshStandardMaterial } from 'three'
 import { Instances, type Item } from '@/features/board3d/Instances'
 import type { Model, Models } from '@/features/board3d/models'
-import { worldOf } from '@/features/board3d/world'
+import { hexagon, worldOf, type Spot } from '@/features/board3d/world'
 import type { Ghost3DProps, Layer3DProps, PieceSpot, Scene3D, Stage3D } from '../parts'
 import type {
   Board,
@@ -16,6 +16,7 @@ import type {
   MareasView,
   PublicView,
 } from '@/lib/engine/contract'
+import { companyOf } from './company'
 import { MOVES_TO } from './places'
 
 /** The water, and the beach on which a ship of the coast lies. */
@@ -40,6 +41,35 @@ const inSea = (board: Board, hex: number, key: string): Item => ({
   ...worldOf(board).hexSpots[hex],
   y: WATER,
 })
+
+/**
+ * Where the corsair stands when it shares its hex: towards a corner, so that it leaves the ships on the
+ * edges alone. First those near the player, where nothing hides it.
+ */
+const ASIDE = hexagon(0.6)
+const CORNERS = [2, 4, 3, 1, 5, 0].map(corner => ASIDE[corner])
+/** The lair is wide: it makes room on the other side, whether the corsair is there or not. */
+const LAIR = { x: -0.104, z: -0.06 }
+
+const from = (centre: Spot, { x, z }: Spot): Spot => ({ x: centre.x + x, z: centre.z + z })
+const lairAt = (board: Board, hex: number): Item => {
+  const item = inSea(board, hex, 'lair')
+  return { ...item, ...from(item, LAIR) }
+}
+
+function corsairAt(view: PublicView, hex: number, key: string): Item {
+  const centre = inSea(view.board, hex, key)
+  const { ports, isShared } = companyOf(view, hex)
+  if (!isShared) return centre
+  const { harbourSpot } = worldOf(view.board)
+  const harbours = ports.map(({ edge }) => harbourSpot(edge))
+  const room = (spot: Spot) =>
+    Math.min(...harbours.map(({ x, z }) => Math.hypot(x - spot.x, z - spot.z)))
+  const spots = CORNERS.map(corner => from(centre, corner))
+  // The first one wins a tie, but for what the computer rounds.
+  const best = spots.reduce((a, b) => (room(b) > room(a) + 0.01 ? b : a))
+  return { ...centre, ...best }
+}
 
 /** The same model with its painted parts of plain stone. */
 function unlit(model: Model | null): Model | null {
@@ -180,8 +210,8 @@ function AtSea({
     )
     return {
       flags: flags.map(flag => flagAt(view, flag)),
-      lair: scene.type === 'guarida' ? [inSea(board, scene.lair, 'lair')] : [],
-      corsair: corsair === null ? [] : [inSea(board, corsair, 'corsair')],
+      lair: scene.type === 'guarida' ? [lairAt(board, scene.lair)] : [],
+      corsair: corsair === null ? [] : [corsairAt(view, corsair, 'corsair')],
       still: fleet.filter(({ key }) => key !== leaving),
       moving: fleet.filter(({ key }) => key === leaving),
     }
@@ -216,7 +246,7 @@ function offered(view: PublicView, colour: Colour, spots: readonly PieceSpot[]) 
       .map(({ id }) => shipOn(view.board, id, colour)),
     corsair: spots
       .filter(({ at }) => at === 'hex')
-      .map(({ id }) => inSea(view.board, id, `at-${id}`)),
+      .map(({ id }) => corsairAt(view, id, `at-${id}`)),
   }
 }
 

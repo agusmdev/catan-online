@@ -70,7 +70,7 @@ export const mareas: Expansion<'mareas'> = {
   Layer,
   flat,
   describe,
-  placeOf: ({ event }) => placeOf(event),
+  placeOf: ({ event }, view) => placeOf(event, view),
   cardsOf: ({ event }) => cardsOf(event),
   isMinor: ({ event }) => isMinor(event),
   sound: { pack, of: ({ event }) => soundOf(event) },

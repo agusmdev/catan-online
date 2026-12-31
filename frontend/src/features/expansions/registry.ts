@@ -46,6 +46,10 @@ export function partsOf<Type extends ExpansionType>({ type }: { type: Type }): E
 export const hasBaseExtras = ({ expansion }: Pick<PublicView, 'expansion'>) =>
   !expansion || partsOf(expansion).hasBaseExtras !== false
 
+/** Whether the free roads of the card may also be a piece of the expansion, now or after the first. */
+export const mayMixFree = ({ expansion }: Pick<PublicView, 'expansion'>) =>
+  !!expansion && !!partsOf(expansion).pieces?.instead?.('road')
+
 /** Cards left in the development deck, or null in a game without it. */
 export const deckOf = (view: PublicView) => (hasBaseExtras(view) ? view.deck_cards : null)
 

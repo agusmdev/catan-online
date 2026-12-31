@@ -1,6 +1,7 @@
 /** What each event of Mareas shows and sounds like, beside its sentence. */
 import type { Place } from '@/features/board/geometry'
-import type { MareasEvent, Resource, Seat } from '@/lib/engine/contract'
+import type { MareasEvent, PublicView, Resource, Seat } from '@/lib/engine/contract'
+import { mareasOf } from './goal'
 import type { MareasSound } from './sounds'
 
 export const SIGN = {
@@ -33,7 +34,7 @@ const SOUND = {
 export const soundOf = (event: MareasEvent): MareasSound | null =>
   event.type === 'lair_struck' && event.left === 0 ? null : SOUND[event.type]
 
-export function placeOf(event: MareasEvent): Place | null {
+export function placeOf(event: MareasEvent, view: PublicView): Place | null {
   switch (event.type) {
     case 'ship_built':
     case 'ship_moved':
@@ -44,6 +45,11 @@ export function placeOf(event: MareasEvent): Place | null {
       return { at: 'hex', id: event.hex }
     case 'flag_won':
       return { at: 'corner', id: event.corner }
+    case 'lair_struck':
+    case 'lair_fallen': {
+      const scene = mareasOf(view)?.scene
+      return scene?.type === 'guarida' ? { at: 'hex', id: scene.lair } : null
+    }
     default:
       return null
   }
