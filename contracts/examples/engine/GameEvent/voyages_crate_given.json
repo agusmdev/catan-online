@@ -1,0 +1,15 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "voyages",
+    "event": {
+      "type": "crate_given",
+      "seat": 2,
+      "ship": 0,
+      "hex": 20,
+      "people": "nerevi",
+      "is_first": true,
+      "wants": "wood"
+    }
+  }
+}

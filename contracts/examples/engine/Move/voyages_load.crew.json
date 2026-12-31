@@ -1,0 +1,4 @@
+{
+  "type": "expansion",
+  "move": {"type": "voyages", "move": {"type": "load", "ship": 1, "cargo": {"type": "crew"}}}
+}

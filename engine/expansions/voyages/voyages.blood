@@ -53,8 +53,8 @@ pub fn voyages_wharves_of(buildings: [Option<Building>], seat: u8) -> u8 {
 
 /// How many equal cards the supply takes for one (R-VOY-137).
 pub fn voyages_rate(buildings: [Option<Building>], seat: u8) -> u8 {
-    let wharves = std.num.min(voyages_wharves_of(buildings, seat), VOYAGES_RATE_FIRST - VOYAGES_RATE_BEST)
-    VOYAGES_RATE_FIRST - wharves
+    let more = std.num.max(voyages_wharves_of(buildings, seat), 1) - 1
+    VOYAGES_RATE_FIRST - std.num.min(more, VOYAGES_RATE_FIRST - VOYAGES_RATE_BEST)
 }
 
 /// Steps are counted up to 99.

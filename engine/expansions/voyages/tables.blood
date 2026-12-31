@@ -9,7 +9,7 @@ pub const VOYAGES_HOLDS_OTHER: u8 = 1
 pub const VOYAGES_CRATE_CARDS: u8 = 2
 pub const VOYAGES_RANGE: u8 = 6
 pub const VOYAGES_CHART_RANGE: u8 = 2
-pub const VOYAGES_RATE_FIRST: u8 = 5
+pub const VOYAGES_RATE_FIRST: u8 = 4
 pub const VOYAGES_RATE_BEST: u8 = 2
 pub const VOYAGES_GARRISON_MOST: u8 = 3
 pub const VOYAGES_HARVEST: u8 = 2
@@ -42,7 +42,7 @@ pub struct VoyagesMap { pub hexes: str, pub near: VoyagesPool, pub far: VoyagesP
 pub fn voyages_points_to_win(scenario: VoyagesScenario) -> u32 {
     match scenario {
         .FirstLight => 11
-        .MoonGardens => 9
+        .MoonGardens => 11
         .FourHearths => 11
         .Watchfires => 9
         .WholeHorizon => 12

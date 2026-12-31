@@ -54,7 +54,7 @@ A **land hex** has a terrain and a disc. A **site** is a den, a village or a gro
 | Cards in a crate | 2 |
 | Range of an empty ship | 6 |
 | Range that each charted hex takes | 2 |
-| Rate of the supply without a wharf, and the best rate | 5, 2 |
+| Rate of the supply with one wharf, and the best rate | 4, 2 |
 | Most crews in a den | 3 |
 | Cards for the favour of the Veluma | 2 |
 | Blooms in a grove when it is charted, and at most | 2, 3 |
@@ -100,7 +100,7 @@ A **land hex** has a terrain and a disc. A **site** is a den, a village or a gro
 - **R-VOY-134** A sea hex holds one ship of each player at most. Ships of different players share a hex freely.
 - **R-VOY-135** Loading: the player pays for settlers, crew or a crate, and it goes into one of their ships that has room and touches any of their own buildings. A ship on a hex with a raider cannot load. There are crews only in a scenario with dens or raiders.
 - **R-VOY-136** A player can throw away cargo of their own ships. The cost is not returned.
-- **R-VOY-137** Trade with the supply: a player gives equal cards for one. How many starts at the first rate of R-VOY-103 and falls by 1 for each of their wharves, down to the best rate. Trade between players follows section 10 of `rules.md`. Cargo and favours are never traded.
+- **R-VOY-137** Trade with the supply: a player gives equal cards for one. How many is the first rate of R-VOY-103 with one wharf, and also before that, and 1 less for each other wharf of theirs, down to the best rate. Trade between players follows section 10 of `rules.md`. Cargo and favours are never traded.
 
 ## 7. Sailing
 

@@ -1,0 +1,7 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "voyages",
+    "event": {"type": "ship_built", "seat": 2, "ship": 1, "hex": 31, "source": "purchase"}
+  }
+}

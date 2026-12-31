@@ -1,0 +1,13 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "voyages",
+    "event": {
+      "type": "raider_chased",
+      "seat": 1,
+      "ship": 1,
+      "raider": 0,
+      "hoard": {"wood": 3, "brick": 1, "wool": 1, "wheat": 0, "ore": 3}
+    }
+  }
+}
