@@ -35,6 +35,9 @@ const gifts = (value: number) => count(value, { one: 'regalo', other: 'regalos' 
 const shared = (shares: Shares, thing: (value: number) => string) =>
   listAnd(shares.map(({ who, count: value }) => `${did(who, 'recibes', 'recibe')} ${thing(value)}`))
 
+/** Our wandering fair. The word `fair` of the terms is another thing: a hex of Mareas. */
+const FAIR = 'la feria'
+
 /** The workshops, by their number in the contract. */
 const WORKSHOPS = [
   'la alfarería',
@@ -83,12 +86,12 @@ export const caravanas = (terms: Terms) => {
         ],
       },
       fair: {
-        name: `${capitalize(terms.fair.the)} errante`,
-        about: `Compra y vende con monedas. Los precios cambian con cada trato y ${terms.fair.the} no se queda ${terms.fair.agree('quiet')}.`,
+        name: `${capitalize(FAIR)} errante`,
+        about: `Compra y vende con monedas. Los precios cambian con cada trato y ${FAIR} no se queda quieta.`,
         help: [
           'Vende una carta a su precio, o cómprala por una moneda más. Cada venta baja el precio y cada compra lo sube.',
-          `Cada vez que te toca puedes hacer 3 tratos, o 5 si tienes un edificio en ${terms.fair.the}.`,
-          `En cada ronda ${terms.fair.the} pasa al siguiente hexágono: ahí cada ${terms.settlement.one} gana 2 monedas y cada ${terms.city.one}, 4.`,
+          `Cada vez que te toca puedes hacer 3 tratos, o 5 si tienes un edificio en ${FAIR}.`,
+          `En cada ronda ${FAIR} pasa al siguiente hexágono: ahí cada ${terms.settlement.one} gana 2 monedas y cada ${terms.city.one}, 4.`,
           'Una carta de privilegio vale 1 punto. La primera cuesta 14 monedas, la segunda 18 y la tercera 22.',
         ],
       },
@@ -232,9 +235,9 @@ export const caravanas = (terms: Terms) => {
     act: {
       title: 'Caravanas',
       /** The button in the bar, by scenario, and the title of what it opens. */
-      open: { fair: terms.fair.title, workshops: 'Carro', duel: 'Favores' },
+      open: { fair: 'Feria', workshops: 'Carro', duel: 'Favores' },
       titles: {
-        fair: `Tratos en ${terms.fair.the}`,
+        fair: `Tratos en ${FAIR}`,
         workshops: 'Tu carro',
         duel: 'Tus favores',
       },
@@ -404,8 +407,8 @@ export const caravanas = (terms: Terms) => {
       settlers_settlement: `Los colonos libres fundaron ${terms.settlement.a}.`,
       fair_moved: (shares: Shares) =>
         shares.length > 0
-          ? `${capitalize(terms.fair.the)} cambió de lugar: ${shared(shares, coins)}.`
-          : `${capitalize(terms.fair.the)} cambió de lugar.`,
+          ? `${capitalize(FAIR)} cambió de lugar: ${shared(shares, coins)}.`
+          : `${capitalize(FAIR)} cambió de lugar.`,
       card_sold: (who: Who, resource: ResourceCode, value: number) =>
         `${did(who, 'Vendiste', 'vendió')} ${good(resource)} por ${coins(value)}.`,
       card_bought: (who: Who, resource: ResourceCode, value: number) =>
@@ -479,7 +482,7 @@ export const caravanas = (terms: Terms) => {
       mill: (name: string, place: string) => `Molino de color ${name}. ${place}`,
       beacon: (name: string, place: string) => `Arde la fogata de color ${name}: ${place}`,
       caravan: (place: string) => `Aquí está la caravana. ${place}`,
-      fair: (place: string) => `${capitalize(terms.fair.the)} está en ${place}`,
+      fair: (place: string) => `${capitalize(FAIR)} está en ${place}`,
       raiders: (value: number, place: string) =>
         `${capitalize(raiders(value))} en ${place}${value === 2 ? ', que no produce' : ''}`,
       rider: (name: string, rode: boolean, place: string) =>
