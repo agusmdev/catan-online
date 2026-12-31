@@ -1,0 +1,143 @@
+/// La caravana de los faroles (CF-LAN): sealed bids, the march and the camp.
+namespace engine
+
+pub const LANTERNS_A_POINT: u32 = 5
+const LANTERNS_MOST_BID: u8 = 5
+
+/// Where the caravan starts (CF-LAN-1).
+pub fn lanterns_start(board: Board) -> u8 {
+    let frame = frame_of(board.hexes.len())
+    let lowest: u8 = 255
+    let inland: u8 = 255
+    for corner in hex_corners(frame, caravanas_desert(board)) {
+        lowest = std.num.min(lowest, corner)
+        if corner_hexes(frame, corner).len() == 3 { inland = std.num.min(inland, corner) }
+    }
+    if inland < 255 { inland } else { lowest }
+}
+
+/// A round starts with the bids, before the roll (CF-LAN-2).
+pub fn lanterns_open_bids(mut s: Step, turn: Turn) {
+    let bids: Vec<CaravanasBid> = [CaravanasBid { seat, cards: .None } for seat in 0..s.state.seats()]
+    s.state.phase = .Expansion { turn, phase: .Caravanas(.Bid(bids)) }
+}
+
+pub fn lanterns_bid_check(view: SeatView, cards: ResourceCounts) -> Checks {
+    Checks {
+        illegal_target: broken(cards.total() > LANTERNS_MOST_BID, "CF-LAN-2")
+        not_enough_cards: broken(!view.own.resources.holds(cards), "CF-LAN-2")
+    }
+}
+
+/// Every bid that a hand allows, by wood, brick, wool, wheat and ore, lowest first.
+pub fn lanterns_bids(hand: ResourceCounts) -> Vec<ResourceCounts> {
+    let all: Vec<ResourceCounts> = [NO_CARDS]
+    for i in 0..5u64 {
+        let longer: Vec<ResourceCounts> = []
+        for one in all {
+            for count in 0..=std.num.min(hand.by[i], LANTERNS_MOST_BID - one.total()) {
+                let next = one
+                next.by[i] = count
+                longer.push(next)
+            }
+        }
+        all = longer
+    }
+    all
+}
+
+/// One bid. The last one opens them all.
+pub fn lanterns_bid(mut s: Step, cards: ResourceCounts) {
+    let .Expansion { turn, phase: outer } = s.state.phase else { return }
+    let .Caravanas { phase } = outer else { return }
+    let .Bid { bids } = phase else { return }
+    let after = bids.clone()
+    after[s.seat].cards = .Some(cards)
+    s.tell_caravanas(.BidPlaced(s.seat))
+    for one in after {
+        if one.cards.is_none() {
+            s.state.phase = .Expansion { turn, phase: .Caravanas(.Bid(after)) }
+            return
+        }
+    }
+    lanterns_open(mut s, turn, after)
+}
+
+/// Who leads, and what it costs them (CF-LAN-3).
+priv fn lanterns_open(mut s: Step, turn: Turn, bids: Vec<CaravanasBid>) {
+    let .Some(part) = s.state.caravanas() else { return }
+    let .Lanterns { caravan, lanterns, guide: last } = part.table else { return }
+    let seats = s.state.seats()
+    let counts: Vec<u8> = [(one.cards ?? NO_CARDS).total() for one in bids]
+    let start = if last is .Some(seat) { seat_after(seat, seats) } else { turn.first }
+    let guide: Option<u8> = .None
+    for step in 0..seats {
+        let seat = (start + step) % seats
+        if counts[seat] == 0 { continue }
+        let better = if guide is .Some(best) {
+            counts[seat] > counts[best] || (counts[seat] == counts[best] && s.state.public_points(seat) < s.state.public_points(best))
+        } else { true }
+        if better { guide = .Some(seat) }
+    }
+    let .Some(leader) = guide else {
+        s.tell_caravanas(.BidsOpened { counts, guide: .None, paid: NO_CARDS })
+        s.state.phase = .Roll(turn)
+        return
+    }
+    let paid = bids[leader].cards ?? NO_CARDS
+    s.state.pay(leader, paid)
+    s.state.set_table(.Lanterns { caravan, lanterns: lanterns.clone(), guide: .Some(leader) })
+    s.tell_caravanas(.BidsOpened { counts: counts.clone(), guide: .Some(leader), paid })
+    s.state.phase = .Expansion { turn, phase: .Caravanas(.March { guide: leader, steps: counts[leader], used: [] }) }
+}
+
+pub fn lanterns_lead_check(view: SeatView, table: CaravanasTable, used: [u8], edge: u8) -> Checks {
+    let .Lanterns { caravan, .. } = table else { return Checks { malformed_move: .Some("O-MOVE-1") } }
+    let edges = view.public.roads.len()
+    if edge >= edges { return Checks { malformed_move: .Some("O-MOVE-1") } }
+    Checks { illegal_target: broken(!corner_edges(frame_of(edges), caravan).has(edge) || caravanas_has(used, edge), "CF-LAN-4") }
+}
+
+/// One step (CF-LAN-5). The last one camps.
+pub fn lanterns_lead(mut s: Step, edge: u8) {
+    let .Some(part) = s.state.caravanas() else { return }
+    let .Lanterns { caravan, lanterns, guide: last } = part.table else { return }
+    let .Expansion { turn, phase: outer } = s.state.phase else { return }
+    let .Caravanas { phase } = outer else { return }
+    let .March { guide, steps, used } = phase else { return }
+    let frame = frame_of(s.state.roads.len())
+    let corner = edge_far_end(frame, edge, caravan)
+    let after = lanterns.clone()
+    let owner = s.state.roads[edge]
+    if owner is .Some(seat) { after[seat] += 1 }
+    s.state.set_table(.Lanterns { caravan: corner, lanterns: after, guide: last })
+    s.tell_caravanas(.CaravanLed { seat: s.seat, edge, corner, lantern: owner })
+    let gone = used.clone()
+    gone.push(edge)
+    let way = false
+    for next in corner_edges(frame, corner) {
+        if !gone.contains(next) { way = true }
+    }
+    if steps == 1 || !way { return lanterns_settle(mut s, turn) }
+    s.state.phase = .Expansion { turn, phase: .Caravanas(.March { guide, steps: steps - 1, used: gone }) }
+}
+
+pub fn lanterns_camp(mut s: Step) {
+    if s.state.phase.turn() is .Some(turn) { lanterns_settle(mut s, turn) }
+}
+
+/// The camp and its lanterns (CF-LAN-6), then the roll.
+priv fn lanterns_settle(mut s: Step, turn: Turn) {
+    let .Some(part) = s.state.caravanas() else { return }
+    let .Lanterns { caravan, lanterns, guide } = part.table else { return }
+    let gained: Vec<u32> = Vec.filled(lanterns.len(), 0)
+    if s.state.buildings[caravan] is .Some(building) { gained[building.seat] += if building.piece == .City { 3 } else { 2 } }
+    for near in corner_neighbours(frame_of(s.state.buildings.len()), caravan) {
+        if s.state.buildings[near] is .Some(building) { gained[building.seat] += 1 }
+    }
+    let after = lanterns.clone()
+    for seat in 0..after.len() { after[seat] += gained[seat] }
+    s.state.set_table(.Lanterns { caravan, lanterns: after, guide })
+    s.tell_caravanas(.CaravanCamped { corner: caravan, lanterns: caravanas_counts(gained) })
+    s.state.phase = .Roll(turn)
+}

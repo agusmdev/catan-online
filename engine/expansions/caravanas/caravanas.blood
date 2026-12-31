@@ -1,0 +1,479 @@
+/// Caravanas y Fronteras (contracts/expansions/caravanas.md): what expansions/dispatch.blood asks, and which file
+/// answers. Each scenario has a file, and so have the chronicles with the other variants.
+///
+/// Rules work on a `CaravanasPart`: a copy of the expansion's part of a state or of a view, whose hidden decks are
+/// empty. So one function serves both. Blood cannot change data inside an enum in place: take the table, change the
+/// copies, and give it back with `set_table`.
+namespace engine
+
+pub struct CaravanasPart {
+    pub variants: CaravanasVariants
+    pub chronicles: Vec<[u8; 2]>
+    pub event: Option<ChronicleEvent>
+    pub table: CaravanasTable
+}
+
+pub fn State.caravanas(state: State) -> Option<CaravanasPart> {
+    let .Some(part) = state.expansion else { return .None }
+    let .Caravanas { variants, chronicles, event, table } = part else { return .None }
+    .Some(CaravanasPart { variants, chronicles: chronicles.clone(), event, table: table.clone() })
+}
+
+pub fn PublicView.caravanas(all: PublicView) -> Option<CaravanasPart> {
+    let .Some(part) = all.expansion else { return .None }
+    let .Caravanas { variants, event, table, .. } = part else { return .None }
+    .Some(CaravanasPart { variants, chronicles: [], event, table: caravanas_table_seen(table) })
+}
+
+pub fn State.set_caravanas(mut state: State, part: CaravanasPart) {
+    state.expansion = .Some(.Caravanas { variants: part.variants, chronicles: part.chronicles.clone(), event: part.event, table: part.table.clone() })
+}
+
+pub fn State.set_table(mut state: State, move table: CaravanasTable) {
+    let .Some(part) = state.caravanas() else { return }
+    part.table = table
+    state.set_caravanas(part)
+}
+
+pub fn Step.tell_caravanas(mut s: Step, move event: CaravanasEvent) { s.log.tell(.Expansion(.Caravanas(event))) }
+
+/// The table of a view as a table of the state, without what is hidden.
+priv fn caravanas_table_seen(table: CaravanasViewTable) -> CaravanasTable {
+    match table {
+        .OpenRoad => .OpenRoad
+        .Duel { favours } => .Duel(favours.clone())
+        .Fair { coins, charters, prices, hex, deals } => .Fair { coins: coins.clone(), charters: charters.clone(), prices, hex, deals }
+        .RiverMills { mills, keeper } => .RiverMills { mills: mills.clone(), keeper }
+        .Lanterns { caravan, lanterns, guide } => .Lanterns { caravan, lanterns: lanterns.clone(), guide }
+        .CoastFires { raiders, riders, standards } => .CoastFires { raiders: raiders.clone(), riders: riders.clone(), standards: standards.clone() }
+        .Workshops { coins, wagons, open, paved, deliveries, .. } => {
+            .Workshops { coins: coins.clone(), wagons: wagons.clone(), open: open.clone(), closed: [], paved: paved.clone(), deliveries: deliveries.clone() }
+        }
+    }
+}
+
+priv fn caravanas_table_view(table: CaravanasTable) -> CaravanasViewTable {
+    match table {
+        .OpenRoad => .OpenRoad
+        .Duel { favours } => .Duel(favours.clone())
+        .Fair { coins, charters, prices, hex, deals } => .Fair { coins: coins.clone(), charters: charters.clone(), prices, hex, deals }
+        .RiverMills { mills, keeper } => .RiverMills { mills: mills.clone(), keeper }
+        .Lanterns { caravan, lanterns, guide } => .Lanterns { caravan, lanterns: lanterns.clone(), guide }
+        .CoastFires { raiders, riders, standards } => .CoastFires { raiders: raiders.clone(), riders: riders.clone(), standards: standards.clone() }
+        .Workshops { coins, wagons, open, closed, paved, deliveries } => {
+            .Workshops { coins: coins.clone(), wagons: wagons.clone(), open: open.clone(), closed: closed.len().to_u8(), paved: paved.clone(), deliveries: deliveries.clone() }
+        }
+    }
+}
+
+/// What everyone sees (CF-INFO-1).
+pub fn caravanas_view(part: CaravanasPart) -> ExpansionView {
+    .Caravanas { variants: part.variants, chronicles_left: chronicles_left(part.chronicles), event: part.event, table: caravanas_table_view(part.table) }
+}
+
+pub fn caravanas_view_phase(phase: CaravanasPhase) -> CaravanasViewPhase {
+    match phase {
+        .Bid { bids } => .Bid([CaravanasBidSeen { seat: one.seat, placed: one.cards.is_some() } for one in bids])
+        .March { guide, steps, used } => .March { guide, steps, used: used.clone() }
+        .Gift { dice, owed, grow } => .Gift { dice, owed: owed.clone(), grow }
+        .Settlers { dice } => .Settlers(dice)
+    }
+}
+
+// ---- The choice ----
+
+pub fn CaravanasTable.scenario(table: CaravanasTable) -> CaravanasScenario {
+    match table {
+        .OpenRoad => .OpenRoad
+        .Duel { .. } => .Duel
+        .Fair { .. } => .Fair
+        .RiverMills { .. } => .RiverMills
+        .Lanterns { .. } => .Lanterns
+        .CoastFires { .. } => .CoastFires
+        .Workshops { .. } => .Workshops
+    }
+}
+
+/// CF-CFG-1, CF-CFG-2 and CF-CFG-4.
+pub fn caravanas_takes(scenario: CaravanasScenario, variants: CaravanasVariants, config: Config) -> bool {
+    let seats = config.colours.len()
+    if config.mode != .Variable || (seats == 2) != (scenario == .Duel) { return false }
+    scenario != .OpenRoad || variants.chronicles || variants.gentle_robber || variants.harbour_guild
+}
+
+/// CF-CFG-1 and CF-CFG-3.
+pub fn caravanas_points_to_win(scenario: CaravanasScenario, variants: CaravanasVariants) -> u32 {
+    let points: u32 = match scenario {
+        .OpenRoad | .Duel => 10
+        .Fair | .RiverMills | .Lanterns | .CoastFires => 12
+        .Workshops => 13
+    }
+    points + if variants.harbour_guild { 1 } else { 0 }
+}
+
+/// CF-RAND-1: the large board, its deck, the chronicles and the orders take less.
+pub const CARAVANAS_ENTROPY_NEW: u64 = 704
+/// CF-RAND-2: a shuffle of the chronicles and a landing.
+pub const CARAVANAS_ENTROPY_MOVE: u64 = 160
+
+/// The base board, and what the scenario lays on it (CF-RAND-1).
+pub fn caravanas_setup(scenario: CaravanasScenario, variants: CaravanasVariants, config: Config, mut chance: Chance) -> ExpansionSetup {
+    let seats = config.colours.len()
+    let board = if seats_need_large(seats) { generation_large_board(mut chance) } else { generation_variable_board(mut chance) }
+    let chronicles: Vec<[u8; 2]> = if variants.chronicles { chronicles_shuffled(mut chance) } else { [] }
+    let settlers: Vec<u8> = []
+    let table: CaravanasTable = match scenario {
+        .OpenRoad => .OpenRoad
+        .Duel => {
+            settlers = duel_first_settlers(mut chance)
+            .Duel([0, 0])
+        }
+        .Fair => fair_setup(seats, mut chance)
+        .RiverMills => .RiverMills { mills: [], keeper: .None }
+        .Lanterns => .Lanterns { caravan: lanterns_start(board), lanterns: Vec.filled(seats, 0), guide: .None }
+        .CoastFires => .CoastFires { raiders: Vec.filled(board.hexes.len(), 0), riders: [], standards: Vec.filled(seats, 0) }
+        .Workshops => workshops_setup(seats, mut chance)
+    }
+    ExpansionSetup { robber: caravanas_desert(board), board, part: .Caravanas { variants, chronicles, event: .None, table }, neutral: settlers }
+}
+
+/// The desert with the lowest number, where the robber starts and is sent back to.
+pub fn caravanas_desert(board: Board) -> u8 {
+    let hex: u8 = 0
+    while board.hexes[hex] != .Desert { hex += 1 }
+    hex
+}
+
+// ---- Moves ----
+
+pub fn caravanas_check(view: SeatView, move_: CaravanasMove) fails { Refusal } {
+    let .Some(part) = view.public.caravanas() else { fail Refusal { code: .MalformedMove, rule: "O-MOVE-1" } }
+    let checks = match move_ {
+        .PlaceBid { .. } | .LeadCaravan { .. } | .Camp | .TakeGift { .. } | .GrowRoad { .. } | .GrowSettlement { .. } => caravanas_phase_check(view, part, move_)?
+        _ => {
+            order_in_main(view)?
+            caravanas_main_check(view, part, move_)?
+        }
+    }
+    if checks.first() is .Some(refusal) { fail Refusal { code: refusal.code, rule: refusal.rule.clone() } }
+}
+
+/// Moves of the phases of section 10.
+priv fn caravanas_phase_check(view: SeatView, part: CaravanasPart, move_: CaravanasMove) -> Checks fails { Refusal } {
+    let wrong = Refusal { code: .WrongPhase, rule: "O-MOVE-1" }
+    let .Expansion { turn, phase: outer } = view.public.phase else { fail wrong }
+    let .Caravanas { phase } = outer else { fail wrong }
+    match move_ {
+        .PlaceBid { cards } => {
+            let .Bid { bids } = phase else { fail wrong }
+            for one in bids {
+                if one.seat == view.seat && one.placed { fail Refusal { code: .SeatMayNotAct, rule: "CF-LAN-2" } }
+            }
+            lanterns_bid_check(view, cards)
+        }
+        .LeadCaravan { edge } => {
+            let .March { guide, used, .. } = phase else { fail wrong }
+            if guide != view.seat { fail Refusal { code: .SeatMayNotAct, rule: "CF-LAN-3" } }
+            lanterns_lead_check(view, part.table, used, edge)
+        }
+        .Camp => {
+            let .March { guide, used, .. } = phase else { fail wrong }
+            if guide != view.seat { fail Refusal { code: .SeatMayNotAct, rule: "CF-LAN-3" } }
+            Checks { illegal_target: broken(used.is_empty(), "CF-LAN-4") }
+        }
+        .TakeGift { resource } => {
+            let .Gift { owed, .. } = phase else { fail wrong }
+            if gifts_owed_to(owed, view.seat) == 0 { fail Refusal { code: .SeatMayNotAct, rule: "CF-GIFT-1" } }
+            Checks { supply_empty: caravanas_supply_lacks(view, resource, "CF-GIFT-1") }
+        }
+        .GrowRoad { edge } => {
+            if !(phase is .Settlers { .. }) { fail wrong }
+            if turn.active != view.seat { fail Refusal { code: .SeatMayNotAct, rule: "CF-DUEL-3" } }
+            duel_road_check(view, edge)
+        }
+        .GrowSettlement { corner } => {
+            if !(phase is .Settlers { .. }) { fail wrong }
+            if turn.active != view.seat { fail Refusal { code: .SeatMayNotAct, rule: "CF-DUEL-3" } }
+            duel_settlement_check(view, corner)
+        }
+        _ => fail wrong
+    }
+}
+
+/// Moves of the action phase. One of another scenario than the game's is malformed.
+priv fn caravanas_main_check(view: SeatView, part: CaravanasPart, move_: CaravanasMove) -> Checks fails { Refusal } {
+    let checks: Option<Checks> = match move_ {
+        .BanishRobber | .AskFavour { .. } => duel_favour_check(view, part.table, move_)
+        .Sell { .. } | .Buy { .. } | .BuyCharter => fair_check(view, part.table, move_)
+        .BuildBridge { .. } | .BuildMill { .. } => mills_check(view, part.table, move_)
+        .Recruit { .. } | .Ride { .. } => coast_check(view, part.table, move_)
+        .LoadOrder { .. } | .Drive { .. } | .RaiseWagon | .Pave { .. } | .BuyWithCoins { .. } => workshops_check(view, part.table, move_)
+        _ => .None
+    }
+    let .Some(found) = checks else { fail Refusal { code: .MalformedMove, rule: "O-MOVE-1" } }
+    found
+}
+
+/// For `supply_empty`.
+pub fn caravanas_supply_lacks(view: SeatView, resource: Resource, rule: str) -> Option<str> { broken(view.public.supply.by[resource.index()] == .None, rule) }
+
+pub fn caravanas_apply(mut s: Step, move_: CaravanasMove) {
+    match move_ {
+        .PlaceBid { cards } => lanterns_bid(mut s, cards)
+        .LeadCaravan { edge } => lanterns_lead(mut s, edge)
+        .Camp => lanterns_camp(mut s)
+        .TakeGift { resource } => gifts_take(mut s, resource)
+        .GrowRoad { edge } => duel_grow_road(mut s, edge)
+        .GrowSettlement { corner } => duel_grow_settlement(mut s, corner)
+        .BanishRobber => duel_banish(mut s)
+        .AskFavour { resource } => duel_ask(mut s, resource)
+        .Sell { resource } => fair_sell(mut s, resource)
+        .Buy { resource } => fair_buy(mut s, resource)
+        .BuyCharter => fair_charter(mut s)
+        .BuildBridge { edge } => mills_bridge(mut s, edge)
+        .BuildMill { corner } => mills_mill(mut s, corner)
+        .Recruit { edge } => coast_recruit(mut s, edge)
+        .Ride { origin, target } => coast_ride(mut s, origin, target)
+        .LoadOrder { order } => workshops_load(mut s, order)
+        .Drive { edge } => workshops_drive(mut s, edge)
+        .RaiseWagon => workshops_raise(mut s)
+        .Pave { edge } => workshops_pave(mut s, edge)
+        .BuyWithCoins { resource } => workshops_buy(mut s, resource)
+    }
+}
+
+/// What might be legal now, in the order of `CaravanasMove` and ascending. Places are narrowed down first: order_check
+/// would refuse the rest one by one.
+pub fn caravanas_candidates(view: SeatView) -> Vec<CaravanasMove> {
+    let .Some(part) = view.public.caravanas() else { return [] }
+    let moves: Vec<CaravanasMove> = []
+    let edges = view.public.roads.len().to_u8()
+    let corners = view.public.buildings.len().to_u8()
+    if view.public.phase is .Expansion { phase: outer, .. } && outer is .Caravanas { phase } {
+        match phase {
+            .Bid { .. } => {
+                for cards in lanterns_bids(view.own.resources) { moves.push(.PlaceBid(cards)) }
+            }
+            .March { .. } => {
+                for edge in 0..edges { moves.push(.LeadCaravan(edge)) }
+                moves.push(.Camp)
+            }
+            .Gift { .. } => {
+                for resource in RESOURCE_ALL { moves.push(.TakeGift(resource)) }
+            }
+            .Settlers { .. } => {
+                for edge in 0..edges { moves.push(.GrowRoad(edge)) }
+                for corner in 0..corners { moves.push(.GrowSettlement(corner)) }
+            }
+        }
+        return moves
+    }
+    match part.table {
+        .OpenRoad | .Lanterns { .. } => {}
+        .Duel { .. } => {
+            moves.push(.BanishRobber)
+            for resource in RESOURCE_ALL { moves.push(.AskFavour(resource)) }
+        }
+        .Fair { .. } => {
+            for resource in RESOURCE_ALL { moves.push(.Sell(resource)) }
+            for resource in RESOURCE_ALL { moves.push(.Buy(resource)) }
+            moves.push(.BuyCharter)
+        }
+        .RiverMills { .. } => {
+            for edge in 0..edges {
+                if mills_on_river(edges.to_u64(), edge) { moves.push(.BuildBridge(edge)) }
+            }
+            for corner in 0..corners { moves.push(.BuildMill(corner)) }
+        }
+        .CoastFires { riders, .. } => {
+            for edge in 0..edges { moves.push(.Recruit(edge)) }
+            for rider in riders {
+                if rider.seat != view.seat || rider.rode { continue }
+                let near = coast_reach(edges.to_u64(), rider.edge)
+                for target in 0..edges {
+                    if near[target] { moves.push(.Ride { origin: rider.edge, target }) }
+                }
+            }
+        }
+        .Workshops { open, wagons, .. } => {
+            let sorted = open.clone()
+            sorted.sort_by_key(|o| o.origin * 6 + o.destination)
+            for order in sorted { moves.push(.LoadOrder(order)) }
+            if view.seat < wagons.len() && wagons[view.seat].corner is .Some(corner) {
+                for edge in corner_edges(frame_of(edges.to_u64()), corner) { moves.push(.Drive(edge)) }
+            }
+            moves.push(.RaiseWagon)
+            for edge in 0..edges { moves.push(.Pave(edge)) }
+            for resource in RESOURCE_ALL { moves.push(.BuyWithCoins(resource)) }
+        }
+    }
+    moves
+}
+
+/// The defaults of section 11. On a tie the first candidate stays.
+pub fn caravanas_worth(view: SeatView, move_: CaravanasMove) -> u32 {
+    match move_ {
+        .PlaceBid { cards } => if cards.is_empty() { 1 } else { 0 }
+        .Camp => 2
+        .LeadCaravan { .. } => 1
+        .TakeGift { resource } => 200 - view.own.resources.of(resource).to_u32()
+        .GrowRoad { .. } => 2
+        .GrowSettlement { .. } => 1
+        _ => 0
+    }
+}
+
+pub fn caravanas_must_act(phase: CaravanasPhase, turn: Turn) -> Vec<u8> {
+    match phase {
+        .Bid { bids } => [one.seat for one in bids if one.cards.is_none()]
+        .March { guide, .. } => [guide]
+        .Gift { owed, .. } => [one.seat for one in owed]
+        .Settlers { .. } => [turn.active]
+    }
+}
+
+// ---- What the base rules ask ----
+
+/// Points beyond those of the base game (CF-WIN-1).
+pub fn caravanas_points(state: State, part: CaravanasPart, seat: u8) -> u32 {
+    let points: u32 = if part.variants.harbour_guild { guild_points(state.board, state.buildings, seat) } else { 0 }
+    points + match part.table {
+        .OpenRoad | .Duel { .. } => 0
+        .Fair { charters, .. } => charters[seat].to_u32()
+        .RiverMills { mills, keeper } => mills_points(state.buildings, mills, keeper, seat)
+        .Lanterns { lanterns, .. } => lanterns[seat] / LANTERNS_A_POINT
+        .CoastFires { standards, .. } => standards[seat] / COAST_STANDARDS_A_POINT
+        .Workshops { deliveries, .. } => deliveries[seat]
+    }
+}
+
+/// Whether no road can go on this edge (CF-MILL-2).
+pub fn caravanas_takes_edge(river_mills: bool, edges: u64, edge: u8) -> bool { river_mills && mills_on_river(edges, edge) }
+
+/// Whether no settlement can go on this corner (CF-SHOP-1).
+pub fn caravanas_takes_corner(workshops: bool, corners: u64, corner: u8) -> bool { workshops && workshops_at(corners, corner).is_some() }
+
+/// Whether raiders keep the hex from producing (CF-FIRE-2).
+pub fn caravanas_blocks(part: CaravanasPart, hex: u8) -> bool { part.table is .CoastFires { raiders, .. } && raiders[hex] >= 2 }
+
+/// The cards that a building receives from a producing hex, from what the base game gives: 0 with the robber there.
+pub fn caravanas_due(state: State, part: CaravanasPart, hex: u8, building: Building, cards: u8) -> u8 {
+    if building.seat >= state.players.len() { return 0 }
+    if hex == state.robber { return if part.variants.gentle_robber && state.trails(building.seat) { 1 } else { 0 } }
+    let more: u8 = 0
+    if state.board.hexes[hex] is .Land { terrain, .. } && part.event is .Some(event) && chronicles_feeds(event, terrain) { more += 1 }
+    if part.table is .Lanterns { caravan, .. } && corner_hexes(frame_of(state.buildings.len()), caravan).has(hex) { more += 1 }
+    cards + more
+}
+
+/// Better rates of a seat (CF-CHR-3, CF-MILL-3).
+pub fn caravanas_has_three(part: CaravanasPart, buildings: [Option<Building>], seat: u8, active: Option<u8>) -> bool {
+    if part.event == .Some(.FairWind) && active == .Some(seat) { return true }
+    if part.table is .RiverMills { mills, .. } { return mills_of(buildings, mills, seat) > 0 }
+    false
+}
+
+/// A part of a turn starts: its phase is already set, and `turn_started` told.
+pub fn caravanas_turn_started(mut s: Step, turn: Turn) {
+    let .Some(part) = s.state.caravanas() else { return }
+    part.event = .None
+    s.state.set_caravanas(part)
+    let seats = s.state.seats()
+    let first_part = !turns_is_paired(turn.number, seats.to_u64())
+    let round = first_part && turn.active == turn.first && turn.number > 1
+    match part.table {
+        .OpenRoad | .RiverMills { .. } => {}
+        .Duel { .. } => duel_turn_started(mut s, turn)
+        .Fair { .. } => fair_turn_started(mut s, round)
+        .Lanterns { .. } => {
+            if round { lanterns_open_bids(mut s, turn) }
+        }
+        .CoastFires { .. } => coast_turn_started(mut s)
+        .Workshops { .. } => workshops_turn_started(mut s, turn.active)
+    }
+}
+
+/// After the dice, before production (section 10). Not after a 7.
+pub fn caravanas_before_production(mut s: Step, dice: [u8; 2]) {
+    let .Some(part) = s.state.caravanas() else { return }
+    if part.event is .Some(event) { chronicles_event(mut s, event) }
+    if part.table is .CoastFires { .. } { coast_landing(mut s, dice[0] + dice[1]) }
+}
+
+/// After production: gifts, then the settlers (section 10).
+pub fn caravanas_after_production(mut s: Step, turn: Turn, dice: [u8; 2]) -> bool {
+    let .Some(part) = s.state.caravanas() else { return false }
+    let grow = part.table is .Duel { .. } && dice[0] == dice[1]
+    let owed = gifts_due(s.state, part, dice)
+    if !owed.is_empty() && !s.state.supply.is_empty() {
+        s.state.phase = .Expansion { turn, phase: .Caravanas(.Gift { dice, owed, grow }) }
+        return true
+    }
+    if grow && duel_can_grow(s.state) {
+        s.state.phase = .Expansion { turn, phase: .Caravanas(.Settlers(dice)) }
+        return true
+    }
+    false
+}
+
+/// After a settlement of setup (CF-SHOP-3).
+pub fn caravanas_settled(mut s: Step, corner: u8, round: u8) {
+    let .Some(part) = s.state.caravanas() else { return }
+    if round != 2 { return }
+    if part.table is .Workshops { coins, wagons, open, closed, paved, deliveries } {
+        let after = wagons.clone()
+        after[s.seat].corner = .Some(corner)
+        s.state.set_table(.Workshops { coins: coins.clone(), wagons: after, open: open.clone(), closed: closed.clone(), paved: paved.clone(), deliveries: deliveries.clone() })
+    }
+}
+
+// ---- Who trails (CF-GEN-1) ----
+
+priv fn points_trail(points: Vec<u32>, seat: u8) -> bool {
+    let above = false
+    for one in points {
+        if one < points[seat] { return false }
+        if one > points[seat] { above = true }
+    }
+    above
+}
+
+pub fn State.trails(state: State, seat: u8) -> bool { points_trail([state.public_points(one) for one in 0..state.seats()], seat) }
+
+pub fn PublicView.trails(all: PublicView, seat: u8) -> bool { points_trail([player.public_points for player in all.players], seat) }
+
+/// Points for buildings on several ports (CF-GUILD-1).
+pub fn guild_points(board: Board, buildings: [Option<Building>], seat: u8) -> u32 {
+    let held: u32 = 0
+    for port in board.ports {
+        for corner in edge_corners(frame_of(buildings.len()), port.edge()) {
+            if buildings[corner] is .Some(building) && building.seat == seat {
+                held += 1
+                break
+            }
+        }
+    }
+    if held >= 3 { 2 } else if held == 2 { 1 } else { 0 }
+}
+
+// ---- Counts by seat, for events ----
+
+pub fn caravanas_counts(counts: [u32]) -> Vec<CaravanasSeatCount> {
+    let list: Vec<CaravanasSeatCount> = []
+    for seat in 0..counts.len().to_u8() {
+        if counts[seat] > 0 { list.push(CaravanasSeatCount { seat, count: counts[seat] }) }
+    }
+    list
+}
+
+/// Whether a list with one item for each hex, corner or edge belongs to the board of 5 and 6 players.
+pub fn is_large_board(items: u64) -> bool { frame_of(items) == .Large }
+
+pub fn caravanas_has(list: [u8], one: u8) -> bool {
+    for each in list {
+        if each == one { return true }
+    }
+    false
+}
+
+pub fn CaravanasViewTable.scenario(table: CaravanasViewTable) -> CaravanasScenario { caravanas_table_seen(table).scenario() }

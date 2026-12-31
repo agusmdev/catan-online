@@ -1,0 +1,123 @@
+/// La feria errante (CF-FAIR): coins, prices that move, and charters.
+namespace engine
+
+const FAIR_COINS: u32 = 3
+const FAIR_PRICE: u8 = 3
+const FAIR_LOWEST: u8 = 1
+const FAIR_HIGHEST: u8 = 5
+const FAIR_DEALS: u8 = 3
+const FAIR_DEALS_THERE: u8 = 5
+const FAIR_CHARTERS: [u32; 3] = [10, 12, 14]
+/// The way of the fair (CF-FAIR-4).
+const FAIR_RING: [u8; 6] = [5, 4, 8, 13, 14, 10]
+const FAIR_RING_LARGE: [u8; 10] = [4, 5, 10, 16, 21, 25, 24, 19, 13, 8]
+
+pub fn fair_ring(large: bool) -> Vec<u8> { if large { FAIR_RING_LARGE.to_vec() } else { FAIR_RING.to_vec() } }
+
+pub fn fair_setup(seats: u64, mut chance: Chance) -> CaravanasTable {
+    let ring = fair_ring(seats_need_large(seats))
+    .Fair {
+        coins: Vec.filled(seats, FAIR_COINS)
+        charters: Vec.filled(seats, 0)
+        prices: ResourceCounts { by: [FAIR_PRICE; 5] }
+        hex: ring[chance.draw(ring.len().to_u32())]
+        deals: 0
+    }
+}
+
+/// A new part of a turn has no deals. At the start of a round prices settle and the fair goes on (CF-FAIR-5).
+pub fn fair_turn_started(mut s: Step, round: bool) {
+    let .Some(part) = s.state.caravanas() else { return }
+    let .Fair { coins, charters, prices, hex, .. } = part.table else { return }
+    if !round { return s.state.set_table(.Fair { coins: coins.clone(), charters: charters.clone(), prices, hex, deals: 0 }) }
+    let settled = prices
+    for i in 0..5u64 {
+        if settled.by[i] < FAIR_PRICE { settled.by[i] += 1 } else if settled.by[i] > FAIR_PRICE { settled.by[i] -= 1 }
+    }
+    let ring = fair_ring(is_large_board(s.state.board.hexes.len()))
+    let next = hex
+    for i in 0..ring.len() {
+        if ring[i] == hex { next = ring[(i + 1) % ring.len()] }
+    }
+    let earned: Vec<u32> = Vec.filled(coins.len(), 0)
+    for corner in hex_corners(frame_of(s.state.buildings.len()), next) {
+        if s.state.buildings[corner] is .Some(building) { earned[building.seat] += if building.piece == .City { 4 } else { 2 } }
+    }
+    let after = coins.clone()
+    for seat in 0..after.len() { after[seat] += earned[seat] }
+    s.state.set_table(.Fair { coins: after, charters: charters.clone(), prices: settled, hex: next, deals: 0 })
+    s.tell_caravanas(.FairMoved { hex: next, coins: caravanas_counts(earned) })
+}
+
+/// Deals allowed in this part of the turn (CF-FAIR-3).
+pub fn fair_most_deals(buildings: [Option<Building>], hex: u8, seat: u8) -> u8 {
+    for corner in hex_corners(frame_of(buildings.len()), hex) {
+        if buildings[corner] is .Some(building) && building.seat == seat { return FAIR_DEALS_THERE }
+    }
+    FAIR_DEALS
+}
+
+/// What the next charter costs, or none after the last (CF-FAIR-6).
+pub fn fair_charter_cost(bought: u8) -> Option<u32> { if bought < 3 { .Some(FAIR_CHARTERS[bought]) } else { .None } }
+
+pub fn fair_check(view: SeatView, table: CaravanasTable, move_: CaravanasMove) -> Option<Checks> {
+    let .Fair { coins, charters, prices, hex, deals } = table else { return .None }
+    let busy = deals >= fair_most_deals(view.public.buildings, hex, view.seat)
+    match move_ {
+        .Sell { resource } => .Some(Checks {
+            nothing_left: broken(busy, "CF-FAIR-3")
+            not_enough_cards: broken(view.own.resources.of(resource) == 0, "CF-FAIR-2")
+        })
+        .Buy { resource } => .Some(Checks {
+            nothing_left: broken(busy, "CF-FAIR-3")
+            not_enough_cards: broken(coins[view.seat] < prices.of(resource).to_u32() + 1, "CF-FAIR-2")
+            supply_empty: caravanas_supply_lacks(view, resource, "CF-FAIR-2")
+        })
+        .BuyCharter => {
+            let cost = fair_charter_cost(charters[view.seat])
+            .Some(Checks {
+                nothing_left: broken(cost.is_none(), "CF-FAIR-6")
+                not_enough_cards: broken(cost is .Some(price) && coins[view.seat] < price, "CF-FAIR-6")
+            })
+        }
+        _ => .None
+    }
+}
+
+pub fn fair_sell(mut s: Step, resource: Resource) {
+    let .Some(part) = s.state.caravanas() else { return }
+    let .Fair { coins, charters, prices, hex, deals } = part.table else { return }
+    let price = prices.of(resource)
+    let after = coins.clone()
+    after[s.seat] += price.to_u32()
+    let moved = prices
+    moved.by[resource.index()] = std.num.max(price - 1, FAIR_LOWEST)
+    s.state.pay(s.seat, cards_of(resource, 1))
+    s.state.set_table(.Fair { coins: after, charters: charters.clone(), prices: moved, hex, deals: deals + 1 })
+    s.tell_caravanas(.CardSold { seat: s.seat, resource, coins: price })
+}
+
+pub fn fair_buy(mut s: Step, resource: Resource) {
+    let .Some(part) = s.state.caravanas() else { return }
+    let .Fair { coins, charters, prices, hex, deals } = part.table else { return }
+    let price = prices.of(resource)
+    let after = coins.clone()
+    after[s.seat] -= price.to_u32() + 1
+    let moved = prices
+    moved.by[resource.index()] = std.num.min(price + 1, FAIR_HIGHEST)
+    s.state.receive(s.seat, cards_of(resource, 1))
+    s.state.set_table(.Fair { coins: after, charters: charters.clone(), prices: moved, hex, deals: deals + 1 })
+    s.tell_caravanas(.CardBought { seat: s.seat, resource, coins: price + 1 })
+}
+
+pub fn fair_charter(mut s: Step) {
+    let .Some(part) = s.state.caravanas() else { return }
+    let .Fair { coins, charters, prices, hex, deals } = part.table else { return }
+    let cost = fair_charter_cost(charters[s.seat]) ?? 0
+    let after = coins.clone()
+    after[s.seat] -= cost
+    let bought = charters.clone()
+    bought[s.seat] += 1
+    s.state.set_table(.Fair { coins: after, charters: bought, prices, hex, deals })
+    s.tell_caravanas(.CharterBought { seat: s.seat, coins: cost.to_u8() })
+}
