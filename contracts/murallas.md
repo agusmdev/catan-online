@@ -85,7 +85,7 @@ An expansion about making a city grow and holding it when an army comes for it. 
 
 - **R-EDICT-1** Three edicts lie open for everybody, one of each kind. Nobody ever holds one in hand.
 - **R-EDICT-2** Once in each turn, in the action phase, the active player may proclaim one of the three, whatever they have built. It costs 1 good of its kind, and `full_kilns` and `alarm_bell` nothing. Without a standing city with the quarter of its kind it costs 1 good of that kind more.† The move names everything the edict needs. It is carried out completely before the next move.
-- **R-EDICT-3** Then another edict of that kind takes its place, drawn at random from the copies that are neither open nor proclaimed since the last shuffle. When none is left, all proclaimed ones of that kind go back first.
+- **R-EDICT-3** Then another edict of that kind takes its place, drawn at random from the copies that are neither open nor proclaimed since the last shuffle. When none is left, all proclaimed ones of that kind go back first. So the same edict may lie open again.
 - **R-EDICT-4** After each campaign the three open edicts are put away as if they had been proclaimed, and three new ones are drawn.
 - **R-EDICT-5** An edict cannot be proclaimed without a legal target, nor when what everybody can see shows that it would do nothing.
 - **R-EDICT-6** Where an edict takes more from the supply than there is, the player takes what there is.
@@ -112,7 +112,7 @@ The move carries what the edict needs: the hex for `good_seam` and `levy`, the t
 ## 9. The raid
 
 - **R-RAID-1** The raid marches in campaigns, numbered from 1. Each has days 0 to 6. It starts the game on day 0 of campaign 1, without a target.
-- **R-RAID-2** The raid moves 1 day, or 2 with 5 or 6 players, at the start of every round but the first, which is when the first player starts a turn, before the check of R-WIN-5 and the roll. It also moves 1 day on every 7, before the discards and the robber. Nothing else moves it but `scouts`.† Two days are two steps, one after the other: if the first one ends a campaign, the second is day 1 of the next.
+- **R-RAID-2** The raid moves 1 day, or 2 with 5 or 6 players, at the start of every round but the first, which is when the first player starts a turn, before the check of R-WIN-5 and the roll. It also moves 1 day on every 7, before the discards and the robber. Nothing else moves it but `scouts`.† Two days are two steps, one after the other: if the first one ends a campaign, the second is day 1 of the next. Both happen before anybody wins. The second part of a paired turn starts no round.
 - **R-RAID-3** On day 6 it attacks its target at once. Without a target it passes by and does nothing.
 - **R-RAID-4** The strength of an attack is 5, plus 2 for each earlier attack, but at most 9.† After an `ambush` it is 2 less. A campaign without a target is no attack.
 - **R-RAID-5** The defence is that of the target alone: 3 for its wall, 1 for its `watch`, and the ranks of all banners on its ground, whoever owns them. The city holds if its defence is at least the strength.
