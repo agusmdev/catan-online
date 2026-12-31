@@ -127,11 +127,12 @@ def test_ranked_games_are_the_base_game(db: Database) -> None:
         create_game(db, kind="ranked", expansion='{"type": "mareas"}')
 
 
+@EVERY
 def test_a_finished_game_can_be_seen_again(
-    new_guest: Callable[..., Guest], db: Database
+    new_guest: Callable[..., Guest], db: Database, choice: Any
 ) -> None:
     guest = new_guest()
-    past = play_a_game(seed=8, expansion=MAREAS)
+    past = play_a_game(seed=8, expansion=choice)
     game_id = store(db, past, [guest.id, None, None, None])
 
     counted = guest.client.get(f"/games/{game_id}/statistics")
