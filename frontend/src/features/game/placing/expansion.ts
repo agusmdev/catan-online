@@ -8,7 +8,7 @@ import {
 } from '@/features/board/aim'
 import { placeKey } from '@/features/board/geometry'
 import type { ExpansionType, PieceOffer, PiecePlace, SeatViewOf } from '@/features/expansions/parts'
-import { partsOf } from '@/features/expansions/registry'
+import { hasBaseExtras, partsOf } from '@/features/expansions/registry'
 import { mapResources, NO_RESOURCES, totalOf } from '@/features/game/hand/resources'
 import { t } from '@/i18n/es'
 import type {
@@ -104,7 +104,9 @@ function placesOf(view: SeatView, moves: Moves, piece: ExpansionPiece): PiecePla
 function isTaken({ public: all }: SeatView, { at, id, next }: PiecePlace): boolean {
   if (next !== undefined) return true
   if (at === 'corner') return all.buildings[id] !== null
-  return at === 'edge' ? all.roads[id] !== null : all.robber === id
+  if (at === 'edge') return all.roads[id] !== null
+  // Without a robber on the table the view still names a hex for it.
+  return hasBaseExtras(all) && all.robber === id
 }
 
 export const expansionTargets = (view: SeatView, moves: Moves, piece: ExpansionPiece) =>

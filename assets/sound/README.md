@@ -40,12 +40,12 @@ The game does not play `murallas` yet: nothing imports its files. Those of `cara
 | `ship-build` | `ship_built`, also for a ship that is placed |
 | `ship-move` | `ship_moved` |
 | `corsair` | `corsair_moved` |
-| `good-chosen` | `good_chosen`: a card at a fair |
+| `ship-captured` | `ship_captured`: the corsair takes an open ship |
 | `flag` | `flag_won` |
 | `fog-lifts` | `fog_lifted`. Once for a move that lifts several |
 | `lighthouse` | `light_lit` |
-| `lair-strike` | `lair_struck` |
-| `lair-falls` | `lair_fallen`, in place of `lair-strike` |
+| `lair-strike` | `crag_rammed` |
+| `lair-falls` | `crag_fallen`, in place of `lair-strike` |
 | `prize` | `prize_won`: the goal of a scenario |
 
 ### Aguas sin nombre
@@ -56,7 +56,7 @@ The game does not play `murallas` yet: nothing imports its files. Those of `cara
 | `wharf-raised` | A settlement becomes a wharf |
 | `cargo-loaded` | Settlers, crew or a crate go on board, or cargo overboard |
 | `ship-sails` | A ship sails |
-| `hex-charted` | Hexes are turned over. Once for a move that turns over several |
+| `hex-charted` | A ship charts a hex, and it is turned over |
 | `coast-founded` | Settlers found a settlement |
 | `den-stormed` | A den is taken |
 | `crew-landed` | One more crew goes ashore at a den |

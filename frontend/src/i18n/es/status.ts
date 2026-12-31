@@ -128,6 +128,8 @@ export const status = (terms: Terms) => {
           2: `Coloca ${terms.road.a} gratis.`,
           1: `Coloca otra ${terms.road.one} gratis.`,
         },
+        /** Where each may be a road or a piece of the expansion. */
+        free_pieces: { 2: 'Coloca una pieza gratis.', 1: 'Coloca otra pieza gratis.' },
         finished: '¡Ganaste la partida!',
       },
       /** While the reader waits. */
@@ -147,6 +149,7 @@ export const status = (terms: Terms) => {
         offer: (name: string) => `${name} te ofrece un trato. ¿Aceptas?`,
         request: (name: string) => `${name} busca un trato. Puedes proponerle uno.`,
         road_building: (name: string) => `${name} coloca ${terms.road.many} gratis.`,
+        free_pieces: (name: string) => `${name} coloca piezas gratis.`,
         finished: (name: string) => `${name} ganó la partida.`,
       },
     },

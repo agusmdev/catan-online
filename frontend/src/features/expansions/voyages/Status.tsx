@@ -71,7 +71,7 @@ function Brief({ view, game, me }: { view: PublicView; game: VoyagesGame; me: Se
   return (
     <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
       {SCENARIOS[game.scenario].missions.map(mission => {
-        // Who only watches reads how far the first one is.
+        // Who only watches reads how far the one with the most is.
         const all = game.players.map((_, seat) => progressOf(mission, view, game, seat))
         const mine =
           me === null ? all.reduce((most, one) => (one.has > most.has ? one : most)) : all[me]

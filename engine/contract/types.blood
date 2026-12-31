@@ -74,13 +74,13 @@ pub enum MareasScenario {
     Collar
     Bruma
     Faros
-    Guarida
+    Penon
     Ferias
     Archipielago
 }
 
 /// Every MareasScenario, in the order of the contract.
-pub const MAREAS_SCENARIO_ALL: [MareasScenario; 7] = [.DosOrillas, .Collar, .Bruma, .Faros, .Guarida, .Ferias, .Archipielago]
+pub const MAREAS_SCENARIO_ALL: [MareasScenario; 7] = [.DosOrillas, .Collar, .Bruma, .Faros, .Penon, .Ferias, .Archipielago]
 
 pub fn MareasScenario.index(v: MareasScenario) -> u8 {
     match v {
@@ -88,7 +88,7 @@ pub fn MareasScenario.index(v: MareasScenario) -> u8 {
         .Collar => 1
         .Bruma => 2
         .Faros => 3
-        .Guarida => 4
+        .Penon => 4
         .Ferias => 5
         .Archipielago => 6
     }
@@ -189,7 +189,7 @@ pub enum HexContent {
     Land { terrain: ResourceTerrain, number: u8 }
     Desert
     Sea
-    Fair { number: u8 }
+    Fair
     Fog
     Uncharted
     Den { terrain: ResourceTerrain, number: u8, holder: Option<u8>, crews: u8 }
@@ -440,15 +440,7 @@ pub enum ExpansionPhase {
 /// What a game of Mareas waits for, beyond the phases of the base game.
 @derive(Eq)
 pub enum MareasPhase {
-    ChooseGood { dice: [u8; 2], owed: Vec<GoodsOwed> }
-    StealAtSea { resume: Resume, targets: Vec<u8> }
-}
-
-/// Cards that a seat still has to choose at a fair.
-@derive(Copy, Eq)
-pub struct GoodsOwed {
-    pub seat: u8
-    pub count: u8
+    CaptureShip { resume: Resume, edges: Vec<u8> }
 }
 
 /// What a game of Caravanas waits for, beyond the phases of the base game.
@@ -491,7 +483,7 @@ pub enum MurallasPhase {
 /// The part of the state that belongs to the expansion.
 @derive(Eq)
 pub enum ExpansionState {
-    Mareas { scene: MareasScene, ships: Vec<Option<u8>>, fresh: Vec<u8>, moved: bool, corsair: Option<u8>, flags: Vec<MareasFlag>, hidden: Vec<HiddenHex> }
+    Mareas { scene: MareasScene, ships: Vec<Option<u8>>, moved: u8, corsair: u8, flags: Vec<MareasFlag>, hidden: Vec<HiddenHex> }
     Caravanas { variants: CaravanasVariants, chronicles: Option<ChronicleBook>, event: Option<ChronicleEvent>, table: CaravanasTable }
     Voyages { game: VoyagesGame, hidden: Vec<Option<HexContent>> }
     Murallas(MurallasState)
@@ -504,7 +496,7 @@ pub enum MareasScene {
     Collar { prize: Option<u8> }
     Bruma { lifted: Vec<u8> }
     Faros { lights: Vec<Lighthouse> }
-    Guarida { lair: u8, left: u8, hits: Vec<u8>, struck: bool }
+    Penon { crag: u8, left: u8, hits: Vec<u8>, rammed: bool }
     Ferias
     Archipielago
 }
@@ -516,7 +508,7 @@ pub struct Lighthouse {
     pub seat: Option<u8>
 }
 
-/// A flag, which stands at the settlement that won it (R-MAR-30).
+/// The flag of an island, which stands at the building that won it (R-MAR-31, R-MAR-32).
 @derive(Copy, Eq)
 pub struct MareasFlag {
     pub corner: u8
@@ -863,9 +855,8 @@ pub enum MareasMove {
     PlaceShip { edge: u8 }
     MoveShip { origin: u8, edge: u8 }
     MoveCorsair { hex: u8 }
-    StealAtSea { seat: u8 }
-    ChooseGood { resource: Resource }
-    Strike
+    CaptureShip { edge: u8 }
+    Ram { edge: u8 }
 }
 
 /// Every move that Caravanas adds.
@@ -1202,12 +1193,12 @@ pub enum MareasEvent {
     ShipBuilt { seat: u8, edge: u8, source: RoadSource }
     ShipMoved { seat: u8, origin: u8, edge: u8 }
     CorsairMoved { seat: u8, origin: u8, hex: u8 }
-    GoodChosen { seat: u8, resource: Resource }
-    FlagWon { seat: u8, corner: u8 }
-    FogLifted { seat: u8, hex: u8, content: HexContent, card: Option<Resource> }
+    ShipCaptured { seat: u8, victim: u8, edge: u8 }
+    FlagWon { seat: u8, corner: u8, previous: Option<u8> }
+    FogLifted { seat: u8, hex: u8, content: HexContent }
     LightLit { seat: u8, hex: u8 }
-    LairStruck { seat: u8, left: u8 }
-    LairFallen { seat: Option<u8> }
+    CragRammed { seat: u8, edge: u8, left: u8 }
+    CragFallen { seat: Option<u8> }
     PrizeWon { seat: u8 }
 }
 
@@ -1507,7 +1498,7 @@ pub struct PublicPlayer {
     pub rates: TradeRates
 }
 
-/// For each kind of card, every rate this player is entitled to, lowest first: 4 always, 3 and 2 with a port (R-TRADE-8 to R-TRADE-11). Indexed by `CardKind.index()`.
+/// For each kind of card, every rate this player is entitled to, lowest first: 4 always, 3 and 2 with a port (R-TRADE-8 to R-TRADE-11), 2 also with a fair of Mareas (R-MAR-25). Indexed by `CardKind.index()`.
 @derive(Eq)
 pub struct TradeRates { pub by: [Vec<u8>; 8] }
 
@@ -1594,7 +1585,7 @@ pub struct CaravanasBidSeen {
 /// The part of the view that belongs to the expansion.
 @derive(Eq)
 pub enum ExpansionView {
-    Mareas { scene: MareasScene, ships: Vec<Option<u8>>, fresh: Vec<u8>, moved: bool, corsair: Option<u8>, flags: Vec<MareasFlag>, points_to_win: u8 }
+    Mareas { scene: MareasScene, ships: Vec<Option<u8>>, moved: u8, corsair: u8, flags: Vec<MareasFlag>, points_to_win: u8 }
     Caravanas { variants: CaravanasVariants, chronicles: Option<ChroniclePage>, event: Option<ChronicleEvent>, table: CaravanasViewTable }
     Voyages { game: VoyagesGame }
     Murallas(MurallasView)

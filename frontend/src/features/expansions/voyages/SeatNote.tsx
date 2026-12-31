@@ -4,7 +4,7 @@ import { t } from '@/i18n/es'
 import { VOYAGES_PEOPLE_VALUES, type PublicView, type Seat } from '@/lib/engine/contract'
 import { hasMission } from './rules'
 
-/** How many favours a player may still use. Everybody sees them (O-VOY-102). */
+/** How many favours a player has, also those that wait for the next turn. Everybody sees them (O-VOY-102). */
 export function SeatNote({ view, seat }: { view: PublicView; seat: Seat }) {
   if (view.expansion?.type !== 'voyages') return null
   const { scenario, players } = view.expansion.game

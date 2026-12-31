@@ -43,11 +43,11 @@ async function pickFirst(page: Page, which: ReturnType<typeof named>) {
 }
 
 /** What a ship does where it is. With several ships or places the button has more words around these. */
-async function act(page: Page, action: string, number: number) {
+async function act(page: Page, action: string, number: number, place: number) {
   const all = actionBar(page).getByRole('button', { name: new RegExp(action) })
   await expect(all.first()).toBeEnabled()
   const own = all.filter({ hasText: `${t.terms.voyager.title} ${number + 1}:` })
-  await ((await own.count()) > 0 ? own : all).first().click()
+  await ((await own.count()) > 0 ? own : all).nth(place).click()
 }
 
 /** `targets`: what else could be chosen, in the order of the buttons. */
@@ -142,7 +142,7 @@ async function sail(page: Page, move: OwnMove, targets: number[]) {
       return ((await byShip.count()) > 0 ? byShip : own).first().click()
     }
     default:
-      return act(page, text.act[move.type], move.ship)
+      return act(page, text.act[move.type], move.ship, targets.indexOf(move.hex))
   }
 }
 
@@ -207,9 +207,10 @@ test('two people play Aguas sin nombre by hand, with two bots', async ({ api, lo
       const kind = move.type === 'expansion' ? move.move.move.type : move.type
       await test.step(`${made} ${seq}: seat ${seat} ${JSON.stringify(move)}`, async () => {
         await play(pages[seat], move, !settled.has(seat), targets)
-        await expect.poll(now, { timeout: 20_000 }).toBeGreaterThan(seq)
-        // The page sent what the person meant, with its target.
-        expect(await advice.made(seq + 1)).toEqual(move)
+        // The page sent what the person meant, with its target. After a 7 the others discard at the same time.
+        const made = () => advice.made(seq, seat)
+        await expect.poll(made, { timeout: 20_000 }).not.toBeNull()
+        expect(await made()).toEqual(move)
         await tidy(pages[seat])
       })
       if (kind === 'place_settlement') settled.add(seat)

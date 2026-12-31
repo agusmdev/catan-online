@@ -27,7 +27,7 @@ SCENARIOS = (
     "collar",
     "bruma",
     "faros",
-    "guarida",
+    "penon",
     "ferias",
     "archipielago",
 )
@@ -94,10 +94,10 @@ def _shows_no_fog(public: Any, state: Any) -> None:
 def test_the_turn_gets_its_time_back_after_the_corsair(
     fast_server: LiveServer, db: Database, new_guest: Callable[..., Guest]
 ) -> None:
-    """WS-CLOCK-3, also when the corsair leaves a choice of whom to rob."""
+    """WS-CLOCK-3, also when the corsair leaves a choice between ships."""
     examples = BACKEND_DIR.parent / "contracts/examples/engine/State"
-    state = json.loads((examples / "mareas_steal_at_sea.json").read_text())
-    turn = state["phase"]["turn"]
+    state = json.loads((examples / "mareas_capture_ship.json").read_text())
+    turn = {**state["phase"]["turn"], "development_played": False}
     seat = turn["active"]
     # The same table before the knight, with the corsair somewhere else.
     there = state["expansion"]["corsair"]
@@ -128,7 +128,7 @@ def test_the_turn_gets_its_time_back_after_the_corsair(
         table.play(seat, {"type": "play_knight"})
         corsair = {"type": "move_corsair", "hex": there}
         table.play(seat, _own(corsair))
-        assert table.phase["phase"]["phase"]["type"] == "steal_at_sea"
+        assert table.phase["phase"]["phase"]["type"] == "capture_ship"
         pass_time(db, game_id, 10)
         table.play(seat, engine.legal(table.views[seat])["default"])
         assert table.phase["type"] == "main"

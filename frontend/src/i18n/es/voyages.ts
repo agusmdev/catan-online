@@ -8,8 +8,7 @@ type MissionCode = 'charts' | 'trust' | 'dens' | 'cures'
 type TerrainCode = 'forest' | 'hills' | 'pasture' | 'fields' | 'mountains'
 type Cards = Partial<Record<ResourceCode, number>>
 type Content =
-  | { type: 'sea' | 'fog' | 'uncharted' | 'desert' }
-  | { type: 'fair'; number: number }
+  | { type: 'sea' | 'fog' | 'fair' | 'uncharted' | 'desert' }
   | {
       type: 'land'
       terrain: TerrainCode
@@ -383,6 +382,7 @@ export const voyages = (terms: Terms) => {
     shop: {
       price: `1 ${favour.one}`,
       notNow: 'Podrás usarlo desde tu próximo turno, después de tirar los dados.',
+      soon: 'Podrás usarlo en tu turno, en cuanto puedas construir.',
       noRoom: `Necesitas ${terms.voyager.a} con espacio.`,
       empty: (resources: ResourceCode[]) =>
         `En ${terms.supply.the} no queda ${listOr(resources.map(resource => terms[resource].one))}.`,
@@ -434,7 +434,8 @@ export const voyages = (terms: Terms) => {
         const got = cards(taken)
         return `${did(who, 'Expulsaste', 'expulsó')} ${terms.raider.toThe}${got.length === 0 ? '' : ` y ${who.me ? 'te quedaste' : 'se quedó'} con su ${hoard}: ${listAnd(got)}`}.`
       },
-      fever_came: (who: Who) => `${did(who, 'Llevaste', 'llevó')} ${terms.fever.the} a una costa.`,
+      fever_came: (who: Who, hasEnded: boolean) =>
+        `${did(who, 'Llevaste', 'llevó')} ${terms.fever.the} a una costa${hasEnded ? ', y terminó la más antigua' : ''}.`,
     },
   }
 }

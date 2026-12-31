@@ -6,10 +6,19 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { t } from '../src/i18n/es'
-import { createGuest, expect, startGame, test, type Page } from './fixtures'
+import {
+  authHeaders,
+  createGuest,
+  expect,
+  startGame,
+  storeFinishedGame,
+  test,
+  type Page,
+} from './fixtures'
 import { openShop } from './support/by-hand'
 import { frameOf } from './support/frame'
 import { deal, readState } from './support/game-state'
+import type { GameStatistics } from '../src/types/finished-game'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const load = (path: string) => JSON.parse(readFileSync(`${root}/${path}`, 'utf8'))
@@ -323,6 +332,19 @@ test.describe('favours', () => {
     await expect(page.getByRole('button', { name: row })).toBeDisabled()
   })
 
+  test('in the turn of another player the panel says when each favour can be used', async ({
+    page,
+  }) => {
+    const view = owed()
+    view.public.expansion.game.players[view.seat].favours.veluma = 2
+    Object.assign(view.public.phase.turn, { active: (view.seat + 1) % 3 })
+    await open(page, view)
+    await openShop(page)
+    // That of the Oskani is ready. That of the Veluma was earned a moment ago.
+    await expect(page.getByText(text.shop.soon)).toHaveCount(1)
+    await expect(page.getByText(text.shop.notNow)).toHaveCount(1)
+  })
+
   test('the Nerevi make a ship sail anew', async ({ page }) => {
     await open(page, owed({ sailed: 6 }))
     await openShop(page)
@@ -539,4 +561,33 @@ test('in a real game a second tap throws nothing more overboard', async ({ api, 
   await press(page, t.status.turn.end)
   await expect.poll(() => readState(game).phase.turn?.active).toBe(1)
   expect(cargoOf()).toEqual([[crate('wool')]])
+})
+
+test('a finished game shows its numbers, and its replay the ships of the last move', async ({
+  api,
+  loginAs,
+}) => {
+  const ana = await createGuest(api)
+  const expansion = { type: 'voyages', scenario: 'whole_horizon' } as const
+  const id = await storeFinishedGame(api, [ana, null, null], { expansion })
+  const headers = authHeaders(ana)
+  const read = async (path: string) => (await api.get(`/games/${id}/${path}`, { headers })).json()
+  const { seats } = (await read('statistics')) as GameStatistics
+  expect(seats.some(({ points }) => points.expansion > 0)).toBe(true)
+  const { last_seq } = (await read('replay')) as { last_seq: number }
+  const { steps } = (await read(`replay?from_seq=${last_seq}`)) as { steps: { view: View }[] }
+  const fleet = steps[0].view.public.expansion.game.players.flatMap(({ ships }) => ships)
+
+  const page = await loginAs(ana)
+  await page.goto(`/partida/${id}/resumen`)
+  for (const { points } of seats) {
+    await expect(page.getByText(t.end.standings.sources(points)).first()).toBeVisible()
+  }
+  await page.goto(`/partida/${id}/repeticion`)
+  const board = page.getByRole('region', { name: t.board.label })
+  await expect(board).toBeVisible()
+  const ships = board.getByText(new RegExp(`^${t.terms.voyager.title} \\d `))
+  await expect(ships).toHaveCount(0)
+  await page.keyboard.press('End')
+  await expect(ships).toHaveCount(fleet.length)
 })
