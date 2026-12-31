@@ -181,7 +181,7 @@ def count_from_states(states: list[Json], moves: list[tuple[int, Json, bytes]]) 
         kind = move["type"]
         if kind == "roll_dice":
             # Only a 7 leads to the robber, and that phase does not keep the dice.
-            rolled = after["phase"].get("dice")
+            rolled = _dice_of(after["phase"])
             dice[sum(rolled) if rolled else 7] += 1
         if kind in ("roll_first", "place_settlement"):
             for other in seats:
@@ -254,6 +254,13 @@ def count_from_states(states: list[Json], moves: list[tuple[int, Json, bytes]]) 
             for seat in seats
         ],
     }
+
+
+def _dice_of(phase: Json) -> list[int] | None:
+    """The roll that the phase still shows, also one of an expansion."""
+    if phase["type"] == "expansion":
+        phase = phase["phase"]["phase"]
+    return phase.get("dice")
 
 
 def _cost_of(move: Json) -> dict[str, int] | None:

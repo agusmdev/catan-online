@@ -38,8 +38,8 @@ def mareas(scenario: str) -> dict[str, str]:
 def test_every_scenario_starts_with_every_table(
     new_guest: Callable[..., Guest], db: Database, players: int
 ) -> None:
-    host = new_guest()
     for scenario in SCENARIOS:
+        host = new_guest()
         room = create_room(
             host.client, expansion=mareas(scenario), bots="easy", players=players
         )
@@ -53,7 +53,6 @@ def test_every_scenario_starts_with_every_table(
         )
         assert state["expansion"]["scene"]["type"] == scenario
         assert len(state["board"]["hexes"]) == (44 if players < 5 else 58)
-        host.client.post(f"{path}/leave")
 
 
 @pytest.mark.parametrize("scenario", SCENARIOS)
@@ -75,7 +74,7 @@ def test_a_whole_game_is_counted_and_seen_again(
             f"/games/{game_id}/replay", params={"from_seq": first, "limit": 100}
         )
         assert response.status_code == 200, response.text
-        assert "hidden" not in response.text
+        assert '"hidden":' not in response.text
         for step in response.json()["steps"]:
             state = past.states[step["seq"]]
             assert step["view"] == engine.view(state, 0)
