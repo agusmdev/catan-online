@@ -28,7 +28,7 @@ import { ghostPiece, leavingRaider, leavingShip, onSea } from './pieces'
 import { Signs } from './Signs3D'
 
 // A crew has a bit of its own, so that its line shows on the ship in front of it.
-addOutlines(outlines, { wharf: BIT.house, voyager: BIT.rider, crew_marker: 8 })
+addOutlines(outlines, { wharf: BIT.house, voyager: BIT.rider, crew_marker: BIT.crew })
 
 const WATER = -0.1
 const SIXTH = Math.PI / 3
