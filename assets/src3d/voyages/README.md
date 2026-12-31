@@ -1,0 +1,48 @@
+# The voyages: ships, sites and villages of "Aguas sin nombre"
+
+`assets/pack3d voyages --look` builds them. The measures are in [docs/ART3D.md](../../../docs/ART3D.md), and what each thing is in [contracts/expansions/voyages.md](../../../contracts/expansions/voyages.md).
+
+| File | What it is |
+|---|---|
+| `pieces.py` | What is moved: `wharf`, `voyager`, `crew_marker`, the four `cargo_*` and `raider` |
+| `homes.py` | What stands on the tiles: homes, crafts, rocks, flowers |
+| `tiles.py` | Where it stands |
+| `grounds.py` | The painted ground, and the shape of the waters |
+| `shapes.py`, `brushes.py` | Hulls, roofs, cloth and flat water; the paints |
+| `build.py` | Puts it together. The carving tools, trees and stones are those of `../terrain_a` |
+
+Everything is original and made by these scripts. No file of others is used.
+
+## The holds of a ship
+
+`voyager` has its bow at +X. Its deck has three holds in a row, and each thing of the cargo stands with its origin at one of them. Places are those of the file and of the game: X right, Y up, Z towards the player.
+
+| Hold | Place | |
+|---|---|---|
+| 1 | (0.030, 0.066, 0.018) | next to the bow |
+| 2 | (-0.055, 0.066, 0.018) | amidships |
+| 3 | (-0.140, 0.066, 0.018) | at the stern |
+
+`cargo_settlers` takes two holds and stands in the middle between them: x = -0.0125 for 1 and 2, or -0.0975 for 2 and 3. A ship has two holds, and three for a friend of the Oskani: fill them from 1 to 3. The sail hangs over the deck and leaves the cargo free as long as the ship points to the right or to the left, up to about 35 degrees off.
+
+## The colour of a player
+
+`wharf`, `voyager` and `crew_marker` are wholly of the material `player`, as road and settlement are. The second UV map is for the mark, in units: on both slopes of the roof of the boathouse and on both sides of the sail, with (0, 0) near the middle. Everything else has v = 1, far from every mark. The outline of the game goes around plain blocks (`outlines.json`), and these pieces have none yet.
+
+## The four peoples
+
+They are invented, and nothing here points to a real culture. Each has one building, one craft and one colour that nobody else has, so that a player tells them apart from far away:
+
+| Tile | Building | Craft | Colour |
+|---|---|---|---|
+| `tile_village_nerevi` | Round roofs on posts over the channels | Poles with streamers, a wheel in the current, skiffs | Teal on pale sand |
+| `tile_village_oskani` | A long hall with a woven roof | A loom as high as a house, a store in order, vats of dye | Red cloth on warm earth |
+| `tile_village_veluma` | Round houses with a garden for a roof | Three terraces, a runnel, bees | Bright green with orange fruit |
+| `tile_village_tirrun` | Slender towers with a room of light | A spyglass, plain cloths as signals | Saffron on heather |
+
+## Rules that are easy to break
+
+- Tiles have the free places of every terrain tile. The low place at (-0.42, 0) is where the crews wait at a den.
+- `tile_uncharted` can cover half of a table. Keep it light, and let it look well turned by any sixth of a circle, so that the code can turn it.
+- The water on a tile is flat, 0.007 above the ground, and runs to the edge of the tile. `CHANNELS` in `grounds.py` is the one list for the water and for the banks painted along it.
+- `--look voyages` shows a table of its own (`VOYAGES` in `../common/look/page.js`): there is no water, shore or rim for these maps yet.
