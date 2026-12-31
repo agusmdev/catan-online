@@ -32,6 +32,7 @@ A pack is what is downloaded together. The base game is one, and each expansion 
 The JSON says where each sound begins and what was measured in the files as a browser decodes them. Commit the program and its files together. A pack knows when its own recipes or the shared program changed, so a change to one pack leaves the others as they are. After a change to `build.py`, `check.py`, `measure.py` or `synth.py`, make them all.
 
 The game does not play `murallas` or `voyages` yet: nothing imports their files. Those of `caravanas` and `mareas` are fetched only in their games: `sound` in `frontend/src/features/expansions/parts.ts`. Their texts are in `sound.dev.caravanas` and `sound.dev.mareas`, apart from `sound.dev.names`, because `/dev/sonidos` shows only the base game and its test presses every name of that list.
+
 ### Mareas
 
 | Sound | When |

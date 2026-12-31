@@ -45,6 +45,8 @@
     "layers": [
       "table",
       "board",
+      "shallows",
+      "shore",
       "tile",
       "blocked",
       "bank",
@@ -67,6 +69,16 @@
       0.325,
       0.175
     ],
+    "corsair": {
+      "alone": [
+        0,
+        0
+      ],
+      "beside": [
+        0.23,
+        0.21
+      ]
+    },
     "blocked": {
       "scale": 0.9,
       "color": "#1d1420",
