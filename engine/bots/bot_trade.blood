@@ -142,7 +142,7 @@ priv fn bot_trade_counter(b: BotSight, view: SeatView, turn: PublicTurn, give: R
     let goals = bot_goals(b, view)
     let best = bot_trade_margin(b, turn.active) + 40
     let pick: Option<Move> = .None
-    for resource in RESOURCE_ALL {
+    for resource in BOT_KINDS {
         let get = cards_of(resource, give.total())
         if give.of(resource) > 0 || get == refused { continue }
         let gain = bot_trade_gain(b, goals, give, get)
@@ -160,7 +160,7 @@ priv fn bot_trade_price(b: BotSight, view: SeatView, turn: PublicTurn, get: Reso
     let goals = bot_goals(b, view)
     let best = bot_trade_margin(b, turn.active)
     let pick: Option<Move> = .None
-    for resource in RESOURCE_ALL {
+    for resource in BOT_KINDS {
         if get.of(resource) > 0 || b.hand.of(resource) == 0 { continue }
         let give = cards_of(resource, 1)
         let gain = bot_trade_gain(b, goals, give, get)

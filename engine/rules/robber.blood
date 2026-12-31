@@ -16,15 +16,23 @@ pub fn State.robber_victims(state: State, hex: u8, active: u8) -> Vec<u8> { [sea
 
 pub fn PublicView.robber_victims(all: PublicView, hex: u8, active: u8) -> Vec<u8> { [seat for seat in robber_targets(all.buildings, hex, active) if !all.spares(seat)] }
 
-/// How many cards a hand must discard on a 7, or 0 (R-SEVEN-1).
-pub fn robber_owed(cards: u8) -> u8 { if cards > 7 { cards / 2 } else { 0 } }
+/// The largest hand that discards nothing on a 7 (R-SEVEN-1).
+pub const ROBBER_HAND: u8 = 7
+
+/// How many cards a hand must discard on a 7, or 0 (R-SEVEN-1). Without a limit it never does.
+pub fn robber_owed(cards: u8, limit: Option<u8> = .Some(ROBBER_HAND)) -> u8 { if limit is .Some(most) && cards > most { cards / 2 } else { 0 } }
+
+pub fn State.owes(state: State, seat: u8) -> u8 { robber_owed(state.players[seat].resources.total(), state.hand_limit(seat)) }
+
+/// The same for the seat of a view.
+pub fn SeatView.owes(view: SeatView) -> u8 { robber_owed(view.own.resources.total(), view.public.hand_limit(view.seat)) }
 
 /// After a 7: `discard` if anyone owes one, else `move_robber` (R-SEVEN-1, R-SEVEN-4).
 pub fn robber_seven(mut s: Step, dice: [u8; 2]) {
     let .Some(turn) = s.state.phase.turn() else { return }
     let pending: Vec<u8> = []
     for seat in 0..s.state.seats() {
-        if robber_owed(s.state.players[seat].resources.total()) > 0 { pending.push(seat) }
+        if s.state.owes(seat) > 0 { pending.push(seat) }
     }
     robber_wait(mut s, turn, dice, move pending)
 }
@@ -43,7 +51,7 @@ priv fn robber_wait(mut s: Step, turn: Turn, dice: [u8; 2], move pending: Vec<u8
 /// The number of cards, and that the seat holds them.
 pub fn robber_discard_check(view: SeatView, cards: ResourceCounts) -> Checks {
     Checks {
-        illegal_target: broken(cards.total() != robber_owed(view.own.resources.total()), "R-SEVEN-1")
+        illegal_target: broken(cards.total() != view.owes(), "R-SEVEN-1")
         not_enough_cards: broken(!view.own.resources.holds(cards), "R-SEVEN-1")
     }
 }

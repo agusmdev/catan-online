@@ -35,11 +35,11 @@ pub fn legal_moves(view: SeatView) -> LegalMoves {
     }
     legal_add(mut moves, view, .WithdrawProposal)
     for move_ in expansion_candidates(view) { legal_add(mut moves, view, move_) }
-    let discard = Move.Discard(legal_discard(view.own.resources))
+    let discard = Move.Discard(legal_discard(view.own.resources, view.owes()))
     let may_discard = legal_is(view, discard)
     LegalMoves {
         seat: view.seat
-        limit: if may_discard { .Some(.Discard { count: robber_owed(view.own.resources.total()), cards: view.own.resources }) } else { legal_trade_limit(view) }
+        limit: if may_discard { .Some(.Discard { count: view.owes(), cards: view.own.resources }) } else { legal_trade_limit(view) }
         default: if may_discard { .Some(discard) } else { legal_default(view, moves) }
         moves
     }
@@ -73,9 +73,13 @@ priv fn legal_add_year_of_plenty(mut moves: Vec<Move>, view: SeatView) {
 }
 
 priv fn legal_add_supply_trades(mut moves: Vec<Move>, view: SeatView) {
-    for give in RESOURCE_ALL {
+    let game = expansion_cards(view.public.choice(), view.public.players.len())
+    for give in CARD_KIND_ALL {
+        // Without the cards for the lowest rate no trade needs a look.
+        if view.own.resources.of(give) < 2 { continue }
         for rate in 2..5u8 {
-            for get in RESOURCE_ALL {
+            for get in CARD_KIND_ALL {
+                if game.of(get) == 0 { continue }
                 if give != get { legal_add(mut moves, view, .TradeSupply { give, rate, get }) }
             }
         }
@@ -85,12 +89,14 @@ priv fn legal_add_supply_trades(mut moves: Vec<Move>, view: SeatView) {
 /// The offers or proposals this seat may make. One that is as small as can be stands for all of them.
 priv fn legal_trade_limit(view: SeatView) -> Option<Limit> {
     let .Main { turn, .. } = view.public.phase else { return .None }
-    let most = cards_of_each(seats_need_large(view.public.players.len()))
-    for give in RESOURCE_ALL {
-        let get: Resource = if give == .Wood { .Brick } else { .Wood }
-        if legal_is(view, .OfferTrade { give: cards_of(give, 1), get: cards_of(get, 1) }) { return .Some(.OfferTrade(most)) }
+    let game = expansion_cards(view.public.choice(), view.public.players.len())
+    let max_each = game.of(.Wood)
+    let max_each_good: Option<u8> = if game.of(.Tile) > 0 { .Some(game.of(.Tile)) } else { .None }
+    for give in CARD_KIND_ALL {
+        let get: CardKind = if give == .Wood { .Brick } else { .Wood }
+        if legal_is(view, .OfferTrade { give: cards_of(give, 1), get: cards_of(get, 1) }) { return .Some(.OfferTrade { max_each, max_each_good }) }
         if legal_is(view, .ProposeTrade { turn: turn.number, give: cards_of(give, 1), get: cards_of(get, 1) }) {
-            return .Some(.ProposeTrade { cards: view.own.resources, max_each: most })
+            return .Some(.ProposeTrade { cards: view.own.resources, max_each, max_each_good })
         }
     }
     .None
@@ -116,11 +122,7 @@ pub fn legal_worth(view: SeatView, move_: Move) -> u32 {
     match move_ {
         .RollFirst | .RollDice | .EndTurn | .PlaceRoad { .. } => 1
         .PlaceSettlement { corner } => {
-            let pips: u32 = 1
-            for hex in corner_hexes(frame_of(view.public.buildings.len()), corner) {
-                if view.public.board.hexes[hex] is .Land { number, .. } { pips += PIPS[number].to_u32() }
-            }
-            pips
+            corner_pips(view.public.board, corner) + 1
         }
         .MoveRobber { hex } => {
             if view.public.board.hexes[hex] == .Desert { return 3 }
@@ -140,12 +142,12 @@ pub fn legal_worth(view: SeatView, move_: Move) -> u32 {
     }
 }
 
-/// One card at a time from the resource held most, the first on a tie.
-priv fn legal_discard(hand: ResourceCounts) -> ResourceCounts {
+/// One card at a time from the kind held most, the first on a tie.
+priv fn legal_discard(hand: ResourceCounts, count: u8) -> ResourceCounts {
     let left = hand
-    for _i in 0..robber_owed(hand.total()) {
+    for _i in 0..count {
         let most: u64 = 0
-        for i in 1..5u64 {
+        for i in 1..8u64 {
             if left.by[i] > left.by[most] { most = i }
         }
         left.by[most] -= 1

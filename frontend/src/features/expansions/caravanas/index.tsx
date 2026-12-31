@@ -22,7 +22,6 @@ const Bid = lazy(async () => ({ default: (await import('./panels')).Bid }))
 
 /** Trade, transport and the border (contracts/caravanas.md). */
 export const caravanas: Expansion<'caravanas'> = {
-  isComplete: false,
   name: text.name,
   about: text.about,
   start: {

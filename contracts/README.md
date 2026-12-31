@@ -34,9 +34,9 @@ One JSON object in, one out: `{"type": "ok", ...}` or `{"type": "error", "error"
 ## Conventions
 
 - The engine writes compact UTF-8 JSON with keys in the order of the schema, so equal values are equal bytes. It accepts keys in any order, because Postgres `jsonb` reorders them.
-- Every key is always present, except `expansion`, which only games with an expansion have (O-EXP-2). "Nothing" is `null`. There are no floats.
+- Every key is always present, except what only games with an expansion have: `expansion` (O-EXP-2), and what belongs to the goods and the trades of Murallas. "Nothing" is `null`. A set of cards has a key for a good only if there is a card of it, and a written 0 is refused, so that one set has one text. There are no floats.
 - A union is told apart by its `type`. Lists have a fixed order, given in their description.
-- Hexes, corners, edges and seats are the numbers of `rules.md`. Resources go wood, brick, wool, wheat, ore.
+- Hexes, corners, edges and seats are the numbers of `rules.md`. Cards go wood, brick, wool, wheat, ore, tile, ale, steel (`CardKind`). `Resource` is the first five: what a terrain, a 2:1 port, Monopoly and Invention name.
 - The schema checks shape. The engine checks what depends on the game, such as a seat below the number of players.
 - `TypeAdapter(Move)` checks types, ranges and unknown keys, but not `not` or `uniqueItems`: trade terms that are empty or repeat a resource pass it, and the engine rejects them.
 
@@ -46,7 +46,7 @@ One JSON object in, one out: `{"type": "ok", ...}` or `{"type": "error", "error"
 2. Run `tools/contracts`. It writes the types and `board.json`, and tidies the JSON.
 3. Run `tools/contracts --check`. It fails on a stale file, an invalid example, an accepted invalid one, or a type or enum value with no example. `--verbose` shows why each invalid one is rejected.
 
-The generator accepts a small subset of JSON Schema and stops at anything else: `$ref`, `const`, `enum`, `oneOf` of types with a `type` tag, `anyOf` of one thing or null, integers, strings, booleans, arrays, and closed objects whose `required` lists every key in order. A key left out of `required` may be missing: it comes last, is a `$ref`, and is only for expansions. `not` only affects validation. `x-audience` (`server`, `seat` or `everyone`) marks who may see a type; a type that reaches a more secret one is refused, and so is an unmarked type that reaches a marked one. The mark goes on a whole type, never on a field: give a hidden value its own named type, like `Hand`. A bare `Resource`, number or boolean in a public type is not caught, so review those by eye. In the socket schema, `seat` means only the recipients its description names, and what a browser sends is `server`: never pass it on as it came.
+The generator accepts a small subset of JSON Schema and stops at anything else: `$ref`, `const`, `enum`, `oneOf` of types with a `type` tag, `anyOf` of one thing or null, integers, strings, booleans, arrays, and closed objects whose `required` lists every key in order. A key left out of `required` may be missing: it comes last, is a `$ref`, and is only for expansions. In an object with one key for each value of an enum, such as `ResourceCounts`, its type must refuse the value that a missing key stands for. `not` only affects validation. `x-audience` (`server`, `seat` or `everyone`) marks who may see a type; a type that reaches a more secret one is refused, and so is an unmarked type that reaches a marked one. The mark goes on a whole type, never on a field: give a hidden value its own named type, like `Hand`. A bare `Resource`, number or boolean in a public type is not caught, so review those by eye. In the socket schema, `seat` means only the recipients its description names, and what a browser sends is `server`: never pass it on as it came.
 
 **Another schema.** Add `<name>.schema.json` with its own `$id` and `x-generate` paths, and `examples/<name>/` with an `invalid.json`. The tool finds it. Refer to these types with `engine.schema.json#/$defs/Move`.
 

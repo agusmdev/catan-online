@@ -1,8 +1,8 @@
 import { capitalize, count, listAnd, listOr, number, plural } from '../format'
-import type { ResourceCode, Terms } from '../terms'
+import type { CardCode, ResourceCode, Terms } from '../terms'
 import { resourceList } from './game'
 
-type Amounts = Partial<Record<ResourceCode, number>>
+type Amounts = Partial<Record<CardCode, number>>
 type Terrain = 'forest' | 'hills' | 'pasture' | 'fields' | 'mountains'
 type Playable = 'knight' | 'road_building' | 'year_of_plenty' | 'monopoly'
 type Award = 'longest_road' | 'largest_army'
@@ -193,7 +193,7 @@ export const status = (terms: Terms) => {
         `${did(who, 'Sacaste', 'sacó')} ${a + b} (${a} y ${b}).`,
       received,
       nothing_produced: 'Nadie recibió cartas.',
-      shortage: (resource: ResourceCode, supply: number, receiver: Who | null) => {
+      shortage: (resource: CardCode, supply: number, receiver: Who | null) => {
         const word = terms[resource].one
         if (supply === 0) return `${capitalize(terms.supply.the)} no tenía ${word}.`
         const had = `${capitalize(terms.supply.the)} solo tenía ${number(supply)} de ${word}`
@@ -227,7 +227,7 @@ export const status = (terms: Terms) => {
         victim.me
           ? `${thief.name} te robó una carta.`
           : `${thief.me ? 'Le robaste' : `${thief.name} le robó`} una carta ${to(victim)}.`,
-      theft_seen: (thief: Who, victim: Who, resource: ResourceCode) =>
+      theft_seen: (thief: Who, victim: Who, resource: CardCode) =>
         victim.me
           ? `${thief.name} te robó 1 de ${terms[resource].one}.`
           : `${thief.me ? 'Le robaste' : `${thief.name} le robó`} 1 de ${terms[resource].one} ${to(victim)}.`,
@@ -262,8 +262,8 @@ export const status = (terms: Terms) => {
         )
         return `${did(who, 'Te quedaste', 'se quedó')} con ${word.agree('tod')} ${word.the}: ${listAnd(parts)}.`
       },
-      supply_traded: (who: Who, give: ResourceCode, rate: number, get: ResourceCode) =>
-        `${did(who, 'Cambiaste', 'cambió')} ${amounts({ [give]: rate })} por ${amounts({ [get]: 1 })} con ${terms.supply.the}.`,
+      supply_traded: (who: Who, give: CardCode, rate: number, get: CardCode, got = 1) =>
+        `${did(who, 'Cambiaste', 'cambió')} ${amounts({ [give]: rate })} por ${amounts({ [get]: got })} con ${terms.supply.the}.`,
       offer_made: (who: Who, give: Amounts, get: Amounts) => {
         if (isEmpty(give))
           return `${did(who, 'Pediste', 'pidió')} ${amounts(get)} y ${who.me ? 'esperas' : 'espera'} propuestas.`

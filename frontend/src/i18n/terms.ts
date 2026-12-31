@@ -21,6 +21,18 @@ export const termWords = {
   wool: { gender: 'f', one: 'lana', many: 'lanas' },
   wheat: { gender: 'm', one: 'cereales', many: 'cereales', pluralOnly: true },
   ore: { gender: 'm', one: 'mineral', many: 'minerales' },
+  // Goods of Murallas
+  good: { gender: 'f', one: 'manufactura', many: 'manufacturas' },
+  tile: { gender: 'm', one: 'azulejos', many: 'azulejos', pluralOnly: true },
+  ale: { gender: 'f', one: 'cerveza', many: 'cervezas' },
+  steel: { gender: 'm', one: 'acero', many: 'aceros' },
+  // The rest of Murallas
+  landmark: { gender: 'm', one: 'hito', many: 'hitos' },
+  wall: { gender: 'f', one: 'muralla', many: 'murallas' },
+  ruin: { gender: 'f', one: 'ciudad en ruinas', many: 'ciudades en ruinas' },
+  banner: { gender: 'm', one: 'estandarte', many: 'estandartes' },
+  raid: { gender: 'f', one: 'Mesnada del Cuervo', many: 'Mesnadas del Cuervo' },
+  action_card: { gender: 'm', one: 'edicto', many: 'edictos' },
   // Terrains
   forest: { gender: 'm', one: 'bosque', many: 'bosques' },
   hills: { gender: 'm', one: 'cerro', many: 'cerros' },
@@ -81,6 +93,8 @@ export type TermCode = keyof typeof termWords
 export type TermWords = Record<TermCode, TermWord>
 
 export type ResourceCode = 'wood' | 'brick' | 'wool' | 'wheat' | 'ore'
+/** The kind of a card in a hand: a resource, or a good of Murallas. */
+export type CardCode = ResourceCode | 'tile' | 'ale' | 'steel'
 
 /**
  * True for "agua", "hacha", "águila": a feminine word that starts with a

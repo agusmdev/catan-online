@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { t } from '../src/i18n/es'
-import type { Move } from '../src/types/play'
+import type { Move, Resource } from '../src/types/play'
 import {
   authHeaders,
   createGuest,
@@ -30,7 +30,7 @@ const FOLDER = process.env.MAREAS_GAME_FOLDER
 /** Moves of the people in CI: the placement rounds and some turns. */
 const MOVES = process.env.MAREAS_GAME ? Infinity : 24
 
-const RESOURCES = ['wood', 'brick', 'wool', 'wheat', 'ore'] as const
+const RESOURCES: readonly Resource[] = ['wood', 'brick', 'wool', 'wheat', 'ore']
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
 interface Advice {
@@ -83,7 +83,7 @@ async function swapTo(page: Page, key: string, label: string) {
   if ((await at(page, key).count()) === 0) await button(page, label).click()
 }
 
-const add = (scope: Page | Locator, resource: (typeof RESOURCES)[number]) =>
+const add = (scope: Page | Locator, resource: Resource) =>
   scope.locator('[data-add]').nth(RESOURCES.indexOf(resource))
 
 async function playCard(

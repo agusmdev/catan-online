@@ -1,4 +1,6 @@
+import { Suspense } from 'react'
 import { ConnectNow } from '@/components/ConnectNow'
+import { WithExpansion } from '@/features/expansions/WithExpansion'
 import { t } from '@/i18n/es'
 import type { Move } from '@/lib/engine/contract'
 import type { LiveGame } from '@/lib/socket/hooks'
@@ -44,21 +46,29 @@ export function GameScreen({ live, actions, corner, withChat }: GameScreenProps)
           onAction={actions.tryAgain}
         />
       ) : game ? (
-        <>
-          <Table live={live} game={game} actions={actions} corner={corner} withChat={withChat} />
-          <Announcer key={game.game_id} game={game} connection={connection} />
-          <FocusKeeper live={live} game={game} />
-        </>
+        <Suspense fallback={<Loading connection={connection} />}>
+          <WithExpansion type={game.view.public.expansion?.type}>
+            <Table live={live} game={game} actions={actions} corner={corner} withChat={withChat} />
+            <Announcer key={game.game_id} game={game} connection={connection} />
+            <FocusKeeper live={live} game={game} />
+          </WithExpansion>
+        </Suspense>
       ) : (
-        <div role="status" className="grid h-full place-content-center gap-1 p-6 text-center">
-          <p className="font-display text-2xl">{t.connection.loadingGame}</p>
-          {(connection === 'reconnecting' || connection === 'restarting') && (
-            <>
-              <p className="text-muted-foreground">{t.connection.note[connection]}</p>
-              <ConnectNow className="mt-2 justify-self-center" />
-            </>
-          )}
-        </div>
+        <Loading connection={connection} />
+      )}
+    </div>
+  )
+}
+
+function Loading({ connection }: Pick<LiveGame, 'connection'>) {
+  return (
+    <div role="status" className="grid h-full place-content-center gap-1 p-6 text-center">
+      <p className="font-display text-2xl">{t.connection.loadingGame}</p>
+      {(connection === 'reconnecting' || connection === 'restarting') && (
+        <>
+          <p className="text-muted-foreground">{t.connection.note[connection]}</p>
+          <ConnectNow className="mt-2 justify-self-center" />
+        </>
       )}
     </div>
   )

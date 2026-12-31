@@ -1,13 +1,21 @@
 namespace engine
 
 test "counts add, subtract and compare" {
-    let hand = ResourceCounts { by: [2, 0, 1, 0, 3] }
+    let hand = fixture_cards([2, 0, 1, 0, 3])
     assert hand.total() == 6 && hand.of(.Ore) == 3 && !hand.is_empty() && NO_CARDS.is_empty()
     assert hand.holds(cards_of(.Ore, 3)) && !hand.holds(cards_of(.Ore, 4)) && !hand.holds(cards_of(.Brick, 1))
     assert hand.plus(cards_of(.Brick, 1)).minus(cards_of(.Brick, 1)) == hand
 }
 
+test "R-GOOD-3: goods count, compare and come after the resources (O-MRAND-4)" {
+    let hand = fixture_cards([2, 0, 1, 0, 0]).plus(cards_of(.Tile, 1)).plus(cards_of(.Steel, 2))
+    assert hand.total() == 6 && hand.of(.Steel) == 2 && hand.of(.Ale) == 0
+    assert hand.nth(2) == .Wool && hand.nth(3) == .Tile && hand.nth(4) == .Steel && hand.nth(5) == .Steel
+    assert hand.holds(cards_of(.Steel, 2)) && !hand.holds(cards_of(.Ale, 1)) && !cards_of(.Tile, 1).is_empty()
+    for resource in RESOURCE_ALL { assert resource.card().index() == resource.index() && resource.card().code() == resource.code() }
+}
+
 test "O-RAND-5: a hand is laid out in resource order" {
-    let hand = ResourceCounts { by: [2, 0, 1, 0, 3] }
+    let hand = fixture_cards([2, 0, 1, 0, 3])
     assert hand.nth(0) == .Wood && hand.nth(1) == .Wood && hand.nth(2) == .Wool && hand.nth(3) == .Ore && hand.nth(5) == .Ore
 }

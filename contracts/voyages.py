@@ -222,7 +222,7 @@ def as_blood(rules: str) -> str:
         *(f"pub const VOYAGES_{name.upper()}: u8 = {value}" for name, value in numbers(rules).items() if name not in IN_BASE),
         "",
         "/// Costs of R-VOY-2.",
-        *(f"pub const VOYAGES_COST_{item.upper()}: ResourceCounts = ResourceCounts {{ by: {list(cost.values())} }}" for item, cost in costs(rules).items() if item not in IN_BASE),
+        *(f"pub const VOYAGES_COST_{item.upper()}: ResourceCounts = ResourceCounts {{ by: {[*cost.values(), 0, 0, 0]} }}" for item, cost in costs(rules).items() if item not in IN_BASE),
         "",
         "/// Steps that give the first, second and third point (R-VOY-50). Indexed by `VoyagesMission.index()`.",
         f"pub const VOYAGES_MILESTONES: [[u8; 3]; 4] = {list(milestones(rules).values())}",

@@ -7,7 +7,7 @@ const COAST_REACH: u8 = 2
 const COAST_REACH_ROADS: u8 = 5
 /// Raiders that stay on a hex. The next boat takes them home.
 const COAST_MOST_RAIDERS: u8 = 2
-pub const COAST_COST_RIDER: ResourceCounts = ResourceCounts { by: [0, 0, 1, 0, 1] }
+pub const COAST_COST_RIDER: ResourceCounts = ResourceCounts { by: [0, 0, 1, 0, 1, 0, 0, 0] }
 
 /// Whether the hex has a side to the sea.
 pub fn coast_is_coastal(hexes: u64, hex: u8) -> bool {
@@ -73,10 +73,10 @@ priv fn coast_plunder(mut s: Step, hex: u8) -> Vec<Gain> {
         if hand.is_empty() { continue }
         let most: Resource = .Wood
         for resource in RESOURCE_ALL {
-            if hand.of(resource) > hand.of(most) { most = resource }
+            if hand.of(resource.card()) > hand.of(most.card()) { most = resource }
         }
-        s.state.pay(seat, cards_of(most, 1))
-        lost.push(Gain { seat, cards: cards_of(most, 1) })
+        s.state.pay(seat, cards_of(most.card(), 1))
+        lost.push(Gain { seat, cards: cards_of(most.card(), 1) })
     }
     lost
 }
@@ -156,9 +156,9 @@ priv fn coast_arrive(mut s: Step, move riders: Vec<CaravanasRider>, edge: u8) {
         let lit = there[hex] == 0
         if lit { fires[hex] = .Some(s.seat) }
         let card: Option<Resource> = .None
-        if s.state.board.hexes[hex] is .Land { terrain, .. } && s.state.supply.of(terrain.resource()) > 0 {
+        if s.state.board.hexes[hex] is .Land { terrain, .. } && s.state.supply.of(terrain.resource().card()) > 0 {
             card = .Some(terrain.resource())
-            s.state.receive(s.seat, cards_of(terrain.resource(), 1))
+            s.state.receive(s.seat, cards_of(terrain.resource().card(), 1))
         }
         s.state.set_table(.CoastFires { raiders: there.clone(), beacons: fires.clone(), riders: riders.clone() })
         s.tell_caravanas(.RaiderDriven { seat: s.seat, hex, raiders: there[hex], resource: card, beacon: lit })

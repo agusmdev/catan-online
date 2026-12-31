@@ -1,10 +1,11 @@
-import { useId } from 'react'
+import { Suspense, useId } from 'react'
 import { buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Switch } from '@/components/ui/checkbox'
 import { Select } from '@/components/ui/select'
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
-import { OFFERED, partsOf, startOf } from '@/features/expansions/registry'
+import { loadExpansion, OFFERED, partsOf, startOf } from '@/features/expansions/registry'
+import { WithExpansion } from '@/features/expansions/WithExpansion'
 import type { ExpansionType } from '@/features/expansions/parts'
 import { DEFAULT_BOT_LEVEL, type RoomControls } from '@/hooks/useRooms'
 import { t } from '@/i18n/es'
@@ -48,17 +49,22 @@ export function Settings({ room, isHost, controls }: SettingsProps) {
       <h2 className="text-2xl">{text.title}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{isHost ? text.resets : text.hostOnly}</p>
       <div className="mt-4 space-y-5">
-        {isHost ? (
-          <Fields
-            settings={settings}
-            people={peopleOf(room).length}
-            onChange={part =>
-              controls.change({ do: 'settings', settings: { ...settings, ...part } })
-            }
-          />
-        ) : (
-          <Summary settings={settings} />
-        )}
+        {/* The parts of a new choice are here before the host sends it. The others wait for them. */}
+        <Suspense fallback={<div className="min-h-80" />}>
+          <WithExpansion type={settings.expansion?.type}>
+            {isHost ? (
+              <Fields
+                settings={settings}
+                people={peopleOf(room).length}
+                onChange={part =>
+                  controls.change({ do: 'settings', settings: { ...settings, ...part } })
+                }
+              />
+            ) : (
+              <Summary settings={settings} />
+            )}
+          </WithExpansion>
+        </Suspense>
         <RoomAccess room={room} isHost={isHost} />
       </div>
     </Card>
@@ -106,24 +112,19 @@ function Fields({
       {expansions.length > 0 && (
         <Choice<ExpansionType | 'none'>
           label={text.expansion.label}
-          note={expansion ? partsOf(expansion).about : text.expansion.noneText}
+          note={expansion ? t[expansion.type].about : text.expansion.noneText}
           value={expansion?.type ?? 'none'}
           options={[
             { value: 'none', label: text.expansion.none },
-            ...expansions.map(type => ({ value: type, label: partsOf({ type }).name })),
+            ...expansions.map(type => ({ value: type, label: t[type].name })),
           ]}
           // An expansion has a board of its own.
-          onChange={type =>
-            onChange(
-              type === 'none'
-                ? { expansion: null, ...fitting(settings, null) }
-                : {
-                    expansion: startOf(type),
-                    board: 'variable',
-                    ...fitting(settings, startOf(type)),
-                  }
-            )
-          }
+          onChange={async type => {
+            if (type === 'none') return onChange({ expansion: null, ...fitting(settings, null) })
+            await loadExpansion(type)
+            const start = startOf(type)
+            onChange({ expansion: start, board: 'variable', ...fitting(settings, start) })
+          }}
         />
       )}
       {Options && (

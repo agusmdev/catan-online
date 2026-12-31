@@ -239,10 +239,10 @@ pub fn moves(world: World, state: engine.State, seat: u8) -> Vec<engine.Move> {
         all.push(.PlayMonopoly(one))
         for j in 0..5u8 {
             let other = engine.RESOURCE_ALL[j]
-            if i <= j { all.push(.PlayYearOfPlenty(engine.cards_of(one, 1).plus(engine.cards_of(other, 1)))) }
-            if i != j { for rate in 2..5u8 { all.push(.TradeSupply { give: one, rate, get: other }) } }
+            if i <= j { all.push(.PlayYearOfPlenty(engine.cards_of(one.card(), 1).plus(engine.cards_of(other.card(), 1)))) }
+            if i != j { for rate in 2..5u8 { all.push(.TradeSupply { give: one.card(), rate, get: other.card() }) } }
         }
-        all.push(.PlayYearOfPlenty(engine.cards_of(one, 1)))
+        all.push(.PlayYearOfPlenty(engine.cards_of(one.card(), 1)))
     }
     all.push(.PlayYearOfPlenty(engine.NO_CARDS))
     if state.players[seat].resources.is_empty() { all.push(.Discard(engine.cards_of(.Wood, 1))) }
@@ -273,7 +273,7 @@ pub fn discards(hand: engine.ResourceCounts, mut all: Vec<engine.Move>) {
     let count = if total > 7 { total / 2 } else { 1 }
     for a in 0..hand.by[0] + 1 { for b in 0..hand.by[1] + 1 { for c in 0..hand.by[2] + 1 { for d in 0..hand.by[3] + 1 {
         let some = a + b + c + d
-        if some <= count && count - some <= hand.by[4] { all.push(.Discard(engine.ResourceCounts { by: [a, b, c, d, count - some] })) }
+        if some <= count && count - some <= hand.by[4] { all.push(.Discard(engine.ResourceCounts { by: [a, b, c, d, count - some, 0, 0, 0] })) }
     } } } }
 }
 

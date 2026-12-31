@@ -5,10 +5,10 @@ namespace engine
 pub fn bot_discard(b: BotSight, view: SeatView) -> ResourceCounts {
     let goals = bot_goals(b, view)
     let left = b.hand
-    for _i in 0..robber_owed(b.hand.total()) {
+    for _i in 0..view.owes() {
         let best: i64 = 0 - 1_000_000_000
-        let pick: Resource = .Wood
-        for resource in RESOURCE_ALL {
+        let pick: CardKind = .Wood
+        for resource in BOT_KINDS {
             if left.of(resource) == 0 { continue }
             // Equal cards go from the largest heap.
             let worth = bot_worth(b, goals, left.minus(cards_of(resource, 1))) * 8 + left.of(resource).to_i64()

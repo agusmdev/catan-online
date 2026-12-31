@@ -131,6 +131,8 @@ function changesOfEvent(event: GameEvent, move: LoggedMove, reader: Reader): Cha
       const isMinor = partsOf(event.event).isMinor?.(event.event)
       return [say(isMine ? 3 : isMinor ? 1 : 2, sentence())]
     }
+    case 'expansion_secret':
+      return [say(isMine ? 3 : 2, sentence())]
     case 'theft_empty':
     case 'theft_hidden':
     case 'theft_seen': {

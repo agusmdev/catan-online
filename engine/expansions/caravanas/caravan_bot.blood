@@ -45,7 +45,7 @@ priv fn caravan_best_card(b: BotSight, view: SeatView) -> (Resource, i64) {
     let best: i64 = 0 - 1_000_000_000
     for resource in RESOURCE_ALL {
         if view.public.supply.by[resource.index()] == .None { continue }
-        let gain = bot_worth(b, goals, b.hand.plus(cards_of(resource, 1))) - now
+        let gain = bot_worth(b, goals, b.hand.plus(cards_of(resource.card(), 1))) - now
         if gain > best {
             best = gain
             pick = resource
@@ -115,14 +115,14 @@ priv fn caravan_bid(b: BotSight, view: SeatView, table: CaravanasTable) -> Resou
         let pick: Resource = .Wood
         let most: i64 = 0 - 1_000_000_000
         for resource in RESOURCE_ALL {
-            if left.of(resource) == 0 { continue }
-            let worth = bot_worth(b, goals, left.minus(cards_of(resource, 1)))
+            if left.of(resource.card()) == 0 { continue }
+            let worth = bot_worth(b, goals, left.minus(cards_of(resource.card(), 1)))
             if worth > most {
                 most = worth
                 pick = resource
             }
         }
-        bid = bid.plus(cards_of(pick, 1))
+        bid = bid.plus(cards_of(pick.card(), 1))
         let none: Vec<u8> = []
         let gain = caravan_way(b, caravan, steps, mut none).0 - (now - most)
         if gain > best {
@@ -199,16 +199,16 @@ priv fn caravan_deal(b: BotSight, view: SeatView, coins: u32, prices: ResourceCo
     let best: i64 = 40
     let pick: Option<CaravanasMove> = .None
     for resource in RESOURCE_ALL {
-        let price = prices.of(resource).to_i64()
-        if b.hand.of(resource) > 0 {
-            let gain = price * coin - (now - bot_worth(b, goals, b.hand.minus(cards_of(resource, 1))))
+        let price = prices.of(resource.card()).to_i64()
+        if b.hand.of(resource.card()) > 0 {
+            let gain = price * coin - (now - bot_worth(b, goals, b.hand.minus(cards_of(resource.card(), 1))))
             if gain > best {
                 best = gain
                 pick = .Some(.Sell(resource))
             }
         }
         if coins.to_i64() > price && view.public.supply.by[resource.index()] != .None {
-            let gain = bot_worth(b, goals, b.hand.plus(cards_of(resource, 1))) - now - (price + 1) * coin
+            let gain = bot_worth(b, goals, b.hand.plus(cards_of(resource.card(), 1))) - now - (price + 1) * coin
             if gain > best {
                 best = gain
                 pick = .Some(.Buy(resource))

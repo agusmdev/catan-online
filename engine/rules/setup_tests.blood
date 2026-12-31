@@ -69,7 +69,7 @@ test "fixed: the winner of the roll takes the first turn, after the starting car
         let done = setup_test_play(state, last, .RollFirst, [2, 2])?
         let hands: [[u8; 5]; 4] = [[0, 1, 0, 1, 1], [1, 0, 1, 1, 0], [0, 1, 1, 1, 0], [0, 2, 0, 1, 0]]
         let want: Vec<PublicEvent> = [.FirstPlayerRolled { seat: last, dice: [2, 2] }, .FirstPlayerChosen(last)]
-        for seat in 0..seats { want.push(.StartingResources { seat, cards: ResourceCounts { by: hands[seat] } }) }
+        for seat in 0..seats { want.push(.StartingResources { seat, cards: fixture_cards(hands[seat]) }) }
         want.push(.TurnStarted { seat: last, number: 1 })
         assert done.events == want
         assert done.state.phase == .Roll(Turn { number: 1, first: last, active: last, development_played: false, bought: NO_DEVELOPMENT })
@@ -208,10 +208,10 @@ test "the second settlement pays one card for each hex, none for the desert or t
         assert first.events.len() == 1 && first.state.players == state.players && first.state.supply == state.supply
         state.phase = .SetupSettlement { first: 1, round: 2, active: 0 }
         let second = setup_test_play(state, 0, .PlaceSettlement(corners[i]), [1, 1])?
-        let want = ResourceCounts { by: cards[i] }
+        let want = fixture_cards(cards[i])
         assert second.events == [.SettlementBuilt { seat: 0, corner: corners[i], source: .Setup }, .StartingResources { seat: 0, cards: want }]
         assert second.state.players[0].resources == want
-        assert second.state.supply.plus(want).by == [19; 5]
+        assert second.state.supply.plus(want) == fixture_cards([19; 5])
     }
 }
 

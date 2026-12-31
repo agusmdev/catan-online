@@ -1,0 +1,68 @@
+/// The three decks of action cards (R-DECK, R-CARD).
+namespace engine
+
+/// How many there are of each kind, in the order of `MurallasActionCard` (contracts/murallas.md section 9).
+pub const MURALLAS_DECKS: MurallasActionCounts = MurallasActionCounts { by: [4, 4, 3, 2, 3, 4, 3, 3, 3, 3, 4, 4, 3, 3, 2] }
+pub const MURALLAS_NO_ACTIONS: MurallasActionCounts = MurallasActionCounts { by: [0; 15] }
+/// The most that a player holds (R-DECK-2).
+pub const MURALLAS_HAND: u8 = 4
+/// Each branch has this many kinds, one after the other.
+const MURALLAS_KINDS: u8 = 5
+
+/// What holds for a turn when it starts (R-MUR-7).
+pub const MURALLAS_NEW_TURN: MurallasTurn = MurallasTurn { actions_played: 0, free_rally_used: false, road_crew: false, market_day: false }
+
+pub fn MurallasActionCounts.total(cards: MurallasActionCounts) -> u8 {
+    let sum: u8 = 0
+    for count in cards.by { sum += count }
+    sum
+}
+
+/// The branch whose deck has this kind.
+pub fn MurallasActionCard.branch(card: MurallasActionCard) -> MurallasBranch { MURALLAS_BRANCH_ALL[card.index() / MURALLAS_KINDS] }
+
+/// How many cards of each branch there are among these.
+pub fn MurallasActionCounts.by_branch(cards: MurallasActionCounts) -> MurallasBranchCounts {
+    let counts = MurallasBranchCounts { by: [0; 3] }
+    for card in MURALLAS_ACTION_CARD_ALL { counts.by[card.branch().index()] += cards.by[card.index()] }
+    counts
+}
+
+/// With `road_crew` a road costs 1 wood and no brick (R-CARD-1).
+pub fn murallas_road_cost(turn: MurallasTurn) -> ResourceCounts { if turn.road_crew { cards_of(.Wood, 1) } else { COST_ROAD } }
+
+/// The first trade after `market_day` gives 2 cards, or 1 if the supply has no more, and uses it up (R-CARD-6).
+pub fn murallas_trade_gives(mut state: State, get: CardKind) -> u8 {
+    let .Some(mine) = state.murallas() else { return 1 }
+    if !mine.turn.market_day { return 1 }
+    mine.turn.market_day = false
+    state.set_murallas(mine)
+    std.num.min(state.supply.of(get), 2)
+}
+
+/// One card of this branch for the seat, each that is left equally likely (R-DECK-1, O-MRAND-3). None with a full hand
+/// (R-DECK-2), or if neither the deck nor the played ones have any. Event: `action_drawn`.
+///
+/// To do. Only the event die calls it.
+pub fn murallas_draw(mut _s: Step, _seat: u8, _branch: MurallasBranch) { murallas_unreachable() }
+
+/// The card in the hand, the two of a turn, and what the card needs (R-DECK-3, R-DECK-4). contracts/engine.md has the rule
+/// of each error, and when a card would do nothing.
+///
+/// To do, for each of the 15 cards.
+pub fn murallas_play_check(_view: SeatView, _all: MurallasView, _action: MurallasAction) -> Checks { murallas_unfinished() }
+
+/// Event: `action_played`, then those of what it does.
+///
+/// To do, for each of the 15 cards.
+pub fn murallas_play(mut _s: Step, _action: MurallasAction) { murallas_unreachable() }
+
+/// The card in the hand, and a good of its branch in the supply (R-DECK-5).
+///
+/// To do.
+pub fn murallas_sell_check(_view: SeatView, _all: MurallasView, _card: MurallasActionCard) -> Checks { murallas_unfinished() }
+
+/// The card goes back into its deck. Events: `action_sold`, `cards_taken`.
+///
+/// To do.
+pub fn murallas_sell(mut _s: Step, _card: MurallasActionCard) { murallas_unreachable() }

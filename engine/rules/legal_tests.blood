@@ -14,7 +14,7 @@ priv fn legal_test_count(legal: LegalMoves, kind: MoveKind) -> u64 {
 priv fn legal_test_covers(legal: LegalMoves, number: u32, move_: Move) -> bool {
     match move_ {
         .Discard { cards } => legal.limit is .Some(limit) && limit is .Discard { count, cards: hand } && cards.total() == count && hand.holds(cards)
-        .OfferTrade { .. } => legal.limit == .Some(.OfferTrade(19))
+        .OfferTrade { .. } => legal.limit == .Some(.OfferTrade { max_each: 19, max_each_good: .None })
         .ProposeTrade { turn, give, .. } => turn == number && legal.limit is .Some(limit) && limit is .ProposeTrade { cards } && cards.holds(give)
         _ => legal.moves.contains(move_)
     }
@@ -79,7 +79,7 @@ test "O-MOVE-2 and INV-5: hidden cards change nothing in the legal moves" {
 
 test "O-MOVE-3: moves come in the order of Move, each kind ascending" {
     let state = fixture_main()
-    for card in RESOURCE_ALL { state.receive(0, cards_of(card, 4)) }
+    for card in RESOURCE_ALL { state.receive(0, cards_of(card.card(), 4)) }
     for seat in [1u8, 2] { state.receive(seat, cards_of(.Ore, 2)) }
     state.players[0].development.by[0] = 1
     state.players[0].development.by[3] = 1
@@ -91,7 +91,7 @@ test "O-MOVE-3: moves come in the order of Move, each kind ascending" {
     let legal = legal_test_of(state, 0)
     assert legal.moves[0] == .PlayKnight
     assert legal.moves[1] == .PlayYearOfPlenty(cards_of(.Ore, 2))
-    assert legal.moves[2] == .PlayYearOfPlenty(ResourceCounts { by: [0, 0, 0, 1, 1] })
+    assert legal.moves[2] == .PlayYearOfPlenty(fixture_cards([0, 0, 0, 1, 1]))
     assert legal_test_count(legal, .PlayYearOfPlenty) == 15
     assert legal_test_count(legal, .TradeSupply) == 20
     let last = legal.moves.len()
@@ -126,7 +126,7 @@ test "O-TRADE-2, O-TRADE-9 and O-MOVE-3: what an opponent may answer" {
     let accept = Move.AcceptTrade { turn: 1, give: wood, get: ore }
     let decline = Move.DeclineTrade { turn: 1, give: wood, get: ore }
     assert legal_test_of(state, 1).moves.is_empty()
-    assert legal_test_of(state, 1).limit == .Some(.ProposeTrade { cards: ore, max_each: 19 })
+    assert legal_test_of(state, 1).limit == .Some(.ProposeTrade { cards: ore, max_each: 19, max_each_good: .None })
     assert legal_test_of(state, 2).limit.is_none()
     state.set_trade(Trade { offer: .Some(.Offer { give: wood, get: ore, answers: [] }), proposals: [] })
     assert legal_test_of(state, 1).moves == [accept, decline]
@@ -144,7 +144,7 @@ test "O-TRADE-6 and O-TRADE-10: a confirmation is listed only for the active pla
     let offer = Trade { offer: .Some(.Offer { give: cards_of(.Wood, 1), get: cards_of(.Ore, 1), answers: [TradeAnswer { seat: 1, accepted: true }] }), proposals: [] }
     state.set_trade(offer)
     assert legal_test_count(legal_test_of(state, 0), .ConfirmTrade) == 0
-    assert legal_test_of(state, 0).limit == .Some(.OfferTrade(19))
+    assert legal_test_of(state, 0).limit == .Some(.OfferTrade { max_each: 19, max_each_good: .None })
     let others = legal_test_of(state, 1)
     state.receive(0, cards_of(.Wood, 1))
     assert legal_test_count(legal_test_of(state, 0), .ConfirmTrade) == 1
@@ -199,11 +199,11 @@ test "O-TIME-2: the road with the lowest number, in setup and from the card" {
 
 test "O-TIME-2 and R-SEVEN-1: the discard takes one card at a time from the largest pile" {
     let state = fixture_state(.Discard { turn: legal_test_turn(0), dice: [3, 4], pending: [1, 2] })
-    let hand = ResourceCounts { by: [3, 1, 1, 2, 1] }
+    let hand = fixture_cards([3, 1, 1, 2, 1])
     state.receive(1, hand)
-    state.receive(2, ResourceCounts { by: [2, 2, 2, 2, 7] })
-    assert legal_test_of(state, 1) == LegalMoves { seat: 1, moves: [], limit: .Some(.Discard { count: 4, cards: hand }), default: .Some(.Discard(ResourceCounts { by: [3, 0, 0, 1, 0] })) }
-    assert legal_test_of(state, 2).default == .Some(.Discard(ResourceCounts { by: [1, 1, 0, 0, 5] }))
+    state.receive(2, fixture_cards([2, 2, 2, 2, 7]))
+    assert legal_test_of(state, 1) == LegalMoves { seat: 1, moves: [], limit: .Some(.Discard { count: 4, cards: hand }), default: .Some(.Discard(fixture_cards([3, 0, 0, 1, 0]))) }
+    assert legal_test_of(state, 2).default == .Some(.Discard(fixture_cards([1, 1, 0, 0, 5])))
     assert legal_test_of(state, 0) == LegalMoves { seat: 0, moves: [], limit: .None, default: .None }
 }
 
