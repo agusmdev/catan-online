@@ -37,6 +37,9 @@ SHARE = {
 }
 FILES = {"knight": "knight", "roads": "road-building", "invention": "year-of-plenty", "monopoly": "monopoly",
          **{b: f"victory-point-{b}" for b in ("fountain", "belfry", "bridge", "inn", "dovecote")}}
+# Each award: its render and its file.
+AWARDS = {"road": ("awards-road", "longest-road"), "army": ("awards-army", "largest-army"), "laurel": ("landmarks-laurel", "laurel"),
+          **{b: (f"landmarks-{b}", f"landmark-{b}") for b in ("works", "fair", "watch")}}
 RAW = {b: f"buildings-{b}" for b in ("fountain", "belfry", "bridge", "inn", "dovecote")}
 
 
@@ -180,7 +183,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("raw", type=Path)
     p.add_argument("out", type=Path)
-    p.add_argument("--only", default=",".join([*FILES, "back", "award-road", "award-army", "costs"]))
+    p.add_argument("--only", default=",".join([*FILES, "back", *(f"award-{k}" for k in AWARDS), "costs"]))
     p.add_argument("--png", action="store_true", help="also the large picture")
     a = p.parse_args()
     f = a.raw / "back-frame.npz"
@@ -194,9 +197,9 @@ if __name__ == "__main__":
     for name in a.only.split(","):
         if name.startswith("award-"):
             kind = name[6:]
-            file = {"road": "longest-road", "army": "largest-army"}[kind]
+            source, file = AWARDS[kind]
             for part, sizes in (("", ((512, "2x", 60), (256, "1x", 26))), ("_small", ((128, "2x", 9), (64, "1x", 4)))):
-                im = award(np.load(a.raw / f"awards-{kind}{part}.npz"), bool(part))
+                im = award(np.load(a.raw / f"{source}{part}.npz"), bool(part))
                 png(im, name + part)
                 for size, tag, limit in sizes:
                     g9.save(g9.shrink(im, size, size, 0.35), a.out / f"awards/{file}{part.replace('_', '-')}@{tag}.webp", limit)
