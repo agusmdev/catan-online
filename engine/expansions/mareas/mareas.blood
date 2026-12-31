@@ -62,10 +62,12 @@ pub fn mareas_must_act(phase: MareasPhase) -> Vec<u8> {
 
 pub fn mareas_bot(_view: SeatView) -> Option<Move> { .None }
 
-pub fn mareas_ships_are_sound(ships: [Option<u8>], edges: u64, seats: u64) -> bool {
-    if ships.len() != edges { return false }
-    for ship in ships {
-        if ship is .Some(seat) && seat >= seats { return false }
+/// Seats that play, no more than each has, and each where R-MAR-11 allows it.
+pub fn mareas_ships_are_sound(ships: [Option<u8>], board: Board, roads: [Option<u8>], seats: u64) -> bool {
+    if ships.len() != roads.len() { return false }
+    for edge in 0..ships.len().to_u8() {
+        let .Some(seat) = ships[edge] else { continue }
+        if seat >= seats || roads[edge].is_some() || !mareas_edge_at_sea(board.hexes, edge) { return false }
     }
     for seat in 0..seats.to_u8() {
         if mareas_ships_built(ships, seat) > MAREAS_SHIPS { return false }

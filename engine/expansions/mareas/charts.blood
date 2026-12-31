@@ -204,22 +204,37 @@ pub fn mareas_setup(scenario: MareasScenario, config: Config, mut chance: Chance
     ExpansionSetup { board, robber, part: .Mareas { scenario, ships } }
 }
 
-/// The terrains and discs that the chart has, and sea where it has sea.
+/// The terrains and discs that the chart has where the chart has them: sea, home islands and far ones.
 pub fn mareas_board_is_sound(scenario: MareasScenario, board: Board, seats: u64) -> bool {
     let chart = mareas_chart(scenario, seats)
     let letters = mareas_letters(chart.hexes)
     if board.hexes.len() != letters.len() || board.ports.len() != if seats_need_large(seats) { 11u64 } else { 9 } { return false }
-    let discs: [u8; 13] = [0; 13]
-    let deserts: u8 = 0
-    for number in chart.home { discs[number] += 1 }
-    for number in chart.far { discs[number] += 1 }
     for hex in 0..letters.len() {
         if (letters[hex] == '~') != (board.hexes[hex] == .Sea) { return false }
-        if board.hexes[hex] == .Desert { deserts += 1 }
-        let number = mareas_disc(board.hexes[hex])
-        if number == 0 { continue }
-        if discs[number] == 0 { return false }
-        discs[number] -= 1
     }
-    deserts > 0
+    mareas_zone_is_sound(letters, board, chart.home, true) && mareas_zone_is_sound(letters, board, chart.far, false)
+}
+
+/// Whether the home islands, or the far ones, have the terrains and the discs of the chart in some order.
+priv fn mareas_zone_is_sound(letters: Vec<u8>, board: Board, discs: Vec<u8>, home: bool) -> bool {
+    let left: [i32; 7] = [0; 7]
+    let numbers: [i32; 13] = [0; 13]
+    for number in discs { numbers[number] += 1 }
+    for hex in 0..letters.len() {
+        if letters[hex] == '~' || mareas_is_home(letters[hex]) != home { continue }
+        left[mareas_kind(mareas_content(letters[hex], 2))] += 1
+        left[mareas_kind(board.hexes[hex])] -= 1
+        let number = mareas_disc(board.hexes[hex])
+        if number > 0 { numbers[number] -= 1 }
+    }
+    left == [0; 7] && numbers == [0; 13]
+}
+
+/// A number for each kind of hex.
+priv fn mareas_kind(content: HexContent) -> u8 {
+    match content {
+        .Land { terrain, .. } => terrain.index()
+        .Fair { .. } => 5
+        _ => 6
+    }
 }
