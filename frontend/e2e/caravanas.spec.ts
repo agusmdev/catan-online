@@ -244,7 +244,14 @@ async function play(api: APIRequestContext, loginAs: LoginAs, options: Prepare) 
 type LoginAs = (user: TestUser) => Promise<Page>
 
 /** The panel for building: a sheet on a phone. */
-const openShop = (page: Page) => button(page, t.game.screen.actions.build).click()
+const openShop = (page: Page) =>
+  // A bar that has just changed lets no press through for half a second: a person presses again.
+  expect(async () => {
+    const road = button(page, t.hand.buy.actionNamed('road'))
+    if (!(await road.isVisible()))
+      await button(page, t.game.screen.actions.build).click({ timeout: 2000 })
+    await expect(road).toBeVisible({ timeout: 2000 })
+  }).toPass({ timeout: 20_000 })
 
 test.describe('a person against bots, on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } })
