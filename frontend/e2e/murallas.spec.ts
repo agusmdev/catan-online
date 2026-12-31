@@ -526,6 +526,9 @@ async function play(
 const endsTheRound = (state: WallsState) => {
   state.phase.turn.first = 1
 }
+/** What an attack to come would do, in the panel and in the strip. */
+const pending =
+  /Va por|señalará|Sin ciudad señalada|Hoy (cae|resiste)|Fuerza \d+ contra defensa|(Cae|Resiste) ·|^(Cae|Resiste)$/
 const CITY = { named: 44, plain: 45 }
 const me = { name: '', me: true }
 /** Sends the piece on trial. */
@@ -872,6 +875,32 @@ test.describe('a real game on a wide table', () => {
     // Nothing comes any more.
     await expect(page.getByText(words.siege.campaignShort(7)).first()).toBeAttached()
     await expect(page.getByText(/por ronda|con otra ronda/i)).toHaveCount(0)
+    await expect(page.getByText(pending)).toHaveCount(0)
+    await expect(page.getByText(words.cities.named)).toHaveCount(0)
+  })
+
+  test('after an attack that ends the game its result stays, and no other is announced', async ({
+    api,
+    loginAs,
+  }) => {
+    const { page } = await play({ api, loginAs }, ['before_the_attack'], state => {
+      endsTheRound(state)
+      state.phase.turn.active = 0
+      const { expansion } = state
+      Object.assign(expansion, { walls: [25], ruins: [], laurels: [0, 2, 0] })
+      // Seat 1 holds its city alone. That is its third laurel, and it wins as its turn starts.
+      expansion.banners = [{ hex: 10, seat: 1, rank: 3 }]
+      expansion.raid.target = 25
+    })
+    await expect(page.getByText(/^Va por/)).toBeVisible()
+    await gamePage(page).end.click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    const held = /Resistió la ciudad de .+: fuerza 6 contra defensa 6/
+    await expect(page.getByText(held).first()).toBeAttached()
+    await expect(page.getByText(pending)).toHaveCount(0)
+    await page.setViewportSize(PHONE)
+    await expect(strip(page)).toContainText(held)
+    await expect(page.getByText(pending)).toHaveCount(0)
   })
 
   test('after the last campaign whoever leads wins when their turn starts', async ({

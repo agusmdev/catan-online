@@ -12,6 +12,7 @@ import {
   citiesOf,
   groundOf,
   isHome,
+  isOver,
   isTurnOf,
   murallasOf,
   roundDays,
@@ -49,7 +50,7 @@ export function Status({ view, names, me, hand, moves, brief, withSeats }: Statu
     names,
     me,
     all,
-    last: withSeats ? last : fresh,
+    last: withSeats || isOver(view) ? last : fresh,
     advice: adviceOf(view, me, hand),
   }
   if (brief) return <Brief {...part} />
@@ -77,7 +78,8 @@ export function Status({ view, names, me, hand, moves, brief, withSeats }: Statu
             perRound={roundDays(view)}
             isOver={isOver(view)}
           />
-          {siege ? <Attack {...part} siege={siege} isWhole={withSeats} /> : <p>{text.nobody}</p>}
+          {!isOver(view) &&
+            (siege ? <Attack {...part} siege={siege} isWhole={withSeats} /> : <p>{text.nobody}</p>)}
         </>
       )}
       {part.last && <Last {...part} last={part.last} />}
@@ -169,9 +171,6 @@ function Track({ day, small }: { day: number; small?: boolean }) {
     </span>
   )
 }
-
-/** Then nothing comes any more. */
-const isOver = ({ phase }: PublicView) => phase.type === 'finished'
 
 const Days = ({
   day,
@@ -318,15 +317,18 @@ function Defence({
   )
 }
 
+const attackText = (last: LastAttack, whoOf: (seat: number) => Who) =>
+  words.news.attack({
+    ...last,
+    owner: whoOf(last.seat),
+    laurel: last.laurel === null ? null : whoOf(last.laurel),
+  })
+
 /** How the attack before this campaign went, and why. */
 const Last = ({ names, me, last }: Pick<PartProps, 'names' | 'me'> & { last: LastAttack }) => (
   <p className="border-t border-line pt-1.5 text-sm leading-tight">
     <span className="font-bold">{text.last}:</span>{' '}
-    {words.news.attack({
-      ...last,
-      owner: whoIs(names, me, last.seat),
-      laurel: last.laurel === null ? null : whoIs(names, me, last.laurel),
-    })}
+    {attackText(last, seat => whoIs(names, me, seat))}
   </p>
 )
 
@@ -395,7 +397,7 @@ function Everybody({ all, view, names, me }: PartProps) {
 /** One city in a line: whose, where, and what it has. */
 function CityLine({ view, city }: { view: PublicView; city: City }) {
   const { corner, seat, isRuin, hasWall, quarters, landmark, splendour } = city
-  const isNamed = murallasOf(view)?.raid.target === corner
+  const isNamed = !isOver(view) && murallasOf(view)?.raid.target === corner
   return (
     <div className="flex items-start gap-2">
       <Crest colour={view.players[seat].colour} seal labelled className="h-6" />
@@ -430,12 +432,12 @@ function CityLine({ view, city }: { view: PublicView; city: City }) {
 function Brief({ all, view, names, me, last, advice }: PartProps) {
   const { campaign, day } = all.raid
   const isLargeText = useIsLargeText()
-  const siege = siegeOf(view)
+  const siege = isOver(view) ? null : siegeOf(view)
   const left = RULES.attackDay - day
   const perRound = roundDays(view)
   const whole = advice && adviceText(advice, seat => whoIs(names, me, seat))
   const short = adviceShort(advice)
-  const comesNow = !!siege && left <= perRound && !isOver(view)
+  const comesNow = !!siege && left <= perRound
   if (isHome(all)) {
     return (
       <span className="min-w-0 flex-1 text-sm leading-tight">
@@ -449,13 +451,14 @@ function Brief({ all, view, names, me, last, advice }: PartProps) {
       <span className="sr-only">
         {text.title}. {text.campaign(campaign)}. {text.day(day)}.{' '}
         {!isOver(view) && text.next(left, !!siege, perRound)}{' '}
+        {isOver(view) && last && attackText(last, seat => whoIs(names, me, seat))}
         {siege
           ? `${text.goesFor(whoIs(names, me, siege.city.seat))}. ${text.versus(siege.strength, siege.defence)} ${
               siege.laurel === null
                 ? text.sacked(siege.strength - siege.defence)
                 : text.laurel(whoIs(names, me, siege.laurel))
             } ${whole ?? ''}`
-          : text.nobody}
+          : !isOver(view) && text.nobody}
       </span>
       <span aria-hidden className="flex flex-wrap items-center gap-x-1.5">
         <Track day={day} small />
@@ -514,7 +517,7 @@ function Brief({ all, view, names, me, last, advice }: PartProps) {
               </span>
             </span>
           ) : (
-            <span>{text.nobodyShort}</span>
+            !isOver(view) && <span>{text.nobodyShort}</span>
           )}
           <span
             className={cn(
