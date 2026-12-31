@@ -6,12 +6,21 @@ import type {
   CaravanasView,
   CaravanasViewTable,
   Corner,
+  Dice,
   Edge,
+  Hex,
   PublicView,
   ResourceCounts,
 } from '@/lib/engine/contract'
 import { LARGE, layoutOf } from '@/features/board/geometry'
 import { NO_RESOURCES } from '@/features/game/hand/resources'
+
+/** The variants, in the order of the contract (CF-CFG-1). */
+export const VARIANTS = [
+  'chronicles',
+  'gentle_robber',
+  'harbour_guild',
+] as const satisfies (keyof CaravanasVariants)[]
 
 /** CF-CFG-1 and CF-CFG-3. */
 const POINTS: Record<CaravanasScenario, number> = {
@@ -35,8 +44,17 @@ const LARGE_RIVER: readonly Edge[] = [
 const WORKSHOPS: readonly Corner[] = [13, 17, 19, 34, 36]
 const LARGE_WORKSHOPS: readonly Corner[] = [12, 14, 34, 38, 60, 62]
 
+/** CF-FAIR-4: the hexes of the fair, in its order. After the last comes the first. */
+const RING: readonly Hex[] = [5, 4, 8, 13, 14, 10]
+const LARGE_RING: readonly Hex[] = [4, 5, 10, 16, 21, 25, 24, 19, 13, 8]
+
 const isLarge = (view: PublicView) => layoutOf(view.board) === LARGE
 export const riverOf = (view: PublicView) => (isLarge(view) ? LARGE_RIVER : RIVER)
+/** Where the fair goes when the next round starts (CF-FAIR-5). */
+export function nextFairOf(view: PublicView, hex: Hex): Hex {
+  const ring = isLarge(view) ? LARGE_RING : RING
+  return ring[(ring.indexOf(hex) + 1) % ring.length]
+}
 export const workshopsOf = (view: PublicView) => (isLarge(view) ? LARGE_WORKSHOPS : WORKSHOPS)
 
 const cost = (cards: Partial<ResourceCounts>): ResourceCounts => ({ ...NO_RESOURCES, ...cards })
@@ -105,13 +123,24 @@ export function payOf(view: PublicView, { origin, destination }: CaravanasOrder)
   return 0
 }
 
-/** Whether the joined pairs of a player link all the workshops (CF-SHOP-7). */
-export function hasClosedRound(view: PublicView, seat: number): boolean {
-  const { joined } = tableOf(view, 'workshops')?.wagons[seat] ?? { joined: [] }
+/** Whether pairs of workshops link all of them (CF-SHOP-7). */
+export function isRound(view: PublicView, pairs: readonly CaravanasOrder[]): boolean {
   const reached = new Set([0])
   // Each pass reaches at least one more, or it is over.
-  for (let pass = 0; pass < joined.length; pass++)
-    for (const { origin, destination } of joined)
+  for (let pass = 0; pass < pairs.length; pass++)
+    for (const { origin, destination } of pairs)
       if (reached.has(origin) || reached.has(destination)) reached.add(origin).add(destination)
   return reached.size === workshopsOf(view).length
+}
+
+/** Whether a player trails (CF-GEN-1): nobody has fewer public points, and somebody has more. */
+export function trails({ players }: PublicView, seat: number): boolean {
+  const points = players.map(player => player.public_points)
+  return points[seat] === Math.min(...points) && points[seat] < Math.max(...points)
+}
+
+/** The totals of this chapter. A 7 closed it: all cards are shuffled before the next (CF-CHR-2). */
+export function chapterOf(drawn: readonly Dice[]): number[] {
+  const totals = drawn.map(([a, b]) => a + b)
+  return totals.at(-1) === 7 ? [] : totals
 }

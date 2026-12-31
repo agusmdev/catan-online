@@ -120,6 +120,7 @@ function FairDeals({ play: { view, moves, busy, send } }: { play: Play }) {
                 className="px-2.5"
                 aria-label={act.sell(resource, price)}
                 move={sales.find(isThis)?.move ?? null}
+                terms={price}
                 busy={busy}
                 onMove={send}
               >
@@ -130,6 +131,7 @@ function FairDeals({ play: { view, moves, busy, send } }: { play: Play }) {
                 className="px-2.5"
                 aria-label={act.buy(resource, price + 1)}
                 move={purchases.find(isThis)?.move ?? null}
+                terms={price}
                 busy={busy}
                 onMove={send}
               >

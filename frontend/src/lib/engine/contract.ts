@@ -4492,9 +4492,9 @@ export type ErrorCode = (typeof ERROR_CODE_VALUES)[number]
 export interface EngineError {
   code: ErrorCode
   /**
-   * The rule that was broken, one for each case in the table of contracts/engine.md. Null for
-   * `invalid_input` and `unsupported_rules_version`. For tests and logs, and for a precise text
-   * to the player.
+   * The rule that was broken, one for each case in the table of contracts/engine.md. `CF` is a
+   * rule of contracts/caravanas.md. Null for `invalid_input` and `unsupported_rules_version`.
+   * For tests and logs, and for a precise text to the player.
    */
   rule: string | null
 }

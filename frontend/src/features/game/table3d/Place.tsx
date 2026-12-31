@@ -274,7 +274,7 @@ export function Place(props: PlaceProps) {
           </div>
           <div
             className={cn(
-              't3-stats flex min-h-6 items-center justify-between *:gap-px *:px-0 *:text-xs *:tracking-tight [&_svg]:size-[13px]',
+              't3-stats flex min-h-6 items-center justify-between *:gap-px *:px-0 *:text-xs *:tracking-tight [&_svg]:size-[0.8125rem]',
               hasSeatNote(view.public) && 'flex-wrap gap-x-1.5'
             )}
           >

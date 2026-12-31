@@ -40,6 +40,8 @@ export interface Reader {
   names: string[]
   /** The state after the last of the moves. */
   view: View
+  /** What happened after the move that is told, until that state. */
+  later?: () => readonly GameEvent[]
 }
 
 const say = (weight: Weight, text: string, more: Partial<News> = {}): Change => ({
@@ -68,7 +70,8 @@ export function changesOf(move: LoggedMove, reader: Reader): Change[] {
 }
 
 /** Whose move it was. The end of a turn has only the event of the next player's. */
-function playedBy({ events: [first] }: LoggedMove, players: number): Seat | null {
+function playedBy({ events }: LoggedMove, players: number): Seat | null {
+  const [first] = events
   if (!first) return null
   if (first.type === 'turn_started') {
     if (players <= 4) return (first.seat + players - 1) % players
@@ -76,12 +79,23 @@ function playedBy({ events: [first] }: LoggedMove, players: number): Seat | null
     const back = isPartnerNumber(players, first.number) ? 3 : -2
     return (first.seat + players - back) % players
   }
-  return eventActor(first)
+  // An expansion may have something to say before the dice, which is about nobody.
+  return events.map(eventActor).find(seat => seat !== null) ?? null
 }
 
 function changesOfEvent(event: GameEvent, move: LoggedMove, reader: Reader): Change[] {
   const { me, names, view } = reader
-  const sentence = () => eventSentence(event, { names, me, board: view.public.board })
+  const sentence = () =>
+    eventSentence(event, {
+      names,
+      me,
+      board: view.public.board,
+      view: view.public,
+      later: () => [
+        ...move.events.slice(move.events.indexOf(event) + 1),
+        ...(reader.later?.() ?? []),
+      ],
+    })
   const isMine = eventActor(event) === me && me !== null
   const active = 'turn' in view.public.phase ? view.public.phase.turn.active : null
 
@@ -210,8 +224,11 @@ function askKey(reader: Reader): string {
   if (phase.type === 'main' && !isPartnerPart(reader.view.public)) return ''
   const when =
     'turn' in phase ? phase.turn.number : 'round' in phase ? JSON.stringify(phase.round) : ''
-  // An expansion may ask for several things in one turn, and for the same one again.
-  const what = phase.type === 'expansion' ? JSON.stringify(phase.phase.phase) : ''
+  // An expansion may ask for several things in one turn. Only what it asks of the reader counts: a
+  // rival who has answered the same question is no new one.
+  const { names, me, view } = reader
+  const what =
+    phase.type === 'expansion' ? turnPrompt({ view: view.public, names, me, legal: null }).text : ''
   return `${phase.type} ${phase.type === 'first_player' ? '' : when} ${what}`
 }
 

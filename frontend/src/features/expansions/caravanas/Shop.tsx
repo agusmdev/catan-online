@@ -25,12 +25,25 @@ interface RowProps {
   action: string
   name: string
   move: MoveExpansion | undefined
+  /** What the same move costs or gives now: see MoveButton. */
+  terms: number
   /** Why it is not possible, when neither the price nor the moment says it. */
   reason?: string | false
   children?: React.ReactNode
 }
 
-const Row = ({ play, icon, title, about, action, name, move, reason, children }: RowProps) => (
+const Row = ({
+  play,
+  icon,
+  title,
+  about,
+  action,
+  name,
+  move,
+  terms,
+  reason,
+  children,
+}: RowProps) => (
   <ActionRow
     picture={<Sign name={icon} className="size-7" />}
     title={title}
@@ -40,6 +53,7 @@ const Row = ({ play, icon, title, about, action, name, move, reason, children }:
         className="px-3"
         aria-label={name}
         move={move ?? null}
+        terms={terms}
         busy={play.busy}
         onMove={play.send}
       >
@@ -89,9 +103,10 @@ function CardRow({
               key={resource}
               variant="secondary"
               size="icon"
-              className="w-full"
+              className="h-auto min-h-touch w-full py-1"
               aria-label={name(resource)}
               move={found.find(({ own }) => own.resource === resource)?.move ?? null}
+              terms={have}
               busy={play.busy}
               onMove={play.send}
             >
@@ -140,6 +155,7 @@ export function Shop({ play }: { play: Play }) {
               action={act.charterShort}
               name={act.charter(price)}
               move={find(moves, 'buy_charter')[0]?.move}
+              terms={price}
               reason={
                 table.coins[seat] < price ? act.missingCoins(price - table.coins[seat]) : waits
               }
@@ -162,6 +178,7 @@ export function Shop({ play }: { play: Play }) {
               action={act.raiseShort}
               name={act.raise}
               move={find(moves, 'raise_wagon')[0]?.move}
+              terms={level}
               reason={waits}
             >
               <Cost cost={COST.wagon} own={own.resources} />
@@ -194,6 +211,7 @@ export function Shop({ play }: { play: Play }) {
             action={act.banishShort}
             name={act.banish}
             move={find(moves, 'banish_robber')[0]?.move}
+            terms={favours}
             reason={
               favours < PRICE.banishFavours
                 ? act.missingFavours(PRICE.banishFavours)
