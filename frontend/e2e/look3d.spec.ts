@@ -219,8 +219,9 @@ test.describe('in the low level', () => {
   }
 })
 
-test.describe('with shadows', () => {
-  test.use({ boardView: 'medium', colorScheme: 'dark', viewport: { width: 260, height: 460 } })
+test.describe('with shadows, on the largest map', () => {
+  // The cost is the same in every window, and a small one is drawn sooner.
+  test.use({ boardView: 'medium', viewport: { width: 240, height: 320 } })
 
   // Its maps have up to 40 hexes that are not water, where the base game has 19 or 30.
   test('a table of Voyages with everything on it keeps its budget', async ({ page }) => {
@@ -229,6 +230,10 @@ test.describe('with shadows', () => {
     await isLaid(page)
     keepsBudget(await measured(page), 'medium')
   })
+})
+
+test.describe('with shadows', () => {
+  test.use({ boardView: 'medium', colorScheme: 'dark', viewport: { width: 260, height: 460 } })
 
   test('the fullest table keeps its budget, and its shadows have no grain', async ({ page }) => {
     test.setTimeout(170_000)
