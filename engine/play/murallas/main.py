@@ -7,14 +7,18 @@
         --go-on                 every kind of difference once: the game goes on as the rules say, not as the engine does
         --cases FILE            keeps the calls for parity/wasm.mjs, which must give the same bytes (INV-6)
         --itself                the referee plays against itself: no engine is needed
-    main.py faults [NAME]       proves that the games find errors: each fault of faults.py, planted in the rules, must fall
+    main.py faults [NAME] [--cores N] [--share 1/3]
+                                proves that the games find errors: each fault of faults.py, planted in the rules, must fall
 
 After every move the state and what each audience is told are, byte for byte, what `Referee` gives: it is written from
-the contracts and asks nothing of the engine. While the engine answers the roll of the dice with "not there yet", its
-missing moves are counted and everything else is compared. From the first roll that it answers, nothing may be missing. Then the invariants (promises.py), and in every few states the views, the
-legal moves, limits and defaults of the seats, a twin that nobody may tell apart (INV-M7), and what the events told.
-Before every move some wild ones, most of them illegal, must get the error of contracts/engine.md. At the end the log
-gives the same state again (INV-7). ENGINE names another library than dist/libengine.so.
+the contracts and asks nothing of the engine. Then come the invariants (promises.py), and in some of the states the
+views, the legal moves, limits and defaults of the seats, a twin that nobody may tell apart (INV-M7), and what the
+events told. Before every move two wild ones, most of them illegal, must get the error of contracts/engine.md. At the
+end the log gives the same state again (INV-7).
+
+While the engine answers the roll of the dice with "not there yet", its missing moves are counted and everything else is
+compared. From the first roll that it answers, nothing may be missing. ENGINE names another library than
+dist/libengine.so.
 """
 
 import argparse
@@ -238,6 +242,9 @@ class Game:
         entropy = luck.randbytes(192 if seats < 5 else 416).hex()
         self.count, self.log = 0, []
         first = rules.Referee.new(config, entropy)
+        if isinstance(self.engine, Library):
+            short = {"config": config, "entropy": entropy[2:], "expansion": {"type": "murallas"}}
+            self.ask("engine_new", compact(short), refusal(["not_enough_entropy", "O-RAND-6"]), "engine_new with a byte less")
         self.ask("engine_new", compact({"config": config, "entropy": entropy, "expansion": {"type": "murallas"}}), compact({"type": "ok", "state": first.state}), "engine_new")
         self.player = player.Player(luck, seats)
         self.tally[f"games, {seats} players"] += 1
@@ -320,6 +327,8 @@ class Game:
         mixed = compact(as_jsonb(json.loads(state))) if luck.random() < 0.03 and isinstance(self.engine, Library) else None
         want = answer_to(referee, seat, move, entropy)
         self.apply(state, seat, move, entropy, want, f"after {name_of(move)}")
+        if luck.random() < 0.02 and isinstance(self.engine, Library):
+            self.apply(state, seat, move, entropy[2:], refusal(["not_enough_entropy", "O-RAND-6"]), "with 39 bytes")
         if mixed:
             self.apply(mixed, seat, move, entropy, want, "with its keys in the order of Postgres")
         self.count += 1
@@ -368,7 +377,7 @@ def table(tally):
     never = [name for name in (HERE / "expected.txt").read_text().splitlines() if not tally[name]]
     print("never came up: " + ("; ".join(never) if never else "nothing on the list"))
     known = set((HERE / "expected.txt").read_text().splitlines())
-    if new := sorted(name for name in tally if name not in known and not name.startswith("difference")):
+    if new := sorted(name for name in tally if name not in known and not name.startswith(("difference", "not there yet", "games stopped"))):
         print("not in expected.txt: " + "; ".join(new))
 
 
@@ -420,12 +429,13 @@ def main():
     other = commands.add_parser("faults")
     other.add_argument("name", nargs="?")
     other.add_argument("--cores", type=int, default=1)
+    other.add_argument("--share", default="1/1", help="2/3 is the second third of them")
     args = parser.parse_args()
     if args.command == "run":
         return run(args)
     import faults
 
-    return faults.prove(args.name, args.cores)
+    return faults.prove(args.name, args.cores, *map(int, args.share.split("/")))
 
 
 if __name__ == "__main__":

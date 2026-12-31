@@ -70,8 +70,10 @@ def after(referee, seat, move, was):
         else:
             owes = len(referee.ours()["pending"]) if referee.phase() == "sack" else 0
             at_once = len([one for one in events if one["type"] in ("wall_lost", "city_ruined")])
-            names.append(f"raid: sack, {'nobody' if not owes else 'some'} with a choice, {'nobody' if not at_once else 'some'} without")
-            names += ["raid: sack of nobody, no city stands"] * (not owes and not at_once)
+            if owes or at_once:
+                names.append(f"raid: sack, {'some' if owes else 'nobody'} with a choice, {'some' if at_once else 'nobody'} without")
+            else:
+                names.append("raid: sack of nobody, no city stands")
         names += ["raid: players without a standing city"] * any(not referee.standing(s) for s in range(referee.seats))
     for one in events:
         if one["type"] == "city_ruined" and any(mark and mark["corner"] == one["corner"] for mark in part["landmarks"].values()):

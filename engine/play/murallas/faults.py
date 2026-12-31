@@ -12,7 +12,7 @@ import time
 import types
 
 HERE = pathlib.Path(__file__).resolve().parent
-GAMES = 60  # after so many games without a difference a fault counts as missed
+GAMES = 40  # after so many games without a difference a fault counts as missed
 
 FAULTS = {
     # Goods and production
@@ -135,8 +135,8 @@ def look_for(name):
     return name, None, tally["moves"], "", time.process_time() - started
 
 
-def prove(name, cores):
-    names = [name] if name else list(FAULTS)
+def prove(name, cores, share, shares):
+    names = [name] if name else list(FAULTS)[share - 1 :: shares]
     for one in names:
         plant(one)
     missed = []

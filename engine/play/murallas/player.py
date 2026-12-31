@@ -144,6 +144,8 @@ def wild(referee, luck):
     give, get = (cards(collections.Counter(luck.choices(CARDS, k=luck.randrange(3)))) for _ in range(2))
     if luck.random() < 0.02:
         give = cards({luck.choice(RESOURCES): 23} if luck.random() < 0.5 else {luck.choice(GOODS): 18})  # more would be a wrong shape
+    if phase == "discard" and a in RESOURCES:
+        give = cards({a: min(referee.count(seat) // 2, 19)})  # the right number, but seldom of what the hand holds
     offer = state["phase"].get("trade", {}).get("offer")
     if offer and luck.random() < 0.4:
         give, get = offer["give"], offer["get"]
