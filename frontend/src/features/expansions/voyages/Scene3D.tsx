@@ -19,6 +19,7 @@ import type {
   VoyagesGame,
 } from '@/lib/engine/contract'
 import type { Ghost3DProps, Layer3DProps, PieceSpot, Scene3D } from '../parts'
+import { stageOf } from './stage'
 import { freeSpot, placesAfloat } from './afloat'
 import { ghostPiece, leavingRaider, leavingShip, onSea } from './pieces'
 import { Signs } from './Signs3D'
@@ -64,6 +65,19 @@ function Tiles({
   return tiles.map(([node, items]) => (
     <Instances key={node} model={models.get(node)} items={items} lifts={lifts} />
   ))
+}
+
+/** Sand around every hex that is no sea. Nobody knows yet whether an uncharted one has a coast. */
+function Shores({ board, models }: { board: Board } & Pick<Layer3DProps, 'models'>) {
+  const shores = useMemo(() => {
+    const { hexSpots } = worldOf(board)
+    return board.hexes.flatMap(({ type }, hex): Item[] =>
+      type === 'sea' || type === 'uncharted'
+        ? []
+        : [{ key: `shore-${hex}`, ...hexSpots[hex], turn: (hex % 6) * SIXTH }]
+    )
+  }, [board])
+  return <Instances model={models.get('shore')} items={shores} />
 }
 
 // ---- Crews at a den ----
@@ -281,6 +295,7 @@ function Layer(props: Layer3DProps) {
   const { game } = view.expansion
   return (
     <>
+      <Shores board={view.board} models={models} />
       <Tiles board={view.board} {...{ models, lifts }} />
       <Signs board={view.board} camera={camera} />
       <Crews {...{ view, models, lifts }} />
@@ -338,6 +353,7 @@ function Ghost({ view, models, colour, pale, whole }: Ghost3DProps) {
 export const scene: Scene3D = {
   Layer,
   Ghost,
+  stage: stageOf,
   replaces: piece => piece === 'wharf',
   plain: ({ hexes }) => (hexes.length > SMALL_MAP ? ['forest', 'fields', 'mountains'] : ['forest']),
 }

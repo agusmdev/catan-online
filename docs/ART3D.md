@@ -128,7 +128,7 @@ With up to 40 hexagons that are not water, all trees and all wheat would cost so
 
 - The island of 5 and 6 players has its own water, shore and rim: `sea_large`, `coast_large` and `frame_large` in `sea_large.glb`, built by `assets/src3d/sea_large/build.py` with the scripts of `sea`. Only those games load it. The flat board has `board/page-large`.
 - The expansion Mareas has two families of its own, which only its games load: `mareas` (its pieces, the tile of the fair, fog, and a shore for each land hexagon) and `mareas_sea` (water and rim of its two boards, built with the scripts of `sea`). Places, offsets and scale factors for the code: `assets/src3d/mareas/README.md`.
-- The expansion `voyages` has its own family, `voyages.glb`: pieces, cargo, raider, sites and villages. Only its games load it.
+- The expansion `voyages` has three families, which only its games load: `voyages` (pieces, cargo, raider, sites and villages), `voyages_sea` (water and rim of its two boards) and `voyages_shore` (the shore of a land hexagon). It has no harbours, so its games do not load `sea`.
 - So has `caravanas`, in `caravanas.glb`: its nodes are in the table above.
 - And `murallas`, in `murallas.glb`: banners, wall, ruin, landmarks, the raid with its track, and `event_die`. Where each one stands: `assets/src3d/murallas/README.md`. The lines around banners and ruins come from `outlines-murallas.json`.
 - Models are Blender scripts, one folder for each family: `assets/src3d/<family>/build.py`. Running it writes the same file every time. Shared materials, colours, light, export and preview are in `assets/src3d/common/`.

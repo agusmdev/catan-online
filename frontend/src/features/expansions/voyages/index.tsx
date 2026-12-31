@@ -117,7 +117,8 @@ export const voyages: Expansion<'voyages'> = {
   isMinor: ({ event }) => isMinor(event),
   sound: { pack, of: ({ event }) => soundOf(event) },
   Layer3D: {
-    files: ['voyages'],
+    files: ['voyages', 'voyages_sea', 'voyages_shore'],
+    hasSea: true,
     load: () => import('./Scene3D').then(module => module.scene),
   },
 }

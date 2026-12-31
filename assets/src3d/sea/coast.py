@@ -462,16 +462,18 @@ def whale(s, lo):
     s.at()
 
 
-# ---- the frames of Mareas
+# ---- the frames of Mareas and Voyages
 
 # Hexagons with six equal angles but not six equal sides. How far the inner face of the rim is from the middle of
 # the board: of the near and the far side, and of the four slanted ones. Harbours stay 0.11 inside, as in the others.
 MAREAS = {"small": (6.16, 6.91), "large": (6.16, 8.41)}
+# The same for the boards of Voyages, rows of 6 to 9 to 6 and of 8 to 11 to 8. The rim is as far from the hexagons.
+VOYAGES = {"voyages_small": (6.16, 7.66), "voyages_large": (6.16, 9.16)}
 
 
 def mareas_corner(size):
     """Like even_corner(). Corner 0 is the right end, and they go on towards the player."""
-    flat, slant = MAREAS[size]
+    flat, slant = (MAREAS | VOYAGES)[size]
 
     def corner(k, d):
         f, g = flat + d, slant + d
