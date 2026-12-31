@@ -15,10 +15,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit import ART
+import murallas_icons
 from icons import ICONS, icon, sheet
 from svgpen import SvgPen
 
-MODULES = ("resource_cards", "resource_signs", "development", "awards", "crests", "avatars", "emblem")
+MODULES = ("resource_cards", "resource_signs", "development", "awards", "crests", "avatars", "emblem", "murallas")
+SHEETS = {"sheet": ("icons", ICONS), "murallas": ("icons/murallas", murallas_icons.ICONS)}  # file of the sheet: folder of its icons, drawings
 
 p = argparse.ArgumentParser()
 p.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[2] / "sprites")
@@ -43,13 +45,14 @@ for name, (draw, box, layer, ink) in ART.items():
     pen = SvgPen(name, box, ink)
     draw(pen)
     write(name, pen.svg(), layer, box)
-before = total
-for name in ICONS:
-    write(f"icons/{name}", icon(name), "icon", (-0.5, -0.5, 0.5, 0.5))
-total = before  # the app loads the sheet or the single files, not both
-(a.out / "icons/sheet.svg").write_text(sheet())
-sent = len(gzip.compress(sheet().encode(), 9)) / 1024
-total += sent
-print(f"{'icons/sheet':28} {len(sheet()) / 1024:6.1f} KB, {sent:5.1f} KB sent")
+for name, (folder, icons) in SHEETS.items():
+    before = total
+    for i, body in icons.items():
+        write(f"{folder}/{i}", icon(body), "icon", (-0.5, -0.5, 0.5, 0.5))
+    text = sheet(icons)
+    (a.out / f"icons/{name}.svg").write_text(text)
+    sent = len(gzip.compress(text.encode(), 9)) / 1024
+    total = before + sent  # the app loads the sheet or the single files, not both
+    print(f"{'icons/' + name:28} {len(text) / 1024:6.1f} KB, {sent:5.1f} KB sent")
 (a.out / "interface.json").write_text("{\n" + ",\n".join(f"  {json.dumps(k)}: {json.dumps(v)}" for k, v in sorted(manifest.items())) + "\n}\n")
-print(f"{'total':28} {total:.1f} KB sent, with the icons as one sheet")
+print(f"{'total':28} {total:.1f} KB sent, with the icons as sheets")

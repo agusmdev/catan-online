@@ -17,10 +17,26 @@ uv run --script assets/src/cards/proof.py     # sheets to look at, in assets/src
 | `avatars/` | the keys of `backend/app/user/profile.py`. Full square, safe to crop to a circle | 1:1 |
 | `icons/` | see `icons.py`. `host` is the crown | 24 grid |
 | `emblem/` | `emblem` in the app, `app-icon` for phones | 1:1 |
+| `resources/` | the five resource codes, and the goods `tile`, `ale`, `steel` | 1:1 |
+| `murallas/` | the expansion, see below | 2:3 and 1:1 |
 
 **Icons follow the text colour**, so put them inline or use the sheet: `<svg><use href="…/icons/sheet.svg#dice"/></svg>`. An `<img>` shows them in black. The sheet and the single files hold the same icons: load one or the other.
 
 **In a hand,** show at least the left third or the top third of a card. The sign lives there: a square one for resources, a round one for development cards.
+
+## Murallas y Estandartes
+
+The cards are in `murallas.py`, the pictures of the action cards in `murallas_actions.py`, the icons in `murallas_icons.py`. The signs that the board uses too are in `../shared/murallas.py`. Look at them with `uv run --script assets/src/murallas/proof_cards.py --out DIR`.
+
+| Names | What |
+|---|---|
+| `murallas/good-<tile, ale, steel>` | Goods. A square initial as on a resource, and a border of gold |
+| `murallas/action-<code>` | The 15 action cards. The code is that of section 9 of `contracts/murallas.md`, with hyphens: `murallas/action-road-crew` |
+| `murallas/back-<works, fair, watch>` | The backs of the three decks |
+| `murallas/award-<works, fair, watch, laurel>` | The three landmarks and the laurel, 1:1 |
+| `icons/murallas/<name>` | `works fair watch banner wall ruin repair raid laurel action-card march rally promote improve event-die`. They have a sheet of their own, `icons/murallas.svg`; in the app `iconUrl('murallas/banner')` |
+
+**A branch has three signs,** and all of them are in the left third of its cards: the colour of the border (teal, amber, navy: middle, light and dark, so they hold without colour), the round initial of the card, and a tab with the dividers, the scales or the helmet.
 
 `assets/sprites/interface.json` lists every file with its layer, its box in the form of the board sprites, and its weight in KB, as a file and compressed. The box is in units of the picture's own width, not in tiles.
 
