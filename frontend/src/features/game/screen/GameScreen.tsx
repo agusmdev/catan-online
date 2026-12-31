@@ -8,7 +8,7 @@ import type { Reaction } from '@/lib/socket/messages'
 import { Announcer } from '../aloud/Announcer'
 import { FocusKeeper } from '../keyboard/FocusKeeper'
 import { ConnectionScreen } from './ConnectionScreen'
-import { Table } from './Table'
+import { Table } from './GameTable'
 
 export interface GameActions {
   sendMove: (move: Move) => void

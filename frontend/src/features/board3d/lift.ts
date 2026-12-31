@@ -1,5 +1,6 @@
 /**
- * How far a piece of the table is from its place, while something moves it. Only motion/ writes here.
+ * How far a piece of the table is from its place, while something moves it. motion/ writes here, and the
+ * layer of an expansion for the pieces that only it has.
  * `Instances` reads it, and draws again only the pieces that changed since the last frame.
  */
 export interface Lift {

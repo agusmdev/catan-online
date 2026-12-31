@@ -24,20 +24,19 @@ import type { TableCamera } from './camera'
 import { Instances, type Item } from './Instances'
 import type { Level } from './level'
 import type { Lifts } from './lift'
-import { glow, goldMark, inkMark } from './materials'
+import { glow, goldMark, inkMark, rimWidth } from './materials'
 import { MARKS } from './marks'
 import { outlinePixel } from './outline'
 import type { Model, Models } from './models'
 import { Motion } from './motion/Motion'
 import type { Show } from './motion/Show'
 import { PaceContext } from './pace'
-import { Rim } from './Rim'
+import { Rimmed } from './Rimmed'
 import { Room } from './Room'
-import type { Terrain } from './palette'
 import { letGo, shared, shareShine } from './shared'
 import { terrainNodes } from './terrain'
 import { Sails, Tokens } from './Tokens'
-import { harbourNode, worldOf, type World } from './world'
+import { harbourNode, HEX_WIDTH, worldOf, type World } from './world'
 
 export interface SceneProps {
   view: PublicView
@@ -82,22 +81,17 @@ export function Scene(props: SceneProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a frame has its number of hexes
     [models, isLaid, frame]
   )
+  // An expansion without a robber has one in its views all the same, and nobody sees him.
   const robber = hasBaseExtras(view) ? view.robber : null
   return (
     <>
       <Eye camera={camera} />
       <Painter models={models} />
       <Room {...{ isNight, level, models, stage }} onHall={props.onHall} />
-      <Island board={view.board} robber={robber} models={models} lifts={lifts} />
+      <Island {...{ view, robber }} models={models} lifts={lifts} />
       <Tokens board={view.board} robber={robber} {...{ models, camera, lifts }} />
       <Sails board={view.board} models={models} camera={camera} isNight={isNight} />
-      <Pieces {...{ view, models, lifts, targets, pending, isNight }} />
-      {robber !== null && (
-        <Robber
-          {...{ board: view.board, robber, models, lifts, camera, isNight }}
-          isLeaving={(selection ?? pending)?.as === 'robber'}
-        />
-      )}
+      <Pieces {...{ view, robber, models, lifts, targets, selection, pending, isNight, camera }} />
       {OwnLayer && (
         <OwnLayer
           {...{ view, models, lifts, camera, level, isNight }}
@@ -151,16 +145,13 @@ function Eye({ camera }: Pick<SceneProps, 'camera'>) {
   return null
 }
 
-function terrainItems(
-  board: Board,
-  robber: Hex | null,
-  plain: readonly Terrain[] = []
-): Map<string, Item[]> {
+function terrainItems(board: Board, robber: Hex | null, own: string): Map<string, Item[]> {
   const groups = new Map<string, Item[]>()
   const { hexSpots } = worldOf(board)
-  terrainNodes(board).forEach((name, hex) => {
-    if (!name) return
-    const node = plain.some(terrain => name.startsWith(`terrain_${terrain}`)) ? `${name}_low` : name
+  const ownNodes = own.split(',')
+  terrainNodes(board).forEach((usual, hex) => {
+    const node = ownNodes[hex] || usual
+    if (!node) return
     const item = { key: `hex-${hex}`, ...hexSpots[hex], shade: hex === robber ? BLOCKED : 1 }
     groups.set(node, [...(groups.get(node) ?? []), item])
   })
@@ -168,18 +159,17 @@ function terrainItems(
 }
 
 interface IslandProps {
-  board: Board
+  view: PublicView
   robber: Hex | null
   models: Models
   lifts: Lifts
 }
 
-function Island({ board, robber, models, lifts }: IslandProps) {
-  const { own } = models
-  const terrains = useMemo(
-    () => [...terrainItems(board, robber, own?.plain?.(board))],
-    [board, robber, own]
-  )
+function Island({ view, robber, models, lifts }: IslandProps) {
+  const { board } = view
+  // As one text, which stays the same from view to view.
+  const own = board.hexes.map((_, hex) => models.own?.land?.(view, hex) ?? '').join()
+  const terrains = useMemo(() => [...terrainItems(board, robber, own)], [board, robber, own])
   const { edgeSpots, harbourSpot, harbourTurn } = worldOf(board)
   const harbours = useMemo(() => {
     const groups = new Map<string, Item[]>()
@@ -226,77 +216,78 @@ function Island({ board, robber, models, lifts }: IslandProps) {
   )
 }
 
-type PiecesProps = Pick<SceneProps, 'view' | 'models' | 'lifts' | 'targets' | 'pending' | 'isNight'>
+/** The edge of `Rimmed` in CSS pixels, at least, and in the measures of the table when it is close. */
+const RIM = { pixels: 1.8, units: 0.014 }
+/** The pieces of the base game: their models are asked for before the first one is built. */
+const USUAL = ['road', 'settlement', 'city']
+
+type PiecesProps = Pick<
+  SceneProps,
+  'view' | 'models' | 'lifts' | 'targets' | 'selection' | 'pending' | 'isNight' | 'camera'
+> & { robber: Hex | null }
 
 function Pieces(props: PiecesProps) {
-  const { view, models, lifts, targets, pending, isNight } = props
+  const { view, robber, models, lifts, targets, selection, pending, isNight, camera } = props
   const invalidate = useThree(state => state.invalidate)
   const { roads, buildings, players } = view
-  const { map, cornerSpots, edgeSpots } = worldOf(view.board)
-  const replaces = models.own?.replaces
+  const { map, hexSpots, cornerSpots, edgeSpots, robberSpot } = worldOf(view.board)
+  const { own } = models
   const placed = useMemo(() => {
-    const colourOf = (seat: number) => players[seat].colour
-    // Of nobody: its expansion draws it (`FlatParts` in features/expansions/parts.ts).
-    const isOfPlayer = (seat: number) => seat < players.length
-    // A settlement gives way to what may be built in its place.
+    const groups = new Map<string, Item[]>(USUAL.map(node => [node, []]))
+    const add = (own: string | null | undefined, usual: string, seat: number, item: Item) => {
+      // An expansion may have pieces of a seat that is no player. Only it can draw them.
+      const colour = players.at(seat)?.colour
+      const node = own ?? (colour && usual)
+      if (node) groups.set(node, [...(groups.get(node) ?? []), { ...item, colour }])
+    }
+    // A settlement gives way to the mark of what may be built in its place.
     const replaced = new Set(
       [...targets, ...(pending ? [pending] : [])].flatMap(target =>
         target.as === 'city' ||
-        (isExpansionTarget(target) && target.at === 'corner' && replaces?.(pieceName(target.as)))
+        (isExpansionTarget(target) &&
+          target.at === 'corner' &&
+          own?.replaces?.(pieceName(target.as)))
           ? target.id
           : []
       )
     )
-    const standing = (piece: 'settlement' | 'city') =>
-      map.corners.flatMap(({ corner }): Item[] => {
-        const building = buildings[corner]
-        if (building?.piece !== piece || replaced.has(corner)) return []
-        if (!isOfPlayer(building.seat)) return []
-        const { seat } = building
-        return [{ key: `corner-${corner}`, ...cornerSpots[corner], colour: colourOf(seat) }]
-      })
-    return {
-      road: map.edges.flatMap(({ edge }): Item[] => {
-        const seat = roads[edge]
-        if (seat === null || !isOfPlayer(seat)) return []
-        const { x, z, turn } = edgeSpots[edge]
-        return [{ key: `edge-${edge}`, x, z, turn, colour: colourOf(seat) }]
-      }),
-      settlement: standing('settlement'),
-      city: standing('city'),
+    for (const { edge } of map.edges) {
+      const seat = roads[edge]
+      if (seat === null) continue
+      const { x, z, turn } = edgeSpots[edge]
+      add(own?.road?.(view, edge), 'road', seat, { key: `edge-${edge}`, x, z, turn })
     }
-  }, [roads, buildings, players, targets, pending, replaces, map, cornerSpots, edgeSpots])
+    for (const { corner } of map.corners) {
+      const building = buildings[corner]
+      if (!building || replaced.has(corner)) continue
+      const item = { key: `corner-${corner}`, ...cornerSpots[corner] }
+      add(own?.building?.(view, corner), building.piece, building.seat, item)
+    }
+    return [...groups]
+  }, [view, own, roads, buildings, players, targets, pending, map, cornerSpots, edgeSpots])
   // After every change: a piece of a kind that was not there brings its material with it.
   useEffect(() => {
     if (models.lightLantern(isNight)) invalidate()
   })
-  return (
-    <>
-      <Instances model={models.get('road')} items={placed.road} lifts={lifts} />
-      <Instances model={models.get('settlement')} items={placed.settlement} lifts={lifts} />
-      <Instances model={models.get('city')} items={placed.city} lifts={lifts} />
-    </>
-  )
-}
-
-type RobberProps = Pick<SceneProps, 'models' | 'lifts' | 'camera' | 'isNight'> & {
-  board: Board
-  robber: Hex
-  isLeaving: boolean
-}
-
-function Robber({ board, robber, models, lifts, camera, isNight, isLeaving }: RobberProps) {
-  const { robberSpot } = worldOf(board)
+  useFrame(({ size }) => {
+    const spot = robber === null ? hexSpots[hexSpots.length >> 1] : robberSpot(robber)
+    const width = Math.max(RIM.pixels, (camera.toScreen(spot).w / HEX_WIDTH) * RIM.units)
+    rimWidth.value.set((2 * width) / size.width, (2 * width) / size.height)
+  })
+  const isLeaving = (selection ?? pending)?.as === 'robber'
   const thief = useMemo(
-    (): Item[] => [{ key: 'robber', ...robberSpot(robber), shade: 1.4 }],
+    (): Item[] => (robber === null ? [] : [{ key: 'robber', ...robberSpot(robber), shade: 1.4 }]),
     [robber, robberSpot]
   )
   const lantern = useMemo(
-    (): Item[] => [{ key: 'robber', ...robberSpot(robber), y: 0.012 }],
+    (): Item[] => (robber === null ? [] : [{ key: 'robber', ...robberSpot(robber), y: 0.012 }]),
     [robber, robberSpot]
   )
   return (
     <>
+      {placed.map(([node, items]) => (
+        <Instances key={node} model={models.get(node)} items={items} lifts={lifts} />
+      ))}
       {/* A dark figure on dark rock: the light of its lantern says where it is. */}
       <Instances
         model={isNight ? LANTERN.night : LANTERN.day}
@@ -304,9 +295,8 @@ function Robber({ board, robber, models, lifts, camera, isNight, isLeaving }: Ro
         lifts={lifts}
         isSign
       />
-      {!isLeaving && <Rim model={models.get('robber')} items={thief} {...{ lifts, camera }} />}
       {/* It turns pale while the player chooses where it goes next. */}
-      <Instances model={models.get('robber')} items={thief} lifts={lifts} ghost={isLeaving} />
+      <Rimmed model={models.get('robber')} items={thief} lifts={lifts} ghost={isLeaving} />
     </>
   )
 }

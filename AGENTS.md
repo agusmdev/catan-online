@@ -67,6 +67,7 @@ Hot reload outside Docker, and the git hooks: [README.md](README.md) sections 3 
 | `tools/land` | For maintainers: rebases, runs the checks for what changed and pushes to `main`. Everybody else opens a pull request (`CONTRIBUTING.md`). Landings that wait go together (`tools/landing.py`). After a change to it run `tools/test-land` |
 | `tools/backup` | Backs up and restores the database of the running game. Needs only Docker and a shell |
 | `backend/app/modules/mail/` | The emails, the outbox and the mail server. `python -m app.modules.mail test ADDRESS` tries it |
+| `tools/mac`, `docs/MAC.md` | **On a Mac, run every check through `tools/mac`**: a Linux machine with the pinned tools, for all worktrees |
 | `docs/RUNBOOK.md` | For operators: start, update, back up, restore, repair |
 | `docs/ARCHITECTURE.md` | The parts, the five exports of the engine and the way of a move |
 | `Makefile`, `backend/Makefile` | All dev commands. Run `make help` |

@@ -7,8 +7,11 @@ import { useMemo } from 'react'
 import { MeshBasicMaterial, RingGeometry } from 'three'
 import { Instances, type Item } from '@/features/board3d/Instances'
 import type { Model } from '@/features/board3d/models'
-import { Rim } from '@/features/board3d/Rim'
+import { addOutlines, BIT } from '@/features/board3d/outline'
+import outlines from '@/features/board3d/outlines.voyages.json'
+import { Rimmed } from '@/features/board3d/Rimmed'
 import { shared } from '@/features/board3d/shared'
+import { terrainNodes } from '@/features/board3d/terrain'
 import { worldOf, type Spot } from '@/features/board3d/world'
 import type {
   Board,
@@ -23,6 +26,9 @@ import { stageOf } from './stage'
 import { freeSpot, placesAfloat } from './afloat'
 import { ghostPiece, leavingRaider, leavingShip, onSea } from './pieces'
 import { Signs } from './Signs3D'
+
+// A crew has a bit of its own, so that its line shows on the ship in front of it.
+addOutlines(outlines, { wharf: BIT.house, voyager: BIT.rider, crew_marker: 8 })
 
 const WATER = -0.1
 const SIXTH = Math.PI / 3
@@ -142,27 +148,6 @@ function Crews({ view, models, lifts }: Pick<Layer3DProps, 'view' | 'models' | '
   )
 }
 
-// ---- Wharves ----
-
-function Wharves({ view, models, lifts }: Pick<Layer3DProps, 'view' | 'models' | 'lifts'>) {
-  const { board, buildings, players } = view
-  const wharves = useMemo(() => {
-    const { cornerSpots } = worldOf(board)
-    return buildings.flatMap((building, corner): Item[] =>
-      building?.piece === 'wharf'
-        ? [
-            {
-              key: `corner-${corner}`,
-              ...cornerSpots[corner],
-              colour: players[building.seat].colour,
-            },
-          ]
-        : []
-    )
-  }, [board, buildings, players])
-  return <Instances model={models.get('wharf')} items={wharves} lifts={lifts} />
-}
-
 // ---- What floats ----
 
 /** The holds of a ship, from the bow. Settlers stand between the two that they take. */
@@ -252,9 +237,8 @@ function Sea({
   game,
   models,
   lifts,
-  camera,
   placing,
-}: Omit<Layer3DProps, 'level' | 'isNight'> & { game: VoyagesGame }) {
+}: Omit<Layer3DProps, 'level' | 'isNight' | 'camera'> & { game: VoyagesGame }) {
   const all = useMemo(() => afloat(board, players, game), [board, players, game])
   const active = 'turn' in phase ? phase.turn.active : null
   const [ship, raider] = [leavingShip(placing), leavingRaider(placing)]
@@ -275,13 +259,8 @@ function Sea({
     <>
       <Fleet ships={fleet} {...{ models, lifts }} />
       <Fleet ships={leaving} {...{ models, lifts }} ghost />
-      {raiders.length > 0 && (
-        <>
-          {/* Tarred wood on deep water: without the edge nobody finds it. */}
-          <Rim model={models.get('raider')} items={raiders} {...{ lifts, camera }} />
-          <Instances model={models.get('raider')} items={raiders} lifts={lifts} />
-        </>
-      )}
+      {/* Tarred wood on deep water: without the edge nobody finds it. */}
+      {raiders.length > 0 && <Rimmed model={models.get('raider')} items={raiders} lifts={lifts} />}
       {gone.length > 0 && (
         <Instances model={models.get('raider')} items={gone} lifts={lifts} ghost />
       )}
@@ -299,8 +278,7 @@ function Layer(props: Layer3DProps) {
       <Tiles board={view.board} {...{ models, lifts }} />
       <Signs board={view.board} camera={camera} />
       <Crews {...{ view, models, lifts }} />
-      <Wharves {...{ view, models, lifts }} />
-      <Sea {...{ view, game, models, lifts, camera, placing }} />
+      <Sea {...{ view, game, models, lifts, placing }} />
     </>
   )
 }
@@ -350,10 +328,22 @@ function Ghost({ view, models, colour, pale, whole }: Ghost3DProps) {
   )
 }
 
+/**
+ * Terrains in the plain shape of the low level, on every level. Of so many hexes each is small on the
+ * screen, and all of them with every tree cost more than docs/ART3D.md allows.
+ */
+const plainOn = ({ hexes }: Board) =>
+  hexes.length > SMALL_MAP ? /^terrain_(forest|fields|mountains)/ : /^terrain_forest/
+
+function land({ board }: PublicView, hex: Hex): string | null {
+  const usual = terrainNodes(board)[hex]
+  return usual && plainOn(board).test(usual) ? `${usual}_low` : null
+}
+
 export const scene: Scene3D = {
   Layer,
   Ghost,
+  land,
   stage: stageOf,
   replaces: piece => piece === 'wharf',
-  plain: ({ hexes }) => (hexes.length > SMALL_MAP ? ['forest', 'fields', 'mountains'] : ['forest']),
 }

@@ -5,27 +5,13 @@
 import { t } from '../src/i18n/es'
 import { expect, test, type Page } from './fixtures'
 import { difference, middle, rgbOf, sights, type Rgb } from './support/colour'
+import { atRest, decoded, isLaid, keepsBudget, measured } from './support/table3d'
 
 interface Box {
   x: number
   y: number
   width: number
   height: number
-}
-
-/** The pixels of a picture, four numbers for each, row by row. As text: as numbers they take seconds. */
-async function decoded(page: Page, picture: Buffer) {
-  const pixels = await page.evaluate(async text => {
-    const bytes = Uint8Array.from(atob(text), letter => letter.charCodeAt(0))
-    const image = await createImageBitmap(new Blob([bytes]))
-    const brush = new OffscreenCanvas(image.width, image.height).getContext('2d')!
-    brush.drawImage(image, 0, 0)
-    const { data } = brush.getImageData(0, 0, image.width, image.height)
-    let letters = ''
-    for (const value of data) letters += String.fromCharCode(value)
-    return btoa(letters)
-  }, picture.toString('base64'))
-  return Buffer.from(pixels, 'base64')
 }
 
 /** How light each pixel is, from 0 to 255, row by row. */
@@ -47,9 +33,6 @@ async function lightAtRest(page: Page, clip: Box) {
   }).toPass({ timeout: 25_000, intervals: [400] })
   return last.split(',').map(Number)
 }
-
-const isLaid = (page: Page) =>
-  expect(page.locator('[data-ready=true]')).toBeVisible({ timeout: 90_000 })
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(colorScheme === 'light' ? 'by day' : 'by night', () => {
@@ -94,22 +77,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
   })
 }
 
-/** The whole window, one colour for each CSS pixel, once two pictures in a row are equal. */
-async function colours(page: Page) {
-  let picture = Buffer.alloc(0)
-  await expect(async () => {
-    const before = picture
-    picture = await page.screenshot({ scale: 'css' })
-    expect(picture.equals(before)).toBe(true)
-  }).toPass({ timeout: 30_000, intervals: [400] })
-  const data = await decoded(page, picture)
-  const { width } = page.viewportSize()!
-  return (x: number, y: number): Rgb => {
-    const at = (y * width + x) * 4
-    return [data[at], data[at + 1], data[at + 2]]
-  }
-}
-
 /** The colour of a player in the light and in the shade: a wall is darker than a roof. */
 const shadesOf = (paint: string) =>
   [1, 0.85, 0.7, 0.55, 0.42].map(
@@ -128,7 +95,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const buildings = JSON.parse(
         (await page.locator('[data-buildings]').getAttribute('data-buildings'))!
       ) as { corner: number; piece: string; colour: string; paint: string }[]
-      const withPieces = await colours(page)
+      const withPieces = await atRest(page)
       const parts = await page.locator('[data-parts]').evaluate(frame => {
         const { x, y } = frame.getBoundingClientRect()
         const boxes = JSON.parse((frame as HTMLElement).dataset.parts!) as number[][]
@@ -139,7 +106,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         .selectOption({ label: t.board.dev.positions.cleared })
       await expect(page).toHaveURL(/cleared/)
       await isLaid(page)
-      const bare = await colours(page)
+      const bare = await atRest(page)
 
       const drawn = new Map<string, Rgb[]>()
       for (const { corner, piece: kind, colour, paint } of buildings) {
@@ -181,26 +148,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
       }
     })
   })
-}
-
-/** docs/ART3D.md, "How it is built": of one frame, with its shadow pass. */
-const BUDGETS = {
-  low: { triangles: 80_000, calls: 60 },
-  // Of high. It has the same models and one shadow map too, but the processor takes minutes for it.
-  medium: { triangles: 250_000, calls: 150 },
-}
-/** Draws the table a few times, waits for each, and gives its cost. Then the picture is the newest. */
-async function measured(page: Page) {
-  await page.getByRole('button', { name: t.board.dev.measure }).press('Enter')
-  const cost = page.getByRole('status', { name: t.board.dev.measured })
-  await expect(cost).toContainText('withShadows', { timeout: 45_000 })
-  return JSON.parse(await cost.innerText()).withShadows as { triangles: number; calls: number }
-}
-function keepsBudget(cost: { triangles: number; calls: number }, level: keyof typeof BUDGETS) {
-  expect(cost.triangles).toBeLessThanOrEqual(BUDGETS[level].triangles)
-  expect(cost.calls).toBeLessThanOrEqual(BUDGETS[level].calls)
-  // The models are all there, not only the frame around them.
-  expect(cost.triangles).toBeGreaterThan(30_000)
 }
 
 test.describe('in the low level', () => {
