@@ -25,6 +25,8 @@ import { Signs } from './Signs3D'
 
 const WATER = -0.1
 const SIXTH = Math.PI / 3
+/** Hexes of the map for 3 and 4 players. */
+const SMALL_MAP = 51
 
 /** The model of a hex that only this expansion has, or null. */
 function tileOf(content: Board['hexes'][number]): string | null {
@@ -149,6 +151,7 @@ const HOLD = { y: 0.066, z: 0.018 }
 
 /** The cargo of a ship in its holds. It has the key of the ship: what moves one moves the other. */
 function loadOf(ship: Item, cargo: readonly VoyagesCargo[]): { node: string; item: Item }[] {
+  const { scale = 1 } = ship
   let hold = 0
   return cargo.map(({ type }) => {
     const size = type === 'settlers' ? 2 : 1
@@ -158,9 +161,10 @@ function loadOf(ship: Item, cargo: readonly VoyagesCargo[]): { node: string; ite
       node: `cargo_${type}`,
       item: {
         key: ship.key,
-        x: ship.x + x,
-        y: (ship.y ?? 0) + HOLD.y,
-        z: ship.z + HOLD.z,
+        x: ship.x + x * scale,
+        y: (ship.y ?? 0) + HOLD.y * scale,
+        z: ship.z + HOLD.z * scale,
+        scale,
       },
     }
   })
@@ -188,6 +192,7 @@ function afloat(board: Board, players: PublicView['players'], game: VoyagesGame)
       const item = {
         key: `ship-${seat}-${number}`,
         ...at(hexSpots[hex], places.ships[place]),
+        scale: places.scale,
         colour: players[seat].colour,
       }
       all.ships.push({ seat, number, item, cargo })
@@ -318,4 +323,9 @@ function Ghost({ view, models, colour, pale, whole }: Ghost3DProps) {
   )
 }
 
-export const scene: Scene3D = { Layer, Ghost, replaces: piece => piece === 'wharf' }
+export const scene: Scene3D = {
+  Layer,
+  Ghost,
+  replaces: piece => piece === 'wharf',
+  plain: ({ hexes }) => (hexes.length > SMALL_MAP ? ['forest', 'fields'] : ['forest']),
+}

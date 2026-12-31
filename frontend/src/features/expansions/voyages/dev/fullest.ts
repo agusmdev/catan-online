@@ -55,7 +55,7 @@ export function fullest(view: SeatView): SeatView {
         ...expansion,
         game: {
           ...expansion.game,
-          raiders: [seas[middle], seas[middle + 2]],
+          raiders: expansion.game.raiders.map((_, raider) => seas[middle + raider * 2]),
           players: expansion.game.players.map(player => ({
             ...player,
             ships: CARGO.map((cargo, ship) => ({ hex: seas[middle + ship], cargo })),

@@ -118,15 +118,14 @@ def voyager():
     m.put(tube([(a[0] - 0.014, a[1] + 0.006, a[2] + 0.004), (b[0] + 0.02, b[1] + 0.006, b[2] + 0.002)], 0.0095, 5, "player_beam", ends="player_beam"))
     m.put(tube([(mx, my, 0.385), (0.194, 0, 0.182)], 0.0042, 3, "player_beam"))
     m.add([(mx + 0.004, my, 0.414), (mx + 0.004, my, 0.384), (mx + 0.074, my - 0.004, 0.396)], [(0, 1, 2), (2, 1, 0)], "player")
-    # the hull is a lens from above, so its blocks get narrower to both ends: x, half of its width and height there
-    ribs = [(-0.206, 0.030, 0.150), (-0.160, 0.066, 0.132), (-0.090, 0.095, 0.120), (0.090, 0.095, 0.120), (0.160, 0.066, 0.132), (0.206, 0.030, 0.150)]
+    # The hull is a lens from above, so its blocks get narrower to both ends: x, half of its width and height there. They
+    # are lower than the rail, and that of the sail begins above its foot, or their lines would fill the hold between them.
+    ribs = [(-0.206, 0.030, 0.120), (-0.160, 0.066, 0.100), (-0.090, 0.095, 0.086), (0.090, 0.095, 0.086), (0.160, 0.066, 0.100), (0.206, 0.030, 0.120)]
     for (x0, w0, h0), (x1, w1, h1) in zip(ribs, ribs[1:]):
         wide = max(w0, w1) if min(w0, w1) > 0.09 else (w0 + w1) / 2 + 0.006
         m.solid([(x0, 0), (x1, 0), (x1, h1), (x0, h0)], -wide, wide)
     bar(m, (0.176, 0, 0.112), (0.201, 0, 0.198), 0.026, 1)
-    upright(m, mx - 0.015, mx + 0.015, 0.09, 0.21, my - 0.015, my + 0.015)
-    # lower at the stern, so that the outline also runs along the foot of the sail
-    m.solid([(-0.178, 0.176), (0.112, 0.186), (0.112, 0.384), (-0.108, 0.412)], my - 0.052, my + 0.008)
+    m.solid([(-0.172, 0.212), (0.112, 0.222), (0.112, 0.384), (-0.108, 0.412)], my - 0.052, my + 0.008)
     return m
 
 

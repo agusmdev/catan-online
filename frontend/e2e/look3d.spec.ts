@@ -222,6 +222,14 @@ test.describe('in the low level', () => {
 test.describe('with shadows', () => {
   test.use({ boardView: 'medium', colorScheme: 'dark', viewport: { width: 260, height: 460 } })
 
+  // Its maps have up to 40 hexes that are not water, where the base game has 19 or 30.
+  test('a table of Voyages with everything on it keeps its budget', async ({ page }) => {
+    test.setTimeout(170_000)
+    await page.goto('/dev/tablero3d?position=voyagesFull&level=medium')
+    await isLaid(page)
+    keepsBudget(await measured(page), 'medium')
+  })
+
   test('the fullest table keeps its budget, and its shadows have no grain', async ({ page }) => {
     test.setTimeout(170_000)
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' })

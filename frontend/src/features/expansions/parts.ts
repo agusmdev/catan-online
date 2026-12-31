@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import type {
+  Board,
   Colour,
   ExpansionChoice,
   ExpansionEvent,
@@ -21,6 +22,7 @@ import type { TableCamera } from '@/features/board3d/camera'
 import type { Level } from '@/features/board3d/level'
 import type { Lifts } from '@/features/board3d/lift'
 import type { Models } from '@/features/board3d/models'
+import type { Terrain } from '@/features/board3d/palette'
 import type { Play } from '@/features/game/screen/table'
 
 export type ExpansionType = ExpansionChoice['type']
@@ -117,6 +119,11 @@ export interface Scene3D {
   Ghost: ComponentType<Ghost3DProps>
   /** Whether this piece goes in place of the settlement on its corner, which then makes room for it. */
   replaces?(piece: string): boolean
+  /**
+   * Terrains that this board shows in the plain shape of the low level, on every level. Of so many
+   * hexes each is small on the screen, and all of them with every tree cost more than docs/ART3D.md allows.
+   */
+  plain?(board: Board): readonly Terrain[]
 }
 export interface Layer3DProps {
   view: PublicView

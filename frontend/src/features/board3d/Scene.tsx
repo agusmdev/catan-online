@@ -33,6 +33,7 @@ import type { Show } from './motion/Show'
 import { PaceContext } from './pace'
 import { Rim } from './Rim'
 import { Room } from './Room'
+import type { Terrain } from './palette'
 import { letGo, shared, shareShine } from './shared'
 import { terrainNodes } from './terrain'
 import { Sails, Tokens } from './Tokens'
@@ -142,11 +143,16 @@ function Eye({ camera }: Pick<SceneProps, 'camera'>) {
   return null
 }
 
-function terrainItems(board: Board, robber: Hex | null): Map<string, Item[]> {
+function terrainItems(
+  board: Board,
+  robber: Hex | null,
+  plain: readonly Terrain[] = []
+): Map<string, Item[]> {
   const groups = new Map<string, Item[]>()
   const { hexSpots } = worldOf(board)
-  terrainNodes(board).forEach((node, hex) => {
-    if (!node) return
+  terrainNodes(board).forEach((name, hex) => {
+    if (!name) return
+    const node = plain.some(terrain => name.startsWith(`terrain_${terrain}`)) ? `${name}_low` : name
     const item = { key: `hex-${hex}`, ...hexSpots[hex], shade: hex === robber ? BLOCKED : 1 }
     groups.set(node, [...(groups.get(node) ?? []), item])
   })
@@ -161,7 +167,11 @@ interface IslandProps {
 }
 
 function Island({ board, robber, models, lifts }: IslandProps) {
-  const terrains = useMemo(() => [...terrainItems(board, robber)], [board, robber])
+  const { own } = models
+  const terrains = useMemo(
+    () => [...terrainItems(board, robber, own?.plain?.(board))],
+    [board, robber, own]
+  )
   const { edgeSpots, harbourSpot, harbourTurn } = worldOf(board)
   const harbours = useMemo(() => {
     const groups = new Map<string, Item[]>()

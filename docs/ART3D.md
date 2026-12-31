@@ -106,9 +106,11 @@ The raiders, the mill and the caravan need the pale edge that the code draws aro
 | Thing | Place |
 |---|---|
 | Uncharted hexagon | turned by its number, in sixths: never by what lies there |
-| Ships and raiders | `afloat.ts`, on the water at Y = -0.10. Each has room of its own, up to six ships and a raider on one hexagon. The raider lies behind, with the pale edge of the robber |
+| Ships and raiders | `afloat.ts`, on the water at Y = -0.10. Each has room of its own, up to six ships and a raider on one hexagon, where four ships or more are smaller. The raider lies behind, with the pale edge of the robber |
 | Crews at a den | around (-0.45, 0), one place for each that it needs. A pale ring waits for one |
 | Signs | square plaques on the middle of a village (what it wants) and of a grove (its blooms), which lean as the numbers do. A den has its number as every land |
+
+With up to 40 hexagons that are not water, all trees and all wheat would cost some 300,000 triangles. So forests have the plain shape of the low level on every level, and on the large map the fields too: `plain` in `Scene3D.tsx`.
 
 ## Files
 

@@ -237,6 +237,7 @@ export const positions = {
   voyagesSmall: voyagesSmall as SeatView,
   voyagesLarge: voyagesLarge as SeatView,
   voyagesFull: fullest(voyagesLarge as SeatView),
+  voyagesFullSmall: fullest(voyagesSmall as SeatView),
 } satisfies Record<string, SeatView>
 
 export type PositionName = keyof typeof positions
