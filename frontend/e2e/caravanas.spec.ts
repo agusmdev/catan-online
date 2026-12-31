@@ -21,6 +21,15 @@ import {
 } from './fixtures'
 import { deal, giveCards, readState, type Cards, type State } from './support/game-state'
 
+/** What touches what on the small island. */
+const BOARD = JSON.parse(
+  readFileSync(fileURLToPath(new URL('../../contracts/board.json', import.meta.url)), 'utf8')
+) as {
+  hexes: { corners: number[] }[]
+  corners: { edges: number[] }[]
+  edges: { corners: number[]; neighbours: number[] }[]
+}
+
 const text = t.caravanas
 type Scenario = keyof typeof text.scenarios
 const SCENARIOS = Object.keys(text.scenarios) as Scenario[]
@@ -37,8 +46,14 @@ interface Table {
   favours: number[]
   lanterns: number[]
   raiders: number[]
-  wagons: { corner: number; level: number; load: Order[] }[]
+  wagons: { corner: number; level: number; strength: number; load: Order[] }[]
   open: Order[]
+  mills: number[]
+  beacons: (number | null)[]
+  riders: { edge: number; seat: number; rode: boolean }[]
+  paved: number[]
+  caravan: number
+  guide: number | null
   /** Orders in the state, and only their number in a view. */
   closed: Order[] & number
 }
@@ -164,7 +179,10 @@ test.describe('the panel says what the view says', () => {
 // ---------------------------------------------------------------------------------------------------
 
 /** The state of the engine, as far as these tests change it. */
-type Prepared = State & { expansion: { event: string | null; table: Table } }
+type Prepared = State & {
+  roads: (number | null)[]
+  expansion: { event: string | null; table: Table }
+}
 const RICH = 5
 
 interface Prepare {
@@ -358,6 +376,127 @@ test.describe('a person against bots, on a phone', () => {
     await gamePage(page).roll.click()
     await button(page, t.game.screen.tableTalk).click()
     await expect(page.getByRole('region', { name: t.status.log.title })).toContainText('Crónica:')
+  })
+})
+
+/** Chooses the offered places one after the other with the keyboard, and confirms the last one. */
+async function put(page: Page, confirm: string, ...places: string[]) {
+  for (const place of places) await page.locator(`[data-target="${place}"]`).press('Enter')
+  await button(page, t.placing.here(confirm)).click()
+}
+const offer = (page: Page, confirm: string, name: string) =>
+  button(page, t.hand.buy.offerNamed(confirm, name))
+const { confirm } = text.place
+const settle = (state: Prepared, corner: number) => {
+  state.buildings[corner] = { seat: 0, piece: 'settlement' }
+}
+
+test.describe('what goes on a place of the board', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('river_mills: a bridge and a mill', async ({ api, loginAs }) => {
+    // The river begins at corner 13, and its first stretch is edge 20 (CF-MILL-1).
+    const { game, page } = await play(api, loginAs, {
+      scenario: 'river_mills',
+      change: state => settle(state, 13),
+    })
+    const { board } = gamePage(page)
+    await offer(page, confirm.build, text.act.bridge).click()
+    await put(page, confirm.build, 'edge-20')
+    await expect(board.locator('[data-piece="edge-20"]')).toBeAttached()
+    await offer(page, confirm.build, text.act.mill).click()
+    await put(page, confirm.build, 'corner-13')
+    await expect(board.locator('[data-thing="mill-13"]')).toBeAttached()
+    await expect(board.getByText(/^Molino de color/)).toBeAttached()
+    expect(tableOf(game).mills).toEqual([13])
+    expect(handOf(game)).toMatchObject({ wood: RICH - 4, brick: RICH - 1, ore: RICH - 1 })
+  })
+
+  test('coast_fires: recruits a rider, and one rides in two steps', async ({ api, loginAs }) => {
+    const { hexes, corners } = BOARD
+    let [hex, home] = [0, 0]
+    const { game, page } = await play(api, loginAs, {
+      scenario: 'coast_fires',
+      change: state => {
+        hex = [0, 1, 2].find(id => state.board.hexes[id].number !== undefined) ?? 0
+        ;[home] = hexes[hex].corners
+        settle(state, home)
+        state.expansion.table.raiders[hex] = 1
+      },
+    })
+    const { board } = gamePage(page)
+    const [edge] = corners[home].edges
+    await offer(page, confirm.recruit, text.act.recruit).click()
+    await put(page, confirm.recruit, `edge-${edge}`)
+    // It drives the last raider off, so the fire of its player burns.
+    await expect(board.locator(`[data-thing="beacon-${hex}"]`)).toBeAttached()
+    expect(tableOf(game).beacons[hex]).toBe(0)
+    // One that was recruited now rests until the next turn (CF-FIRE-5).
+    await expect(offer(page, confirm.ride, text.act.ride)).toBeDisabled()
+    deal(game, state => ((state as Prepared).expansion.table.riders[0].rode = false))
+    await page.reload()
+    await offer(page, confirm.ride, text.act.ride).click()
+    const [next] = BOARD.edges[edge].neighbours
+    await put(page, confirm.ride, `edge-${edge}`, `edge-${next}`)
+    await expect(board.locator(`[data-thing="rider-${next}"]`)).toBeAttached()
+    expect(tableOf(game).riders).toEqual([{ edge: next, seat: 0, rode: true }])
+  })
+
+  test('workshops: drives the wagon and paves a road', async ({ api, loginAs }) => {
+    const [road, way] = BOARD.corners[13].edges
+    const { game, page } = await play(api, loginAs, {
+      scenario: 'workshops',
+      change: state => {
+        state.roads[road] = 0
+        state.expansion.table.wagons.forEach((wagon, seat) => {
+          wagon.corner = seat === 0 ? 13 : 30
+          wagon.strength = 6
+        })
+      },
+    })
+    await offer(page, confirm.pave, text.act.pave).click()
+    await put(page, confirm.pave, `edge-${road}`)
+    await expect.poll(() => tableOf(game).paved).toEqual([road])
+    await offer(page, confirm.drive, text.act.drive).click()
+    await put(page, confirm.drive, `edge-${way}`)
+    const there = BOARD.edges[way].corners.find(corner => corner !== 13)
+    await expect.poll(() => tableOf(game).wagons[0].corner).toBe(there)
+    // Across country a step costs 3 of the 6 (CF-SHOP-4).
+    await expect(panel(page)).toContainText(text.panel.strength(3))
+  })
+
+  test('lanterns: the guide leads the caravan and camps', async ({ api, loginAs }) => {
+    const { game, page } = await play(api, loginAs, {
+      scenario: 'lanterns',
+      change: state => {
+        state.phase = phaseOf({ type: 'march', guide: 0, steps: 2, used: [] })
+        state.expansion.table.guide = 0
+      },
+    })
+    const { caravan } = tableOf(game)
+    const [edge] = BOARD.corners[caravan].edges
+    await put(page, confirm.lead, `edge-${edge}`)
+    const camp = button(page, text.prompt.march.camp)
+    await expect(camp).toBeEnabled()
+    await camp.click()
+    await expect.poll(() => readState(game).phase.type).toBe('roll')
+    expect(BOARD.edges[edge].corners).toContain(tableOf(game).caravan)
+    expect(tableOf(game).caravan).not.toBe(caravan)
+  })
+
+  test('duel: the free settlers grow where the player says', async ({ api, loginAs }) => {
+    const { game, page } = await play(api, loginAs, {
+      scenario: 'duel',
+      change: state => {
+        state.phase = phaseOf({ type: 'settlers', dice: [2, 2] })
+      },
+    })
+    const { places, board } = gamePage(page)
+    const place = await places.first().getAttribute('data-target')
+    await put(page, confirm.settlers, place ?? '')
+    await expect.poll(() => readState(game).phase.type).toBe('main')
+    expect((readState(game) as Prepared).roads.filter(seat => seat === 2)).toHaveLength(1)
+    await expect(board.getByText(/de los colonos libres/)).toHaveCount(3)
   })
 })
 

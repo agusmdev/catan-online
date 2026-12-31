@@ -6,6 +6,7 @@ import { describe } from './describe'
 import { cardsOf, ICON, isMinor, placeOf, soundOf } from './events'
 import { flat, Layer } from './flat'
 import { Guide, RoomGuide } from './Guide'
+import { pieces } from './pieces'
 import { PhaseButtons } from './PhaseButtons'
 import { RoomOptions } from './RoomOptions'
 import { SeatNote } from './SeatNote'
@@ -70,6 +71,7 @@ export const caravanas: Expansion<'caravanas'> = {
     Panel: Bid,
   },
   Layer,
+  pieces,
   flat,
   describe,
   placeOf: ({ event }) => placeOf(event),
