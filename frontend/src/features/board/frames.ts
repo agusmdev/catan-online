@@ -1,7 +1,7 @@
 /**
  * The geometry of a frame from the hexes in each of its rows: the same numbers as `geometry` in
  * contracts/board.py, which the rules engine uses. The two boards of the base game come ready in
- * BOARD, so only expansions need this. e2e/expansions.spec.ts compares both.
+ * BOARD, so only expansions need this.
  */
 import type { Board, BoardCorner, BoardEdge, BoardHex } from '@/lib/engine/contract'
 
