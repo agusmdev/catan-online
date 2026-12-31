@@ -12,7 +12,7 @@ import { placeKey } from '@/features/board/geometry'
 import { t } from '@/i18n/es'
 import type { Move, SeatView } from '@/lib/engine/contract'
 import type { LegalLookup } from '@/lib/engine/legal-lookup'
-import { offersOf, quietTargets, type ExpansionOffer } from './expansion'
+import { insteadOf, offersOf, quietTargets, textOf, type ExpansionOffer } from './expansion'
 import {
   askedPiece,
   expansionStateOf,
@@ -58,6 +58,8 @@ export interface Placing {
   canConfirm: boolean
   /** The player wants to build: the buy panel calls it. */
   start: (piece: WantedPiece) => void
+  /** Changes between what the phase asks for and what may go in its place, or null. */
+  swap: { label: string; act: () => void } | null
   /** Takes the trial back, and leaves the placing when it is optional, or the last step. Also Escape. */
   cancel: () => void
   /** Sends the trial. Also Enter. */
@@ -134,7 +136,12 @@ export function usePlacing(
   const mayBuild = !!legal && phase?.type === 'main' && isAsked
   const wanted = mayBuild ? (current?.piece ?? null) : null
   const steps = (asked || wanted ? current?.steps : null) ?? NO_STEPS
-  const active = steps.at(-1) ?? asked ?? wanted
+  // Where the base game asks for a road, an expansion may take a ship. With no place for the road it
+  // is the only one.
+  const other = view && legal && asked ? insteadOf(view, legal.expansion, asked) : null
+  const hasBase = !!view && !!legal && !!asked && targetsFor(view, legal, asked).length > 0
+  const isOther = !!other && (current?.piece === other || !hasBase)
+  const active = steps.at(-1) ?? (isOther ? other : asked) ?? wanted
 
   const sentBase = useMemo(() => targetOf(pendingMove), [pendingMove])
   const sent = pendingMove && current?.sent?.move === pendingMove ? current.sent.target : sentBase
@@ -169,17 +176,28 @@ export function usePlacing(
   const canConfirm = !!selection && !game?.busy
 
   const pick = (target: BoardTarget) => {
-    const first = asked || target.as === 'robber' ? null : (wanted ?? target.as)
+    const first = isOther ? other : asked || target.as === 'robber' ? null : (wanted ?? target.as)
     if (isExpansionTarget(target) && target.next) {
       asksFocus.current = true
       setDraft({ moment, piece: first, steps: [...steps, target.next], target: null, sent: null })
     } else setDraft({ moment, piece: first, steps, target, sent: null })
   }
-  const start = (next: WantedPiece) => {
+  const start = (next: WantedPiece | null) => {
     asksFocus.current = true
     setDraft({ moment, piece: next, steps: NO_STEPS, target: null, sent: null })
   }
+  const swap =
+    view && other && hasBase && asked && isStill
+      ? {
+          label: isOther
+            ? t.placing.swap[asked as keyof typeof t.placing.swap]
+            : (textOf(view.public, other).swap ?? ''),
+          act: () => start(isOther ? null : other),
+        }
+      : null
   const cancel = () => {
+    // A trial taken back keeps the choice between the two pieces that may go there.
+    if (!isLaterStep && isOther && hasBase && selection) return start(other)
     if (!isLaterStep) return setDraft(null)
     asksFocus.current = true
     setDraft({ moment, piece: wanted, steps: steps.slice(0, -1), target: null, sent: null })
@@ -223,6 +241,7 @@ export function usePlacing(
     offer,
     canConfirm,
     start,
+    swap,
     cancel,
     confirm,
     measureBar,

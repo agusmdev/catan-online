@@ -31,11 +31,12 @@ WASH = np.array([0.55, 0.68, 0.72])  # how much a hollow takes from red, green a
 SMALL_ROUND = 0.006  # radius of the edges that the normal picture rounds
 
 
-def family(name, models, size=2048, double_sided=False):
+def family(name, models, size=2048, double_sided=False, low_apart=False):
     """Build every model, bake them together and write assets/src3d/.build/<name>/ for pack.ts.
 
     models: {node name: function}. size: side of the atlas, 1024 or 2048. double_sided: only for
-    things without thickness, such as sails. In --draft the atlas has half the size.
+    things without thickness, such as sails. low_apart: `x_low` goes only into the file of the low
+    level, which saves the others its download. In --draft the atlas has half the size.
     """
     start = time.time()
     args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
@@ -56,7 +57,7 @@ def family(name, models, size=2048, double_sided=False):
     save_atlas(bake(built, parts, side, draft), out)
     baked = time.time()
     export(name, built, out)
-    settings = dict(family=name, size=side, doubleSided=double_sided, draft=draft or "--only" in args)
+    settings = dict(family=name, size=side, doubleSided=double_sided, lowApart=low_apart, draft=draft or "--only" in args)
     (out / "family.json").write_text(json.dumps(settings))
     print(f"{name}: shapes {made - start:.1f} s, atlas {unwrapped - made:.1f} s, bake {baked - unwrapped:.1f} s, export {time.time() - baked:.1f} s")
 

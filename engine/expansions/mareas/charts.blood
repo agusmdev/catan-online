@@ -401,7 +401,7 @@ pub fn mareas_setup(scenario: MareasScenario, config: Config, mut chance: Chance
         fresh: []
         moved: false
         corsair: .Some(start ?? mareas_open_sea(board, frame))
-        flags: [0 for _seat in 0..seats]
+        flags: []
         hidden
     }
     ExpansionSetup { board, robber, part: tide.part() }

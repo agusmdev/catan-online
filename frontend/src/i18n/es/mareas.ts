@@ -55,6 +55,102 @@ export const mareas = (terms: Terms) => {
         goal: flag(1),
       },
     },
+    /** What the pictures of the board show, for who does not see them. */
+    board: {
+      title: (name: string) => `${name}, en el tablero`,
+      ships: (name: string, places: string[]) =>
+        `${ship.count(places.length)} de color ${name}: ${places.join('; ')}`,
+      corsair: (place: string) => `${capitalize(corsair.the)} está en ${place}`,
+      flag: (name: string, place: string) => `Bandera de color ${name}. ${place}`,
+      light: (name: string | null, place: string) =>
+        `${name ? `Faro encendido de color ${name}` : 'Faro apagado'} en ${place}`,
+      lair: (left: number, place: string) =>
+        left > 0
+          ? `La guarida, con fuerza ${left}, está en ${place}`
+          : `Las ruinas de la guarida están en ${place}`,
+    },
+    guide: {
+      progress: 'Cómo va cada quien',
+      /** What a player has: flags, what counts for the goal, and ships in the box. */
+      flags: (amount: number) => plural(amount, { one: '1 bandera', other: `${amount} banderas` }),
+      shipsLeft: (amount: number) => `${ship.count(amount)} por usar`,
+      lifted: (amount: number) =>
+        plural(amount, { one: '1 hexágono de niebla', other: `${amount} hexágonos de niebla` }),
+      lights: (amount: number) => plural(amount, { one: '1 faro', other: `${amount} faros` }),
+      hits: (amount: number) => plural(amount, { one: '1 golpe', other: `${amount} golpes` }),
+      prize: 'objetivo cumplido',
+      lair: (left: number) => (left > 0 ? `Fuerza de la guarida: ${left}.` : 'La guarida cayó.'),
+      dark: (amount: number) =>
+        plural(amount, { one: 'Queda 1 faro apagado.', other: `Quedan ${amount} faros apagados.` }),
+      rules: 'Lo que cambia',
+      /** Each with the sign beside it. */
+      list: [
+        {
+          sign: 'ship',
+          rule: `${capitalize(ship.a)} cuesta 1 de ${terms.wood.one} y 1 de ${terms.wool.one}. Va por el agua y la costa, desde una construcción tuya o desde otro ${ship.one} tuyo. Al empezar, y con la carta ${terms.road_building.title}, puedes colocar ${ship.many} en lugar de ${terms.road.many}.`,
+        },
+        {
+          sign: 'island',
+          rule: `Una vez por turno puedes mover ${ship.a} que tenga un extremo libre, si no es de este turno. ${capitalize(ship.theMany)} cuentan para ${terms.longest_road.the}. Se unen a tus ${terms.road.many} solo en una construcción tuya.`,
+        },
+        {
+          sign: 'flag',
+          rule: `Tu primer ${settlement.one} en una isla donde no tienes nada planta una bandera, que da puntos para siempre.`,
+        },
+        {
+          sign: 'corsair',
+          rule: `Con un 7 o un ${terms.knight.one} puedes mover ${corsair.the} en lugar de ${terms.robber.the}: cierra su hexágono a ${ship.theMany} y le roba a quien navega ahí.`,
+        },
+        {
+          sign: 'fair',
+          rule: `${capitalize(fair.a)} te da la carta que elijas, una por ${settlement.one} y dos por ${terms.city.one}.`,
+        },
+        {
+          sign: 'fog',
+          rule: 'La niebla se levanta cuando llegas a una de sus esquinas, y te da una carta de lo que había debajo.',
+        },
+      ] as const,
+    },
+    /** What the player puts on the board: see PieceText in features/expansions/parts.ts. */
+    pieces: {
+      ship: {
+        name: ship.title,
+        ask: `Elige dónde va tu ${ship.one}`,
+        trial: `¿${capitalize(ship.a)} aquí?`,
+        confirm: 'Construir',
+      },
+      'free-ship': {
+        name: ship.title,
+        ask: `Elige dónde va tu ${ship.one}`,
+        trial: `¿${capitalize(ship.a)} aquí?`,
+        confirm: 'Colocar',
+        swap: `Mejor ${ship.a}`,
+      },
+      'ship-from': {
+        name: `${ship.title} ya ${ship.agree('colocad')}`,
+        ask: `Elige qué ${ship.one} se mueve`,
+        trial: `¿Este ${ship.one}?`,
+        confirm: 'Mover',
+      },
+      'ship-to': {
+        name: `Mover ${ship.a}`,
+        ask: 'Elige adónde va',
+        trial: '¿Lo mueves aquí?',
+        confirm: 'Mover',
+      },
+      corsair: {
+        name: corsair.title,
+        ask: `Elige adónde va ${corsair.the}`,
+        trial: `¿Mueves ${corsair.the} aquí?`,
+        confirm: 'Mover',
+        swap: `Mejor ${corsair.the}`,
+      },
+    },
+    strike: {
+      action: 'Golpear',
+      /** It starts with the word of the button. */
+      name: `Golpear la guarida por 1 de ${terms.wood.one} y 1 de ${terms.ore.one}, da 1 punto`,
+    },
     toWin: (points: number) => `Gana quien llega a ${points} puntos.`,
     choose: {
       own: (count: number) =>
@@ -65,13 +161,6 @@ export const mareas = (terms: Terms) => {
       other: (names: string[]) =>
         `${listAnd(names)} ${plural(names.length, { one: 'elige', other: 'eligen' })} en ${fair.the}.`,
       take: (resource: ResourceCode) => `Tomar ${terms[resource].one}`,
-    },
-    /** Placing a ship, and its row in the panel for building. */
-    ship: {
-      name: ship.title,
-      ask: `Elige dónde va tu ${ship.one}`,
-      trial: `¿${capitalize(ship.a)} aquí?`,
-      confirm: 'Construir',
     },
     steal: {
       own: (targets: string[]) => `Elige a quién le roba ${corsair.the}: ${listOr(targets)}.`,

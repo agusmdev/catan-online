@@ -42,6 +42,12 @@ export const placing = (terms: Terms) => {
           ? `La ${road.agree('segund')} puede salir de la ${road.agree('primer')}.`
           : 'Después sigue tu turno.',
     },
+    /** Back to what the phase asks for, from what an expansion puts in its place. */
+    swap: {
+      road: `Mejor ${road.a}`,
+      settlement: `Mejor ${settlement.a}`,
+      robber: `Mejor ${robber.the}`,
+    },
     /** The question about the piece on trial. */
     trial: {
       road: `¿${capitalize(road.a)} aquí?`,

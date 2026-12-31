@@ -9,7 +9,8 @@ import { HEX_SIDES, layoutOf, type Place, type Point } from './geometry'
 
 const CORNER_SIDES = ['n', 'ne', 'se', 's', 'sw', 'nw'] as const
 
-function hexName(board: Board, hex: Hex): string {
+/** What the hex is, where its place in a row says which one. */
+export function hexName(board: Board, hex: Hex): string {
   const content = board.hexes[hex]
   if (content.type === 'land') return t.board.hex(content.terrain, content.number)
   if (content.type === 'fair') return t.board.hex('fair', content.number)
@@ -23,6 +24,9 @@ function portName(board: Board, edges: Edge[]): string | undefined {
   return port && t.board.port(port.type === 'any' ? undefined : port.resource)
 }
 
+/** Many hexes have this same name, and no number: only their place tells them apart. */
+const isWild = (board: Board, hex: Hex) => ['sea', 'fog'].includes(board.hexes[hex].type)
+
 const COMPASS = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'] as const
 
 /** Out at sea, where a place of an expansion may touch no land: the nearest land, and the way from it. */
@@ -33,7 +37,7 @@ function fromLand(board: Board, corners: readonly number[]) {
   const ends = corners.map(corner => real(map.corners[corner]))
   const mean = (axis: 'x' | 'y') => ends.reduce((sum, end) => sum + end[axis], 0) / ends.length
   const ways = map.hexes
-    .filter(({ hex }) => board.hexes[hex].type !== 'sea')
+    .filter(({ hex }) => !isWild(board, hex))
     .map(({ hex, x, y }) => {
       const centre = real({ x, y })
       return { hex, x: mean('x') - centre.x, y: mean('y') - centre.y }
@@ -45,7 +49,10 @@ function fromLand(board: Board, corners: readonly number[]) {
 
 export function placeName(board: Board, { at, id }: Place): string {
   const { map, edgeRuns } = layoutOf(board)
-  if (at === 'hex') return hexName(board, id)
+  if (at === 'hex') {
+    const name = hexName(board, id)
+    return isWild(board, id) ? t.board.hexAtSea(name, fromLand(board, map.hexes[id].corners)) : name
+  }
   if (at === 'port') return portName(board, [id]) ?? ''
   if (at === 'corner') {
     const { hexes, edges } = map.corners[id]

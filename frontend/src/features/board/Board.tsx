@@ -125,7 +125,7 @@ export function Board({
   const parts = view.public.expansion && partsOf(view.public.expansion)
   const { Layer, flat } = parts ?? {}
   const art = flat?.art
-  const pageName = isLarge ? 'board/page-large' : 'board/page'
+  const pageName = flat?.page?.(board) ?? (isLarge ? 'board/page-large' : 'board/page')
   const region = useRef<HTMLElement>(null)
   const frame = useRef<HTMLDivElement>(null)
   const world = useRef<HTMLDivElement>(null)
@@ -176,7 +176,7 @@ export function Board({
   useEffect(() => {
     if (!wanted) return
     let stale = false
-    const files = boardPreload(wanted, isLarge)
+    const files = boardPreload(wanted, pageName.endsWith('-large'), art)
     if (art) files.push(...expansionPreload(art, wanted))
     void Promise.all(files.map(load)).then(() => {
       if (stale) return
@@ -187,7 +187,7 @@ export function Board({
     return () => {
       stale = true
     }
-  }, [wanted, isLarge, art])
+  }, [wanted, pageName, art])
 
   // The choice is made or given up: back to where the player was looking.
   useEffect(() => {
@@ -306,6 +306,7 @@ export function Board({
             <>
               <div aria-hidden>
                 <Sprite name={pageName} x={0} y={0} density={density} />
+                {flat?.Shore && <flat.Shore board={board} density={density} />}
                 <Tiles board={board} density={density} />
                 {flat?.Ground && <flat.Ground view={view.public} density={density} />}
                 <Blocked at={island.hexCentres[robber]} />

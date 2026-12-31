@@ -1,0 +1,424 @@
+/// The phases of Mareas (contracts/mareas.md, "Phases and moves"), explored like those of the base game: every state
+/// that a few small games can reach within a number of moves, and every kind of move in each of them.
+///
+///     mareas [MOVES]     how far to look. verify.sh uses the default
+///
+/// The table below is written from the contract, not from the engine. In every state each seat tries one move of every
+/// kind that the table forbids, and it must be refused; who must act must have a legal default; and after each move the
+/// next phase must be one that the table allows.
+namespace phases.mareas
+
+struct Broken { what: str }
+
+fn must(holds: bool, what: str) fails { Broken } {
+    if !holds { fail Broken { what: what.clone() } }
+}
+
+struct World {
+    name: str
+    root: engine.State
+    /// The rolls that are tried.
+    dice: Vec<[u8; 2]>
+    /// The most places tried for one kind of move, so that the games stay small.
+    places: u64
+}
+
+const FIRST: engine.Turn = engine.Turn { number: 4, first: 0, active: 0, development_played: false, bought: engine.NO_DEVELOPMENT }
+
+/// A new game of three. Nobody has anything.
+fn fresh(scenario: engine.MareasScenario) -> engine.State {
+    let bytes: Vec<u8> = [(i * 37 % 251).to_u8() for i in 0..engine.MAREAS_ENTROPY]
+    let chance = engine.Chance.new(bytes)
+    let config = engine.Config { mode: .Variable, colours: [engine.COLOUR_ALL[i] for i in 0..3] }
+    engine.generation_with(config, .Some(.Mareas(scenario)), mut chance)
+}
+
+fn started(scenario: engine.MareasScenario) -> engine.State {
+    let state = fresh(scenario)
+    state.phase = .Main { turn: FIRST, dice: [5, 6], trade: engine.Trade.none() }
+    state
+}
+
+fn give(mut state: engine.State, seat: u8, cards: [u8; 5]) { state.receive(seat, engine.ResourceCounts { by: [cards[0], cards[1], cards[2], cards[3], cards[4], 0, 0, 0] }) }
+
+/// Seat 0 has this card from an earlier turn.
+fn hold(mut state: engine.State, card: engine.DevelopmentCard) {
+    let deck: Vec<engine.DevelopmentCard> = []
+    let taken = false
+    for one in state.deck {
+        if one == card && !taken { taken = true } else { deck.push(one) }
+    }
+    state.deck = deck
+    state.players[0].development.by[card.index()] += 1
+}
+
+/// The first hexes of the open sea without a ship and without the corsair.
+fn waters(state: engine.State) -> Vec<u8> {
+    let tide = state.tide()
+    let frame = engine.frame_of(state.roads.len())
+    let found: Vec<u8> = []
+    for hex in 0..state.board.hexes.len().to_u8() {
+        if state.board.hexes[hex] != .Sea || tide.corsair == .Some(hex) { continue }
+        let open = true
+        for edge in engine.hex_edges(frame, hex) { open = open && engine.mareas_edge_at_sea(state.board, edge) && tide.ships[edge].is_none() }
+        if open { found.push(hex) }
+    }
+    found
+}
+
+/// Ships of these seats around the hex, one each.
+fn moor(mut state: engine.State, hex: u8, seats: Vec<u8>) {
+    let tide = state.tide()
+    let edges = [edge for edge in engine.hex_edges(engine.frame_of(state.roads.len()), hex)]
+    for i in 0..seats.len() { tide.ships[edges[i * 2]] = .Some(seats[i]) }
+    state.set_tide(tide)
+}
+
+/// Edges at this corner with sea on both sides.
+fn sea_edges(state: engine.State, corner: u8) -> Vec<u8> {
+    [edge for edge in engine.corner_edges(engine.frame_of(state.roads.len()), corner) if !engine.edge_on_land(state.board, edge)]
+}
+
+/// The three players at the first fair: a city and two settlements. With the dice of its number.
+fn market() -> (engine.State, [u8; 2]) {
+    let state = started(.Ferias)
+    let frame = engine.frame_of(state.roads.len())
+    let dice: [u8; 2] = [1, 1]
+    for hex in 0..state.board.hexes.len().to_u8() {
+        let .Fair { number } = state.board.hexes[hex] else { continue }
+        let corners = [one for one in engine.hex_corners(frame, hex)]
+        for seat in 0..3u8 { state.buildings[corners[seat.to_u64() * 2]] = .Some(engine.Building { seat, piece: if seat == 0 { .City } else { .Settlement } }) }
+        dice = [std.num.min(number - 1, 6), number - std.num.min(number - 1, 6)]
+        break
+    }
+    state.phase = .Roll { turn: FIRST }
+    (state, dice)
+}
+
+fn worlds() -> Vec<World> {
+    let setup = fresh(.Collar)
+    setup.phase = .SetupSettlement { first: 0, round: 1, active: 0 }
+    let made = market()
+    let fair = made.0
+    // The supply has two cards, and the fair owes four.
+    let scarce = fair.clone()
+    let rest = scarce.supply
+    rest.by[0] -= 1
+    rest.by[3] -= 1
+    scarce.players[2].resources = rest
+    scarce.supply = engine.ResourceCounts { by: [1, 0, 0, 1, 0, 0, 0, 0] }
+    // Two opponents share a hex of the sea, one is alone on the next, and the active player has every way to send the
+    // corsair there: a 7, and a Knight before or after the roll.
+    let raid = started(.DosOrillas)
+    let open = waters(raid)
+    moor(mut raid, open[0], [1, 2])
+    let lone = waters(raid)
+    moor(mut raid, lone[0], [1])
+    give(mut raid, 1, [1, 0, 0, 0, 0])
+    give(mut raid, 2, [0, 1, 0, 0, 0])
+    hold(mut raid, .Knight)
+    raid.phase = .Roll { turn: FIRST }
+    let heavy = raid.clone()
+    give(mut heavy, 1, [7, 0, 0, 0, 0])
+    // A lair with one strike left in it, and one at full strength.
+    let lair = started(.Guarida)
+    if lair.tide().scene is .Guarida { lair: den, .. } { moor(mut lair, den, [0, 1]) }
+    give(mut lair, 0, [2, 0, 0, 0, 2])
+    let last = lair.clone()
+    let tide = last.tide()
+    if tide.scene is .Guarida { lair: den, .. } {
+        tide.scene = .Guarida { lair: den, left: 1, hits: [2, 3, 0], struck: false }
+        last.set_tide(tide)
+    }
+    // Free roads that may be ships, a ship to buy and one to move.
+    let fleet = started(.Archipielago)
+    let coast: u8 = 0
+    while !(engine.expansion_starts_at(engine.views_public(fleet), coast) && !sea_edges(fleet, coast).is_empty()) { coast += 1 }
+    fleet.buildings[coast] = .Some(engine.Building { seat: 0, piece: .Settlement })
+    let tied = fleet.tide()
+    tied.ships[sea_edges(fleet, coast)[0]] = .Some(0)
+    fleet.set_tide(tied)
+    give(mut fleet, 0, [1, 0, 1, 0, 0])
+    hold(mut fleet, .RoadBuilding)
+    [
+        World { name: "setup", root: setup, dice: [[1, 2]], places: 2 }
+        World { name: "fair", root: fair, dice: [made.1], places: 5 }
+        World { name: "scarce", root: scarce, dice: [made.1], places: 5 }
+        World { name: "raid", root: raid, dice: [[3, 4], [1, 1]], places: 6 }
+        World { name: "discard", root: heavy, dice: [[3, 4]], places: 3 }
+        World { name: "lair", root: lair, dice: [[1, 1]], places: 2 }
+        World { name: "last strike", root: last, dice: [[1, 1]], places: 2 }
+        World { name: "fleet", root: fleet, dice: [[1, 1]], places: 3 }
+    ]
+}
+
+// ---- The table of the contract, with the rows of the base game that Mareas widens ----
+
+@derive(Copy, Eq)
+enum Kind { FirstHome, FirstWay, Roll, Discard, MoveRobber, MoveCorsair, Steal, StealAtSea, Choose, Knight, FreeRoads, OtherCard, Sail, Build, Trade, EndTurn, Never }
+
+fn kind_of(m: engine.Move) -> Kind {
+    match m {
+        .PlaceSettlement { .. } => .FirstHome
+        .PlaceRoad { .. } => .FirstWay
+        .RollDice => .Roll
+        .Discard { .. } => .Discard
+        .MoveRobber { .. } => .MoveRobber
+        .Steal { .. } => .Steal
+        .PlayKnight => .Knight
+        .PlayRoadBuilding => .FreeRoads
+        .PlayYearOfPlenty { .. } | .PlayMonopoly { .. } => .OtherCard
+        .BuildRoad { .. } | .BuildSettlement { .. } | .BuildCity { .. } | .BuyDevelopment => .Build
+        .EndTurn => .EndTurn
+        .RollFirst => .Never
+        .Expansion { move_ } => {
+            let .Mareas { move_: one } = move_ else { return .Never }
+            match one {
+                .PlaceShip { .. } => .FirstWay
+                .MoveCorsair { .. } => .MoveCorsair
+                .StealAtSea { .. } => .StealAtSea
+                .ChooseGood { .. } => .Choose
+                .BuildShip { .. } | .MoveShip { .. } | .Strike => .Sail
+            }
+        }
+        _ => .Trade
+    }
+}
+
+fn allows(state: engine.State, seat: u8, kind: Kind) -> bool {
+    let is_card = kind is .Knight | .FreeRoads | .OtherCard
+    match state.phase {
+        .SetupSettlement { active, .. } => active == seat && kind == .FirstHome
+        .SetupRoad { active, .. } => active == seat && kind == .FirstWay
+        .Roll { turn } => turn.active == seat && (kind == .Roll || is_card)
+        .Discard { pending, .. } => pending.contains(seat) && kind == .Discard
+        .MoveRobber { turn, .. } => turn.active == seat && (kind is .MoveRobber | .MoveCorsair)
+        .Steal { turn, .. } => turn.active == seat && kind == .Steal
+        .Main { turn, .. } => turn.active == seat && (is_card || (kind is .Sail | .Build | .Trade | .EndTurn))
+        .RoadBuilding { turn, .. } => turn.active == seat && kind == .FirstWay
+        .Expansion { turn, phase: outer } => {
+            let .Mareas { phase } = outer else { return false }
+            match phase {
+                .StealAtSea { .. } => turn.active == seat && kind == .StealAtSea
+                .ChooseGood { owed, .. } => kind == .Choose && [one for one in owed if one.seat == seat].len() > 0
+            }
+        }
+        _ => false
+    }
+}
+
+fn name_of(phase: engine.Phase) -> str {
+    match phase {
+        .SetupSettlement { .. } => "setup_settlement"
+        .SetupRoad { .. } => "setup_road"
+        .Roll { .. } => "roll"
+        .Discard { .. } => "discard"
+        .MoveRobber { .. } => "move_robber"
+        .Steal { .. } => "steal"
+        .Main { .. } => "main"
+        .RoadBuilding { .. } => "road_building"
+        .Finished { .. } => "finished"
+        .Expansion { phase: outer, .. } => {
+            let .Mareas { phase: one } = outer else { return "another" }
+            if one is .StealAtSea { .. } { "steal_at_sea" } else { "choose_good" }
+        }
+        _ => "another"
+    }
+}
+
+/// The phase that comes back after a card or a 7.
+fn back(phase: engine.Phase) -> str {
+    let resume: Option<engine.Resume> = match phase {
+        .MoveRobber { resume, .. } => .Some(resume)
+        .Steal { resume, .. } => .Some(resume)
+        .RoadBuilding { resume, .. } => .Some(resume)
+        .Expansion { phase: outer, .. } => if outer is .Mareas { phase: one } && one is .StealAtSea { resume, .. } { .Some(resume) } else { .None }
+        _ => .None
+    }
+    let .Some(one) = resume else { return "another" }
+    if one is .Roll { "roll" } else { "main" }
+}
+
+/// The column "next phase".
+fn next_fits(before: engine.State, kind: Kind, after: engine.State) -> bool {
+    let from = name_of(before.phase)
+    let to = name_of(after.phase)
+    if to == "finished" { return from != "setup_road" }
+    match kind {
+        .FirstHome => to == "setup_road"
+        .FirstWay => if from == "setup_road" { to == "setup_settlement" || to == "roll" } else { to == "road_building" || to == back(before.phase) }
+        .Roll => to == "main" || to == "choose_good" || to == "discard" || to == "move_robber"
+        .Discard => to == if waiting(before) > 1 { "discard" } else { "move_robber" }
+        .MoveRobber => to == "steal" || to == back(before.phase)
+        // R-MAR-43: only two or more opponents there leave a choice.
+        .MoveCorsair => to == if sailors(after) > 1 { "steal_at_sea" } else { back(before.phase) }
+        .Steal | .StealAtSea => to == back(before.phase)
+        .Choose => to == if waiting(after) > 0 { "choose_good" } else { "main" }
+        .Knight => to == "move_robber"
+        .FreeRoads => to == "road_building"
+        .OtherCard | .Sail | .Build | .Trade => to == from
+        .EndTurn => to == "roll"
+        .Never => false
+    }
+}
+
+fn waiting(state: engine.State) -> u64 { [seat for seat in 0..3u8 if allows(state, seat, .Discard) || allows(state, seat, .Choose)].len() }
+
+/// Opponents of the active player with a ship beside the corsair.
+fn sailors(state: engine.State) -> u64 {
+    let tide = state.tide()
+    let .Some(turn) = state.phase.turn() else { return 0 }
+    let .Some(hex) = tide.corsair else { return 0 }
+    let there: Vec<u8> = []
+    for edge in engine.hex_edges(engine.frame_of(state.roads.len()), hex) {
+        if tide.ships[edge] is .Some(seat) && seat != turn.active && !there.contains(seat) { there.push(seat) }
+    }
+    there.len()
+}
+
+/// One move of each kind, for where the table forbids it.
+fn samples() -> Vec<engine.Move> {
+    let own: Vec<engine.MareasMove> = [.BuildShip(0), .PlaceShip(0), .MoveShip { origin: 0, edge: 1 }, .MoveCorsair(0), .StealAtSea(1), .StealAtSea(0), .Strike, .ChooseGood(.Wood), .ChooseGood(.Wheat)]
+    let all: Vec<engine.Move> = [.Expansion(.Mareas(one)) for one in own]
+    let base: Vec<engine.Move> = [.RollFirst, .PlaceSettlement(0), .PlaceRoad(0), .RollDice, .PlayKnight, .PlayRoadBuilding, .PlayMonopoly(.Wood), .Discard(engine.cards_of(.Wood, 1)), .MoveRobber(0), .Steal(1), .BuildRoad(0), .BuildSettlement(0), .BuildCity(0), .BuyDevelopment, .EndTurn]
+    for one in base { all.push(one) }
+    all
+}
+
+fn is_legal(state: engine.State, seat: u8, move_: engine.Move) -> bool { engine.bot_is_legal(engine.views_seat(state, seat), move_) }
+
+fn key_of(state: engine.State) -> str {
+    let w = std.bytes.Bytes.with_capacity(12000)
+    state.write(mut w)
+    w.to_str() ?? ""
+}
+
+fn look(world: World, state: engine.State, all: Vec<engine.Move>) fails { Broken } {
+    let at = "${world.name}, ${name_of(state.phase)}"
+    must(engine.state_is_sound(state), "$at: a state that the engine would refuse")?
+    let must_act = engine.views_public(state).must_act
+    must(state.phase is .Finished { .. } || !must_act.is_empty(), "$at: nobody must act")?
+    for seat in 0..3u8 {
+        for one in all {
+            if !allows(state, seat, kind_of(one)) { must(!is_legal(state, seat, one), "$at: seat $seat may do something else")? }
+        }
+        let legal = engine.legal_moves(engine.views_seat(state, seat))
+        must(must_act.contains(seat) == legal.default.is_some(), "$at: O-TIME-3: a default")?
+        if legal.default is .Some(one) { must(is_legal(state, seat, one) && allows(state, seat, kind_of(one)), "$at: O-TIME-4: an illegal default")? }
+        for one in legal.moves { must(kind_of(one) == .Trade || allows(state, seat, kind_of(one)), "$at: a move of the list that the table forbids")? }
+    }
+}
+
+/// The moves tried from here: all kinds, with at most `places` of each, and the default.
+fn tries(world: World, state: engine.State) -> Vec<(u8, engine.Move)> {
+    let list: Vec<(u8, engine.Move)> = []
+    for seat in engine.views_public(state).must_act {
+        let legal = engine.legal_moves(engine.views_seat(state, seat))
+        let kinds: Vec<(Kind, bool, u64)> = []
+        for one in legal.moves {
+            let kind = kind_of(one)
+            if kind == .Trade { continue }
+            // Roads and ships are counted apart: both must be tried.
+            let own = one is .Expansion { .. }
+            let count: u64 = 1
+            for i in 0..kinds.len() {
+                if kinds[i].0 == kind && kinds[i].1 == own {
+                    kinds[i] = (kind, own, kinds[i].2 + 1)
+                    count = kinds[i].2
+                }
+            }
+            if count == 1 { kinds.push((kind, own, 1)) }
+            // The corsair goes where ships are, which may be any place of the list.
+            let lands = one is .Expansion { move_: outer } && outer is .Mareas { move_: inner } && inner is .MoveCorsair { hex } && moored(state, hex)
+            if count <= world.places || lands || one is .Expansion { move_: .Mareas { move_: .Strike } } { list.push((seat, one)) }
+        }
+        if legal.default is .Some(one) && !legal.moves.contains(one) { list.push((seat, one)) }
+    }
+    list
+}
+
+fn moored(state: engine.State, hex: u8) -> bool {
+    let tide = state.tide()
+    for edge in engine.hex_edges(engine.frame_of(state.roads.len()), hex) {
+        if tide.ships[edge].is_some() { return true }
+    }
+    false
+}
+
+struct Seen { states: u64, moves: u64, phases: Vec<str> }
+
+/// Looks around until the moves or the states run out: the number of states keeps the time short.
+fn explore(world: World, most_moves: u64, most_states: u64) -> Seen fails { Broken } {
+    let seen = Seen { states: 1, moves: 0, phases: [] }
+    let known: Map<str, bool> = Map.new<str, bool>()
+    known.insert(key_of(world.root), true)
+    let front: Vec<engine.State> = [world.root.clone()]
+    let all = samples()
+    for _depth in 0..most_moves {
+        if seen.states > most_states { break }
+        let next: Vec<engine.State> = []
+        for state in front {
+            look(world, state, all)?
+            if !seen.phases.contains(name_of(state.phase)) { seen.phases.push(name_of(state.phase)) }
+            for one in tries(world, state) {
+                for n in 0..if one.1 == .RollDice { world.dice.len() } else { 1u64 } {
+                    let roll = world.dice[n]
+                    let bytes: Vec<u8> = Vec.filled(160, 0)
+                    bytes[3] = roll[0] - 1
+                    bytes[7] = roll[1] - 1
+                    let s = engine.Step { state: state.clone(), seat: one.0, chance: engine.Chance.new(bytes), log: engine.Log.new() }
+                    s.run(one.1)
+                    seen.moves += 1
+                    must(next_fits(state, kind_of(one.1), s.state), "${world.name}: from ${name_of(state.phase)} to ${name_of(s.state.phase)}")?
+                    let key = key_of(s.state)
+                    if known.lookup(key) is .Some(_) { continue }
+                    known.insert(key, true)
+                    seen.states += 1
+                    next.push(s.state.clone())
+                }
+            }
+        }
+        front = next
+    }
+    for state in front {
+        look(world, state, all)?
+        if !seen.phases.contains(name_of(state.phase)) { seen.phases.push(name_of(state.phase)) }
+    }
+    seen
+}
+
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let most: u64 = if args.len() > 0 { std.num.parse_u64(args[0]) ?? 8 } else { 8 }
+        let phases: Vec<str> = []
+        let states: u64 = 0
+        let moves: u64 = 0
+        for world in worlds() {
+            try {
+                let seen = explore(world, most, 1500)?
+                states += seen.states
+                moves += seen.moves
+                for one in seen.phases {
+                    if !phases.contains(one) { phases.push(one.clone()) }
+                }
+                std.sys.Stdio.write_out("${world.name}: ${seen.states} states, ${seen.moves} moves\n")?
+            } catch {
+                Broken { what } => {
+                    std.sys.Stdio.write_out("BROKEN $what\n")?
+                    return 1
+                }
+                std.sys.IoError { path, kind } => fail std.sys.IoError { path, kind }
+            }
+        }
+        // No promise may be empty.
+        for one in ["setup_settlement", "setup_road", "roll", "discard", "move_robber", "steal_at_sea", "choose_good", "road_building", "main"] {
+            if !phases.contains(one) {
+                std.sys.Stdio.write_out("BROKEN no game reaches $one\n")?
+                return 1
+            }
+        }
+        std.sys.Stdio.write_out("phases of Mareas: $states states and $moves moves, every promise holds\n")?
+        0
+    }
+}

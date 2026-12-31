@@ -15,11 +15,15 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffe
 document.body.append(renderer.domElement)
 const nodes = new Map() // name: object with its meshes
 let board
+let waves
 const hall = {} // light: numbers. day, night: { environment, room }
 
 export async function start(boardJson, folder) {
   board = boardJson
   hall.light = await (await fetch(`${folder}/hall_light.json`)).json()
+  waves = await new THREE.TextureLoader().loadAsync(`${folder}/water_normal.webp`)
+  waves.wrapS = waves.wrapT = THREE.RepeatWrapping
+  waves.channel = 1
   for (const time of ['day', 'night']) {
     const { environment, room } = hall.light[time]
     hall[time] = { environment: await new HDRLoader().loadAsync(`${folder}/${environment.file}`), room: await new THREE.TextureLoader().loadAsync(`${folder}/${room}`) }
@@ -190,6 +194,110 @@ function game(low, time) {
   return scene
 }
 
+// ---- a board of Mareas: assets/src3d/mareas/README.md has these numbers for the code of the game
+
+/** Rows of the frame. ~ sea, a letter for a terrain, G fair, ? fog, C corsair, I and i lighthouse lit and dark, X lair, x its ruin. */
+const CHARTS = {
+  small: '~PF~i GWM~~? HMCWH~? ~MGDP~~? WHPF~X~ MW~x~? ~I~~G',
+  large: '~PFW~~H HWMPF~?W FPWHMC~~F ~MFDPHF~IG WHPFM~~X? MWHPW~~P ~i~~xMG',
+}
+const LETTERS = { F: 'forest', H: 'hills', P: 'pasture', W: 'fields', M: 'mountains', D: 'desert', G: 'fair' }
+const WATER = -0.1
+const BEACHED = -0.035
+export const WIDER = { small: 1.48, large: 1.8 }
+/** How far the things on the table move away from a longer rim. */
+const ASIDE = {
+  small: { candle: [1.2, -0.4], flame: [1.2, -0.4], coins: [0.5, 0.2], map: [-0.7, -0.2], nuts: [-3.0, 0], dicecup: [0.9, 0] },
+  large: { candle: [3.0, -0.6], flame: [3.0, -0.6], coins: [2.0, 0.6], map: [-2.4, -0.4], nuts: [-4.8, 0], tankard: [1.7, 0], dicecup: [2.7, 0] },
+}
+
+function archipelago(low, time, size) {
+  const scene = new THREE.Scene()
+  const hexes = CHARTS[size].split(' ').flatMap((row, r) => [...row].map((letter, c) => ({ letter, x: (c - (row.length - 1) / 2) * 2 * SX, z: (r - 3) * 1.5 })))
+  const landAt = (x, z) => hexes.some(h => LETTERS[h.letter] && Math.hypot(h.x - x, h.z - z) < 0.1)
+  const seen = {}
+  hexes.forEach(({ letter, x, z }, i) => {
+    const kind = LETTERS[letter]
+    if (kind) {
+      seen[kind] = (seen[kind] ?? 0) + 1
+      put(scene, `terrain_${kind}_${seen[kind] % 2 ? 'a' : 'b'}`, x, z)
+      put(scene, 'shore', x, z, { turn: (i * Math.PI) / 3 })
+      if (kind === 'desert') put(scene, 'robber', x - 0.42, z)
+      else put(scene, 'token', x, z, { y: 0.01 })
+    }
+    if (letter === '?') put(scene, 'fog', x, z, { turn: (i * Math.PI) / 3 })
+    if (letter === 'C') put(scene, 'corsair', x, z, { y: WATER })
+    if (letter === 'X') put(scene, 'lair', x, z, { y: WATER })
+    if (letter === 'x') put(scene, 'lair_ruin', x, z, { y: WATER })
+    if (letter === 'I' || letter === 'i') {
+      const tower = put(scene, 'lighthouse', x, z, { y: WATER, colour: letter === 'I' ? 'orange' : 'white' })
+      if (letter === 'i') tower.traverse(o => o.isMesh && o.material.name === 'player' && o.material.color.set('#8b8478'))
+      else burns(put(scene, 'lighthouse_flame', x, z, { y: WATER }), time)
+    }
+  })
+  // Each piece by its place on the frame: row, place in the row, and side or corner of that hex.
+  const starts = CHARTS[size].split(' ').map((_, r, all) => all.slice(0, r).join('').length)
+  const hex = (r, c) => hexes[starts[r] + c]
+  const side = (r, c, k) => {
+    const [h, a] = [hex(r, c), (k * Math.PI) / 3]
+    return { x: h.x + SX * Math.cos(a), z: h.z + SX * Math.sin(a), turn: Math.PI / 2 - (k % 3) * (Math.PI / 3), isOpen: !landAt(h.x, h.z) && !landAt(h.x + 2 * SX * Math.cos(a), h.z + 2 * SX * Math.sin(a)) }
+  }
+  const last = size === 'small' ? 4 : 5
+  for (const [r, c, k, colour] of [[3, 5, 0, 'blue'], [3, 5, 1, 'blue'], [3, 5, 5, 'orange'], [2, 5, 2, 'red'], [2, 5, 3, 'red'], [2, 5, 0, 'white'], [last, 4, 0, 'white'], [last, 4, 1, 'red'], [5, 2, 3, 'orange'], [6, 2, 0, 'blue'], [6, 2, 5, 'blue'], [0, 3, 1, 'red'], [0, 3, 2, 'white']]) {
+    const at = side(r, c, k)
+    put(scene, 'ship', at.x, at.z, { y: at.isOpen ? WATER : BEACHED, turn: at.turn, colour })
+  }
+  for (const [r, c, k, colour] of [[3, 2, 1, 'blue'], [3, 2, 2, 'blue'], [1, 1, 0, 'red'], [1, 1, 1, 'red'], [4, 1, 5, 'orange'], [4, 1, 4, 'orange']]) {
+    const at = side(r, c, k)
+    put(scene, 'road', at.x, at.z, { turn: at.turn, colour })
+  }
+  for (const [name, r, c, k, colour] of [['settlement', 3, 2, 1, 'blue'], ['city', 1, 1, 1, 'red'], ['settlement', 4, 1, 4, 'orange'], ['settlement', 6, size === 'small' ? 4 : 6, 4, 'white'], ['settlement', 6, size === 'small' ? 4 : 6, 2, 'blue'], ['settlement', 0, 1, 5, 'orange']]) {
+    const [h, a] = [hex(r, c), (k * Math.PI) / 3 + Math.PI / 6]
+    const [x, z] = [h.x + Math.cos(a), h.z + Math.sin(a)]
+    put(scene, name, x, z, { colour })
+    // Corners with an edge straight up have their other two edges down at the sides: the flag keeps clear of them.
+    const isUp = Math.round((z - 0.5) * 2) % 3 === 0
+    put(scene, 'flag', x + (name === 'city' ? 0.3 : 0.23), z + (isUp ? -0.06 : 0.06), { colour })
+  }
+  for (const [kind, r, c, k] of [['wood', 3, 1, 3], ['any', 4, 0, 2], ['wool', 1, 2, 5]]) {
+    const [h, a] = [hex(r, c), (k * Math.PI) / 3]
+    const [px, pz, turn] = [h.x + 1.5 * SX * Math.cos(a), h.z + 1.5 * SX * Math.sin(a), Math.PI / 2 - a]
+    put(scene, `port_${kind}`, px, pz, { turn })
+    if (nodes.has('port_sign')) put(scene, 'port_sign', px + Math.sin(turn) * 0.15, pz + Math.cos(turn) * 0.15, { y: 0.5 }).rotation.x = -0.5
+  }
+  put(scene, `sea_mareas_${size}`, 0, 0).traverse(o => {
+    if (!o.isMesh) return
+    // As Water in Room.tsx: moving waves, and duller than the file, or every wave is a spark.
+    const at = o.geometry.getAttribute('position')
+    const uv = new Float32Array(at.count * 2)
+    for (let i = 0; i < at.count; i++) uv.set([at.getX(i) / 1.6, at.getZ(i) / 1.6], i * 2)
+    o.geometry.setAttribute('uv1', new THREE.BufferAttribute(uv, 2))
+    o.material = o.material.clone()
+    o.material.roughness = 2.1
+    o.material.normalScale.setScalar(0.45)
+    if (!low) o.material.normalMap = waves
+  })
+  put(scene, `frame_mareas_${size}`, 0, 0)
+  put(scene, 'table', 0, 0)
+  if (nodes.has('hall') && !low) plainly(put(scene, 'hall', 0, 0), { map: hall[time].room })
+  for (const n of nodes.keys())
+    if (PROPS.test(n) && !n.endsWith('_low')) put(scene, n, ...(ASIDE[size][n] ?? [0, 0]))
+  if (nodes.has('flame') && time === 'night') plainly(put(scene, 'flame', ...ASIDE[size].flame), { color: '#ffd890' })
+  return scene
+}
+
+/** Fire is as bright as its own paint. */
+function burns(holder, time) {
+  holder?.traverse(o => {
+    if (!o.isMesh) return
+    o.material = o.material.clone()
+    o.material.emissive.set('#ffffff')
+    o.material.emissiveMap = o.material.map
+    o.material.emissiveIntensity = time === 'night' ? 1.1 : 0.7
+    o.castShadow = false
+  })
+}
+
 /** A table of the voyages: villages and sites among known terrains, with ships in the water between them. Of the
  * other families only the land and the pieces are here: this map has no water, shore or rim of its own yet. */
 const VOYAGES = [
@@ -262,12 +370,13 @@ function shoot(scene, camera, width, height, ratio) {
   return renderer.domElement.toDataURL('image/png')
 }
 
-/** views: [{ width, height, ratio, zoom, at }]. One scene for all of them. map: 'voyages' for the table of that expansion. */
+/** views: [{ width, height, ratio, zoom, at }]. One scene for all of them. map: 'voyages', or 'small' or 'large' of Mareas, for the table of that expansion. */
 export function board3d(time, views, low, map) {
-  const scene = map === 'voyages' ? voyages() : game(low, time)
-  light(scene, time, { shadow: 2048, level: low ? 'low' : 'high' })
-  const pictures = views.map(({ width, height, ratio = 1, zoom = 1, at = [0, 0, 0.45] }) =>
-    shoot(scene, aim(width, height, [10.6 / zoom, 9.4 / zoom], at), width, height, ratio),
+  const scene = map === 'voyages' ? voyages() : map ? archipelago(low, time, map) : game(low, time)
+  light(scene, time, { shadow: 2048, level: low ? 'low' : 'high', wide: WIDER[map] })
+  const fit = { small: [15.4, 12.2], large: [18.6, 12.2] }[map] ?? [10.6, 9.4]
+  const pictures = views.map(({ width, height, ratio = 1, zoom, at = [0, 0, 0.45] }) =>
+    shoot(scene, aim(width, height, zoom ? [10.6 / zoom, 9.4 / zoom] : fit, at), width, height, ratio),
   )
   return { pictures, ...renderer.info.render }
 }

@@ -1079,13 +1079,12 @@ pub fn ExpansionState.read(mut r: Reader) -> ExpansionState fails { Bad } {
             v_corsair = .Some(v_corsair_some)
         }
         r.field(mut o, "flags")?
-        let v_flags: Vec<u8> = []
+        let v_flags: Vec<MareasFlag> = []
         r.byte('[')?
-        while r.item(v_flags.len(), 6)? {
-            let v_flags_item = r.count(0, 9)?.to_u8()
+        while r.item(v_flags.len(), 54)? {
+            let v_flags_item = MareasFlag.read(mut r)?
             v_flags.push(v_flags_item)
         }
-        if v_flags.len() < 3 { fail Bad {} }
         r.field(mut o, "hidden")?
         let v_hidden: Vec<HiddenHex> = []
         r.byte('[')?
@@ -1228,6 +1227,16 @@ pub fn Lighthouse.read(mut r: Reader) -> Lighthouse fails { Bad } {
     }
     r.close(o)?
     Lighthouse { hex: v_hex, seat: v_seat }
+}
+
+pub fn MareasFlag.read(mut r: Reader) -> MareasFlag fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "corner")?
+    let v_corner = r.count(0, 253)?.to_u8()
+    r.field(mut o, "seat")?
+    let v_seat = r.count(0, 5)?.to_u8()
+    r.close(o)?
+    MareasFlag { corner: v_corner, seat: v_seat }
 }
 
 pub fn HiddenHex.read(mut r: Reader) -> HiddenHex fails { Bad } {
@@ -4876,13 +4885,12 @@ pub fn ExpansionView.read(mut r: Reader) -> ExpansionView fails { Bad } {
             v_corsair = .Some(v_corsair_some)
         }
         r.field(mut o, "flags")?
-        let v_flags: Vec<u8> = []
+        let v_flags: Vec<MareasFlag> = []
         r.byte('[')?
-        while r.item(v_flags.len(), 6)? {
-            let v_flags_item = r.count(0, 9)?.to_u8()
+        while r.item(v_flags.len(), 54)? {
+            let v_flags_item = MareasFlag.read(mut r)?
             v_flags.push(v_flags_item)
         }
-        if v_flags.len() < 3 { fail Bad {} }
         r.field(mut o, "points_to_win")?
         let v_points_to_win = r.count(1, 30)?.to_u8()
         r.close(o)?

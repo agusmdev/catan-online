@@ -1,4 +1,4 @@
-import { BOARD_ART, densityFor, sprite, type Density } from '@/lib/art'
+import { BOARD_ART, densityFor, sprite, type Density, type SpriteName } from '@/lib/art'
 import type { Bounds, Point } from './geometry'
 import { findRoom } from './room'
 import { UNIT } from './Sprite'
@@ -30,7 +30,7 @@ export interface CameraStatus {
 }
 
 /** The painted page under the island. */
-export function pageBounds(name: 'board/page' | 'board/page-large'): Bounds {
+export function pageBounds(name: SpriteName): Bounds {
   const [left, top, right, bottom] = sprite(name, '1x').box
   return { left, top, right, bottom }
 }

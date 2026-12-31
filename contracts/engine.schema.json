@@ -2752,10 +2752,10 @@
         },
         "flags": {
           "type": "array",
-          "items": {"type": "integer", "minimum": 0, "maximum": 9},
-          "minItems": 3,
-          "maxItems": 6,
-          "description": "Flags of each seat (R-MAR-30)."
+          "items": {"$ref": "#/$defs/MareasFlag"},
+          "minItems": 0,
+          "maxItems": 54,
+          "description": "Every flag, in the order they were won (R-MAR-30)."
         },
         "hidden": {
           "type": "array",
@@ -2766,6 +2766,17 @@
         }
       },
       "required": ["type", "scene", "ships", "fresh", "moved", "corsair", "flags", "hidden"],
+      "additionalProperties": false
+    },
+    "MareasFlag": {
+      "description": "A flag, which stands at the settlement that won it (R-MAR-30).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "corner": {"$ref": "#/$defs/Corner", "description": "The settlement, or the city that it is now."},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Whose it is."}
+      },
+      "required": ["corner", "seat"],
       "additionalProperties": false
     },
     "HiddenHex": {
@@ -2808,10 +2819,10 @@
         },
         "flags": {
           "type": "array",
-          "items": {"type": "integer", "minimum": 0, "maximum": 9},
-          "minItems": 3,
-          "maxItems": 6,
-          "description": "Flags of each seat (R-MAR-30)."
+          "items": {"$ref": "#/$defs/MareasFlag"},
+          "minItems": 0,
+          "maxItems": 54,
+          "description": "Every flag, in the order they were won (R-MAR-30)."
         },
         "points_to_win": {"type": "integer", "minimum": 1, "maximum": 30, "description": "R-MAR-1."}
       },

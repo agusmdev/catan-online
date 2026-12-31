@@ -158,7 +158,7 @@
     "fresh": [],
     "moved": false,
     "corsair": 14,
-    "flags": [0, 0, 0],
+    "flags": [],
     "hidden": [
       {"hex": 3, "content": {"type": "sea"}},
       {"hex": 4, "content": {"type": "sea"}},

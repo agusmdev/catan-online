@@ -19,9 +19,10 @@ import {
 } from './fixtures'
 import { openBadLine, type BadLine } from './support/bad-line'
 import { deal, giveCards, sql } from './support/game-state'
+import { allHeard, listen } from './support/sound'
 
 const text = t.placing
-const ship = t.mareas.ship
+const ship = t.mareas.pieces.ship
 const build = t.hand.buy.offerNamed(ship.confirm, ship.name)
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const trial = (page: Page) => gamePage(page).places.and(page.locator('[aria-pressed="true"]'))
@@ -148,6 +149,7 @@ for (const { view, width, height } of FORMS) {
         await expect(page.locator('canvas')).toBeVisible({ timeout: 60_000 })
         await expect(page.getByText(t.board.view.loading)).toHaveCount(0)
       }
+      await listen(page)
       await paid(page, 3)
       await buildWith(page, 'mouse')
       await paid(page, 2)
@@ -160,6 +162,10 @@ for (const { view, width, height } of FORMS) {
       await expect(gamePage(page).places).toHaveCount(0)
       if (view === 'flat') await expect(board.locator('[data-piece^="ship-"]')).toHaveCount(3)
       else await expect(board).toHaveAttribute('data-view', 'low')
+      // Each of them had its sound, whatever the speakers of this browser made of it.
+      const built = async () =>
+        (await allHeard(page)).filter(({ sound }) => sound === 'ship-build').length
+      await expect.poll(built).toBe(3)
       await openPanel(page)
       await expect(button(page, build)).toBeDisabled()
       await expect(page.getByText(t.hand.buy.leftOfIt(12), { exact: true })).toBeVisible()

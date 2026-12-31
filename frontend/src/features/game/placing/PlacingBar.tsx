@@ -43,6 +43,7 @@ export function PlacingBar({ view, placing, below, beside, aside }: PlacingBarPr
     isLaterStep,
     offer,
     canConfirm,
+    swap,
     cancel,
     confirm,
     measureBar,
@@ -88,8 +89,9 @@ export function PlacingBar({ view, placing, below, beside, aside }: PlacingBarPr
         ) : null
       }
       hint={isWaiting ? undefined : hintFor(view)}
-      onCancel={selection || optional ? cancel : undefined}
-      cancelLabel={isLaterStep ? text.back : undefined}
+      // With nothing on trial the button changes to what may go in its place.
+      onCancel={selection || optional ? cancel : swap?.act}
+      cancelLabel={isLaterStep ? text.back : selection || optional ? undefined : swap?.label}
       onConfirm={selection ? confirm : undefined}
       confirmLabel={words.confirm}
       confirmName={words.confirmHere}

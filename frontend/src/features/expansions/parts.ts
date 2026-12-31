@@ -3,6 +3,7 @@ import type { Place, Point } from '@/features/board/geometry'
 import type { SoundPack } from '@/features/game/sound/files'
 import type { Cue } from '@/features/game/sound/player'
 import type {
+  Board,
   Colour,
   ExpansionChoice,
   ExpansionEvent,
@@ -29,6 +30,7 @@ import type { TableCamera } from '@/features/board3d/camera'
 import type { Level } from '@/features/board3d/level'
 import type { Lifts } from '@/features/board3d/lift'
 import type { Models } from '@/features/board3d/models'
+import type { Spot } from '@/features/board3d/world'
 import type { Play } from '@/features/game/screen/table'
 
 export type ExpansionType = ExpansionChoice['type']
@@ -54,6 +56,10 @@ export interface Standing {
 export interface FlatParts {
   /** Its art in assets/pack, which only its games load. */
   art: ArtExpansion
+  /** The page under the board, for a frame that the base game does not have. */
+  page?(board: Board): SpriteName
+  /** Painted on that page, under the tiles of the land, such as the shores of the islands. */
+  Shore?: ComponentType<{ board: Board; density: Density }>
   /** Painted on the tiles, under the harbours and the roads. */
   Ground?: ComponentType<{ view: PublicView; density: Density }>
   /**
@@ -72,6 +78,9 @@ export type SeatViewOf<Type extends ExpansionType> = SeatView & {
 }
 /** A legal move of this expansion, as the engine wrote it. */
 export type MoveOf<Type extends ExpansionType> = MoveExpansion & { move: Of<ExpansionMove, Type> }
+
+/** What a phase of the base game may ask for. */
+export type BaseAsked = 'settlement' | 'road' | 'robber'
 
 /** What is known beside an event when it is told. */
 export interface Told {
@@ -115,6 +124,8 @@ export interface PieceText {
   trial: string
   /** The button that sends it: "Construir". It is also the button of its offer. */
   confirm: string
+  /** For a piece that goes in place of one of the base game: the button that changes to it. */
+  swap?: string
 }
 
 /**
@@ -130,6 +141,11 @@ export interface ExpansionPieces<Type extends ExpansionType> {
    * of every seat in `must_act`, whoever has the turn.
    */
   asked(phase: Of<ExpansionViewPhase, Type>, view: SeatViewOf<Type>): string | null
+  /**
+   * The piece that may go in place of the one that a phase of the base game asks for, such as a ship for
+   * a free road. The bar then has a button to change between the two. Null: there is none.
+   */
+  instead?(asked: BaseAsked): string | null
   /**
    * Where it may go now: only what `moves` allow. Something may stand there, such as a city that gets a
    * wall: then the mark is wider and the piece stays in view under the `Ghost`, which draws beside it.
@@ -147,8 +163,21 @@ export interface ExpansionPieces<Type extends ExpansionType> {
 export interface Scene3D {
   /** What lies on it. */
   Layer: ComponentType<Layer3DProps>
+  /** For a frame that the base game does not have: its sea, its rim, and how the room makes way for them. */
+  stage?(board: Board): Stage3D
   /** Like `Ghost`, for all places at once. The marks on the ground are there already. */
   Ghost: ComponentType<Ghost3DProps>
+}
+export interface Stage3D {
+  /** The models of the water and of the rim. The shore is up to the `Layer`. */
+  sea: string
+  rim: string
+  /** Corners of the plain water that lies there until the finished one comes, clockwise. */
+  corners: readonly Spot[]
+  /** How much farther away the lamps are than over the island of 3 and 4 players. */
+  light: number
+  /** How far each thing on the table steps aside, by its node. */
+  aside: Readonly<Record<string, Spot>>
 }
 export interface Layer3DProps {
   view: PublicView
