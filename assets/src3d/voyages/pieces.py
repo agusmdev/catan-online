@@ -74,7 +74,7 @@ def wharf():
 def voyager():
     """The ship of a player: round and open, with one broad sail that hangs high over the cargo."""
     m = Piece()
-    hull(0.400, 0.186, 0.112, PLAYER_HULL, n=10, deck=(DECK / 0.112), rise=0.42, part=m, thick=0.014)
+    hull(0.400, 0.186, 0.112, PLAYER_HULL, n=10, deck=(DECK / 0.112), rise=0.42, part=m, thick=0.014, sheer=0)
     m.put(beam((0.176, 0, 0.112), (0.200, 0, 0.196), 0.024, "player_beam", part=Part()))  # the stem, higher than the stern
     m.put(box(0.018, 0.012, 0.110, "player_wall"), -0.194, 0, 0.012)
     m.put(tube([(-0.150, 0.040, 0.150), (-0.205, 0.012, 0.160)], 0.007, 4, "player_beam", ends="player_beam"))

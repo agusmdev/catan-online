@@ -1,6 +1,6 @@
 # The voyages: ships, sites and villages of "Aguas sin nombre"
 
-`assets/pack3d voyages --look` builds them. The measures are in [docs/ART3D.md](../../../docs/ART3D.md), and what each thing is in [contracts/expansions/voyages.md](../../../contracts/expansions/voyages.md).
+`assets/pack3d voyages --look` builds them. The measures are in [docs/ART3D.md](../../../docs/ART3D.md), and what each thing is in [contracts/voyages.md](../../../contracts/voyages.md).
 
 | File | What it is |
 |---|---|
@@ -44,5 +44,5 @@ They are invented, and nothing here points to a real culture. Each has one build
 
 - Tiles have the free places of every terrain tile. The low place at (-0.42, 0) is where the crews wait at a den.
 - `tile_uncharted` can cover half of a table. Keep it light, and let it look well turned by any sixth of a circle, so that the code can turn it.
-- The water on a tile is flat, 0.007 above the ground, and runs to the edge of the tile. `CHANNELS` in `grounds.py` is the one list for the water and for the banks painted along it.
+- The water on a tile is flat, 0.007 or 0.008 above the ground, and runs to the edge of the tile. `CHANNELS` in `grounds.py` is the one list for the water and for the banks painted along it.
 - `--look voyages` shows a table of its own (`VOYAGES` in `../common/look/page.js`): there is no water, shore or rim for these maps yet.

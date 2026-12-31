@@ -28,8 +28,7 @@ def pilot_house(w=0.20, d=0.17, h=0.085, lift=0.045):
     part = Part()
     for x in (-w * 0.40, w * 0.40):
         for y in (-d * 0.42, d * 0.42):
-            if not low():
-                part.put(tube([(x, y, 0), (x, y, lift + 0.01)], 0.011, 5, "beam"))
+            part.put(tube([(x, y, 0), (x, y, lift + 0.01)], 0.011, 3 if low() else 5, "beam"))
     part.put(box(w * 1.16, d * 1.30, 0.014, "boards_pale", z=lift), 0, -0.016)
     front = [(-w * 0.44, lift + 0.01)] + [(w * 0.44, lift + 0.01)] + arc(w * 0.44, lift + h, w * 0.40, 8)[::-1]
     part.put(extrude(front, -d / 2, d / 2, "white_wall"))
@@ -434,6 +433,7 @@ def moonbloom(r=0.075, tall=0.075, petals=7):
             a, q = TAU * i / 10, (r, r * 0.50)[i % 2]
             verts.append((q * math.cos(a), q * math.sin(a), tall + r * (0.30, 0.10)[i % 2]))
         part.add(verts, [(0, 1 + i, 1 + (i + 1) % 10) for i in range(10)], "petal", [0.2] + [1.0, 0.7] * 5)
+        part.put(tube([(0.006, 0.014, 0), (0, 0.004, tall)], 0.0065, 3, "herb"))
         return part.put(lathe([(r * 0.24, tall), (0, tall + r * 0.28)], 4, "heart"))
     part.put(plain_flower(r, "herb", petals), 0, 0, tall)
     part.put(tube([(0.006, 0.014, 0), (0, 0.004, tall)], 0.0065, 4, "herb"))

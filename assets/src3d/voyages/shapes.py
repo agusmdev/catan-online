@@ -111,10 +111,10 @@ def beam(a, b, thick, paint, sides=4, part=None):
     return (part or Part()).put(tube([a, b], [thick * 0.71] * 2, sides, paint, ends=paint, turn=math.pi / 4))
 
 
-def hull(long, wide, high, paints, n=9, foot=0.0, deck=0.5, blunt=2.6, rise=0.35, stern=0.0, part=None, thick=0.012):
+def hull(long, wide, high, paints, n=9, foot=0.0, deck=0.5, blunt=2.6, rise=0.35, stern=0.0, part=None, thick=0.012, sheer=0.8):
     """A hull along X with its bow at +X, that stands on `foot`. paints: (planks, strake, rail, deck). high: its side
     in the middle. rise: how much higher the ends are; stern: more for the back. deck: its height as a share of
-    `high`, None for an open boat seen from outside. Returns (part, z of the deck)."""
+    `high`, None for an open boat seen from outside. sheer: how much of the rise the deck takes, 0 for a flat one. Returns (part, z of the deck)."""
     part, low = part if part is not None else Part(), LEVEL["low"]
     n = 5 if low else n
     planks, strake, rail, floor = paints
@@ -134,14 +134,14 @@ def hull(long, wide, high, paints, n=9, foot=0.0, deck=0.5, blunt=2.6, rise=0.35
                 quads = [q[::-1] for q in quads]
             part.add(verts, quads, level_paint[r], co=[(p[2] * 1.0, 0.0, p[0]) for p in verts])
         lift = (deck or 0) * high
-        inner = [(end(t, 0.9), s * max(0.002, half(t) * 0.97 - thick), foot + lift + (top(t) - foot - high) * 0.8) for t in ts]
+        inner = [(end(t, 0.9), s * max(0.002, half(t) * 0.97 - thick), foot + lift + (top(t) - foot - high) * sheer) for t in ts]
         verts, m = rows[-1] + inner, n + 1
         quads = [(i, i + 1, m + i + 1, m + i) for i in range(n)]
         part.add(verts, quads if s < 0 else [q[::-1] for q in quads], strake, co=[(p[2], 0.0, p[0]) for p in verts])
         edge = [(end(t, 1), s * half(t) * 0.96, top(t) + 0.002) for t in ts]
         part.put(tube(edge, 0.010 * (wide / 0.2) ** 0.5, 3 if low else 4, rail, turn=math.pi / 4, ends=rail))
     lift = (deck or 0) * high
-    boards = [[(end(t, 0.9), s * max(0.002, half(t) * 0.97 - thick), foot + lift + (top(t) - foot - high) * 0.8) for t in ts] for s in (-1, 1)]
+    boards = [[(end(t, 0.9), s * max(0.002, half(t) * 0.97 - thick), foot + lift + (top(t) - foot - high) * sheer) for t in ts] for s in (-1, 1)]
     verts, m = boards[0] + boards[1], n + 1
     part.add(verts, [(i, i + 1, m + i + 1, m + i) for i in range(n)], floor, co=[(p[1], 0.0, p[0]) for p in verts])
     return part, foot + lift

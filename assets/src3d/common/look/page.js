@@ -192,7 +192,7 @@ function voyages() {
   sea.position.y = -0.1
   sea.receiveShadow = true
   scene.add(sea)
-  const pieces = [['wharf', 2, 2, 0, 'blue'], ['wharf', 2, 2, 3, 'red'], ['settlement', 2, 2, 5, 'orange'], ['wharf', 3, 1, 5, 'white'], ['settlement', 3, 0, 1, 'blue'], ['city', 4, 0, 5, 'red'], ['wharf', 4, 3, 3, 'orange'], ['settlement', 4, 3, 5, 'white']]
+  const pieces = [['wharf', 2, 2, 0, 'blue'], ['wharf', 2, 2, 3, 'red'], ['settlement', 2, 2, 5, 'orange'], ['wharf', 3, 1, 5, 'white'], ['settlement', 3, 0, 1, 'blue'], ['settlement', 4, 0, 5, 'red'], ['wharf', 4, 3, 3, 'orange'], ['settlement', 4, 3, 5, 'white']]
   for (const [name, row, i, k, colour] of pieces) put(scene, name, ...corner(row, i, k), { colour })
   put(scene, 'road', at(2, 2)[0] + SX / 2, at(2, 2)[1] - 0.75, { turn: -Math.PI / 6, colour: 'orange' })
   const holds = [[0.03, 0.066, 0.018], [-0.055, 0.066, 0.018], [-0.14, 0.066, 0.018]]
