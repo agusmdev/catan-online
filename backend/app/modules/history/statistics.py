@@ -19,6 +19,7 @@ from app.engine.contract import (
     PublicEvent,
     PublicView,
     Resource,
+    VoyagesEvent,
 )
 from app.modules.history.schemas import (
     CardsReceived,
@@ -164,11 +165,7 @@ def _count_expansion_cards(seats: list[_Seat], event: ExpansionEvent) -> None:
         case "caravanas":
             _count_caravanas_cards(seats, event["event"])
         case "voyages":
-            # Silver buys from the supply. A theft has the event of the base game.
-            if event["event"]["type"] == "card_bought":
-                bought = event["event"]
-                card = {bought["resource"]: 1}
-                seats[bought["seat"]].add("got_from_supply", card)
+            _count_voyages_cards(seats, event["event"])
         case "murallas":
             _count_murallas_cards(seats, event["event"])
 
@@ -189,6 +186,17 @@ def _count_caravanas_cards(seats: list[_Seat], event: CaravanasEvent) -> None:
             seats[event["seat"]].add("got_from_supply", {event["resource"]: 1})
         case "card_sold":
             seats[event["seat"]].add("given_to_supply", {event["resource"]: 1})
+
+
+def _count_voyages_cards(seats: list[_Seat], event: VoyagesEvent) -> None:
+    """A raider keeps what it takes, for whoever drives it off."""
+    match event["type"]:
+        case "raider_robbed":
+            seats[event["seat"]].lost_to_theft += 1
+        case "raider_chased":
+            seats[event["seat"]].stolen += sum(event["hoard"].values())
+        case "favour_used" if event["people"] == "veluma":
+            seats[event["seat"]].add("got_from_supply", event["cards"])
 
 
 def _count_murallas_cards(seats: list[_Seat], event: MurallasEvent) -> None:
