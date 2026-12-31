@@ -54,6 +54,8 @@ The choice goes from the room (`RoomSettings.expansion`) to `games.expansion` an
 - Every move about a piece must change the `ExpansionView`: that is how the page knows that it is done.
 - `Ghost` and `Layer` draw the flat board. `Layer3D` names the files of `public/assets3d` that the expansion needs and loads one module with a `Layer` and a `Ghost` for the scene. No other game downloads either. They come with the island: if one fails, the flat board stays.
 - `placing` tells both layers which piece is being placed, so that what leaves its place can turn pale.
+- A piece that goes in place of a settlement, such as a wharf, says so with `replaces` of its `Scene3D`: the settlement is then not drawn under it. The layer draws the buildings that only the expansion has.
+- With `hasBaseExtras: false` no board shows the robber.
 
 `features/expansions/mareas/` is the example, and `e2e/expansion-pieces.spec.ts` its proof.
 

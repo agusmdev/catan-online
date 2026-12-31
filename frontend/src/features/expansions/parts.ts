@@ -115,6 +115,8 @@ export interface Scene3D {
   Layer: ComponentType<Layer3DProps>
   /** Like `Ghost`, for all places at once. The marks on the ground are there already. */
   Ghost: ComponentType<Ghost3DProps>
+  /** Whether this piece goes in place of the settlement on its corner, which then makes room for it. */
+  replaces?(piece: string): boolean
 }
 export interface Layer3DProps {
   view: PublicView

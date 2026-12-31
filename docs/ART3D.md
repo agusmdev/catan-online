@@ -99,6 +99,17 @@ The raiders, the mill and the caravan need the pale edge that the code draws aro
 
 **By night** lanterns, torch, embers, windows and the glass of `workshop_5` burn: the material `caravanas` has an emissive picture with strength 0, as that of `pieces`. Set `emissiveIntensity` to the same number.
 
+## Where the code puts the things of Voyages
+
+`frontend/src/features/expansions/voyages/Scene3D.tsx`. Places are (x, z) from the centre of the hexagon.
+
+| Thing | Place |
+|---|---|
+| Uncharted hexagon | turned by its number, in sixths: never by what lies there |
+| Ships and raiders | `afloat.ts`, on the water at Y = -0.10. Each has room of its own, up to six ships and a raider on one hexagon. The raider lies behind, with the pale edge of the robber |
+| Crews at a den | around (-0.45, 0), one place for each that it needs. A pale ring waits for one |
+| Signs | square plaques on the middle of a village (what it wants) and of a grove (its blooms), which lean as the numbers do. A den has its number as every land |
+
 ## Files
 
 - The island of 5 and 6 players has its own water, shore and rim: `sea_large`, `coast_large` and `frame_large` in `sea_large.glb`, built by `assets/src3d/sea_large/build.py` with the scripts of `sea`. Only those games load it. The flat board has `board/page-large`.
@@ -108,7 +119,7 @@ The raiders, the mill and the caravan need the pale edge that the code draws aro
 - They export `frontend/public/assets3d/<family>.glb` with these node names: `terrain_forest`, `terrain_hills`, `terrain_pasture`, `terrain_fields`, `terrain_mountains`, `terrain_desert`, each with variants `_a` and `_b`, and `_low` for the low level; `road`, `settlement`, `city`, `robber`, `token`, `die`, `port_<resource>`, `port_any`, `sea`, `frame_<n>`, `table`, `hall`; and of the voyages `wharf`, `voyager`, `crew_marker`, `cargo_settlers`, `cargo_crew`, `cargo_crate`, `cargo_bloom`, `raider`, and with `_low` `tile_uncharted`, `tile_den`, `tile_grove`, `tile_infirmary`, `tile_village_<people>`.
 - One material for each family with one atlas: base colour, normal, and roughness with metal and occlusion in one picture. 2048 px at most, 1024 for the low level. Light is not painted into the base colour, only soft occlusion.
 - The colour of a player is a second material called `player`, white in the file. The code sets colour and pattern. Road, settlement, city, wharf, voyager and crew marker are of nothing else: windows, planks and stones are relief and shade, never another colour. `PLAYER` in `frontend/src/features/board3d/palette.ts` is the one place for the four colours, and a piece takes only its brightness from the light (`player.light.glsl`), so that candles do not turn orange brown.
-- The code draws a dark line and a pale one around these three (`outline.ts`), at least 2.4 px together. That is what parts red from clay and orange from wheat for who does not tell them apart by colour.
+- The code draws a dark line and a pale one around the pieces of a player (`outline.ts`), at least 2.4 px together. That is what parts red from clay and orange from wheat for who does not tell them apart by colour.
 - Triangles at most: terrain tile 5,000 (low 1,200), road 200, settlement 1,000, city 2,200, robber 1,500, token 300, die 400, port 2,500, table and hall 20,000 together; wharf 600, voyager 700, crew marker 400, each cargo 250, raider 1,000, site or village 5,000 (low 1,200), uncharted hexagon 1,000 (low 300), because it can cover half of a table.
 - Drawings for cards, icons and panels are pictures: `assets/src3d/<family>/`, rendered or painted by script, written to `frontend/public/assets3d/art/` as WebP in one and two sizes.
 - `assets/pack3d --check` proves names, sizes and budgets without opening Blender. It adds up the download of each kind of table: `tables` in `assets/src3d/common/contract.json` says which families a game never loads. The tables of Caravanas y Fronteras keep the limit of the low level, which is for phones and slow lines, and have one of their own for the high level: its pieces come on top of a whole table.

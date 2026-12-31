@@ -143,6 +143,24 @@ test('a ship sails to the hex that the player chooses', async ({ page }) => {
   await expect.poll(() => lastMove(page)).toEqual({ type: 'sail', ship: 1, hex: 28 })
 })
 
+test.describe('on the 3D table', () => {
+  test.use({ boardView: 'low', viewport: { width: 390, height: 844 } })
+
+  test('a ship sails to the hex that the player chooses', async ({ page }) => {
+    test.setTimeout(150_000)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await open(page, viewOf(7))
+    await expect(page.locator('canvas')).toBeVisible({ timeout: 90_000 })
+    await expect(page.getByText(t.board.view.loading)).toHaveCount(0)
+    await choose(page, 'hex-28')
+    await page.getByRole('button', { name: t.placing.here(text.piece.sail.confirm) }).click()
+    await expect.poll(() => lastMove(page)).toEqual({ type: 'sail', ship: 1, hex: 28 })
+    // This game has no robber, and the table does not speak of one.
+    const board = page.getByRole('region', { name: t.board.label })
+    await expect(board).not.toContainText(t.board.description.blocked(''))
+  })
+})
+
 test('the panel for building has what this game has, and says what a piece needs', async ({
   page,
 }) => {

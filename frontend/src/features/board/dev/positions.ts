@@ -10,6 +10,7 @@ import {
   type Port,
   type SeatView,
 } from '@/lib/engine/contract'
+import { fullest } from '@/features/expansions/voyages/dev/fullest'
 import voyagesLarge from '@/features/expansions/voyages/dev/large.json'
 import voyagesSmall from '@/features/expansions/voyages/dev/small.json'
 import crowded from './crowded.json'
@@ -235,6 +236,7 @@ export const positions = {
   /** The expansion Voyages in the middle of a game, for 4 and for 6 players. */
   voyagesSmall: voyagesSmall as SeatView,
   voyagesLarge: voyagesLarge as SeatView,
+  voyagesFull: fullest(voyagesLarge as SeatView),
 } satisfies Record<string, SeatView>
 
 export type PositionName = keyof typeof positions

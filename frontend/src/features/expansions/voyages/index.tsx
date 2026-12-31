@@ -101,4 +101,8 @@ export const voyages: Expansion<'voyages'> = {
   hasBaseExtras: false,
   pieces,
   Layer: VoyagesLayer,
+  Layer3D: {
+    files: ['voyages'],
+    load: () => import('./Scene3D').then(module => module.scene),
+  },
 }

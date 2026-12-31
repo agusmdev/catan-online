@@ -31,15 +31,16 @@ function growth(camera: TableCamera, most: number, small: { below: number; above
   return 1 + (most - 1) * far
 }
 
-function leaning(camera: TableCamera, share: number, half: number, most: number): Stance {
-  const lean = (Math.PI / 2 - camera.atRest.lens().tilt) * share
-  const scale = growth(camera, most, SMALL.token)
-  return { lean, scale, y: Math.sin(lean) * half * scale }
+/** How a token stands, and any other disc of its size with something to read. */
+export function tokenStance(camera: TableCamera): Stance {
+  const lean = (Math.PI / 2 - camera.atRest.lens().tilt) * LEAN
+  const scale = growth(camera, 1.15, SMALL.token)
+  return { lean, scale, y: Math.sin(lean) * RADIUS * scale }
 }
 
 interface TokensProps {
   board: Board
-  robber: Hex
+  robber: Hex | null
   models: Models
   camera: TableCamera
   /** While the robber comes or goes, a number gets darker or lighter. */
@@ -64,7 +65,7 @@ export function Tokens({ board, robber, models, camera, lifts }: TokensProps) {
     })
     return { discs, faces }
   }, [board, robber])
-  const stance = useCallback(() => leaning(camera, LEAN, RADIUS, 1.15), [camera])
+  const stance = useCallback(() => tokenStance(camera), [camera])
   return (
     <>
       <Instances model={models.get('token')} items={discs[0]} {...{ stance, lifts }} />
@@ -150,7 +151,7 @@ export function Sails({ board, models, camera, isNight }: SailsProps) {
 }
 
 /** A picture that is drawn again when its fonts and drawings have arrived. */
-function usePicture(make: typeof numberTexture) {
+export function usePicture(make: typeof numberTexture) {
   const invalidate = useThree(state => state.invalidate)
   const texture = useMemo(() => make(invalidate), [make, invalidate])
   useEffect(() => () => texture.dispose(), [texture])

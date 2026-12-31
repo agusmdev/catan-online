@@ -18,23 +18,25 @@ import {
   type ExpansionTarget,
 } from '@/features/board/aim'
 import { placeKey } from '@/features/board/geometry'
-import type { Board, Colour, PublicView } from '@/lib/engine/contract'
+import { hasBaseExtras } from '@/features/expansions/registry'
+import type { Board, Colour, Hex, PublicView } from '@/lib/engine/contract'
 import type { TableCamera } from './camera'
 import { Instances, type Item } from './Instances'
 import type { Level } from './level'
 import type { Lifts } from './lift'
-import { glow, goldMark, inkMark, rimMaterial, rimWidth } from './materials'
+import { glow, goldMark, inkMark } from './materials'
 import { MARKS } from './marks'
 import { outlinePixel } from './outline'
 import type { Model, Models } from './models'
 import { Motion } from './motion/Motion'
 import type { Show } from './motion/Show'
 import { PaceContext } from './pace'
+import { Rim } from './Rim'
 import { Room } from './Room'
 import { letGo, shared, shareShine } from './shared'
 import { terrainNodes } from './terrain'
 import { Sails, Tokens } from './Tokens'
-import { harbourNode, HEX_WIDTH, worldOf, type World } from './world'
+import { harbourNode, worldOf, type World } from './world'
 
 export interface SceneProps {
   view: PublicView
@@ -71,15 +73,22 @@ export function Scene(props: SceneProps) {
   useSyncExternalStore(models.subscribe, models.getVersion, models.getVersion)
   const world = worldOf(view.board)
   const OwnLayer = models.own?.Layer
+  const robber = hasBaseExtras(view) ? view.robber : null
   return (
     <>
       <Eye camera={camera} />
       <Painter models={models} />
       <Room isNight={isNight} level={level} models={models} onHall={props.onHall} />
-      <Island board={view.board} robber={view.robber} models={models} lifts={lifts} />
-      <Tokens board={view.board} robber={view.robber} {...{ models, camera, lifts }} />
+      <Island board={view.board} robber={robber} models={models} lifts={lifts} />
+      <Tokens board={view.board} robber={robber} {...{ models, camera, lifts }} />
       <Sails board={view.board} models={models} camera={camera} isNight={isNight} />
-      <Pieces {...{ view, models, lifts, targets, selection, pending, isNight, camera }} />
+      <Pieces {...{ view, models, lifts, targets, pending, isNight }} />
+      {robber !== null && (
+        <Robber
+          {...{ board: view.board, robber, models, lifts, camera, isNight }}
+          isLeaving={(selection ?? pending)?.as === 'robber'}
+        />
+      )}
       {OwnLayer && (
         <OwnLayer
           {...{ view, models, lifts, camera, level, isNight }}
@@ -133,7 +142,7 @@ function Eye({ camera }: Pick<SceneProps, 'camera'>) {
   return null
 }
 
-function terrainItems(board: Board, robber: number): Map<string, Item[]> {
+function terrainItems(board: Board, robber: Hex | null): Map<string, Item[]> {
   const groups = new Map<string, Item[]>()
   const { hexSpots } = worldOf(board)
   terrainNodes(board).forEach((node, hex) => {
@@ -146,7 +155,7 @@ function terrainItems(board: Board, robber: number): Map<string, Item[]> {
 
 interface IslandProps {
   board: Board
-  robber: number
+  robber: Hex | null
   models: Models
   lifts: Lifts
 }
@@ -199,21 +208,24 @@ function Island({ board, robber, models, lifts }: IslandProps) {
   )
 }
 
-type PiecesProps = Pick<
-  SceneProps,
-  'view' | 'models' | 'lifts' | 'targets' | 'selection' | 'pending' | 'isNight' | 'camera'
->
+type PiecesProps = Pick<SceneProps, 'view' | 'models' | 'lifts' | 'targets' | 'pending' | 'isNight'>
 
 function Pieces(props: PiecesProps) {
-  const { view, models, lifts, targets, selection, pending, isNight, camera } = props
+  const { view, models, lifts, targets, pending, isNight } = props
   const invalidate = useThree(state => state.invalidate)
-  const { roads, buildings, players, robber } = view
-  const { map, cornerSpots, edgeSpots, robberSpot } = worldOf(view.board)
+  const { roads, buildings, players } = view
+  const { map, cornerSpots, edgeSpots } = worldOf(view.board)
+  const replaces = models.own?.replaces
   const placed = useMemo(() => {
     const colourOf = (seat: number) => players[seat].colour
-    // A settlement gives way to the mark of a city.
+    // A settlement gives way to what may be built in its place.
     const replaced = new Set(
-      [...targets, ...(pending ? [pending] : [])].flatMap(({ as, id }) => (as === 'city' ? id : []))
+      [...targets, ...(pending ? [pending] : [])].flatMap(target =>
+        target.as === 'city' ||
+        (isExpansionTarget(target) && target.at === 'corner' && replaces?.(pieceName(target.as)))
+          ? target.id
+          : []
+      )
     )
     const standing = (piece: 'settlement' | 'city') =>
       map.corners.flatMap(({ corner }): Item[] => {
@@ -232,12 +244,28 @@ function Pieces(props: PiecesProps) {
       settlement: standing('settlement'),
       city: standing('city'),
     }
-  }, [roads, buildings, players, targets, pending, map, cornerSpots, edgeSpots])
+  }, [roads, buildings, players, targets, pending, replaces, map, cornerSpots, edgeSpots])
   // After every change: a piece of a kind that was not there brings its material with it.
   useEffect(() => {
     if (models.lightLantern(isNight)) invalidate()
   })
-  const isLeaving = (selection ?? pending)?.as === 'robber'
+  return (
+    <>
+      <Instances model={models.get('road')} items={placed.road} lifts={lifts} />
+      <Instances model={models.get('settlement')} items={placed.settlement} lifts={lifts} />
+      <Instances model={models.get('city')} items={placed.city} lifts={lifts} />
+    </>
+  )
+}
+
+type RobberProps = Pick<SceneProps, 'models' | 'lifts' | 'camera' | 'isNight'> & {
+  board: Board
+  robber: Hex
+  isLeaving: boolean
+}
+
+function Robber({ board, robber, models, lifts, camera, isNight, isLeaving }: RobberProps) {
+  const { robberSpot } = worldOf(board)
   const thief = useMemo(
     (): Item[] => [{ key: 'robber', ...robberSpot(robber), shade: 1.4 }],
     [robber, robberSpot]
@@ -248,9 +276,6 @@ function Pieces(props: PiecesProps) {
   )
   return (
     <>
-      <Instances model={models.get('road')} items={placed.road} lifts={lifts} />
-      <Instances model={models.get('settlement')} items={placed.settlement} lifts={lifts} />
-      <Instances model={models.get('city')} items={placed.city} lifts={lifts} />
       {/* A dark figure on dark rock: the light of its lantern says where it is. */}
       <Instances
         model={isNight ? LANTERN.night : LANTERN.day}
@@ -258,37 +283,11 @@ function Pieces(props: PiecesProps) {
         lifts={lifts}
         isSign
       />
-      {!isLeaving && <RobberRim {...{ thief, models, lifts, camera }} />}
+      {!isLeaving && <Rim model={models.get('robber')} items={thief} {...{ lifts, camera }} />}
       {/* It turns pale while the player chooses where it goes next. */}
       <Instances model={models.get('robber')} items={thief} lifts={lifts} ghost={isLeaving} />
     </>
   )
-}
-
-/** Its pale edge in CSS pixels, at least, and in the measures of the table when it is close. */
-const RIM = { pixels: 1.8, units: 0.014 }
-
-/** The robber is dark, and so are forest and rock: a pale edge shows its shape on every land. */
-function RobberRim({
-  thief,
-  models,
-  lifts,
-  camera,
-}: Pick<PiecesProps, 'models' | 'lifts' | 'camera'> & { thief: Item[] }) {
-  const figure = models.get('robber')
-  const rim = useMemo(
-    () =>
-      figure && {
-        ...figure,
-        parts: figure.parts.map(part => ({ ...part, material: rimMaterial })),
-      },
-    [figure]
-  )
-  useFrame(({ size }) => {
-    const width = Math.max(RIM.pixels, (camera.toScreen(thief[0]).w / HEX_WIDTH) * RIM.units)
-    rimWidth.value.set((2 * width) / size.width, (2 * width) / size.height)
-  })
-  return <Instances model={rim} items={thief} lifts={lifts} isSign />
 }
 
 const markItem = ({ edgeSpots, placeSpot }: World, target: BoardTarget): Item => {
