@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# The part of tools/mac that runs inside the Linux machine: mac-guest FOLDER COMMAND... | --status | --clean
+set -euo pipefail
+tools="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Blood keeps some 100 MB for each folder and slot in which it built, and `blood cache prune` does not see
+# them. This deletes those of folders that are gone: removed worktrees, and the copies that
+# backend/app/engine/build.py makes. A build that runs still has its folder.
+clean() {
+  local kept folder
+  for kept in ~/.cache/blood/v1/ws/*/; do
+    folder="$(sed -n 's/.*"physical_path":"\([^"]*\)".*/\1/p' "$kept/origin" 2>/dev/null)" || continue
+    [ -z "$folder" ] || [ -d "$folder" ] || rm -rf "$kept"
+  done
+  touch ~/.cache/comarca-cleaned
+}
+
+case "$1" in
+  --status)
+    free -m | awk 'NR == 2 { print "memory: " $7 " of " $2 " MB are free" }'
+    df -h --output=avail,size / | awk 'NR == 2 { print "disk: " $1 " of " $2 " are free" }'
+    echo "Blood's builds: $(du -sh ~/.cache/blood 2>/dev/null | cut -f1)"
+    exit ;;
+  --clean) clean; exec bash "${BASH_SOURCE[0]}" --status ;;
+esac
+[ -n "$(find ~/.cache/comarca-cleaned -mmin -60 2>/dev/null)" ] || clean # once an hour
+cd "$1"
+shift
+eval "$("$tools/setup-machine" --env)"
+if [ ! -t 0 ]; then
+  # Without a terminal, sshd leaves a command running when the Mac's side is killed, and it would keep
+  # its slot. So this watches for sshd to go, and then ends everything that the command started.
+  (
+    exec >/dev/null 2>&1 </dev/null
+    trap '' TERM
+    while parent="$(ps -o ppid= -p $$)"; do
+      if [ "$parent" -ne "$PPID" ]; then
+        pkill -TERM -s $$
+        sleep 20
+        pkill -KILL -s $$
+        exit
+      fi
+      sleep 1
+    done
+  ) &
+fi
+exec "$@"

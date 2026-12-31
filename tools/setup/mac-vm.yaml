@@ -1,0 +1,55 @@
+# The Linux machine in which a Mac with Apple silicon runs the checks. tools/mac makes it, with Lima,
+# and adds the folders of the repo to `mounts`. docs/MAC.md explains it.
+minimumLimaVersion: 2.0.0
+vmType: vz
+arch: aarch64
+images:
+  - location: https://cloud-images.ubuntu.com/releases/noble/release-20261213/ubuntu-24.04-server-cloudimg-arm64.img
+    arch: aarch64
+    digest: sha256:ea34206e23c020547e9545654f3ac9369bfd6e02b5d29e0686b143a14cbe73a7
+mountType: virtiofs
+# Blender has no build for Linux on ARM: its x86-64 build runs with Rosetta, if the Mac has it.
+vmOpts:
+  vz:
+    rosetta:
+      enabled: true
+      binfmt: true
+containerd: { system: false, user: false }
+ssh: { loadDotSSHPubKeys: false, forwardAgent: false }
+# The test servers use free ports of the machine. Nothing of them is needed on the Mac.
+portForwards:
+  - guestIPMustBeZero: false
+    guestIP: 0.0.0.0
+    guestPortRange: [1, 65535]
+    ignore: true
+provision:
+  - mode: system
+    script: |
+      #!/bin/bash
+      set -eux
+      [ ! -e /var/lib/comarca-ready ] || exit 0
+      export DEBIAN_FRONTEND=noninteractive
+      apt-get update -qq
+      # clang links with the C library and libgcc. The last lines are what Chromium needs.
+      apt-get install -y -qq --no-install-recommends \
+        ca-certificates curl unzip xz-utils git make perl python3 file \
+        clang-18 lld-18 libc6-dev libgcc-13-dev docker.io docker-buildx docker-compose-v2 \
+        fonts-liberation fonts-noto-color-emoji libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 \
+        libcups2t64 libdbus-1-3 libgbm1 libnspr4 libnss3 libxcomposite1 libxdamage1 libxfixes3 libxkbcommon0 libxrandr2
+      # The libraries of Blender's x86-64 build, from the archive for that processor.
+      sed -i 's/^Types: deb$/Types: deb\nArchitectures: arm64/' /etc/apt/sources.list.d/ubuntu.sources
+      printf '%s\n' 'Types: deb' 'Architectures: amd64' 'URIs: http://archive.ubuntu.com/ubuntu' \
+        'Suites: noble noble-updates noble-security' 'Components: main universe' \
+        'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg' >/etc/apt/sources.list.d/amd64.sources
+      dpkg --add-architecture amd64
+      apt-get update -qq
+      apt-get install -y -qq --no-install-recommends \
+        libc6:amd64 libstdc++6:amd64 libegl1:amd64 libgl1:amd64 libsm6:amd64 libx11-6:amd64 libxfixes3:amd64 \
+        libxi6:amd64 libxkbcommon0:amd64 libxrender1:amd64 libxt6t64:amd64 libxxf86vm1:amd64
+      usermod -aG docker "{{.User}}"
+      # Many worktrees, each with its own servers and browsers.
+      printf 'fs.inotify.max_user_watches=524288\nfs.inotify.max_user_instances=1024\n' >/etc/sysctl.d/60-comarca.conf
+      sysctl -q --system
+      # Nothing may start by itself in the middle of a test.
+      systemctl disable --now unattended-upgrades apt-daily.timer apt-daily-upgrade.timer || true
+      touch /var/lib/comarca-ready
