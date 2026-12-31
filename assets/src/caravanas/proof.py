@@ -97,7 +97,7 @@ def scenarios():
 
     coast = [e for e in c.EDGES if sum(set(e) <= set(h["corners"]) for h in c.GEO["hexes"]) == 1]
     hexes = [i for i, h in enumerate(c.GEO["hexes"]) if any(set(e) <= set(h["corners"]) for e in coast) and base["land"][i][0] != "desert"]
-    more = [on_hex(f"raiders-{i % 2 + 1}", h) for i, h in enumerate(hexes[::3])]
+    more = [on_hex(f"cargo-{i % 2 + 1}", h) for i, h in enumerate(hexes[::3])]
     more += [on_hex(f"beacon-{who}", h) for who, h in zip(spec.PLAYERS, hexes[1::3] + hexes[2::3])]
     ways = list(busy["roads"])[1::4] + [e for e in c.EDGES if e not in busy["roads"]][::11]
     for i, e in enumerate(ways):
@@ -131,7 +131,7 @@ def covered():
     edges = [(corners[i], corners[(i + 1) % 6]) for i in range(6)]
     around = lambda places: [(x + p[0], y + p[1]) for i, (x, y) in enumerate(corners) for p in places["below" if i % 2 else "above"]]
     spots = {k: corners for k in ("settler-settlement", *(f"workshop-{i}" for i in range(1, 7)))}
-    spots |= {k: [(0, 0)] for k in ("fair", "raiders-1", "raiders-2", "beacon-red")}
+    spots |= {k: [(0, 0)] for k in ("fair", "cargo-1", "cargo-2", "beacon-red")}
     beside = {at: [places] for at, places in PLACE["caravan"].items()}
     spots["caravan"] = around(beside) + around({at: beside["free"] for at in ("above", "below")})
     spots["mill"] = around({at: [place] for at, place in PLACE["mill"].items()})
@@ -150,7 +150,7 @@ def covered():
             hidden = [alpha(f"caravanas/{name}", x, y) for x, y in places]
             parts = [((h * shield).sum() / shield.sum() * 100, (round(x, 3), round(y, 3))) for h, (x, y) in zip(hidden, places)]
             worst[name] = max(worst.get(name, (0, (0, 0))), *parts)
-            if name[:4] in ("fair", "raid", "beac"):
+            if name[:4] in ("fair", "carg", "beac"):
                 worst[name + " under the robber"] = ((hidden[0] * robber).sum() / robber.sum() * 100, (0, 0))
     return worst
 

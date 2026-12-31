@@ -171,45 +171,50 @@ def merchantmen(p):
             p.line([(x - 0.056, y), (x + 0.056, y)], 0.016, STEEL_LIT, round_ends=False)
 
 
-def amnesty(p):
-    """The door of the tower stands open. The chain lies broken before it, and the way out is light."""
-    for r in range(8):
-        y = 0.690 - r * 0.110
-        p.line([(-0.5, y), (0.5, y)], 0.014, "#7b8096", round_ends=False)
-        for i in range(6):
-            x = -0.42 + i * 0.20 + (0.10 if r % 2 else 0)
-            p.line([(x, y), (x, y - 0.110)], 0.014, "#7b8096", round_ends=False)
-    floor = [(-0.5, -0.215), (0.5, -0.215), (0.5, -0.5), (-0.5, -0.5)]
-    p.fill(floor, "#7d8194")
-    door = [(0.215, -0.215), (0.215, 0.260)] + arc(0, 0.260, 0.215, 0, 180, 18, 0.235)[1:-1] + [(-0.215, 0.260), (-0.215, -0.215)]
-    frame = [(0.285, -0.215), (0.285, 0.260)] + arc(0, 0.260, 0.285, 0, 180, 18, 0.310)[1:-1] + [(-0.285, 0.260), (-0.285, -0.215)]
-    p.fill(frame, WALL)
-    p.fill(door, "#ffe9a6")
-    p.clip(door)
-    p.fill(curve([(-0.3, -0.03), (0.0, 0.045), (0.3, -0.01), (0.3, -0.3), (-0.3, -0.3)], 6), LEAF, 0.016)
-    p.fill(curve([(-0.075, -0.225), (0.010, -0.100), (-0.015, 0.020), (0.020, 0.020), (0.060, -0.100), (0.105, -0.225)], 6), CREAM, 0.012)
-    p.disc(0.02, 0.260, 0.085, "#f0a92c", 0.016)
-    for i in range(10):
-        a = math.pi * i / 9
-        p.line([(0.02 + 0.115 * math.cos(a), 0.260 + 0.115 * math.sin(a)), (0.02 + 0.165 * math.cos(a), 0.260 + 0.165 * math.sin(a))], 0.018, "#f0a92c")
-    p.end()
-    p.fill([(-0.215, -0.215), (-0.215, 0.300), (-0.400, 0.395), (-0.400, -0.300)], WOOD)  # the leaf of the door
-    for a, b in ((0.180, 0.225), (-0.080, -0.120)):
-        p.line([(-0.215, a), (-0.400, b)], 0.034)
-        p.line([(-0.225, a), (-0.390, b)], 0.012, STEEL_LIT)
-    p.line([(-0.308, -0.250), (-0.308, 0.340)], 0.014, WOOD_DARK)
-    light = [(-0.180, -0.225), (0.195, -0.225), (0.330, -0.5), (-0.250, -0.5)]
-    p.fill(light, "#f7dc8c", 0)
-    link = lambda x, y, t: p.line(place(circle(0, 0, 0.052, 18, 0.032), x, y, 1, t), 0.050, INK, True)
-    lit = lambda x, y, t: p.line(place(circle(0, 0, 0.052, 18, 0.032), x, y, 1, t), 0.022, "#a9bbdf", True)
-    chain = ((-0.120, -0.290, 0.3), (-0.035, -0.268, -0.1), (0.150, -0.300, 0.5), (0.232, -0.262, 0.1))
-    for q in chain:
-        link(*q)
-        lit(*q)
-    for x, a0 in ((-0.225, 60), (0.335, 210)):  # shackles, open
-        c = arc(x, -0.300, 0.068, a0, a0 + 285, 16, 0.056)
-        p.line(c, 0.058)
-        p.line(c, 0.028, "#8ea3d3")
+def pilgrim(p, x, y, s, cloak, hood, staff=1):
+    """Seen from the front, on the way: a long cloak, a round hood, and a staff with a gourd."""
+    at = lambda pts: place([(a * staff, b) for a, b in pts], x, y, s)
+    dot = lambda a, b, r, col, ink=0: p.disc(*at([(a, b)])[0], r * s, col, ink)
+    straps(p, [at([(0.170, -0.030), (0.170, 0.560)])], 0.026 * s, "#d99a55")
+    p.fill(at(curve([(0.170, 0.500), (0.196, 0.470), (0.184, 0.446), (0.204, 0.408), (0.170, 0.376), (0.136, 0.408), (0.156, 0.446), (0.144, 0.470)], 5)), GOLD, 0.016)
+    for f in (-0.052, 0.048):
+        p.fill(at(curve([(f - 0.040, 0.010), (f + 0.036, 0.010), (f + 0.040, -0.038), (f - 0.048, -0.038)], 5)), WOOD_DARK, 0.016)
+    p.fill(at(curve([(-0.140, 0.0), (0.140, 0.0), (0.108, 0.180), (0.074, 0.330), (-0.074, 0.330), (-0.108, 0.180)], 7)), cloak)
+    for f in (-0.050, 0.050):
+        p.line(at([(f, 0.020), (f * 0.75, 0.130)]), 0.016)
+    p.fill(at([(0.066, 0.255), (0.182, 0.282), (0.182, 0.226), (0.080, 0.178)]), cloak, 0.018)
+    dot(0.172, 0.254, 0.028, SKIN, 0.016)
+    p.fill(at(curve([(-0.112, 0.245), (0.0, 0.215), (0.112, 0.245), (0.094, 0.360), (0.066, 0.440), (0.0, 0.470), (-0.066, 0.440), (-0.094, 0.360)], 6)), hood)
+    dot(0, 0.352, 0.064, SKIN, 0.018)
+    for f in (-0.023, 0.023):
+        dot(f, 0.354, 0.0085, INK)
+    p.line(at(arc(0, 0.340, 0.022, 200, 340, 8)), 0.012)
+
+
+def parcel(p, x, y, s=1.0):
+    """What they bring, held before the breast in both hands."""
+    p.fill(place(rect(-0.062, -0.046, 0.062, 0.046), x, y, s), GOLD, 0.020)
+    p.line(place([(0, -0.046), (0, 0.046)], x, y, s), 0.020, VERMILION, round_ends=False)
+    p.line(place([(-0.062, 0), (0.062, 0)], x, y, s), 0.020, VERMILION, round_ends=False)
+    p.disc(x - 0.062 * s, y - 0.020 * s, 0.024 * s, SKIN, 0.016)
+
+
+def pilgrims(p):
+    """Two on a long way at sunrise, each with a parcel, and on the hill the house where they were let in."""
+    p.disc(-0.130, 0.330, 0.150, FLAME)
+    for i in range(11):
+        a = math.pi * (i - 0.5) / 9
+        p.line([(-0.130 + 0.195 * math.cos(a), 0.330 + 0.195 * math.sin(a)), (-0.130 + 0.285 * math.cos(a), 0.330 + 0.285 * math.sin(a))], 0.022, FLAME)
+    p.fill(curve([(-0.60, 0.200), (-0.25, 0.270), (0.05, 0.250), (0.27, 0.340), (0.60, 0.260), (0.6, -0.5), (-0.6, -0.5)], 8), "#6fa06a")
+    p.fill(rect(0.170, 0.310, 0.350, 0.440), WALL, 0.020)
+    p.fill([(0.130, 0.430), (0.390, 0.430), (0.260, 0.570)], VERMILION, 0.020)
+    p.fill(rect(0.232, 0.310, 0.288, 0.395), FLAME, 0.016)
+    p.fill(curve([(-0.60, 0.020), (-0.20, 0.090), (0.20, 0.080), (0.60, 0.010), (0.6, -0.5), (-0.6, -0.5)], 8), LEAF)
+    p.fill(curve([(0.225, 0.312), (0.295, 0.312), (0.190, 0.210), (0.120, 0.080), (0.220, -0.120), (0.420, -0.520), (-0.420, -0.520), (-0.230, -0.120), (-0.040, 0.080), (0.060, 0.200)], 7), "#f4e2b4")
+    pilgrim(p, 0.180, -0.215, 1.05, TEAL, NIGHT, 1)
+    pilgrim(p, -0.165, -0.300, 1.20, "#8d5a3a", VERMILION, -1)
+    parcel(p, 0.165, 0.005, 0.90)
+    parcel(p, -0.140, -0.045, 1.10)
 
 
 def open_hand(p):
@@ -283,7 +288,7 @@ for name, stripes, picture in (
     ("deep-vein", ((SKY, TOP), ("#d6e6e2", 0.440)), deep_vein),
     ("road-crew", ((DAWN, TOP), ("#a9c961", 0.100)), road_crew),
     ("merchantmen", (("#f0b887", TOP), ("#f6d9a8", 0.330)), merchantmen),
-    ("amnesty", (("#a3a8ba", TOP),), amnesty),
+    ("pilgrims", (("#f0b887", TOP), ("#f6d9a8", 0.420)), pilgrims),
     ("open-hand", (("#e7b548", TOP),), open_hand),
     ("quiet", ((NIGHT, TOP),), quiet),
 ):

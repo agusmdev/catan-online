@@ -29,7 +29,7 @@ QUALITY = {"base": 77, "normal": 80, "orm": 70}  # 21 pieces on one atlas: with 
 OUTLINES = line.SRC3D.parents[1] / "frontend/src/features/board3d/outlines.caravanas.json"
 MODELS = {**water.MODELS, **roads.MODELS, **houses.MODELS, **folk.MODELS}
 # Share of the atlas: small figures get more, the calm ground of the lake less.
-DETAIL = {"lake": 0.62, "river": 0.9, "fair": 0.85, "coast_raider": 1.35, "rider": 1.25, "wagon": 1.15, "wagon_load": 1.0, "beacon": 1.2, "caravan": 1.1, "mill": 1.1}
+DETAIL = {"lake": 0.62, "river": 0.9, "fair": 0.85, "cargo": 1.3, "rider": 1.25, "wagon": 1.15, "wagon_load": 1.0, "beacon": 1.2, "caravan": 1.1, "mill": 1.1}
 CLEAN = {"river", "river_joint", "river_mouth", "lake", "bridge", "paving", "fair"}  # no damp foot: they lie on the ground
 
 
@@ -73,7 +73,7 @@ def main():
     made = carve.bake(built, carved, side, draft, together=True)
     line.save_atlas(made, out)
     (out / "glow.png").unlink(missing_ok=True)
-    if not only or any(n.startswith(("caravan", "coast_raider", "beacon", "workshop", "fair", "mill")) for n in models):
+    if not only or any(n.startswith(("caravan", "beacon", "workshop", "fair", "mill")) for n in models):
         carve.save_glow(made["glow"], out)
     baked = time.time()
     line.export(FAMILY, built, out)
