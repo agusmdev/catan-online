@@ -62,10 +62,10 @@ A game lasts 77 turns and 340 moves on average, and 135 turns at most. `engine_b
 
 | Murallas, games of 4, 2026-12-31 | Share of wins, 95% margin |
 |---|---|
-| One medium among three easy, 600 games | 56.7% ± 4.0 |
-| One hard among three medium, 1,000 games | 34.8% ± 3.0 |
+| One medium among three easy, 1,000 games | 47.8% ± 3.1 |
+| One hard among three medium, 2,000 games | 32.6% ± 2.1 |
 
-A game lasts 92 turns and 404 moves on average with medium bots, and 136 turns at most. `engine_bot` at the hard level, JSON included, takes 0.06 ms of processor time at the median, 0.4 ms at p99 and 0.7 ms at most with 4 players, and 1.8 ms at most with 6. The other numbers are in `contracts/murallas.md`, section 13.
+A game lasts 87 turns and 373 moves on average with medium bots, and 131 turns at most. `engine_bot` at the hard level, JSON included, takes 0.06 ms of processor time at the median, 0.4 ms at p99 and 0.7 ms at most with 4 players, and 1.8 ms at most with 6. The other numbers are in `contracts/murallas.md`, section 13.
 
 ## Test
 
