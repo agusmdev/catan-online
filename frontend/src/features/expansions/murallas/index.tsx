@@ -27,7 +27,7 @@ export const murallas: Expansion<'murallas'> = {
   summary: () => words.summary,
   // It has no phase of its own (O-MTIME-1).
   prompt: (phase: never) => phase,
-  sentence({ event }, who, { view }) {
+  sentence({ event }, who, view) {
     switch (event.type) {
       case 'good_made':
         return say.good_made(who(event.seat), event.good)

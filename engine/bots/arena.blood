@@ -1,7 +1,7 @@
 /// Bots against bots, through the real rules: who wins, how long it takes, and whether any move is illegal.
 ///
 ///     arena LEVELS GAMES [SEED] [show] [NUMBER=VALUE ..] [mareas=SCENARIO] [voyages=SCENARIO]
-///           [caravanas=SCENARIO] [chronicles] [gentle] [guild] [murallas] [sizes]
+///           [caravanas=SCENARIO] [chronicles] [truce] [guild] [murallas] [sizes]
 ///
 /// LEVELS has one letter for each seat, as in `heee`: e, m, h, or x for a trial: hard with the numbers of
 /// bots/bot_style.blood that you name, or medium after `base=medium`. With `shun=quarters`, `defence`, `landmarks` or
@@ -37,7 +37,10 @@ struct Tally {
     extra_all: u64 = 0
     /// Wins of the seat that started, and of each one after it.
     first: u64 = 0
+    /// Wins by place in the order of the turns, the seat that started first.
     places: [u64; 6] = [0; 6]
+    /// Moves of Caravanas in all games, by their name.
+    caravan: Map<str, u64>
     road: u64 = 0
     /// Ships at the end, and points of the expansion: of everybody, and of the winners.
     ships: u64 = 0
@@ -329,6 +332,12 @@ fn play(letters: [u8], choice: Option<engine.ExpansionChoice>, trial: engine.Bot
         let step = engine.Step { state: state.clone(), seat: one.0, chance: engine.Chance.new(dice.bytes(engine.expansion_entropy_move(choice))), log: engine.Log.new() }
         step.run(one.1)
         walls_move(mut tally.walls, one.1)
+        if one.1 is .Expansion { move_: outer } && outer is .Caravanas { move_: own } {
+            let w = std.bytes.Bytes.new()
+            own.write(mut w)
+            let name = (w.to_str() ?? "").split("\"")[3].clone()
+            tally.caravan.insert(name.clone(), (tally.caravan.lookup(name) ?? 0) + 1)
+        }
         if one.1 is .RollDice | .EndTurn { walls_events(mut tally.walls, state, step.log) }
         if show && one.1 == .RollDice {
             if step.state.phase is .Main { dice: d, .. } { std.sys.Stdio.eprintln("    rolled ${d[0] + d[1]}; points ${show_points(step.state)}") } else { std.sys.Stdio.eprintln("    rolled 7") }
@@ -457,10 +466,10 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
         let voyage: Option<engine.ExpansionChoice> = .None
         let trial = engine.bot_style(.Hard)
         let scenario: Option<engine.CaravanasScenario> = .None
-        let variants = engine.CaravanasVariants { chronicles: false, gentle_robber: false, harbour_guild: false }
+        let variants = engine.CaravanasVariants { chronicles: false, truce: false, harbour_guild: false }
         let mareas: Option<engine.MareasScenario> = .None
         for i in 3..args.len() {
-            if args[i] == "base=medium" { trial = engine.bot_style(.Medium) } else if args[i] == "show" { show = true } else if args[i] == "sizes" { sizes = true } else if args[i] == "murallas" { murallas = true } else if args[i] == "shun=quarters" { trial.shuns_quarters = true } else if args[i] == "shun=defence" { trial.shuns_defence = true } else if args[i] == "shun=landmarks" { trial.shuns_landmarks = true } else if args[i] == "shun=edicts" { trial.shuns_edicts = true } else if args[i] == "chronicles" { variants.chronicles = true } else if args[i] == "gentle" { variants.gentle_robber = true } else if args[i] == "guild" { variants.harbour_guild = true } else if args[i].starts_with("caravanas=") {
+            if args[i] == "base=medium" { trial = engine.bot_style(.Medium) } else if args[i] == "show" { show = true } else if args[i] == "sizes" { sizes = true } else if args[i] == "murallas" { murallas = true } else if args[i] == "shun=quarters" { trial.shuns_quarters = true } else if args[i] == "shun=defence" { trial.shuns_defence = true } else if args[i] == "shun=landmarks" { trial.shuns_landmarks = true } else if args[i] == "shun=edicts" { trial.shuns_edicts = true } else if args[i] == "chronicles" { variants.chronicles = true } else if args[i] == "truce" { variants.truce = true } else if args[i] == "guild" { variants.harbour_guild = true } else if args[i].starts_with("caravanas=") {
                 for one in engine.CARAVANAS_SCENARIO_ALL {
                     if args[i] == "caravanas=${one.code()}" { scenario = .Some(one) }
                 }
@@ -475,7 +484,7 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
         let dice = Dice { at: seed * 1000003 % 2147483647 }
         let choice: Option<engine.ExpansionChoice> = if mareas is .Some(one) { .Some(.Mareas(one)) } else if scenario is .Some(one) { .Some(.Caravanas { scenario: one, variants }) } else if murallas { .Some(.Murallas) } else { voyage }
         let nobody = Seat { games: 0, wins: 0, points: 0, times: [] }
-        let tally = Tally { levels: [nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone()], turns: [], moves: [], legal: (0, 0), legal_rich: (0, 0) }
+        let tally = Tally { levels: [nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone()], turns: [], moves: [], caravan: Map.new<str, u64>(), legal: (0, 0), legal_rich: (0, 0) }
         for game in 0..games { play(letters, choice, trial, game % letters.len(), mut dice, mut tally, show && game == 0, sizes) }
         let names: [str; 7] = ["default", "easy", "medium", "hard", "trial", "random", "guard"]
         for i in 0..7u64 {
@@ -501,6 +510,13 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
             for i in 0..8u64 { text.push(" ${KINDS[i]} ${walls.moves[i] * 10 / all}") }
             text.push(" | edicts x10:")
             for card in engine.MURALLAS_CARD_ALL { text.push(" ${card.code()} ${walls.edicts[card.index()] * 10 / all}") }
+            std.sys.Stdio.write_out("$text\n")?
+        }
+        if scenario.is_some() {
+            let text = "wins by place in the order of turns:"
+            for i in 0..letters.len() { text.push(" ${tally.places[i]}") }
+            text.push(" | moves x10 each game:")
+            for name in tally.caravan.keys() { text.push(" $name ${(tally.caravan.lookup(name) ?? 0) * 10 / std.num.max(tally.games, 1)}") }
             std.sys.Stdio.write_out("$text\n")?
         }
         if sizes { std.sys.Stdio.write_out("longest answer of engine_legal ${tally.legal.0} bytes, ${tally.legal.1} moves | richest hands ${tally.legal_rich.0} bytes, ${tally.legal_rich.1} moves, ${tally.legal_over} of ${tally.legal_seen} over 64 KB\n")? }

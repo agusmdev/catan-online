@@ -3,6 +3,7 @@
  * view, with the sums of R-RAID-5 and R-RAID-6: nothing is promised that the rules would not give.
  */
 import { missingFrom, totalOf } from '@/features/game/hand/resources'
+import { isPartnerPart } from '@/features/game/status/partner'
 import type { PublicView, ResourceCounts, Seat } from '@/lib/engine/contract'
 import {
   bannersOf,
@@ -13,6 +14,7 @@ import {
   marchCost,
   murallasOf,
   quarterCost,
+  roundDays,
   siegeOf,
   startRank,
   type Siege,
@@ -128,9 +130,13 @@ function forOwner(view: PublicView, me: Seat, siege: Siege, hand?: ResourceCount
   const ways = waysTo(missing, found, banners)
   if (ways && holds) return { type: 'keep_laurel', missing, ...ways }
   if (ways) {
-    const values = ways.ways.map(({ value }) => value)
-    const least = ways.isAll ? valueOf(ways.ways) : Math.min(...values)
-    return { type: 'save', missing, wins: alone + least >= strength, ...ways }
+    if (ways.isAll) {
+      return { type: 'save', missing, wins: alone + valueOf(ways.ways) >= strength, ...ways }
+    }
+    // What wins the laurel too comes before what only saves the city.
+    const winning = ways.ways.filter(({ value }) => alone + value >= strength)
+    const wins = winning.length > 0
+    return { type: 'save', missing, wins, isAll: false, ways: wins ? winning : ways.ways }
   }
   if (holds) return null
   const others = found.filter(({ type }) => type !== 'banner' && type !== 'recruit')
@@ -156,9 +162,25 @@ function forRival(view: PublicView, me: Seat, siege: Siege): Advice | null {
     : { type: 'too_far', ranks, most }
 }
 
+/** Whether the player has a part of a turn before the attack that the next round may bring (R-RAID-2). */
+function canStillAct(view: PublicView, me: Seat): boolean {
+  const day = murallasOf(view)?.raid.day ?? 0
+  if (RULES.attackDay - day > roundDays(view) || !('turn' in view.phase)) return true
+  const { number, first } = view.phase.turn
+  const count = view.players.length
+  const place = (me - first + count) % count
+  const isPaired = count > 4
+  const now = (isPaired ? Math.floor((number - 1) / 2) : number - 1) % count
+  const isPartner = isPartnerPart(view)
+  return Array.from({ length: count - now }, (_, index) => now + index).some(
+    turn =>
+      (turn === place && !(turn === now && isPartner)) || (isPaired && (turn + 3) % count === place)
+  )
+}
+
 /** What this reader can do about the siege, or null when there is nothing to do or to say. */
 export function adviceOf(view: PublicView, me: Seat | null, hand?: ResourceCounts): Advice | null {
   const siege = me === null || view.phase.type === 'finished' ? null : siegeOf(view)
-  if (me === null || !siege) return null
+  if (me === null || !siege || !canStillAct(view, me)) return null
   return siege.city.seat === me ? forOwner(view, me, siege, hand) : forRival(view, me, siege)
 }

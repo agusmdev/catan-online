@@ -94,7 +94,7 @@ pub fn expansion_most_points(choice: Option<ExpansionChoice>) -> u32 {
     match one {
         // 9 flags and the goal come on top.
         .Mareas { .. } => 40
-        // Lanterns, standards and deliveries have no end of their own.
+        // Lanterns have no end of their own.
         .Caravanas { .. } => 1200
         // 5 settlements, 4 wharves, and 3 points and a banner for each of 4 missions (R-VOY-75).
         .Voyages { .. } => 29
@@ -341,6 +341,11 @@ pub fn PublicView.road_cost(all: PublicView, seat: u8) -> ResourceCounts {
     }
 }
 
+/// The largest hand that discards nothing on a 7 (R-SEVEN-1), or none for a seat that never discards (CF-GEN-2).
+pub fn State.hand_limit(state: State, seat: u8) -> Option<u8> { if state.has_truce(seat) { .None } else { .Some(ROBBER_HAND) } }
+
+pub fn PublicView.hand_limit(all: PublicView, seat: u8) -> Option<u8> { if all.has_truce(seat) { .None } else { .Some(ROBBER_HAND) } }
+
 /// The two dice of a turn.
 pub fn expansion_dice(mut s: Step) -> [u8; 2] {
     let .Some(part) = s.state.expansion else { return s.chance.dice() }
@@ -362,9 +367,6 @@ pub fn expansion_before_production(mut s: Step, dice: [u8; 2]) {
     }
 }
 
-/// Whether the expansion keeps the hex from producing, as the robber does.
-pub fn expansion_blocks(state: State, hex: u8) -> bool { state.caravanas() is .Some(own) && caravanas_blocks(own, hex) }
-
 /// The cards that a building on this corner receives from a hex with this number, which produces `resource`. `cards` is
 /// what the base game gives, or none from the hex of the robber.
 pub fn expansion_due(state: State, hex: u8, corner: u8, building: Building, resource: Resource, cards: ResourceCounts) -> ResourceCounts {
@@ -378,29 +380,24 @@ pub fn expansion_due(state: State, hex: u8, corner: u8, building: Building, reso
 
 /// Whether the robber spares a seat: it plays no part in the game, or the expansion protects it.
 pub fn State.spares(state: State, seat: u8) -> bool {
-    seat >= state.players.len() || (state.caravanas() is .Some(own) && own.variants.gentle_robber && state.trails(seat))
+    seat >= state.players.len() || state.has_truce(seat)
 }
 
 pub fn PublicView.spares(all: PublicView, seat: u8) -> bool {
-    seat >= all.players.len() || (all.caravanas() is .Some(own) && own.variants.gentle_robber && all.trails(seat))
+    seat >= all.players.len() || all.has_truce(seat)
 }
 
 /// Whether the expansion gives a seat the rate 3:1.
 pub fn expansion_has_three(state: State, seat: u8) -> bool {
     let .Some(own) = state.caravanas() else { return false }
     let active: Option<u8> = if state.phase.turn() is .Some(turn) { .Some(turn.active) } else { .None }
-    caravanas_has_three(own, state.buildings, seat, active)
+    caravanas_has_three(own, state.buildings, state.roads, seat, active)
 }
 
 /// A part of a turn started. The phase is set, and the expansion may set another one.
 pub fn expansion_turn_started(mut s: Step, turn: Turn) {
     if s.state.expansion is .Some(part) && part is .Caravanas { .. } { caravanas_turn_started(mut s, turn) }
     if s.state.expansion is .Some(part) && part is .Murallas(_) { murallas_turn_started(mut s, turn) }
-}
-
-/// A settlement of setup was placed.
-pub fn expansion_settled(mut s: Step, corner: u8, round: u8) {
-    if s.state.expansion is .Some(part) && part is .Caravanas { .. } { caravanas_settled(mut s, corner, round) }
 }
 
 /// Whether something of the expansion leads the seat to this corner, as a road does (R-BLD-5).
@@ -544,7 +541,8 @@ pub fn expansion_bot_sight(view: SeatView, mut b: BotSight) {
     match part {
         .Mareas { .. } => mareas_bot_sight(view, mut b)
         .Murallas(mine) => murallas_bot_sight(view, mine, mut b)
-        .Caravanas { .. } | .Voyages { .. } => {}
+        .Caravanas { .. } => caravan_sight(view, mut b)
+        .Voyages { .. } => {}
     }
 }
 

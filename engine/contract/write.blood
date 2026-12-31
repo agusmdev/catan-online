@@ -106,8 +106,8 @@ pub fn CaravanasScenario.write(v: CaravanasScenario, mut w: std.bytes.Bytes) {
 pub fn CaravanasVariants.write(v: CaravanasVariants, mut w: std.bytes.Bytes) {
     w.push_str("{\"chronicles\":")
     w.push_str(if v.chronicles { "true" } else { "false" })
-    w.push_str(",\"gentle_robber\":")
-    w.push_str(if v.gentle_robber { "true" } else { "false" })
+    w.push_str(",\"truce\":")
+    w.push_str(if v.truce { "true" } else { "false" })
     w.push_str(",\"harbour_guild\":")
     w.push_str(if v.harbour_guild { "true" } else { "false" })
     w.push_str("}")
@@ -1008,7 +1008,7 @@ pub fn ChronicleEvent.code(v: ChronicleEvent) -> str {
         .FairWind => "fair_wind"
         .SoftRain => "soft_rain"
         .RoadCrew => "road_crew"
-        .Amnesty => "amnesty"
+        .Pilgrims => "pilgrims"
         .DeepVein => "deep_vein"
         .Merchantmen => "merchantmen"
         .OpenHand => "open_hand"
@@ -1085,11 +1085,11 @@ pub fn CaravanasTable.write(v: CaravanasTable, mut w: std.bytes.Bytes) {
             }
             w.push_str("}")
         }
-        .CoastFires { raiders, beacons, riders } => {
-            w.push_str("{\"type\":\"coast_fires\",\"raiders\":[")
-            for i_0 in 0..raiders.len() {
+        .CoastFires { bundles, beacons, riders } => {
+            w.push_str("{\"type\":\"coast_fires\",\"bundles\":[")
+            for i_0 in 0..bundles.len() {
                 if i_0 > 0 { w.push_byte(',') }
-                w.push_u64(raiders[i_0].to_u64())
+                w.push_u64(bundles[i_0].to_u64())
             }
             w.push_str("],\"beacons\":[")
             for i_0 in 0..beacons.len() {
@@ -1151,14 +1151,7 @@ pub fn CaravanasRider.write(v: CaravanasRider, mut w: std.bytes.Bytes) {
 
 pub fn CaravanasWagon.write(v: CaravanasWagon, mut w: std.bytes.Bytes) {
     w.push_str("{\"corner\":")
-    match v.corner {
-        .None => w.push_str("null")
-        .Some(some_0) => {
-            w.push_u64(some_0.to_u64())
-        }
-    }
-    w.push_str(",\"level\":")
-    w.push_u64(v.level.to_u64())
+    w.push_u64(v.corner.to_u64())
     w.push_str(",\"strength\":")
     w.push_u64(v.strength.to_u64())
     w.push_str(",\"load\":[")
@@ -1170,11 +1163,6 @@ pub fn CaravanasWagon.write(v: CaravanasWagon, mut w: std.bytes.Bytes) {
     for i_0 in 0..v.hosts.len() {
         if i_0 > 0 { w.push_byte(',') }
         w.push_u64(v.hosts[i_0].to_u64())
-    }
-    w.push_str("],\"joined\":[")
-    for i_0 in 0..v.joined.len() {
-        if i_0 > 0 { w.push_byte(',') }
-        v.joined[i_0].write(mut w)
     }
     w.push_str("]}")
 }
@@ -1789,8 +1777,8 @@ pub fn CaravanasMove.write(v: CaravanasMove, mut w: std.bytes.Bytes) {
             w.push_u64(corner.to_u64())
             w.push_str("}")
         }
-        .BanishRobber => {
-            w.push_str("{\"type\":\"banish_robber\"}")
+        .CallSettlers => {
+            w.push_str("{\"type\":\"call_settlers\"}")
         }
         .AskFavour { resource } => {
             w.push_str("{\"type\":\"ask_favour\",\"resource\":")
@@ -1841,9 +1829,6 @@ pub fn CaravanasMove.write(v: CaravanasMove, mut w: std.bytes.Bytes) {
             w.push_str("{\"type\":\"drive\",\"edge\":")
             w.push_u64(edge.to_u64())
             w.push_str("}")
-        }
-        .RaiseWagon => {
-            w.push_str("{\"type\":\"raise_wagon\"}")
         }
         .Pave { edge } => {
             w.push_str("{\"type\":\"pave\",\"edge\":")
@@ -2427,18 +2412,9 @@ pub fn CaravanasEvent.write(v: CaravanasEvent, mut w: std.bytes.Bytes) {
             }
             w.push_str("]}")
         }
-        .RobberBanished { seat, origin, hex } => {
-            w.push_str("{\"type\":\"robber_banished\",\"seat\":")
-            match seat {
-                .None => w.push_str("null")
-                .Some(some_0) => {
-                    w.push_u64(some_0.to_u64())
-                }
-            }
-            w.push_str(",\"origin\":")
-            w.push_u64(origin.to_u64())
-            w.push_str(",\"hex\":")
-            w.push_u64(hex.to_u64())
+        .SettlersCalled { seat } => {
+            w.push_str("{\"type\":\"settlers_called\",\"seat\":")
+            w.push_u64(seat.to_u64())
             w.push_str("}")
         }
         .GiftTaken { seat, resource, source } => {
@@ -2554,37 +2530,31 @@ pub fn CaravanasEvent.write(v: CaravanasEvent, mut w: std.bytes.Bytes) {
             paid.write(mut w)
             w.push_str("}")
         }
-        .CaravanLed { seat, edge, corner, lantern } => {
+        .CaravanLed { seat, edge, corner, lanterns } => {
             w.push_str("{\"type\":\"caravan_led\",\"seat\":")
             w.push_u64(seat.to_u64())
             w.push_str(",\"edge\":")
             w.push_u64(edge.to_u64())
             w.push_str(",\"corner\":")
             w.push_u64(corner.to_u64())
-            w.push_str(",\"lantern\":")
-            match lantern {
-                .None => w.push_str("null")
-                .Some(some_0) => {
-                    w.push_u64(some_0.to_u64())
-                }
-            }
+            w.push_str(",\"lanterns\":")
+            w.push_u64(lanterns.to_u64())
             w.push_str("}")
         }
-        .CaravanCamped { corner, lanterns } => {
-            w.push_str("{\"type\":\"caravan_camped\",\"corner\":")
+        .CaravanCamped { seat, corner } => {
+            w.push_str("{\"type\":\"caravan_camped\",\"seat\":")
+            w.push_u64(seat.to_u64())
+            w.push_str(",\"corner\":")
             w.push_u64(corner.to_u64())
-            w.push_str(",\"lanterns\":[")
-            for i_0 in 0..lanterns.len() {
-                if i_0 > 0 { w.push_byte(',') }
-                lanterns[i_0].write(mut w)
-            }
-            w.push_str("]}")
+            w.push_str("}")
         }
-        .RaiderLanded { hex, raiders, beacon, lost } => {
-            w.push_str("{\"type\":\"raider_landed\",\"hex\":")
+        .ShipCame { hex, bundles, wrecked, beacon, gains } => {
+            w.push_str("{\"type\":\"ship_came\",\"hex\":")
             w.push_u64(hex.to_u64())
-            w.push_str(",\"raiders\":")
-            w.push_u64(raiders.to_u64())
+            w.push_str(",\"bundles\":")
+            w.push_u64(bundles.to_u64())
+            w.push_str(",\"wrecked\":")
+            w.push_str(if wrecked { "true" } else { "false" })
             w.push_str(",\"beacon\":")
             match beacon {
                 .None => w.push_str("null")
@@ -2592,10 +2562,10 @@ pub fn CaravanasEvent.write(v: CaravanasEvent, mut w: std.bytes.Bytes) {
                     w.push_u64(some_0.to_u64())
                 }
             }
-            w.push_str(",\"lost\":[")
-            for i_0 in 0..lost.len() {
+            w.push_str(",\"gains\":[")
+            for i_0 in 0..gains.len() {
                 if i_0 > 0 { w.push_byte(',') }
-                lost[i_0].write(mut w)
+                gains[i_0].write(mut w)
             }
             w.push_str("]}")
         }
@@ -2615,13 +2585,13 @@ pub fn CaravanasEvent.write(v: CaravanasEvent, mut w: std.bytes.Bytes) {
             w.push_u64(target.to_u64())
             w.push_str("}")
         }
-        .RaiderDriven { seat, hex, raiders, resource, beacon } => {
-            w.push_str("{\"type\":\"raider_driven\",\"seat\":")
+        .CargoTaken { seat, hex, bundles, resource, beacon } => {
+            w.push_str("{\"type\":\"cargo_taken\",\"seat\":")
             w.push_u64(seat.to_u64())
             w.push_str(",\"hex\":")
             w.push_u64(hex.to_u64())
-            w.push_str(",\"raiders\":")
-            w.push_u64(raiders.to_u64())
+            w.push_str(",\"bundles\":")
+            w.push_u64(bundles.to_u64())
             w.push_str(",\"resource\":")
             match resource {
                 .None => w.push_str("null")
@@ -2658,15 +2628,13 @@ pub fn CaravanasEvent.write(v: CaravanasEvent, mut w: std.bytes.Bytes) {
             w.push_u64(corner.to_u64())
             w.push_str("}")
         }
-        .OrderDelivered { seat, order, coins, joined, hosts } => {
+        .OrderDelivered { seat, order, coins, hosts } => {
             w.push_str("{\"type\":\"order_delivered\",\"seat\":")
             w.push_u64(seat.to_u64())
             w.push_str(",\"order\":")
             order.write(mut w)
             w.push_str(",\"coins\":")
             w.push_u64(coins.to_u64())
-            w.push_str(",\"joined\":")
-            w.push_str(if joined { "true" } else { "false" })
             w.push_str(",\"hosts\":[")
             for i_0 in 0..hosts.len() {
                 if i_0 > 0 { w.push_byte(',') }
@@ -2674,18 +2642,20 @@ pub fn CaravanasEvent.write(v: CaravanasEvent, mut w: std.bytes.Bytes) {
             }
             w.push_str("]}")
         }
-        .WagonRaised { seat, level } => {
-            w.push_str("{\"type\":\"wagon_raised\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"level\":")
-            w.push_u64(level.to_u64())
-            w.push_str("}")
-        }
-        .RoadPaved { seat, edge } => {
+        .RoadPaved { seat, edge, workshop, closed } => {
             w.push_str("{\"type\":\"road_paved\",\"seat\":")
             w.push_u64(seat.to_u64())
             w.push_str(",\"edge\":")
             w.push_u64(edge.to_u64())
+            w.push_str(",\"workshop\":")
+            match workshop {
+                .None => w.push_str("null")
+                .Some(some_0) => {
+                    w.push_u64(some_0.to_u64())
+                }
+            }
+            w.push_str(",\"closed\":")
+            w.push_str(if closed { "true" } else { "false" })
             w.push_str("}")
         }
     }
@@ -3978,11 +3948,11 @@ pub fn CaravanasViewTable.write(v: CaravanasViewTable, mut w: std.bytes.Bytes) {
             }
             w.push_str("}")
         }
-        .CoastFires { raiders, beacons, riders } => {
-            w.push_str("{\"type\":\"coast_fires\",\"raiders\":[")
-            for i_0 in 0..raiders.len() {
+        .CoastFires { bundles, beacons, riders } => {
+            w.push_str("{\"type\":\"coast_fires\",\"bundles\":[")
+            for i_0 in 0..bundles.len() {
                 if i_0 > 0 { w.push_byte(',') }
-                w.push_u64(raiders[i_0].to_u64())
+                w.push_u64(bundles[i_0].to_u64())
             }
             w.push_str("],\"beacons\":[")
             for i_0 in 0..beacons.len() {

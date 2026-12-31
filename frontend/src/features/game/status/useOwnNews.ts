@@ -24,7 +24,7 @@ function expansionNews(events: GameEvent[], { names, me, view }: Input): string 
 function lastOwnNews(input: Input): { seq: number; text: string } | null {
   const { log, names, me, view } = input
   if (me === null) return null
-  const say = (event: GameEvent) => eventSentence(event, { names, me, board: view.board })
+  const say = (event: GameEvent) => eventSentence(event, { names, me, board: view.board, view })
   let last: { seq: number; text: string } | null = null
   let active: Seat | null = null
   for (const { seq, origin, events } of log) {

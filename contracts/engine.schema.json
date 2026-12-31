@@ -1300,16 +1300,16 @@
           "type": "boolean",
           "description": "A deck of 36 results in place of the dice (CF-CHR-1)."
         },
-        "gentle_robber": {
+        "truce": {
           "type": "boolean",
-          "description": "Who trails is spared by the robber (CF-GEN-1 to CF-GEN-3)."
+          "description": "Who trails is spared by the robber and by a 7 (CF-GEN-1 to CF-GEN-3)."
         },
         "harbour_guild": {
           "type": "boolean",
-          "description": "Points for buildings on several ports (CF-GUILD-1)."
+          "description": "Points for buildings on 2:1 ports of several resources (CF-GUILD-1)."
         }
       },
-      "required": ["chronicles", "gentle_robber", "harbour_guild"],
+      "required": ["chronicles", "truce", "harbour_guild"],
       "additionalProperties": false
     },
     "CaravanasChoice": {
@@ -1326,7 +1326,7 @@
     "ChronicleEvent": {
       "description": "An event of the wheel of the chronicles, in its order (CF-CHR-3).",
       "type": "string",
-      "enum": ["fair_wind", "soft_rain", "road_crew", "amnesty", "deep_vein", "merchantmen", "open_hand"]
+      "enum": ["fair_wind", "soft_rain", "road_crew", "pilgrims", "deep_vein", "merchantmen", "open_hand"]
     },
     "ChroniclePage": {
       "description": "What everyone sees of the chronicles.",
@@ -1404,15 +1404,11 @@
       "description": "The wagon of a player (CF-SHOP-3, CF-SHOP-4).",
       "type": "object",
       "properties": {
-        "corner": {
-          "anyOf": [{"$ref": "#/$defs/Corner"}, {"type": "null"}],
-          "description": "Where it stands. Null until the second settlement of its player is placed."
-        },
-        "level": {"type": "integer", "minimum": 1, "maximum": 3, "description": "1 to 3."},
+        "corner": {"$ref": "#/$defs/Corner", "description": "Where it stands."},
         "strength": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 10,
+          "maximum": 8,
           "description": "What is left for the road in this part of the turn."
         },
         "load": {
@@ -1429,16 +1425,9 @@
           "maxItems": 5,
           "uniqueItems": true,
           "description": "Opponents who receive a coin with the next delivery, ascending (CF-SHOP-5)."
-        },
-        "joined": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/CaravanasOrder"},
-          "minItems": 0,
-          "maxItems": 15,
-          "description": "The pairs of workshops that its player joined, with the lower number as origin, ascending (CF-SHOP-7)."
         }
       },
-      "required": ["corner", "level", "strength", "load", "hosts", "joined"],
+      "required": ["corner", "strength", "load", "hosts"],
       "additionalProperties": false
     },
     "CaravanasOrderDeck": {
@@ -1559,16 +1548,16 @@
       "additionalProperties": false
     },
     "CaravanasTableCoastFires": {
-      "description": "Raiders and riders (CF-FIRE-1).",
+      "description": "Cargo, beacons and riders (CF-FIRE-1).",
       "type": "object",
       "properties": {
         "type": {"const": "coast_fires"},
-        "raiders": {
+        "bundles": {
           "type": "array",
           "items": {"type": "integer", "minimum": 0, "maximum": 2},
           "minItems": 19,
           "maxItems": 30,
-          "description": "Raiders on each hex, indexed by hex number (CF-FIRE-2)."
+          "description": "Bundles of cargo on each hex, indexed by hex number (CF-FIRE-2)."
         },
         "beacons": {
           "type": "array",
@@ -1588,7 +1577,7 @@
           "description": "In ascending order of edge (CF-FIRE-4)."
         }
       },
-      "required": ["type", "raiders", "beacons", "riders"],
+      "required": ["type", "bundles", "beacons", "riders"],
       "additionalProperties": false
     },
     "CaravanasTableWorkshops": {
@@ -1965,10 +1954,10 @@
       "required": ["type", "corner"],
       "additionalProperties": false
     },
-    "CaravanasMoveBanishRobber": {
-      "description": "Spend 1 favour: the robber goes to the desert (CF-DUEL-5).",
+    "CaravanasMoveCallSettlers": {
+      "description": "Spend 1 favour: the free settlers grow at once (CF-DUEL-5).",
       "type": "object",
-      "properties": {"type": {"const": "banish_robber"}},
+      "properties": {"type": {"const": "call_settlers"}},
       "required": ["type"],
       "additionalProperties": false
     },
@@ -2037,7 +2026,7 @@
       "additionalProperties": false
     },
     "CaravanasMoveRide": {
-      "description": "Ride along up to 3 edges (CF-FIRE-5).",
+      "description": "Ride to another edge (CF-FIRE-5).",
       "type": "object",
       "properties": {
         "type": {"const": "ride"},
@@ -2067,22 +2056,15 @@
       "required": ["type", "edge"],
       "additionalProperties": false
     },
-    "CaravanasMoveRaiseWagon": {
-      "description": "Raise the wagon one level (CF-SHOP-8).",
-      "type": "object",
-      "properties": {"type": {"const": "raise_wagon"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
     "CaravanasMovePave": {
-      "description": "Pave an own road (CF-SHOP-8).",
+      "description": "Pave an own road beside the wagon with 4 coins (CF-SHOP-8).",
       "type": "object",
       "properties": {"type": {"const": "pave"}, "edge": {"$ref": "#/$defs/Edge", "description": "Where."}},
       "required": ["type", "edge"],
       "additionalProperties": false
     },
     "CaravanasMoveBuyWithCoins": {
-      "description": "Buy a card with 4 coins (CF-SHOP-8).",
+      "description": "Buy a card with 6 coins (CF-SHOP-8).",
       "type": "object",
       "properties": {
         "type": {"const": "buy_with_coins"},
@@ -2100,7 +2082,7 @@
         {"$ref": "#/$defs/CaravanasMoveTakeGift"},
         {"$ref": "#/$defs/CaravanasMoveGrowRoad"},
         {"$ref": "#/$defs/CaravanasMoveGrowSettlement"},
-        {"$ref": "#/$defs/CaravanasMoveBanishRobber"},
+        {"$ref": "#/$defs/CaravanasMoveCallSettlers"},
         {"$ref": "#/$defs/CaravanasMoveAskFavour"},
         {"$ref": "#/$defs/CaravanasMoveSell"},
         {"$ref": "#/$defs/CaravanasMoveBuy"},
@@ -2111,7 +2093,6 @@
         {"$ref": "#/$defs/CaravanasMoveRide"},
         {"$ref": "#/$defs/CaravanasMoveLoadOrder"},
         {"$ref": "#/$defs/CaravanasMoveDrive"},
-        {"$ref": "#/$defs/CaravanasMoveRaiseWagon"},
         {"$ref": "#/$defs/CaravanasMovePave"},
         {"$ref": "#/$defs/CaravanasMoveBuyWithCoins"}
       ]
@@ -2169,20 +2150,15 @@
       "required": ["type", "gains"],
       "additionalProperties": false
     },
-    "CaravanasEventRobberBanished": {
-      "description": "The robber went to the desert (CF-CHR-3, CF-DUEL-5).",
+    "CaravanasEventSettlersCalled": {
+      "description": "A seat spent a favour, and the free settlers grow (CF-DUEL-5).",
       "x-audience": "everyone",
       "type": "object",
       "properties": {
-        "type": {"const": "robber_banished"},
-        "seat": {
-          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
-          "description": "Who spent a favour for it, or null for an amnesty."
-        },
-        "origin": {"$ref": "#/$defs/Hex", "description": "Where it was."},
-        "hex": {"$ref": "#/$defs/Hex", "description": "Where it is."}
+        "type": {"const": "settlers_called"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."}
       },
-      "required": ["type", "seat", "origin", "hex"],
+      "required": ["type", "seat"],
       "additionalProperties": false
     },
     "CaravanasEventGiftTaken": {
@@ -2371,12 +2347,14 @@
         "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
         "edge": {"$ref": "#/$defs/Edge", "description": "Which."},
         "corner": {"$ref": "#/$defs/Corner", "description": "Where it is now."},
-        "lantern": {
-          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
-          "description": "Who received a lantern for the road, or null."
+        "lanterns": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "Lanterns that the guide sold there."
         }
       },
-      "required": ["type", "seat", "edge", "corner", "lantern"],
+      "required": ["type", "seat", "edge", "corner", "lanterns"],
       "additionalProperties": false
     },
     "CaravanasEventCaravanCamped": {
@@ -2385,44 +2363,42 @@
       "type": "object",
       "properties": {
         "type": {"const": "caravan_camped"},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where."},
-        "lanterns": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/CaravanasSeatCount"},
-          "minItems": 0,
-          "maxItems": 6,
-          "description": "Lanterns received. In ascending order of seat, without those with none."
-        }
+        "seat": {"$ref": "#/$defs/Seat", "description": "The guide."},
+        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
       },
-      "required": ["type", "corner", "lanterns"],
+      "required": ["type", "seat", "corner"],
       "additionalProperties": false
     },
-    "CaravanasEventRaiderLanded": {
-      "description": "A boat landed (CF-FIRE-1, CF-FIRE-2).",
+    "CaravanasEventShipCame": {
+      "description": "A merchant ship came to the coast (CF-FIRE-1, CF-FIRE-2).",
       "x-audience": "everyone",
       "type": "object",
       "properties": {
-        "type": {"const": "raider_landed"},
+        "type": {"const": "ship_came"},
         "hex": {"$ref": "#/$defs/Hex", "description": "Where."},
-        "raiders": {
+        "bundles": {
           "type": "integer",
           "minimum": 0,
           "maximum": 2,
-          "description": "How many are there now: 0 after a beacon went out or they sailed away."
+          "description": "How many lie there now: 0 after a beacon brought the ship in."
+        },
+        "wrecked": {
+          "type": "boolean",
+          "description": "Whether it left a bundle. False too when two lay there already."
         },
         "beacon": {
           "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
-          "description": "Whose beacon went out, or null."
+          "description": "Whose beacon brought it in and burnt down, or null."
         },
-        "lost": {
+        "gains": {
           "type": "array",
           "items": {"$ref": "#/$defs/Gain"},
           "minItems": 0,
-          "maxItems": 6,
-          "description": "The card each player lost, in ascending order of seat."
+          "maxItems": 1,
+          "description": "What that player received."
         }
       },
-      "required": ["type", "hex", "raiders", "beacon", "lost"],
+      "required": ["type", "hex", "bundles", "wrecked", "beacon", "gains"],
       "additionalProperties": false
     },
     "CaravanasEventRiderRecruited": {
@@ -2450,22 +2426,22 @@
       "required": ["type", "seat", "origin", "target"],
       "additionalProperties": false
     },
-    "CaravanasEventRaiderDriven": {
-      "description": "A rider drove a raider off (CF-FIRE-6, CF-FIRE-7).",
+    "CaravanasEventCargoTaken": {
+      "description": "A rider picked up a bundle (CF-FIRE-6, CF-FIRE-7).",
       "x-audience": "everyone",
       "type": "object",
       "properties": {
-        "type": {"const": "raider_driven"},
+        "type": {"const": "cargo_taken"},
         "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
         "hex": {"$ref": "#/$defs/Hex", "description": "Where."},
-        "raiders": {"type": "integer", "minimum": 0, "maximum": 1, "description": "How many are left."},
+        "bundles": {"type": "integer", "minimum": 0, "maximum": 1, "description": "How many are left."},
         "resource": {
           "anyOf": [{"$ref": "#/$defs/Resource"}, {"type": "null"}],
           "description": "The card received, or null."
         },
         "beacon": {"type": "boolean", "description": "Whether a beacon was lit."}
       },
-      "required": ["type", "seat", "hex", "raiders", "resource", "beacon"],
+      "required": ["type", "seat", "hex", "bundles", "resource", "beacon"],
       "additionalProperties": false
     },
     "CaravanasEventOrderLoaded": {
@@ -2507,10 +2483,6 @@
         "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
         "order": {"$ref": "#/$defs/CaravanasOrder", "description": "Which one."},
         "coins": {"type": "integer", "minimum": 0, "maximum": 20, "description": "Coins received."},
-        "joined": {
-          "type": "boolean",
-          "description": "Whether it joined two workshops for the first time (CF-SHOP-7)."
-        },
         "hosts": {
           "type": "array",
           "items": {"$ref": "#/$defs/Seat"},
@@ -2520,19 +2492,7 @@
           "description": "Opponents who received a coin for their roads (CF-SHOP-5)."
         }
       },
-      "required": ["type", "seat", "order", "coins", "joined", "hosts"],
-      "additionalProperties": false
-    },
-    "CaravanasEventWagonRaised": {
-      "description": "A wagon was raised (CF-SHOP-8).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "wagon_raised"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
-        "level": {"type": "integer", "minimum": 2, "maximum": 3, "description": "Its level now."}
-      },
-      "required": ["type", "seat", "level"],
+      "required": ["type", "seat", "order", "coins", "hosts"],
       "additionalProperties": false
     },
     "CaravanasEventRoadPaved": {
@@ -2542,9 +2502,14 @@
       "properties": {
         "type": {"const": "road_paved"},
         "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
-        "edge": {"$ref": "#/$defs/Edge", "description": "Where."}
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where."},
+        "workshop": {
+          "anyOf": [{"type": "integer", "minimum": 0, "maximum": 5}, {"type": "null"}],
+          "description": "The workshop that its player joined with it, or null (CF-SHOP-9)."
+        },
+        "closed": {"type": "boolean", "description": "Whether that closed the round."}
       },
-      "required": ["type", "seat", "edge"],
+      "required": ["type", "seat", "edge", "workshop", "closed"],
       "additionalProperties": false
     },
     "CaravanasEvent": {
@@ -2553,7 +2518,7 @@
       "oneOf": [
         {"$ref": "#/$defs/CaravanasEventChronicleDrawn"},
         {"$ref": "#/$defs/CaravanasEventCardsGranted"},
-        {"$ref": "#/$defs/CaravanasEventRobberBanished"},
+        {"$ref": "#/$defs/CaravanasEventSettlersCalled"},
         {"$ref": "#/$defs/CaravanasEventGiftTaken"},
         {"$ref": "#/$defs/CaravanasEventFavoursGained"},
         {"$ref": "#/$defs/CaravanasEventSettlersRoad"},
@@ -2569,14 +2534,13 @@
         {"$ref": "#/$defs/CaravanasEventBidsOpened"},
         {"$ref": "#/$defs/CaravanasEventCaravanLed"},
         {"$ref": "#/$defs/CaravanasEventCaravanCamped"},
-        {"$ref": "#/$defs/CaravanasEventRaiderLanded"},
+        {"$ref": "#/$defs/CaravanasEventShipCame"},
         {"$ref": "#/$defs/CaravanasEventRiderRecruited"},
         {"$ref": "#/$defs/CaravanasEventRiderRode"},
-        {"$ref": "#/$defs/CaravanasEventRaiderDriven"},
+        {"$ref": "#/$defs/CaravanasEventCargoTaken"},
         {"$ref": "#/$defs/CaravanasEventOrderLoaded"},
         {"$ref": "#/$defs/CaravanasEventWagonDrove"},
         {"$ref": "#/$defs/CaravanasEventOrderDelivered"},
-        {"$ref": "#/$defs/CaravanasEventWagonRaised"},
         {"$ref": "#/$defs/CaravanasEventRoadPaved"}
       ]
     },

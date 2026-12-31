@@ -20,12 +20,12 @@ pub fn PublicView.robber_victims(all: PublicView, hex: u8, active: u8) -> Vec<u8
 pub const ROBBER_HAND: u8 = 7
 
 /// How many cards a hand must discard on a 7, or 0 (R-SEVEN-1).
-pub fn robber_owed(cards: u8) -> u8 { if cards > ROBBER_HAND { cards / 2 } else { 0 } }
+pub fn robber_owed(cards: u8, limit: Option<u8> = .Some(ROBBER_HAND)) -> u8 { if limit is .Some(most) && cards > most { cards / 2 } else { 0 } }
 
-pub fn State.owes(state: State, seat: u8) -> u8 { robber_owed(state.players[seat].resources.total()) }
+pub fn State.owes(state: State, seat: u8) -> u8 { robber_owed(state.players[seat].resources.total(), state.hand_limit(seat)) }
 
 /// The same for the seat of a view.
-pub fn SeatView.owes(view: SeatView) -> u8 { robber_owed(view.own.resources.total()) }
+pub fn SeatView.owes(view: SeatView) -> u8 { robber_owed(view.own.resources.total(), view.public.hand_limit(view.seat)) }
 
 /// After a 7: `discard` if anyone owes one, else `move_robber` (R-SEVEN-1, R-SEVEN-4).
 pub fn robber_seven(mut s: Step, dice: [u8; 2]) {

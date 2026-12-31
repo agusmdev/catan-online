@@ -32,7 +32,7 @@ export function describe(
       ...(caravan === null ? [] : [text.caravan(corner(caravan))]),
       ...(fair === null ? [] : [text.fair(hex(fair))]),
       ...(nextFair === null ? [] : [text.nextFair(hex(nextFair))]),
-      ...things.raiders.map(({ hex: id, count }) => text.raiders(count, hex(id))),
+      ...things.cargo.map(({ hex: id, count }) => text.cargo(count, hex(id))),
       ...things.beacons.map(({ hex: id, seat }) => text.beacon(colours[seat], hex(id))),
       ...things.riders.map(({ edge: id, seat, rode }) => text.rider(colours[seat], rode, edge(id))),
       ...things.workshops.map(({ corner: at, id }) => text.workshop(id, corner(at))),

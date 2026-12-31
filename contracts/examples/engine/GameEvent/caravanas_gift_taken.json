@@ -2,6 +2,6 @@
   "type": "expansion",
   "event": {
     "type": "caravanas",
-    "event": {"type": "gift_taken", "seat": 2, "resource": "ore", "source": "gift"}
+    "event": {"type": "gift_taken", "seat": 0, "resource": "wood", "source": "gift"}
   }
 }

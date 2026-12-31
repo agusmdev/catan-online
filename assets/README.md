@@ -58,7 +58,7 @@ The origin of the pen is the anchor: the point the app puts on the board.
 | Ship | Middle of the sail, `spec.PORT[side]` from the pier's anchor |
 | Die, resource sign | Its middle |
 | Page | Centre of the middle tile |
-| Lake, fair, raiders, beacon | Centre of the tile |
+| Lake, fair, cargo, beacon | Centre of the tile |
 | Workshop, cabin of the settlers | Corner of the board |
 | River, bridge, paving, road of the settlers | Middle of the edge |
 | Caravan, mill, wagon, rider | Its foot. `board.caravanas` says where that is, see below |
@@ -110,7 +110,7 @@ The scripts are in `src/caravanas/`, the sprites are `caravanas/*`, and the rule
 - **Paving:** paint it just after the road, in the same layer. It covers the edges of the road, never its marks.
 - **Beside a corner:** the room between the shields depends on the upright edge of the corner. `above` means that this edge goes up from the corner, which is then the top of a tile; `below` that it goes down. `board.caravanas` has the way from the corner to the foot: `caravan.<free|above|below>`, with `free` for a corner where nothing else stands, `mill.<above|below>`, and `wagons.<above|below>`, six places that are filled in order.
 - **Rider:** `board.caravanas.rider.<v|up|down>` is the way from the middle of the edge to its foot. It stands on the road and leaves a part of it in view.
-- **On a tile:** the fair, the raiders and the beacons have the centre of the tile as anchor and stand left of the shield. For the order inside the layer `piece` add `board.caravanas.onTile.<beacon|raiders|fair>` to the y of the centre: that is where they stand.
+- **On a tile:** the fair, the cargo and the beacons have the centre of the tile as anchor and stand left of the shield. For the order inside the layer `piece` add `board.caravanas.onTile.<beacon|cargo|fair>` to the y of the centre: that is where they stand.
 
 `uv run --script assets/src/caravanas/proof.py` puts each scenario on the board, in `proof/caravanas-*`, and fails when a piece covers a shield or the place of the robber. Run it after `manifest.py`.
 
@@ -145,7 +145,7 @@ With `prefers-reduced-motion`, show the two final faces at once. The roll can be
 - `pieces/<settlement|city>-<colour>`, `pieces/road-<colour>-<v|up|down>`, `pieces/robber`. Colours are `blue`, `orange`, `red`, `white`, as in the contract. A road is named by how it runs on screen: `v` is |, `up` is /, `down` is \
 - `ports/ship-<any|wood|brick|wool|wheat|ore>`, `ports/pier-<ne|nw|w|sw|se|e>`
 - `dice/<ivory|red>-<1..6>`, `dice/<ivory|red>-roll-<1..3>`
-- `caravanas/`: `lake`, `river-<v|up|down>`, `river-bank-<v|up|down>`, `bridge-<colour>-<v|up|down>`, `paving-<v|up|down>`, `mill`, `caravan`, `fair`, `raiders-<1|2>`, `beacon-<colour>`, `rider-<colour>`, `wagon-<colour>`, `workshop-<1..6>` (potter, weaver, bookbinder, cooper, glazier, smith), `settler-settlement`, `settler-road-<v|up|down>`. `caravan-selected`, `rider-selected` and `wagon-selected` are the halos
+- `caravanas/`: `lake`, `river-<v|up|down>`, `river-bank-<v|up|down>`, `bridge-<colour>-<v|up|down>`, `paving-<v|up|down>`, `mill`, `caravan`, `fair`, `cargo-<1|2>` (one bundle on the beach, or two), `beacon-<colour>`, `rider-<colour>`, `wagon-<colour>`, `workshop-<1..6>` (potter, weaver, bookbinder, cooper, glazier, smith), `settler-settlement`, `settler-road-<v|up|down>`. `caravan-selected`, `rider-selected` and `wagon-selected` are the halos
 - `resources/<wood|brick|wool|wheat|ore>`, as WebP and as SVG. The app gets the SVG
 - `board/page`, `board/table`
 - `murallas/...` and `voyages/...`, the expansions: next sections

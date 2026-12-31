@@ -214,7 +214,7 @@ overSlowLine.describe('the first press after the page opens', () => {
 
   const bought = { knight: 0, victory_point: 0, road_building: 0, year_of_plenty: 0, monopoly: 0 }
   const turn = { number: 1, first: 0, active: 0, development_played: false, bought }
-  const variants = { chronicles: false, gentle_robber: false, harbour_guild: false }
+  const variants = { chronicles: false, truce: false, harbour_guild: false }
   // The buttons of the bar, also one that an expansion brings: with the rules come more changes then.
   for (const { name, expansion, title } of [
     { name: t.game.screen.actions.build, expansion: null, title: t.hand.buy.title },

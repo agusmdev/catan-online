@@ -190,7 +190,7 @@ pub fn bot_better_rates(one: [i64; 5], two: [i64; 5]) -> [i64; 5] {
 }
 
 /// Walks out from the player's network along free edges (R-BLD-4), up to `limit` roads.
-priv fn bot_paths(buildings: [Option<Building>], roads: [Option<u8>], seat: u8, limit: u8) -> BotPaths {
+pub fn bot_paths(buildings: [Option<Building>], roads: [Option<u8>], seat: u8, limit: u8) -> BotPaths {
     let paths = BotPaths { far: [BOT_TOO_FAR; 254], edge: [BOT_NO_EDGE; 254] }
     let frame = frame_of(buildings.len())
     for corner in 0..corners_on(frame) {

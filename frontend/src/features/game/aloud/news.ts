@@ -39,8 +39,6 @@ export interface Reader {
   names: string[]
   /** The state after the last of the moves. */
   view: View
-  /** What happened after the move that is told, until that state. */
-  later?: () => readonly GameEvent[]
 }
 
 const say = (weight: Weight, text: string, more: Partial<News> = {}): Change => ({
@@ -90,10 +88,6 @@ function changesOfEvent(event: GameEvent, move: LoggedMove, reader: Reader): Cha
       me,
       board: view.public.board,
       view: view.public,
-      later: () => [
-        ...move.events.slice(move.events.indexOf(event) + 1),
-        ...(reader.later?.() ?? []),
-      ],
     })
   const isMine = eventActor(event) === me && me !== null
   const active = 'turn' in view.public.phase ? view.public.phase.turn.active : null

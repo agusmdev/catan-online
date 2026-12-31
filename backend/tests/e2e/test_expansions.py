@@ -31,7 +31,7 @@ MURALLAS = {"type": "murallas"}
 CARAVANAS = {
     "type": "caravanas",
     "scenario": "fair",
-    "variants": {"chronicles": False, "gentle_robber": False, "harbour_guild": False},
+    "variants": {"chronicles": False, "truce": False, "harbour_guild": False},
 }
 EVERY = pytest.mark.parametrize("choice", [MAREAS, MURALLAS], ids=lambda c: c["type"])
 
@@ -98,11 +98,11 @@ def test_a_server_offers_only_what_is_complete(db: Database) -> None:
             refused = client.put(path, json=wrong, headers=headers)
             assert_error(refused, 409, "expansion_not_available")
 
-            for choice in (MAREAS, MURALLAS):
-                complete = {**ROOM_SETTINGS, "expansion": choice}
-                taken = client.put(path, json=complete, headers=headers)
+            for complete in (CARAVANAS, MAREAS, MURALLAS):
+                changed = {**ROOM_SETTINGS, "expansion": complete}
+                taken = client.put(path, json=changed, headers=headers)
                 assert taken.status_code == 200, taken.text
-                assert taken.json()["settings"]["expansion"] == choice
+                assert taken.json()["settings"]["expansion"] == complete
     finally:
         server.stop()
 

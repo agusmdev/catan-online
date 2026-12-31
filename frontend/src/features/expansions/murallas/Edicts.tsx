@@ -31,14 +31,15 @@ const movesFor = (play: Play | null, card: MurallasCard) =>
   )
 
 /** Why it cannot be proclaimed now. Whether it can comes only from the legal moves. */
-function blockedReason({ view: { public: all, seat, own } }: Play, card: MurallasCard): string {
+function blockedReason({ view: { public: all, seat, own }, legal }: Play, card: MurallasCard) {
   const { blocked } = text
   const good = GOOD_OF[kindOf(card)]
   const missing = edictCost(all, seat, card) - countOf(own.resources, good)
   if (!isTurnOf(all, seat)) return blocked.waiting
   if (murallasOf(all)?.turn.proclaimed) return blocked.proclaimed
   if (missing > 0) return blocked.good(good, missing)
-  return blocked[card]
+  // Without the answer of the rules nobody knows.
+  return legal && blocked[card]
 }
 
 function Edict({

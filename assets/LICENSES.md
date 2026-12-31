@@ -26,7 +26,7 @@
 
 **Painted icons, crests and avatars.** The sheets of `assets/src3d/icons/` in `frontend/public/assets3d/art/` are original work, modelled and painted by the scripts in that folder. They use no downloaded file.
 
-**The pieces of "Caravanas y Fronteras".** Every node of `frontend/public/assets3d/caravanas.glb` and `caravanas.low.glb` (river, lake, bridge, mill, workshops, caravan, wagon, rider, raider, fair and the houses and roads of the free settlers) is original work, modelled and painted by the scripts in `assets/src3d/caravanas/`. They use no downloaded file and copy no piece of a published game.
+**The pieces of "Caravanas y Fronteras".** Every node of `frontend/public/assets3d/caravanas.glb` and `caravanas.low.glb` (river, lake, bridge, mill, workshops, caravan, wagon, rider, cargo, beacon, fair and the houses and roads of the free settlers) is original work, modelled and painted by the scripts in `assets/src3d/caravanas/`. They use no downloaded file and copy no piece of a published game.
 
 **Murallas y Estandartes.** The models of `assets/src3d/murallas/`, the icons of `assets/src3d/icons/murallas.py` and the awards of `assets/src3d/devcards/scenes/landmarks.py` are original work for this project, made by the scripts in those places. They use no downloaded file, and no piece, sign or drawing of a published game was their model.
 

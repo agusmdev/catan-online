@@ -18,6 +18,20 @@ from app.modules.play.messages import (
 MOST_PLAYERS = 6
 
 
+def origin_seen(origin: str, events: Any, viewer: int | None) -> str:
+    """A bid that the clock made is one of no cards, and until all have bid the others
+    may only know that it was made (CF-LAN-2). So only its own seat hears of the clock.
+    """
+    is_hidden = origin == "timer" and any(
+        event["type"] == "expansion"
+        and event["event"]["type"] == "caravanas"
+        and event["event"]["event"]["type"] == "bid_placed"
+        and event["event"]["event"]["seat"] != viewer
+        for event in events
+    )
+    return "player" if is_hidden else origin
+
+
 @dataclass(frozen=True)
 class MoveTold:
     """What a move tells besides the views. ``events`` are secret, by viewer: a seat,
@@ -28,6 +42,9 @@ class MoveTold:
     clocks: Clocks
     # If the move ended the game.
     over: ServerGameOver | None
+
+    def origin_for(self, viewer: int | None) -> str:
+        return origin_seen(self.origin, self.events[viewer], viewer)
 
 
 @dataclass(frozen=True)

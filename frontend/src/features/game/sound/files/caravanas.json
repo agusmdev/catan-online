@@ -1,9 +1,9 @@
 {
-  "source": "f67bbbab1a6480ca31c3cfb79b64cd077974776dcc47cc0cb39667271e8c856d",
+  "source": "fe799349e7aaec6bd380bb8f54c71949f443c5e44eb0341daea693523627d2b5",
   "files": {
     "caravanas.mp3": {
       "bytes": 134836,
-      "sha256": "969fa6586cca47b45f47b767a4d03db18f810c42c157bdc4c38427733b64f163"
+      "sha256": "9dfc8b1fa44fb71bfca6386b0a9622a716b6e129f53a7b61367a6806dcb87d39"
     }
   },
   "effects": {
@@ -79,17 +79,17 @@
       "start_db": -99.0,
       "end_db": -99.0
     },
-    "raiders": {
+    "ship": {
       "start": 4.6179,
       "seconds": 0.793,
-      "lufs": -24.6,
-      "phone_lufs": -26.5,
-      "peak_db": -12.7,
-      "middle_hz": 393,
-      "over_6khz_percent": 0.1,
-      "tone_percent": 27,
+      "lufs": -25.5,
+      "phone_lufs": -26.4,
+      "peak_db": -10.5,
+      "middle_hz": 643,
+      "over_6khz_percent": 1.7,
+      "tone_percent": 10,
       "start_db": -99.0,
-      "end_db": -94.8
+      "end_db": -93.6
     },
     "rider": {
       "start": 5.4909,
@@ -100,7 +100,7 @@
       "middle_hz": 313,
       "over_6khz_percent": 0.0,
       "tone_percent": 4,
-      "start_db": -81.4,
+      "start_db": -82.0,
       "end_db": -98.9
     },
     "beacon": {

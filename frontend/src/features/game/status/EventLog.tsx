@@ -105,7 +105,7 @@ export function EventLog({ moves, view, names, players, me, className }: EventLo
         className="focus-ring h-full overflow-y-auto overscroll-contain rounded-sm"
       >
         <ol className="space-y-1.5 text-sm">
-          {moves.flatMap(({ seq, origin, events }, place) =>
+          {moves.flatMap(({ seq, origin, events }) =>
             events.map((event, index) => {
               const actor = eventActor(event)
               const isTurn = event.type === 'turn_started'
@@ -132,10 +132,6 @@ export function EventLog({ moves, view, names, players, me, className }: EventLo
                       me,
                       board: view.board,
                       view,
-                      later: () => [
-                        ...events.slice(index + 1),
-                        ...moves.slice(place + 1).flatMap(move => move.events),
-                      ],
                     })}
                     {note && <span className="text-muted-foreground"> ({note})</span>}
                   </span>
