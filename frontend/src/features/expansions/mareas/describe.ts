@@ -31,7 +31,7 @@ export function describe(
             text.light(seat === null ? null : colours[seat], hex(id))
           )
         : []),
-      ...(scene.type === 'guarida' ? [text.lair(scene.left, hex(scene.lair))] : []),
+      ...(scene.type === 'fortin' ? [text.fort(scene.left, hex(scene.fort))] : []),
     ],
   }
 }

@@ -75,7 +75,7 @@ async function middleOf(element: Locator) {
 }
 
 const paid = (page: Page, left: number) =>
-  expect(gamePage(page).hand.getByText(t.hand.held('wool', left), { exact: true })).toBeAttached()
+  expect(gamePage(page).hand.getByText(t.hand.held('wood', left), { exact: true })).toBeAttached()
 
 async function buildWith(page: Page, way: 'mouse' | 'touch') {
   const { places, asks } = gamePage(page)
@@ -142,7 +142,7 @@ for (const { view, width, height } of FORMS) {
       const user = await registerUser(api)
       const page = await loginAs(user)
       await page.emulateMedia({ reducedMotion: 'reduce' })
-      const game = await atTheCoast(api, user, 3)
+      const game = await atTheCoast(api, user, 6)
       await page.goto(`/partida/${game}`)
       const { board } = gamePage(page)
       if (view === 'low') {
@@ -150,11 +150,11 @@ for (const { view, width, height } of FORMS) {
         await expect(page.getByText(t.board.view.loading)).toHaveCount(0)
       }
       await listen(page)
-      await paid(page, 3)
+      await paid(page, 6)
       await buildWith(page, 'mouse')
-      await paid(page, 2)
+      await paid(page, 4)
       await buildWith(page, 'touch')
-      await paid(page, 1)
+      await paid(page, 2)
       await buildWithKeys(page)
       await paid(page, 0)
 
@@ -168,7 +168,7 @@ for (const { view, width, height } of FORMS) {
       await expect.poll(built).toBe(3)
       await openPanel(page)
       await expect(button(page, build)).toBeDisabled()
-      await expect(page.getByText(t.hand.buy.leftOfIt(12), { exact: true })).toBeVisible()
+      await expect(page.getByText(t.hand.buy.leftOfIt(9), { exact: true })).toBeVisible()
     })
   })
 }
@@ -180,7 +180,7 @@ test.describe('by a tap on the board', () => {
     test.setTimeout(90_000)
     const user = await registerUser(api)
     const page = await loginAs(user)
-    const game = await atTheCoast(api, user, 1)
+    const game = await atTheCoast(api, user, 2)
     await page.goto(`/partida/${game}`)
     const { board, places, asks } = gamePage(page)
     const question = (trial: string) => page.locator('p[role=status]').filter({ hasText: trial })
@@ -238,7 +238,7 @@ overBadLine.describe('over a line that breaks off', () => {
     line.breakOff(/Scene3D/)
     const user = await registerUser(api)
     const page = await loginAs(user)
-    await page.goto(`/partida/${await atTheCoast(api, user, 1)}`)
+    await page.goto(`/partida/${await atTheCoast(api, user, 2)}`)
     await expect(page.getByText(t.board.view.missingHint)).toBeVisible({ timeout: 40_000 })
     expect(line.asked.some(path => path.includes('Scene3D'))).toBe(true)
     await expect(page.locator('canvas')).toHaveCount(0)

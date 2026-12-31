@@ -69,8 +69,7 @@ function position(scene: MareasScene, corsair: number, ports: Port[] = []): Seat
         ships: map.edges.map(({ edge }) =>
           edges.includes(edge) && !harbours.includes(edge) ? edges.indexOf(edge) % 3 : null
         ),
-        fresh: [],
-        moved: false,
+        moved: 0,
         corsair,
         flags: [],
         points_to_win: 14,
@@ -82,8 +81,8 @@ function position(scene: MareasScene, corsair: number, ports: Port[] = []): Seat
 const harbour = map.hexes[COAST].edges.find(edge => map.edges[edge].coast)!
 
 export const scenarios = {
-  mareas_lair: position(
-    { type: 'guarida', lair: OPEN, left: 6, hits: [0, 0, 0], struck: false },
+  mareas_fort: position(
+    { type: 'fortin', fort: OPEN, left: 5, hits: [0, 0, 0], rammed: false },
     OPEN
   ),
   mareas_light: position({ type: 'faros', lights: [{ hex: OPEN, seat: 1 }] }, OPEN),
@@ -92,7 +91,7 @@ export const scenarios = {
 
 const { name, scenarios: texts } = t.mareas
 export const scenarioNames: Record<keyof typeof scenarios, string> = {
-  mareas_lair: texts.guarida.name,
+  mareas_fort: texts.fortin.name,
   mareas_light: texts.faros.name,
   mareas_harbour: name,
 }

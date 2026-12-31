@@ -13,7 +13,7 @@ const CORNER_SIDES = ['n', 'ne', 'se', 's', 'sw', 'nw'] as const
 export function hexName(board: Board, hex: Hex): string {
   const content = board.hexes[hex]
   if (content.type === 'land') return t.board.hex(content.terrain, content.number)
-  if (content.type === 'fair') return t.board.hex('fair', content.number)
+  if (content.type === 'fair') return t.board.hex('fair')
   if (content.type === 'desert' || content.type === 'sea' || content.type === 'fog')
     return t.board.hex(content.type)
   return voyagesHexName(content)

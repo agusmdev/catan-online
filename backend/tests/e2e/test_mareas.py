@@ -97,7 +97,7 @@ def test_the_turn_gets_its_time_back_after_the_corsair(
     """WS-CLOCK-3, also when the corsair leaves a choice between ships."""
     examples = BACKEND_DIR.parent / "contracts/examples/engine/State"
     state = json.loads((examples / "mareas_capture_ship.json").read_text())
-    turn = state["phase"]["turn"]
+    turn = {**state["phase"]["turn"], "development_played": False}
     seat = turn["active"]
     # The same table before the knight, with the corsair somewhere else.
     there = state["expansion"]["corsair"]

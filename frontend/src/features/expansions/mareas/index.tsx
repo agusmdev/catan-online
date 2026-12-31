@@ -1,16 +1,14 @@
 import { t } from '@/i18n/es'
 import type { Expansion } from '../parts'
 import { describe } from './describe'
-import { cardsOf, isMinor, placeOf, SIGN, soundOf } from './events'
+import { isMinor, placeOf, SIGN, soundOf } from './events'
 import { flat, Layer } from './flat'
 import { Guide, RoomGuide } from './Guide'
-import { PhaseButtons } from './PhaseButtons'
 import { pieces } from './pieces'
 import { ScenarioChoice } from './ScenarioChoice'
 import { SeatNote } from './SeatNote'
 import { Sign } from './signs'
 import { pack } from './sounds'
-import { StrikeButton } from './StrikeButton'
 
 const text = t.mareas
 
@@ -21,26 +19,19 @@ export const mareas: Expansion<'mareas'> = {
   start: { type: 'mareas', scenario: 'dos_orillas' },
   RoomOptions: ScenarioChoice,
   summary: ({ scenario }) => text.scenarios[scenario].name,
-  prompt({ phase }, { view, names, me }) {
-    if (phase.type === 'steal_at_sea') {
-      return {
-        own: text.steal.own(phase.targets.map(seat => names[seat])),
-        other: text.steal.other(view.must_act.map(seat => names[seat])[0]),
-      }
-    }
-    const own = phase.owed.find(({ seat }) => seat === me)
-    return {
-      own: text.choose.own(own?.count ?? 0),
-      other: text.choose.other(phase.owed.map(({ seat }) => names[seat])),
-    }
-  },
+  prompt: (_, { view, names }) => ({
+    own: text.pieces.capture.ask,
+    other: text.capture(view.must_act.map(seat => names[seat])[0]),
+  }),
   sentence({ event }, who) {
     const say = text.event
     switch (event.type) {
       case 'ship_built':
         return say.ship_built[event.source](who(event.seat))
-      case 'good_chosen':
-        return say.good_chosen(who(event.seat), event.resource)
+      case 'ship_captured':
+        return say.ship_captured(who(event.seat), who(event.victim))
+      case 'flag_won':
+        return say.flag_won(who(event.seat), event.previous === null ? null : who(event.previous))
       case 'fog_lifted': {
         const { content } = event
         // Fog hides land, deserts, fairs and sea.
@@ -50,12 +41,12 @@ export const mareas: Expansion<'mareas'> = {
             : content.type === 'desert' || content.type === 'fair'
               ? content.type
               : 'sea'
-        return say.fog_lifted(who(event.seat), what, event.card)
+        return say.fog_lifted(who(event.seat), what)
       }
-      case 'lair_struck':
-        return say.lair_struck(who(event.seat), event.left)
-      case 'lair_fallen':
-        return say.lair_fallen(event.seat === null ? null : who(event.seat))
+      case 'fort_rammed':
+        return say.fort_rammed(who(event.seat), event.left)
+      case 'fort_fallen':
+        return say.fort_fallen(event.seat === null ? null : who(event.seat))
       default:
         return say[event.type](who(event.seat))
     }
@@ -64,14 +55,11 @@ export const mareas: Expansion<'mareas'> = {
   EventIcon: ({ event: { event } }) => <Sign name={SIGN[event.type]} />,
   Guide,
   RoomGuide,
-  Buttons: PhaseButtons,
-  MainButtons: StrikeButton,
   SeatNote,
   Layer,
   flat,
   describe,
   placeOf: ({ event }, view) => placeOf(event, view),
-  cardsOf: ({ event }) => cardsOf(event),
   isMinor: ({ event }) => isMinor(event),
   sound: { pack, of: ({ event }) => soundOf(event) },
   Layer3D: { files: ['mareas', 'mareas_sea'], load: async () => (await import('./Scene3D')).scene },

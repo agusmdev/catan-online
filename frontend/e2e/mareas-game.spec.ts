@@ -4,11 +4,14 @@
  * button and place that the move needs. CI plays the beginning. A whole game takes about 20 minutes:
  *
  *   MAREAS_GAME=faros MAREAS_GAME_FOLDER=/tmp/game bun run test:e2e e2e/mareas-game.spec.ts
+ *
+ * With MAREAS_GAME_VIEW=low both see the 3D table, which is slower without a graphics card.
  */
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { t } from '../src/i18n/es'
+import type { BoardView } from '../src/features/board3d/level'
 import type { Move } from '../src/types/play'
 import {
   authHeaders,
@@ -29,6 +32,8 @@ const SCENARIO = (process.env.MAREAS_GAME ?? 'dos_orillas') as keyof typeof text
 const FOLDER = process.env.MAREAS_GAME_FOLDER
 /** Moves of the people in CI: the placement rounds and some turns. */
 const MOVES = process.env.MAREAS_GAME ? Infinity : 24
+
+test.use({ boardView: (process.env.MAREAS_GAME_VIEW ?? 'flat') as BoardView })
 
 const RESOURCES = ['wood', 'brick', 'wool', 'wheat', 'ore'] as const
 /** The other expansions add goods to a hand, which this game never has. */
@@ -116,7 +121,7 @@ async function sail(page: Page, move: Extract<Move, { type: 'expansion' }>['move
   if (move.type !== 'mareas') throw new Error('not of this game')
   const { move: own } = move
   const { pieces } = text
-  const start = async (piece: 'ship' | 'ship-from') => {
+  const start = async (piece: 'ship' | 'ship-from' | 'ram') => {
     await openShop(page)
     const { confirm, name } = pieces[piece]
     await button(page, t.hand.buy.offerNamed(confirm, name)).click()
@@ -136,12 +141,11 @@ async function sail(page: Page, move: Extract<Move, { type: 'expansion' }>['move
     case 'move_corsair':
       await swapTo(page, pieces.corsair.swap)
       return put(page, `hex-${own.hex}`, t.placing.here(pieces.corsair.confirm))
-    case 'steal_at_sea':
-      return gamePage(page).steal.first().click()
-    case 'choose_good':
-      return button(page, text.choose.take(own.resource)).click()
-    case 'strike':
-      return button(page, text.strike.name).click()
+    case 'capture_ship':
+      return put(page, `edge-${own.edge}`, t.placing.here(pieces.capture.confirm))
+    case 'ram':
+      await start('ram')
+      return put(page, `edge-${own.edge}`, t.placing.here(pieces.ram.confirm))
   }
 }
 
@@ -227,13 +231,13 @@ async function perform(page: Page, move: Move): Promise<void> {
 
 /** Closes what a move leaves open. */
 async function tidy(page: Page) {
+  // By what is in the page: while a question over it closes, a sheet is there and has no role yet.
+  const sheets = page.locator('[role="dialog"], [role="alertdialog"]').filter({ visible: true })
   const close = page.getByRole('button', { name: t.common.close, exact: true })
   await expect(async () => {
     const open = close.filter({ visible: true })
     if ((await open.count()) > 0) await open.last().click({ timeout: 2000 })
-    await expect(page.getByRole('dialog').filter({ visible: true })).toHaveCount(0, {
-      timeout: 1000,
-    })
+    await expect(sheets).toHaveCount(0, { timeout: 1000 })
   }).toPass({ timeout: 30_000 })
 }
 

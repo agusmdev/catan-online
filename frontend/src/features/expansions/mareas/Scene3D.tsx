@@ -17,7 +17,7 @@ import type {
   PublicView,
 } from '@/lib/engine/contract'
 import { companyOf } from './company'
-import { MOVES_TO } from './places'
+import { MOVES_TO, STANDS } from './places'
 
 /** The water, and the beach on which a ship of the coast lies. */
 const WATER = -0.1
@@ -48,13 +48,13 @@ const inSea = (board: Board, hex: number, key: string): Item => ({
  */
 const ASIDE = hexagon(0.6)
 const CORNERS = [2, 4, 3, 1, 5, 0].map(corner => ASIDE[corner])
-/** The lair is wide: it makes room on the other side, whether the corsair is there or not. */
-const LAIR = { x: -0.104, z: -0.06 }
+/** The fort is wide: it makes room on the other side, whether the corsair is there or not. */
+const FORT = { x: -0.104, z: -0.06 }
 
 const from = (centre: Spot, { x, z }: Spot): Spot => ({ x: centre.x + x, z: centre.z + z })
-const lairAt = (board: Board, hex: number): Item => {
-  const item = inSea(board, hex, 'lair')
-  return { ...item, ...from(item, LAIR) }
+const fortAt = (board: Board, hex: number): Item => {
+  const item = inSea(board, hex, 'fort')
+  return { ...item, ...from(item, FORT) }
 }
 
 function corsairAt(view: PublicView, hex: number, key: string): Item {
@@ -202,7 +202,7 @@ function AtSea({
   // The ship that moves turns pale while its new place is chosen.
   const leaving = placing?.startsWith(MOVES_TO) ? `ship-${placing.slice(MOVES_TO.length)}` : null
   // The scene draws again for every place under the mouse. What stands here changes only with the view.
-  const { flags, lair, corsair, still, moving } = useMemo(() => {
+  const { flags, fort, corsair, still, moving } = useMemo(() => {
     const { board, players } = view
     const { scene, ships, corsair, flags } = mareas
     const fleet = ships.flatMap((seat, edge) =>
@@ -210,7 +210,7 @@ function AtSea({
     )
     return {
       flags: flags.map(flag => flagAt(view, flag)),
-      lair: scene.type === 'guarida' ? [lairAt(board, scene.lair)] : [],
+      fort: scene.type === 'fortin' ? [fortAt(board, scene.fort)] : [],
       corsair: corsair === null ? [] : [corsairAt(view, corsair, 'corsair')],
       still: fleet.filter(({ key }) => key !== leaving),
       moving: fleet.filter(({ key }) => key === leaving),
@@ -221,8 +221,8 @@ function AtSea({
       <Ground {...{ board: view.board, robber: view.robber, models, lifts }} />
       {scene.type === 'faros' && <Lights {...{ view, scene, models, isNight }} />}
       <Instances model={models.get('flag')} items={flags} />
-      {scene.type === 'guarida' && (
-        <Instances model={models.get(scene.left > 0 ? 'lair' : 'lair_ruin')} items={lair} />
+      {scene.type === 'fortin' && (
+        <Instances model={models.get(scene.left > 0 ? 'lair' : 'lair_ruin')} items={fort} />
       )}
       <Instances model={models.get('ship')} items={still} lifts={lifts} />
       {moving.length > 0 && <Instances model={models.get('ship')} items={moving} ghost />}
@@ -238,11 +238,11 @@ function AtSea({
   )
 }
 
-/** Which model an offered place shows, and where. A ship that moves stands there already. */
+/** Which model an offered place shows, and where. A ship that is chosen stands there already. */
 function offered(view: PublicView, colour: Colour, spots: readonly PieceSpot[]) {
   return {
     ship: spots
-      .filter(({ at, piece }) => at === 'edge' && piece !== 'ship-from')
+      .filter(({ at, piece }) => at === 'edge' && !STANDS.includes(piece))
       .map(({ id }) => shipOn(view.board, id, colour)),
     corsair: spots
       .filter(({ at }) => at === 'hex')

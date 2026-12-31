@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import type { FlatParts, PieceSpot, Standing } from '../parts'
 import { companyOf } from './company'
 import { mareasOf } from './goal'
-import { MOVES_TO } from './places'
+import { MOVES_TO, STANDS } from './places'
 
 const isLand = ({ type }: Board['hexes'][number]) => type !== 'sea' && type !== 'fog'
 
@@ -24,7 +24,7 @@ function Shore({ board, density }: { board: Board; density: Density }) {
   )
 }
 
-/** Fairs, fog, lighthouses and the lair. */
+/** Fairs, fog, lighthouses and the fort. */
 function Ground({ view, density }: { view: PublicView; density: Density }) {
   const mareas = mareasOf(view)
   if (!mareas) return null
@@ -55,10 +55,10 @@ function Ground({ view, density }: { view: PublicView; density: Density }) {
           density={density}
         />
       ))}
-      {scene.type === 'guarida' && (
+      {scene.type === 'fortin' && (
         <Sprite
           name={scene.left > 0 ? 'sea/lair' : 'sea/lair-fallen'}
-          {...hexCentres[scene.lair]}
+          {...hexCentres[scene.fort]}
           density={density}
         />
       )}
@@ -156,8 +156,8 @@ export function Ghost({
   if (at === 'hex') {
     return <Sprite name="pieces/corsair" {...corsairPoint(view, id)} density={density} />
   }
-  // The ship that moves stands there already.
-  if (piece === 'ship-from') return null
+  // The ship stands there already.
+  if (STANDS.includes(piece)) return null
   return (
     <Sprite name={`pieces/ship-${colour}-${edgeRuns[id]}`} {...edgeMiddles[id]} density={density} />
   )

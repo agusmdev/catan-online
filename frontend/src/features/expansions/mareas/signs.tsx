@@ -12,3 +12,7 @@ export const Sign = ({ name, className }: { name: SignName; className?: string }
 export const ShipSign = ({ className }: { className?: string }) => (
   <Sign name="ship" className={className} />
 )
+
+export const FortSign = ({ className }: { className?: string }) => (
+  <Sign name="lair" className={className} />
+)
