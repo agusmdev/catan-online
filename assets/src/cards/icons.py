@@ -75,10 +75,10 @@ def trim(body):
     return re.sub(r"(\.\d*?)0+(?=\D)", lambda m: m[1] if m[1] != "." else "", body)
 
 
-def icon(name):
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" {LOOK}>{trim(ICONS[name])}</svg>\n'
+def icon(body):
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" {LOOK}>{trim(body)}</svg>\n'
 
 
-def sheet():
-    """All icons in one file: <svg><use href="sheet.svg#dice"/></svg> keeps the text colour."""
-    return '<svg xmlns="http://www.w3.org/2000/svg">' + "".join(f'<symbol id="{n}" viewBox="0 0 24 24" {LOOK}>{trim(b)}</symbol>' for n, b in ICONS.items()) + "</svg>\n"
+def sheet(icons):
+    """Icons in one file: <svg><use href="sheet.svg#dice"/></svg> keeps the text colour."""
+    return '<svg xmlns="http://www.w3.org/2000/svg">' + "".join(f'<symbol id="{n}" viewBox="0 0 24 24" {LOOK}>{trim(b)}</symbol>' for n, b in icons.items()) + "</svg>\n"

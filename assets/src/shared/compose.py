@@ -140,6 +140,7 @@ def scene(pos, ghosts=False):
         out = [s for s in out if s[2] != "pieces/settlement-blue" or (s[3], s[4]) != CORNER[up]]
         out.append(("piece", CORNER[up][1], "pieces/city-blue", *CORNER[up], B["ghost"]["opacity"]))
         out.append(("piece", CORNER[c][1] - 1e-6, "pieces/settlement-selected", *CORNER[c], 1))
+    out += pos.get("more", [])  # what the proof of an expansion adds
     return sorted(out, key=lambda s: (B["layers"].index(s[0]), s[1]))
 
 
@@ -227,8 +228,8 @@ def save(im, name):
 
 def sheet():
     """Every sprite at half of 1x, with its name, on the colour it usually meets."""
-    names = [n for n in INFO if not n.startswith("board/") and not n.endswith("-shadow")]
-    groups = sorted({n.split("/")[0] for n in names}, key=["tiles", "tokens", "pieces", "ports", "dice", "resources"].index)
+    groups = ["tiles", "tokens", "pieces", "ports", "dice", "resources"]  # an expansion has a proof of its own
+    names = [n for n in INFO if n.split("/")[0] in groups and not n.endswith("-shadow")]
     W, cw, ch, cols, y = 110, 118, 128, 12, 8
     rows = sum(math.ceil(sum(n.startswith(g + "/") for n in names) / cols) for g in groups)
     im = Image.new("RGBA", (cols * cw + 16, rows * ch + 10 * len(groups) + 8), "#8fb8a0")
