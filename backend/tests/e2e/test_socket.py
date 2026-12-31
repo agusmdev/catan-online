@@ -171,7 +171,7 @@ def test_a_newer_browser_comes_back_later(
     open_socket: OpenSocket, new_guest: NewGuest
 ) -> None:
     socket = open_socket()
-    socket.send({"type": "hello", "protocol": 3, "token": new_guest().session_id})
+    socket.send({"type": "hello", "protocol": 4, "token": new_guest().session_id})
     closing = socket.closing()
     assert 0 <= closing.pop("retry_after_ms") <= 3000
     assert closing == {
