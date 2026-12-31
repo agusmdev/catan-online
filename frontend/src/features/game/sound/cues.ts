@@ -127,13 +127,17 @@ export function flatCues(scenes: Scene[], events: GameEvent[]): Cue[] {
     if (event.type === 'robber_moved') cues.push({ sound: 'robber', at: 0 })
     if (event.type === 'development_played') cues.push({ sound: 'play', at: 0 })
     if (event.type === 'year_of_plenty_taken') arrivals.push(520, 640)
-    if (event.type === 'expansion') cues.push(...expansionCues(event, stands))
+    if (event.type === 'expansion' || event.type === 'expansion_secret')
+      cues.push(...expansionCues(event, stands))
   }
   return [...cues, ...dealt(arrivals)]
 }
 
 /** What an expansion says that its event sounds like. */
-function expansionCues({ event }: Extract<GameEvent, { type: 'expansion' }>, at: number): Cue[] {
+function expansionCues(
+  { event }: Extract<GameEvent, { type: 'expansion' | 'expansion_secret' }>,
+  at: number
+): Cue[] {
   const sound = partsOf(event).sound?.of(event)
   return sound ? [{ sound, at }] : []
 }

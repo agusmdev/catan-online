@@ -1,47 +1,23 @@
 import { SheetIcon } from '@/features/game/hand/art'
-import { t } from '@/i18n/es'
-import type { IconName } from '@/lib/art'
-import type { MurallasEvent, MurallasSecret } from '@/lib/engine/contract'
+import type { MurallasRank } from '@/lib/engine/contract'
 import type { Expansion } from '../parts'
+import { ownCards } from './Actions'
+import { Branches } from './Branches'
+import { describe } from './describe'
+import { cardsOf, ICONS, isMinor, isNews, placeOf, soundOf } from './events'
+import { cardParts, murallasOf } from './facts'
+import { flat } from './flat'
+import { Guide } from './Guide'
+import { Status } from './Raid'
+import { pieces } from './pieces'
+import { SeatNote } from './SeatNote'
+import { DIE_FRAMES, faceSprite } from './signs'
+import { pack } from './sounds'
+import { words } from './texts'
 
-const text = t.murallas
-type Happening = (MurallasEvent | MurallasSecret)['type']
+const text = words
 
-const ICONS: Record<Happening, IconName> = {
-  event_rolled: 'murallas/event-die',
-  raid_moved: 'murallas/raid',
-  raid_attacked: 'murallas/raid',
-  laurel_won: 'murallas/laurel',
-  cards_taken: 'hand',
-  wall_lost: 'murallas/wall',
-  city_ruined: 'murallas/ruin',
-  banner_mustered: 'murallas/rally',
-  action_drawn: 'murallas/action-card',
-  action_drawn_hidden: 'murallas/action-card',
-  action_sold: 'murallas/action-card',
-  action_sold_hidden: 'murallas/action-card',
-  action_played: 'murallas/action-card',
-  branch_raised: 'murallas/improve',
-  landmark_taken: 'murallas/improve',
-  wall_built: 'murallas/wall',
-  city_repaired: 'murallas/repair',
-  banner_recruited: 'murallas/banner',
-  banner_promoted: 'murallas/promote',
-  banner_rallied: 'murallas/rally',
-  banner_marched: 'murallas/march',
-  banner_displaced: 'murallas/march',
-  banner_retreated: 'murallas/march',
-  banner_dismissed: 'murallas/banner',
-  robber_chased: 'robber',
-  bartered: 'trade',
-  banner_ambushed: 'murallas/banner',
-  road_moved: 'murallas/works',
-}
-
-/**
- * Cities and their defence (contracts/murallas.md). The engine does not play it yet, so a game stops
- * at its first roll. Here is what the log and the prompts say; the board and the panels are to do.
- */
+/** Cities and their defence (contracts/murallas.md). Its 3D board is to do, so it is played flat. */
 export const murallas: Expansion<'murallas'> = {
   name: text.name,
   about: text.about,
@@ -53,6 +29,11 @@ export const murallas: Expansion<'murallas'> = {
     if (phase.type === 'sack')
       return { own: text.sack.own, other: text.sack.other(phase.pending.map(seat => names[seat])) }
     return { own: text.retreat.own, other: text.retreat.other(names[phase.seat]) }
+  },
+  setupPrompt(phase, names) {
+    if (phase.round !== 1) return null
+    const { own, other } = phase.type === 'setup_settlement' ? text.setup.city : text.setup.road
+    return { own, other: other(names[phase.active]) }
   },
   sentence({ event }, who) {
     const say = text.event
@@ -78,9 +59,13 @@ export const murallas: Expansion<'murallas'> = {
       case 'branch_raised':
         return say.branch_raised(who(event.seat), event.branch, event.level)
       case 'landmark_taken':
-        return say.landmark_taken(who(event.seat), text.landmarks[event.branch])
+        return say.landmark_taken(
+          who(event.seat),
+          text.landmarks[event.branch],
+          event.previous === null ? null : who(event.previous)
+        )
       case 'banner_promoted':
-        return say.banner_promoted(who(event.seat), event.rank)
+        return say.banner_promoted(who(event.seat), event.rank as Extract<MurallasRank, 1 | 2 | 3>)
       case 'bartered': {
         const { seat, victim, get, give, count } = event
         return say.bartered(who(seat), who(victim), { [get]: count }, { [give]: count }, get)
@@ -91,4 +76,26 @@ export const murallas: Expansion<'murallas'> = {
   },
   actor: ({ event }) => ('seat' in event ? event.seat : null),
   EventIcon: ({ event: { event } }) => <SheetIcon name={ICONS[event.type]} />,
+  Shop: Branches,
+  shopTitle: text.branch.title,
+  ownCards,
+  cards: cardParts(text.branch.rate),
+  isSafeFromRobber: (view, seat) => !!murallasOf(view)?.safe.includes(seat),
+  dieOf({ event }) {
+    if (event.type !== 'event_rolled') return null
+    const name = text.die.shows(text.die.face[event.face])
+    return { sprite: faceSprite(event.face), frames: DIE_FRAMES, name }
+  },
+  SeatNote,
+  Status,
+  Guide,
+  RoomGuide: Guide,
+  flat,
+  pieces,
+  describe,
+  placeOf: ({ event }) => placeOf(event),
+  cardsOf: ({ event }) => cardsOf(event),
+  isNews: ({ event }, me) => isNews(event, me),
+  isMinor: ({ event }) => isMinor(event),
+  sound: { pack, of: ({ event }) => soundOf(event) },
 }

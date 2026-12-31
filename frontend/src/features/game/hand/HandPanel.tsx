@@ -1,9 +1,10 @@
-import { hasBaseExtras } from '@/features/expansions/registry'
+import { deckOf, hasDevelopments } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import type { LegalMoves, Move, SeatView } from '@/lib/engine/contract'
 import { BuyPanel } from './BuyPanel'
 import { DevelopmentCards } from './DevelopmentCards'
 import type { PlacedItem } from './hand-state'
+import { kindsOf } from './kinds'
 import { totalOf } from './resources'
 import { ResourceHand } from './ResourceHand'
 import { SupplyPanel } from './SupplyPanel'
@@ -36,7 +37,7 @@ export function HandPanel({ view, legal, placing, busy, onPlace, onMove, task }:
           <h2 className="text-xl">{t.hand.title}</h2>
           <p className="text-sm text-muted-foreground">{t.hand.total(totalOf(own.resources))}</p>
         </div>
-        <ResourceHand cards={own.resources} />
+        <ResourceHand cards={own.resources} kinds={kindsOf(game)} />
       </section>
       {task ?? (
         <>
@@ -44,7 +45,7 @@ export function HandPanel({ view, legal, placing, busy, onPlace, onMove, task }:
             <h2 className="text-xl">{t.hand.buy.title}</h2>
             <BuyPanel {...{ view, legal, placing, busy, onPlace, onMove }} />
           </section>
-          {hasBaseExtras(game) && (
+          {hasDevelopments(game) && (
             <section>
               <h2 className="text-xl">{t.hand.development.title}</h2>
               <DevelopmentCards {...{ view, legal, busy, onMove }} />
@@ -57,7 +58,8 @@ export function HandPanel({ view, legal, placing, busy, onPlace, onMove, task }:
         <SupplyPanel
           supply={game.supply}
           rates={game.players[seat].rates}
-          deckCards={hasBaseExtras(game) ? game.deck_cards : null}
+          deckCards={deckOf(game)}
+          kinds={kindsOf(game)}
         />
       </section>
     </div>

@@ -10,6 +10,9 @@ export const game = (terms: Terms) => ({
     wool: terms.wool.title,
     wheat: terms.wheat.title,
     ore: terms.ore.title,
+    tile: terms.tile.title,
+    ale: terms.ale.title,
+    steel: terms.steel.title,
   },
   /** By piece code. */
   piece: {
@@ -46,6 +49,8 @@ const gameScreen = (terms: Terms) => ({
     build: 'Construir',
     trade: 'Comerciar',
     cards: (value: number) => (value > 0 ? `Cartas (${number(value)})` : 'Cartas'),
+    /** The cards of an expansion, by the name that it gives them. */
+    own: (title: string, value: number) => (value > 0 ? `${title} (${number(value)})` : title),
     discard: 'Descartar',
   },
   players: 'Jugadores',

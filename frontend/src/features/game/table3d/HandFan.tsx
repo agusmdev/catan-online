@@ -1,16 +1,20 @@
 import { useId, useState } from 'react'
+import { GameIcon } from '@/components/GameIcon'
 import { t } from '@/i18n/es'
 import {
-  RESOURCE_VALUES,
+  CARD_KIND_VALUES,
+  type CardKind,
   type DevelopmentCard,
   type LegalMoves,
   type Move,
   type PlayableCard,
-  type Resource,
   type SeatView,
 } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
-import { CardPicture } from '../hand/art'
+import { isPicture, type PictureName } from '@/lib/art'
+import { CardPicture, PlainCard } from '../hand/art'
+import { kindsOf, ownCardsOf } from '../hand/kinds'
+import { countOf } from '../hand/resources'
 import { canPlay, heldCards, victoryCards } from '../hand/hand-state'
 import { PlayCardDialog } from '../hand/PlayCardDialog'
 import type { GameLayout } from '../screen/useLayout'
@@ -19,16 +23,19 @@ import type { GameLayout } from '../screen/useLayout'
 const BEHIND = 3
 
 interface GroupProps {
-  card: Resource | DevelopmentCard
+  card: CardKind | DevelopmentCard | PictureName
   name: string
-  count: number
+  /** Without it the card has no number: there is only this one. */
+  count?: number
   /** Its place in the fan, from the middle. */
   at: number
+  /** More kinds than five: where no name fits any more, on a phone, the sign takes its place. */
+  isCrowded?: boolean
 }
 
-function Group({ card, name, count, at }: GroupProps) {
-  const isResource = (RESOURCE_VALUES as readonly string[]).includes(card)
-  const behind = Math.max(0, Math.min(BEHIND, count - 1))
+function Group({ card, name, count, at, isCrowded }: GroupProps) {
+  const isResource = CARD_KIND_VALUES.some(kind => kind === card)
+  const behind = Math.max(0, Math.min(BEHIND, (count ?? 1) - 1))
   return (
     <span
       aria-hidden
@@ -52,26 +59,43 @@ function Group({ card, name, count, at }: GroupProps) {
           count === 0 && '[&>img]:opacity-30 [&>img]:grayscale'
         )}
       >
-        <CardFace card={card} name={name} />
+        <CardFace card={card} name={name} isCrowded={isCrowded} />
       </span>
-      <span
-        className={cn(
-          'surface-vellum absolute top-1.5 -left-1.5 grid h-7 min-w-7 place-items-center rounded-full border-[1.5px] border-quill px-1 text-base font-bold shadow-chip',
-          count === 0 && 'border-line-strong text-faint'
-        )}
-      >
-        {count}
-      </span>
+      {count !== undefined && (
+        <span
+          className={cn(
+            'surface-vellum absolute top-1.5 -left-1.5 grid h-7 min-w-7 place-items-center rounded-full border-[1.5px] border-quill px-1 text-base font-bold shadow-chip',
+            count === 0 && 'border-line-strong text-faint'
+          )}
+        >
+          {count}
+        </span>
+      )}
     </span>
   )
 }
 
 /** The name is real text on a band of the frame's enamel; no picture holds words. */
-function CardFace({ card, name }: { card: Resource | DevelopmentCard; name?: string }) {
+function CardFace({
+  card,
+  name,
+  isCrowded,
+}: Pick<GroupProps, 'card' | 'isCrowded'> & { name?: string }) {
   return (
     <>
-      <CardPicture card={card} />
-      {name && <span className="t3-title text-sm leading-[1.1rem] tracking-tight">{name}</span>}
+      {isPicture(card) ? <PlainCard name={card} /> : <CardPicture card={card} />}
+      {name && (
+        <span className="t3-title text-sm leading-[1.1rem] tracking-tight">
+          {isCrowded ? (
+            <>
+              <span className="@max-[34rem]:hidden">{name}</span>
+              <GameIcon name={card as CardKind} className="ml-1 size-5 @min-[34rem]:hidden" />
+            </>
+          ) : (
+            name
+          )}
+        </span>
+      )}
     </>
   )
 }
@@ -88,6 +112,8 @@ interface HandFanProps {
   onMove: (move: Move) => void
   /** A resource card was touched: show what can be bought with it. */
   onAsk?: () => void
+  /** A card of the expansion was touched. */
+  onOwnCards?: () => void
   /** Over the hand, at its lower edge: the bar for placing a piece. */
   children?: React.ReactNode
 }
@@ -113,6 +139,7 @@ export function HandFan({
   layout,
   onMove,
   onAsk,
+  onOwnCards,
   children,
 }: HandFanProps) {
   const text = t.hand.development
@@ -127,7 +154,9 @@ export function HandFan({
   // The time ran out with the dialog open: forget it, or it would open again next turn.
   if (chosen && !canPlay(legal, chosen)) setChosen(null)
 
-  const total = RESOURCE_VALUES.length + held.length + (victory > 0 ? 1 : 0)
+  const kinds = kindsOf(view.public)
+  const own = (withDevelopments && ownCardsOf(view)) || []
+  const total = kinds.length + held.length + own.length + (victory > 0 ? 1 : 0)
   const at = (index: number) => index - (total - 1) / 2
   const reading = held.find(({ card }) => card === read)
   const note =
@@ -151,7 +180,15 @@ export function HandFan({
   })
 
   return (
-    <div data-hand={view.seat} className={cn('@container relative', SHAPE[layout])}>
+    <div
+      data-hand={view.seat}
+      className={cn(
+        '@container relative',
+        SHAPE[layout],
+        // As high as a hand of five kinds, because the bar for a piece counts on that room.
+        kinds.length > 5 && layout === 'column' && '[--card-least:70px]'
+      )}
+    >
       <div
         data-resting={resting || undefined}
         inert={resting}
@@ -159,9 +196,9 @@ export function HandFan({
         className="t3-hand relative flex items-end justify-center"
       >
         <ul aria-label={t.hand.title} className="flex items-end">
-          {RESOURCE_VALUES.map((resource, index) => (
+          {kinds.map((resource, index) => (
             <li key={resource} data-card={resource} className="t3-solid relative">
-              <span className="sr-only">{t.hand.held(resource, resources[resource])}</span>
+              <span className="sr-only">{t.hand.held(resource, countOf(resources, resource))}</span>
               {/* A short way to the costs for the hand that is here already. "Construir" says it. */}
               <button
                 type="button"
@@ -173,14 +210,35 @@ export function HandFan({
                 <Group
                   card={resource}
                   name={t.game.resource[resource]}
-                  count={resources[resource]}
+                  count={countOf(resources, resource)}
+                  isCrowded={kinds.length > 5}
                   at={at(index)}
                 />
               </button>
             </li>
           ))}
         </ul>
-        {total > RESOURCE_VALUES.length && (
+        {own.length > 0 && (
+          <ul className="ml-(--clear) flex items-end">
+            {own.map(({ id: key, name, picture, about }, index) => (
+              <li key={key} className="t3-solid relative">
+                <button
+                  type="button"
+                  aria-label={name}
+                  aria-describedby={`${id}${key}`}
+                  onClick={onOwnCards}
+                  className="focus-ring block rounded-md text-left"
+                >
+                  <Group card={picture} name={name} at={at(kinds.length + index)} />
+                </button>
+                <span id={`${id}${key}`} className="sr-only">
+                  {about}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {held.length + victory > 0 && (
           <ul aria-label={text.title} className="ml-(--clear) flex items-end">
             {held.map(({ card, count, playable, reason }, index) => (
               <li key={card} className="t3-solid relative">
@@ -196,7 +254,12 @@ export function HandFan({
                   )}
                   {...reads(card)}
                 >
-                  <Group card={card} name={text.name(card)} count={count} at={at(5 + index)} />
+                  <Group
+                    card={card}
+                    name={text.name(card)}
+                    count={count}
+                    at={at(kinds.length + index)}
+                  />
                 </button>
                 <span id={`${id}${card}`} className="sr-only">
                   {text.effect[card]} {reason}

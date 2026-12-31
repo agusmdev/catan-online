@@ -13,14 +13,10 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { t } from '@/i18n/es'
-import {
-  RESOURCE_VALUES,
-  type LegalMoves,
-  type MoveBuyDevelopment,
-  type SeatView,
-} from '@/lib/engine/contract'
+import type { LegalMoves, MoveBuyDevelopment, SeatView } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 import { NewsLine } from '../news'
+import { countOf, kindsIn } from '../hand/resources'
 import { buyingBlocked, buyOptions, type BuyOption, type PlacedItem } from '../hand/hand-state'
 
 interface CostBoardProps {
@@ -38,9 +34,9 @@ function Price({ option: { cost, price, missing } }: { option: BuyOption }) {
   if (price) return <span className="text-sm">{price}</span>
   return (
     <span aria-hidden className="flex flex-wrap gap-[3px]">
-      {RESOURCE_VALUES.flatMap(resource =>
-        Array.from({ length: cost[resource] }, (_, index) => {
-          const isMissing = index >= cost[resource] - missing[resource]
+      {kindsIn(cost).flatMap(resource =>
+        Array.from({ length: countOf(cost, resource) }, (_, index) => {
+          const isMissing = index >= countOf(cost, resource) - countOf(missing, resource)
           return (
             <span
               key={`${resource}${index}`}

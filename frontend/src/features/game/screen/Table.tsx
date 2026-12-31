@@ -28,6 +28,9 @@ import { DevelopmentCards } from '../hand/DevelopmentCards'
 import { buyOptions, type PlacedItem } from '../hand/hand-state'
 import { GameMotion, useStage } from '../motion/GameMotion'
 import { useTold } from '../motion/useTold'
+import { expansionPiece } from '@/features/board/aim'
+import { ownDieIn } from '../motion/scenes'
+import { kindsOf } from '../hand/kinds'
 import { targetOf } from '../placing/pieces'
 import { PlacingBar } from '../placing/PlacingBar'
 import { usePlacing } from '../placing/usePlacing'
@@ -189,7 +192,11 @@ export function Table({
   const place = (item: PlacedItem) => {
     placing.start(item)
     setSheet(null)
+    setOwnCards(false)
   }
+  const placeOwn = (piece: string) => place(expansionPiece(piece))
+  /** On a wide table the cards of an expansion take the place of the costs. */
+  const [ownCards, setOwnCards] = useState(false)
   const [sheet, setSheet] = useState<OpenSheet>(null)
   const closeSheet = () => setSheet(null)
   const [isLeaving, setIsLeaving] = useState(false)
@@ -344,7 +351,13 @@ export function Table({
   const myId = own?.type === 'person' ? own.player.user_id : ''
   const chat = useGameChat(canTalk ? game.game_id : null, myId)
   const [chatPlace, setChatPlace] = useState<HTMLElement | null>(null)
-  const supply = <SupplyPanel supply={view.public.supply} deckCards={deckOf(view.public)} />
+  const supply = (
+    <SupplyPanel
+      supply={view.public.supply}
+      deckCards={deckOf(view.public)}
+      kinds={kindsOf(view.public)}
+    />
+  )
 
   const leaveButton = canLeave && !game.ranked && (
     <LeaveButton onLeave={() => setIsLeaving(true)} className="shrink-0" />
@@ -386,6 +399,7 @@ export function Table({
     costs?.at !== momentKey && performance.now() - costsSince.current < COSTS_ALONE_MS
   const openCosts = () => {
     setTrading(null)
+    setOwnCards(false)
     setCosts({ at: momentKey, open: true })
   }
 
@@ -420,7 +434,13 @@ export function Table({
   const sentence = { names, me, board: view.public.board, view: view.public }
   const { expansion } = view.public
   const parts = expansion && partsOf(expansion)
-  const { Status, Guide, MainButtons, Shop } = parts ?? NO_PARTS
+  const { Status, Guide, MainButtons, Shop, ownCards: Own } = parts ?? NO_PARTS
+  const showsOwn = isWide && ownCards && !isPlacing && !isOver
+  const openOwn = () => {
+    if (!isWide) return setSheet('cards')
+    setTrading(null)
+    setOwnCards(!showsOwn)
+  }
   // What a phase of the expansion asks for near the thumb, if no panel asks for it.
   const PhaseButtons =
     phase.type === 'expansion' && me !== null && view.public.must_act.includes(me) && !asked
@@ -433,7 +453,22 @@ export function Table({
   const extraMoves = hasMainButtons
     ? [...new Set(play?.legal?.expansion.map(({ move }) => move.move.type))].join()
     : ''
-  const shop = Shop && play && <Shop play={play} />
+  const shop = Shop && play && <Shop play={play} onPlace={placeOwn} />
+  const withShop = (pieces: React.ReactNode) =>
+    shop && parts?.shopTitle ? (
+      <Tabs
+        label={t.hand.buy.title}
+        items={[
+          { value: 'pieces', label: t.hand.buy.pieces, content: pieces },
+          { value: 'shop', label: parts.shopTitle, content: shop },
+        ]}
+      />
+    ) : (
+      <>
+        {pieces}
+        {shop}
+      </>
+    )
 
   // Until the rules are here the button of the turn has its place already, and waits: when it came
   // later it moved the others from under the finger.
@@ -540,11 +575,11 @@ export function Table({
             variant="secondary"
             data-steady
             className={actionClass}
-            aria-pressed={isWide ? showsCosts && !task : undefined}
+            aria-pressed={isWide ? showsCosts && !task && !showsOwn : undefined}
             disabled={isPlacing || (isWide && !!asked)}
             onClick={() => {
               if (!isWide) setSheet('build')
-              else if (showsCosts && !task && !justOpenedAlone())
+              else if (showsCosts && !task && !showsOwn && !justOpenedAlone())
                 setCosts({ at: momentKey, open: false })
               else openCosts()
             }}
@@ -559,21 +594,27 @@ export function Table({
             aria-pressed={isWide ? isMaking : undefined}
             disabled={phase.type !== 'main' || isPlacing}
             // From what the others propose it goes on to an offer of my own.
-            onClick={() => setTrading(isMaking ? null : 'new')}
+            onClick={() => {
+              setOwnCards(false)
+              setTrading(isMaking ? null : 'new')
+            }}
           >
             <PaintedIcon name="trade" className={paintedClass} />
             {text.actions.trade}
           </Button>
-          {!isWide && hasBaseExtras(view.public) && (
+          {(Own || (!isWide && hasBaseExtras(view.public))) && (
             <Button
               variant="secondary"
               data-steady
               className={actionClass}
+              aria-pressed={isWide ? showsOwn && !task : undefined}
               disabled={isPlacing}
-              onClick={() => setSheet('cards')}
+              onClick={openOwn}
             >
               <PaintedIcon name="development" className={paintedClass} />
-              {text.actions.cards(view.public.players[play.view.seat].development_cards)}
+              {Own
+                ? text.actions.own(Own.title, Own.count(view.public, play.view.seat))
+                : text.actions.cards(view.public.players[play.view.seat].development_cards)}
             </Button>
           )}
           {hasMainButtons && <MainButtons play={play} className={actionClass} />}
@@ -762,7 +803,11 @@ export function Table({
             </div>
           )
         }
-        dice={!(isColumn && isPlacing) && <LooseDice values={diceOf(newest.view)} />}
+        dice={
+          !(isColumn && isPlacing) && (
+            <LooseDice values={diceOf(newest.view)} own={ownDieOf(newest.log)} />
+          )
+        }
         chat={
           canTalk && chat.isOpen && <div ref={setChatPlace} className="min-h-44 shrink basis-96" />
         }
@@ -772,6 +817,7 @@ export function Table({
               supply={view.public.supply}
               rates={me === null ? undefined : view.public.players[me].rates}
               deckCards={deckOf(view.public)}
+              kinds={kindsOf(view.public)}
             />
           )
         }
@@ -783,12 +829,18 @@ export function Table({
                 content: taskPanel,
                 onClose: asked ? undefined : () => setTrading(null),
               }
-            : showsCosts && play
+            : showsOwn && Own && play
               ? {
-                  name: costs?.open ? 'costs' : undefined,
-                  title: t.hand.buy.title,
-                  content: (
-                    <>
+                  name: 'own-cards',
+                  title: Own.title,
+                  content: <Own.Panel play={play} onPlace={placeOwn} />,
+                  onClose: () => setOwnCards(false),
+                }
+              : showsCosts && play
+                ? {
+                    name: costs?.open ? 'costs' : undefined,
+                    title: t.hand.buy.title,
+                    content: withShop(
                       <CostBoard
                         view={play.view}
                         legal={play.moves}
@@ -797,12 +849,10 @@ export function Table({
                         onPlace={place}
                         onMove={play.send}
                       />
-                      {shop}
-                    </>
-                  ),
-                  onClose: () => setCosts({ at: momentKey, open: false }),
-                }
-              : null
+                    ),
+                    onClose: () => setCosts({ at: momentKey, open: false }),
+                  }
+                : null
         }
         hand={
           seated && (
@@ -815,6 +865,7 @@ export function Table({
               resting={isPlacing && !isLargeText}
               onMove={table.onMove}
               onAsk={isWide && !isOver ? openCosts : undefined}
+              onOwnCards={isOver ? undefined : openOwn}
             >
               {isColumn && !isLargeText && (
                 <PlacingBar view={seated} placing={placing} aside={victims} />
@@ -867,31 +918,45 @@ export function Table({
         <>
           <Sheet open={sheet === 'build'} onOpenChange={closeSheet}>
             <SheetContent note={newsLine} title={t.hand.buy.title} description={guide?.task}>
-              <BuyPanel
-                view={play.view}
-                legal={play.moves}
-                busy={play.busy}
-                onPlace={place}
-                onMove={play.send}
-              />
-              {shop}
+              {withShop(
+                <BuyPanel
+                  view={play.view}
+                  legal={play.moves}
+                  busy={play.busy}
+                  onPlace={place}
+                  onMove={play.send}
+                />
+              )}
             </SheetContent>
           </Sheet>
           <Sheet open={sheet === 'cards'} onOpenChange={closeSheet}>
             <SheetContent
               note={newsLine}
-              title={t.hand.development.title}
+              title={Own?.title ?? t.hand.development.title}
               description={guide?.task}
             >
-              <DevelopmentCards
-                view={play.view}
-                legal={play.moves}
-                busy={play.busy}
-                onMove={move => {
-                  play.send(move)
-                  closeSheet()
-                }}
-              />
+              {Own ? (
+                <Own.Panel
+                  play={{
+                    ...play,
+                    send: move => {
+                      play.send(move)
+                      closeSheet()
+                    },
+                  }}
+                  onPlace={placeOwn}
+                />
+              ) : (
+                <DevelopmentCards
+                  view={play.view}
+                  legal={play.moves}
+                  busy={play.busy}
+                  onMove={move => {
+                    play.send(move)
+                    closeSheet()
+                  }}
+                />
+              )}
             </SheetContent>
           </Sheet>
           {task && (
@@ -948,6 +1013,16 @@ export function Table({
       {leaveQuestion}
     </News>
   )
+}
+
+/** The die of the expansion that was rolled last in this turn. */
+function ownDieOf(log: Game['log']) {
+  for (let index = log.length - 1; index >= 0; index--) {
+    const { events } = log[index]
+    const die = ownDieIn(events)
+    if (die || events.some(({ type }) => type === 'turn_started')) return die
+  }
+  return null
 }
 
 /** On a phone the icon is over a short label, so three fit next to the main action. */

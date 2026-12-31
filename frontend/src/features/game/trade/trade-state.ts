@@ -1,19 +1,26 @@
 /** What the trade panels work out from the view and the log. What is legal comes only from the engine. */
-import {
-  RESOURCE_VALUES,
-  type GameEvent,
-  type MoveConfirmTrade,
-  type OpenOffer,
-  type Resource,
-  type ResourceCounts,
-  type Seat,
-  type TradeProposal,
-  type View,
-  type ViewPhaseMain,
+import type {
+  CardKind,
+  GameEvent,
+  MoveConfirmTrade,
+  OpenOffer,
+  ResourceCounts,
+  Seat,
+  TradeProposal,
+  View,
+  ViewPhaseMain,
 } from '@/lib/engine/contract'
 import type { LegalLookup } from '@/lib/engine/legal-lookup'
 import type { LoggedMove } from '@/lib/socket/machine'
-import { mapResources, NO_RESOURCES, sameResources, totalOf } from '../hand/resources'
+import {
+  countOf,
+  mapResources,
+  missingFrom,
+  NO_RESOURCES,
+  sameResources,
+  totalOf,
+  withResource,
+} from '../hand/resources'
 import { isPartnerPart } from '../status/partner'
 
 /** A trade as the reader sees it. */
@@ -37,10 +44,6 @@ export const termsOf = ({ give, get }: OpenOffer | TradeProposal): Terms => ({
   receive: get,
 })
 
-/** The cards of `cost` that `hand` does not have. */
-export const missingFrom = (hand: ResourceCounts, cost: ResourceCounts) =>
-  mapResources(resource => Math.max(0, cost[resource] - hand[resource]))
-
 /** The confirmation of exactly the terms on screen, or null: never of what replaced them. */
 export function confirmOf(
   legal: LegalLookup | null,
@@ -51,29 +54,31 @@ export function confirmOf(
   return move && sameResources(move.give, give) && sameResources(move.get, receive) ? move : null
 }
 
-const only = (resource: Resource, count: number) => ({ ...NO_RESOURCES, [resource]: count })
+const only = (kind: CardKind, count: number) => withResource(NO_RESOURCES, kind, count)
 
 /** Counteroffers worth one tap, all of which the reader can pay. Empty when nothing fits. */
-export function quickProposals(offer: OpenOffer, hand: ResourceCounts, most: number): Terms[] {
+export function quickProposals(
+  offer: OpenOffer,
+  hand: ResourceCounts,
+  most: number,
+  kinds: readonly CardKind[]
+): Terms[] {
   const { give: wanted, receive } = mirrored(termsOf(offer))
-  const free = RESOURCE_VALUES.filter(resource => !wanted[resource] && !receive[resource])
-  const held = free.filter(resource => hand[resource] > 0)
+  const free = kinds.filter(kind => !countOf(wanted, kind) && !countOf(receive, kind))
+  const held = free.filter(kind => countOf(hand, kind) > 0)
   const canPay = totalOf(missingFrom(hand, wanted)) === 0
 
   if (offer.type === 'request') {
-    if (totalOf(receive) > 0) return held.map(resource => ({ give: only(resource, 1), receive }))
-    const give = mapResources(resource => Math.min(wanted[resource], hand[resource]))
-    return totalOf(give) > 0 ? free.map(resource => ({ give, receive: only(resource, 1) })) : []
+    if (totalOf(receive) > 0) return held.map(kind => ({ give: only(kind, 1), receive }))
+    const give = mapResources(kind => Math.min(countOf(wanted, kind), countOf(hand, kind)))
+    return totalOf(give) > 0 ? free.map(kind => ({ give, receive: only(kind, 1) })) : []
   }
-  const more = RESOURCE_VALUES.filter(resource => receive[resource] > 0 && receive[resource] < most)
+  const more = kinds.filter(kind => countOf(receive, kind) > 0 && countOf(receive, kind) < most)
   const raised = canPay
-    ? more.slice(0, 1).map(resource => ({
-        give: wanted,
-        receive: { ...receive, [resource]: receive[resource] + 1 },
-      }))
+    ? more.slice(0, 1).map(kind => ({ give: wanted, receive: withResource(receive, kind, 1) }))
     : []
-  const swapped = held.map(resource => ({
-    give: only(resource, Math.min(totalOf(wanted), hand[resource])),
+  const swapped = held.map(kind => ({
+    give: only(kind, Math.min(totalOf(wanted), countOf(hand, kind))),
     receive,
   }))
   return [...raised, ...swapped].slice(0, 4)

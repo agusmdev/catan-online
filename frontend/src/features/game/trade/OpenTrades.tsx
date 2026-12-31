@@ -5,19 +5,11 @@ import { t } from '@/i18n/es'
 import type { Move, PublicPlayer, ResourceCounts, Seat, View } from '@/lib/engine/contract'
 import type { LegalLookup } from '@/lib/engine/legal-lookup'
 import { cn } from '@/lib/utils'
-import { totalOf } from '../hand/resources'
+import { missingFrom, totalOf } from '../hand/resources'
 import { AnswerButtons } from './AnswerButtons'
 import { MoveButton } from './MoveButton'
 import { TermsLine } from './TermsLine'
-import {
-  confirmOf,
-  mainPhase,
-  mirrored,
-  missingFrom,
-  seatOf,
-  termsOf,
-  type Terms,
-} from './trade-state'
+import { confirmOf, mainPhase, mirrored, seatOf, termsOf, type Terms } from './trade-state'
 
 const text = t.trade
 

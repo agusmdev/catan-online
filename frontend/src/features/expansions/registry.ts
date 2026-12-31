@@ -46,8 +46,12 @@ export function partsOf<Type extends ExpansionType>({ type }: { type: Type }): E
 export const hasBaseExtras = ({ expansion }: Pick<PublicView, 'expansion'>) =>
   !expansion || partsOf(expansion).hasBaseExtras !== false
 
+/** Whether it has development cards, and with them Knights and their award. */
+export const hasDevelopments = ({ expansion }: Pick<PublicView, 'expansion'>) =>
+  hasBaseExtras({ expansion }) && !(expansion && partsOf(expansion).ownCards)
+
 /** Cards left in the development deck, or null in a game without it. */
-export const deckOf = (view: PublicView) => (hasBaseExtras(view) ? view.deck_cards : null)
+export const deckOf = (view: PublicView) => (hasDevelopments(view) ? view.deck_cards : null)
 
 /** The choice that a room gets with this expansion. */
 export const startOf = (type: ExpansionType): ExpansionChoice => partsOf({ type }).start

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { PlayerAvatar } from '@/components/PlayerAvatar'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { hasBaseExtras, partsOf } from '@/features/expansions/registry'
+import { hasBaseExtras, hasDevelopments, partsOf } from '@/features/expansions/registry'
 import { PersonActions } from '@/features/moderation/PersonActions'
 import { t } from '@/i18n/es'
 import { cn } from '@/lib/utils'
@@ -47,13 +47,13 @@ function PlayerDetails({
     [isFinished ? text.finalPoints : text.points, pointsOf(view, player.seat)],
     ...(ownPoints === null || isFinished ? [] : [[text.ownPoints, ownPoints] as [string, number]]),
     [text.handCards, facts.resource_cards],
-    ...(hasExtras
+    ...(hasDevelopments(view)
       ? ([
           [text.development, facts.development_cards],
           [text.knights, facts.played.knight],
-          [text.longestRoute, facts.route_length],
         ] as [string, number][])
       : []),
+    ...(hasExtras ? [[text.longestRoute, facts.route_length] as [string, number]] : []),
     [
       text.left,
       text.pieces(facts.roads_left, facts.settlements_left, hasExtras ? facts.cities_left : null),

@@ -1,4 +1,5 @@
 import { PlayerPlate } from '@/components/PlayerPlate'
+import { hasDevelopments } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import type { PublicView } from '@/lib/engine/contract'
 import type { GamePlayer } from '@/lib/socket/messages'
@@ -53,7 +54,7 @@ export function RivalPlate({ view, player, name, clocks, stopped = false }: Riva
         colour: facts.colour,
         points: pointsOf(view, seat),
         cards: facts.resource_cards,
-        developments: facts.development_cards,
+        developments: hasDevelopments(view) ? facts.development_cards : undefined,
         knights: facts.played.knight,
         road: facts.route_length,
       }}

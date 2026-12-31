@@ -59,6 +59,22 @@ export const dev = {
       victoria: 'Victoria',
     },
   },
+  walls: {
+    intro: 'La pantalla de juego con los ejemplos del contrato. Nada se envía. Elige un momento.',
+    roll: 'Otra tirada',
+    moments: {
+      contrato: 'El ejemplo del contrato, tal cual',
+      turno: 'Mi turno, con todo a mano',
+      ruina: 'En ruinas, y con el ataque muy cerca',
+      primera: 'La primera ronda',
+      saqueo: 'Elegir qué se pierde',
+      retirada: 'Elegir a dónde retirarse',
+      ahuyentar: `Mover: ${w.robber.one}`,
+      descartar: 'Descartar',
+      espera: 'Juega otra persona',
+      mirar: 'Mirar una partida',
+    },
+  },
   table3d: {
     title: 'La mesa en 3D',
     intro: 'La nueva pantalla de juego con datos de ejemplo. Elige un momento.',

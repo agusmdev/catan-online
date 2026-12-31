@@ -14,14 +14,10 @@ import {
 import { Button } from '@/components/ui/button'
 import { t } from '@/i18n/es'
 import { cn } from '@/lib/utils'
-import {
-  RESOURCE_VALUES,
-  type LegalMoves,
-  type MoveBuyDevelopment,
-  type SeatView,
-} from '@/lib/engine/contract'
+import type { LegalMoves, MoveBuyDevelopment, SeatView } from '@/lib/engine/contract'
 import { NewsLine } from '../news'
 import { ActionRow } from './ActionRow'
+import { countOf, kindsIn } from './resources'
 import { buyingBlocked, buyOptions, type BuyOption, type PlacedItem } from './hand-state'
 
 interface BuyPanelProps {
@@ -42,12 +38,12 @@ function Cost({ option }: { option: BuyOption }) {
   if (option.price) return <p className="text-sm">{option.price}</p>
   return (
     <div className="flex flex-wrap gap-x-1">
-      {RESOURCE_VALUES.filter(resource => option.cost[resource] > 0).map(resource => (
+      {kindsIn(option.cost).map(resource => (
         <ResourceChip
           key={resource}
           resource={resource}
-          count={option.cost[resource]}
-          missing={option.missing[resource] > 0}
+          count={countOf(option.cost, resource)}
+          missing={countOf(option.missing, resource) > 0}
         />
       ))}
     </div>

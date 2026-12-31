@@ -12,7 +12,7 @@ import { ClockBadge } from './ClockBadge'
 import { clockText, useSecondsUntil, type ArrivedClocks } from './clocks'
 import { pointsOf } from './points'
 import { ReactionBubble } from './Reactions'
-import { hasBaseExtras } from '@/features/expansions/registry'
+import { hasBaseExtras, hasDevelopments } from '@/features/expansions/registry'
 import { SeatNote } from './SeatNote'
 import { Stat } from './Stat'
 
@@ -188,7 +188,7 @@ export function PlayerPlate({
           value={facts.resource_cards}
           label={text.handCards(facts.resource_cards)}
         />
-        {hasBaseExtras(view) && (
+        {hasDevelopments(view) && (
           <>
             <Stat
               icon={<GameIcon name="development" />}
@@ -201,13 +201,15 @@ export function PlayerPlate({
               label={text.knights(facts.played.knight)}
               award={view.largest_army === seat && t.game.award.largest_army}
             />
-            <Stat
-              icon={<GameIcon name="road" />}
-              value={facts.route_length}
-              label={text.routeLength(facts.route_length)}
-              award={view.longest_road === seat && t.game.award.longest_road}
-            />
           </>
+        )}
+        {hasBaseExtras(view) && (
+          <Stat
+            icon={<GameIcon name="road" />}
+            value={facts.route_length}
+            label={text.routeLength(facts.route_length)}
+            award={view.longest_road === seat && t.game.award.longest_road}
+          />
         )}
         <SeatNote view={view} seat={seat} />
       </div>

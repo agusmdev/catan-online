@@ -1,5 +1,5 @@
 import { capitalize, count, listOr, number, plural } from '../format'
-import type { CardCode, ResourceCode, Terms } from '../terms'
+import type { CardCode, Terms } from '../terms'
 import { resourceList } from './game'
 
 type Amounts = Partial<Record<CardCode, number>>
@@ -13,13 +13,13 @@ export const hand = (terms: Terms) => ({
   /** My resource cards. */
   title: 'Tu mano',
   total: cards,
-  held: (resource: ResourceCode, value: number) => `${number(value)} de ${terms[resource].one}`,
+  held: (resource: CardCode, value: number) => `${number(value)} de ${terms[resource].one}`,
 
   bank: {
     title: terms.supply.title,
     /** Never an exact number (O-VIEW-3). */
     level: { none: 'Ninguna', one: 'Una', two_or_more: '2 o más' },
-    levelOf: (resource: ResourceCode, level: 'none' | 'one' | 'two_or_more') => {
+    levelOf: (resource: CardCode, level: 'none' | 'one' | 'two_or_more') => {
       const amount = {
         none: 'no queda ninguna carta',
         one: 'queda una carta',
@@ -38,6 +38,8 @@ export const hand = (terms: Terms) => ({
 
   buy: {
     title: 'Construir y comprar',
+    /** The tab of what goes on the board, when an expansion has another beside it. */
+    pieces: 'Piezas',
     action: {
       road: 'Construir',
       settlement: 'Construir',
@@ -140,8 +142,8 @@ export const hand = (terms: Terms) => ({
     chosenLabel: (value: number, total: number) =>
       `${plural(value, { one: 'Elegida', other: 'Elegidas' })} ${number(value)} de ${number(total)}.`,
     available: (value: number) => `de ${number(value)}`,
-    add: (resource: ResourceCode, chosen: number, available: number) =>
+    add: (resource: CardCode, chosen: number, available: number) =>
       `Agregar ${terms[resource].one}: ${number(chosen)} de ${number(available)}`,
-    remove: (resource: ResourceCode) => `Quitar ${terms[resource].one}`,
+    remove: (resource: CardCode) => `Quitar ${terms[resource].one}`,
   },
 })

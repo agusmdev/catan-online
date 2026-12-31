@@ -5,14 +5,10 @@ import { GameIcon } from '@/components/GameIcon'
 import { isExpansionPiece, type BoardTarget } from '@/features/board/aim'
 import { targetName } from '@/features/board/names'
 import { t } from '@/i18n/es'
-import {
-  BOARD,
-  RESOURCE_VALUES,
-  type ResourceCounts,
-  type SeatView,
-  type ViewPhaseRoadBuilding,
-} from '@/lib/engine/contract'
+import type { ResourceCounts, SeatView, ViewPhaseRoadBuilding } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
+import { costOf } from '../hand/kinds'
+import { countOf, kindsIn } from '../hand/resources'
 import { ConfirmBar } from './ConfirmBar'
 import { textOf } from './expansion'
 import { yieldsOf, type Piece, type Yield } from './pieces'
@@ -65,7 +61,7 @@ export function PlacingBar({ view, placing, below, beside, aside }: PlacingBarPr
   const { phase } = view.public
   const isFree = phase.type !== 'main'
   const shown = selection ?? aimed
-  const isSettlement = phase.type === 'setup_settlement' && shown?.as === 'settlement'
+  const isSettlement = phase.type === 'setup_settlement' && shown?.at === 'corner'
   // Also for a moment after the answer: the view may already be about another player's turn.
   const isWaiting = !!pending || (!selection && !optional && placing.board.targets.length === 0)
   return (
@@ -83,7 +79,7 @@ export function PlacingBar({ view, placing, below, beside, aside }: PlacingBarPr
         ) : isExpansionPiece(piece) ? (
           offer && (offer.price ?? <Cost cost={offer.cost} />)
         ) : piece !== 'robber' && !isFree ? (
-          <Cost cost={BOARD.costs[piece]} />
+          <Cost cost={costOf(view, piece)} />
         ) : piece !== 'robber' && !pending && selection ? (
           <span className="text-muted-foreground">{text.free}</span>
         ) : null
@@ -140,8 +136,8 @@ function hintFor(view: SeatView, piece: Piece): string | undefined {
 function Cost({ cost }: { cost: ResourceCounts }) {
   return (
     <span role="group" aria-label={text.cost} className="flex flex-wrap">
-      {RESOURCE_VALUES.filter(resource => cost[resource] > 0).map(resource => (
-        <ResourceChip key={resource} resource={resource} count={cost[resource]} />
+      {kindsIn(cost).map(resource => (
+        <ResourceChip key={resource} resource={resource} count={countOf(cost, resource)} />
       ))}
     </span>
   )

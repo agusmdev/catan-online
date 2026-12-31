@@ -67,6 +67,7 @@ AREAS = {
     "home": Area(f"{SRC}(features/home/|i18n/es/home|routes/(index|_authed/home|manifest))", "landing room public-rooms"),
     "tutorial": Area(f"{SRC}(features/tutorial/|i18n/es/tutorial|routes/aprender)", "tutorial"),
     "expansions": Area(f"{SRC}(features/expansions/|i18n/es/(mareas|caravanas|voyages|murallas))|engine/expansions/|backend/app/modules/(rooms/expansions|games/expansion_rules)", "expansions expansion-pieces room", "expansions caravanas mareas voyages"),
+    "murallas": Area(f"{SRC}(features/expansions/murallas/|features/expansions/[a-zA-Z]+\\.tsx?|features/game/(hand|placing|sound|trade|robber)/|i18n/es/murallas|routes/dev/(murallas|-murallas/|sonidos|-sonidos/))|engine/expansions/(dispatch|murallas/)", "murallas"),
     "caravanas": Area(f"{SRC}(features/expansions/|i18n/es/caravanas)|engine/expansions/", "caravanas"),
     "mareas": Area(f"{SRC}(features/expansions/|i18n/es/mareas)|engine/expansions/", "mareas"),
     "voyages": Area(f"{SRC}(features/expansions/|i18n/es/voyages)|engine/expansions/", "voyages"),

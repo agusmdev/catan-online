@@ -1,4 +1,4 @@
-import { count, listOr } from '../format'
+import { count, listOr, number } from '../format'
 import type { CardCode, Terms } from '../terms'
 import { resourceList } from './game'
 
@@ -10,8 +10,8 @@ const cards = (value: number) => count(value, { one: 'carta', other: 'cartas' })
 /** Moving the robber, stealing and discarding. */
 export const robber = (terms: Terms) => ({
   discard: {
-    why: (held: number) =>
-      `Salió un 7 y tienes ${cards(held)}. Con más de 7, devuelves la mitad${held % 2 ? ', redondeada hacia abajo,' : ''} a ${terms.supply.the}.`,
+    why: (held: number, most: number) =>
+      `Salió un 7 y tienes ${cards(held)}. Con más de ${number(most)}, devuelves la mitad${held % 2 ? ', redondeada hacia abajo,' : ''} a ${terms.supply.the}.`,
     pick: (value: number) => `Elige ${cards(value)}`,
     /** Fills the choice, and the player may still change it. */
     suggest: 'Elegir por mí',
