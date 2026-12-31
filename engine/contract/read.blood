@@ -86,7 +86,7 @@ pub fn MareasScenario.read(mut r: Reader) -> MareasScenario fails { Bad } {
     if r.word("collar") { return .Collar }
     if r.word("bruma") { return .Bruma }
     if r.word("faros") { return .Faros }
-    if r.word("guarida") { return .Guarida }
+    if r.word("fortin") { return .Fortin }
     if r.word("ferias") { return .Ferias }
     if r.word("archipielago") { return .Archipielago }
     fail Bad {}
@@ -258,11 +258,8 @@ pub fn HexContent.read(mut r: Reader) -> HexContent fails { Bad } {
         return .Sea
     }
     if r.word("fair") {
-        r.field(mut o, "number")?
-        let v_number = r.count(2, 12)?.to_u8()
-        if v_number != 2 && v_number != 3 && v_number != 4 && v_number != 5 && v_number != 6 && v_number != 8 && v_number != 9 && v_number != 10 && v_number != 11 && v_number != 12 { fail Bad {} }
         r.close(o)?
-        return .Fair { number: v_number }
+        return .Fair
     }
     if r.word("fog") {
         r.close(o)?
@@ -771,54 +768,22 @@ pub fn ExpansionPhase.read(mut r: Reader) -> ExpansionPhase fails { Bad } {
 pub fn MareasPhase.read(mut r: Reader) -> MareasPhase fails { Bad } {
     let o = r.open()?
     r.field(mut o, "type")?
-    if r.word("choose_good") {
-        r.field(mut o, "dice")?
-        r.byte('[')?
-        let v_dice_item = r.count(1, 6)?.to_u8()
-        let v_dice = [v_dice_item; 2]
-        for v_dice_i in 1..2u64 {
-            r.byte(',')?
-            let v_dice_item = r.count(1, 6)?.to_u8()
-            v_dice[v_dice_i] = v_dice_item
-        }
-        r.byte(']')?
-        r.field(mut o, "owed")?
-        let v_owed: Vec<GoodsOwed> = []
-        r.byte('[')?
-        while r.item(v_owed.len(), 6)? {
-            let v_owed_item = GoodsOwed.read(mut r)?
-            v_owed.push(v_owed_item)
-        }
-        if v_owed.len() < 1 { fail Bad {} }
-        r.close(o)?
-        return .ChooseGood { dice: v_dice, owed: v_owed }
-    }
-    if r.word("steal_at_sea") {
+    if r.word("capture_ship") {
         r.field(mut o, "resume")?
         let v_resume = Resume.read(mut r)?
-        r.field(mut o, "targets")?
-        let v_targets: Vec<u8> = []
+        r.field(mut o, "edges")?
+        let v_edges: Vec<u8> = []
         r.byte('[')?
-        while r.item(v_targets.len(), 5)? {
-            let v_targets_item = r.count(0, 5)?.to_u8()
-            v_targets.push(v_targets_item)
+        while r.item(v_edges.len(), 6)? {
+            let v_edges_item = r.count(0, 253)?.to_u8()
+            v_edges.push(v_edges_item)
         }
-        if v_targets.len() < 2 { fail Bad {} }
-        pattern_unique(v_targets, mut r)
+        if v_edges.len() < 2 { fail Bad {} }
+        pattern_unique(v_edges, mut r)
         r.close(o)?
-        return .StealAtSea { resume: v_resume, targets: v_targets }
+        return .CaptureShip { resume: v_resume, edges: v_edges }
     }
     fail Bad {}
-}
-
-pub fn GoodsOwed.read(mut r: Reader) -> GoodsOwed fails { Bad } {
-    let o = r.open()?
-    r.field(mut o, "seat")?
-    let v_seat = r.count(0, 5)?.to_u8()
-    r.field(mut o, "count")?
-    let v_count = r.count(1, 60)?.to_u8()
-    r.close(o)?
-    GoodsOwed { seat: v_seat, count: v_count }
 }
 
 pub fn CaravanasPhase.read(mut r: Reader) -> CaravanasPhase fails { Bad } {
@@ -1062,16 +1027,8 @@ pub fn ExpansionState.read(mut r: Reader) -> ExpansionState fails { Bad } {
             v_ships.push(v_ships_item)
         }
         if v_ships.len() < 72 { fail Bad {} }
-        r.field(mut o, "fresh")?
-        let v_fresh: Vec<u8> = []
-        r.byte('[')?
-        while r.item(v_fresh.len(), 15)? {
-            let v_fresh_item = r.count(0, 253)?.to_u8()
-            v_fresh.push(v_fresh_item)
-        }
-        pattern_unique(v_fresh, mut r)
         r.field(mut o, "moved")?
-        let v_moved = r.boolean()?
+        let v_moved = r.count(0, 2)?.to_u8()
         r.field(mut o, "corsair")?
         let v_corsair: Option<u8> = .None
         if !r.null() {
@@ -1093,7 +1050,7 @@ pub fn ExpansionState.read(mut r: Reader) -> ExpansionState fails { Bad } {
             v_hidden.push(v_hidden_item)
         }
         r.close(o)?
-        return .Mareas { scene: v_scene, ships: v_ships, fresh: v_fresh, moved: v_moved, corsair: v_corsair, flags: v_flags, hidden: v_hidden }
+        return .Mareas { scene: v_scene, ships: v_ships, moved: v_moved, corsair: v_corsair, flags: v_flags, hidden: v_hidden }
     }
     if r.word("caravanas") {
         r.field(mut o, "variants")?
@@ -1186,23 +1143,23 @@ pub fn MareasScene.read(mut r: Reader) -> MareasScene fails { Bad } {
         r.close(o)?
         return .Faros { lights: v_lights }
     }
-    if r.word("guarida") {
-        r.field(mut o, "lair")?
-        let v_lair = r.count(0, 99)?.to_u8()
+    if r.word("fortin") {
+        r.field(mut o, "fort")?
+        let v_fort = r.count(0, 99)?.to_u8()
         r.field(mut o, "left")?
-        let v_left = r.count(0, 9)?.to_u8()
+        let v_left = r.count(0, 7)?.to_u8()
         r.field(mut o, "hits")?
         let v_hits: Vec<u8> = []
         r.byte('[')?
         while r.item(v_hits.len(), 6)? {
-            let v_hits_item = r.count(0, 9)?.to_u8()
+            let v_hits_item = r.count(0, 7)?.to_u8()
             v_hits.push(v_hits_item)
         }
         if v_hits.len() < 3 { fail Bad {} }
-        r.field(mut o, "struck")?
-        let v_struck = r.boolean()?
+        r.field(mut o, "rammed")?
+        let v_rammed = r.boolean()?
         r.close(o)?
-        return .Guarida { lair: v_lair, left: v_left, hits: v_hits, struck: v_struck }
+        return .Fortin { fort: v_fort, left: v_left, hits: v_hits, rammed: v_rammed }
     }
     if r.word("ferias") {
         r.close(o)?
@@ -2185,21 +2142,17 @@ pub fn MareasMove.read(mut r: Reader) -> MareasMove fails { Bad } {
         r.close(o)?
         return .MoveCorsair { hex: v_hex }
     }
-    if r.word("steal_at_sea") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
+    if r.word("capture_ship") {
+        r.field(mut o, "edge")?
+        let v_edge = r.count(0, 253)?.to_u8()
         r.close(o)?
-        return .StealAtSea { seat: v_seat }
+        return .CaptureShip { edge: v_edge }
     }
-    if r.word("choose_good") {
-        r.field(mut o, "resource")?
-        let v_resource = Resource.read(mut r)?
+    if r.word("ram") {
+        r.field(mut o, "edge")?
+        let v_edge = r.count(0, 253)?.to_u8()
         r.close(o)?
-        return .ChooseGood { resource: v_resource }
-    }
-    if r.word("strike") {
-        r.close(o)?
-        return .Strike
+        return .Ram { edge: v_edge }
     }
     fail Bad {}
 }
@@ -2930,21 +2883,29 @@ pub fn MareasEvent.read(mut r: Reader) -> MareasEvent fails { Bad } {
         r.close(o)?
         return .CorsairMoved { seat: v_seat, origin: v_origin, hex: v_hex }
     }
-    if r.word("good_chosen") {
+    if r.word("ship_captured") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "resource")?
-        let v_resource = Resource.read(mut r)?
+        r.field(mut o, "victim")?
+        let v_victim = r.count(0, 5)?.to_u8()
+        r.field(mut o, "edge")?
+        let v_edge = r.count(0, 253)?.to_u8()
         r.close(o)?
-        return .GoodChosen { seat: v_seat, resource: v_resource }
+        return .ShipCaptured { seat: v_seat, victim: v_victim, edge: v_edge }
     }
     if r.word("flag_won") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "corner")?
         let v_corner = r.count(0, 253)?.to_u8()
+        r.field(mut o, "previous")?
+        let v_previous: Option<u8> = .None
+        if !r.null() {
+            let v_previous_some = r.count(0, 5)?.to_u8()
+            v_previous = .Some(v_previous_some)
+        }
         r.close(o)?
-        return .FlagWon { seat: v_seat, corner: v_corner }
+        return .FlagWon { seat: v_seat, corner: v_corner, previous: v_previous }
     }
     if r.word("fog_lifted") {
         r.field(mut o, "seat")?
@@ -2953,14 +2914,8 @@ pub fn MareasEvent.read(mut r: Reader) -> MareasEvent fails { Bad } {
         let v_hex = r.count(0, 99)?.to_u8()
         r.field(mut o, "content")?
         let v_content = HexContent.read(mut r)?
-        r.field(mut o, "card")?
-        let v_card: Option<Resource> = .None
-        if !r.null() {
-            let v_card_some = Resource.read(mut r)?
-            v_card = .Some(v_card_some)
-        }
         r.close(o)?
-        return .FogLifted { seat: v_seat, hex: v_hex, content: v_content, card: v_card }
+        return .FogLifted { seat: v_seat, hex: v_hex, content: v_content }
     }
     if r.word("light_lit") {
         r.field(mut o, "seat")?
@@ -2970,15 +2925,17 @@ pub fn MareasEvent.read(mut r: Reader) -> MareasEvent fails { Bad } {
         r.close(o)?
         return .LightLit { seat: v_seat, hex: v_hex }
     }
-    if r.word("lair_struck") {
+    if r.word("fort_rammed") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "edge")?
+        let v_edge = r.count(0, 253)?.to_u8()
         r.field(mut o, "left")?
-        let v_left = r.count(0, 9)?.to_u8()
+        let v_left = r.count(0, 6)?.to_u8()
         r.close(o)?
-        return .LairStruck { seat: v_seat, left: v_left }
+        return .FortRammed { seat: v_seat, edge: v_edge, left: v_left }
     }
-    if r.word("lair_fallen") {
+    if r.word("fort_fallen") {
         r.field(mut o, "seat")?
         let v_seat: Option<u8> = .None
         if !r.null() {
@@ -2986,7 +2943,7 @@ pub fn MareasEvent.read(mut r: Reader) -> MareasEvent fails { Bad } {
             v_seat = .Some(v_seat_some)
         }
         r.close(o)?
-        return .LairFallen { seat: v_seat }
+        return .FortFallen { seat: v_seat }
     }
     if r.word("prize_won") {
         r.field(mut o, "seat")?
@@ -4868,16 +4825,8 @@ pub fn ExpansionView.read(mut r: Reader) -> ExpansionView fails { Bad } {
             v_ships.push(v_ships_item)
         }
         if v_ships.len() < 72 { fail Bad {} }
-        r.field(mut o, "fresh")?
-        let v_fresh: Vec<u8> = []
-        r.byte('[')?
-        while r.item(v_fresh.len(), 15)? {
-            let v_fresh_item = r.count(0, 253)?.to_u8()
-            v_fresh.push(v_fresh_item)
-        }
-        pattern_unique(v_fresh, mut r)
         r.field(mut o, "moved")?
-        let v_moved = r.boolean()?
+        let v_moved = r.count(0, 2)?.to_u8()
         r.field(mut o, "corsair")?
         let v_corsair: Option<u8> = .None
         if !r.null() {
@@ -4894,7 +4843,7 @@ pub fn ExpansionView.read(mut r: Reader) -> ExpansionView fails { Bad } {
         r.field(mut o, "points_to_win")?
         let v_points_to_win = r.count(1, 30)?.to_u8()
         r.close(o)?
-        return .Mareas { scene: v_scene, ships: v_ships, fresh: v_fresh, moved: v_moved, corsair: v_corsair, flags: v_flags, points_to_win: v_points_to_win }
+        return .Mareas { scene: v_scene, ships: v_ships, moved: v_moved, corsair: v_corsair, flags: v_flags, points_to_win: v_points_to_win }
     }
     if r.word("caravanas") {
         r.field(mut o, "variants")?

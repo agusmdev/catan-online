@@ -923,17 +923,17 @@
     "voyages_large": [8, 9, 10, 11, 10, 9, 8]
   },
   "mareas": {
-    "ship": {"wood": 1, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
-    "strike": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 1},
-    "ships": 15,
+    "ship": {"wood": 2, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+    "ram": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 1},
+    "ships": 12,
     "points_to_win": {
       "dos_orillas": 12,
       "collar": 11,
       "bruma": 13,
       "faros": 14,
-      "guarida": 14,
+      "fortin": 13,
       "ferias": 14,
-      "archipielago": 11
+      "archipielago": 12
     }
   }
 }

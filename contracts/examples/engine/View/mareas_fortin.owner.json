@@ -2,7 +2,7 @@
   "type": "seat",
   "seat": 1,
   "own": {
-    "resources": {"wood": 2, "brick": 4, "wool": 1, "wheat": 2, "ore": 1},
+    "resources": {"wood": 1, "brick": 1, "wool": 1, "wheat": 2, "ore": 0},
     "development": {"knight": 0, "victory_point": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
     "development_new": {
       "knight": 0,
@@ -11,7 +11,7 @@
       "year_of_plenty": 0,
       "monopoly": 0
     },
-    "points": 6
+    "points": 4
   },
   "public": {
     "rules_version": 1,
@@ -47,7 +47,7 @@
         {"type": "land", "terrain": "mountains", "number": 9},
         {"type": "land", "terrain": "fields", "number": 3},
         {"type": "sea"},
-        {"type": "fair", "number": 6},
+        {"type": "fair"},
         {"type": "sea"},
         {"type": "desert"},
         {"type": "land", "terrain": "pasture", "number": 9},
@@ -57,44 +57,43 @@
         {"type": "sea"},
         {"type": "sea"},
         {"type": "sea"},
-        {"type": "land", "terrain": "fields", "number": 9},
+        {"type": "land", "terrain": "fields", "number": 10},
         {"type": "sea"},
-        {"type": "land", "terrain": "pasture", "number": 5},
+        {"type": "land", "terrain": "pasture", "number": 9},
         {"type": "sea"},
-        {"type": "land", "terrain": "mountains", "number": 10}
+        {"type": "land", "terrain": "mountains", "number": 5}
       ],
       "ports": [
-        {"type": "resource", "edge": 1, "resource": "ore"},
-        {"type": "resource", "edge": 15, "resource": "wood"},
+        {"type": "resource", "edge": 1, "resource": "wool"},
+        {"type": "any", "edge": 15},
         {"type": "any", "edge": 16},
-        {"type": "resource", "edge": 39, "resource": "wool"},
-        {"type": "any", "edge": 44},
-        {"type": "any", "edge": 73},
+        {"type": "resource", "edge": 39, "resource": "wheat"},
+        {"type": "any", "edge": 54},
         {"type": "any", "edge": 81},
-        {"type": "resource", "edge": 109, "resource": "brick"},
-        {"type": "resource", "edge": 116, "resource": "wheat"}
+        {"type": "resource", "edge": 82, "resource": "wood"},
+        {"type": "resource", "edge": 109, "resource": "ore"},
+        {"type": "resource", "edge": 117, "resource": "brick"}
       ]
     },
-    "robber": 17,
+    "robber": 9,
     "buildings": [
       null, null, null, null, null, null, {"seat": 1, "piece": "settlement"}, null, null, null, null, null,
-      null, null, null, {"seat": 0, "piece": "settlement"}, {"seat": 2, "piece": "settlement"}, null,
-      {"seat": 1, "piece": "city"}, null, null, null, null, null, null, null, null, null,
-      {"seat": 0, "piece": "settlement"}, {"seat": 2, "piece": "settlement"},
+      null, null, null, null, null, null, {"seat": 1, "piece": "settlement"}, null, null,
+      {"seat": 2, "piece": "settlement"}, {"seat": 0, "piece": "city"}, null, null, null, null, null, null,
+      null, {"seat": 1, "piece": "settlement"}, null, null, null, null, null,
+      {"seat": 0, "piece": "settlement"}, null, null, null, null, null, null, null, null,
       {"seat": 1, "piece": "settlement"}, null, null, null, null, null, null, null, null, null, null, null,
-      null, null, null, {"seat": 1, "piece": "settlement"}, {"seat": 1, "piece": "settlement"}, null, null,
-      null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-      {"seat": 2, "piece": "settlement"}, null, {"seat": 0, "piece": "settlement"}, null, null, null, null,
+      null, null, null, null, null, null, {"seat": 0, "piece": "settlement"}, null,
+      {"seat": 2, "piece": "city"}, null, null, null, null, null, null, null, null, null, null, null, null,
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-      null, null, null, null, null, null, null, null
+      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null
     ],
     "roads": [
-      null, null, null, null, null, null, null, null, null, null, null, 1, null, null, null, null, 1, 1, 1,
-      null, null, null, null, null, 0, null, 2, null, null, null, null, null, 0, 2, null, null, null, null,
-      null, null, null, null, null, null, null, null, null, 1, null, null, null, null, null, null, null, 1,
-      null, null, null, null, null, null, null, null, null, null, null, null, null, null, 1, 1, null, null,
-      null, null, null, null, null, null, 2, null, null, 0, null, null, null, null, null, null, null, null,
+      null, null, null, null, null, null, null, null, null, null, null, 1, null, null, null, null, null, null,
+      1, null, null, null, null, null, null, 0, null, null, null, null, null, null, 2, 0, null, null, null,
+      null, null, null, null, null, null, null, null, 0, null, 1, null, null, null, null, null, null, null, 1,
+      null, null, null, null, null, null, null, null, null, null, null, null, null, null, 1, null, null, null,
+      null, null, null, null, null, null, 0, null, null, null, null, null, null, null, null, null, null, null,
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
@@ -104,12 +103,12 @@
       {
         "seat": 0,
         "colour": "blue",
-        "resource_cards": 3,
+        "resource_cards": 6,
         "development_cards": 0,
-        "played": {"knight": 1, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
-        "roads_left": 12,
-        "settlements_left": 2,
-        "cities_left": 4,
+        "played": {"knight": 0, "road_building": 1, "year_of_plenty": 0, "monopoly": 0},
+        "roads_left": 11,
+        "settlements_left": 3,
+        "cities_left": 3,
         "route_length": 5,
         "public_points": 6,
         "rates": {"wood": [3, 4], "brick": [3, 4], "wool": [3, 4], "wheat": [3, 4], "ore": [3, 4]}
@@ -117,27 +116,27 @@
       {
         "seat": 1,
         "colour": "red",
-        "resource_cards": 10,
+        "resource_cards": 5,
         "development_cards": 0,
-        "played": {"knight": 1, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
-        "roads_left": 7,
+        "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
+        "roads_left": 10,
         "settlements_left": 1,
-        "cities_left": 3,
-        "route_length": 4,
-        "public_points": 6,
-        "rates": {"wood": [4], "brick": [4], "wool": [4], "wheat": [4], "ore": [2, 4]}
+        "cities_left": 4,
+        "route_length": 3,
+        "public_points": 4,
+        "rates": {"wood": [4], "brick": [4], "wool": [2, 4], "wheat": [4], "ore": [4]}
       },
       {
         "seat": 2,
         "colour": "orange",
-        "resource_cards": 8,
-        "development_cards": 3,
-        "played": {"knight": 3, "road_building": 0, "year_of_plenty": 1, "monopoly": 0},
-        "roads_left": 12,
-        "settlements_left": 2,
-        "cities_left": 4,
-        "route_length": 2,
-        "public_points": 5,
+        "resource_cards": 9,
+        "development_cards": 0,
+        "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
+        "roads_left": 14,
+        "settlements_left": 4,
+        "cities_left": 3,
+        "route_length": 3,
+        "public_points": 3,
         "rates": {"wood": [2, 4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
       }
     ],
@@ -148,36 +147,34 @@
       "wheat": "two_or_more",
       "ore": "two_or_more"
     },
-    "deck_cards": 16,
+    "deck_cards": 24,
     "longest_road": 0,
-    "largest_army": 2,
+    "largest_army": null,
     "phase": {
       "type": "main",
       "turn": {"number": 46, "first": 1, "active": 1, "development_played": false},
-      "dice": [5, 1],
+      "dice": [5, 4],
       "trade": {"offer": null, "proposals": []}
     },
     "must_act": [1],
     "expansion": {
       "type": "mareas",
-      "scene": {"type": "guarida", "lair": 14, "left": 5, "hits": [1, 0, 0], "struck": false},
+      "scene": {"type": "fortin", "fort": 14, "left": 5, "hits": [0, 0, 0], "rammed": false},
       "ships": [
+        null, null, null, null, null, null, null, null, null, null, null, null, null, 2, null, null, null,
+        null, null, null, null, null, 2, 2, null, null, null, null, null, null, null, null, null, null, null,
         null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-        null, null, null, null, null, null, null, null, null, null, null, null, null, null, 0, null, null,
-        null, null, null, null, null, null, null, null, 0, 0, null, null, null, null, null, null, null, null,
+        null, null, 0, null, null, null, null, null, null, null, null, null, null, null, null, 0, null, null,
+        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+        null, null, null, null, null, null, null, null, null, null, null, 2, null, null, null, null, null,
         null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
         null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-        null
+        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null
       ],
-      "fresh": [],
-      "moved": false,
-      "corsair": 15,
+      "moved": 0,
+      "corsair": 14,
       "flags": [],
-      "points_to_win": 14
+      "points_to_win": 13
     }
   }
 }

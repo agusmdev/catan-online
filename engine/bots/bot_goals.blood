@@ -103,7 +103,9 @@ priv fn bot_goal_settlement(b: BotSight, corner: u8, speed: i64) -> BotGoal {
 }
 
 priv fn bot_goal_city(b: BotSight, corner: u8, speed: i64) -> BotGoal {
-    BotGoal { aim: .City(corner), cost: COST_CITY, points: 1, value: 1000 + bot_growth(b, corner, speed), income: b.yields[corner], patience: bot_patience(b) }
+    // An expansion may give more than the point.
+    let more = b.bonus[corner]
+    BotGoal { aim: .City(corner), cost: COST_CITY, points: 1 + more, value: 1000 + more * 10 * b.style.sea + bot_growth(b, corner, speed), income: b.yields[corner], patience: bot_patience(b) }
 }
 
 /// How many development cards of each kind this seat has not seen: in the deck or with an opponent (R-COMP-6, R-BIG-3).

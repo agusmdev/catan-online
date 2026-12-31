@@ -174,7 +174,7 @@ class Config(TypedDict):
 
 # The board and the goal of a game of Mareas (R-MAR-1).
 MareasScenario = Literal[
-    "dos_orillas", "collar", "bruma", "faros", "guarida", "ferias", "archipielago"
+    "dos_orillas", "collar", "bruma", "faros", "fortin", "ferias", "archipielago"
 ]
 
 # A line of city improvement, paid with `tile`, `ale` and `steel` in this order
@@ -255,20 +255,20 @@ class SceneFaros(TypedDict):
     lights: Annotated[list[Lighthouse], Field(min_length=1, max_length=10)]
 
 
-# The lair of the corsair (R-MAR-74).
+# The fort of the corsair (R-MAR-77).
 @with_config(_STRICT)
-class SceneGuarida(TypedDict):
-    type: Literal["guarida"]
+class SceneFortin(TypedDict):
+    type: Literal["fortin"]
     # Where it is.
-    lair: Hex
+    fort: Hex
     # Strength that is left: 0 when it has fallen.
-    left: Annotated[int, Field(ge=0, le=9)]
-    # Strikes of each seat.
+    left: Annotated[int, Field(ge=0, le=7)]
+    # How often each seat rammed it.
     hits: Annotated[
-        list[Annotated[int, Field(ge=0, le=9)]], Field(min_length=3, max_length=6)
+        list[Annotated[int, Field(ge=0, le=7)]], Field(min_length=3, max_length=6)
     ]
-    # The active player struck it this turn.
-    struck: bool
+    # The active player rammed it this turn.
+    rammed: bool
 
 
 # The road of the fairs (R-MAR-75).
@@ -289,7 +289,7 @@ MareasScene = Annotated[
     | SceneCollar
     | SceneBruma
     | SceneFaros
-    | SceneGuarida
+    | SceneFortin
     | SceneFerias
     | SceneArchipielago,
     Field(discriminator="type"),
@@ -1323,12 +1323,10 @@ class SeaHex(TypedDict):
     type: Literal["sea"]
 
 
-# A fair: it produces cards of the kind each player chooses (R-MAR-20). Only Mareas has it.
+# A fair, where a building trades 2:1 (R-MAR-24, R-MAR-25). Only Mareas has it.
 @with_config(_STRICT)
 class FairHex(TypedDict):
     type: Literal["fair"]
-    # Its disc.
-    number: DiscNumber
 
 
 # Fog: nobody knows what is under it (R-MAR-50). Only Mareas has it.
@@ -1601,41 +1599,18 @@ class PublicTurn(TypedDict):
     development_played: bool
 
 
-# Cards that a seat still has to choose at a fair.
+# The active player chooses which ship the corsair captures (R-MAR-45).
 @with_config(_STRICT)
-class GoodsOwed(TypedDict):
-    # Who chooses.
-    seat: Seat
-    # How many are left (R-MAR-21).
-    count: Annotated[int, Field(ge=1, le=60)]
-
-
-# A fair produced: each of these seats chooses its cards, one at a time and in any order
-# (R-MAR-21).
-@with_config(_STRICT)
-class MareasPhaseChooseGood(TypedDict):
-    type: Literal["choose_good"]
-    # The roll of this turn.
-    dice: Dice
-    # Who still chooses, in ascending order.
-    owed: Annotated[list[GoodsOwed], Field(min_length=1, max_length=6)]
-
-
-# The active player chooses whom the corsair robs (R-MAR-43).
-@with_config(_STRICT)
-class MareasPhaseStealAtSea(TypedDict):
-    type: Literal["steal_at_sea"]
+class MareasPhaseCaptureShip(TypedDict):
+    type: Literal["capture_ship"]
     # The phase after it.
     resume: Resume
-    # Opponents with a ship there, in ascending order.
-    targets: Annotated[list[Seat], Field(min_length=2, max_length=5)]
+    # The open ships of opponents there, in ascending order.
+    edges: Annotated[list[Edge], Field(min_length=2, max_length=6)]
 
 
 # What a game of Mareas waits for, beyond the phases of the base game.
-MareasPhase = Annotated[
-    MareasPhaseChooseGood | MareasPhaseStealAtSea,
-    Field(discriminator="type"),
-]
+MareasPhase = MareasPhaseCaptureShip
 
 
 # A phase of Mareas.
@@ -2013,7 +1988,8 @@ class PlayerState(TypedDict):
     played: PlayedCounts
 
 
-# A flag, which stands at the settlement that won it (R-MAR-30). Audience: `everyone`.
+# The flag of an island, which stands at the building that won it (R-MAR-31, R-MAR-32).
+# Audience: `everyone`.
 @with_config(_STRICT)
 class MareasFlag(TypedDict):
     # The settlement, or the city that it is now.
@@ -2039,13 +2015,11 @@ class MareasState(TypedDict):
     scene: MareasScene
     # Indexed by edge number: the owner of the ship, or null (R-MAR-10).
     ships: Annotated[list[Seat | None], Field(min_length=72, max_length=254)]
-    # Ships that the active player built this turn, in the order they were built (R-MAR-16).
-    fresh: Annotated[list[Edge], Field(min_length=0, max_length=15)]
-    # The active player moved a ship this turn (R-MAR-15).
-    moved: bool
-    # Where the corsair is, or null when it left the game (R-MAR-74).
+    # How often the active player moved a ship this turn (R-MAR-15).
+    moved: Annotated[int, Field(ge=0, le=2)]
+    # Where the corsair is, or null when it left the game (R-MAR-77).
     corsair: Hex | None
-    # Every flag, in the order they were won (R-MAR-30).
+    # Every flag that was raised, in that order (R-MAR-31).
     flags: Annotated[list[MareasFlag], Field(min_length=0, max_length=54)]
     # Every hex that is under fog, in ascending order.
     hidden: Annotated[list[HiddenHex], Field(min_length=0, max_length=40)]
@@ -2059,13 +2033,11 @@ class MareasView(TypedDict):
     scene: MareasScene
     # Indexed by edge number: the owner of the ship, or null (R-MAR-10).
     ships: Annotated[list[Seat | None], Field(min_length=72, max_length=254)]
-    # Ships that the active player built this turn, in the order they were built (R-MAR-16).
-    fresh: Annotated[list[Edge], Field(min_length=0, max_length=15)]
-    # The active player moved a ship this turn (R-MAR-15).
-    moved: bool
-    # Where the corsair is, or null when it left the game (R-MAR-74).
+    # How often the active player moved a ship this turn (R-MAR-15).
+    moved: Annotated[int, Field(ge=0, le=2)]
+    # Where the corsair is, or null when it left the game (R-MAR-77).
     corsair: Hex | None
-    # Every flag, in the order they were won (R-MAR-30).
+    # Every flag that was raised, in that order (R-MAR-31).
     flags: Annotated[list[MareasFlag], Field(min_length=0, max_length=54)]
     # R-MAR-1.
     points_to_win: Annotated[int, Field(ge=1, le=30)]
@@ -2474,9 +2446,10 @@ RateList = Annotated[list[Literal[2, 3, 4]], Field(min_length=1, max_length=3)]
 
 
 # For each kind of card, every rate this player is entitled to, lowest first: 4 always, 3 and 2
-# with a port (R-TRADE-8 to R-TRADE-11). Using a port is optional (O-MOVE-6). A game without
-# goods has no key for them. In Murallas a 3:1 port serves goods, and `fair` at level 2 adds a
-# rate 1 lower than each, never under 2 (R-GOOD-4, R-BRANCH-3, R-BRANCH-4).
+# with a port (R-TRADE-8 to R-TRADE-11), 2 also with a fair of Mareas (R-MAR-25). Using a port
+# is optional (O-MOVE-6). A game without goods has no key for them. In Murallas a 3:1 port
+# serves goods, and `fair` at level 2 adds a rate 1 lower than each, never under 2 (R-GOOD-4,
+# R-BRANCH-3, R-BRANCH-4).
 @with_config(_STRICT)
 class TradeRates(TypedDict):
     wood: RateList
@@ -2857,26 +2830,20 @@ class MareasMoveMoveCorsair(TypedDict):
     hex: Hex
 
 
-# Choose whom the corsair robs (R-MAR-43).
+# Choose which ship the corsair captures (R-MAR-45).
 @with_config(_STRICT)
-class MareasMoveStealAtSea(TypedDict):
-    type: Literal["steal_at_sea"]
-    # The victim.
-    seat: Seat
+class MareasMoveCaptureShip(TypedDict):
+    type: Literal["capture_ship"]
+    # Where it is.
+    edge: Edge
 
 
-# Strike the lair (R-MAR-74).
+# Ram the fort with a ship, which is spent (R-MAR-77).
 @with_config(_STRICT)
-class MareasMoveStrike(TypedDict):
-    type: Literal["strike"]
-
-
-# Take one of the cards that a fair owes (R-MAR-21).
-@with_config(_STRICT)
-class MareasMoveChooseGood(TypedDict):
-    type: Literal["choose_good"]
-    # Which card.
-    resource: Resource
+class MareasMoveRam(TypedDict):
+    type: Literal["ram"]
+    # Where the ship is.
+    edge: Edge
 
 
 # Every move that Mareas adds.
@@ -2885,9 +2852,8 @@ MareasMove = Annotated[
     | MareasMovePlaceShip
     | MareasMoveMoveShip
     | MareasMoveMoveCorsair
-    | MareasMoveStealAtSea
-    | MareasMoveChooseGood
-    | MareasMoveStrike,
+    | MareasMoveCaptureShip
+    | MareasMoveRam,
     Field(discriminator="type"),
 ]
 
@@ -3746,14 +3712,16 @@ class MareasEventShipBuilt(TypedDict):
     source: Literal["setup", "purchase", "road_building"]
 
 
-# A seat took a card from a fair (R-MAR-21). Audience: `everyone`.
+# The corsair captured a ship, which went back to its owner (R-MAR-45). Audience: `everyone`.
 @with_config(_STRICT)
-class MareasEventGoodChosen(TypedDict):
-    type: Literal["good_chosen"]
-    # Who.
+class MareasEventShipCaptured(TypedDict):
+    type: Literal["ship_captured"]
+    # Who moved the corsair.
     seat: Seat
-    # What it took.
-    resource: Resource
+    # Whose ship it was.
+    victim: Seat
+    # Where it was.
+    edge: Edge
 
 
 # An open ship moved (R-MAR-15). Audience: `everyone`.
@@ -3780,17 +3748,19 @@ class MareasEventCorsairMoved(TypedDict):
     hex: Hex
 
 
-# A first settlement on a new island (R-MAR-30). Audience: `everyone`.
+# A flag was raised, or taken from another player (R-MAR-31, R-MAR-32). Audience: `everyone`.
 @with_config(_STRICT)
 class MareasEventFlagWon(TypedDict):
     type: Literal["flag_won"]
     # Who.
     seat: Seat
-    # The settlement.
+    # The building where it stands now.
     corner: Corner
+    # Who held it, or null when nobody did.
+    previous: Seat | None
 
 
-# Fog lifted (R-MAR-51). Audience: `everyone`.
+# Fog lifted (R-MAR-54). Audience: `everyone`.
 @with_config(_STRICT)
 class MareasEventFogLifted(TypedDict):
     type: Literal["fog_lifted"]
@@ -3800,8 +3770,6 @@ class MareasEventFogLifted(TypedDict):
     hex: Hex
     # What was under it.
     content: HexContent
-    # The card that they took, if any (R-MAR-52).
-    card: Resource | None
 
 
 # A lighthouse was lit (R-MAR-73). Audience: `everyone`.
@@ -3814,20 +3782,22 @@ class MareasEventLightLit(TypedDict):
     hex: Hex
 
 
-# The lair was struck (R-MAR-74). Audience: `everyone`.
+# The fort was rammed with a ship (R-MAR-77). Audience: `everyone`.
 @with_config(_STRICT)
-class MareasEventLairStruck(TypedDict):
-    type: Literal["lair_struck"]
+class MareasEventFortRammed(TypedDict):
+    type: Literal["fort_rammed"]
     # Who.
     seat: Seat
+    # Where the ship was.
+    edge: Edge
     # The strength that is left.
-    left: Annotated[int, Field(ge=0, le=9)]
+    left: Annotated[int, Field(ge=0, le=6)]
 
 
-# The lair fell, and the corsair left the game (R-MAR-74). Audience: `everyone`.
+# The fort fell, and the corsair left the game (R-MAR-77). Audience: `everyone`.
 @with_config(_STRICT)
-class MareasEventLairFallen(TypedDict):
-    type: Literal["lair_fallen"]
+class MareasEventFortFallen(TypedDict):
+    type: Literal["fort_fallen"]
     # Who gets the 2 points, or null on a tie.
     seat: Seat | None
 
@@ -3845,12 +3815,12 @@ MareasEvent = Annotated[
     MareasEventShipBuilt
     | MareasEventShipMoved
     | MareasEventCorsairMoved
-    | MareasEventGoodChosen
+    | MareasEventShipCaptured
     | MareasEventFlagWon
     | MareasEventFogLifted
     | MareasEventLightLit
-    | MareasEventLairStruck
-    | MareasEventLairFallen
+    | MareasEventFortRammed
+    | MareasEventFortFallen
     | MareasEventPrizeWon,
     Field(discriminator="type"),
 ]
@@ -5027,7 +4997,7 @@ class MareasTargets(TypedDict):
     collar: Annotated[int, Field(ge=1, le=30)]
     bruma: Annotated[int, Field(ge=1, le=30)]
     faros: Annotated[int, Field(ge=1, le=30)]
-    guarida: Annotated[int, Field(ge=1, le=30)]
+    fortin: Annotated[int, Field(ge=1, le=30)]
     ferias: Annotated[int, Field(ge=1, le=30)]
     archipielago: Annotated[int, Field(ge=1, le=30)]
 
@@ -5037,8 +5007,8 @@ class MareasTargets(TypedDict):
 class MareasData(TypedDict):
     # What a ship costs (R-MAR-10).
     ship: ResourceCounts
-    # What a strike costs (R-MAR-74).
-    strike: ResourceCounts
+    # What ramming the fort costs beside the ship (R-MAR-77).
+    ram: ResourceCounts
     # Ships of each player (R-MAR-10).
     ships: Annotated[int, Field(ge=1, le=15)]
     points_to_win: MareasTargets

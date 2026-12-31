@@ -219,7 +219,7 @@ pub fn voyages_board_is_sound(board: Board, seats: u64) -> bool { voyages_hexes_
 /// The kinds of hex that Voyages has, with numbers that no rule can go beyond.
 priv fn voyages_hexes_are_sound(hexes: [HexContent], seats: u64) -> bool {
     for hex in hexes {
-        if hex == .Desert || hex is .Fair { .. } { return false }
+        if hex == .Desert || hex == .Fair { return false }
         // A den that has its crews has fallen (R-VOY-57). A grove has no more blooms than players (R-VOY-70).
         if hex is .Den { strength, crews, .. } {
             let there: u64 = 0

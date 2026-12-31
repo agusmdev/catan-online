@@ -1,14 +1,11 @@
-/// The corsair (R-MAR-40 to R-MAR-44): the raider of the sea, beside the robber on land.
+/// The corsair (R-MAR-40 to R-MAR-46): the raider of the sea, beside the robber on land.
 namespace engine
 
-/// Opponents of `active` with a ship on an edge of the hex, ascending (R-MAR-43).
-pub fn mareas_targets(ships: [Option<u8>], hex: u8, active: u8) -> Vec<u8> {
-    let targets: Vec<u8> = []
-    for edge in hex_edges(frame_of(ships.len()), hex) {
-        if ships[edge] is .Some(seat) && seat != active && !targets.contains(seat) { targets.push(seat) }
-    }
-    targets.sort()
-    targets
+/// The open ships of opponents of `active` on the edges of the hex, ascending (R-MAR-45).
+pub fn mareas_prey(buildings: [Option<Building>], ships: [Option<u8>], hex: u8, active: u8) -> Vec<u8> {
+    let prey = [edge for edge in hex_edges(frame_of(ships.len()), hex) if ships[edge].is_some() && ships[edge] != .Some(active) && mareas_is_open(buildings, ships, edge)]
+    prey.sort()
+    prey
 }
 
 pub fn mareas_corsair_check(view: SeatView, tide: Tide, hex: u8) -> Checks {
@@ -16,7 +13,7 @@ pub fn mareas_corsair_check(view: SeatView, tide: Tide, hex: u8) -> Checks {
     Checks { illegal_target: broken(hex == now || view.public.board.hexes[hex] != .Sea, "R-MAR-41") }
 }
 
-/// Moves it. With one target it also steals, with more it asks, as the robber does.
+/// Moves it. One open ship there is captured at once; of more the player chooses.
 pub fn mareas_corsair_move(mut s: Step, hex: u8) {
     let .MoveRobber { turn, resume, .. } = s.state.phase else { return }
     let tide = s.state.tide()
@@ -24,19 +21,27 @@ pub fn mareas_corsair_move(mut s: Step, hex: u8) {
     tide.corsair = .Some(hex)
     s.state.set_tide(tide)
     s.log.tell(.Expansion(.Mareas(.CorsairMoved { seat: s.seat, origin, hex })))
-    let targets = mareas_targets(tide.ships, hex, s.seat)
-    if targets.len() > 1 {
-        s.state.phase = .Expansion { turn, phase: .Mareas(.StealAtSea { resume, targets }) }
+    let edges = mareas_prey(s.state.buildings, tide.ships, hex, s.seat)
+    if edges.len() > 1 {
+        s.state.phase = .Expansion { turn, phase: .Mareas(.CaptureShip { resume, edges }) }
         return
     }
-    if targets.len() == 1 { robber_take(mut s, targets[0]) }
+    if edges.len() == 1 { mareas_take_ship(mut s, edges[0]) }
     s.state.phase = resume.phase(turn)
 }
 
-pub fn mareas_steal(mut s: Step, victim: u8) {
+pub fn mareas_capture(mut s: Step, edge: u8) {
     let .Expansion { turn, phase } = s.state.phase else { return }
     let .Mareas { phase: one } = phase else { return }
-    let .StealAtSea { resume, .. } = one else { return }
-    robber_take(mut s, victim)
+    let .CaptureShip { resume, .. } = one else { return }
+    mareas_take_ship(mut s, edge)
     s.state.phase = resume.phase(turn)
+}
+
+priv fn mareas_take_ship(mut s: Step, edge: u8) {
+    let tide = s.state.tide()
+    let .Some(victim) = tide.ships[edge] else { return }
+    tide.ships[edge] = .None
+    s.state.set_tide(tide)
+    s.log.tell(.Expansion(.Mareas(.ShipCaptured { seat: s.seat, victim, edge })))
 }

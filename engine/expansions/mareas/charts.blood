@@ -3,7 +3,7 @@
 /// A chart has one letter for each hex, in rows as on the frame. F forest, H hills, P pasture, W fields, M mountains,
 /// D desert and G fair are the home islands, where everybody starts; the same letters in lower case are the far
 /// islands. Chance moves the terrains and the discs around within the home islands, and within the far ones. All the
-/// rest is water: `~` sea, `^` sea where the corsair starts, `&` its lair, `!` a lighthouse. `?` is fog, which hides
+/// rest is water: `~` sea, `^` sea where the corsair starts, `&` its fort, `!` a lighthouse. `?` is fog, which hides
 /// one of the letters of `fog`.
 namespace engine
 
@@ -20,13 +20,8 @@ pub struct MareasChart {
     pub under: Vec<u8> = []
 }
 
-/// What a flag is worth (R-MAR-30): less where islands lie close together.
-pub fn mareas_flag_points(scenario: MareasScenario) -> u32 {
-    match scenario {
-        .Collar | .Archipielago => 1
-        _ => 2
-    }
-}
+/// What a flag is worth (R-MAR-33).
+pub const MAREAS_FLAG: u32 = 2
 
 /// None for `archipielago`, where chance draws the islands.
 pub fn mareas_chart(scenario: MareasScenario, seats: u64) -> Option<MareasChart> {
@@ -37,82 +32,82 @@ pub fn mareas_chart(scenario: MareasScenario, seats: u64) -> Option<MareasChart>
             MareasChart {
                 hexes: "~PFW~~h HWMPF~~w FPWHM~~~f ~MFDPHF^~g WHPFM~~~h MWHPW~~p ~~~~~mw"
                 home: [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12]
-                far: [3, 4, 5, 6, 8, 9, 10, 11]
+                far: [3, 4, 5, 6, 8, 9, 10]
             }
         } else {
             MareasChart {
                 hexes: "~PF~~ HWM~~f FPWH~~g ~MFDP^~h WHPF~~p MW~~~m ~~~~w"
                 home: [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12]
-                far: [3, 4, 5, 8, 9, 10]
+                far: [4, 5, 8, 9, 10]
             }
         }
         .Collar => if large {
             MareasChart {
                 hexes: "FP~W~HM WM~PF~FP ~~~~~~~~~ HW~~gw~~MF ~~~~^~~~~ PH~hf~WP FW~d~HM"
                 home: [2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 12]
-                far: [5, 6, 8, 9]
+                far: [5, 6, 9]
             }
         } else {
             MareasChart {
                 hexes: "FP~HW WM~~MF ~~~~~~~ PH~~^~FP ~~~~~~~ hw~~pm dm~gf"
                 home: [3, 4, 4, 5, 5, 6, 8, 9, 9, 10, 10, 11]
-                far: [3, 5, 6, 8, 9, 10, 11]
+                far: [3, 5, 6, 8, 9, 10]
             }
         }
         .Bruma => if large {
             MareasChart {
-                hexes: "FPW~??? HWMF~??? PFWHP~??? MHDFWM^??? WPFMP~??? FWHP~??? HMF~???"
-                home: [2, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12]
+                hexes: "??????? ~~~~~~~~ ~FPWHMF~? MHFPDWPH^? ~WMFPWF~? ~~~~~~~~ ???????"
+                home: [2, 3, 3, 4, 4, 5, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12]
                 far: []
-                fog: "fhpwmgwmfg~~~~~~~~~~~"
+                fog: "fhpwmgfwhmw~~~~~~"
                 under: [3, 4, 4, 5, 6, 8, 9, 10, 10, 11]
             }
         } else {
             MareasChart {
-                hexes: "FP~?? HWM~?? PFW~??? ~MHP^??? WFD~??? PWM~?? FH~??"
-                home: [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12]
+                hexes: "????? ~~~~~~ ~FPWH~? MHFDPW^? ~WMFP~? ~~~~~~ ?????"
+                home: [3, 4, 4, 5, 5, 6, 8, 8, 9, 9, 10, 10, 11]
                 far: []
-                fog: "fhpwmgwm~~~~~~~~~"
-                under: [3, 4, 5, 6, 8, 9, 10, 11]
+                fog: "fhpwmgfw~~~~~"
+                under: [3, 4, 5, 6, 8, 9, 10]
             }
         }
         .Faros => if large {
             MareasChart {
                 hexes: "!~~^~~! m~~FPW~p ~~MFHPW~~ !~WHMDFP~! ~~FPWHM~~ f~~WFP~g !~~!~~!"
                 home: [2, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12]
-                far: [5, 6, 9, 10]
+                far: [5, 6, 10]
             }
         } else {
             MareasChart {
                 hexes: "!~^~! m~FP~p ~~WMF~~ !~PHDW~! ~~FHP~~ f~WM~g !~~~!"
                 home: [3, 4, 4, 5, 5, 6, 8, 8, 9, 9, 10, 10, 11]
-                far: [5, 6, 9, 10]
+                far: [5, 6, 10]
             }
         }
-        .Guarida => if large {
+        .Fortin => if large {
             MareasChart {
                 hexes: "FPW~HWF MWH~~PMF HFP~&~FPW PDM~~~~HWM WFH~g~PHF ~~~~~~~~ p~m~f~w"
                 home: [2, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12]
-                far: [4, 6, 8, 9, 10]
+                far: [4, 6, 9, 10]
             }
         } else {
             MareasChart {
                 hexes: "FP~HW MW~~FP HF~&~WM PD~~~~HF WM~g~FP ~~~~~~ p~m~w"
                 home: [2, 3, 3, 4, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12]
-                far: [5, 6, 9, 10]
+                far: [5, 9, 10]
             }
         }
         .Ferias => if large {
             MareasChart {
                 hexes: "g~~g~~g ~~~^~~~~ ~~FPHWM~~ g~WMDFHP~g ~~PWFMW~~ ~~~HFP~~ g~~~~~g"
                 home: [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12]
-                far: [3, 4, 5, 8, 9, 10, 11]
+                far: []
             }
         } else {
             MareasChart {
                 hexes: "~g~g~ ~~~^~~ ~~FPH~~ g~WMDF~g ~HPWF~~ ~MWP~~ ~~~~g"
                 home: [3, 4, 4, 5, 5, 6, 8, 8, 9, 9, 10, 10, 11]
-                far: [3, 4, 5, 9, 10]
+                far: []
             }
         }
     })
@@ -136,12 +131,12 @@ priv fn mareas_content(letter: u8, number: u8) -> HexContent {
     if home == 'P' { return .Land { terrain: .Pasture, number } }
     if home == 'W' { return .Land { terrain: .Fields, number } }
     if home == 'M' { return .Land { terrain: .Mountains, number } }
-    if home == 'G' { return .Fair(number) }
+    if home == 'G' { return .Fair }
     if letter == '~' { return .Sea }
     .Desert
 }
 
-/// Shuffles the letters of the hexes `at` among themselves, then lays the discs. A desert and the sea get
+/// Shuffles the letters of the hexes `at` among themselves, then lays the discs. A desert, a fair and the sea get
 /// none (R-MAR-4).
 priv fn mareas_fill(mut letters: Vec<u8>, at: Vec<u8>, move discs: Vec<u8>, frame: Frame, mut hexes: Vec<HexContent>, mut chance: Chance) {
     let drawn: Vec<u8> = [letters[hex] for hex in at]
@@ -150,7 +145,7 @@ priv fn mareas_fill(mut letters: Vec<u8>, at: Vec<u8>, move discs: Vec<u8>, fram
     let laid: u64 = 0
     for i in 0..at.len() {
         letters[at[i]] = drawn[i]
-        let bare = drawn[i] == 'D' || drawn[i] == 'd' || drawn[i] == '~'
+        let bare = drawn[i] == 'D' || drawn[i] == 'd' || drawn[i] == 'G' || drawn[i] == 'g' || drawn[i] == '~'
         hexes[at[i]] = mareas_content(drawn[i], if bare { 0 } else { discs[laid] })
         if !bare { laid += 1 }
     }
@@ -169,7 +164,6 @@ priv fn mareas_fill(mut letters: Vec<u8>, at: Vec<u8>, move discs: Vec<u8>, fram
 pub fn mareas_disc(content: HexContent) -> u8 {
     match content {
         .Land { number, .. } => number
-        .Fair { number } => number
         _ => 0
     }
 }
@@ -187,7 +181,6 @@ priv fn mareas_reds_touch(hexes: Vec<HexContent>, frame: Frame, hex: u8) -> bool
 priv fn mareas_with_disc(content: HexContent, number: u8) -> HexContent {
     match content {
         .Land { terrain, .. } => .Land { terrain, number }
-        .Fair { .. } => .Fair(number)
         _ => content
     }
 }
@@ -259,7 +252,7 @@ priv fn mareas_ports(letters: Vec<u8>, board: Board, frame: Frame, seats: u64, m
     ports
 }
 
-/// What lies on the water: a corsair, a lair and lighthouses are no part of the board.
+/// What lies on the water: a corsair, a fort and lighthouses are no part of the board.
 priv fn mareas_is_water(letter: u8) -> bool { letter == '~' || letter == '^' || letter == '&' || letter == '!' }
 
 /// The terrains of an archipelago, and its discs, from the first to the last that there is room for (R-MAR-8).
@@ -353,7 +346,7 @@ priv fn mareas_first_scene(scenario: MareasScenario, letters: Vec<u8>, seats: u6
         .Collar => .Collar(.None)
         .Bruma => .Bruma(none)
         .Faros => .Faros([Lighthouse { hex, seat: .None } for hex in marked])
-        .Guarida => .Guarida { lair: marked[0], left: mareas_strength(seats), hits: none, struck: false }
+        .Fortin => .Fortin { fort: marked[0], left: mareas_strength(seats), hits: none, rammed: false }
         .Ferias => .Ferias
         .Archipielago => .Archipielago
     }
@@ -382,8 +375,9 @@ pub fn mareas_setup(scenario: MareasScenario, config: Config, mut chance: Chance
         for i in 0..fog.len() { under[fog[i]] = chart.fog.byte(i) }
         mareas_fill(mut under, fog, chart.under.clone(), frame, mut hexes, mut chance)
     } else {
-        let discs: Vec<u8> = [MAREAS_BAG_DISCS[i] for i in 0..home.len() - 1]
-        // The second fair has a disc too, so only the desert goes without.
+        // One for each hex but the desert and the fairs.
+        let paying = [hex for hex in home if letters[hex] != 'D' && letters[hex] != 'G']
+        let discs: Vec<u8> = [MAREAS_BAG_DISCS[i] for i in 0..paying.len()]
         mareas_fill(mut letters, home, discs, frame, mut hexes, mut chance)
     }
     let hidden: Vec<HiddenHex> = []
@@ -398,8 +392,7 @@ pub fn mareas_setup(scenario: MareasScenario, config: Config, mut chance: Chance
     let tide = Tide {
         scene: mareas_first_scene(scenario, letters, seats)
         ships: [.None for _edge in 0..edges_on(frame)]
-        fresh: []
-        moved: false
+        moved: 0
         corsair: .Some(start ?? mareas_open_sea(board, frame))
         flags: []
         hidden
@@ -489,7 +482,7 @@ pub fn mareas_fog_is_sound(scenario: MareasScenario, board: Board, hidden: Vec<H
 priv fn mareas_kind(content: HexContent) -> u8 {
     match content {
         .Land { terrain, .. } => terrain.index()
-        .Fair { .. } => 5
+        .Fair => 5
         .Sea => 6
         _ => 7
     }

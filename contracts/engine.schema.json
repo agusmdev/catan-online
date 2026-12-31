@@ -307,7 +307,7 @@
     "MareasScenario": {
       "description": "The board and the goal of a game of Mareas (R-MAR-1).",
       "type": "string",
-      "enum": ["dos_orillas", "collar", "bruma", "faros", "guarida", "ferias", "archipielago"]
+      "enum": ["dos_orillas", "collar", "bruma", "faros", "fortin", "ferias", "archipielago"]
     },
     "MurallasBranch": {
       "description": "A line of city improvement, paid with `tile`, `ale` and `steel` in this order (contracts/murallas.md section 1).",
@@ -408,28 +408,28 @@
       "required": ["type", "lights"],
       "additionalProperties": false
     },
-    "SceneGuarida": {
-      "description": "The lair of the corsair (R-MAR-74).",
+    "SceneFortin": {
+      "description": "The fort of the corsair (R-MAR-77).",
       "type": "object",
       "properties": {
-        "type": {"const": "guarida"},
-        "lair": {"$ref": "#/$defs/Hex", "description": "Where it is."},
+        "type": {"const": "fortin"},
+        "fort": {"$ref": "#/$defs/Hex", "description": "Where it is."},
         "left": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 9,
+          "maximum": 7,
           "description": "Strength that is left: 0 when it has fallen."
         },
         "hits": {
           "type": "array",
-          "items": {"type": "integer", "minimum": 0, "maximum": 9},
+          "items": {"type": "integer", "minimum": 0, "maximum": 7},
           "minItems": 3,
           "maxItems": 6,
-          "description": "Strikes of each seat."
+          "description": "How often each seat rammed it."
         },
-        "struck": {"type": "boolean", "description": "The active player struck it this turn."}
+        "rammed": {"type": "boolean", "description": "The active player rammed it this turn."}
       },
-      "required": ["type", "lair", "left", "hits", "struck"],
+      "required": ["type", "fort", "left", "hits", "rammed"],
       "additionalProperties": false
     },
     "SceneFerias": {
@@ -450,7 +450,7 @@
       "description": "The scenario of a game with what its goal keeps.",
       "oneOf": [
         {"$ref": "#/$defs/SceneDosOrillas"}, {"$ref": "#/$defs/SceneCollar"}, {"$ref": "#/$defs/SceneBruma"},
-        {"$ref": "#/$defs/SceneFaros"}, {"$ref": "#/$defs/SceneGuarida"}, {"$ref": "#/$defs/SceneFerias"},
+        {"$ref": "#/$defs/SceneFaros"}, {"$ref": "#/$defs/SceneFortin"}, {"$ref": "#/$defs/SceneFerias"},
         {"$ref": "#/$defs/SceneArchipielago"}
       ]
     },
@@ -1847,13 +1847,10 @@
       "additionalProperties": false
     },
     "FairHex": {
-      "description": "A fair: it produces cards of the kind each player chooses (R-MAR-20). Only Mareas has it.",
+      "description": "A fair, where a building trades 2:1 (R-MAR-24, R-MAR-25). Only Mareas has it.",
       "type": "object",
-      "properties": {
-        "type": {"const": "fair"},
-        "number": {"$ref": "#/$defs/DiscNumber", "description": "Its disc."}
-      },
-      "required": ["type", "number"],
+      "properties": {"type": {"const": "fair"}},
+      "required": ["type"],
       "additionalProperties": false
     },
     "FogHex": {
@@ -2194,59 +2191,27 @@
       "required": ["number", "first", "active", "development_played"],
       "additionalProperties": false
     },
-    "GoodsOwed": {
-      "description": "Cards that a seat still has to choose at a fair.",
+    "MareasPhaseCaptureShip": {
+      "description": "The active player chooses which ship the corsair captures (R-MAR-45).",
       "type": "object",
       "properties": {
-        "seat": {"$ref": "#/$defs/Seat", "description": "Who chooses."},
-        "count": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 60,
-          "description": "How many are left (R-MAR-21)."
-        }
-      },
-      "required": ["seat", "count"],
-      "additionalProperties": false
-    },
-    "MareasPhaseChooseGood": {
-      "description": "A fair produced: each of these seats chooses its cards, one at a time and in any order (R-MAR-21).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "choose_good"},
-        "dice": {"$ref": "#/$defs/Dice", "description": "The roll of this turn."},
-        "owed": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/GoodsOwed"},
-          "minItems": 1,
-          "maxItems": 6,
-          "description": "Who still chooses, in ascending order."
-        }
-      },
-      "required": ["type", "dice", "owed"],
-      "additionalProperties": false
-    },
-    "MareasPhaseStealAtSea": {
-      "description": "The active player chooses whom the corsair robs (R-MAR-43).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "steal_at_sea"},
+        "type": {"const": "capture_ship"},
         "resume": {"$ref": "#/$defs/Resume", "description": "The phase after it."},
-        "targets": {
+        "edges": {
           "type": "array",
-          "items": {"$ref": "#/$defs/Seat"},
+          "items": {"$ref": "#/$defs/Edge"},
           "minItems": 2,
-          "maxItems": 5,
+          "maxItems": 6,
           "uniqueItems": true,
-          "description": "Opponents with a ship there, in ascending order."
+          "description": "The open ships of opponents there, in ascending order."
         }
       },
-      "required": ["type", "resume", "targets"],
+      "required": ["type", "resume", "edges"],
       "additionalProperties": false
     },
     "MareasPhase": {
       "description": "What a game of Mareas waits for, beyond the phases of the base game.",
-      "oneOf": [{"$ref": "#/$defs/MareasPhaseChooseGood"}, {"$ref": "#/$defs/MareasPhaseStealAtSea"}]
+      "oneOf": [{"$ref": "#/$defs/MareasPhaseCaptureShip"}]
     },
     "MareasPhases": {
       "description": "A phase of Mareas.",
@@ -2737,25 +2702,22 @@
           "maxItems": 254,
           "description": "Indexed by edge number: the owner of the ship, or null (R-MAR-10)."
         },
-        "fresh": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/Edge"},
-          "minItems": 0,
-          "maxItems": 15,
-          "uniqueItems": true,
-          "description": "Ships that the active player built this turn, in the order they were built (R-MAR-16)."
+        "moved": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "How often the active player moved a ship this turn (R-MAR-15)."
         },
-        "moved": {"type": "boolean", "description": "The active player moved a ship this turn (R-MAR-15)."},
         "corsair": {
           "anyOf": [{"$ref": "#/$defs/Hex"}, {"type": "null"}],
-          "description": "Where the corsair is, or null when it left the game (R-MAR-74)."
+          "description": "Where the corsair is, or null when it left the game (R-MAR-77)."
         },
         "flags": {
           "type": "array",
           "items": {"$ref": "#/$defs/MareasFlag"},
           "minItems": 0,
           "maxItems": 54,
-          "description": "Every flag, in the order they were won (R-MAR-30)."
+          "description": "Every flag that was raised, in that order (R-MAR-31)."
         },
         "hidden": {
           "type": "array",
@@ -2765,11 +2727,11 @@
           "description": "Every hex that is under fog, in ascending order."
         }
       },
-      "required": ["type", "scene", "ships", "fresh", "moved", "corsair", "flags", "hidden"],
+      "required": ["type", "scene", "ships", "moved", "corsair", "flags", "hidden"],
       "additionalProperties": false
     },
     "MareasFlag": {
-      "description": "A flag, which stands at the settlement that won it (R-MAR-30).",
+      "description": "The flag of an island, which stands at the building that won it (R-MAR-31, R-MAR-32).",
       "x-audience": "everyone",
       "type": "object",
       "properties": {
@@ -2804,29 +2766,26 @@
           "maxItems": 254,
           "description": "Indexed by edge number: the owner of the ship, or null (R-MAR-10)."
         },
-        "fresh": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/Edge"},
-          "minItems": 0,
-          "maxItems": 15,
-          "uniqueItems": true,
-          "description": "Ships that the active player built this turn, in the order they were built (R-MAR-16)."
+        "moved": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "How often the active player moved a ship this turn (R-MAR-15)."
         },
-        "moved": {"type": "boolean", "description": "The active player moved a ship this turn (R-MAR-15)."},
         "corsair": {
           "anyOf": [{"$ref": "#/$defs/Hex"}, {"type": "null"}],
-          "description": "Where the corsair is, or null when it left the game (R-MAR-74)."
+          "description": "Where the corsair is, or null when it left the game (R-MAR-77)."
         },
         "flags": {
           "type": "array",
           "items": {"$ref": "#/$defs/MareasFlag"},
           "minItems": 0,
           "maxItems": 54,
-          "description": "Every flag, in the order they were won (R-MAR-30)."
+          "description": "Every flag that was raised, in that order (R-MAR-31)."
         },
         "points_to_win": {"type": "integer", "minimum": 1, "maximum": 30, "description": "R-MAR-1."}
       },
-      "required": ["type", "scene", "ships", "fresh", "moved", "corsair", "flags", "points_to_win"],
+      "required": ["type", "scene", "ships", "moved", "corsair", "flags", "points_to_win"],
       "additionalProperties": false
     },
     "MurallasLevel": {
@@ -3445,7 +3404,7 @@
       "uniqueItems": true
     },
     "TradeRates": {
-      "description": "For each kind of card, every rate this player is entitled to, lowest first: 4 always, 3 and 2 with a port (R-TRADE-8 to R-TRADE-11). Using a port is optional (O-MOVE-6). A game without goods has no key for them. In Murallas a 3:1 port serves goods, and `fair` at level 2 adds a rate 1 lower than each, never under 2 (R-GOOD-4, R-BRANCH-3, R-BRANCH-4).",
+      "description": "For each kind of card, every rate this player is entitled to, lowest first: 4 always, 3 and 2 with a port (R-TRADE-8 to R-TRADE-11), 2 also with a fair of Mareas (R-MAR-25). Using a port is optional (O-MOVE-6). A game without goods has no key for them. In Murallas a 3:1 port serves goods, and `fair` at level 2 adds a rate 1 lower than each, never under 2 (R-GOOD-4, R-BRANCH-3, R-BRANCH-4).",
       "type": "object",
       "properties": {
         "wood": {"$ref": "#/$defs/RateList"},
@@ -3967,31 +3926,24 @@
       "required": ["type", "hex"],
       "additionalProperties": false
     },
-    "MareasMoveStealAtSea": {
-      "description": "Choose whom the corsair robs (R-MAR-43).",
+    "MareasMoveCaptureShip": {
+      "description": "Choose which ship the corsair captures (R-MAR-45).",
       "type": "object",
       "properties": {
-        "type": {"const": "steal_at_sea"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "The victim."}
+        "type": {"const": "capture_ship"},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where it is."}
       },
-      "required": ["type", "seat"],
+      "required": ["type", "edge"],
       "additionalProperties": false
     },
-    "MareasMoveStrike": {
-      "description": "Strike the lair (R-MAR-74).",
-      "type": "object",
-      "properties": {"type": {"const": "strike"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
-    "MareasMoveChooseGood": {
-      "description": "Take one of the cards that a fair owes (R-MAR-21).",
+    "MareasMoveRam": {
+      "description": "Ram the fort with a ship, which is spent (R-MAR-77).",
       "type": "object",
       "properties": {
-        "type": {"const": "choose_good"},
-        "resource": {"$ref": "#/$defs/Resource", "description": "Which card."}
+        "type": {"const": "ram"},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where the ship is."}
       },
-      "required": ["type", "resource"],
+      "required": ["type", "edge"],
       "additionalProperties": false
     },
     "MareasMove": {
@@ -4001,9 +3953,8 @@
         {"$ref": "#/$defs/MareasMovePlaceShip"},
         {"$ref": "#/$defs/MareasMoveMoveShip"},
         {"$ref": "#/$defs/MareasMoveMoveCorsair"},
-        {"$ref": "#/$defs/MareasMoveStealAtSea"},
-        {"$ref": "#/$defs/MareasMoveChooseGood"},
-        {"$ref": "#/$defs/MareasMoveStrike"}
+        {"$ref": "#/$defs/MareasMoveCaptureShip"},
+        {"$ref": "#/$defs/MareasMoveRam"}
       ]
     },
     "MareasMoves": {
@@ -5101,16 +5052,17 @@
       "required": ["type", "seat", "edge", "source"],
       "additionalProperties": false
     },
-    "MareasEventGoodChosen": {
-      "description": "A seat took a card from a fair (R-MAR-21).",
+    "MareasEventShipCaptured": {
+      "description": "The corsair captured a ship, which went back to its owner (R-MAR-45).",
       "x-audience": "everyone",
       "type": "object",
       "properties": {
-        "type": {"const": "good_chosen"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
-        "resource": {"$ref": "#/$defs/Resource", "description": "What it took."}
+        "type": {"const": "ship_captured"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who moved the corsair."},
+        "victim": {"$ref": "#/$defs/Seat", "description": "Whose ship it was."},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where it was."}
       },
-      "required": ["type", "seat", "resource"],
+      "required": ["type", "seat", "victim", "edge"],
       "additionalProperties": false
     },
     "MareasEventShipMoved": {
@@ -5140,32 +5092,32 @@
       "additionalProperties": false
     },
     "MareasEventFlagWon": {
-      "description": "A first settlement on a new island (R-MAR-30).",
+      "description": "A flag was raised, or taken from another player (R-MAR-31, R-MAR-32).",
       "x-audience": "everyone",
       "type": "object",
       "properties": {
         "type": {"const": "flag_won"},
         "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
-        "corner": {"$ref": "#/$defs/Corner", "description": "The settlement."}
+        "corner": {"$ref": "#/$defs/Corner", "description": "The building where it stands now."},
+        "previous": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Who held it, or null when nobody did."
+        }
       },
-      "required": ["type", "seat", "corner"],
+      "required": ["type", "seat", "corner", "previous"],
       "additionalProperties": false
     },
     "MareasEventFogLifted": {
-      "description": "Fog lifted (R-MAR-51).",
+      "description": "Fog lifted (R-MAR-54).",
       "x-audience": "everyone",
       "type": "object",
       "properties": {
         "type": {"const": "fog_lifted"},
         "seat": {"$ref": "#/$defs/Seat", "description": "Who came there."},
         "hex": {"$ref": "#/$defs/Hex", "description": "Where."},
-        "content": {"$ref": "#/$defs/HexContent", "description": "What was under it."},
-        "card": {
-          "anyOf": [{"$ref": "#/$defs/Resource"}, {"type": "null"}],
-          "description": "The card that they took, if any (R-MAR-52)."
-        }
+        "content": {"$ref": "#/$defs/HexContent", "description": "What was under it."}
       },
-      "required": ["type", "seat", "hex", "content", "card"],
+      "required": ["type", "seat", "hex", "content"],
       "additionalProperties": false
     },
     "MareasEventLightLit": {
@@ -5180,24 +5132,25 @@
       "required": ["type", "seat", "hex"],
       "additionalProperties": false
     },
-    "MareasEventLairStruck": {
-      "description": "The lair was struck (R-MAR-74).",
+    "MareasEventFortRammed": {
+      "description": "The fort was rammed with a ship (R-MAR-77).",
       "x-audience": "everyone",
       "type": "object",
       "properties": {
-        "type": {"const": "lair_struck"},
+        "type": {"const": "fort_rammed"},
         "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
-        "left": {"type": "integer", "minimum": 0, "maximum": 9, "description": "The strength that is left."}
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where the ship was."},
+        "left": {"type": "integer", "minimum": 0, "maximum": 6, "description": "The strength that is left."}
       },
-      "required": ["type", "seat", "left"],
+      "required": ["type", "seat", "edge", "left"],
       "additionalProperties": false
     },
-    "MareasEventLairFallen": {
-      "description": "The lair fell, and the corsair left the game (R-MAR-74).",
+    "MareasEventFortFallen": {
+      "description": "The fort fell, and the corsair left the game (R-MAR-77).",
       "x-audience": "everyone",
       "type": "object",
       "properties": {
-        "type": {"const": "lair_fallen"},
+        "type": {"const": "fort_fallen"},
         "seat": {
           "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
           "description": "Who gets the 2 points, or null on a tie."
@@ -5221,12 +5174,12 @@
         {"$ref": "#/$defs/MareasEventShipBuilt"},
         {"$ref": "#/$defs/MareasEventShipMoved"},
         {"$ref": "#/$defs/MareasEventCorsairMoved"},
-        {"$ref": "#/$defs/MareasEventGoodChosen"},
+        {"$ref": "#/$defs/MareasEventShipCaptured"},
         {"$ref": "#/$defs/MareasEventFlagWon"},
         {"$ref": "#/$defs/MareasEventFogLifted"},
         {"$ref": "#/$defs/MareasEventLightLit"},
-        {"$ref": "#/$defs/MareasEventLairStruck"},
-        {"$ref": "#/$defs/MareasEventLairFallen"},
+        {"$ref": "#/$defs/MareasEventFortRammed"},
+        {"$ref": "#/$defs/MareasEventFortFallen"},
         {"$ref": "#/$defs/MareasEventPrizeWon"}
       ]
     },
@@ -6799,11 +6752,11 @@
         "collar": {"type": "integer", "minimum": 1, "maximum": 30},
         "bruma": {"type": "integer", "minimum": 1, "maximum": 30},
         "faros": {"type": "integer", "minimum": 1, "maximum": 30},
-        "guarida": {"type": "integer", "minimum": 1, "maximum": 30},
+        "fortin": {"type": "integer", "minimum": 1, "maximum": 30},
         "ferias": {"type": "integer", "minimum": 1, "maximum": 30},
         "archipielago": {"type": "integer", "minimum": 1, "maximum": 30}
       },
-      "required": ["dos_orillas", "collar", "bruma", "faros", "guarida", "ferias", "archipielago"],
+      "required": ["dos_orillas", "collar", "bruma", "faros", "fortin", "ferias", "archipielago"],
       "additionalProperties": false
     },
     "MareasData": {
@@ -6811,7 +6764,10 @@
       "type": "object",
       "properties": {
         "ship": {"$ref": "#/$defs/ResourceCounts", "description": "What a ship costs (R-MAR-10)."},
-        "strike": {"$ref": "#/$defs/ResourceCounts", "description": "What a strike costs (R-MAR-74)."},
+        "ram": {
+          "$ref": "#/$defs/ResourceCounts",
+          "description": "What ramming the fort costs beside the ship (R-MAR-77)."
+        },
         "ships": {
           "type": "integer",
           "minimum": 1,
@@ -6820,7 +6776,7 @@
         },
         "points_to_win": {"$ref": "#/$defs/MareasTargets"}
       },
-      "required": ["ship", "strike", "ships", "points_to_win"],
+      "required": ["ship", "ram", "ships", "points_to_win"],
       "additionalProperties": false
     },
     "BoardData": {

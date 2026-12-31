@@ -634,7 +634,7 @@ def board():
         *(f"/// What a {k.replace('_', ' ')} costs (R-BLD-1).\npub const COST_{k.upper()}: ResourceCounts = {counts(v)}" for k, v in BOARD["costs"].items()),
     ]
     mareas = BOARD["mareas"]
-    parts += [f"/// What a {k} costs (contracts/mareas.md).\npub const MAREAS_COST_{k.upper()}: ResourceCounts = {counts(mareas[k])}" for k in ("ship", "strike")]
+    parts += [f"/// What a {k} costs (contracts/mareas.md).\npub const MAREAS_COST_{k.upper()}: ResourceCounts = {counts(mareas[k])}" for k in ("ship", "ram")]
     arms = [f"        .{camel(k)} => {v}" for k, v in mareas["points_to_win"].items()]
     parts.append("\n".join(["/// R-MAR-1.", "pub fn mareas_points_to_win(scenario: MareasScenario) -> u32 {", "    match scenario {", *arms, "    }", "}"]))
     parts.append(f"/// Ships of each player (R-MAR-10).\npub const MAREAS_SHIPS: u8 = {mareas['ships']}")
