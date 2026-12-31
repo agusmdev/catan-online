@@ -72,6 +72,7 @@ What a board needs to know is plain data in one place (`thingsOf` in `caravanas/
 - A place need not be empty: a wall goes on an own city. What stands there stays in view, the gold mark is wider and a tap on the building counts. Draw the `Ghost` beside or around it.
 - Every move about a piece must change the `ExpansionView`: that is how the page knows that it is done.
 - `Ghost` and `Layer` draw the flat board. `Layer3D` names the files of `public/assets3d` that the expansion needs and loads one module with a `Layer` and a `Ghost` for the scene. No other game downloads either. They come with the island: if one fails, the flat board stays.
+- A piece that stands on a land needs room: `clearings` and `cleared` of `Scene3D` say which places are taken, and trees, rocks and animals there make way. `murallas/places3d.ts` is the example.
 - `placing` tells both layers which piece is being placed, so that what leaves its place can turn pale.
 - `instead` names the piece that may go in place of what a phase of the base game asks for, such as a ship for a free road. The bar then has a button to change between the two.
 
