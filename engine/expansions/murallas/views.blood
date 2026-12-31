@@ -1,35 +1,20 @@
-/// What each viewer sees of Murallas (O-MVIEW).
+/// What everybody sees of Murallas: all of it, with what an attack would find now (O-MVIEW-1).
 namespace engine
 
-/// The same for everybody. Hands and decks are only numbers of each branch (O-MVIEW-1, O-MVIEW-2).
 pub fn murallas_view(state: State, mine: MurallasState) -> MurallasView {
+    let raid = mine.raid
+    let defence: Option<u32> = if raid.target is .Some(corner) { .Some(murallas_defence(frame_of(state.buildings.len()), mine.walls, mine.quarters, mine.banners, corner)) } else { .None }
     MurallasView {
-        levels: mine.levels.clone()
+        quarters: mine.quarters.clone()
         landmarks: mine.landmarks
         walls: mine.walls.clone()
         ruins: mine.ruins.clone()
         banners: mine.banners.clone()
-        raid: MurallasRaidView { day: mine.raid.day, attacks: mine.raid.attacks, strength: murallas_strength(state, mine), shares: murallas_shares(state, mine) }
+        raid: MurallasRaidView { campaign: raid.campaign, day: raid.day, attacks: raid.attacks, target: raid.target, ambushed: raid.ambushed, scouted: raid.scouted, strength: murallas_strength(raid.attacks, raid.ambushed), defence }
         laurels: mine.laurels.clone()
-        deck_left: mine.deck.by_branch()
-        played: mine.played
-        held: [hand.by_branch() for hand in mine.hands]
-        safe: mine.safe.clone()
-        turn: mine.turn
-    }
-}
-
-/// An action card that was drawn or sold: only that seat sees which one (O-MVIEW-4).
-pub fn murallas_may_see(event: MurallasSecret, viewer: u8) -> bool {
-    match event {
-        .ActionDrawn { seat, .. } | .ActionSold { seat, .. } => viewer == seat
-    }
-}
-
-/// The others learn its branch.
-pub fn murallas_public_form(event: MurallasSecret) -> MurallasEvent {
-    match event {
-        .ActionDrawn { seat, card } => .ActionDrawnHidden { seat, branch: card.branch() }
-        .ActionSold { seat, card } => .ActionSoldHidden { seat, branch: card.branch() }
+        board: mine.board
+        proclaimed: mine.proclaimed
+        turn: mine.turn.clone()
+        points_to_win: murallas_points_to_win(state, mine).to_u8()
     }
 }

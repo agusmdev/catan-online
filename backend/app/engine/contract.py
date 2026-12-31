@@ -45,8 +45,8 @@ Resource = Literal["wood", "brick", "wool", "wheat", "ore"]
 # move that names one is malformed (O-EXP-3).
 CardKind = Literal["wood", "brick", "wool", "wheat", "ore", "tile", "ale", "steel"]
 
-# A good of Murallas: the second kind of card, which cities yield (R-GOOD-1). This order is the
-# canonical one.
+# A good of Murallas: the second kind of card, which workshops make (R-SHOP-1). This order is
+# the canonical one.
 Good = Literal["tile", "ale", "steel"]
 
 # The kind of a stolen card: only thief and victim know it (O-VIEW-5). Audience: `seat`.
@@ -89,7 +89,7 @@ GoodCount = Annotated[int, Field(ge=1, le=20)]
 
 # Number of cards of each kind. The five resources are always present. A good is there only if
 # there is a card of it: missing is 0, and a written 0 is refused. Only Murallas has goods
-# (R-GOOD-3).
+# (R-SHOP-3).
 @with_config(_STRICT)
 class ResourceCounts(TypedDict):
     wood: Annotated[int, Field(ge=0, le=24)]
@@ -115,7 +115,7 @@ class ResourceCards(TypedDict):
 # At least one card. One side of a player trade (R-TRADE-2, R-TRADE-4) or a discard (R-SEVEN-1).
 SomeResources = ResourceCounts
 
-# The cards one player holds, hidden from the others (R-INFO-1, R-GOOD-3). Audience: `seat`.
+# The cards one player holds, hidden from the others (R-INFO-1, R-SHOP-3). Audience: `seat`.
 Hand = ResourceCounts
 
 # The exact supply (R-COMP-5). Viewers get `SupplyLevels` (R-INFO-4). Audience: `server`.
@@ -177,39 +177,640 @@ MareasScenario = Literal[
     "dos_orillas", "collar", "bruma", "faros", "penon", "ferias", "archipielago"
 ]
 
-# A line of city improvement, paid with `tile`, `ale` and `steel` in this order
+# Kind of quarter, of landmark and of edict, paid with `tile`, `ale` and `steel` in this order
 # (contracts/murallas.md section 1).
-MurallasBranch = Literal["works", "fair", "watch"]
+MurallasQuarter = Literal["works", "fair", "watch"]
 
-# Kind of action card, in the order of the decks (contracts/murallas.md section 9): the first
-# five are of `works`, the next five of `fair`, the last five of `watch`.
-MurallasActionCard = Literal[
+# Kind of edict, in the order of contracts/murallas.md section 8: four of `works`, four of
+# `fair`, four of `watch`.
+MurallasCard = Literal[
     "road_crew",
     "masons",
     "good_seam",
-    "new_route",
     "full_kilns",
     "market_day",
     "toll",
-    "forced_barter",
     "town_feast",
     "caravan",
     "alarm_bell",
     "levy",
     "ambush",
     "scouts",
-    "safe_conduct",
 ]
 
-# Face of the event die, in the order drawn (R-EVENT-1, O-MRAND-2).
-MurallasFace = Literal["march", "forced_march", "muster", "works", "fair", "watch"]
-
-# What a banner did in this turn (R-BAN-3, R-BAN-4). A `rallied` one cannot act, and an `acted`
-# one is done.
-MurallasToday = Literal["idle", "rallied", "acted"]
-
-# Where `scouts` send the raid (R-CARD-14): 2 days back or forward.
+# Which way `scouts` move the raid (R-CARD-12).
 MurallasWay = Literal["back", "forward"]
+
+
+# The game is played with Murallas y Estandartes. It has no options.
+@with_config(_STRICT)
+class MurallasChoice(TypedDict):
+    type: Literal["murallas"]
+
+
+# Strength of a banner (R-BAN-6).
+MurallasRank = Annotated[int, Field(ge=1, le=3)]
+
+# Day of the raid between moves (INV-M5).
+MurallasDay = Annotated[int, Field(ge=0, le=5)]
+
+
+# The cities with each quarter, ascending, also those in ruins (R-QUART-1, R-RUIN-2). The owner
+# is that of the city.
+@with_config(_STRICT)
+class MurallasQuarters(TypedDict):
+    # Cities with `works`.
+    works: Annotated[list[Corner], Field(min_length=0, max_length=24)]
+    # Cities with `fair`.
+    fair: Annotated[list[Corner], Field(min_length=0, max_length=24)]
+    # Cities with `watch`.
+    watch: Annotated[list[Corner], Field(min_length=0, max_length=24)]
+
+
+# The city of each landmark, or null while nobody has built it (R-MARK-1). It may be a ruin
+# (R-MARK-2).
+@with_config(_STRICT)
+class MurallasLandmarks(TypedDict):
+    # That of `works`.
+    works: Corner | None
+    # That of `fair`.
+    fair: Corner | None
+    # That of `watch`.
+    watch: Corner | None
+
+
+# A banner on the board (R-BAN-1).
+@with_config(_STRICT)
+class MurallasBanner(TypedDict):
+    # Where it stands.
+    hex: Hex
+    # Its owner. A player has one on a hex at most (INV-M3).
+    seat: Seat
+    # Its strength.
+    rank: MurallasRank
+
+
+# The three open edicts, one of each kind (R-EDICT-1).
+@with_config(_STRICT)
+class MurallasBoard(TypedDict):
+    # That of `works`.
+    works: MurallasCard
+    # That of `fair`.
+    fair: MurallasCard
+    # That of `watch`.
+    watch: MurallasCard
+
+
+# Copies of each edict.
+@with_config(_STRICT)
+class MurallasCardCounts(TypedDict):
+    road_crew: Annotated[int, Field(ge=0, le=3)]
+    masons: Annotated[int, Field(ge=0, le=3)]
+    good_seam: Annotated[int, Field(ge=0, le=3)]
+    full_kilns: Annotated[int, Field(ge=0, le=3)]
+    market_day: Annotated[int, Field(ge=0, le=3)]
+    toll: Annotated[int, Field(ge=0, le=3)]
+    town_feast: Annotated[int, Field(ge=0, le=3)]
+    caravan: Annotated[int, Field(ge=0, le=3)]
+    alarm_bell: Annotated[int, Field(ge=0, le=3)]
+    levy: Annotated[int, Field(ge=0, le=3)]
+    ambush: Annotated[int, Field(ge=0, le=3)]
+    scouts: Annotated[int, Field(ge=0, le=3)]
+
+
+# The raid, in the state (R-RAID-1).
+@with_config(_STRICT)
+class MurallasRaid(TypedDict):
+    # The campaign it is in. 10 means that it has gone home (R-RAID-8).
+    campaign: Annotated[int, Field(ge=1, le=10)]
+    # The day it is on.
+    day: MurallasDay
+    # How many times it has attacked (R-RAID-4).
+    attacks: Annotated[int, Field(ge=0, le=9)]
+    # The standing city it has named, or null without one (R-RAID-8).
+    target: Corner | None
+    # Whether an `ambush` waits for it in this campaign (R-CARD-11).
+    ambushed: bool
+    # Whether `scouts` have moved it in this campaign (R-CARD-12).
+    scouted: bool
+
+
+# The raid, with what an attack would find now, so that no screen repeats the rules.
+@with_config(_STRICT)
+class MurallasRaidView(TypedDict):
+    # The campaign it is in. 10 means that it has gone home (R-RAID-8).
+    campaign: Annotated[int, Field(ge=1, le=10)]
+    # The day it is on.
+    day: MurallasDay
+    # How many times it has attacked (R-RAID-4).
+    attacks: Annotated[int, Field(ge=0, le=9)]
+    # The standing city it has named, or null without one (R-RAID-8).
+    target: Corner | None
+    # Whether an `ambush` waits for it in this campaign (R-CARD-11).
+    ambushed: bool
+    # Whether `scouts` have moved it in this campaign (R-CARD-12).
+    scouted: bool
+    # Its strength if it attacked now (R-RAID-4).
+    strength: Annotated[int, Field(ge=1, le=9)]
+    # The defence of the target now, or null without a target (R-RAID-5).
+    defence: Annotated[int, Field(ge=0)] | None
+
+
+# What holds for the rest of the turn (O-MVIEW-1). Everything goes back when a turn starts, also
+# the second part of a paired one (R-MUR-6).
+@with_config(_STRICT)
+class MurallasTurn(TypedDict):
+    # The cities whose workshop has worked, ascending (R-SHOP-1). `full_kilns` empties it.
+    worked: Annotated[list[Corner], Field(min_length=0, max_length=24)]
+    # Whether an edict was proclaimed (R-EDICT-2).
+    proclaimed: bool
+    # Whether roads cost 1 wood and no brick (R-CARD-1).
+    road_crew: bool
+    # Whether the next quarter costs nothing (R-CARD-2).
+    masons: bool
+    # Whether the next trade with the supply gives 2 cards (R-CARD-5).
+    market_day: bool
+    # Marches that cost nothing (R-CARD-9).
+    free_marches: Annotated[int, Field(ge=0, le=3)]
+
+
+# What Murallas adds to the state. Nothing of it is hidden: what is secret are the goods in the
+# hands (O-MVIEW-1). Audience: `server`.
+@with_config(_STRICT)
+class MurallasState(TypedDict):
+    type: Literal["murallas"]
+    # The quarters.
+    quarters: MurallasQuarters
+    # The landmarks.
+    landmarks: MurallasLandmarks
+    # The standing cities with a wall, ascending (R-WALL-1).
+    walls: Annotated[list[Corner], Field(min_length=0, max_length=24)]
+    # The cities that are ruins, ascending (R-RUIN-1). In `buildings` each is a `city`.
+    ruins: Annotated[list[Corner], Field(min_length=0, max_length=24)]
+    # Ascending by hex, then by seat.
+    banners: Annotated[list[MurallasBanner], Field(min_length=0, max_length=18)]
+    # The raid.
+    raid: MurallasRaid
+    # By seat (R-RAID-6).
+    laurels: Annotated[
+        list[Annotated[int, Field(ge=0, le=9)]], Field(min_length=3, max_length=6)
+    ]
+    # The open edicts.
+    board: MurallasBoard
+    # Put away since the last shuffle of their kind (R-EDICT-3). Of each edict there are 3
+    # copies: what is neither here nor open can be drawn.
+    proclaimed: MurallasCardCounts
+    # What holds for the rest of this turn.
+    turn: MurallasTurn
+
+
+# What everyone sees of Murallas (O-MVIEW-1). Audience: `everyone`.
+@with_config(_STRICT)
+class MurallasView(TypedDict):
+    type: Literal["murallas"]
+    # The quarters.
+    quarters: MurallasQuarters
+    # The landmarks.
+    landmarks: MurallasLandmarks
+    # The standing cities with a wall, ascending (R-WALL-1).
+    walls: Annotated[list[Corner], Field(min_length=0, max_length=24)]
+    # The cities that are ruins, ascending (R-RUIN-1). In `buildings` each is a `city`.
+    ruins: Annotated[list[Corner], Field(min_length=0, max_length=24)]
+    # Ascending by hex, then by seat.
+    banners: Annotated[list[MurallasBanner], Field(min_length=0, max_length=18)]
+    # The raid.
+    raid: MurallasRaidView
+    # By seat (R-RAID-6).
+    laurels: Annotated[
+        list[Annotated[int, Field(ge=0, le=9)]], Field(min_length=3, max_length=6)
+    ]
+    # The open edicts.
+    board: MurallasBoard
+    # Put away since the last shuffle of their kind (R-EDICT-3). Of each edict there are 3
+    # copies: what is neither here nor open can be drawn.
+    proclaimed: MurallasCardCounts
+    # What holds for the rest of this turn.
+    turn: MurallasTurn
+    # The points that win now (R-MWIN-2, R-MWIN-3).
+    points_to_win: Annotated[int, Field(ge=1, le=13)]
+
+
+# Roads without brick (R-CARD-1).
+@with_config(_STRICT)
+class MurallasEdictRoadCrew(TypedDict):
+    type: Literal["road_crew"]
+
+
+# The next quarter costs nothing (R-CARD-2).
+@with_config(_STRICT)
+class MurallasEdictMasons(TypedDict):
+    type: Literal["masons"]
+
+
+# The own buildings on one hex yield (R-CARD-3).
+@with_config(_STRICT)
+class MurallasEdictGoodSeam(TypedDict):
+    type: Literal["good_seam"]
+    # A hex with a number and an own building, without the robber.
+    hex: Hex
+
+
+# The workshops can work once more (R-CARD-4).
+@with_config(_STRICT)
+class MurallasEdictFullKilns(TypedDict):
+    type: Literal["full_kilns"]
+
+
+# The next trade with the supply gives 2 cards (R-CARD-5).
+@with_config(_STRICT)
+class MurallasEdictMarketDay(TypedDict):
+    type: Literal["market_day"]
+
+
+# Opponents beside own banners give a card (R-CARD-6).
+@with_config(_STRICT)
+class MurallasEdictToll(TypedDict):
+    type: Literal["toll"]
+
+
+# 2 goods, and ale for the others (R-CARD-7).
+@with_config(_STRICT)
+class MurallasEdictTownFeast(TypedDict):
+    type: Literal["town_feast"]
+    # Which ones, the same or different, in the order of `Good`.
+    cards: Annotated[list[Good], Field(min_length=2, max_length=2)]
+
+
+# A resource of each terrain that the own standing cities touch (R-CARD-8).
+@with_config(_STRICT)
+class MurallasEdictCaravan(TypedDict):
+    type: Literal["caravan"]
+
+
+# The next 3 marches cost nothing (R-CARD-9).
+@with_config(_STRICT)
+class MurallasEdictAlarmBell(TypedDict):
+    type: Literal["alarm_bell"]
+
+
+# Recruit at no cost (R-CARD-10).
+@with_config(_STRICT)
+class MurallasEdictLevy(TypedDict):
+    type: Literal["levy"]
+    # A free hex with an own building.
+    hex: Hex
+
+
+# The attack of this campaign has 2 less strength (R-CARD-11).
+@with_config(_STRICT)
+class MurallasEdictAmbush(TypedDict):
+    type: Literal["ambush"]
+
+
+# The raid goes some days back or forward (R-CARD-12).
+@with_config(_STRICT)
+class MurallasEdictScouts(TypedDict):
+    type: Literal["scouts"]
+    # Which way.
+    way: MurallasWay
+    # How many.
+    days: Annotated[int, Field(ge=1, le=2)]
+
+
+# An edict with everything it needs (R-EDICT-2).
+MurallasEdict = Annotated[
+    MurallasEdictRoadCrew
+    | MurallasEdictMasons
+    | MurallasEdictGoodSeam
+    | MurallasEdictFullKilns
+    | MurallasEdictMarketDay
+    | MurallasEdictToll
+    | MurallasEdictTownFeast
+    | MurallasEdictCaravan
+    | MurallasEdictAlarmBell
+    | MurallasEdictLevy
+    | MurallasEdictAmbush
+    | MurallasEdictScouts,
+    Field(discriminator="type"),
+]
+
+
+# Put a workshop to work (R-SHOP-1).
+@with_config(_STRICT)
+class MurallasMoveMake(TypedDict):
+    type: Literal["make"]
+    # An own standing city.
+    corner: Corner
+    # What it makes.
+    good: Good
+
+
+# Open a quarter (R-QUART-1).
+@with_config(_STRICT)
+class MurallasMoveOpenQuarter(TypedDict):
+    type: Literal["open_quarter"]
+    # An own standing city without it.
+    corner: Corner
+    # Which one.
+    quarter: MurallasQuarter
+
+
+# Build a landmark (R-MARK-1).
+@with_config(_STRICT)
+class MurallasMoveBuildLandmark(TypedDict):
+    type: Literal["build_landmark"]
+    # An own standing city with the quarter and without a landmark.
+    corner: Corner
+    # That of which kind.
+    quarter: MurallasQuarter
+
+
+# Build a wall (R-WALL-1).
+@with_config(_STRICT)
+class MurallasMoveBuildWall(TypedDict):
+    type: Literal["build_wall"]
+    # An own standing city without one.
+    corner: Corner
+
+
+# Repair a ruin (R-RUIN-3).
+@with_config(_STRICT)
+class MurallasMoveRepair(TypedDict):
+    type: Literal["repair"]
+    # An own ruin.
+    corner: Corner
+
+
+# Recruit a banner (R-BAN-2).
+@with_config(_STRICT)
+class MurallasMoveRecruit(TypedDict):
+    type: Literal["recruit"]
+    # A free hex of the ground of an own standing city.
+    hex: Hex
+
+
+# A banner marches (R-BAN-3).
+@with_config(_STRICT)
+class MurallasMoveMarch(TypedDict):
+    type: Literal["march"]
+    # Where the own banner stands.
+    origin: Hex
+    # A free hex, 1 or 2 steps away.
+    to: Hex
+
+
+# Proclaim an open edict (R-EDICT-2).
+@with_config(_STRICT)
+class MurallasMoveProclaim(TypedDict):
+    type: Literal["proclaim"]
+    # Which one, with everything it needs.
+    edict: MurallasEdict
+
+
+# A move that only Murallas has (contracts/murallas.md section 11).
+MurallasMove = Annotated[
+    MurallasMoveMake
+    | MurallasMoveOpenQuarter
+    | MurallasMoveBuildLandmark
+    | MurallasMoveBuildWall
+    | MurallasMoveRepair
+    | MurallasMoveRecruit
+    | MurallasMoveMarch
+    | MurallasMoveProclaim,
+    Field(discriminator="type"),
+]
+
+
+# A move of Murallas.
+@with_config(_STRICT)
+class MurallasMoves(TypedDict):
+    type: Literal["murallas"]
+    # Which one.
+    move: MurallasMove
+
+
+# A workshop made a good (R-SHOP-1). Audience: `everyone`.
+@with_config(_STRICT)
+class MurallasEventGoodMade(TypedDict):
+    type: Literal["good_made"]
+    # Who.
+    seat: Seat
+    # In which city.
+    corner: Corner
+    # Which one.
+    good: Good
+
+
+# A quarter was opened (R-QUART-1). Audience: `everyone`.
+@with_config(_STRICT)
+class MurallasEventQuarterOpened(TypedDict):
+    type: Literal["quarter_opened"]
+    # Who.
+    seat: Seat
+    # In which city.
+    corner: Corner
+    # Which one.
+    quarter: MurallasQuarter
+
+
+# A landmark was built (R-MARK-1). Audience: `everyone`.
+@with_config(_STRICT)
+class MurallasEventLandmarkBuilt(TypedDict):
+    type: Literal["landmark_built"]
+    # Who.
+    seat: Seat
+    # In which city.
+    corner: Corner
+    # That of which kind.
+    quarter: MurallasQuarter
+
+
+# A wall was built (R-WALL-1). Audience: `everyone`.
+@with_config(_STRICT)
+class MurallasEventWallBuilt(TypedDict):
+    type: Literal["wall_built"]
+    # Who.
+    seat: Seat
+    # Around which city.
+    corner: Corner
+
+
+# A ruin is a standing city again (R-RUIN-3). Audience: `everyone`.
+@with_config(_STRICT)
+class MurallasEventCityRepaired(TypedDict):
+    type: Literal["city_repaired"]
+    # Who.
+    seat: Seat
+    # Which one.
+    corner: Corner
+
+
+# A banner came onto the board (R-BAN-2, R-CARD-10). Audience: `everyone`.
+@with_config(_STRICT)
+class MurallasEventBannerRecruited(TypedDict):
+    type: Literal["banner_recruited"]
+    # Its owner.
+    seat: Seat
+    # Where.
+    hex: Hex
+    # Its rank.
+    rank: MurallasRank
+
+
+# A banner marched (R-BAN-3). Audience: `everyone`.
+@with_config(_STRICT)
+class MurallasEventBannerMarched(TypedDict):
+    type: Literal["banner_marched"]
+    # Its owner.
+    seat: Seat
+    # Where it was.
+    origin: Hex
+    # Where it is now.
+    to: Hex
+
+
+# A banner rose for holding a city (R-BAN-6). Audience: `everyone`.
+@with_config(_STRICT)
+class MurallasEventBannerRose(TypedDict):
+    type: Literal["banner_rose"]
+    # Its owner.
+    seat: Seat
+    # Where it stands.
+    hex: Hex
+    # Its new rank.
+    rank: MurallasRank
+
+
+# A banner of a fallen city went back to its owner (R-BAN-6). Audience: `everyone`.
+@with_config(_STRICT)
+class MurallasEventBannerLost(TypedDict):
+    type: Literal["banner_lost"]
+    # Its owner.
+    seat: Seat
+    # Where it stood.
+    hex: Hex
+
+
+# An edict was proclaimed (R-EDICT-2). Audience: `everyone`.
+@with_config(_STRICT)
+class MurallasEventEdictProclaimed(TypedDict):
+    type: Literal["edict_proclaimed"]
+    # Who.
+    seat: Seat
+    # Which one, with its targets.
+    edict: MurallasEdict
+
+
+# Another edict lies open (R-EDICT-3, R-EDICT-4). Audience: `everyone`.
+@with_config(_STRICT)
+class MurallasEventEdictOpened(TypedDict):
+    type: Literal["edict_opened"]
+    # Which one.
+    card: MurallasCard
+
+
+# Somebody took cards from the supply through an edict. Audience: `everyone`.
+@with_config(_STRICT)
+class MurallasEventCardsTaken(TypedDict):
+    type: Literal["cards_taken"]
+    # Who.
+    seat: Seat
+    # What they took.
+    cards: SomeResources
+
+
+# The raid moved (R-RAID-2, R-CARD-12). Audience: `everyone`.
+@with_config(_STRICT)
+class MurallasEventRaidMoved(TypedDict):
+    type: Literal["raid_moved"]
+    # The day it was on.
+    origin: MurallasDay
+    # The day it is on now. On day 6 its campaign ends at once.
+    day: Annotated[int, Field(ge=0, le=6)]
+
+
+# The raid attacked its target (R-RAID-3). Audience: `everyone`.
+@with_config(_STRICT)
+class MurallasEventRaidAttacked(TypedDict):
+    type: Literal["raid_attacked"]
+    # The owner of the city.
+    seat: Seat
+    # The city.
+    corner: Corner
+    # Its strength (R-RAID-4).
+    strength: Annotated[int, Field(ge=1, le=9)]
+    # The defence (R-RAID-5).
+    defence: Annotated[int, Field(ge=0)]
+    # Whether the city held.
+    held: bool
+
+
+# Somebody took a laurel (R-RAID-6). Audience: `everyone`.
+@with_config(_STRICT)
+class MurallasEventLaurelWon(TypedDict):
+    type: Literal["laurel_won"]
+    # Who.
+    seat: Seat
+
+
+# The raid sacked a city (R-RAID-7). Audience: `everyone`.
+@with_config(_STRICT)
+class MurallasEventCityRuined(TypedDict):
+    type: Literal["city_ruined"]
+    # Its owner.
+    seat: Seat
+    # Which one.
+    corner: Corner
+
+
+# A new campaign started (R-RAID-8). Audience: `everyone`.
+@with_config(_STRICT)
+class MurallasEventCampaignStarted(TypedDict):
+    type: Literal["campaign_started"]
+    # Its number.
+    campaign: Annotated[int, Field(ge=2, le=9)]
+    # The city that the raid named, or null if none stands.
+    target: Corner | None
+
+
+# The raid went home for good (R-RAID-8). Audience: `everyone`.
+@with_config(_STRICT)
+class MurallasEventRaidEnded(TypedDict):
+    type: Literal["raid_ended"]
+    # The points that win from now on (R-MWIN-3).
+    points_to_win: Annotated[int, Field(ge=1, le=13)]
+
+
+# Something that only Murallas has happened (contracts/engine.md). Audience: `everyone`.
+MurallasEvent = Annotated[
+    MurallasEventGoodMade
+    | MurallasEventQuarterOpened
+    | MurallasEventLandmarkBuilt
+    | MurallasEventWallBuilt
+    | MurallasEventCityRepaired
+    | MurallasEventBannerRecruited
+    | MurallasEventBannerMarched
+    | MurallasEventBannerRose
+    | MurallasEventBannerLost
+    | MurallasEventEdictProclaimed
+    | MurallasEventEdictOpened
+    | MurallasEventCardsTaken
+    | MurallasEventRaidMoved
+    | MurallasEventRaidAttacked
+    | MurallasEventLaurelWon
+    | MurallasEventCityRuined
+    | MurallasEventCampaignStarted
+    | MurallasEventRaidEnded,
+    Field(discriminator="type"),
+]
+
+
+# An event of Murallas. Audience: `everyone`.
+@with_config(_STRICT)
+class MurallasEvents(TypedDict):
+    type: Literal["murallas"]
+    # What happened.
+    event: MurallasEvent
 
 
 # A lighthouse on a sea hex (R-MAR-73).
@@ -302,12 +903,6 @@ class MareasChoice(TypedDict):
     type: Literal["mareas"]
     # R-MAR-1.
     scenario: MareasScenario
-
-
-# The game is played with Murallas y Estandartes. It has no options.
-@with_config(_STRICT)
-class MurallasChoice(TypedDict):
-    type: Literal["murallas"]
 
 
 # The scenario of a game of Caravanas (CF-CFG-1).
@@ -1265,7 +1860,7 @@ ExpansionChoice = Annotated[
 
 # Secret random bytes as lower case hex: 192 for 3 or 4 players, 416 for 5 or 6 (O-RAND-1,
 # O-RAND-3, O-BIG-3). Extra bytes are ignored (O-RAND-6). An expansion may need more (O-EXP-5);
-# Murallas needs the same (O-MRAND-1). Audience: `server`.
+# Murallas needs 204 with 3 or 4 players (O-MRAND-1). Audience: `server`.
 NewEntropy = Annotated[str, Field(min_length=384, pattern="^([0-9a-f]{2})*$")]
 
 # 8 new secret random bytes as lower case hex, for every move (O-RAND-1, O-RAND-5). Extra bytes
@@ -1484,8 +2079,7 @@ class PhaseFirstPlayer(TypedDict):
     round: Annotated[list[FirstPlayerRoll], Field(min_length=2, max_length=6)]
 
 
-# Placement rounds, settlement next (R-SET-3). In Murallas it is a city in round 1 (R-MUR-6).
-# Same shape in state and view.
+# Placement rounds, settlement next (R-SET-3). Same shape in state and view.
 @with_config(_STRICT)
 class PhaseSetupSettlement(TypedDict):
     type: Literal["setup_settlement"]
@@ -1507,8 +2101,7 @@ class PhaseSetupRoad(TypedDict):
     round: Literal[1, 2]
     # The seat that places now.
     active: Seat
-    # The settlement just placed, or the city in round 1 of Murallas (R-MUR-6); the road must
-    # touch it (R-SET-4).
+    # The settlement just placed; the road must touch it (R-SET-4).
     settlement: Corner
 
 
@@ -1586,53 +2179,6 @@ class MareasPhases(TypedDict):
     phase: MareasPhase
 
 
-# The raid got through: each of these seats chooses which of its standing cities pays
-# (R-RAID-8). The attack is over in everything else: the banners rest, and the raid is on day 0
-# (R-RAID-9). After the last choice the two dice are resolved.
-@with_config(_STRICT)
-class MurallasPhaseSack(TypedDict):
-    type: Literal["sack"]
-    # The roll of this turn, still to resolve (R-EVENT-2).
-    dice: Dice
-    # Who still chooses, ascending. Who has a single standing city is not asked (O-MMOVE-3).
-    pending: Annotated[list[Seat], Field(min_length=1, max_length=6)]
-
-
-# Rank of a banner: 1 to 3 (R-BAN-2).
-MurallasRank = Annotated[int, Field(ge=1, le=3)]
-
-
-# A march displaced a banner, and its owner chooses where it withdraws (R-BAN-7). It is not in
-# `banners` meanwhile. The one that displaced it already stands on `origin`.
-@with_config(_STRICT)
-class MurallasPhaseRetreat(TypedDict):
-    type: Literal["retreat"]
-    # The roll of this turn.
-    dice: Dice
-    # The owner of the displaced banner, who acts.
-    seat: Seat
-    # Its rank, which it keeps.
-    rank: MurallasRank
-    # Where it stood.
-    origin: Corner
-
-
-# What a game of Murallas waits for, beyond the phases of the base game (contracts/murallas.md
-# section 14).
-MurallasPhase = Annotated[
-    MurallasPhaseSack | MurallasPhaseRetreat,
-    Field(discriminator="type"),
-]
-
-
-# A phase of Murallas.
-@with_config(_STRICT)
-class MurallasPhases(TypedDict):
-    type: Literal["murallas"]
-    # Which one.
-    phase: MurallasPhase
-
-
 # After a 7 the active player moves a raider or brings a fever (R-VOY-125).
 @with_config(_STRICT)
 class VoyagesPhaseTrouble(TypedDict):
@@ -1667,6 +2213,322 @@ class VoyagesPhases(TypedDict):
     type: Literal["voyages"]
     # Which one.
     phase: VoyagesPhase
+
+
+# A phase that belongs to an expansion, in the state. Audience: `server`.
+ExpansionPhase = Annotated[
+    MareasPhases | CaravanasPhases | VoyagesPhases,
+    Field(discriminator="type"),
+]
+
+# A phase that belongs to an expansion, in a view. Audience: `everyone`.
+ExpansionViewPhase = Annotated[
+    MareasPhases | CaravanasViewPhases | VoyagesPhases,
+    Field(discriminator="type"),
+]
+
+
+# A discard that is still owed.
+@with_config(_STRICT)
+class DiscardOwed(TypedDict):
+    # Who owes it.
+    seat: Seat
+    # Exactly how many cards: half the hand, rounded down (R-SEVEN-1).
+    count: Annotated[int, Field(ge=4, le=90)]
+
+
+# Final score of one player (R-WIN-6, O-VIEW-7).
+@with_config(_STRICT)
+class PlayerResult(TypedDict):
+    # The player.
+    seat: Seat
+    # Their `victory_point` cards, now shown.
+    victory_point_cards: Annotated[int, Field(ge=0, le=5)]
+    # Final total, those cards included (R-WIN-1).
+    points: Annotated[int, Field(ge=0)]
+
+
+# Before the roll (R-TURN-2). Audience: `server`.
+@with_config(_STRICT)
+class PhaseRoll(TypedDict):
+    type: Literal["roll"]
+    # The current turn.
+    turn: Turn
+
+
+# After a 7, while a player still owes a discard (R-SEVEN-1). It always leads to `move_robber`,
+# then `main`. Audience: `server`.
+@with_config(_STRICT)
+class PhaseDiscard(TypedDict):
+    type: Literal["discard"]
+    # The current turn.
+    turn: Turn
+    # The roll of this turn (R-PROD-1).
+    dice: Dice
+    # Seats that still owe a discard, ascending. The amount follows from the hand, which cannot
+    # change before the discard.
+    pending: Annotated[list[Seat], Field(min_length=1, max_length=6)]
+
+
+# The active player must move the robber (R-ROB-1, R-ROB-2). Audience: `server`.
+@with_config(_STRICT)
+class PhaseMoveRobber(TypedDict):
+    type: Literal["move_robber"]
+    # The current turn.
+    turn: Turn
+    # Why it moves: a roll of 7, or a Knight.
+    cause: Literal["seven", "knight"]
+    # Where the turn continues afterwards.
+    resume: Resume
+
+
+# The robber moved to a hex with two or more opponents; the active player must choose one
+# (R-ROB-4, O-MOVE-4). Audience: `server`.
+@with_config(_STRICT)
+class PhaseSteal(TypedDict):
+    type: Literal["steal"]
+    # The current turn.
+    turn: Turn
+    # Where the turn continues afterwards.
+    resume: Resume
+
+
+# The action phase (R-TURN-4). Audience: `server`.
+@with_config(_STRICT)
+class PhaseMain(TypedDict):
+    type: Literal["main"]
+    # The current turn.
+    turn: Turn
+    # The roll of this turn (R-PROD-1).
+    dice: Dice
+    # Open offer, answers and proposals.
+    trade: Trade
+
+
+# Placing the free roads of a `road_building` card (R-DEV-8). Audience: `server`.
+@with_config(_STRICT)
+class PhaseRoadBuilding(TypedDict):
+    type: Literal["road_building"]
+    # The current turn.
+    turn: Turn
+    # Always 2 for the first road and 1 for the second, even when only one can be built
+    # (R-DEV-8, R-DEV-9).
+    remaining: Literal[1, 2]
+    # Where the turn continues afterwards.
+    resume: Resume
+
+
+# A phase of the expansion (O-EXP-3). Audience: `server`.
+@with_config(_STRICT)
+class PhaseExpansion(TypedDict):
+    type: Literal["expansion"]
+    # The current turn.
+    turn: Turn
+    # What it waits for.
+    phase: ExpansionPhase
+
+
+# The game is over. The winner is the active player (R-WIN-2). Audience: `server`.
+@with_config(_STRICT)
+class PhaseFinished(TypedDict):
+    type: Literal["finished"]
+    # The current turn.
+    turn: Turn
+
+
+# Before the roll (R-TURN-2). Audience: `everyone`.
+@with_config(_STRICT)
+class ViewPhaseRoll(TypedDict):
+    type: Literal["roll"]
+    # The current turn.
+    turn: PublicTurn
+
+
+# After a 7, while a player still owes a discard (R-SEVEN-1). It always leads to `move_robber`,
+# then `main`. Audience: `everyone`.
+@with_config(_STRICT)
+class ViewPhaseDiscard(TypedDict):
+    type: Literal["discard"]
+    # The current turn.
+    turn: PublicTurn
+    # The roll of this turn (R-PROD-1).
+    dice: Dice
+    # Discards still owed, in ascending order of seat.
+    owed: Annotated[list[DiscardOwed], Field(min_length=1, max_length=6)]
+
+
+# The active player must move the robber (R-ROB-1, R-ROB-2). Audience: `everyone`.
+@with_config(_STRICT)
+class ViewPhaseMoveRobber(TypedDict):
+    type: Literal["move_robber"]
+    # The current turn.
+    turn: PublicTurn
+    # Why it moves: a roll of 7, or a Knight.
+    cause: Literal["seven", "knight"]
+    # Where the turn continues afterwards.
+    resume: Resume
+
+
+# The robber moved to a hex with two or more opponents; the active player must choose one
+# (R-ROB-4, O-MOVE-4). Audience: `everyone`.
+@with_config(_STRICT)
+class ViewPhaseSteal(TypedDict):
+    type: Literal["steal"]
+    # The current turn.
+    turn: PublicTurn
+    # Where the turn continues afterwards.
+    resume: Resume
+    # Opponents with a building on the robber's hex, ascending (R-ROB-4).
+    targets: Annotated[list[Seat], Field(min_length=2, max_length=5)]
+
+
+# The action phase (R-TURN-4). Audience: `everyone`.
+@with_config(_STRICT)
+class ViewPhaseMain(TypedDict):
+    type: Literal["main"]
+    # The current turn.
+    turn: PublicTurn
+    # The roll of this turn (R-PROD-1).
+    dice: Dice
+    # Open offer, answers and proposals.
+    trade: Trade
+
+
+# Placing the free roads of a `road_building` card (R-DEV-8). Audience: `everyone`.
+@with_config(_STRICT)
+class ViewPhaseRoadBuilding(TypedDict):
+    type: Literal["road_building"]
+    # The current turn.
+    turn: PublicTurn
+    # Always 2 for the first road and 1 for the second, even when only one can be built
+    # (R-DEV-8, R-DEV-9).
+    remaining: Literal[1, 2]
+    # Where the turn continues afterwards.
+    resume: Resume
+
+
+# A phase of the expansion (O-EXP-3). `must_act` says who acts. Audience: `everyone`.
+@with_config(_STRICT)
+class ViewPhaseExpansion(TypedDict):
+    type: Literal["expansion"]
+    # The current turn.
+    turn: PublicTurn
+    # What it waits for.
+    phase: ExpansionViewPhase
+
+
+# The game is over. The winner is the active player (R-WIN-2). Audience: `everyone`.
+@with_config(_STRICT)
+class ViewPhaseFinished(TypedDict):
+    type: Literal["finished"]
+    # The current turn.
+    turn: PublicTurn
+    # The winner (R-WIN-2).
+    winner: Seat
+    # Every player, in ascending order of seat (O-VIEW-7).
+    results: Annotated[list[PlayerResult], Field(min_length=2, max_length=6)]
+
+
+# The phase in the state. Each one carries only its own data (rules.md section 14). Audience:
+# `server`.
+Phase = Annotated[
+    PhaseFirstPlayer
+    | PhaseSetupSettlement
+    | PhaseSetupRoad
+    | PhaseRoll
+    | PhaseDiscard
+    | PhaseMoveRobber
+    | PhaseSteal
+    | PhaseMain
+    | PhaseRoadBuilding
+    | PhaseExpansion
+    | PhaseFinished,
+    Field(discriminator="type"),
+]
+
+# The phase in a view. Same tags as `Phase`, without the hidden parts and with derived data.
+# Audience: `everyone`.
+ViewPhase = Annotated[
+    PhaseFirstPlayer
+    | PhaseSetupSettlement
+    | PhaseSetupRoad
+    | ViewPhaseRoll
+    | ViewPhaseDiscard
+    | ViewPhaseMoveRobber
+    | ViewPhaseSteal
+    | ViewPhaseMain
+    | ViewPhaseRoadBuilding
+    | ViewPhaseExpansion
+    | ViewPhaseFinished,
+    Field(discriminator="type"),
+]
+
+
+# What one player owns, apart from pieces on the board. Pieces left, points and route length are
+# not stored: they follow from the board. Audience: `server`.
+@with_config(_STRICT)
+class PlayerState(TypedDict):
+    # Hand (R-INFO-1).
+    resources: Hand
+    # Unplayed cards bought in earlier turns (R-DEV-4). `victory_point` cards stay here.
+    development: DevelopmentCounts
+    # Cards already played (R-DEV-2).
+    played: PlayedCounts
+
+
+# The flag of an island, which stands at the building that won it (R-MAR-31, R-MAR-32).
+# Audience: `everyone`.
+@with_config(_STRICT)
+class MareasFlag(TypedDict):
+    # The settlement, or the city that it is now.
+    corner: Corner
+    # Whose it is.
+    seat: Seat
+
+
+# What a fog hex hides (R-MAR-50). Audience: `server`.
+@with_config(_STRICT)
+class HiddenHex(TypedDict):
+    # Which one.
+    hex: Hex
+    # What is there.
+    content: HexContent
+
+
+# What Mareas adds to the state. Audience: `server`.
+@with_config(_STRICT)
+class MareasState(TypedDict):
+    type: Literal["mareas"]
+    # The scenario and its goal.
+    scene: MareasScene
+    # Indexed by edge number: the owner of the ship, or null (R-MAR-10).
+    ships: Annotated[list[Seat | None], Field(min_length=72, max_length=254)]
+    # How often the active player moved a ship this turn (R-MAR-15).
+    moved: Annotated[int, Field(ge=0, le=2)]
+    # Where the corsair is (R-MAR-40).
+    corsair: Hex
+    # Every flag that was raised, in that order (R-MAR-31).
+    flags: Annotated[list[MareasFlag], Field(min_length=0, max_length=54)]
+    # Every hex that is under fog, in ascending order.
+    hidden: Annotated[list[HiddenHex], Field(min_length=0, max_length=40)]
+
+
+# What Mareas shows to everyone. Audience: `everyone`.
+@with_config(_STRICT)
+class MareasView(TypedDict):
+    type: Literal["mareas"]
+    # The scenario and its goal.
+    scene: MareasScene
+    # Indexed by edge number: the owner of the ship, or null (R-MAR-10).
+    ships: Annotated[list[Seat | None], Field(min_length=72, max_length=254)]
+    # How often the active player moved a ship this turn (R-MAR-15).
+    moved: Annotated[int, Field(ge=0, le=2)]
+    # Where the corsair is (R-MAR-40).
+    corsair: Hex
+    # Every flag that was raised, in that order (R-MAR-31).
+    flags: Annotated[list[MareasFlag], Field(min_length=0, max_length=54)]
+    # R-MAR-1.
+    points_to_win: Annotated[int, Field(ge=1, le=30)]
 
 
 # Settlers: 2 holds.
@@ -1799,6 +2661,485 @@ class VoyagesState(TypedDict):
 class VoyagesView(TypedDict):
     type: Literal["voyages"]
     game: VoyagesGame
+
+
+# The part of the state that belongs to the expansion. Audience: `server`.
+ExpansionState = Annotated[
+    MareasState | CaravanasState | VoyagesState | MurallasState,
+    Field(discriminator="type"),
+]
+
+# The part of the view that belongs to the expansion. Audience: `everyone`.
+ExpansionView = Annotated[
+    MareasView | CaravanasView | VoyagesView | MurallasView,
+    Field(discriminator="type"),
+]
+
+
+# The whole game. It holds hidden cards and the deck: it never leaves the server. Send `View`
+# instead. Audience: `server`.
+@with_config(_STRICT)
+class State(TypedDict):
+    # Rules and shape version.
+    rules_version: RulesVersion
+    # As given to engine_new.
+    config: Config
+    # Terrain, discs and ports.
+    board: Board
+    # Where the robber stands (R-FIX-4, R-VAR-8).
+    robber: Hex
+    # Indexed by corner number; null is an empty corner (R-BLD-5, R-BLD-7).
+    buildings: Annotated[list[Building | None], Field(min_length=54, max_length=254)]
+    # Indexed by edge number: the owner of the road, or null (R-BLD-3).
+    roads: Annotated[list[Seat | None], Field(min_length=72, max_length=254)]
+    # Indexed by seat; as many as `config.colours`.
+    players: Annotated[list[PlayerState], Field(min_length=2, max_length=6)]
+    # Cards left in the supply (R-COMP-5).
+    supply: SupplyCounts
+    # The development deck.
+    deck: Deck
+    # Holder of `longest_road`, or null (R-LONG-5).
+    longest_road: Seat | None
+    # Holder of `largest_army`, or null (R-ARMY-1, R-ARMY-2).
+    largest_army: Seat | None
+    # What the game waits for.
+    phase: Phase
+    # The expansion of this game. The base game does not have this key (O-EXP-2).
+    expansion: NotRequired[ExpansionState]
+
+
+# Level of each supply stack (O-VIEW-3). A good without a card has no key: missing is `none`,
+# and a written `none` is refused (O-MVIEW-3).
+@with_config(_STRICT)
+class SupplyLevels(TypedDict):
+    wood: SupplyLevel
+    brick: SupplyLevel
+    wool: SupplyLevel
+    wheat: SupplyLevel
+    ore: SupplyLevel
+    tile: NotRequired[SupplyLevel]
+    ale: NotRequired[SupplyLevel]
+    steel: NotRequired[SupplyLevel]
+
+
+# Every rate for one kind of card, lowest first.
+RateList = Annotated[list[Literal[2, 3, 4]], Field(min_length=1, max_length=3)]
+
+
+# For each kind of card, every rate this player is entitled to, lowest first: 4 always, 3 and 2
+# with a port (R-TRADE-8 to R-TRADE-11), 2 also with a fair of Mareas (R-MAR-25). Using a port
+# is optional (O-MOVE-6). A game without goods has no key for them. In Murallas a 3:1 port
+# serves goods, and a `fair` adds 3 for every card and 2 for goods (R-SHOP-4, R-QUART-3).
+@with_config(_STRICT)
+class TradeRates(TypedDict):
+    wood: RateList
+    brick: RateList
+    wool: RateList
+    wheat: RateList
+    ore: RateList
+    tile: NotRequired[RateList]
+    ale: NotRequired[RateList]
+    steel: NotRequired[RateList]
+
+
+# What everyone sees of one player (O-VIEW-2). Audience: `everyone`.
+@with_config(_STRICT)
+class PublicPlayer(TypedDict):
+    # The player.
+    seat: Seat
+    # Their colour.
+    colour: Colour
+    # Number of cards in hand, goods included (R-INFO-1, R-SHOP-3).
+    resource_cards: Annotated[int, Field(ge=0, le=180)]
+    # Number of unplayed development cards, those bought this turn included (R-INFO-2).
+    development_cards: Annotated[int, Field(ge=0, le=34)]
+    # Development cards played (R-INFO-3).
+    played: PlayedCounts
+    # Roads not yet on the board (R-COMP-7).
+    roads_left: Annotated[int, Field(ge=0, le=15)]
+    # Settlements not on the board (R-COMP-7, R-BLD-7).
+    settlements_left: Annotated[int, Field(ge=0, le=5)]
+    # Cities not yet on the board (R-COMP-7).
+    cities_left: Annotated[int, Field(ge=0, le=4)]
+    # Longest route (R-LONG-1 to R-LONG-3). More than 15 only with ships (R-MAR-17).
+    route_length: Annotated[int, Field(ge=0, le=30)]
+    # Points without hidden cards (R-WIN-1, O-VIEW-2).
+    public_points: Annotated[int, Field(ge=0)]
+    # Supply trade rates, own ports included.
+    rates: TradeRates
+
+
+# Everything that everyone may see. It is byte for byte the same for every viewer of a state.
+# Audience: `everyone`.
+@with_config(_STRICT)
+class PublicView(TypedDict):
+    # Rules and shape version.
+    rules_version: RulesVersion
+    # R-FIX-1.
+    mode: BoardMode
+    # Terrain, discs and ports.
+    board: Board
+    # Where the robber stands (R-FIX-4, R-VAR-8).
+    robber: Hex
+    # Indexed by corner number; null is an empty corner (R-BLD-5, R-BLD-7).
+    buildings: Annotated[list[Building | None], Field(min_length=54, max_length=254)]
+    # Indexed by edge number: the owner of the road, or null (R-BLD-3).
+    roads: Annotated[list[Seat | None], Field(min_length=72, max_length=254)]
+    # Indexed by seat.
+    players: Annotated[list[PublicPlayer], Field(min_length=2, max_length=6)]
+    # Never exact numbers (R-INFO-4).
+    supply: SupplyLevels
+    # Cards left in the deck, whose order nobody may see (R-INFO-2).
+    deck_cards: Annotated[int, Field(ge=0, le=34)]
+    # Holder of `longest_road`, or null (R-LONG-5).
+    longest_road: Seat | None
+    # Holder of `largest_army`, or null (R-ARMY-1, R-ARMY-2).
+    largest_army: Seat | None
+    # What the game waits for.
+    phase: ViewPhase
+    # The seats the game waits for, ascending. Their clocks run (O-TIME-1). Empty only in
+    # `finished`. In `main` that is the active player; opponents may answer trades without being
+    # listed (O-TIME-3).
+    must_act: Annotated[list[Seat], Field(min_length=0, max_length=6)]
+    # The expansion of this game. The base game does not have this key (O-EXP-2).
+    expansion: NotRequired[ExpansionView]
+
+
+# What only the owner sees (O-VIEW-1). Audience: `seat`.
+@with_config(_STRICT)
+class OwnCards(TypedDict):
+    # Resource cards in hand.
+    resources: Hand
+    # Unplayed development cards bought in earlier turns.
+    development: DevelopmentCounts
+    # Development cards bought this turn, not playable yet (R-DEV-4).
+    development_new: DevelopmentCounts
+    # Own total, `victory_point` cards included (R-WIN-1, R-DEV-6).
+    points: Annotated[int, Field(ge=0)]
+
+
+# What one player sees. Audience: `seat`.
+@with_config(_STRICT)
+class SeatView(TypedDict):
+    type: Literal["seat"]
+    # The viewer.
+    seat: Seat
+    # The viewer's hidden cards. Nobody else's are anywhere in a view.
+    own: OwnCards
+    # Public part.
+    public: PublicView
+
+
+# What a spectator sees. Audience: `everyone`.
+@with_config(_STRICT)
+class SpectatorView(TypedDict):
+    type: Literal["spectator"]
+    # Public part.
+    public: PublicView
+
+
+# The only form of the game that may leave the server, already redacted for one viewer (O-VIEW-1
+# to O-VIEW-7). Audience: `seat`.
+View = Annotated[SeatView | SpectatorView, Field(discriminator="type")]
+
+
+# A player.
+@with_config(_STRICT)
+class SeatViewer(TypedDict):
+    type: Literal["seat"]
+    # Which one.
+    seat: Seat
+
+
+# Anyone who is not playing.
+@with_config(_STRICT)
+class SpectatorViewer(TypedDict):
+    type: Literal["spectator"]
+
+
+# Who will look.
+Viewer = Annotated[SeatViewer | SpectatorViewer, Field(discriminator="type")]
+
+
+# Roll for first player (R-FIRST-1).
+@with_config(_STRICT)
+class MoveRollFirst(TypedDict):
+    type: Literal["roll_first"]
+
+
+# Place a free settlement in the placement rounds (R-SET-3).
+@with_config(_STRICT)
+class MovePlaceSettlement(TypedDict):
+    type: Literal["place_settlement"]
+    # Where.
+    corner: Corner
+
+
+# Place a free road: in the placement rounds (R-SET-4) or from `road_building` (R-DEV-8).
+@with_config(_STRICT)
+class MovePlaceRoad(TypedDict):
+    type: Literal["place_road"]
+    # Where.
+    edge: Edge
+
+
+# Roll for production (R-TURN-2).
+@with_config(_STRICT)
+class MoveRollDice(TypedDict):
+    type: Literal["roll_dice"]
+
+
+# Play a Knight (R-DEV-7). The robber moves in the next phase.
+@with_config(_STRICT)
+class MovePlayKnight(TypedDict):
+    type: Literal["play_knight"]
+
+
+# Play Road Building (R-DEV-8). Legal even with no road left or no legal edge: then it has no
+# effect (R-DEV-9).
+@with_config(_STRICT)
+class MovePlayRoadBuilding(TypedDict):
+    type: Literal["play_road_building"]
+
+
+# Play Invention (R-DEV-10, R-DEV-11).
+@with_config(_STRICT)
+class MovePlayYearOfPlenty(TypedDict):
+    type: Literal["play_year_of_plenty"]
+    # The cards to take.
+    cards: YearOfPlentyCards
+
+
+# Play Monopoly (R-DEV-12).
+@with_config(_STRICT)
+class MovePlayMonopoly(TypedDict):
+    type: Literal["play_monopoly"]
+    # The resource to collect.
+    resource: Resource
+
+
+# Discard after a 7, once and complete (R-SEVEN-1, O-MOVE-5).
+@with_config(_STRICT)
+class MoveDiscard(TypedDict):
+    type: Literal["discard"]
+    # Exactly the number owed.
+    cards: SomeResources
+
+
+# Move the robber (R-ROB-2). With one opponent there it also steals (O-MOVE-4), the only choice
+# the engine makes for a player.
+@with_config(_STRICT)
+class MoveMoveRobber(TypedDict):
+    type: Literal["move_robber"]
+    # A hex other than the current one.
+    hex: Hex
+
+
+# Choose whom to steal from (R-ROB-4).
+@with_config(_STRICT)
+class MoveSteal(TypedDict):
+    type: Literal["steal"]
+    # An opponent with a building on the robber's hex.
+    seat: Seat
+
+
+# Build a road (R-BLD-1, R-BLD-3, R-BLD-4).
+@with_config(_STRICT)
+class MoveBuildRoad(TypedDict):
+    type: Literal["build_road"]
+    # Where.
+    edge: Edge
+
+
+# Build a settlement (R-BLD-1, R-BLD-5, R-BLD-6).
+@with_config(_STRICT)
+class MoveBuildSettlement(TypedDict):
+    type: Literal["build_settlement"]
+    # Where.
+    corner: Corner
+
+
+# Turn an own settlement into a city (R-BLD-1, R-BLD-7).
+@with_config(_STRICT)
+class MoveBuildCity(TypedDict):
+    type: Literal["build_city"]
+    # Where.
+    corner: Corner
+
+
+# Buy the top card of the deck (R-DEV-1).
+@with_config(_STRICT)
+class MoveBuyDevelopment(TypedDict):
+    type: Literal["buy_development"]
+
+
+# Return `rate` cards of one kind and take 1 of another (R-TRADE-8 to R-TRADE-12, O-MOVE-6), or
+# 2 after `market_day` (R-CARD-5).
+@with_config(_STRICT)
+class MoveTradeSupply(TypedDict):
+    type: Literal["trade_supply"]
+    # Kind returned.
+    give: CardKind
+    # Cards returned: any rate the player is entitled to for `give`; 4 always is.
+    rate: Literal[2, 3, 4]
+    # A different kind.
+    get: CardKind
+
+
+# Open or replace the active player's offer (O-TRADE-1). The player need not hold what they
+# offer (O-TRADE-4). One side may be all 0: an open request.
+@with_config(_STRICT)
+class MoveOfferTrade(TypedDict):
+    type: Literal["offer_trade"]
+    # What the active player gives.
+    give: ResourceCounts
+    # What the active player gets.
+    get: ResourceCounts
+
+
+# Withdraw the active player's offer (O-TRADE-3).
+@with_config(_STRICT)
+class MoveCancelOffer(TypedDict):
+    type: Literal["cancel_offer"]
+
+
+# Close a trade (O-TRADE-5). Terms are always seen from the active player, who must be able to
+# pay; if not, only they get the error (O-TRADE-6).
+@with_config(_STRICT)
+class MoveConfirmTrade(TypedDict):
+    type: Literal["confirm_trade"]
+    # The opponent.
+    seat: Seat
+    # What the active player gives: the offer's `give`, or the proposal's `get`.
+    give: SomeResources
+    # What the active player gets: the offer's `get`, or the proposal's `give`.
+    get: SomeResources
+
+
+# End the turn (R-TURN-5).
+@with_config(_STRICT)
+class MoveEndTurn(TypedDict):
+    type: Literal["end_turn"]
+
+
+# Accept the open offer; the opponent must hold the cards in `get` (O-TRADE-2, O-TRADE-4). Turn
+# and terms are repeated, so a late answer never counts for another turn or other terms. Illegal
+# while this seat's acceptance is already open (O-MOVE-1). An open request cannot be accepted
+# (O-TRADE-9).
+@with_config(_STRICT)
+class MoveAcceptTrade(TypedDict):
+    type: Literal["accept_trade"]
+    # The turn this answer is for, as in the view; any other than the current one is an
+    # `illegal_target` (O-MOVE-1).
+    turn: TurnNumber
+    # The offer's `give`, exactly as the active player wrote it.
+    give: SomeResources
+    # The offer's `get`, exactly as the active player wrote it.
+    get: SomeResources
+
+
+# Decline the open offer, repeating turn and terms (O-TRADE-2). Illegal while this seat's
+# decline is already open (O-MOVE-1). An open request cannot be declined (O-TRADE-9).
+@with_config(_STRICT)
+class MoveDeclineTrade(TypedDict):
+    type: Literal["decline_trade"]
+    # The turn this answer is for, as in the view; any other than the current one is an
+    # `illegal_target` (O-MOVE-1).
+    turn: TurnNumber
+    # The offer's `give`, exactly as the active player wrote it.
+    give: SomeResources
+    # The offer's `get`, exactly as the active player wrote it.
+    get: SomeResources
+
+
+# Open or replace an opponent's proposal for this turn; its author must hold what they give
+# (O-TRADE-3, O-TRADE-4).
+@with_config(_STRICT)
+class MoveProposeTrade(TypedDict):
+    type: Literal["propose_trade"]
+    # The turn this proposal is for, as in the view; any other than the current one is an
+    # `illegal_target` (O-MOVE-1).
+    turn: TurnNumber
+    # What the proposing opponent gives.
+    give: SomeResources
+    # What the proposing opponent gets.
+    get: SomeResources
+
+
+# Withdraw an opponent's own proposal (O-TRADE-3).
+@with_config(_STRICT)
+class MoveWithdrawProposal(TypedDict):
+    type: Literal["withdraw_proposal"]
+
+
+# Build a ship (R-MAR-10 to R-MAR-12).
+@with_config(_STRICT)
+class MareasMoveBuildShip(TypedDict):
+    type: Literal["build_ship"]
+    # Where.
+    edge: Edge
+
+
+# Place a ship in setup or from a card (R-MAR-14).
+@with_config(_STRICT)
+class MareasMovePlaceShip(TypedDict):
+    type: Literal["place_ship"]
+    # Where.
+    edge: Edge
+
+
+# Move an open ship (R-MAR-15).
+@with_config(_STRICT)
+class MareasMoveMoveShip(TypedDict):
+    type: Literal["move_ship"]
+    # Where it is.
+    origin: Edge
+    # Where it goes.
+    edge: Edge
+
+
+# Move the corsair instead of the robber (R-MAR-41).
+@with_config(_STRICT)
+class MareasMoveMoveCorsair(TypedDict):
+    type: Literal["move_corsair"]
+    # Where it goes.
+    hex: Hex
+
+
+# Choose which ship the corsair captures (R-MAR-45).
+@with_config(_STRICT)
+class MareasMoveCaptureShip(TypedDict):
+    type: Literal["capture_ship"]
+    # Where it is.
+    edge: Edge
+
+
+# Ram the crag with a ship, which is spent (R-MAR-77).
+@with_config(_STRICT)
+class MareasMoveRam(TypedDict):
+    type: Literal["ram"]
+    # Where the ship is.
+    edge: Edge
+
+
+# Every move that Mareas adds.
+MareasMove = Annotated[
+    MareasMoveBuildShip
+    | MareasMovePlaceShip
+    | MareasMoveMoveShip
+    | MareasMoveMoveCorsair
+    | MareasMoveCaptureShip
+    | MareasMoveRam,
+    Field(discriminator="type"),
+]
+
+
+# A move of Mareas.
+@with_config(_STRICT)
+class MareasMoves(TypedDict):
+    type: Literal["mareas"]
+    # Which one.
+    move: MareasMove
 
 
 # Setup, round 2: the first ship (R-VOY-114).
@@ -2028,1274 +3369,6 @@ class VoyagesMoves(TypedDict):
     move: VoyagesMove
 
 
-# A phase that belongs to an expansion, in the state. Audience: `server`.
-ExpansionPhase = Annotated[
-    MareasPhases | CaravanasPhases | VoyagesPhases | MurallasPhases,
-    Field(discriminator="type"),
-]
-
-# A phase that belongs to an expansion, in a view. Audience: `everyone`.
-ExpansionViewPhase = Annotated[
-    MareasPhases | CaravanasViewPhases | VoyagesPhases | MurallasPhases,
-    Field(discriminator="type"),
-]
-
-
-# A discard that is still owed.
-@with_config(_STRICT)
-class DiscardOwed(TypedDict):
-    # Who owes it.
-    seat: Seat
-    # Exactly how many cards: half the hand, rounded down (R-SEVEN-1).
-    count: Annotated[int, Field(ge=4, le=90)]
-
-
-# Final score of one player (R-WIN-6, O-VIEW-7).
-@with_config(_STRICT)
-class PlayerResult(TypedDict):
-    # The player.
-    seat: Seat
-    # Their `victory_point` cards, now shown.
-    victory_point_cards: Annotated[int, Field(ge=0, le=5)]
-    # Final total, those cards included (R-WIN-1).
-    points: Annotated[int, Field(ge=0)]
-
-
-# Before the roll (R-TURN-2). Audience: `server`.
-@with_config(_STRICT)
-class PhaseRoll(TypedDict):
-    type: Literal["roll"]
-    # The current turn.
-    turn: Turn
-
-
-# After a 7, while a player still owes a discard (R-SEVEN-1). It always leads to `move_robber`,
-# then `main`. Audience: `server`.
-@with_config(_STRICT)
-class PhaseDiscard(TypedDict):
-    type: Literal["discard"]
-    # The current turn.
-    turn: Turn
-    # The roll of this turn (R-PROD-1).
-    dice: Dice
-    # Seats that still owe a discard, ascending. The amount follows from the hand, which cannot
-    # change before the discard.
-    pending: Annotated[list[Seat], Field(min_length=1, max_length=6)]
-
-
-# The active player must move the robber (R-ROB-1, R-ROB-2). Audience: `server`.
-@with_config(_STRICT)
-class PhaseMoveRobber(TypedDict):
-    type: Literal["move_robber"]
-    # The current turn.
-    turn: Turn
-    # Why it moves: a roll of 7, a Knight, or a banner of Murallas that chased him (R-BAN-8).
-    cause: Literal["seven", "knight", "chase"]
-    # Where the turn continues afterwards.
-    resume: Resume
-
-
-# The robber moved to a hex with two or more opponents; the active player must choose one
-# (R-ROB-4, O-MOVE-4). Audience: `server`.
-@with_config(_STRICT)
-class PhaseSteal(TypedDict):
-    type: Literal["steal"]
-    # The current turn.
-    turn: Turn
-    # Where the turn continues afterwards.
-    resume: Resume
-
-
-# The action phase (R-TURN-4). Audience: `server`.
-@with_config(_STRICT)
-class PhaseMain(TypedDict):
-    type: Literal["main"]
-    # The current turn.
-    turn: Turn
-    # The roll of this turn (R-PROD-1).
-    dice: Dice
-    # Open offer, answers and proposals.
-    trade: Trade
-
-
-# Placing the free roads of a `road_building` card (R-DEV-8). Audience: `server`.
-@with_config(_STRICT)
-class PhaseRoadBuilding(TypedDict):
-    type: Literal["road_building"]
-    # The current turn.
-    turn: Turn
-    # Always 2 for the first road and 1 for the second, even when only one can be built
-    # (R-DEV-8, R-DEV-9).
-    remaining: Literal[1, 2]
-    # Where the turn continues afterwards.
-    resume: Resume
-
-
-# A phase of the expansion (O-EXP-3). Audience: `server`.
-@with_config(_STRICT)
-class PhaseExpansion(TypedDict):
-    type: Literal["expansion"]
-    # The current turn.
-    turn: Turn
-    # What it waits for.
-    phase: ExpansionPhase
-
-
-# The game is over. The winner is the active player (R-WIN-2). Audience: `server`.
-@with_config(_STRICT)
-class PhaseFinished(TypedDict):
-    type: Literal["finished"]
-    # The current turn.
-    turn: Turn
-
-
-# Before the roll (R-TURN-2). Audience: `everyone`.
-@with_config(_STRICT)
-class ViewPhaseRoll(TypedDict):
-    type: Literal["roll"]
-    # The current turn.
-    turn: PublicTurn
-
-
-# After a 7, while a player still owes a discard (R-SEVEN-1). It always leads to `move_robber`,
-# then `main`. Audience: `everyone`.
-@with_config(_STRICT)
-class ViewPhaseDiscard(TypedDict):
-    type: Literal["discard"]
-    # The current turn.
-    turn: PublicTurn
-    # The roll of this turn (R-PROD-1).
-    dice: Dice
-    # Discards still owed, in ascending order of seat.
-    owed: Annotated[list[DiscardOwed], Field(min_length=1, max_length=6)]
-
-
-# The active player must move the robber (R-ROB-1, R-ROB-2). Audience: `everyone`.
-@with_config(_STRICT)
-class ViewPhaseMoveRobber(TypedDict):
-    type: Literal["move_robber"]
-    # The current turn.
-    turn: PublicTurn
-    # Why it moves: a roll of 7, a Knight, or a banner of Murallas that chased him (R-BAN-8).
-    cause: Literal["seven", "knight", "chase"]
-    # Where the turn continues afterwards.
-    resume: Resume
-
-
-# The robber moved to a hex with two or more opponents; the active player must choose one
-# (R-ROB-4, O-MOVE-4). Audience: `everyone`.
-@with_config(_STRICT)
-class ViewPhaseSteal(TypedDict):
-    type: Literal["steal"]
-    # The current turn.
-    turn: PublicTurn
-    # Where the turn continues afterwards.
-    resume: Resume
-    # Opponents with a building on the robber's hex, ascending (R-ROB-4). In Murallas not those
-    # under `safe_conduct` (R-CARD-16).
-    targets: Annotated[list[Seat], Field(min_length=2, max_length=5)]
-
-
-# The action phase (R-TURN-4). Audience: `everyone`.
-@with_config(_STRICT)
-class ViewPhaseMain(TypedDict):
-    type: Literal["main"]
-    # The current turn.
-    turn: PublicTurn
-    # The roll of this turn (R-PROD-1).
-    dice: Dice
-    # Open offer, answers and proposals.
-    trade: Trade
-
-
-# Placing the free roads of a `road_building` card (R-DEV-8). Audience: `everyone`.
-@with_config(_STRICT)
-class ViewPhaseRoadBuilding(TypedDict):
-    type: Literal["road_building"]
-    # The current turn.
-    turn: PublicTurn
-    # Always 2 for the first road and 1 for the second, even when only one can be built
-    # (R-DEV-8, R-DEV-9).
-    remaining: Literal[1, 2]
-    # Where the turn continues afterwards.
-    resume: Resume
-
-
-# A phase of the expansion (O-EXP-3). `must_act` says who acts. Audience: `everyone`.
-@with_config(_STRICT)
-class ViewPhaseExpansion(TypedDict):
-    type: Literal["expansion"]
-    # The current turn.
-    turn: PublicTurn
-    # What it waits for.
-    phase: ExpansionViewPhase
-
-
-# The game is over. The winner is the active player (R-WIN-2). Audience: `everyone`.
-@with_config(_STRICT)
-class ViewPhaseFinished(TypedDict):
-    type: Literal["finished"]
-    # The current turn.
-    turn: PublicTurn
-    # The winner (R-WIN-2).
-    winner: Seat
-    # Every player, in ascending order of seat (O-VIEW-7).
-    results: Annotated[list[PlayerResult], Field(min_length=2, max_length=6)]
-
-
-# The phase in the state. Each one carries only its own data (rules.md section 14). Audience:
-# `server`.
-Phase = Annotated[
-    PhaseFirstPlayer
-    | PhaseSetupSettlement
-    | PhaseSetupRoad
-    | PhaseRoll
-    | PhaseDiscard
-    | PhaseMoveRobber
-    | PhaseSteal
-    | PhaseMain
-    | PhaseRoadBuilding
-    | PhaseExpansion
-    | PhaseFinished,
-    Field(discriminator="type"),
-]
-
-# The phase in a view. Same tags as `Phase`, without the hidden parts and with derived data.
-# Audience: `everyone`.
-ViewPhase = Annotated[
-    PhaseFirstPlayer
-    | PhaseSetupSettlement
-    | PhaseSetupRoad
-    | ViewPhaseRoll
-    | ViewPhaseDiscard
-    | ViewPhaseMoveRobber
-    | ViewPhaseSteal
-    | ViewPhaseMain
-    | ViewPhaseRoadBuilding
-    | ViewPhaseExpansion
-    | ViewPhaseFinished,
-    Field(discriminator="type"),
-]
-
-
-# What one player owns, apart from pieces on the board. Pieces left, points and route length are
-# not stored: they follow from the board. Audience: `server`.
-@with_config(_STRICT)
-class PlayerState(TypedDict):
-    # Hand (R-INFO-1).
-    resources: Hand
-    # Unplayed cards bought in earlier turns (R-DEV-4). `victory_point` cards stay here.
-    development: DevelopmentCounts
-    # Cards already played (R-DEV-2).
-    played: PlayedCounts
-
-
-# The flag of an island, which stands at the building that won it (R-MAR-31, R-MAR-32).
-# Audience: `everyone`.
-@with_config(_STRICT)
-class MareasFlag(TypedDict):
-    # The settlement, or the city that it is now.
-    corner: Corner
-    # Whose it is.
-    seat: Seat
-
-
-# What a fog hex hides (R-MAR-50). Audience: `server`.
-@with_config(_STRICT)
-class HiddenHex(TypedDict):
-    # Which one.
-    hex: Hex
-    # What is there.
-    content: HexContent
-
-
-# What Mareas adds to the state. Audience: `server`.
-@with_config(_STRICT)
-class MareasState(TypedDict):
-    type: Literal["mareas"]
-    # The scenario and its goal.
-    scene: MareasScene
-    # Indexed by edge number: the owner of the ship, or null (R-MAR-10).
-    ships: Annotated[list[Seat | None], Field(min_length=72, max_length=254)]
-    # How often the active player moved a ship this turn (R-MAR-15).
-    moved: Annotated[int, Field(ge=0, le=2)]
-    # Where the corsair is (R-MAR-40).
-    corsair: Hex
-    # Every flag that was raised, in that order (R-MAR-31).
-    flags: Annotated[list[MareasFlag], Field(min_length=0, max_length=54)]
-    # Every hex that is under fog, in ascending order.
-    hidden: Annotated[list[HiddenHex], Field(min_length=0, max_length=40)]
-
-
-# What Mareas shows to everyone. Audience: `everyone`.
-@with_config(_STRICT)
-class MareasView(TypedDict):
-    type: Literal["mareas"]
-    # The scenario and its goal.
-    scene: MareasScene
-    # Indexed by edge number: the owner of the ship, or null (R-MAR-10).
-    ships: Annotated[list[Seat | None], Field(min_length=72, max_length=254)]
-    # How often the active player moved a ship this turn (R-MAR-15).
-    moved: Annotated[int, Field(ge=0, le=2)]
-    # Where the corsair is (R-MAR-40).
-    corsair: Hex
-    # Every flag that was raised, in that order (R-MAR-31).
-    flags: Annotated[list[MareasFlag], Field(min_length=0, max_length=54)]
-    # R-MAR-1.
-    points_to_win: Annotated[int, Field(ge=1, le=30)]
-
-
-# How far a branch has come (R-BRANCH-1).
-MurallasLevel = Annotated[int, Field(ge=0, le=4)]
-
-
-# The levels of one player (R-BRANCH-1).
-@with_config(_STRICT)
-class MurallasLevels(TypedDict):
-    works: MurallasLevel
-    fair: MurallasLevel
-    watch: MurallasLevel
-
-
-# Who holds a landmark, and where it stands (R-MARK-3).
-@with_config(_STRICT)
-class MurallasLandmark(TypedDict):
-    # Its holder.
-    seat: Seat
-    # A city of the holder, perhaps in ruins (R-MARK-5).
-    corner: Corner
-
-
-# The landmark of each branch, or null while nobody has reached level 3 (R-MARK-1).
-@with_config(_STRICT)
-class MurallasLandmarks(TypedDict):
-    works: MurallasLandmark | None
-    fair: MurallasLandmark | None
-    watch: MurallasLandmark | None
-
-
-# A banner on the board (R-BAN-1).
-@with_config(_STRICT)
-class MurallasBanner(TypedDict):
-    # Where it stands. No corner has two (INV-M3).
-    corner: Corner
-    # Its owner.
-    seat: Seat
-    # Its strength.
-    rank: MurallasRank
-    # Ready, or resting (R-BAN-3).
-    ready: bool
-    # What it did in this turn. All are `idle` when a turn starts (R-MUR-7).
-    today: MurallasToday
-
-
-# Number of action cards of each kind (R-DECK-1). Where it is, the name says whose they are.
-@with_config(_STRICT)
-class MurallasActionCounts(TypedDict):
-    road_crew: Annotated[int, Field(ge=0, le=4)]
-    masons: Annotated[int, Field(ge=0, le=4)]
-    good_seam: Annotated[int, Field(ge=0, le=3)]
-    new_route: Annotated[int, Field(ge=0, le=2)]
-    full_kilns: Annotated[int, Field(ge=0, le=3)]
-    market_day: Annotated[int, Field(ge=0, le=4)]
-    toll: Annotated[int, Field(ge=0, le=3)]
-    forced_barter: Annotated[int, Field(ge=0, le=3)]
-    town_feast: Annotated[int, Field(ge=0, le=3)]
-    caravan: Annotated[int, Field(ge=0, le=3)]
-    alarm_bell: Annotated[int, Field(ge=0, le=4)]
-    levy: Annotated[int, Field(ge=0, le=4)]
-    ambush: Annotated[int, Field(ge=0, le=3)]
-    scouts: Annotated[int, Field(ge=0, le=3)]
-    safe_conduct: Annotated[int, Field(ge=0, le=2)]
-
-
-# The action cards that one player holds, hidden from the others (O-MVIEW-2). At most 4
-# (R-DECK-2). Audience: `seat`.
-MurallasActionHand = MurallasActionCounts
-
-# What is left in the three decks (O-MRAND-3). Nobody may see it (O-MVIEW-2). Audience:
-# `server`.
-MurallasActionDeck = MurallasActionCounts
-
-
-# A number of action cards of each branch.
-@with_config(_STRICT)
-class MurallasBranchCounts(TypedDict):
-    works: Annotated[int, Field(ge=0, le=16)]
-    fair: Annotated[int, Field(ge=0, le=16)]
-    watch: Annotated[int, Field(ge=0, le=16)]
-
-
-# A day between two moves: 0 to 5 (R-RAID-1, INV-M6).
-MurallasDay = Annotated[int, Field(ge=0, le=5)]
-
-# What a player adds to the defence: at most 4 banners of rank 3 and 4 walls (R-RAID-3).
-MurallasShare = Annotated[int, Field(ge=0, le=16)]
-
-
-# The raid (R-RAID-1).
-@with_config(_STRICT)
-class MurallasRaid(TypedDict):
-    # The day it is on.
-    day: MurallasDay
-    # How many times it has attacked (R-RAID-9).
-    attacks: Annotated[int, Field(ge=0)]
-
-
-# The raid as everyone sees it, with what follows from the board, so that no screen repeats the
-# rules.
-@with_config(_STRICT)
-class MurallasRaidView(TypedDict):
-    # The day it is on.
-    day: MurallasDay
-    # How many times it has attacked (R-RAID-9).
-    attacks: Annotated[int, Field(ge=0)]
-    # Its strength if it attacked now (R-RAID-2).
-    strength: Annotated[int, Field(ge=0, le=27)]
-    # By seat: what each player would add to the defence now (R-RAID-3).
-    shares: Annotated[list[MurallasShare], Field(min_length=3, max_length=6)]
-
-
-# What holds for the rest of the turn (O-MVIEW-1). Everything goes back to 0 and false when a
-# turn starts, also the second part of a paired one (R-MUR-7).
-@with_config(_STRICT)
-class MurallasTurn(TypedDict):
-    # Action cards played (R-DECK-3).
-    actions_played: Annotated[int, Field(ge=0, le=2)]
-    # Whether the ability of `watch` has paid for a banner (R-BRANCH-3). True only for a player
-    # who has it.
-    free_rally_used: bool
-    # Whether roads cost 1 wood and no brick (R-CARD-1).
-    road_crew: bool
-    # Whether the next trade with the supply gives 2 cards (R-CARD-6).
-    market_day: bool
-
-
-# What Murallas adds to the state. Audience: `server`.
-@with_config(_STRICT)
-class MurallasState(TypedDict):
-    type: Literal["murallas"]
-    # By seat (R-BRANCH-1).
-    levels: Annotated[list[MurallasLevels], Field(min_length=3, max_length=6)]
-    # R-MARK-1 to R-MARK-5.
-    landmarks: MurallasLandmarks
-    # The standing cities with a wall, ascending (R-WALL-1). The owner is that of the city.
-    walls: Annotated[list[Corner], Field(min_length=0, max_length=24)]
-    # The cities that are ruins, ascending (R-RUIN-1). In `buildings` each is a `city`, and so
-    # is a city with a wall.
-    ruins: Annotated[list[Corner], Field(min_length=0, max_length=24)]
-    # Ascending by corner.
-    banners: Annotated[list[MurallasBanner], Field(min_length=0, max_length=24)]
-    # The raid.
-    raid: MurallasRaid
-    # By seat (R-RAID-5).
-    laurels: Annotated[
-        list[Annotated[int, Field(ge=0, le=3)]], Field(min_length=3, max_length=6)
-    ]
-    # What is left to draw.
-    deck: MurallasActionDeck
-    # Played since their deck was formed again (R-DECK-1).
-    played: MurallasActionCounts
-    # By seat.
-    hands: Annotated[list[MurallasActionHand], Field(min_length=3, max_length=6)]
-    # The seats under `safe_conduct`, ascending (R-CARD-15).
-    safe: Annotated[list[Seat], Field(min_length=0, max_length=6)]
-    # What holds for the rest of this turn.
-    turn: MurallasTurn
-
-
-# What Murallas shows to everyone (O-MVIEW-1). Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasView(TypedDict):
-    type: Literal["murallas"]
-    # By seat (R-BRANCH-1).
-    levels: Annotated[list[MurallasLevels], Field(min_length=3, max_length=6)]
-    # R-MARK-1 to R-MARK-5.
-    landmarks: MurallasLandmarks
-    # The standing cities with a wall, ascending (R-WALL-1). The owner is that of the city.
-    walls: Annotated[list[Corner], Field(min_length=0, max_length=24)]
-    # The cities that are ruins, ascending (R-RUIN-1). In `buildings` each is a `city`, and so
-    # is a city with a wall.
-    ruins: Annotated[list[Corner], Field(min_length=0, max_length=24)]
-    # Ascending by corner.
-    banners: Annotated[list[MurallasBanner], Field(min_length=0, max_length=24)]
-    # The raid.
-    raid: MurallasRaidView
-    # By seat (R-RAID-5).
-    laurels: Annotated[
-        list[Annotated[int, Field(ge=0, le=3)]], Field(min_length=3, max_length=6)
-    ]
-    # How many are left in each deck.
-    deck_left: MurallasBranchCounts
-    # Played since their deck was formed again (R-DECK-1). What is in no hand and not here is
-    # still in the deck (O-MVIEW-6).
-    played: MurallasActionCounts
-    # By seat: how many of each branch each player holds.
-    held: Annotated[list[MurallasBranchCounts], Field(min_length=3, max_length=6)]
-    # The seats under `safe_conduct`, ascending (R-CARD-15).
-    safe: Annotated[list[Seat], Field(min_length=0, max_length=6)]
-    # What holds for the rest of this turn.
-    turn: MurallasTurn
-
-
-# What Murallas shows to one player only (O-MVIEW-2). The own goods are in `resources`.
-# Audience: `seat`.
-@with_config(_STRICT)
-class MurallasOwn(TypedDict):
-    type: Literal["murallas"]
-    # The own action cards.
-    actions: MurallasActionHand
-
-
-# The part of the state that belongs to the expansion. Audience: `server`.
-ExpansionState = Annotated[
-    MareasState | CaravanasState | VoyagesState | MurallasState,
-    Field(discriminator="type"),
-]
-
-# The part of the view that belongs to the expansion. Audience: `everyone`.
-ExpansionView = Annotated[
-    MareasView | CaravanasView | VoyagesView | MurallasView,
-    Field(discriminator="type"),
-]
-
-# What an expansion shows to one player only. An expansion without such secrets has no member
-# here. Audience: `seat`.
-ExpansionOwn = MurallasOwn
-
-
-# The whole game. It holds hidden cards and the deck: it never leaves the server. Send `View`
-# instead. Audience: `server`.
-@with_config(_STRICT)
-class State(TypedDict):
-    # Rules and shape version.
-    rules_version: RulesVersion
-    # As given to engine_new.
-    config: Config
-    # Terrain, discs and ports.
-    board: Board
-    # Where the robber stands (R-FIX-4, R-VAR-8).
-    robber: Hex
-    # Indexed by corner number; null is an empty corner (R-BLD-5, R-BLD-7).
-    buildings: Annotated[list[Building | None], Field(min_length=54, max_length=254)]
-    # Indexed by edge number: the owner of the road, or null (R-BLD-3).
-    roads: Annotated[list[Seat | None], Field(min_length=72, max_length=254)]
-    # Indexed by seat; as many as `config.colours`.
-    players: Annotated[list[PlayerState], Field(min_length=2, max_length=6)]
-    # Cards left in the supply (R-COMP-5).
-    supply: SupplyCounts
-    # The development deck.
-    deck: Deck
-    # Holder of `longest_road`, or null (R-LONG-5).
-    longest_road: Seat | None
-    # Holder of `largest_army`, or null (R-ARMY-1, R-ARMY-2).
-    largest_army: Seat | None
-    # What the game waits for.
-    phase: Phase
-    # The expansion of this game. The base game does not have this key (O-EXP-2).
-    expansion: NotRequired[ExpansionState]
-
-
-# Level of each supply stack (O-VIEW-3). A good without a card has no key: missing is `none`,
-# and a written `none` is refused (O-MVIEW-3).
-@with_config(_STRICT)
-class SupplyLevels(TypedDict):
-    wood: SupplyLevel
-    brick: SupplyLevel
-    wool: SupplyLevel
-    wheat: SupplyLevel
-    ore: SupplyLevel
-    tile: NotRequired[SupplyLevel]
-    ale: NotRequired[SupplyLevel]
-    steel: NotRequired[SupplyLevel]
-
-
-# Every rate for one kind of card, lowest first.
-RateList = Annotated[list[Literal[2, 3, 4]], Field(min_length=1, max_length=3)]
-
-
-# For each kind of card, every rate this player is entitled to, lowest first: 4 always, 3 and 2
-# with a port (R-TRADE-8 to R-TRADE-11), 2 also with a fair of Mareas (R-MAR-25). Using a port
-# is optional (O-MOVE-6). A game without goods has no key for them. In Murallas a 3:1 port
-# serves goods, and `fair` at level 2 adds a rate 1 lower than each, never under 2 (R-GOOD-4,
-# R-BRANCH-3, R-BRANCH-4).
-@with_config(_STRICT)
-class TradeRates(TypedDict):
-    wood: RateList
-    brick: RateList
-    wool: RateList
-    wheat: RateList
-    ore: RateList
-    tile: NotRequired[RateList]
-    ale: NotRequired[RateList]
-    steel: NotRequired[RateList]
-
-
-# What everyone sees of one player (O-VIEW-2). Audience: `everyone`.
-@with_config(_STRICT)
-class PublicPlayer(TypedDict):
-    # The player.
-    seat: Seat
-    # Their colour.
-    colour: Colour
-    # Number of cards in hand, goods included (R-INFO-1, R-GOOD-3).
-    resource_cards: Annotated[int, Field(ge=0, le=180)]
-    # Number of unplayed development cards, those bought this turn included (R-INFO-2).
-    development_cards: Annotated[int, Field(ge=0, le=34)]
-    # Development cards played (R-INFO-3).
-    played: PlayedCounts
-    # Roads not yet on the board (R-COMP-7).
-    roads_left: Annotated[int, Field(ge=0, le=15)]
-    # Settlements not on the board (R-COMP-7, R-BLD-7).
-    settlements_left: Annotated[int, Field(ge=0, le=5)]
-    # Cities not yet on the board (R-COMP-7).
-    cities_left: Annotated[int, Field(ge=0, le=4)]
-    # Longest route (R-LONG-1 to R-LONG-3). More than 15 only with ships (R-MAR-17).
-    route_length: Annotated[int, Field(ge=0, le=30)]
-    # Points without hidden cards (R-WIN-1, O-VIEW-2).
-    public_points: Annotated[int, Field(ge=0)]
-    # Supply trade rates, own ports included.
-    rates: TradeRates
-
-
-# Everything that everyone may see. It is byte for byte the same for every viewer of a state.
-# Audience: `everyone`.
-@with_config(_STRICT)
-class PublicView(TypedDict):
-    # Rules and shape version.
-    rules_version: RulesVersion
-    # R-FIX-1.
-    mode: BoardMode
-    # Terrain, discs and ports.
-    board: Board
-    # Where the robber stands (R-FIX-4, R-VAR-8).
-    robber: Hex
-    # Indexed by corner number; null is an empty corner (R-BLD-5, R-BLD-7).
-    buildings: Annotated[list[Building | None], Field(min_length=54, max_length=254)]
-    # Indexed by edge number: the owner of the road, or null (R-BLD-3).
-    roads: Annotated[list[Seat | None], Field(min_length=72, max_length=254)]
-    # Indexed by seat.
-    players: Annotated[list[PublicPlayer], Field(min_length=2, max_length=6)]
-    # Never exact numbers (R-INFO-4).
-    supply: SupplyLevels
-    # Cards left in the deck, whose order nobody may see (R-INFO-2).
-    deck_cards: Annotated[int, Field(ge=0, le=34)]
-    # Holder of `longest_road`, or null (R-LONG-5).
-    longest_road: Seat | None
-    # Holder of `largest_army`, or null (R-ARMY-1, R-ARMY-2).
-    largest_army: Seat | None
-    # What the game waits for.
-    phase: ViewPhase
-    # The seats the game waits for, ascending. Their clocks run (O-TIME-1). Empty only in
-    # `finished`. In `main` that is the active player; opponents may answer trades without being
-    # listed (O-TIME-3).
-    must_act: Annotated[list[Seat], Field(min_length=0, max_length=6)]
-    # The expansion of this game. The base game does not have this key (O-EXP-2).
-    expansion: NotRequired[ExpansionView]
-
-
-# What only the owner sees (O-VIEW-1). Audience: `seat`.
-@with_config(_STRICT)
-class OwnCards(TypedDict):
-    # Resource cards in hand.
-    resources: Hand
-    # Unplayed development cards bought in earlier turns.
-    development: DevelopmentCounts
-    # Development cards bought this turn, not playable yet (R-DEV-4).
-    development_new: DevelopmentCounts
-    # Own total, `victory_point` cards included (R-WIN-1, R-DEV-6).
-    points: Annotated[int, Field(ge=0)]
-    # The secrets of this seat that belong to the expansion. Only games of an expansion that has
-    # some have this key.
-    expansion: NotRequired[ExpansionOwn]
-
-
-# What one player sees. Audience: `seat`.
-@with_config(_STRICT)
-class SeatView(TypedDict):
-    type: Literal["seat"]
-    # The viewer.
-    seat: Seat
-    # The viewer's hidden cards. Nobody else's are anywhere in a view.
-    own: OwnCards
-    # Public part.
-    public: PublicView
-
-
-# What a spectator sees. Audience: `everyone`.
-@with_config(_STRICT)
-class SpectatorView(TypedDict):
-    type: Literal["spectator"]
-    # Public part.
-    public: PublicView
-
-
-# The only form of the game that may leave the server, already redacted for one viewer (O-VIEW-1
-# to O-VIEW-7). Audience: `seat`.
-View = Annotated[SeatView | SpectatorView, Field(discriminator="type")]
-
-
-# A player.
-@with_config(_STRICT)
-class SeatViewer(TypedDict):
-    type: Literal["seat"]
-    # Which one.
-    seat: Seat
-
-
-# Anyone who is not playing.
-@with_config(_STRICT)
-class SpectatorViewer(TypedDict):
-    type: Literal["spectator"]
-
-
-# Who will look.
-Viewer = Annotated[SeatViewer | SpectatorViewer, Field(discriminator="type")]
-
-
-# Roll for first player (R-FIRST-1).
-@with_config(_STRICT)
-class MoveRollFirst(TypedDict):
-    type: Literal["roll_first"]
-
-
-# Place a free settlement in the placement rounds (R-SET-3). In round 1 of Murallas it is a city
-# (R-MUR-6).
-@with_config(_STRICT)
-class MovePlaceSettlement(TypedDict):
-    type: Literal["place_settlement"]
-    # Where.
-    corner: Corner
-
-
-# Place a free road: in the placement rounds (R-SET-4) or from `road_building` (R-DEV-8).
-@with_config(_STRICT)
-class MovePlaceRoad(TypedDict):
-    type: Literal["place_road"]
-    # Where.
-    edge: Edge
-
-
-# Roll for production (R-TURN-2).
-@with_config(_STRICT)
-class MoveRollDice(TypedDict):
-    type: Literal["roll_dice"]
-
-
-# Play a Knight (R-DEV-7). The robber moves in the next phase.
-@with_config(_STRICT)
-class MovePlayKnight(TypedDict):
-    type: Literal["play_knight"]
-
-
-# Play Road Building (R-DEV-8). Legal even with no road left or no legal edge: then it has no
-# effect (R-DEV-9).
-@with_config(_STRICT)
-class MovePlayRoadBuilding(TypedDict):
-    type: Literal["play_road_building"]
-
-
-# Play Invention (R-DEV-10, R-DEV-11).
-@with_config(_STRICT)
-class MovePlayYearOfPlenty(TypedDict):
-    type: Literal["play_year_of_plenty"]
-    # The cards to take.
-    cards: YearOfPlentyCards
-
-
-# Play Monopoly (R-DEV-12).
-@with_config(_STRICT)
-class MovePlayMonopoly(TypedDict):
-    type: Literal["play_monopoly"]
-    # The resource to collect.
-    resource: Resource
-
-
-# Discard after a 7, once and complete (R-SEVEN-1, O-MOVE-5).
-@with_config(_STRICT)
-class MoveDiscard(TypedDict):
-    type: Literal["discard"]
-    # Exactly the number owed.
-    cards: SomeResources
-
-
-# Move the robber (R-ROB-2). With one opponent there it also steals (O-MOVE-4), the only choice
-# the engine makes for a player.
-@with_config(_STRICT)
-class MoveMoveRobber(TypedDict):
-    type: Literal["move_robber"]
-    # A hex other than the current one.
-    hex: Hex
-
-
-# Choose whom to steal from (R-ROB-4).
-@with_config(_STRICT)
-class MoveSteal(TypedDict):
-    type: Literal["steal"]
-    # An opponent with a building on the robber's hex.
-    seat: Seat
-
-
-# Build a road (R-BLD-1, R-BLD-3, R-BLD-4).
-@with_config(_STRICT)
-class MoveBuildRoad(TypedDict):
-    type: Literal["build_road"]
-    # Where.
-    edge: Edge
-
-
-# Build a settlement (R-BLD-1, R-BLD-5, R-BLD-6).
-@with_config(_STRICT)
-class MoveBuildSettlement(TypedDict):
-    type: Literal["build_settlement"]
-    # Where.
-    corner: Corner
-
-
-# Turn an own settlement into a city (R-BLD-1, R-BLD-7).
-@with_config(_STRICT)
-class MoveBuildCity(TypedDict):
-    type: Literal["build_city"]
-    # Where.
-    corner: Corner
-
-
-# Buy the top card of the deck (R-DEV-1).
-@with_config(_STRICT)
-class MoveBuyDevelopment(TypedDict):
-    type: Literal["buy_development"]
-
-
-# Return `rate` cards of one kind and take 1 of another (R-TRADE-8 to R-TRADE-12, O-MOVE-6), or
-# 2 after `market_day` (R-CARD-6).
-@with_config(_STRICT)
-class MoveTradeSupply(TypedDict):
-    type: Literal["trade_supply"]
-    # Kind returned.
-    give: CardKind
-    # Cards returned: any rate the player is entitled to for `give`; 4 always is.
-    rate: Literal[2, 3, 4]
-    # A different kind.
-    get: CardKind
-
-
-# Open or replace the active player's offer (O-TRADE-1). The player need not hold what they
-# offer (O-TRADE-4). One side may be all 0: an open request.
-@with_config(_STRICT)
-class MoveOfferTrade(TypedDict):
-    type: Literal["offer_trade"]
-    # What the active player gives.
-    give: ResourceCounts
-    # What the active player gets.
-    get: ResourceCounts
-
-
-# Withdraw the active player's offer (O-TRADE-3).
-@with_config(_STRICT)
-class MoveCancelOffer(TypedDict):
-    type: Literal["cancel_offer"]
-
-
-# Close a trade (O-TRADE-5). Terms are always seen from the active player, who must be able to
-# pay; if not, only they get the error (O-TRADE-6).
-@with_config(_STRICT)
-class MoveConfirmTrade(TypedDict):
-    type: Literal["confirm_trade"]
-    # The opponent.
-    seat: Seat
-    # What the active player gives: the offer's `give`, or the proposal's `get`.
-    give: SomeResources
-    # What the active player gets: the offer's `get`, or the proposal's `give`.
-    get: SomeResources
-
-
-# End the turn (R-TURN-5).
-@with_config(_STRICT)
-class MoveEndTurn(TypedDict):
-    type: Literal["end_turn"]
-
-
-# Accept the open offer; the opponent must hold the cards in `get` (O-TRADE-2, O-TRADE-4). Turn
-# and terms are repeated, so a late answer never counts for another turn or other terms. Illegal
-# while this seat's acceptance is already open (O-MOVE-1). An open request cannot be accepted
-# (O-TRADE-9).
-@with_config(_STRICT)
-class MoveAcceptTrade(TypedDict):
-    type: Literal["accept_trade"]
-    # The turn this answer is for, as in the view; any other than the current one is an
-    # `illegal_target` (O-MOVE-1).
-    turn: TurnNumber
-    # The offer's `give`, exactly as the active player wrote it.
-    give: SomeResources
-    # The offer's `get`, exactly as the active player wrote it.
-    get: SomeResources
-
-
-# Decline the open offer, repeating turn and terms (O-TRADE-2). Illegal while this seat's
-# decline is already open (O-MOVE-1). An open request cannot be declined (O-TRADE-9).
-@with_config(_STRICT)
-class MoveDeclineTrade(TypedDict):
-    type: Literal["decline_trade"]
-    # The turn this answer is for, as in the view; any other than the current one is an
-    # `illegal_target` (O-MOVE-1).
-    turn: TurnNumber
-    # The offer's `give`, exactly as the active player wrote it.
-    give: SomeResources
-    # The offer's `get`, exactly as the active player wrote it.
-    get: SomeResources
-
-
-# Open or replace an opponent's proposal for this turn; its author must hold what they give
-# (O-TRADE-3, O-TRADE-4).
-@with_config(_STRICT)
-class MoveProposeTrade(TypedDict):
-    type: Literal["propose_trade"]
-    # The turn this proposal is for, as in the view; any other than the current one is an
-    # `illegal_target` (O-MOVE-1).
-    turn: TurnNumber
-    # What the proposing opponent gives.
-    give: SomeResources
-    # What the proposing opponent gets.
-    get: SomeResources
-
-
-# Withdraw an opponent's own proposal (O-TRADE-3).
-@with_config(_STRICT)
-class MoveWithdrawProposal(TypedDict):
-    type: Literal["withdraw_proposal"]
-
-
-# Build a ship (R-MAR-10 to R-MAR-12).
-@with_config(_STRICT)
-class MareasMoveBuildShip(TypedDict):
-    type: Literal["build_ship"]
-    # Where.
-    edge: Edge
-
-
-# Place a ship in setup or from a card (R-MAR-14).
-@with_config(_STRICT)
-class MareasMovePlaceShip(TypedDict):
-    type: Literal["place_ship"]
-    # Where.
-    edge: Edge
-
-
-# Move an open ship (R-MAR-15).
-@with_config(_STRICT)
-class MareasMoveMoveShip(TypedDict):
-    type: Literal["move_ship"]
-    # Where it is.
-    origin: Edge
-    # Where it goes.
-    edge: Edge
-
-
-# Move the corsair instead of the robber (R-MAR-41).
-@with_config(_STRICT)
-class MareasMoveMoveCorsair(TypedDict):
-    type: Literal["move_corsair"]
-    # Where it goes.
-    hex: Hex
-
-
-# Choose which ship the corsair captures (R-MAR-45).
-@with_config(_STRICT)
-class MareasMoveCaptureShip(TypedDict):
-    type: Literal["capture_ship"]
-    # Where it is.
-    edge: Edge
-
-
-# Ram the crag with a ship, which is spent (R-MAR-77).
-@with_config(_STRICT)
-class MareasMoveRam(TypedDict):
-    type: Literal["ram"]
-    # Where the ship is.
-    edge: Edge
-
-
-# Every move that Mareas adds.
-MareasMove = Annotated[
-    MareasMoveBuildShip
-    | MareasMovePlaceShip
-    | MareasMoveMoveShip
-    | MareasMoveMoveCorsair
-    | MareasMoveCaptureShip
-    | MareasMoveRam,
-    Field(discriminator="type"),
-]
-
-
-# A move of Mareas.
-@with_config(_STRICT)
-class MareasMoves(TypedDict):
-    type: Literal["mareas"]
-    # Which one.
-    move: MareasMove
-
-
-# Roads cost 1 wood for the rest of the turn (R-CARD-1).
-@with_config(_STRICT)
-class MurallasActionRoadCrew(TypedDict):
-    type: Literal["road_crew"]
-
-
-# Repair a ruin or build a wall, for free (R-CARD-2).
-@with_config(_STRICT)
-class MurallasActionMasons(TypedDict):
-    type: Literal["masons"]
-    # An own ruin, or an own standing city without a wall.
-    corner: Corner
-
-
-# Take what the own buildings on a hex yield (R-CARD-3).
-@with_config(_STRICT)
-class MurallasActionGoodSeam(TypedDict):
-    type: Literal["good_seam"]
-    # A hex with a number and an own building, without the robber.
-    hex: Hex
-
-
-# Move an own road with a loose end (R-CARD-4).
-@with_config(_STRICT)
-class MurallasActionNewRoute(TypedDict):
-    type: Literal["new_route"]
-    # The road to take away.
-    origin: Edge
-    # Where it goes: another edge where the player may build a road once the first one is gone.
-    to: Edge
-
-
-# Take 1 `tile`, and 1 more for each own wall (R-CARD-5).
-@with_config(_STRICT)
-class MurallasActionFullKilns(TypedDict):
-    type: Literal["full_kilns"]
-
-
-# The next trade with the supply gives 2 cards (R-CARD-6).
-@with_config(_STRICT)
-class MurallasActionMarketDay(TypedDict):
-    type: Literal["market_day"]
-
-
-# Each opponent with more cards gives one at random (R-CARD-7).
-@with_config(_STRICT)
-class MurallasActionToll(TypedDict):
-    type: Literal["toll"]
-
-
-# Swap up to 2 cards with an opponent (R-CARD-8).
-@with_config(_STRICT)
-class MurallasActionForcedBarter(TypedDict):
-    type: Literal["forced_barter"]
-    # The opponent.
-    seat: Seat
-    # The kind wanted.
-    get: CardKind
-    # Another kind, of which the player holds at least 2.
-    give: CardKind
-
-
-# Take 2 goods (R-CARD-9).
-@with_config(_STRICT)
-class MurallasActionTownFeast(TypedDict):
-    type: Literal["town_feast"]
-    # Which ones, the same or different, in the order of `Good`.
-    cards: Annotated[list[Good], Field(min_length=2, max_length=2)]
-
-
-# Take 1 resource of each kind of terrain that the own standing cities touch (R-CARD-10).
-@with_config(_STRICT)
-class MurallasActionCaravan(TypedDict):
-    type: Literal["caravan"]
-
-
-# All own banners that have not acted in this turn become ready and can act (R-CARD-11).
-@with_config(_STRICT)
-class MurallasActionAlarmBell(TypedDict):
-    type: Literal["alarm_bell"]
-
-
-# Recruit or promote a banner for free (R-CARD-12).
-@with_config(_STRICT)
-class MurallasActionLevy(TypedDict):
-    type: Literal["levy"]
-    # That of an own banner to promote it, or another to recruit one there.
-    corner: Corner
-
-
-# An opponent's banner rests and loses a rank (R-CARD-13).
-@with_config(_STRICT)
-class MurallasActionAmbush(TypedDict):
-    type: Literal["ambush"]
-    # Where it stands.
-    corner: Corner
-
-
-# Move the raid 2 days (R-CARD-14).
-@with_config(_STRICT)
-class MurallasActionScouts(TypedDict):
-    type: Literal["scouts"]
-    # Which way.
-    direction: MurallasWay
-
-
-# Protection until the player's next turn (R-CARD-15).
-@with_config(_STRICT)
-class MurallasActionSafeConduct(TypedDict):
-    type: Literal["safe_conduct"]
-
-
-# An action card that is played, told apart by its code, with its targets (contracts/murallas.md
-# section 9). In the move and in the event.
-MurallasAction = Annotated[
-    MurallasActionRoadCrew
-    | MurallasActionMasons
-    | MurallasActionGoodSeam
-    | MurallasActionNewRoute
-    | MurallasActionFullKilns
-    | MurallasActionMarketDay
-    | MurallasActionToll
-    | MurallasActionForcedBarter
-    | MurallasActionTownFeast
-    | MurallasActionCaravan
-    | MurallasActionAlarmBell
-    | MurallasActionLevy
-    | MurallasActionAmbush
-    | MurallasActionScouts
-    | MurallasActionSafeConduct,
-    Field(discriminator="type"),
-]
-
-
-# Raise a branch by one level (R-BRANCH-2).
-@with_config(_STRICT)
-class MurallasMoveImprove(TypedDict):
-    type: Literal["improve"]
-    # Which one.
-    branch: MurallasBranch
-    # The standing city for the landmark, exactly when this level takes it (O-MMOVE-2,
-    # R-MARK-3). Otherwise null.
-    site: Corner | None
-
-
-# Put a wall around an own standing city (R-WALL-1).
-@with_config(_STRICT)
-class MurallasMoveBuildWall(TypedDict):
-    type: Literal["build_wall"]
-    # Where.
-    corner: Corner
-
-
-# Make an own ruin a standing city again (R-RUIN-3).
-@with_config(_STRICT)
-class MurallasMoveRepair(TypedDict):
-    type: Literal["repair"]
-    # Where.
-    corner: Corner
-
-
-# Put a new banner on the board (R-BAN-1).
-@with_config(_STRICT)
-class MurallasMoveRecruit(TypedDict):
-    type: Literal["recruit"]
-    # Where.
-    corner: Corner
-
-
-# Raise an own banner by one rank (R-BAN-2).
-@with_config(_STRICT)
-class MurallasMovePromote(TypedDict):
-    type: Literal["promote"]
-    # Where it stands.
-    corner: Corner
-
-
-# Make an own resting banner ready (R-BAN-3).
-@with_config(_STRICT)
-class MurallasMoveRally(TypedDict):
-    type: Literal["rally"]
-    # Where it stands.
-    corner: Corner
-
-
-# Move an own ready banner along own roads (R-BAN-5, R-BAN-6).
-@with_config(_STRICT)
-class MurallasMoveMarch(TypedDict):
-    type: Literal["march"]
-    # Where it stands.
-    origin: Corner
-    # Where it goes.
-    to: Corner
-
-
-# An own ready banner drives the robber away (R-BAN-8). He moves in the next phase.
-@with_config(_STRICT)
-class MurallasMoveChaseRobber(TypedDict):
-    type: Literal["chase_robber"]
-    # Where the banner stands.
-    corner: Corner
-
-
-# Choose the standing city that the raid sacks (R-RAID-8).
-@with_config(_STRICT)
-class MurallasMoveYieldCity(TypedDict):
-    type: Literal["yield_city"]
-    # One of the own.
-    corner: Corner
-
-
-# Choose where the displaced banner withdraws (R-BAN-7).
-@with_config(_STRICT)
-class MurallasMoveRetreat(TypedDict):
-    type: Literal["retreat"]
-    # Where it goes.
-    corner: Corner
-
-
-# Play an action card (R-DECK-3).
-@with_config(_STRICT)
-class MurallasMovePlayAction(TypedDict):
-    type: Literal["play_action"]
-    # The card, with everything it needs.
-    action: MurallasAction
-
-
-# Give an action card back for 1 good of its branch (R-DECK-5).
-@with_config(_STRICT)
-class MurallasMoveSellAction(TypedDict):
-    type: Literal["sell_action"]
-    # Which one.
-    card: MurallasActionCard
-
-
-# Every move that Murallas adds.
-MurallasMove = Annotated[
-    MurallasMoveImprove
-    | MurallasMoveBuildWall
-    | MurallasMoveRepair
-    | MurallasMoveRecruit
-    | MurallasMovePromote
-    | MurallasMoveRally
-    | MurallasMoveMarch
-    | MurallasMoveChaseRobber
-    | MurallasMoveYieldCity
-    | MurallasMoveRetreat
-    | MurallasMovePlayAction
-    | MurallasMoveSellAction,
-    Field(discriminator="type"),
-]
-
-
-# A move of Murallas.
-@with_config(_STRICT)
-class MurallasMoves(TypedDict):
-    type: Literal["murallas"]
-    # Which one.
-    move: MurallasMove
-
-
 # A move that belongs to an expansion.
 ExpansionMove = Annotated[
     MareasMoves | CaravanasMoves | VoyagesMoves | MurallasMoves,
@@ -3388,7 +3461,7 @@ class EventDiceRolled(TypedDict):
     dice: Dice
 
 
-# A kind of card the supply could not pay in full (R-PROD-5, R-PROD-6, R-GOOD-2).
+# A kind of card the supply could not pay in full (R-PROD-5, R-PROD-6).
 @with_config(_STRICT)
 class Shortage(TypedDict):
     # The kind of card.
@@ -3506,8 +3579,7 @@ class EventSettlementBuilt(TypedDict):
     source: Literal["setup", "purchase"]
 
 
-# A settlement became a city (R-BLD-7), or a city was placed for free in round 1 of the setup of
-# Murallas (R-MUR-6). Audience: `everyone`.
+# A settlement became a city (R-BLD-7). Audience: `everyone`.
 @with_config(_STRICT)
 class EventCityBuilt(TypedDict):
     type: Literal["city_built"]
@@ -3579,7 +3651,7 @@ class EventMonopolyTaken(TypedDict):
     losses: Annotated[list[MonopolyLoss], Field(min_length=0, max_length=5)]
 
 
-# How many cards a trade with the supply gave, when they are not 1 (R-CARD-6).
+# How many cards a trade with the supply gave, when they are not 1 (R-CARD-5).
 ExtraCards = Annotated[int, Field(ge=2, le=2)]
 
 
@@ -3818,340 +3890,6 @@ class MareasEvents(TypedDict):
     type: Literal["mareas"]
     # What happened.
     event: MareasEvent
-
-
-# The event die, rolled with the two dice (R-EVENT-1). Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEventEventRolled(TypedDict):
-    type: Literal["event_rolled"]
-    # The active player.
-    seat: Seat
-    # What it shows.
-    face: MurallasFace
-
-
-# The raid moved: by the event die (R-EVENT-3) or by `scouts` (R-CARD-14). It always changes the
-# day. Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEventRaidMoved(TypedDict):
-    type: Literal["raid_moved"]
-    # The day it was on.
-    origin: Annotated[int, Field(ge=0, le=5)]
-    # The day it is on now. On day 6 it attacks at once (R-RAID-1).
-    day: Annotated[int, Field(ge=0, le=6)]
-
-
-# The raid attacked (R-RAID-1 to R-RAID-4). All banners rest and the raid is on day 0 again
-# (R-RAID-9). Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEventRaidAttacked(TypedDict):
-    type: Literal["raid_attacked"]
-    # Its strength (R-RAID-2).
-    strength: Annotated[int, Field(ge=0, le=27)]
-    # By seat (R-RAID-3).
-    shares: Annotated[list[MurallasShare], Field(min_length=3, max_length=6)]
-    # Whether the defence held (R-RAID-4).
-    held: bool
-
-
-# The best defender took a laurel (R-RAID-5). Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEventLaurelWon(TypedDict):
-    type: Literal["laurel_won"]
-    # Who.
-    seat: Seat
-
-
-# Cards from the supply: after a defence without a laurel (R-RAID-6), from `good_seam`,
-# `full_kilns`, `town_feast` or `caravan`, or for an action card that was sold (R-DECK-5). Not
-# sent when there is none. Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEventCardsTaken(TypedDict):
-    type: Literal["cards_taken"]
-    # Who took them.
-    seat: Seat
-    # What they took.
-    cards: SomeResources
-
-
-# A wall was lost in place of its city (R-RAID-8). Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEventWallLost(TypedDict):
-    type: Literal["wall_lost"]
-    # Its owner.
-    seat: Seat
-    # Where.
-    corner: Corner
-
-
-# A city became a ruin (R-RAID-8). Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEventCityRuined(TypedDict):
-    type: Literal["city_ruined"]
-    # Its owner.
-    seat: Seat
-    # Where.
-    corner: Corner
-
-
-# The event die made a banner ready (R-EVENT-3). Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEventBannerMustered(TypedDict):
-    type: Literal["banner_mustered"]
-    # Its owner.
-    seat: Seat
-    # Where.
-    corner: Corner
-
-
-# An action card was drawn. Sent to everyone except who drew it (O-MVIEW-4). Audience:
-# `everyone`.
-@with_config(_STRICT)
-class MurallasEventActionDrawnHidden(TypedDict):
-    type: Literal["action_drawn_hidden"]
-    # Who drew it.
-    seat: Seat
-    # From which deck.
-    branch: MurallasBranch
-
-
-# An action card was sold. Sent to everyone except who sold it (O-MVIEW-4). Audience:
-# `everyone`.
-@with_config(_STRICT)
-class MurallasEventActionSoldHidden(TypedDict):
-    type: Literal["action_sold_hidden"]
-    # Who sold it.
-    seat: Seat
-    # To which deck it went back.
-    branch: MurallasBranch
-
-
-# An action card was played (R-DECK-3). Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEventActionPlayed(TypedDict):
-    type: Literal["action_played"]
-    # Who did it.
-    seat: Seat
-    # The card with its targets.
-    action: MurallasAction
-
-
-# A branch came to a new level (R-BRANCH-2). Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEventBranchRaised(TypedDict):
-    type: Literal["branch_raised"]
-    # Who did it.
-    seat: Seat
-    # Which one.
-    branch: MurallasBranch
-    # The new level.
-    level: Annotated[int, Field(ge=1, le=4)]
-
-
-# A landmark was taken (R-MARK-1 to R-MARK-3). Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEventLandmarkTaken(TypedDict):
-    type: Literal["landmark_taken"]
-    # The new holder.
-    seat: Seat
-    # Which one.
-    branch: MurallasBranch
-    # Where it stands now.
-    corner: Corner
-    # Who held it, or null.
-    previous: Seat | None
-
-
-# A wall was built: paid (R-WALL-1), or free with `masons` (R-CARD-2). Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEventWallBuilt(TypedDict):
-    type: Literal["wall_built"]
-    # Its owner.
-    seat: Seat
-    # Where.
-    corner: Corner
-
-
-# A ruin is a standing city again: paid (R-RUIN-3), or free with `masons` (R-CARD-2). Audience:
-# `everyone`.
-@with_config(_STRICT)
-class MurallasEventCityRepaired(TypedDict):
-    type: Literal["city_repaired"]
-    # Its owner.
-    seat: Seat
-    # Where.
-    corner: Corner
-
-
-# A new banner, of rank 1 and resting: paid (R-BAN-1), or free with `levy` (R-CARD-12).
-# Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEventBannerRecruited(TypedDict):
-    type: Literal["banner_recruited"]
-    # Its owner.
-    seat: Seat
-    # Where.
-    corner: Corner
-
-
-# A banner rose by one rank: paid (R-BAN-2), or free with `levy` (R-CARD-12). Audience:
-# `everyone`.
-@with_config(_STRICT)
-class MurallasEventBannerPromoted(TypedDict):
-    type: Literal["banner_promoted"]
-    # Its owner.
-    seat: Seat
-    # Where.
-    corner: Corner
-    # The new rank.
-    rank: Annotated[int, Field(ge=2, le=3)]
-
-
-# A resting banner became ready (R-BAN-3). Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEventBannerRallied(TypedDict):
-    type: Literal["banner_rallied"]
-    # Its owner.
-    seat: Seat
-    # Where.
-    corner: Corner
-
-
-# A banner marched, and rests now (R-BAN-5). Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEventBannerMarched(TypedDict):
-    type: Literal["banner_marched"]
-    # Its owner.
-    seat: Seat
-    # Where it was.
-    origin: Corner
-    # Where it is now.
-    to: Corner
-
-
-# A march displaced this banner (R-BAN-6). Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEventBannerDisplaced(TypedDict):
-    type: Literal["banner_displaced"]
-    # Its owner.
-    seat: Seat
-    # Where it stood.
-    corner: Corner
-
-
-# The displaced banner withdrew, and rests now (R-BAN-7). Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEventBannerRetreated(TypedDict):
-    type: Literal["banner_retreated"]
-    # Its owner.
-    seat: Seat
-    # Where it was.
-    origin: Corner
-    # Where it is now.
-    to: Corner
-
-
-# The displaced banner had nowhere to go: its owner can recruit it again (R-BAN-7). Audience:
-# `everyone`.
-@with_config(_STRICT)
-class MurallasEventBannerDismissed(TypedDict):
-    type: Literal["banner_dismissed"]
-    # Its owner.
-    seat: Seat
-    # Where it stood.
-    corner: Corner
-
-
-# A banner drove the robber away, and rests now (R-BAN-8). `robber_moved` tells where he goes.
-# Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEventRobberChased(TypedDict):
-    type: Literal["robber_chased"]
-    # Its owner.
-    seat: Seat
-    # Where the banner stands.
-    corner: Corner
-
-
-# A `forced_barter`, open to all (O-MVIEW-5). Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEventBartered(TypedDict):
-    type: Literal["bartered"]
-    # Who did it.
-    seat: Seat
-    # The opponent.
-    victim: Seat
-    # What the player asked for.
-    get: CardKind
-    # What the player gave.
-    give: CardKind
-    # How many cards of each went over. 0 if the opponent had none.
-    count: Annotated[int, Field(ge=0, le=2)]
-
-
-# An `ambush`: this banner rests, and has lost a rank if it had more than 1 (R-CARD-13).
-# Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEventBannerAmbushed(TypedDict):
-    type: Literal["banner_ambushed"]
-    # Its owner.
-    seat: Seat
-    # Where.
-    corner: Corner
-    # Its rank now.
-    rank: MurallasRank
-
-
-# A `new_route`: a road went to another edge (R-CARD-4). Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEventRoadMoved(TypedDict):
-    type: Literal["road_moved"]
-    # Its owner.
-    seat: Seat
-    # Where it was.
-    origin: Edge
-    # Where it is now.
-    to: Edge
-
-
-# Every event of Murallas that everyone may see. Audience: `everyone`.
-MurallasEvent = Annotated[
-    MurallasEventEventRolled
-    | MurallasEventRaidMoved
-    | MurallasEventRaidAttacked
-    | MurallasEventLaurelWon
-    | MurallasEventCardsTaken
-    | MurallasEventWallLost
-    | MurallasEventCityRuined
-    | MurallasEventBannerMustered
-    | MurallasEventActionDrawnHidden
-    | MurallasEventActionSoldHidden
-    | MurallasEventActionPlayed
-    | MurallasEventBranchRaised
-    | MurallasEventLandmarkTaken
-    | MurallasEventWallBuilt
-    | MurallasEventCityRepaired
-    | MurallasEventBannerRecruited
-    | MurallasEventBannerPromoted
-    | MurallasEventBannerRallied
-    | MurallasEventBannerMarched
-    | MurallasEventBannerDisplaced
-    | MurallasEventBannerRetreated
-    | MurallasEventBannerDismissed
-    | MurallasEventRobberChased
-    | MurallasEventBartered
-    | MurallasEventBannerAmbushed
-    | MurallasEventRoadMoved,
-    Field(discriminator="type"),
-]
-
-
-# An event of Murallas. Audience: `everyone`.
-@with_config(_STRICT)
-class MurallasEvents(TypedDict):
-    type: Literal["murallas"]
-    # What happened.
-    event: MurallasEvent
 
 
 # Where a piece comes from: free in setup, or bought.
@@ -4449,61 +4187,6 @@ class EventExpansion(TypedDict):
     event: ExpansionEvent
 
 
-# The kind of an action card that only its owner knows (O-MVIEW-4). Audience: `seat`.
-MurallasHiddenCard = MurallasActionCard
-
-
-# An action card was drawn. Sent to who drew it in place of `action_drawn_hidden` (O-MVIEW-4).
-# Audience: `seat`.
-@with_config(_STRICT)
-class MurallasSecretActionDrawn(TypedDict):
-    type: Literal["action_drawn"]
-    # Who drew it.
-    seat: Seat
-    # The card.
-    card: MurallasHiddenCard
-
-
-# An action card was sold. Sent to who sold it in place of `action_sold_hidden` (O-MVIEW-4).
-# Audience: `seat`.
-@with_config(_STRICT)
-class MurallasSecretActionSold(TypedDict):
-    type: Literal["action_sold"]
-    # Who sold it.
-    seat: Seat
-    # The card.
-    card: MurallasHiddenCard
-
-
-# Every event of Murallas for one seat only. Audience: `seat`.
-MurallasSecret = Annotated[
-    MurallasSecretActionDrawn | MurallasSecretActionSold,
-    Field(discriminator="type"),
-]
-
-
-# An event of Murallas for one seat only. Audience: `seat`.
-@with_config(_STRICT)
-class MurallasSecrets(TypedDict):
-    type: Literal["murallas"]
-    # What happened.
-    event: MurallasSecret
-
-
-# An event of an expansion that names something hidden. An expansion without such events has no
-# member here. Audience: `seat`.
-ExpansionSecret = MurallasSecrets
-
-
-# Something of the expansion happened that only some may know. The others get an `expansion`
-# event in its place. Audience: `seat`.
-@with_config(_STRICT)
-class EventExpansionSecret(TypedDict):
-    type: Literal["expansion_secret"]
-    # What.
-    event: ExpansionSecret
-
-
 # The game ended (R-WIN-2). It is always the last event. Audience: `everyone`.
 @with_config(_STRICT)
 class EventGameFinished(TypedDict):
@@ -4582,8 +4265,7 @@ GameEvent = Annotated[
     | EventExpansion
     | EventGameFinished
     | EventTheftSeen
-    | EventDevelopmentBoughtSeen
-    | EventExpansionSecret,
+    | EventDevelopmentBoughtSeen,
     Field(discriminator="type"),
 ]
 
@@ -4694,11 +4376,11 @@ class LegalMoves(TypedDict):
     # The seat of the view.
     seat: Seat
     # Every legal move except those covered by `limit`: in the order of `Move`, and those of an
-    # expansion or an action card in the order of their own union, then ascending by each field
-    # in key order; a value of an enum counts by its place in that enum, null comes before any
-    # number, and a set of cards by comparing its counts in the order of `CardKind` as numbers,
-    # lowest first. A `confirm_trade` is listed only if this seat can pay it, so this list must
-    # reach only this seat (O-TRADE-6, O-TRADE-10).
+    # expansion or an edict in the order of their own union, then ascending by each field in key
+    # order; a value of an enum counts by its place in that enum, null comes before any number,
+    # and a set of cards by comparing its counts in the order of `CardKind` as numbers, lowest
+    # first. A `confirm_trade` is listed only if this seat can pay it, so this list must reach
+    # only this seat (O-TRADE-6, O-TRADE-10).
     moves: list[Move]
     # The moves given as limits, or null if none is legal.
     limit: Limit | None

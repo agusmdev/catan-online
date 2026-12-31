@@ -32,7 +32,7 @@ export const termWords = {
   ruin: { gender: 'f', one: 'ciudad en ruinas', many: 'ciudades en ruinas' },
   banner: { gender: 'm', one: 'estandarte', many: 'estandartes' },
   raid: { gender: 'f', one: 'Mesnada del Cuervo', many: 'Mesnadas del Cuervo' },
-  action_card: { gender: 'm', one: 'edicto', many: 'edictos' },
+  edict: { gender: 'm', one: 'edicto', many: 'edictos' },
   // Terrains
   forest: { gender: 'm', one: 'bosque', many: 'bosques' },
   hills: { gender: 'm', one: 'cerro', many: 'cerros' },

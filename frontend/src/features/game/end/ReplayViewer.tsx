@@ -19,6 +19,7 @@ import { t } from '@/i18n/es'
 import type { GameEvent, PublicView } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 import type { FinishedGame, ReplayStep } from '@/types/finished-game'
+import { kindsOf } from '../hand/kinds'
 import { ResourceHand } from '../hand/ResourceHand'
 import { SupplyPanel } from '../hand/SupplyPanel'
 import { diceOf } from '../screen/table'
@@ -103,7 +104,11 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
   )
   const hand = view.type === 'seat' && (
     <div className="shrink-0 overflow-x-auto overflow-y-clip px-2 pb-1">
-      <ResourceHand cards={view.own.resources} className={cn('mx-auto', isSide && 'max-w-76')} />
+      <ResourceHand
+        cards={view.own.resources}
+        kinds={kindsOf(view.public)}
+        className={cn('mx-auto', isSide && 'max-w-76')}
+      />
     </div>
   )
 
@@ -178,6 +183,7 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
                 names,
                 me,
                 board: view.public.board,
+                view: view.public,
               })}
             </p>
           ))}
@@ -275,7 +281,11 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
                 value: 'bank',
                 label: t.game.screen.bank,
                 content: (
-                  <SupplyPanel supply={view.public.supply} deckCards={deckOf(view.public)} />
+                  <SupplyPanel
+                    supply={view.public.supply}
+                    deckCards={deckOf(view.public)}
+                    kinds={kindsOf(view.public)}
+                  />
                 ),
               },
             ]}

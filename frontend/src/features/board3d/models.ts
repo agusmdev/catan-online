@@ -17,6 +17,7 @@ import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { files } from 'virtual:assets3d'
 import type { Expansion, ExpansionType, Scene3D } from '@/features/expansions/parts'
 import { isOwnFile } from '@/features/expansions/registry'
+import { clearingDepth, markClearings, withClearings } from './clearing'
 import { LOOKS, type Level } from './level'
 import type { ModelFile } from './model-files'
 import { playerMaterial, simpleMaterial } from './materials'
@@ -32,18 +33,21 @@ export interface Part {
   isPlayer: boolean
   /** The lines around a piece: drawn after it, and without a shadow. */
   isOutline?: boolean
+  /** For its shadow, when its points do not stay where the file has them. */
+  depth?: Material
 }
 export interface Model {
   parts: Part[]
   /** From a file, not one of our simple shapes. */
   isFinished: boolean
+  /** Of a land: how high its ground is at each place of `Scene3D.clearings`. */
+  grounds?: readonly number[]
 }
 
 /** The name of the material on the parts that carry the player, and the largest low texture. */
 const PLAYER = 'player'
-/** The materials with a picture of what shines, by their family. Above 2 it turns white. */
-const SHINING = new Set(['pieces', 'caravanas'])
-const LANTERN_LIGHT = 1.5
+/** How strong the lights of a family burn by night, by its material. Above 2 they turn white. */
+const SHINING: Readonly<Record<string, number>> = { pieces: 1.5, caravanas: 1.5, murallas: 0.7 }
 const LOW_TEXTURE = 1024
 
 /** What to look for, best first: `terrain_forest_a_low`, `terrain_forest_low`, `terrain_forest_a`… */
@@ -294,11 +298,12 @@ export class Models {
 
   /** The lantern of the robber and the fires of an expansion burn by night. True when something changed. */
   lightLantern(isNight: boolean): boolean {
-    const light = isNight ? LANTERN_LIGHT : 0
     let hasChanged = false
     for (const { parts } of this.made.values()) {
       for (const { material } of parts) {
-        if (!SHINING.has(material.name) || !(material instanceof MeshStandardMaterial)) continue
+        const strength = SHINING[material.name]
+        if (!strength || !(material instanceof MeshStandardMaterial)) continue
+        const light = isNight ? strength : 0
         hasChanged ||= material.emissiveIntensity !== light
         material.emissiveIntensity = light
       }
@@ -320,21 +325,31 @@ export class Models {
     if (!root) return null
     root.updateWorldMatrix(true, true)
     const parts: Part[] = []
+    // On land, what an expansion puts there needs room.
+    const clearings = node.startsWith('terrain_') ? this.own?.clearings : undefined
+    let grounds: readonly number[] | undefined
     root.traverse(object => {
       if (!(object instanceof Mesh)) return
-      const placed = moved(object.geometry as BufferGeometry, object.matrixWorld)
+      let placed = moved(object.geometry as BufferGeometry, object.matrixWorld)
+      if (clearings) {
+        // The file may come again for another table: its own shape stays as it is.
+        placed = placed.clone()
+        grounds = markClearings(placed, clearings)
+        withClearings(object.material as Material)
+      }
       const geometry = LOOKS[this.level].shadows > 0 ? castersFirst(placed) : placed
       const material = object.material as Material
       parts.push({
         geometry,
         material: isOutlined(node) ? outlined(material, node) : material,
         isPlayer: material.name === PLAYER,
+        ...(clearings && { depth: clearingDepth() }),
       })
     })
     if (parts.length > 0 && isOutlined(node)) {
       parts.push({ ...outlineOf(node), isPlayer: false, isOutline: true })
     }
-    return parts.length > 0 ? { parts, isFinished: true } : null
+    return parts.length > 0 ? { parts, isFinished: true, grounds } : null
   }
 
   dispose() {

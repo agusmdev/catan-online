@@ -20,10 +20,7 @@ const TRADE = <SheetIcon name="trade" />
 const CROWN = <SheetIcon name="host" />
 
 /** By event of the base game. An expansion has its own signs. */
-const ICON: Record<
-  Exclude<GameEvent['type'], 'expansion' | 'expansion_secret'>,
-  React.ReactNode
-> = {
+const ICON: Record<Exclude<GameEvent['type'], 'expansion'>, React.ReactNode> = {
   first_player_rolled: DICE,
   first_player_tied: DICE,
   first_player_chosen: FLAG,
@@ -57,7 +54,7 @@ const ICON: Record<
 }
 
 function EventSign({ event }: { event: GameEvent }) {
-  if (event.type !== 'expansion' && event.type !== 'expansion_secret') return ICON[event.type]
+  if (event.type !== 'expansion') return ICON[event.type]
   const { EventIcon } = partsOf(event.event)
   return <EventIcon event={event.event} />
 }
@@ -134,6 +131,7 @@ export function EventLog({ moves, view, names, players, me, className }: EventLo
                       names,
                       me,
                       board: view.board,
+                      view,
                     })}
                     {note && <span className="text-muted-foreground"> ({note})</span>}
                   </span>

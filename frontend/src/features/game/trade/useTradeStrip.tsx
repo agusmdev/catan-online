@@ -4,7 +4,7 @@ import { t } from '@/i18n/es'
 import type { Move, Seat, View } from '@/lib/engine/contract'
 import type { LegalLookup } from '@/lib/engine/legal-lookup'
 import type { LoggedMove } from '@/lib/socket/machine'
-import { totalOf } from '../hand/resources'
+import { missingFrom, totalOf } from '../hand/resources'
 import { MoveButton } from './MoveButton'
 import { AnswerSign, answersOf, hasOpenTrades } from './OpenTrades'
 import { TermsLine } from './TermsLine'
@@ -13,7 +13,6 @@ import {
   lastEnding,
   mainPhase,
   mirrored,
-  missingFrom,
   seatOf,
   termsOf,
   type Ending,

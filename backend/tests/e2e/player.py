@@ -12,6 +12,8 @@ if TYPE_CHECKING:
     import random
 
 RESOURCES = ("wood", "brick", "wool", "wheat", "ore")
+# The second kind of card, which only Murallas has (R-SHOP-3).
+GOODS = ("tile", "ale", "steel")
 COSTS = {
     "city": {"wheat": 2, "ore": 3},
     "settlement": {"wood": 1, "brick": 1, "wool": 1, "wheat": 1},
@@ -23,17 +25,28 @@ Move = dict[str, Any]
 
 
 def cards(**counts: int) -> dict[str, int]:
-    return {resource: counts.get(resource, 0) for resource in RESOURCES}
+    """A set of cards as the contract writes it: a good has a key only if it is there."""
+    goods = {good: counts[good] for good in GOODS if counts.get(good)}
+    return {resource: counts.get(resource, 0) for resource in RESOURCES} | goods
+
+
+def kinds_of(view: Any) -> tuple[str, ...]:
+    """The kinds of cards that this game has."""
+    return (*RESOURCES, *GOODS) if _is_murallas(view) else RESOURCES
+
+
+def _is_murallas(view: Any) -> bool:
+    return bool(view["public"].get("expansion", {}).get("type") == "murallas")
 
 
 def _sample(hand: dict[str, int], count: int, rng: random.Random) -> dict[str, int]:
-    pool = [resource for resource in RESOURCES for _ in range(hand[resource])]
+    pool = [kind for kind in (*RESOURCES, *GOODS) for _ in range(hand.get(kind, 0))]
     picked = rng.sample(pool, count)
-    return cards(**{resource: picked.count(resource) for resource in RESOURCES})
+    return cards(**{kind: picked.count(kind) for kind in picked})
 
 
 def can_pay(hand: dict[str, int], price: dict[str, int]) -> bool:
-    return all(hand[resource] >= price[resource] for resource in price)
+    return all(hand.get(kind, 0) >= price[kind] for kind in price)
 
 
 def choose(view: Any, rng: random.Random) -> Move | None:
@@ -66,6 +79,13 @@ def _improvise(view: Any, rng: random.Random) -> Move | None:
 
     if (offered := _finish_offer(view, by_type, rng)) is not None:
         return offered
+    if _is_murallas(view) and rng.random() < 0.6:
+        # Edicts and marches above all: bots seldom need them.
+        own: dict[str, list[Move]] = {}
+        for move in by_type.get("expansion", []):
+            own.setdefault(move["move"]["move"]["type"], []).append(move)
+        if own:
+            return rng.choice(own.get("proclaim") or own[rng.choice([*own])])
     for kind, chance in (
         ("build_city", 1),
         ("build_settlement", 1),
@@ -80,16 +100,16 @@ def _improvise(view: Any, rng: random.Random) -> Move | None:
             return rng.choice(by_type[kind])
     hand = view["own"]["resources"]
     if limit is not None and rng.random() < 0.5:
-        return _offer(hand, rng)
+        return _offer(hand, kinds_of(view), rng)
     return _useful_supply_trade(hand, by_type, rng) or {"type": "end_turn"}
 
 
-def _offer(hand: dict[str, int], rng: random.Random) -> Move:
+def _offer(hand: dict[str, int], kinds: tuple[str, ...], rng: random.Random) -> Move:
     """Offer one card for another. Half of the time it is a bluff if it can be."""
-    held = [resource for resource in RESOURCES if hand[resource]]
-    missing = [resource for resource in RESOURCES if not hand[resource]]
+    held = [kind for kind in kinds if hand.get(kind)]
+    missing = [kind for kind in kinds if not hand.get(kind)]
     give = rng.choice(missing if missing and (not held or rng.random() < 0.5) else held)
-    get = rng.choice([resource for resource in RESOURCES if resource != give])
+    get = rng.choice([kind for kind in kinds if kind != give])
     return {"type": "offer_trade", "give": cards(**{give: 1}), "get": cards(**{get: 1})}
 
 
@@ -113,8 +133,9 @@ def _answer(view: Any, by_type: Any, limit: Any, rng: random.Random) -> Move | N
     if "accept_trade" in by_type and rng.random() < 0.8:
         return by_type["accept_trade"][0]
     if limit is not None and rng.random() < 0.2:
-        give = rng.choice([r for r in RESOURCES if limit["cards"][r]])
-        get = rng.choice([r for r in RESOURCES if r != give])
+        kinds = kinds_of(view)
+        give = rng.choice([kind for kind in kinds if limit["cards"].get(kind)])
+        get = rng.choice([kind for kind in kinds if kind != give])
         return {
             "type": "propose_trade",
             "turn": phase["turn"]["number"],
@@ -135,7 +156,7 @@ def _useful_supply_trade(
             trade
             for trade in trades
             if trade["get"] in missing
-            and hand[trade["give"]] - trade["rate"] >= cost[trade["give"]]
+            and hand[trade["give"]] - trade["rate"] >= cost.get(trade["give"], 0)
         ]
         if useful:
             return min(useful, key=lambda trade: (trade["rate"], rng.random()))

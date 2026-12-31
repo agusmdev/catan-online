@@ -11,18 +11,16 @@ import type {
   Edge,
   Hex,
   PublicView,
-  Resource,
   ResourceCounts,
   Seat,
 } from '@/lib/engine/contract'
-import { RESOURCE_VALUES } from '@/lib/engine/contract'
-import { isResource } from '@/features/game/hand/resources'
+import { CARD_KIND_VALUES } from '@/lib/engine/contract'
 import { produced, started, type Harvest, type MoveStep } from '@/features/game/motion/scenes'
 
 /** Something outside the island: a player (with a card: that pile of theirs), the bank, the deck. */
 export type Anchor =
-  | { seat: Seat; card?: Resource }
-  | { bank: Resource | 'deck' }
+  | { seat: Seat; card?: CardKind }
+  | { bank: CardKind | 'deck' }
   /** Where the screen shows the dice of the turn. */
   | { lies: 'dice' }
 
@@ -52,7 +50,7 @@ export type Act =
 export type Paper =
   | { kind: 'sum'; at: number; seat: Seat; dice: Dice; stays: boolean }
   /** `card` is null when this viewer may not know it. `side` bends the way, so rows pass by. */
-  | { kind: 'card'; at: number; card: Resource | null; from: Anchor; to: Anchor; side: number }
+  | { kind: 'card'; at: number; card: CardKind | null; from: Anchor; to: Anchor; side: number }
   | { kind: 'played'; at: number; card: DevelopmentCard; from: Anchor }
   | { kind: 'gain'; at: number; seat: Seat; cards: Partial<ResourceCounts> }
   | { kind: 'award'; at: number; award: Award; from: Seat | null; to: Seat | null }
@@ -96,7 +94,7 @@ export const inRow = (index: number, count: number, gap: number, longest: number
 export const walkTime = (length: number) => 380 + 260 * Math.sqrt(length)
 
 const cardsOf = (cards: Partial<ResourceCounts>) =>
-  RESOURCE_VALUES.flatMap(card =>
+  CARD_KIND_VALUES.flatMap(card =>
     Array.from({ length: Math.min(MOST_CARDS, cards[card] ?? 0) }, () => card)
   )
 
@@ -117,7 +115,7 @@ export function storyOf({ events, origin, view }: MoveStep, me: Seat | null) {
   const tellBy = (ms: number) => (told = Math.max(told, ms))
 
   const isOwn = (seat: Seat) => seat === me && origin === 'player'
-  const deal = (cards: Resource[], from: Seat | null, to: Seat | null, side: number, wait = 0) => {
+  const deal = (cards: CardKind[], from: Seat | null, to: Seat | null, side: number, wait = 0) => {
     cards.forEach((card, index) =>
       papers.push({
         kind: 'card',
@@ -200,9 +198,7 @@ export function storyOf({ events, origin, view }: MoveStep, me: Seat | null) {
       }
       case 'theft_seen':
       case 'theft_hidden': {
-        // Goods have no picture yet: they pass face down.
-        const card =
-          event.type === 'theft_seen' && isResource(event.resource) ? event.resource : null
+        const card = event.type === 'theft_seen' ? event.resource : null
         const from: Anchor = { seat: event.victim, card: card ?? undefined }
         const to: Anchor = { seat: event.thief, card: card ?? undefined }
         papers.push({ kind: 'card', at, card, from, to, side: 1 })
@@ -214,8 +210,7 @@ export function storyOf({ events, origin, view }: MoveStep, me: Seat | null) {
         break
       case 'supply_traded': {
         const { give, rate, get, count = 1 } = event
-        const some = (kind: CardKind, length: number) =>
-          isResource(kind) ? Array.from({ length }, () => kind) : []
+        const some = (kind: CardKind, length: number) => Array.from({ length }, () => kind)
         deal(some(give, rate), event.seat, null, 1)
         deal(some(get, count), null, event.seat, 1, 260)
         break

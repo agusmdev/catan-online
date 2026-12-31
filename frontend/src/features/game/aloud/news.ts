@@ -3,11 +3,10 @@ import type { GameEvent, ResourceCounts, Seat, View, ViewPhase } from '@/lib/eng
 import type { LoggedMove } from '@/lib/socket/machine'
 import { partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
-import { NO_RESOURCES, totalOf } from '../hand/resources'
+import { missingFrom, NO_RESOURCES, totalOf } from '../hand/resources'
 import { askedPiece } from '../placing/pieces'
 import { isPartnerNumber, isPartnerPart } from '../status/partner'
 import { eventActor, eventSentence } from '../status/event-sentence'
-import { missingFrom } from '../trade/trade-state'
 import { isAsked } from '../trade/useTradeStrip'
 import { turnPrompt } from '../status/turn-prompt'
 
@@ -88,6 +87,7 @@ function changesOfEvent(event: GameEvent, move: LoggedMove, reader: Reader): Cha
       names,
       me,
       board: view.public.board,
+      view: view.public,
     })
   const isMine = eventActor(event) === me && me !== null
   const active = 'turn' in view.public.phase ? view.public.phase.turn.active : null
@@ -138,8 +138,6 @@ function changesOfEvent(event: GameEvent, move: LoggedMove, reader: Reader): Cha
       const isMinor = partsOf(event.event).isMinor?.(event.event)
       return [say(isMine ? 3 : isMinor ? 1 : 2, sentence())]
     }
-    case 'expansion_secret':
-      return [say(isMine ? 3 : 2, sentence())]
     case 'theft_empty':
     case 'theft_hidden':
     case 'theft_seen': {

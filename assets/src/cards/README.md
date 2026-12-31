@@ -28,17 +28,12 @@ uv run --script assets/src/cards/proof.py     # sheets to look at, in assets/src
 
 ## Murallas y Estandartes
 
-The cards are in `murallas.py`, the pictures of the action cards in `murallas_actions.py`, the icons in `murallas_icons.py`. The signs that the board uses too are in `../shared/murallas.py`. Look at them with `uv run --script assets/src/murallas/proof_cards.py --out DIR`.
+The awards are in `murallas.py`, the icons in `murallas_icons.py`. The signs that the board uses too are in `../shared/murallas.py`. The goods and the edicts have painted cards only: `../../src3d/murallas_cards`.
 
 | Names | What |
 |---|---|
-| `murallas/good-<tile, ale, steel>` | Goods. A square initial as on a resource, and a border of gold |
-| `murallas/action-<code>` | The 15 action cards. The code is that of section 9 of `contracts/murallas.md`, with hyphens: `murallas/action-road-crew` |
-| `murallas/back-<works, fair, watch>` | The backs of the three decks |
 | `murallas/award-<works, fair, watch, laurel>` | The three landmarks and the laurel, 1:1 |
-| `icons/murallas/<name>` | `works fair watch banner wall ruin repair raid laurel action-card march rally promote improve event-die`. They have a sheet of their own, `icons/murallas.svg`; in the app `iconUrl('murallas/banner')` |
-
-**A branch has three signs,** and all of them are in the left third of its cards: the colour of the border (teal, amber, navy: middle, light and dark, so they hold without colour), the round initial of the card, and a tab with the dividers, the scales or the helmet.
+| `icons/murallas/<name>` | `works fair watch banner wall ruin repair raid laurel edict march rise grow`. They have a sheet of their own, `icons/murallas.svg`; in the app `iconUrl('murallas/banner')` |
 
 ## Aguas sin nombre
 

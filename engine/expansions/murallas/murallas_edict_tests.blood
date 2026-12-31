@@ -1,0 +1,277 @@
+/// Murallas: the board of edicts and what each does (contracts/murallas.md section 8). Seat 0 has all three quarters in the
+/// city on 40, which touches hills, mountains and fields, and a good of each kind.
+namespace engine
+
+priv fn murallas_test_edicts(works: MurallasCard, fair: MurallasCard, watch: MurallasCard) -> State {
+    let state = murallas_test_main()
+    murallas_test_give(mut state, 0, [0, 0, 0, 0, 0, 1, 1, 1])
+    murallas_test_quarters(mut state, 40, 7)
+    murallas_test_board(mut state, works, fair, watch)
+    state
+}
+
+priv fn murallas_test_proclaim(state: State, edict: MurallasEdict, draws: Vec<u8> = []) -> Step fails { Refusal } { murallas_test_play(state, .Proclaim(edict), draws)? }
+
+priv fn murallas_test_proclaims(state: State, edict: MurallasEdict) -> str { murallas_test_answer(state, 0, .Proclaim(edict)) }
+
+test "R-EDICT-1, R-EDICT-2 and R-EDICT-3: an open edict costs a good of its kind, or nothing for two of them, and another of the kind takes its place" {
+    let state = murallas_test_edicts(.Masons, .Caravan, .AlarmBell)
+    murallas_test_banners(mut state, [[13, 0, 1]])
+    let s = murallas_test_proclaim(state, .AlarmBell)?
+    assert murallas_test_news(s) == [.EdictProclaimed { seat: 0, edict: .AlarmBell }, .EdictOpened(.AlarmBell)] && s.state.players[0].resources.by == [0, 0, 0, 0, 0, 1, 1, 1]
+    assert murallas_test_proclaim(state, .Masons)?.state.players[0].resources.by == [0, 0, 0, 0, 0, 0, 1, 1]
+    // Two copies are left of it, then three of levy, ambush and scouts: item 2 is a levy, and item 10 the last scouts.
+    for pair in [(1u8, MurallasCard.AlarmBell), (2, .Levy), (4, .Levy), (5, .Ambush), (8, .Scouts), (10, .Scouts), (11, .AlarmBell)] {
+        let mine = murallas_test_part(murallas_test_proclaim(state, .AlarmBell, [pair.0])?.state)
+        assert mine.board.by == [.Masons, .Caravan, pair.1] && mine.proclaimed.by == [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]
+    }
+    // Once in each turn, whatever its kind.
+    assert murallas_test_proclaims(s.state, .Masons) == "card_not_playable R-EDICT-2"
+    assert murallas_test_proclaims(state, .RoadCrew) == "card_not_playable R-EDICT-1" && murallas_test_proclaims(state, .Masons) == "ok"
+    let poor = state.clone()
+    poor.pay(0, ResourceCounts { by: [0, 0, 0, 0, 0, 1, 1, 1] })
+    assert murallas_test_proclaims(poor, .Masons) == "not_enough_cards R-EDICT-2" && murallas_test_proclaims(poor, .AlarmBell) == "ok"
+}
+
+test "R-EDICT-2: without the quarter in an own standing city an edict costs a good more" {
+    let state = murallas_test_edicts(.Masons, .Caravan, .AlarmBell)
+    murallas_test_banners(mut state, [[13, 0, 1]])
+    // The only city with quarters is a ruin, and a watch of an opponent does not help.
+    murallas_test_change(mut state, |mut mine| {
+        mine.ruins = [40]
+        mine.quarters.by[2] = [39, 40]
+    })
+    assert murallas_test_proclaims(state, .Masons) == "not_enough_cards R-EDICT-2"
+    assert murallas_test_proclaim(state, .AlarmBell)?.state.players[0].resources.by == [0, 0, 0, 0, 0, 1, 1, 0]
+    murallas_test_give(mut state, 0, [0, 0, 0, 0, 0, 1, 0, 0])
+    assert murallas_test_proclaim(state, .Masons)?.state.players[0].resources.by == [0, 0, 0, 0, 0, 0, 1, 1]
+    // Nor does it take a city at all.
+    let village = state.clone()
+    for corner in [31u8, 40] { village.buildings[corner] = .Some(Building { seat: 0, piece: .Settlement }) }
+    murallas_test_change(mut village, |mut mine| {
+        mine.ruins = []
+        mine.quarters.by = [[], [], []]
+    })
+    assert murallas_test_proclaim(village, .AlarmBell)?.state.players[0].resources.by == [0, 0, 0, 0, 0, 2, 1, 0]
+}
+
+test "R-EDICT-3, INV-M2 and O-MRAND-3: when no copy of a kind is left, all proclaimed ones of that kind go back first" {
+    let state = murallas_test_edicts(.RoadCrew, .Caravan, .AlarmBell)
+    murallas_test_change(mut state, |mut mine| {
+        // Of works only a masons can be drawn, and of fair nothing.
+        mine.proclaimed.by = [2, 2, 3, 3, 3, 3, 3, 2, 1, 1, 1, 1]
+    })
+    let last = murallas_test_part(murallas_test_proclaim(state, .RoadCrew, [7])?.state)
+    assert last.board.by[0] == .Masons && last.proclaimed.by == [3, 2, 3, 3, 3, 3, 3, 2, 1, 1, 1, 1]
+    // The one just proclaimed goes back too: item 11 of 12 is a caravan.
+    let again = murallas_test_part(murallas_test_proclaim(state, .Caravan, [11])?.state)
+    assert again.board.by[1] == .Caravan && again.proclaimed.by == [2, 2, 3, 3, 0, 0, 0, 0, 1, 1, 1, 1]
+}
+
+test "R-CARD-1: road_crew takes the brick from the price of every road of the turn" {
+    let state = murallas_test_edicts(.RoadCrew, .MarketDay, .AlarmBell)
+    murallas_test_give(mut state, 0, [3, 0, 0, 0, 0, 0, 0, 0])
+    let edge = edge_between(.Small, 36, 41) ?? 99
+    let next = edge_between(.Small, 30, 36) ?? 99
+    assert fixture_answer(state, 0, .Good(.BuildRoad(edge))) == "not_enough_cards R-BLD-1"
+    let crew = murallas_test_proclaim(state, .RoadCrew)?.state
+    let one = murallas_test_run(crew, 0, .BuildRoad(edge))?.state
+    let two = murallas_test_run(one, 0, .BuildRoad(next))?.state
+    assert two.players[0].resources.by == [1, 0, 0, 0, 0, 0, 1, 1] && two.roads[edge] == .Some(0)
+    // Not in the next turn.
+    let over = murallas_test_run(two, 0, .EndTurn)?.state
+    assert murallas_test_part(over).turn == MURALLAS_NEW_TURN && over.supply.of(.Tile) == 14
+    // R-EDICT-5: without a road left it does nothing, and it holds already.
+    let built = state.clone()
+    let laid = pieces_on_board(built.buildings, built.roads, 0).roads
+    for at in 0..72u64 {
+        if built.roads[at].is_some() || laid == 15 { continue }
+        built.roads[at] = .Some(0)
+        laid += 1
+    }
+    assert murallas_test_proclaims(built, .RoadCrew) == "illegal_target R-EDICT-5"
+    murallas_test_change(mut state, |mut mine| mine.turn.road_crew = true)
+    assert murallas_test_proclaims(state, .RoadCrew) == "illegal_target R-EDICT-5"
+}
+
+test "R-CARD-2: masons pay for the next quarter, however dear, and for no other" {
+    let state = murallas_test_edicts(.Masons, .MarketDay, .AlarmBell)
+    murallas_test_change(mut state, |mut mine| mine.quarters.by = [[40], [40], []])
+    let ready = murallas_test_proclaim(state, .Masons)?.state
+    assert ready.players[0].resources.by == [0, 0, 0, 0, 0, 0, 1, 1]
+    let s = murallas_test_play(ready, .OpenQuarter { corner: 40, quarter: .Watch })?.state
+    assert s.players[0].resources.by == [0, 0, 0, 0, 0, 0, 1, 1] && s.points(0) == 5
+    // The next one costs again: 1 good for the first of 31.
+    assert murallas_test_play(s, .OpenQuarter { corner: 31, quarter: .Watch })?.state.players[0].resources.by == [0, 0, 0, 0, 0, 0, 1, 0]
+    // R-EDICT-5: no city lacks a quarter, or they wait already.
+    murallas_test_change(mut state, |mut mine| mine.turn.masons = true)
+    assert murallas_test_proclaims(state, .Masons) == "illegal_target R-EDICT-5"
+    let full = murallas_test_edicts(.Masons, .MarketDay, .AlarmBell)
+    assert murallas_test_proclaims(full, .Masons) == "ok"
+    murallas_test_quarters(mut full, 31, 7)
+    assert murallas_test_proclaims(full, .Masons) == "illegal_target R-EDICT-5"
+}
+
+test "R-CARD-3 and R-EDICT-6: good_seam yields what the own buildings on a hex would" {
+    let state = murallas_test_edicts(.GoodSeam, .MarketDay, .AlarmBell)
+    state.buildings[35] = .Some(Building { seat: 0, piece: .Settlement })
+    // Hex 13, hills: the city on 40 and the settlement on 35. Others get nothing.
+    let s = murallas_test_proclaim(state, .GoodSeam(13))?
+    assert murallas_test_news(s) == [.EdictProclaimed { seat: 0, edict: .GoodSeam(13) }, .CardsTaken { seat: 0, cards: cards_of(.Brick, 3) }, .EdictOpened(.RoadCrew)] && s.state.players[1].resources.is_empty()
+    // A ruin yields 1.
+    let ruined = state.clone()
+    murallas_test_change(mut ruined, |mut mine| {
+        mine.ruins = [40]
+        mine.quarters.by[0] = [31, 40]
+    })
+    assert murallas_test_proclaim(ruined, .GoodSeam(13))?.state.players[0].resources.of(.Brick) == 2
+    // The desert, a hex of others, and the robber.
+    for hex in [0u8, 12] { assert murallas_test_proclaims(state, .GoodSeam(hex)) == "illegal_target R-CARD-3" }
+    let robbed = State { robber: 13, ..state.clone() }
+    assert murallas_test_proclaims(robbed, .GoodSeam(13)) == "illegal_target R-CARD-3"
+    // As far as the supply goes.
+    murallas_test_give(mut state, 1, [0, 18, 0, 0, 0, 0, 0, 0])
+    assert murallas_test_proclaim(state, .GoodSeam(13))?.state.players[0].resources.of(.Brick) == 1
+    murallas_test_give(mut state, 1, [0, 1, 0, 0, 0, 0, 0, 0])
+    assert murallas_test_proclaims(state, .GoodSeam(13)) == "illegal_target R-EDICT-5"
+}
+
+test "R-CARD-4: full_kilns costs nothing and lets the workshops that have worked do so again" {
+    let state = murallas_test_edicts(.FullKilns, .MarketDay, .AlarmBell)
+    murallas_test_give(mut state, 0, [0, 3, 0, 0, 0, 0, 0, 0])
+    assert murallas_test_proclaims(state, .FullKilns) == "illegal_target R-EDICT-5"
+    let worked = murallas_test_play(state, .Make { corner: 40, good: .Tile })?.state
+    let again = murallas_test_proclaim(worked, .FullKilns)?.state
+    let twice = murallas_test_play(again, .Make { corner: 40, good: .Tile })?.state
+    assert twice.players[0].resources.by == [0, 1, 0, 0, 0, 3, 1, 1] && murallas_test_answer(twice, 0, .Make { corner: 40, good: .Tile }) == "illegal_target R-SHOP-1"
+}
+
+test "R-CARD-5: after market_day one trade with the supply gives 2 cards, or 1 if there is no more" {
+    let state = murallas_test_edicts(.RoadCrew, .MarketDay, .AlarmBell)
+    murallas_test_give(mut state, 0, [6, 0, 0, 0, 0, 0, 0, 0])
+    let ready = murallas_test_proclaim(state, .MarketDay)?.state
+    // 40 has a fair.
+    let s = murallas_test_run(ready, 0, .TradeSupply { give: .Wood, rate: 3, get: .Ore })?
+    assert murallas_test_told(s) == [.SupplyTraded { seat: 0, give: .Wood, rate: 3, get: .Ore, count: .Some(2) }] && s.state.players[0].resources.of(.Ore) == 2
+    let next = murallas_test_run(s.state, 0, .TradeSupply { give: .Wood, rate: 3, get: .Ore })?
+    assert next.state.players[0].resources.of(.Ore) == 3 && murallas_test_told(next) == [.SupplyTraded { seat: 0, give: .Wood, rate: 3, get: .Ore, count: .None }]
+    // The last ore: the trade is used up all the same.
+    murallas_test_give(mut ready, 1, [0, 0, 0, 0, 18, 0, 0, 0])
+    let last = murallas_test_run(ready, 0, .TradeSupply { give: .Wood, rate: 3, get: .Ore })?.state
+    assert last.players[0].resources.of(.Ore) == 1 && !murallas_test_part(last).turn.market_day
+    // R-EDICT-5.
+    murallas_test_change(mut state, |mut mine| mine.turn.market_day = true)
+    assert murallas_test_proclaims(state, .MarketDay) == "illegal_target R-EDICT-5"
+}
+
+test "R-CARD-6, O-MRAND-4 and O-MVIEW-2: toll takes a card at random from each opponent beside a banner, clockwise" {
+    let state = murallas_test_edicts(.RoadCrew, .Toll, .AlarmBell)
+    // Hex 13 touches 39 (seat 1) and 29 (3); hex 10 touches 19 (2). Hex 5 has 9 (1) and 19 again, with a banner of seat 1.
+    murallas_test_banners(mut state, [[5, 1, 3], [10, 0, 1], [13, 0, 1]])
+    assert murallas_test_proclaims(state, .Toll) == "illegal_target R-EDICT-5"
+    murallas_test_give(mut state, 1, [1, 0, 0, 0, 0, 0, 0, 1])
+    murallas_test_give(mut state, 3, [0, 0, 1, 0, 0, 2, 0, 0])
+    // Seat 1 loses item 1, a steel; seat 2 has no card, and there is no draw for it; seat 3 loses item 0, a wool. Then item 5 of
+    // the edicts: two toll follow three market_day, so it is a town_feast.
+    let s = murallas_test_proclaim(state, .Toll, [1, 0, 5])?
+    assert s.state.players[0].resources.by == [0, 0, 1, 0, 0, 1, 0, 2] && s.state.players[1].resources == cards_of(.Wood, 1) && s.state.players[3].resources == cards_of(.Tile, 2)
+    assert murallas_test_told(s) == [.Expansion(.Murallas(.EdictProclaimed { seat: 0, edict: .Toll })), .TheftHidden { thief: 0, victim: 1 }, .TheftHidden { thief: 0, victim: 3 }, .Expansion(.Murallas(.EdictOpened(.TownFeast)))]
+    let all = s.log.deliveries(4)
+    assert all[1] is .Seat { events, .. } && events[1] == .Secret(.TheftSeen { thief: 0, victim: 1, resource: .Steel }) && events[2] == .Public(.TheftHidden { thief: 0, victim: 3 })
+    // Clockwise from the active player, also when that is not seat 0.
+    assert murallas_others(2, 4) == [3, 0, 1] && murallas_tolled(state.buildings, murallas_test_part(state).banners, 1, 4) == [2]
+}
+
+test "R-CARD-7: town_feast gives 2 goods, and an ale to each opponent with a standing city while there is one" {
+    let state = murallas_test_edicts(.RoadCrew, .TownFeast, .AlarmBell)
+    state.buildings[41] = .Some(Building { seat: 3, piece: .City })
+    let s = murallas_test_proclaim(state, .TownFeast([.Tile, .Steel]))?
+    assert s.state.players[0].resources.by == [0, 0, 0, 0, 0, 2, 0, 2]
+    let feast: MurallasEvent = .EdictProclaimed { seat: 0, edict: .TownFeast([.Tile, .Steel]) }
+    assert murallas_test_news(s) == [feast, .CardsTaken { seat: 0, cards: cards_of(.Tile, 1).plus(cards_of(.Steel, 1)) }, .CardsTaken { seat: 1, cards: cards_of(.Ale, 1) }, .CardsTaken { seat: 3, cards: cards_of(.Ale, 1) }, .EdictOpened(.MarketDay)]
+    // Seat 1 has only a ruin; the ale just paid is all there is, and the player takes that one.
+    murallas_test_give(mut state, 2, [0, 0, 0, 0, 0, 13, 13, 13])
+    murallas_test_change(mut state, |mut mine| mine.ruins = [39])
+    let last = murallas_test_proclaim(state, .TownFeast([.Ale, .Ale]))?.state
+    assert last.players[0].resources.by == [0, 0, 0, 0, 0, 1, 1, 1] && last.players[3].resources.is_empty()
+    let shared = murallas_test_proclaim(state, .TownFeast([.Ale, .Steel]))?.state
+    assert shared.players[0].resources.of(.Ale) == 1
+    // Nothing of what is asked for, but the city of seat 3 stands and gets the ale that was paid.
+    let others = murallas_test_proclaim(state, .TownFeast([.Tile, .Steel]))?
+    assert others.state.players[0].resources.by == [0, 0, 0, 0, 0, 1, 0, 1] && murallas_test_news(others)[1] == .CardsTaken { seat: 3, cards: cards_of(.Ale, 1) }
+    // R-EDICT-5: without that city it does nothing. A pair with ale always gives something.
+    murallas_test_change(mut state, |mut mine| mine.ruins = [39, 41])
+    assert murallas_test_proclaims(state, .TownFeast([.Tile, .Steel])) == "illegal_target R-EDICT-5" && murallas_test_proclaims(state, .TownFeast([.Tile, .Ale])) == "ok"
+}
+
+test "R-CARD-8: caravan brings a resource of each terrain that the standing cities touch" {
+    let state = murallas_test_edicts(.RoadCrew, .Caravan, .AlarmBell)
+    state.robber = 10
+    assert murallas_test_proclaim(state, .Caravan)?.state.players[0].resources.by == [1, 1, 1, 1, 1, 1, 0, 1]
+    // 31 alone touches forest and pasture.
+    murallas_test_change(mut state, |mut mine| mine.ruins = [31])
+    let s = murallas_test_proclaim(state, .Caravan)?
+    assert s.state.players[0].resources.by == [0, 1, 0, 1, 1, 1, 0, 1] && murallas_test_news(s)[1] == .CardsTaken { seat: 0, cards: fixture_cards([0, 1, 0, 1, 1]) }
+    murallas_test_give(mut state, 1, [0, 19, 0, 19, 18, 0, 0, 0])
+    assert murallas_test_proclaim(state, .Caravan)?.state.players[0].resources.by == [0, 0, 0, 0, 1, 1, 0, 1]
+    murallas_test_give(mut state, 1, [0, 0, 0, 0, 1, 0, 0, 0])
+    assert murallas_test_proclaims(state, .Caravan) == "illegal_target R-EDICT-5"
+}
+
+test "R-CARD-9: alarm_bell pays for the next three marches of the turn" {
+    let state = murallas_test_edicts(.RoadCrew, .MarketDay, .AlarmBell)
+    assert murallas_test_proclaims(state, .AlarmBell) == "illegal_target R-EDICT-5"
+    murallas_test_banners(mut state, [[13, 0, 1]])
+    murallas_test_give(mut state, 0, [0, 0, 0, 1, 0, 0, 0, 0])
+    let now = murallas_test_proclaim(state, .AlarmBell)?.state
+    for to in [14u8, 13, 14] { now = murallas_test_play(now, .March { origin: 27 - to, to })?.state }
+    assert now.players[0].resources.of(.Wheat) == 1 && murallas_test_part(now).turn.free_marches == 0
+    let paid = murallas_test_play(now, .March { origin: 14, to: 13 })?.state
+    assert paid.players[0].resources.of(.Wheat) == 0
+}
+
+test "R-CARD-10 and R-CARD-13: levy recruits beside any own building, with the rank that recruiting gives" {
+    let state = murallas_test_edicts(.RoadCrew, .MarketDay, .Levy)
+    state.buildings[23] = .Some(Building { seat: 0, piece: .Settlement })
+    let away = murallas_test_proclaim(state, .Levy(4))?
+    assert murallas_test_news(away) == [.EdictProclaimed { seat: 0, edict: .Levy(4) }, .BannerRecruited { seat: 0, hex: 4, rank: 1 }, .EdictOpened(.AlarmBell)] && away.state.players[0].resources.by == [0, 0, 0, 0, 0, 1, 1, 0]
+    assert murallas_test_part(murallas_test_proclaim(state, .Levy(13))?.state).banners[0].rank == 2 && murallas_test_part(murallas_test_proclaim(state, .Levy(10))?.state).banners[0].rank == 1
+    assert murallas_test_proclaims(state, .Levy(12)) == "illegal_target R-CARD-10"
+    murallas_test_banners(mut state, [[13, 0, 1], [14, 0, 1]])
+    assert murallas_test_proclaims(state, .Levy(13)) == "illegal_target R-BAN-1" && murallas_test_proclaims(State { robber: 17, ..state.clone() }, .Levy(17)) == "illegal_target R-BAN-1"
+    // The reserve comes before everything, open or not.
+    murallas_test_banners(mut state, [[13, 0, 1], [14, 0, 1], [15, 0, 1]])
+    murallas_test_board(mut state, .RoadCrew, .MarketDay, .Scouts)
+    assert murallas_test_proclaims(state, .Levy(17)) == "nothing_left R-MUR-4"
+}
+
+test "R-CARD-11: ambush takes 2 from the strength of this campaign, once" {
+    let state = murallas_test_edicts(.RoadCrew, .MarketDay, .Ambush)
+    assert murallas_test_proclaims(state, .Ambush) == "illegal_target R-EDICT-5"
+    murallas_test_change(mut state, |mut mine| mine.raid = MurallasRaid { campaign: 4, day: 1, attacks: 3, target: .Some(39), ambushed: false, scouted: true })
+    let s = murallas_test_proclaim(state, .Ambush)?
+    assert murallas_test_news(s) == [.EdictProclaimed { seat: 0, edict: .Ambush }, .EdictOpened(.AlarmBell)]
+    assert views_public(s.state).murallas() is .Some(mine) && mine.raid.strength == 7 && mine.raid.ambushed
+    murallas_test_change(mut state, |mut mine| mine.raid.ambushed = true)
+    assert murallas_test_proclaims(state, .Ambush) == "illegal_target R-EDICT-5"
+}
+
+test "R-CARD-12: scouts move the raid 1 or 2 days, never under day 0 or over day 5, once in a campaign" {
+    let state = murallas_test_edicts(.RoadCrew, .MarketDay, .Scouts)
+    for one in [[3u8, 0, 1, 2], [3, 0, 2, 1], [1, 0, 2, 0], [3, 1, 1, 4], [3, 1, 2, 5], [4, 1, 2, 5]] {
+        let from = state.clone()
+        murallas_test_change(mut from, |mut mine| mine.raid.day = one[0])
+        let s = murallas_test_proclaim(from, .Scouts { way: MURALLAS_WAY_ALL[one[1]], days: one[2] })?
+        assert murallas_test_news(s)[1] == .RaidMoved { origin: one[0], day: one[3] } && murallas_test_part(s.state).raid.day == one[3] && murallas_test_part(s.state).raid.scouted
+    }
+    assert murallas_test_proclaims(state, .Scouts { way: .Back, days: 1 }) == "illegal_target R-EDICT-5" && murallas_test_proclaims(state, .Scouts { way: .Forward, days: 2 }) == "ok"
+    murallas_test_change(mut state, |mut mine| mine.raid.day = 5)
+    assert murallas_test_proclaims(state, .Scouts { way: .Forward, days: 1 }) == "illegal_target R-EDICT-5" && murallas_test_proclaims(state, .Scouts { way: .Back, days: 1 }) == "ok"
+    murallas_test_change(mut state, |mut mine| mine.raid.scouted = true)
+    assert murallas_test_proclaims(state, .Scouts { way: .Back, days: 1 }) == "illegal_target R-EDICT-5"
+    // R-RAID-8: it has gone home, for `ambush` too.
+    murallas_test_change(mut state, |mut mine| mine.raid = MurallasRaid { campaign: 10, day: 0, attacks: 5, target: .None, ambushed: false, scouted: false })
+    assert murallas_test_proclaims(state, .Scouts { way: .Forward, days: 1 }) == "illegal_target R-EDICT-5"
+    murallas_test_board(mut state, .RoadCrew, .MarketDay, .Ambush)
+    assert murallas_test_proclaims(state, .Ambush) == "illegal_target R-EDICT-5"
+}

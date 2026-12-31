@@ -125,7 +125,7 @@
       "enum": ["wood", "brick", "wool", "wheat", "ore", "tile", "ale", "steel"]
     },
     "Good": {
-      "description": "A good of Murallas: the second kind of card, which cities yield (R-GOOD-1). This order is the canonical one.",
+      "description": "A good of Murallas: the second kind of card, which workshops make (R-SHOP-1). This order is the canonical one.",
       "type": "string",
       "enum": ["tile", "ale", "steel"]
     },
@@ -185,7 +185,7 @@
       "maximum": 20
     },
     "ResourceCounts": {
-      "description": "Number of cards of each kind. The five resources are always present. A good is there only if there is a card of it: missing is 0, and a written 0 is refused. Only Murallas has goods (R-GOOD-3).",
+      "description": "Number of cards of each kind. The five resources are always present. A good is there only if there is a card of it: missing is 0, and a written 0 is refused. Only Murallas has goods (R-SHOP-3).",
       "type": "object",
       "properties": {
         "wood": {"type": "integer", "minimum": 0, "maximum": 24},
@@ -219,7 +219,7 @@
       "not": {"const": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}}
     },
     "Hand": {
-      "description": "The cards one player holds, hidden from the others (R-INFO-1, R-GOOD-3).",
+      "description": "The cards one player holds, hidden from the others (R-INFO-1, R-SHOP-3).",
       "x-audience": "seat",
       "$ref": "#/$defs/ResourceCounts"
     },
@@ -309,33 +309,856 @@
       "type": "string",
       "enum": ["dos_orillas", "collar", "bruma", "faros", "penon", "ferias", "archipielago"]
     },
-    "MurallasBranch": {
-      "description": "A line of city improvement, paid with `tile`, `ale` and `steel` in this order (contracts/murallas.md section 1).",
+    "MurallasQuarter": {
+      "description": "Kind of quarter, of landmark and of edict, paid with `tile`, `ale` and `steel` in this order (contracts/murallas.md section 1).",
       "type": "string",
       "enum": ["works", "fair", "watch"]
     },
-    "MurallasActionCard": {
-      "description": "Kind of action card, in the order of the decks (contracts/murallas.md section 9): the first five are of `works`, the next five of `fair`, the last five of `watch`.",
+    "MurallasCard": {
+      "description": "Kind of edict, in the order of contracts/murallas.md section 8: four of `works`, four of `fair`, four of `watch`.",
       "type": "string",
       "enum": [
-        "road_crew", "masons", "good_seam", "new_route", "full_kilns", "market_day", "toll", "forced_barter",
-        "town_feast", "caravan", "alarm_bell", "levy", "ambush", "scouts", "safe_conduct"
+        "road_crew", "masons", "good_seam", "full_kilns", "market_day", "toll", "town_feast", "caravan",
+        "alarm_bell", "levy", "ambush", "scouts"
       ]
     },
-    "MurallasFace": {
-      "description": "Face of the event die, in the order drawn (R-EVENT-1, O-MRAND-2).",
-      "type": "string",
-      "enum": ["march", "forced_march", "muster", "works", "fair", "watch"]
-    },
-    "MurallasToday": {
-      "description": "What a banner did in this turn (R-BAN-3, R-BAN-4). A `rallied` one cannot act, and an `acted` one is done.",
-      "type": "string",
-      "enum": ["idle", "rallied", "acted"]
-    },
     "MurallasWay": {
-      "description": "Where `scouts` send the raid (R-CARD-14): 2 days back or forward.",
+      "description": "Which way `scouts` move the raid (R-CARD-12).",
       "type": "string",
       "enum": ["back", "forward"]
+    },
+    "MurallasChoice": {
+      "description": "The game is played with Murallas y Estandartes. It has no options.",
+      "type": "object",
+      "properties": {"type": {"const": "murallas"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MurallasRank": {
+      "description": "Strength of a banner (R-BAN-6).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+    },
+    "MurallasDay": {
+      "description": "Day of the raid between moves (INV-M5).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5
+    },
+    "MurallasQuarters": {
+      "description": "The cities with each quarter, ascending, also those in ruins (R-QUART-1, R-RUIN-2). The owner is that of the city.",
+      "type": "object",
+      "properties": {
+        "works": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Corner"},
+          "minItems": 0,
+          "maxItems": 24,
+          "uniqueItems": true,
+          "description": "Cities with `works`."
+        },
+        "fair": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Corner"},
+          "minItems": 0,
+          "maxItems": 24,
+          "uniqueItems": true,
+          "description": "Cities with `fair`."
+        },
+        "watch": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Corner"},
+          "minItems": 0,
+          "maxItems": 24,
+          "uniqueItems": true,
+          "description": "Cities with `watch`."
+        }
+      },
+      "required": ["works", "fair", "watch"],
+      "additionalProperties": false
+    },
+    "MurallasLandmarks": {
+      "description": "The city of each landmark, or null while nobody has built it (R-MARK-1). It may be a ruin (R-MARK-2).",
+      "type": "object",
+      "properties": {
+        "works": {"anyOf": [{"$ref": "#/$defs/Corner"}, {"type": "null"}], "description": "That of `works`."},
+        "fair": {"anyOf": [{"$ref": "#/$defs/Corner"}, {"type": "null"}], "description": "That of `fair`."},
+        "watch": {"anyOf": [{"$ref": "#/$defs/Corner"}, {"type": "null"}], "description": "That of `watch`."}
+      },
+      "required": ["works", "fair", "watch"],
+      "additionalProperties": false
+    },
+    "MurallasBanner": {
+      "description": "A banner on the board (R-BAN-1).",
+      "type": "object",
+      "properties": {
+        "hex": {"$ref": "#/$defs/Hex", "description": "Where it stands."},
+        "seat": {
+          "$ref": "#/$defs/Seat",
+          "description": "Its owner. A player has one on a hex at most (INV-M3)."
+        },
+        "rank": {"$ref": "#/$defs/MurallasRank", "description": "Its strength."}
+      },
+      "required": ["hex", "seat", "rank"],
+      "additionalProperties": false
+    },
+    "MurallasBoard": {
+      "description": "The three open edicts, one of each kind (R-EDICT-1).",
+      "type": "object",
+      "properties": {
+        "works": {"$ref": "#/$defs/MurallasCard", "description": "That of `works`."},
+        "fair": {"$ref": "#/$defs/MurallasCard", "description": "That of `fair`."},
+        "watch": {"$ref": "#/$defs/MurallasCard", "description": "That of `watch`."}
+      },
+      "required": ["works", "fair", "watch"],
+      "additionalProperties": false
+    },
+    "MurallasCardCounts": {
+      "description": "Copies of each edict.",
+      "type": "object",
+      "properties": {
+        "road_crew": {"type": "integer", "minimum": 0, "maximum": 3},
+        "masons": {"type": "integer", "minimum": 0, "maximum": 3},
+        "good_seam": {"type": "integer", "minimum": 0, "maximum": 3},
+        "full_kilns": {"type": "integer", "minimum": 0, "maximum": 3},
+        "market_day": {"type": "integer", "minimum": 0, "maximum": 3},
+        "toll": {"type": "integer", "minimum": 0, "maximum": 3},
+        "town_feast": {"type": "integer", "minimum": 0, "maximum": 3},
+        "caravan": {"type": "integer", "minimum": 0, "maximum": 3},
+        "alarm_bell": {"type": "integer", "minimum": 0, "maximum": 3},
+        "levy": {"type": "integer", "minimum": 0, "maximum": 3},
+        "ambush": {"type": "integer", "minimum": 0, "maximum": 3},
+        "scouts": {"type": "integer", "minimum": 0, "maximum": 3}
+      },
+      "required": [
+        "road_crew", "masons", "good_seam", "full_kilns", "market_day", "toll", "town_feast", "caravan",
+        "alarm_bell", "levy", "ambush", "scouts"
+      ],
+      "additionalProperties": false
+    },
+    "MurallasRaid": {
+      "description": "The raid, in the state (R-RAID-1).",
+      "type": "object",
+      "properties": {
+        "campaign": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "The campaign it is in. 10 means that it has gone home (R-RAID-8)."
+        },
+        "day": {"$ref": "#/$defs/MurallasDay", "description": "The day it is on."},
+        "attacks": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9,
+          "description": "How many times it has attacked (R-RAID-4)."
+        },
+        "target": {
+          "anyOf": [{"$ref": "#/$defs/Corner"}, {"type": "null"}],
+          "description": "The standing city it has named, or null without one (R-RAID-8)."
+        },
+        "ambushed": {
+          "type": "boolean",
+          "description": "Whether an `ambush` waits for it in this campaign (R-CARD-11)."
+        },
+        "scouted": {
+          "type": "boolean",
+          "description": "Whether `scouts` have moved it in this campaign (R-CARD-12)."
+        }
+      },
+      "required": ["campaign", "day", "attacks", "target", "ambushed", "scouted"],
+      "additionalProperties": false
+    },
+    "MurallasRaidView": {
+      "description": "The raid, with what an attack would find now, so that no screen repeats the rules.",
+      "type": "object",
+      "properties": {
+        "campaign": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "The campaign it is in. 10 means that it has gone home (R-RAID-8)."
+        },
+        "day": {"$ref": "#/$defs/MurallasDay", "description": "The day it is on."},
+        "attacks": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9,
+          "description": "How many times it has attacked (R-RAID-4)."
+        },
+        "target": {
+          "anyOf": [{"$ref": "#/$defs/Corner"}, {"type": "null"}],
+          "description": "The standing city it has named, or null without one (R-RAID-8)."
+        },
+        "ambushed": {
+          "type": "boolean",
+          "description": "Whether an `ambush` waits for it in this campaign (R-CARD-11)."
+        },
+        "scouted": {
+          "type": "boolean",
+          "description": "Whether `scouts` have moved it in this campaign (R-CARD-12)."
+        },
+        "strength": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9,
+          "description": "Its strength if it attacked now (R-RAID-4)."
+        },
+        "defence": {
+          "anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}],
+          "description": "The defence of the target now, or null without a target (R-RAID-5)."
+        }
+      },
+      "required": ["campaign", "day", "attacks", "target", "ambushed", "scouted", "strength", "defence"],
+      "additionalProperties": false
+    },
+    "MurallasTurn": {
+      "description": "What holds for the rest of the turn (O-MVIEW-1). Everything goes back when a turn starts, also the second part of a paired one (R-MUR-6).",
+      "type": "object",
+      "properties": {
+        "worked": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Corner"},
+          "minItems": 0,
+          "maxItems": 24,
+          "uniqueItems": true,
+          "description": "The cities whose workshop has worked, ascending (R-SHOP-1). `full_kilns` empties it."
+        },
+        "proclaimed": {"type": "boolean", "description": "Whether an edict was proclaimed (R-EDICT-2)."},
+        "road_crew": {"type": "boolean", "description": "Whether roads cost 1 wood and no brick (R-CARD-1)."},
+        "masons": {"type": "boolean", "description": "Whether the next quarter costs nothing (R-CARD-2)."},
+        "market_day": {
+          "type": "boolean",
+          "description": "Whether the next trade with the supply gives 2 cards (R-CARD-5)."
+        },
+        "free_marches": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3,
+          "description": "Marches that cost nothing (R-CARD-9)."
+        }
+      },
+      "required": ["worked", "proclaimed", "road_crew", "masons", "market_day", "free_marches"],
+      "additionalProperties": false
+    },
+    "MurallasState": {
+      "description": "What Murallas adds to the state. Nothing of it is hidden: what is secret are the goods in the hands (O-MVIEW-1).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "murallas"},
+        "quarters": {"$ref": "#/$defs/MurallasQuarters", "description": "The quarters."},
+        "landmarks": {"$ref": "#/$defs/MurallasLandmarks", "description": "The landmarks."},
+        "walls": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Corner"},
+          "minItems": 0,
+          "maxItems": 24,
+          "uniqueItems": true,
+          "description": "The standing cities with a wall, ascending (R-WALL-1)."
+        },
+        "ruins": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Corner"},
+          "minItems": 0,
+          "maxItems": 24,
+          "uniqueItems": true,
+          "description": "The cities that are ruins, ascending (R-RUIN-1). In `buildings` each is a `city`."
+        },
+        "banners": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/MurallasBanner"},
+          "minItems": 0,
+          "maxItems": 18,
+          "description": "Ascending by hex, then by seat."
+        },
+        "raid": {"$ref": "#/$defs/MurallasRaid", "description": "The raid."},
+        "laurels": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 0, "maximum": 9},
+          "minItems": 3,
+          "maxItems": 6,
+          "description": "By seat (R-RAID-6)."
+        },
+        "board": {"$ref": "#/$defs/MurallasBoard", "description": "The open edicts."},
+        "proclaimed": {
+          "$ref": "#/$defs/MurallasCardCounts",
+          "description": "Put away since the last shuffle of their kind (R-EDICT-3). Of each edict there are 3 copies: what is neither here nor open can be drawn."
+        },
+        "turn": {"$ref": "#/$defs/MurallasTurn", "description": "What holds for the rest of this turn."}
+      },
+      "required": [
+        "type", "quarters", "landmarks", "walls", "ruins", "banners", "raid", "laurels", "board",
+        "proclaimed", "turn"
+      ],
+      "additionalProperties": false
+    },
+    "MurallasView": {
+      "description": "What everyone sees of Murallas (O-MVIEW-1).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "murallas"},
+        "quarters": {"$ref": "#/$defs/MurallasQuarters", "description": "The quarters."},
+        "landmarks": {"$ref": "#/$defs/MurallasLandmarks", "description": "The landmarks."},
+        "walls": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Corner"},
+          "minItems": 0,
+          "maxItems": 24,
+          "uniqueItems": true,
+          "description": "The standing cities with a wall, ascending (R-WALL-1)."
+        },
+        "ruins": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Corner"},
+          "minItems": 0,
+          "maxItems": 24,
+          "uniqueItems": true,
+          "description": "The cities that are ruins, ascending (R-RUIN-1). In `buildings` each is a `city`."
+        },
+        "banners": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/MurallasBanner"},
+          "minItems": 0,
+          "maxItems": 18,
+          "description": "Ascending by hex, then by seat."
+        },
+        "raid": {"$ref": "#/$defs/MurallasRaidView", "description": "The raid."},
+        "laurels": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 0, "maximum": 9},
+          "minItems": 3,
+          "maxItems": 6,
+          "description": "By seat (R-RAID-6)."
+        },
+        "board": {"$ref": "#/$defs/MurallasBoard", "description": "The open edicts."},
+        "proclaimed": {
+          "$ref": "#/$defs/MurallasCardCounts",
+          "description": "Put away since the last shuffle of their kind (R-EDICT-3). Of each edict there are 3 copies: what is neither here nor open can be drawn."
+        },
+        "turn": {"$ref": "#/$defs/MurallasTurn", "description": "What holds for the rest of this turn."},
+        "points_to_win": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 13,
+          "description": "The points that win now (R-MWIN-2, R-MWIN-3)."
+        }
+      },
+      "required": [
+        "type", "quarters", "landmarks", "walls", "ruins", "banners", "raid", "laurels", "board",
+        "proclaimed", "turn", "points_to_win"
+      ],
+      "additionalProperties": false
+    },
+    "MurallasEdictRoadCrew": {
+      "description": "Roads without brick (R-CARD-1).",
+      "type": "object",
+      "properties": {"type": {"const": "road_crew"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MurallasEdictMasons": {
+      "description": "The next quarter costs nothing (R-CARD-2).",
+      "type": "object",
+      "properties": {"type": {"const": "masons"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MurallasEdictGoodSeam": {
+      "description": "The own buildings on one hex yield (R-CARD-3).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "good_seam"},
+        "hex": {
+          "$ref": "#/$defs/Hex",
+          "description": "A hex with a number and an own building, without the robber."
+        }
+      },
+      "required": ["type", "hex"],
+      "additionalProperties": false
+    },
+    "MurallasEdictFullKilns": {
+      "description": "The workshops can work once more (R-CARD-4).",
+      "type": "object",
+      "properties": {"type": {"const": "full_kilns"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MurallasEdictMarketDay": {
+      "description": "The next trade with the supply gives 2 cards (R-CARD-5).",
+      "type": "object",
+      "properties": {"type": {"const": "market_day"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MurallasEdictToll": {
+      "description": "Opponents beside own banners give a card (R-CARD-6).",
+      "type": "object",
+      "properties": {"type": {"const": "toll"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MurallasEdictTownFeast": {
+      "description": "2 goods, and ale for the others (R-CARD-7).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "town_feast"},
+        "cards": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Good"},
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Which ones, the same or different, in the order of `Good`."
+        }
+      },
+      "required": ["type", "cards"],
+      "additionalProperties": false
+    },
+    "MurallasEdictCaravan": {
+      "description": "A resource of each terrain that the own standing cities touch (R-CARD-8).",
+      "type": "object",
+      "properties": {"type": {"const": "caravan"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MurallasEdictAlarmBell": {
+      "description": "The next 3 marches cost nothing (R-CARD-9).",
+      "type": "object",
+      "properties": {"type": {"const": "alarm_bell"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MurallasEdictLevy": {
+      "description": "Recruit at no cost (R-CARD-10).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "levy"},
+        "hex": {"$ref": "#/$defs/Hex", "description": "A free hex with an own building."}
+      },
+      "required": ["type", "hex"],
+      "additionalProperties": false
+    },
+    "MurallasEdictAmbush": {
+      "description": "The attack of this campaign has 2 less strength (R-CARD-11).",
+      "type": "object",
+      "properties": {"type": {"const": "ambush"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MurallasEdictScouts": {
+      "description": "The raid goes some days back or forward (R-CARD-12).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "scouts"},
+        "way": {"$ref": "#/$defs/MurallasWay", "description": "Which way."},
+        "days": {"type": "integer", "minimum": 1, "maximum": 2, "description": "How many."}
+      },
+      "required": ["type", "way", "days"],
+      "additionalProperties": false
+    },
+    "MurallasEdict": {
+      "description": "An edict with everything it needs (R-EDICT-2).",
+      "oneOf": [
+        {"$ref": "#/$defs/MurallasEdictRoadCrew"},
+        {"$ref": "#/$defs/MurallasEdictMasons"},
+        {"$ref": "#/$defs/MurallasEdictGoodSeam"},
+        {"$ref": "#/$defs/MurallasEdictFullKilns"},
+        {"$ref": "#/$defs/MurallasEdictMarketDay"},
+        {"$ref": "#/$defs/MurallasEdictToll"},
+        {"$ref": "#/$defs/MurallasEdictTownFeast"},
+        {"$ref": "#/$defs/MurallasEdictCaravan"},
+        {"$ref": "#/$defs/MurallasEdictAlarmBell"},
+        {"$ref": "#/$defs/MurallasEdictLevy"},
+        {"$ref": "#/$defs/MurallasEdictAmbush"},
+        {"$ref": "#/$defs/MurallasEdictScouts"}
+      ]
+    },
+    "MurallasMoveMake": {
+      "description": "Put a workshop to work (R-SHOP-1).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "make"},
+        "corner": {"$ref": "#/$defs/Corner", "description": "An own standing city."},
+        "good": {"$ref": "#/$defs/Good", "description": "What it makes."}
+      },
+      "required": ["type", "corner", "good"],
+      "additionalProperties": false
+    },
+    "MurallasMoveOpenQuarter": {
+      "description": "Open a quarter (R-QUART-1).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "open_quarter"},
+        "corner": {"$ref": "#/$defs/Corner", "description": "An own standing city without it."},
+        "quarter": {"$ref": "#/$defs/MurallasQuarter", "description": "Which one."}
+      },
+      "required": ["type", "corner", "quarter"],
+      "additionalProperties": false
+    },
+    "MurallasMoveBuildLandmark": {
+      "description": "Build a landmark (R-MARK-1).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "build_landmark"},
+        "corner": {
+          "$ref": "#/$defs/Corner",
+          "description": "An own standing city with the quarter and without a landmark."
+        },
+        "quarter": {"$ref": "#/$defs/MurallasQuarter", "description": "That of which kind."}
+      },
+      "required": ["type", "corner", "quarter"],
+      "additionalProperties": false
+    },
+    "MurallasMoveBuildWall": {
+      "description": "Build a wall (R-WALL-1).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "build_wall"},
+        "corner": {"$ref": "#/$defs/Corner", "description": "An own standing city without one."}
+      },
+      "required": ["type", "corner"],
+      "additionalProperties": false
+    },
+    "MurallasMoveRepair": {
+      "description": "Repair a ruin (R-RUIN-3).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "repair"},
+        "corner": {"$ref": "#/$defs/Corner", "description": "An own ruin."}
+      },
+      "required": ["type", "corner"],
+      "additionalProperties": false
+    },
+    "MurallasMoveRecruit": {
+      "description": "Recruit a banner (R-BAN-2).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "recruit"},
+        "hex": {"$ref": "#/$defs/Hex", "description": "A free hex of the ground of an own standing city."}
+      },
+      "required": ["type", "hex"],
+      "additionalProperties": false
+    },
+    "MurallasMoveMarch": {
+      "description": "A banner marches (R-BAN-3).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "march"},
+        "origin": {"$ref": "#/$defs/Hex", "description": "Where the own banner stands."},
+        "to": {"$ref": "#/$defs/Hex", "description": "A free hex, 1 or 2 steps away."}
+      },
+      "required": ["type", "origin", "to"],
+      "additionalProperties": false
+    },
+    "MurallasMoveProclaim": {
+      "description": "Proclaim an open edict (R-EDICT-2).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "proclaim"},
+        "edict": {"$ref": "#/$defs/MurallasEdict", "description": "Which one, with everything it needs."}
+      },
+      "required": ["type", "edict"],
+      "additionalProperties": false
+    },
+    "MurallasMove": {
+      "description": "A move that only Murallas has (contracts/murallas.md section 11).",
+      "oneOf": [
+        {"$ref": "#/$defs/MurallasMoveMake"},
+        {"$ref": "#/$defs/MurallasMoveOpenQuarter"},
+        {"$ref": "#/$defs/MurallasMoveBuildLandmark"},
+        {"$ref": "#/$defs/MurallasMoveBuildWall"},
+        {"$ref": "#/$defs/MurallasMoveRepair"},
+        {"$ref": "#/$defs/MurallasMoveRecruit"},
+        {"$ref": "#/$defs/MurallasMoveMarch"},
+        {"$ref": "#/$defs/MurallasMoveProclaim"}
+      ]
+    },
+    "MurallasMoves": {
+      "description": "A move of Murallas.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "murallas"},
+        "move": {"$ref": "#/$defs/MurallasMove", "description": "Which one."}
+      },
+      "required": ["type", "move"],
+      "additionalProperties": false
+    },
+    "MurallasEventGoodMade": {
+      "description": "A workshop made a good (R-SHOP-1).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "good_made"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "corner": {"$ref": "#/$defs/Corner", "description": "In which city."},
+        "good": {"$ref": "#/$defs/Good", "description": "Which one."}
+      },
+      "required": ["type", "seat", "corner", "good"],
+      "additionalProperties": false
+    },
+    "MurallasEventQuarterOpened": {
+      "description": "A quarter was opened (R-QUART-1).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "quarter_opened"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "corner": {"$ref": "#/$defs/Corner", "description": "In which city."},
+        "quarter": {"$ref": "#/$defs/MurallasQuarter", "description": "Which one."}
+      },
+      "required": ["type", "seat", "corner", "quarter"],
+      "additionalProperties": false
+    },
+    "MurallasEventLandmarkBuilt": {
+      "description": "A landmark was built (R-MARK-1).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "landmark_built"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "corner": {"$ref": "#/$defs/Corner", "description": "In which city."},
+        "quarter": {"$ref": "#/$defs/MurallasQuarter", "description": "That of which kind."}
+      },
+      "required": ["type", "seat", "corner", "quarter"],
+      "additionalProperties": false
+    },
+    "MurallasEventWallBuilt": {
+      "description": "A wall was built (R-WALL-1).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "wall_built"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "corner": {"$ref": "#/$defs/Corner", "description": "Around which city."}
+      },
+      "required": ["type", "seat", "corner"],
+      "additionalProperties": false
+    },
+    "MurallasEventCityRepaired": {
+      "description": "A ruin is a standing city again (R-RUIN-3).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "city_repaired"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "corner": {"$ref": "#/$defs/Corner", "description": "Which one."}
+      },
+      "required": ["type", "seat", "corner"],
+      "additionalProperties": false
+    },
+    "MurallasEventBannerRecruited": {
+      "description": "A banner came onto the board (R-BAN-2, R-CARD-10).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "banner_recruited"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
+        "hex": {"$ref": "#/$defs/Hex", "description": "Where."},
+        "rank": {"$ref": "#/$defs/MurallasRank", "description": "Its rank."}
+      },
+      "required": ["type", "seat", "hex", "rank"],
+      "additionalProperties": false
+    },
+    "MurallasEventBannerMarched": {
+      "description": "A banner marched (R-BAN-3).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "banner_marched"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
+        "origin": {"$ref": "#/$defs/Hex", "description": "Where it was."},
+        "to": {"$ref": "#/$defs/Hex", "description": "Where it is now."}
+      },
+      "required": ["type", "seat", "origin", "to"],
+      "additionalProperties": false
+    },
+    "MurallasEventBannerRose": {
+      "description": "A banner rose for holding a city (R-BAN-6).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "banner_rose"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
+        "hex": {"$ref": "#/$defs/Hex", "description": "Where it stands."},
+        "rank": {"$ref": "#/$defs/MurallasRank", "description": "Its new rank."}
+      },
+      "required": ["type", "seat", "hex", "rank"],
+      "additionalProperties": false
+    },
+    "MurallasEventBannerLost": {
+      "description": "A banner of a fallen city went back to its owner (R-BAN-6).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "banner_lost"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
+        "hex": {"$ref": "#/$defs/Hex", "description": "Where it stood."}
+      },
+      "required": ["type", "seat", "hex"],
+      "additionalProperties": false
+    },
+    "MurallasEventEdictProclaimed": {
+      "description": "An edict was proclaimed (R-EDICT-2).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "edict_proclaimed"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "edict": {"$ref": "#/$defs/MurallasEdict", "description": "Which one, with its targets."}
+      },
+      "required": ["type", "seat", "edict"],
+      "additionalProperties": false
+    },
+    "MurallasEventEdictOpened": {
+      "description": "Another edict lies open (R-EDICT-3, R-EDICT-4).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "edict_opened"},
+        "card": {"$ref": "#/$defs/MurallasCard", "description": "Which one."}
+      },
+      "required": ["type", "card"],
+      "additionalProperties": false
+    },
+    "MurallasEventCardsTaken": {
+      "description": "Somebody took cards from the supply through an edict.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "cards_taken"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "cards": {"$ref": "#/$defs/SomeResources", "description": "What they took."}
+      },
+      "required": ["type", "seat", "cards"],
+      "additionalProperties": false
+    },
+    "MurallasEventRaidMoved": {
+      "description": "The raid moved (R-RAID-2, R-CARD-12).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "raid_moved"},
+        "origin": {"$ref": "#/$defs/MurallasDay", "description": "The day it was on."},
+        "day": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "description": "The day it is on now. On day 6 its campaign ends at once."
+        }
+      },
+      "required": ["type", "origin", "day"],
+      "additionalProperties": false
+    },
+    "MurallasEventRaidAttacked": {
+      "description": "The raid attacked its target (R-RAID-3).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "raid_attacked"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "The owner of the city."},
+        "corner": {"$ref": "#/$defs/Corner", "description": "The city."},
+        "strength": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9,
+          "description": "Its strength (R-RAID-4)."
+        },
+        "defence": {"type": "integer", "minimum": 0, "description": "The defence (R-RAID-5)."},
+        "held": {"type": "boolean", "description": "Whether the city held."}
+      },
+      "required": ["type", "seat", "corner", "strength", "defence", "held"],
+      "additionalProperties": false
+    },
+    "MurallasEventLaurelWon": {
+      "description": "Somebody took a laurel (R-RAID-6).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "laurel_won"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."}
+      },
+      "required": ["type", "seat"],
+      "additionalProperties": false
+    },
+    "MurallasEventCityRuined": {
+      "description": "The raid sacked a city (R-RAID-7).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "city_ruined"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
+        "corner": {"$ref": "#/$defs/Corner", "description": "Which one."}
+      },
+      "required": ["type", "seat", "corner"],
+      "additionalProperties": false
+    },
+    "MurallasEventCampaignStarted": {
+      "description": "A new campaign started (R-RAID-8).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "campaign_started"},
+        "campaign": {"type": "integer", "minimum": 2, "maximum": 9, "description": "Its number."},
+        "target": {
+          "anyOf": [{"$ref": "#/$defs/Corner"}, {"type": "null"}],
+          "description": "The city that the raid named, or null if none stands."
+        }
+      },
+      "required": ["type", "campaign", "target"],
+      "additionalProperties": false
+    },
+    "MurallasEventRaidEnded": {
+      "description": "The raid went home for good (R-RAID-8).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "raid_ended"},
+        "points_to_win": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 13,
+          "description": "The points that win from now on (R-MWIN-3)."
+        }
+      },
+      "required": ["type", "points_to_win"],
+      "additionalProperties": false
+    },
+    "MurallasEvent": {
+      "description": "Something that only Murallas has happened (contracts/engine.md).",
+      "x-audience": "everyone",
+      "oneOf": [
+        {"$ref": "#/$defs/MurallasEventGoodMade"},
+        {"$ref": "#/$defs/MurallasEventQuarterOpened"},
+        {"$ref": "#/$defs/MurallasEventLandmarkBuilt"},
+        {"$ref": "#/$defs/MurallasEventWallBuilt"},
+        {"$ref": "#/$defs/MurallasEventCityRepaired"},
+        {"$ref": "#/$defs/MurallasEventBannerRecruited"},
+        {"$ref": "#/$defs/MurallasEventBannerMarched"},
+        {"$ref": "#/$defs/MurallasEventBannerRose"},
+        {"$ref": "#/$defs/MurallasEventBannerLost"},
+        {"$ref": "#/$defs/MurallasEventEdictProclaimed"},
+        {"$ref": "#/$defs/MurallasEventEdictOpened"},
+        {"$ref": "#/$defs/MurallasEventCardsTaken"},
+        {"$ref": "#/$defs/MurallasEventRaidMoved"},
+        {"$ref": "#/$defs/MurallasEventRaidAttacked"},
+        {"$ref": "#/$defs/MurallasEventLaurelWon"},
+        {"$ref": "#/$defs/MurallasEventCityRuined"},
+        {"$ref": "#/$defs/MurallasEventCampaignStarted"},
+        {"$ref": "#/$defs/MurallasEventRaidEnded"}
+      ]
+    },
+    "MurallasEvents": {
+      "description": "An event of Murallas.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "murallas"},
+        "event": {"$ref": "#/$defs/MurallasEvent", "description": "What happened."}
+      },
+      "required": ["type", "event"],
+      "additionalProperties": false
     },
     "Lighthouse": {
       "description": "A lighthouse on a sea hex (R-MAR-73).",
@@ -462,13 +1285,6 @@
         "scenario": {"$ref": "#/$defs/MareasScenario", "description": "R-MAR-1."}
       },
       "required": ["type", "scenario"],
-      "additionalProperties": false
-    },
-    "MurallasChoice": {
-      "description": "The game is played with Murallas y Estandartes. It has no options.",
-      "type": "object",
-      "properties": {"type": {"const": "murallas"}},
-      "required": ["type"],
       "additionalProperties": false
     },
     "CaravanasScenario": {
@@ -1767,7 +2583,7 @@
       ]
     },
     "NewEntropy": {
-      "description": "Secret random bytes as lower case hex: 192 for 3 or 4 players, 416 for 5 or 6 (O-RAND-1, O-RAND-3, O-BIG-3). Extra bytes are ignored (O-RAND-6). An expansion may need more (O-EXP-5); Murallas needs the same (O-MRAND-1).",
+      "description": "Secret random bytes as lower case hex: 192 for 3 or 4 players, 416 for 5 or 6 (O-RAND-1, O-RAND-3, O-BIG-3). Extra bytes are ignored (O-RAND-6). An expansion may need more (O-EXP-5); Murallas needs 204 with 3 or 4 players (O-MRAND-1).",
       "x-audience": "server",
       "type": "string",
       "pattern": "^([0-9a-f]{2})*$",
@@ -2046,7 +2862,7 @@
       "additionalProperties": false
     },
     "PhaseSetupSettlement": {
-      "description": "Placement rounds, settlement next (R-SET-3). In Murallas it is a city in round 1 (R-MUR-6). Same shape in state and view.",
+      "description": "Placement rounds, settlement next (R-SET-3). Same shape in state and view.",
       "type": "object",
       "properties": {
         "type": {"const": "setup_settlement"},
@@ -2067,7 +2883,7 @@
         "active": {"$ref": "#/$defs/Seat", "description": "The seat that places now."},
         "settlement": {
           "$ref": "#/$defs/Corner",
-          "description": "The settlement just placed, or the city in round 1 of Murallas (R-MUR-6); the road must touch it (R-SET-4)."
+          "description": "The settlement just placed; the road must touch it (R-SET-4)."
         }
       },
       "required": ["type", "first", "round", "active", "settlement"],
@@ -2166,54 +2982,6 @@
       "required": ["type", "phase"],
       "additionalProperties": false
     },
-    "MurallasPhaseSack": {
-      "description": "The raid got through: each of these seats chooses which of its standing cities pays (R-RAID-8). The attack is over in everything else: the banners rest, and the raid is on day 0 (R-RAID-9). After the last choice the two dice are resolved.",
-      "type": "object",
-      "properties": {
-        "type": {"const": "sack"},
-        "dice": {
-          "$ref": "#/$defs/Dice",
-          "description": "The roll of this turn, still to resolve (R-EVENT-2)."
-        },
-        "pending": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/Seat"},
-          "minItems": 1,
-          "maxItems": 6,
-          "uniqueItems": true,
-          "description": "Who still chooses, ascending. Who has a single standing city is not asked (O-MMOVE-3)."
-        }
-      },
-      "required": ["type", "dice", "pending"],
-      "additionalProperties": false
-    },
-    "MurallasPhaseRetreat": {
-      "description": "A march displaced a banner, and its owner chooses where it withdraws (R-BAN-7). It is not in `banners` meanwhile. The one that displaced it already stands on `origin`.",
-      "type": "object",
-      "properties": {
-        "type": {"const": "retreat"},
-        "dice": {"$ref": "#/$defs/Dice", "description": "The roll of this turn."},
-        "seat": {"$ref": "#/$defs/Seat", "description": "The owner of the displaced banner, who acts."},
-        "rank": {"$ref": "#/$defs/MurallasRank", "description": "Its rank, which it keeps."},
-        "origin": {"$ref": "#/$defs/Corner", "description": "Where it stood."}
-      },
-      "required": ["type", "dice", "seat", "rank", "origin"],
-      "additionalProperties": false
-    },
-    "MurallasPhase": {
-      "description": "What a game of Murallas waits for, beyond the phases of the base game (contracts/murallas.md section 14).",
-      "oneOf": [{"$ref": "#/$defs/MurallasPhaseSack"}, {"$ref": "#/$defs/MurallasPhaseRetreat"}]
-    },
-    "MurallasPhases": {
-      "description": "A phase of Murallas.",
-      "type": "object",
-      "properties": {
-        "type": {"const": "murallas"},
-        "phase": {"$ref": "#/$defs/MurallasPhase", "description": "Which one."}
-      },
-      "required": ["type", "phase"],
-      "additionalProperties": false
-    },
     "VoyagesPhaseTrouble": {
       "description": "After a 7 the active player moves a raider or brings a fever (R-VOY-125).",
       "type": "object",
@@ -2254,6 +3022,466 @@
         "phase": {"$ref": "#/$defs/VoyagesPhase", "description": "Which one."}
       },
       "required": ["type", "phase"],
+      "additionalProperties": false
+    },
+    "ExpansionPhase": {
+      "description": "A phase that belongs to an expansion, in the state.",
+      "x-audience": "server",
+      "oneOf": [
+        {"$ref": "#/$defs/MareasPhases"}, {"$ref": "#/$defs/CaravanasPhases"},
+        {"$ref": "#/$defs/VoyagesPhases"}
+      ]
+    },
+    "ExpansionViewPhase": {
+      "description": "A phase that belongs to an expansion, in a view.",
+      "x-audience": "everyone",
+      "oneOf": [
+        {"$ref": "#/$defs/MareasPhases"}, {"$ref": "#/$defs/CaravanasViewPhases"},
+        {"$ref": "#/$defs/VoyagesPhases"}
+      ]
+    },
+    "DiscardOwed": {
+      "description": "A discard that is still owed.",
+      "type": "object",
+      "properties": {
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who owes it."},
+        "count": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 90,
+          "description": "Exactly how many cards: half the hand, rounded down (R-SEVEN-1)."
+        }
+      },
+      "required": ["seat", "count"],
+      "additionalProperties": false
+    },
+    "PlayerResult": {
+      "description": "Final score of one player (R-WIN-6, O-VIEW-7).",
+      "type": "object",
+      "properties": {
+        "seat": {"$ref": "#/$defs/Seat", "description": "The player."},
+        "victory_point_cards": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "description": "Their `victory_point` cards, now shown."
+        },
+        "points": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Final total, those cards included (R-WIN-1)."
+        }
+      },
+      "required": ["seat", "victory_point_cards", "points"],
+      "additionalProperties": false
+    },
+    "PhaseRoll": {
+      "description": "Before the roll (R-TURN-2).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "roll"},
+        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."}
+      },
+      "required": ["type", "turn"],
+      "additionalProperties": false
+    },
+    "PhaseDiscard": {
+      "description": "After a 7, while a player still owes a discard (R-SEVEN-1). It always leads to `move_robber`, then `main`.",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "discard"},
+        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."},
+        "dice": {"$ref": "#/$defs/Dice", "description": "The roll of this turn (R-PROD-1)."},
+        "pending": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Seat"},
+          "minItems": 1,
+          "maxItems": 6,
+          "uniqueItems": true,
+          "description": "Seats that still owe a discard, ascending. The amount follows from the hand, which cannot change before the discard."
+        }
+      },
+      "required": ["type", "turn", "dice", "pending"],
+      "additionalProperties": false
+    },
+    "PhaseMoveRobber": {
+      "description": "The active player must move the robber (R-ROB-1, R-ROB-2).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "move_robber"},
+        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."},
+        "cause": {
+          "type": "string",
+          "enum": ["seven", "knight"],
+          "description": "Why it moves: a roll of 7, or a Knight."
+        },
+        "resume": {"$ref": "#/$defs/Resume", "description": "Where the turn continues afterwards."}
+      },
+      "required": ["type", "turn", "cause", "resume"],
+      "additionalProperties": false
+    },
+    "PhaseSteal": {
+      "description": "The robber moved to a hex with two or more opponents; the active player must choose one (R-ROB-4, O-MOVE-4).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "steal"},
+        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."},
+        "resume": {"$ref": "#/$defs/Resume", "description": "Where the turn continues afterwards."}
+      },
+      "required": ["type", "turn", "resume"],
+      "additionalProperties": false
+    },
+    "PhaseMain": {
+      "description": "The action phase (R-TURN-4).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "main"},
+        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."},
+        "dice": {"$ref": "#/$defs/Dice", "description": "The roll of this turn (R-PROD-1)."},
+        "trade": {"$ref": "#/$defs/Trade", "description": "Open offer, answers and proposals."}
+      },
+      "required": ["type", "turn", "dice", "trade"],
+      "additionalProperties": false
+    },
+    "PhaseRoadBuilding": {
+      "description": "Placing the free roads of a `road_building` card (R-DEV-8).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "road_building"},
+        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."},
+        "remaining": {
+          "type": "integer",
+          "enum": [1, 2],
+          "description": "Always 2 for the first road and 1 for the second, even when only one can be built (R-DEV-8, R-DEV-9)."
+        },
+        "resume": {"$ref": "#/$defs/Resume", "description": "Where the turn continues afterwards."}
+      },
+      "required": ["type", "turn", "remaining", "resume"],
+      "additionalProperties": false
+    },
+    "PhaseExpansion": {
+      "description": "A phase of the expansion (O-EXP-3).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "expansion"},
+        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."},
+        "phase": {"$ref": "#/$defs/ExpansionPhase", "description": "What it waits for."}
+      },
+      "required": ["type", "turn", "phase"],
+      "additionalProperties": false
+    },
+    "PhaseFinished": {
+      "description": "The game is over. The winner is the active player (R-WIN-2).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "finished"},
+        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."}
+      },
+      "required": ["type", "turn"],
+      "additionalProperties": false
+    },
+    "ViewPhaseRoll": {
+      "description": "Before the roll (R-TURN-2).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "roll"},
+        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."}
+      },
+      "required": ["type", "turn"],
+      "additionalProperties": false
+    },
+    "ViewPhaseDiscard": {
+      "description": "After a 7, while a player still owes a discard (R-SEVEN-1). It always leads to `move_robber`, then `main`.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "discard"},
+        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."},
+        "dice": {"$ref": "#/$defs/Dice", "description": "The roll of this turn (R-PROD-1)."},
+        "owed": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/DiscardOwed"},
+          "minItems": 1,
+          "maxItems": 6,
+          "description": "Discards still owed, in ascending order of seat."
+        }
+      },
+      "required": ["type", "turn", "dice", "owed"],
+      "additionalProperties": false
+    },
+    "ViewPhaseMoveRobber": {
+      "description": "The active player must move the robber (R-ROB-1, R-ROB-2).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "move_robber"},
+        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."},
+        "cause": {
+          "type": "string",
+          "enum": ["seven", "knight"],
+          "description": "Why it moves: a roll of 7, or a Knight."
+        },
+        "resume": {"$ref": "#/$defs/Resume", "description": "Where the turn continues afterwards."}
+      },
+      "required": ["type", "turn", "cause", "resume"],
+      "additionalProperties": false
+    },
+    "ViewPhaseSteal": {
+      "description": "The robber moved to a hex with two or more opponents; the active player must choose one (R-ROB-4, O-MOVE-4).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "steal"},
+        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."},
+        "resume": {"$ref": "#/$defs/Resume", "description": "Where the turn continues afterwards."},
+        "targets": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Seat"},
+          "minItems": 2,
+          "maxItems": 5,
+          "uniqueItems": true,
+          "description": "Opponents with a building on the robber's hex, ascending (R-ROB-4)."
+        }
+      },
+      "required": ["type", "turn", "resume", "targets"],
+      "additionalProperties": false
+    },
+    "ViewPhaseMain": {
+      "description": "The action phase (R-TURN-4).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "main"},
+        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."},
+        "dice": {"$ref": "#/$defs/Dice", "description": "The roll of this turn (R-PROD-1)."},
+        "trade": {"$ref": "#/$defs/Trade", "description": "Open offer, answers and proposals."}
+      },
+      "required": ["type", "turn", "dice", "trade"],
+      "additionalProperties": false
+    },
+    "ViewPhaseRoadBuilding": {
+      "description": "Placing the free roads of a `road_building` card (R-DEV-8).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "road_building"},
+        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."},
+        "remaining": {
+          "type": "integer",
+          "enum": [1, 2],
+          "description": "Always 2 for the first road and 1 for the second, even when only one can be built (R-DEV-8, R-DEV-9)."
+        },
+        "resume": {"$ref": "#/$defs/Resume", "description": "Where the turn continues afterwards."}
+      },
+      "required": ["type", "turn", "remaining", "resume"],
+      "additionalProperties": false
+    },
+    "ViewPhaseExpansion": {
+      "description": "A phase of the expansion (O-EXP-3). `must_act` says who acts.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "expansion"},
+        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."},
+        "phase": {"$ref": "#/$defs/ExpansionViewPhase", "description": "What it waits for."}
+      },
+      "required": ["type", "turn", "phase"],
+      "additionalProperties": false
+    },
+    "ViewPhaseFinished": {
+      "description": "The game is over. The winner is the active player (R-WIN-2).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "finished"},
+        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."},
+        "winner": {"$ref": "#/$defs/Seat", "description": "The winner (R-WIN-2)."},
+        "results": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/PlayerResult"},
+          "minItems": 2,
+          "maxItems": 6,
+          "description": "Every player, in ascending order of seat (O-VIEW-7)."
+        }
+      },
+      "required": ["type", "turn", "winner", "results"],
+      "additionalProperties": false
+    },
+    "Phase": {
+      "description": "The phase in the state. Each one carries only its own data (rules.md section 14).",
+      "x-audience": "server",
+      "oneOf": [
+        {"$ref": "#/$defs/PhaseFirstPlayer"}, {"$ref": "#/$defs/PhaseSetupSettlement"},
+        {"$ref": "#/$defs/PhaseSetupRoad"}, {"$ref": "#/$defs/PhaseRoll"}, {"$ref": "#/$defs/PhaseDiscard"},
+        {"$ref": "#/$defs/PhaseMoveRobber"}, {"$ref": "#/$defs/PhaseSteal"}, {"$ref": "#/$defs/PhaseMain"},
+        {"$ref": "#/$defs/PhaseRoadBuilding"}, {"$ref": "#/$defs/PhaseExpansion"},
+        {"$ref": "#/$defs/PhaseFinished"}
+      ]
+    },
+    "ViewPhase": {
+      "description": "The phase in a view. Same tags as `Phase`, without the hidden parts and with derived data.",
+      "x-audience": "everyone",
+      "oneOf": [
+        {"$ref": "#/$defs/PhaseFirstPlayer"},
+        {"$ref": "#/$defs/PhaseSetupSettlement"},
+        {"$ref": "#/$defs/PhaseSetupRoad"},
+        {"$ref": "#/$defs/ViewPhaseRoll"},
+        {"$ref": "#/$defs/ViewPhaseDiscard"},
+        {"$ref": "#/$defs/ViewPhaseMoveRobber"},
+        {"$ref": "#/$defs/ViewPhaseSteal"},
+        {"$ref": "#/$defs/ViewPhaseMain"},
+        {"$ref": "#/$defs/ViewPhaseRoadBuilding"},
+        {"$ref": "#/$defs/ViewPhaseExpansion"},
+        {"$ref": "#/$defs/ViewPhaseFinished"}
+      ]
+    },
+    "PlayerState": {
+      "description": "What one player owns, apart from pieces on the board. Pieces left, points and route length are not stored: they follow from the board.",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "resources": {"$ref": "#/$defs/Hand", "description": "Hand (R-INFO-1)."},
+        "development": {
+          "$ref": "#/$defs/DevelopmentCounts",
+          "description": "Unplayed cards bought in earlier turns (R-DEV-4). `victory_point` cards stay here."
+        },
+        "played": {"$ref": "#/$defs/PlayedCounts", "description": "Cards already played (R-DEV-2)."}
+      },
+      "required": ["resources", "development", "played"],
+      "additionalProperties": false
+    },
+    "MareasState": {
+      "description": "What Mareas adds to the state.",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "mareas"},
+        "scene": {"$ref": "#/$defs/MareasScene", "description": "The scenario and its goal."},
+        "ships": {
+          "type": "array",
+          "items": {"anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}]},
+          "minItems": 72,
+          "maxItems": 254,
+          "description": "Indexed by edge number: the owner of the ship, or null (R-MAR-10)."
+        },
+        "moved": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "How often the active player moved a ship this turn (R-MAR-15)."
+        },
+        "corsair": {"$ref": "#/$defs/Hex", "description": "Where the corsair is (R-MAR-40)."},
+        "flags": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/MareasFlag"},
+          "minItems": 0,
+          "maxItems": 54,
+          "description": "Every flag that was raised, in that order (R-MAR-31)."
+        },
+        "hidden": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/HiddenHex"},
+          "minItems": 0,
+          "maxItems": 40,
+          "description": "Every hex that is under fog, in ascending order."
+        }
+      },
+      "required": ["type", "scene", "ships", "moved", "corsair", "flags", "hidden"],
+      "additionalProperties": false
+    },
+    "MareasFlag": {
+      "description": "The flag of an island, which stands at the building that won it (R-MAR-31, R-MAR-32).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "corner": {"$ref": "#/$defs/Corner", "description": "The settlement, or the city that it is now."},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Whose it is."}
+      },
+      "required": ["corner", "seat"],
+      "additionalProperties": false
+    },
+    "HiddenHex": {
+      "description": "What a fog hex hides (R-MAR-50).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "hex": {"$ref": "#/$defs/Hex", "description": "Which one."},
+        "content": {"$ref": "#/$defs/HexContent", "description": "What is there."}
+      },
+      "required": ["hex", "content"],
+      "additionalProperties": false
+    },
+    "MareasView": {
+      "description": "What Mareas shows to everyone.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "mareas"},
+        "scene": {"$ref": "#/$defs/MareasScene", "description": "The scenario and its goal."},
+        "ships": {
+          "type": "array",
+          "items": {"anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}]},
+          "minItems": 72,
+          "maxItems": 254,
+          "description": "Indexed by edge number: the owner of the ship, or null (R-MAR-10)."
+        },
+        "moved": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "How often the active player moved a ship this turn (R-MAR-15)."
+        },
+        "corsair": {"$ref": "#/$defs/Hex", "description": "Where the corsair is (R-MAR-40)."},
+        "flags": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/MareasFlag"},
+          "minItems": 0,
+          "maxItems": 54,
+          "description": "Every flag that was raised, in that order (R-MAR-31)."
+        },
+        "points_to_win": {"type": "integer", "minimum": 1, "maximum": 30, "description": "R-MAR-1."}
+      },
+      "required": ["type", "scene", "ships", "moved", "corsair", "flags", "points_to_win"],
+      "additionalProperties": false
+    },
+    "CargoSettlers": {
+      "description": "Settlers: 2 holds.",
+      "type": "object",
+      "properties": {"type": {"const": "settlers"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "CargoCrew": {
+      "description": "A crew: 1 hold.",
+      "type": "object",
+      "properties": {"type": {"const": "crew"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "CargoCrate": {
+      "description": "A crate of 2 cards of one resource: 1 hold.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "crate"},
+        "resource": {"$ref": "#/$defs/Resource", "description": "What is in it."}
+      },
+      "required": ["type", "resource"],
+      "additionalProperties": false
+    },
+    "CargoBloom": {
+      "description": "A moonbloom: 1 hold.",
+      "type": "object",
+      "properties": {"type": {"const": "bloom"}},
+      "required": ["type"],
       "additionalProperties": false
     },
     "VoyagesCargo": {
@@ -2414,6 +3642,658 @@
       "type": "object",
       "properties": {"type": {"const": "voyages"}, "game": {"$ref": "#/$defs/VoyagesGame"}},
       "required": ["type", "game"],
+      "additionalProperties": false
+    },
+    "ExpansionState": {
+      "description": "The part of the state that belongs to the expansion.",
+      "x-audience": "server",
+      "oneOf": [
+        {"$ref": "#/$defs/MareasState"}, {"$ref": "#/$defs/CaravanasState"}, {"$ref": "#/$defs/VoyagesState"},
+        {"$ref": "#/$defs/MurallasState"}
+      ]
+    },
+    "ExpansionView": {
+      "description": "The part of the view that belongs to the expansion.",
+      "x-audience": "everyone",
+      "oneOf": [
+        {"$ref": "#/$defs/MareasView"}, {"$ref": "#/$defs/CaravanasView"}, {"$ref": "#/$defs/VoyagesView"},
+        {"$ref": "#/$defs/MurallasView"}
+      ]
+    },
+    "State": {
+      "description": "The whole game. It holds hidden cards and the deck: it never leaves the server. Send `View` instead.",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "rules_version": {"$ref": "#/$defs/RulesVersion", "description": "Rules and shape version."},
+        "config": {"$ref": "#/$defs/Config", "description": "As given to engine_new."},
+        "board": {"$ref": "#/$defs/Board", "description": "Terrain, discs and ports."},
+        "robber": {"$ref": "#/$defs/Hex", "description": "Where the robber stands (R-FIX-4, R-VAR-8)."},
+        "buildings": {
+          "type": "array",
+          "items": {"anyOf": [{"$ref": "#/$defs/Building"}, {"type": "null"}]},
+          "minItems": 54,
+          "maxItems": 254,
+          "description": "Indexed by corner number; null is an empty corner (R-BLD-5, R-BLD-7)."
+        },
+        "roads": {
+          "type": "array",
+          "items": {"anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}]},
+          "minItems": 72,
+          "maxItems": 254,
+          "description": "Indexed by edge number: the owner of the road, or null (R-BLD-3)."
+        },
+        "players": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/PlayerState"},
+          "minItems": 2,
+          "maxItems": 6,
+          "description": "Indexed by seat; as many as `config.colours`."
+        },
+        "supply": {"$ref": "#/$defs/SupplyCounts", "description": "Cards left in the supply (R-COMP-5)."},
+        "deck": {"$ref": "#/$defs/Deck", "description": "The development deck."},
+        "longest_road": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Holder of `longest_road`, or null (R-LONG-5)."
+        },
+        "largest_army": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Holder of `largest_army`, or null (R-ARMY-1, R-ARMY-2)."
+        },
+        "phase": {"$ref": "#/$defs/Phase", "description": "What the game waits for."},
+        "expansion": {
+          "$ref": "#/$defs/ExpansionState",
+          "description": "The expansion of this game. The base game does not have this key (O-EXP-2)."
+        }
+      },
+      "required": [
+        "rules_version", "config", "board", "robber", "buildings", "roads", "players", "supply", "deck",
+        "longest_road", "largest_army", "phase"
+      ],
+      "additionalProperties": false
+    },
+    "SupplyLevels": {
+      "description": "Level of each supply stack (O-VIEW-3). A good without a card has no key: missing is `none`, and a written `none` is refused (O-MVIEW-3).",
+      "type": "object",
+      "properties": {
+        "wood": {"$ref": "#/$defs/SupplyLevel"},
+        "brick": {"$ref": "#/$defs/SupplyLevel"},
+        "wool": {"$ref": "#/$defs/SupplyLevel"},
+        "wheat": {"$ref": "#/$defs/SupplyLevel"},
+        "ore": {"$ref": "#/$defs/SupplyLevel"},
+        "tile": {"$ref": "#/$defs/SupplyLevel", "not": {"const": "none"}},
+        "ale": {"$ref": "#/$defs/SupplyLevel", "not": {"const": "none"}},
+        "steel": {"$ref": "#/$defs/SupplyLevel", "not": {"const": "none"}}
+      },
+      "required": ["wood", "brick", "wool", "wheat", "ore"],
+      "additionalProperties": false
+    },
+    "RateList": {
+      "description": "Every rate for one kind of card, lowest first.",
+      "type": "array",
+      "items": {"type": "integer", "enum": [2, 3, 4]},
+      "minItems": 1,
+      "maxItems": 3,
+      "uniqueItems": true
+    },
+    "TradeRates": {
+      "description": "For each kind of card, every rate this player is entitled to, lowest first: 4 always, 3 and 2 with a port (R-TRADE-8 to R-TRADE-11), 2 also with a fair of Mareas (R-MAR-25). Using a port is optional (O-MOVE-6). A game without goods has no key for them. In Murallas a 3:1 port serves goods, and a `fair` adds 3 for every card and 2 for goods (R-SHOP-4, R-QUART-3).",
+      "type": "object",
+      "properties": {
+        "wood": {"$ref": "#/$defs/RateList"},
+        "brick": {"$ref": "#/$defs/RateList"},
+        "wool": {"$ref": "#/$defs/RateList"},
+        "wheat": {"$ref": "#/$defs/RateList"},
+        "ore": {"$ref": "#/$defs/RateList"},
+        "tile": {"$ref": "#/$defs/RateList"},
+        "ale": {"$ref": "#/$defs/RateList"},
+        "steel": {"$ref": "#/$defs/RateList"}
+      },
+      "required": ["wood", "brick", "wool", "wheat", "ore"],
+      "additionalProperties": false
+    },
+    "PublicPlayer": {
+      "description": "What everyone sees of one player (O-VIEW-2).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "seat": {"$ref": "#/$defs/Seat", "description": "The player."},
+        "colour": {"$ref": "#/$defs/Colour", "description": "Their colour."},
+        "resource_cards": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 180,
+          "description": "Number of cards in hand, goods included (R-INFO-1, R-SHOP-3)."
+        },
+        "development_cards": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 34,
+          "description": "Number of unplayed development cards, those bought this turn included (R-INFO-2)."
+        },
+        "played": {"$ref": "#/$defs/PlayedCounts", "description": "Development cards played (R-INFO-3)."},
+        "roads_left": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 15,
+          "description": "Roads not yet on the board (R-COMP-7)."
+        },
+        "settlements_left": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "description": "Settlements not on the board (R-COMP-7, R-BLD-7)."
+        },
+        "cities_left": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "Cities not yet on the board (R-COMP-7)."
+        },
+        "route_length": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30,
+          "description": "Longest route (R-LONG-1 to R-LONG-3). More than 15 only with ships (R-MAR-17)."
+        },
+        "public_points": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Points without hidden cards (R-WIN-1, O-VIEW-2)."
+        },
+        "rates": {"$ref": "#/$defs/TradeRates", "description": "Supply trade rates, own ports included."}
+      },
+      "required": [
+        "seat", "colour", "resource_cards", "development_cards", "played", "roads_left", "settlements_left",
+        "cities_left", "route_length", "public_points", "rates"
+      ],
+      "additionalProperties": false
+    },
+    "PublicView": {
+      "description": "Everything that everyone may see. It is byte for byte the same for every viewer of a state.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "rules_version": {"$ref": "#/$defs/RulesVersion", "description": "Rules and shape version."},
+        "mode": {"$ref": "#/$defs/BoardMode", "description": "R-FIX-1."},
+        "board": {"$ref": "#/$defs/Board", "description": "Terrain, discs and ports."},
+        "robber": {"$ref": "#/$defs/Hex", "description": "Where the robber stands (R-FIX-4, R-VAR-8)."},
+        "buildings": {
+          "type": "array",
+          "items": {"anyOf": [{"$ref": "#/$defs/Building"}, {"type": "null"}]},
+          "minItems": 54,
+          "maxItems": 254,
+          "description": "Indexed by corner number; null is an empty corner (R-BLD-5, R-BLD-7)."
+        },
+        "roads": {
+          "type": "array",
+          "items": {"anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}]},
+          "minItems": 72,
+          "maxItems": 254,
+          "description": "Indexed by edge number: the owner of the road, or null (R-BLD-3)."
+        },
+        "players": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/PublicPlayer"},
+          "minItems": 2,
+          "maxItems": 6,
+          "description": "Indexed by seat."
+        },
+        "supply": {"$ref": "#/$defs/SupplyLevels", "description": "Never exact numbers (R-INFO-4)."},
+        "deck_cards": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 34,
+          "description": "Cards left in the deck, whose order nobody may see (R-INFO-2)."
+        },
+        "longest_road": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Holder of `longest_road`, or null (R-LONG-5)."
+        },
+        "largest_army": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Holder of `largest_army`, or null (R-ARMY-1, R-ARMY-2)."
+        },
+        "phase": {"$ref": "#/$defs/ViewPhase", "description": "What the game waits for."},
+        "must_act": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Seat"},
+          "minItems": 0,
+          "maxItems": 6,
+          "uniqueItems": true,
+          "description": "The seats the game waits for, ascending. Their clocks run (O-TIME-1). Empty only in `finished`. In `main` that is the active player; opponents may answer trades without being listed (O-TIME-3)."
+        },
+        "expansion": {
+          "$ref": "#/$defs/ExpansionView",
+          "description": "The expansion of this game. The base game does not have this key (O-EXP-2)."
+        }
+      },
+      "required": [
+        "rules_version", "mode", "board", "robber", "buildings", "roads", "players", "supply", "deck_cards",
+        "longest_road", "largest_army", "phase", "must_act"
+      ],
+      "additionalProperties": false
+    },
+    "OwnCards": {
+      "description": "What only the owner sees (O-VIEW-1).",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "resources": {"$ref": "#/$defs/Hand", "description": "Resource cards in hand."},
+        "development": {
+          "$ref": "#/$defs/DevelopmentCounts",
+          "description": "Unplayed development cards bought in earlier turns."
+        },
+        "development_new": {
+          "$ref": "#/$defs/DevelopmentCounts",
+          "description": "Development cards bought this turn, not playable yet (R-DEV-4)."
+        },
+        "points": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Own total, `victory_point` cards included (R-WIN-1, R-DEV-6)."
+        }
+      },
+      "required": ["resources", "development", "development_new", "points"],
+      "additionalProperties": false
+    },
+    "SeatView": {
+      "description": "What one player sees.",
+      "x-audience": "seat",
+      "type": "object",
+      "properties": {
+        "type": {"const": "seat"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "The viewer."},
+        "own": {
+          "$ref": "#/$defs/OwnCards",
+          "description": "The viewer's hidden cards. Nobody else's are anywhere in a view."
+        },
+        "public": {"$ref": "#/$defs/PublicView", "description": "Public part."}
+      },
+      "required": ["type", "seat", "own", "public"],
+      "additionalProperties": false
+    },
+    "SpectatorView": {
+      "description": "What a spectator sees.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "spectator"},
+        "public": {"$ref": "#/$defs/PublicView", "description": "Public part."}
+      },
+      "required": ["type", "public"],
+      "additionalProperties": false
+    },
+    "View": {
+      "description": "The only form of the game that may leave the server, already redacted for one viewer (O-VIEW-1 to O-VIEW-7).",
+      "x-audience": "seat",
+      "oneOf": [{"$ref": "#/$defs/SeatView"}, {"$ref": "#/$defs/SpectatorView"}]
+    },
+    "SeatViewer": {
+      "description": "A player.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "seat"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Which one."}
+      },
+      "required": ["type", "seat"],
+      "additionalProperties": false
+    },
+    "SpectatorViewer": {
+      "description": "Anyone who is not playing.",
+      "type": "object",
+      "properties": {"type": {"const": "spectator"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "Viewer": {
+      "description": "Who will look.",
+      "oneOf": [{"$ref": "#/$defs/SeatViewer"}, {"$ref": "#/$defs/SpectatorViewer"}]
+    },
+    "MoveRollFirst": {
+      "description": "Roll for first player (R-FIRST-1).",
+      "type": "object",
+      "properties": {"type": {"const": "roll_first"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MovePlaceSettlement": {
+      "description": "Place a free settlement in the placement rounds (R-SET-3).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "place_settlement"},
+        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
+      },
+      "required": ["type", "corner"],
+      "additionalProperties": false
+    },
+    "MovePlaceRoad": {
+      "description": "Place a free road: in the placement rounds (R-SET-4) or from `road_building` (R-DEV-8).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "place_road"},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where."}
+      },
+      "required": ["type", "edge"],
+      "additionalProperties": false
+    },
+    "MoveRollDice": {
+      "description": "Roll for production (R-TURN-2).",
+      "type": "object",
+      "properties": {"type": {"const": "roll_dice"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MovePlayKnight": {
+      "description": "Play a Knight (R-DEV-7). The robber moves in the next phase.",
+      "type": "object",
+      "properties": {"type": {"const": "play_knight"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MovePlayRoadBuilding": {
+      "description": "Play Road Building (R-DEV-8). Legal even with no road left or no legal edge: then it has no effect (R-DEV-9).",
+      "type": "object",
+      "properties": {"type": {"const": "play_road_building"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MovePlayYearOfPlenty": {
+      "description": "Play Invention (R-DEV-10, R-DEV-11).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "play_year_of_plenty"},
+        "cards": {"$ref": "#/$defs/YearOfPlentyCards", "description": "The cards to take."}
+      },
+      "required": ["type", "cards"],
+      "additionalProperties": false
+    },
+    "MovePlayMonopoly": {
+      "description": "Play Monopoly (R-DEV-12).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "play_monopoly"},
+        "resource": {"$ref": "#/$defs/Resource", "description": "The resource to collect."}
+      },
+      "required": ["type", "resource"],
+      "additionalProperties": false
+    },
+    "MoveDiscard": {
+      "description": "Discard after a 7, once and complete (R-SEVEN-1, O-MOVE-5).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "discard"},
+        "cards": {"$ref": "#/$defs/SomeResources", "description": "Exactly the number owed."}
+      },
+      "required": ["type", "cards"],
+      "additionalProperties": false
+    },
+    "MoveMoveRobber": {
+      "description": "Move the robber (R-ROB-2). With one opponent there it also steals (O-MOVE-4), the only choice the engine makes for a player.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "move_robber"},
+        "hex": {"$ref": "#/$defs/Hex", "description": "A hex other than the current one."}
+      },
+      "required": ["type", "hex"],
+      "additionalProperties": false
+    },
+    "MoveSteal": {
+      "description": "Choose whom to steal from (R-ROB-4).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "steal"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "An opponent with a building on the robber's hex."}
+      },
+      "required": ["type", "seat"],
+      "additionalProperties": false
+    },
+    "MoveBuildRoad": {
+      "description": "Build a road (R-BLD-1, R-BLD-3, R-BLD-4).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "build_road"},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where."}
+      },
+      "required": ["type", "edge"],
+      "additionalProperties": false
+    },
+    "MoveBuildSettlement": {
+      "description": "Build a settlement (R-BLD-1, R-BLD-5, R-BLD-6).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "build_settlement"},
+        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
+      },
+      "required": ["type", "corner"],
+      "additionalProperties": false
+    },
+    "MoveBuildCity": {
+      "description": "Turn an own settlement into a city (R-BLD-1, R-BLD-7).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "build_city"},
+        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
+      },
+      "required": ["type", "corner"],
+      "additionalProperties": false
+    },
+    "MoveBuyDevelopment": {
+      "description": "Buy the top card of the deck (R-DEV-1).",
+      "type": "object",
+      "properties": {"type": {"const": "buy_development"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MoveTradeSupply": {
+      "description": "Return `rate` cards of one kind and take 1 of another (R-TRADE-8 to R-TRADE-12, O-MOVE-6), or 2 after `market_day` (R-CARD-5).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "trade_supply"},
+        "give": {"$ref": "#/$defs/CardKind", "description": "Kind returned."},
+        "rate": {
+          "type": "integer",
+          "enum": [2, 3, 4],
+          "description": "Cards returned: any rate the player is entitled to for `give`; 4 always is."
+        },
+        "get": {"$ref": "#/$defs/CardKind", "description": "A different kind."}
+      },
+      "required": ["type", "give", "rate", "get"],
+      "additionalProperties": false,
+      "not": {"$ref": "#/x-patterns/SameResource"}
+    },
+    "MoveOfferTrade": {
+      "description": "Open or replace the active player's offer (O-TRADE-1). The player need not hold what they offer (O-TRADE-4). One side may be all 0: an open request.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "offer_trade"},
+        "give": {"$ref": "#/$defs/ResourceCounts", "description": "What the active player gives."},
+        "get": {"$ref": "#/$defs/ResourceCounts", "description": "What the active player gets."}
+      },
+      "required": ["type", "give", "get"],
+      "additionalProperties": false,
+      "not": {"anyOf": [{"$ref": "#/x-patterns/BothSidesEmpty"}, {"$ref": "#/x-patterns/SharedResource"}]}
+    },
+    "MoveCancelOffer": {
+      "description": "Withdraw the active player's offer (O-TRADE-3).",
+      "type": "object",
+      "properties": {"type": {"const": "cancel_offer"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MoveConfirmTrade": {
+      "description": "Close a trade (O-TRADE-5). Terms are always seen from the active player, who must be able to pay; if not, only they get the error (O-TRADE-6).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "confirm_trade"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "The opponent."},
+        "give": {
+          "$ref": "#/$defs/SomeResources",
+          "description": "What the active player gives: the offer's `give`, or the proposal's `get`."
+        },
+        "get": {
+          "$ref": "#/$defs/SomeResources",
+          "description": "What the active player gets: the offer's `get`, or the proposal's `give`."
+        }
+      },
+      "required": ["type", "seat", "give", "get"],
+      "additionalProperties": false,
+      "not": {"$ref": "#/x-patterns/SharedResource"}
+    },
+    "MoveEndTurn": {
+      "description": "End the turn (R-TURN-5).",
+      "type": "object",
+      "properties": {"type": {"const": "end_turn"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MoveAcceptTrade": {
+      "description": "Accept the open offer; the opponent must hold the cards in `get` (O-TRADE-2, O-TRADE-4). Turn and terms are repeated, so a late answer never counts for another turn or other terms. Illegal while this seat's acceptance is already open (O-MOVE-1). An open request cannot be accepted (O-TRADE-9).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "accept_trade"},
+        "turn": {
+          "$ref": "#/$defs/TurnNumber",
+          "description": "The turn this answer is for, as in the view; any other than the current one is an `illegal_target` (O-MOVE-1)."
+        },
+        "give": {
+          "$ref": "#/$defs/SomeResources",
+          "description": "The offer's `give`, exactly as the active player wrote it."
+        },
+        "get": {
+          "$ref": "#/$defs/SomeResources",
+          "description": "The offer's `get`, exactly as the active player wrote it."
+        }
+      },
+      "required": ["type", "turn", "give", "get"],
+      "additionalProperties": false,
+      "not": {"$ref": "#/x-patterns/SharedResource"}
+    },
+    "MoveDeclineTrade": {
+      "description": "Decline the open offer, repeating turn and terms (O-TRADE-2). Illegal while this seat's decline is already open (O-MOVE-1). An open request cannot be declined (O-TRADE-9).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "decline_trade"},
+        "turn": {
+          "$ref": "#/$defs/TurnNumber",
+          "description": "The turn this answer is for, as in the view; any other than the current one is an `illegal_target` (O-MOVE-1)."
+        },
+        "give": {
+          "$ref": "#/$defs/SomeResources",
+          "description": "The offer's `give`, exactly as the active player wrote it."
+        },
+        "get": {
+          "$ref": "#/$defs/SomeResources",
+          "description": "The offer's `get`, exactly as the active player wrote it."
+        }
+      },
+      "required": ["type", "turn", "give", "get"],
+      "additionalProperties": false,
+      "not": {"$ref": "#/x-patterns/SharedResource"}
+    },
+    "MoveProposeTrade": {
+      "description": "Open or replace an opponent's proposal for this turn; its author must hold what they give (O-TRADE-3, O-TRADE-4).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "propose_trade"},
+        "turn": {
+          "$ref": "#/$defs/TurnNumber",
+          "description": "The turn this proposal is for, as in the view; any other than the current one is an `illegal_target` (O-MOVE-1)."
+        },
+        "give": {"$ref": "#/$defs/SomeResources", "description": "What the proposing opponent gives."},
+        "get": {"$ref": "#/$defs/SomeResources", "description": "What the proposing opponent gets."}
+      },
+      "required": ["type", "turn", "give", "get"],
+      "additionalProperties": false,
+      "not": {"$ref": "#/x-patterns/SharedResource"}
+    },
+    "MoveWithdrawProposal": {
+      "description": "Withdraw an opponent's own proposal (O-TRADE-3).",
+      "type": "object",
+      "properties": {"type": {"const": "withdraw_proposal"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MareasMoveBuildShip": {
+      "description": "Build a ship (R-MAR-10 to R-MAR-12).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "build_ship"},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where."}
+      },
+      "required": ["type", "edge"],
+      "additionalProperties": false
+    },
+    "MareasMovePlaceShip": {
+      "description": "Place a ship in setup or from a card (R-MAR-14).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "place_ship"},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where."}
+      },
+      "required": ["type", "edge"],
+      "additionalProperties": false
+    },
+    "MareasMoveMoveShip": {
+      "description": "Move an open ship (R-MAR-15).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "move_ship"},
+        "origin": {"$ref": "#/$defs/Edge", "description": "Where it is."},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where it goes."}
+      },
+      "required": ["type", "origin", "edge"],
+      "additionalProperties": false
+    },
+    "MareasMoveMoveCorsair": {
+      "description": "Move the corsair instead of the robber (R-MAR-41).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "move_corsair"},
+        "hex": {"$ref": "#/$defs/Hex", "description": "Where it goes."}
+      },
+      "required": ["type", "hex"],
+      "additionalProperties": false
+    },
+    "MareasMoveCaptureShip": {
+      "description": "Choose which ship the corsair captures (R-MAR-45).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "capture_ship"},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where it is."}
+      },
+      "required": ["type", "edge"],
+      "additionalProperties": false
+    },
+    "MareasMoveRam": {
+      "description": "Ram the crag with a ship, which is spent (R-MAR-77).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "ram"},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where the ship is."}
+      },
+      "required": ["type", "edge"],
+      "additionalProperties": false
+    },
+    "MareasMove": {
+      "description": "Every move that Mareas adds.",
+      "oneOf": [
+        {"$ref": "#/$defs/MareasMoveBuildShip"},
+        {"$ref": "#/$defs/MareasMovePlaceShip"},
+        {"$ref": "#/$defs/MareasMoveMoveShip"},
+        {"$ref": "#/$defs/MareasMoveMoveCorsair"},
+        {"$ref": "#/$defs/MareasMoveCaptureShip"},
+        {"$ref": "#/$defs/MareasMoveRam"}
+      ]
+    },
+    "MareasMoves": {
+      "description": "A move of Mareas.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "mareas"},
+        "move": {"$ref": "#/$defs/MareasMove", "description": "Which one."}
+      },
+      "required": ["type", "move"],
       "additionalProperties": false
     },
     "VoyagesMovePlaceShip": {
@@ -2728,1799 +4608,6 @@
       "required": ["type", "move"],
       "additionalProperties": false
     },
-    "ExpansionPhase": {
-      "description": "A phase that belongs to an expansion, in the state.",
-      "x-audience": "server",
-      "oneOf": [
-        {"$ref": "#/$defs/MareasPhases"}, {"$ref": "#/$defs/CaravanasPhases"},
-        {"$ref": "#/$defs/VoyagesPhases"}, {"$ref": "#/$defs/MurallasPhases"}
-      ]
-    },
-    "ExpansionViewPhase": {
-      "description": "A phase that belongs to an expansion, in a view.",
-      "x-audience": "everyone",
-      "oneOf": [
-        {"$ref": "#/$defs/MareasPhases"}, {"$ref": "#/$defs/CaravanasViewPhases"},
-        {"$ref": "#/$defs/VoyagesPhases"}, {"$ref": "#/$defs/MurallasPhases"}
-      ]
-    },
-    "DiscardOwed": {
-      "description": "A discard that is still owed.",
-      "type": "object",
-      "properties": {
-        "seat": {"$ref": "#/$defs/Seat", "description": "Who owes it."},
-        "count": {
-          "type": "integer",
-          "minimum": 4,
-          "maximum": 90,
-          "description": "Exactly how many cards: half the hand, rounded down (R-SEVEN-1)."
-        }
-      },
-      "required": ["seat", "count"],
-      "additionalProperties": false
-    },
-    "PlayerResult": {
-      "description": "Final score of one player (R-WIN-6, O-VIEW-7).",
-      "type": "object",
-      "properties": {
-        "seat": {"$ref": "#/$defs/Seat", "description": "The player."},
-        "victory_point_cards": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 5,
-          "description": "Their `victory_point` cards, now shown."
-        },
-        "points": {
-          "type": "integer",
-          "minimum": 0,
-          "description": "Final total, those cards included (R-WIN-1)."
-        }
-      },
-      "required": ["seat", "victory_point_cards", "points"],
-      "additionalProperties": false
-    },
-    "PhaseRoll": {
-      "description": "Before the roll (R-TURN-2).",
-      "x-audience": "server",
-      "type": "object",
-      "properties": {
-        "type": {"const": "roll"},
-        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."}
-      },
-      "required": ["type", "turn"],
-      "additionalProperties": false
-    },
-    "PhaseDiscard": {
-      "description": "After a 7, while a player still owes a discard (R-SEVEN-1). It always leads to `move_robber`, then `main`.",
-      "x-audience": "server",
-      "type": "object",
-      "properties": {
-        "type": {"const": "discard"},
-        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."},
-        "dice": {"$ref": "#/$defs/Dice", "description": "The roll of this turn (R-PROD-1)."},
-        "pending": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/Seat"},
-          "minItems": 1,
-          "maxItems": 6,
-          "uniqueItems": true,
-          "description": "Seats that still owe a discard, ascending. The amount follows from the hand, which cannot change before the discard."
-        }
-      },
-      "required": ["type", "turn", "dice", "pending"],
-      "additionalProperties": false
-    },
-    "PhaseMoveRobber": {
-      "description": "The active player must move the robber (R-ROB-1, R-ROB-2).",
-      "x-audience": "server",
-      "type": "object",
-      "properties": {
-        "type": {"const": "move_robber"},
-        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."},
-        "cause": {
-          "type": "string",
-          "enum": ["seven", "knight", "chase"],
-          "description": "Why it moves: a roll of 7, a Knight, or a banner of Murallas that chased him (R-BAN-8)."
-        },
-        "resume": {"$ref": "#/$defs/Resume", "description": "Where the turn continues afterwards."}
-      },
-      "required": ["type", "turn", "cause", "resume"],
-      "additionalProperties": false
-    },
-    "PhaseSteal": {
-      "description": "The robber moved to a hex with two or more opponents; the active player must choose one (R-ROB-4, O-MOVE-4).",
-      "x-audience": "server",
-      "type": "object",
-      "properties": {
-        "type": {"const": "steal"},
-        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."},
-        "resume": {"$ref": "#/$defs/Resume", "description": "Where the turn continues afterwards."}
-      },
-      "required": ["type", "turn", "resume"],
-      "additionalProperties": false
-    },
-    "PhaseMain": {
-      "description": "The action phase (R-TURN-4).",
-      "x-audience": "server",
-      "type": "object",
-      "properties": {
-        "type": {"const": "main"},
-        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."},
-        "dice": {"$ref": "#/$defs/Dice", "description": "The roll of this turn (R-PROD-1)."},
-        "trade": {"$ref": "#/$defs/Trade", "description": "Open offer, answers and proposals."}
-      },
-      "required": ["type", "turn", "dice", "trade"],
-      "additionalProperties": false
-    },
-    "PhaseRoadBuilding": {
-      "description": "Placing the free roads of a `road_building` card (R-DEV-8).",
-      "x-audience": "server",
-      "type": "object",
-      "properties": {
-        "type": {"const": "road_building"},
-        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."},
-        "remaining": {
-          "type": "integer",
-          "enum": [1, 2],
-          "description": "Always 2 for the first road and 1 for the second, even when only one can be built (R-DEV-8, R-DEV-9)."
-        },
-        "resume": {"$ref": "#/$defs/Resume", "description": "Where the turn continues afterwards."}
-      },
-      "required": ["type", "turn", "remaining", "resume"],
-      "additionalProperties": false
-    },
-    "PhaseExpansion": {
-      "description": "A phase of the expansion (O-EXP-3).",
-      "x-audience": "server",
-      "type": "object",
-      "properties": {
-        "type": {"const": "expansion"},
-        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."},
-        "phase": {"$ref": "#/$defs/ExpansionPhase", "description": "What it waits for."}
-      },
-      "required": ["type", "turn", "phase"],
-      "additionalProperties": false
-    },
-    "PhaseFinished": {
-      "description": "The game is over. The winner is the active player (R-WIN-2).",
-      "x-audience": "server",
-      "type": "object",
-      "properties": {
-        "type": {"const": "finished"},
-        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."}
-      },
-      "required": ["type", "turn"],
-      "additionalProperties": false
-    },
-    "ViewPhaseRoll": {
-      "description": "Before the roll (R-TURN-2).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "roll"},
-        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."}
-      },
-      "required": ["type", "turn"],
-      "additionalProperties": false
-    },
-    "ViewPhaseDiscard": {
-      "description": "After a 7, while a player still owes a discard (R-SEVEN-1). It always leads to `move_robber`, then `main`.",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "discard"},
-        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."},
-        "dice": {"$ref": "#/$defs/Dice", "description": "The roll of this turn (R-PROD-1)."},
-        "owed": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/DiscardOwed"},
-          "minItems": 1,
-          "maxItems": 6,
-          "description": "Discards still owed, in ascending order of seat."
-        }
-      },
-      "required": ["type", "turn", "dice", "owed"],
-      "additionalProperties": false
-    },
-    "ViewPhaseMoveRobber": {
-      "description": "The active player must move the robber (R-ROB-1, R-ROB-2).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "move_robber"},
-        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."},
-        "cause": {
-          "type": "string",
-          "enum": ["seven", "knight", "chase"],
-          "description": "Why it moves: a roll of 7, a Knight, or a banner of Murallas that chased him (R-BAN-8)."
-        },
-        "resume": {"$ref": "#/$defs/Resume", "description": "Where the turn continues afterwards."}
-      },
-      "required": ["type", "turn", "cause", "resume"],
-      "additionalProperties": false
-    },
-    "ViewPhaseSteal": {
-      "description": "The robber moved to a hex with two or more opponents; the active player must choose one (R-ROB-4, O-MOVE-4).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "steal"},
-        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."},
-        "resume": {"$ref": "#/$defs/Resume", "description": "Where the turn continues afterwards."},
-        "targets": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/Seat"},
-          "minItems": 2,
-          "maxItems": 5,
-          "uniqueItems": true,
-          "description": "Opponents with a building on the robber's hex, ascending (R-ROB-4). In Murallas not those under `safe_conduct` (R-CARD-16)."
-        }
-      },
-      "required": ["type", "turn", "resume", "targets"],
-      "additionalProperties": false
-    },
-    "ViewPhaseMain": {
-      "description": "The action phase (R-TURN-4).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "main"},
-        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."},
-        "dice": {"$ref": "#/$defs/Dice", "description": "The roll of this turn (R-PROD-1)."},
-        "trade": {"$ref": "#/$defs/Trade", "description": "Open offer, answers and proposals."}
-      },
-      "required": ["type", "turn", "dice", "trade"],
-      "additionalProperties": false
-    },
-    "ViewPhaseRoadBuilding": {
-      "description": "Placing the free roads of a `road_building` card (R-DEV-8).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "road_building"},
-        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."},
-        "remaining": {
-          "type": "integer",
-          "enum": [1, 2],
-          "description": "Always 2 for the first road and 1 for the second, even when only one can be built (R-DEV-8, R-DEV-9)."
-        },
-        "resume": {"$ref": "#/$defs/Resume", "description": "Where the turn continues afterwards."}
-      },
-      "required": ["type", "turn", "remaining", "resume"],
-      "additionalProperties": false
-    },
-    "ViewPhaseExpansion": {
-      "description": "A phase of the expansion (O-EXP-3). `must_act` says who acts.",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "expansion"},
-        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."},
-        "phase": {"$ref": "#/$defs/ExpansionViewPhase", "description": "What it waits for."}
-      },
-      "required": ["type", "turn", "phase"],
-      "additionalProperties": false
-    },
-    "ViewPhaseFinished": {
-      "description": "The game is over. The winner is the active player (R-WIN-2).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "finished"},
-        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."},
-        "winner": {"$ref": "#/$defs/Seat", "description": "The winner (R-WIN-2)."},
-        "results": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/PlayerResult"},
-          "minItems": 2,
-          "maxItems": 6,
-          "description": "Every player, in ascending order of seat (O-VIEW-7)."
-        }
-      },
-      "required": ["type", "turn", "winner", "results"],
-      "additionalProperties": false
-    },
-    "Phase": {
-      "description": "The phase in the state. Each one carries only its own data (rules.md section 14).",
-      "x-audience": "server",
-      "oneOf": [
-        {"$ref": "#/$defs/PhaseFirstPlayer"}, {"$ref": "#/$defs/PhaseSetupSettlement"},
-        {"$ref": "#/$defs/PhaseSetupRoad"}, {"$ref": "#/$defs/PhaseRoll"}, {"$ref": "#/$defs/PhaseDiscard"},
-        {"$ref": "#/$defs/PhaseMoveRobber"}, {"$ref": "#/$defs/PhaseSteal"}, {"$ref": "#/$defs/PhaseMain"},
-        {"$ref": "#/$defs/PhaseRoadBuilding"}, {"$ref": "#/$defs/PhaseExpansion"},
-        {"$ref": "#/$defs/PhaseFinished"}
-      ]
-    },
-    "ViewPhase": {
-      "description": "The phase in a view. Same tags as `Phase`, without the hidden parts and with derived data.",
-      "x-audience": "everyone",
-      "oneOf": [
-        {"$ref": "#/$defs/PhaseFirstPlayer"},
-        {"$ref": "#/$defs/PhaseSetupSettlement"},
-        {"$ref": "#/$defs/PhaseSetupRoad"},
-        {"$ref": "#/$defs/ViewPhaseRoll"},
-        {"$ref": "#/$defs/ViewPhaseDiscard"},
-        {"$ref": "#/$defs/ViewPhaseMoveRobber"},
-        {"$ref": "#/$defs/ViewPhaseSteal"},
-        {"$ref": "#/$defs/ViewPhaseMain"},
-        {"$ref": "#/$defs/ViewPhaseRoadBuilding"},
-        {"$ref": "#/$defs/ViewPhaseExpansion"},
-        {"$ref": "#/$defs/ViewPhaseFinished"}
-      ]
-    },
-    "PlayerState": {
-      "description": "What one player owns, apart from pieces on the board. Pieces left, points and route length are not stored: they follow from the board.",
-      "x-audience": "server",
-      "type": "object",
-      "properties": {
-        "resources": {"$ref": "#/$defs/Hand", "description": "Hand (R-INFO-1)."},
-        "development": {
-          "$ref": "#/$defs/DevelopmentCounts",
-          "description": "Unplayed cards bought in earlier turns (R-DEV-4). `victory_point` cards stay here."
-        },
-        "played": {"$ref": "#/$defs/PlayedCounts", "description": "Cards already played (R-DEV-2)."}
-      },
-      "required": ["resources", "development", "played"],
-      "additionalProperties": false
-    },
-    "MareasState": {
-      "description": "What Mareas adds to the state.",
-      "x-audience": "server",
-      "type": "object",
-      "properties": {
-        "type": {"const": "mareas"},
-        "scene": {"$ref": "#/$defs/MareasScene", "description": "The scenario and its goal."},
-        "ships": {
-          "type": "array",
-          "items": {"anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}]},
-          "minItems": 72,
-          "maxItems": 254,
-          "description": "Indexed by edge number: the owner of the ship, or null (R-MAR-10)."
-        },
-        "moved": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 2,
-          "description": "How often the active player moved a ship this turn (R-MAR-15)."
-        },
-        "corsair": {"$ref": "#/$defs/Hex", "description": "Where the corsair is (R-MAR-40)."},
-        "flags": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/MareasFlag"},
-          "minItems": 0,
-          "maxItems": 54,
-          "description": "Every flag that was raised, in that order (R-MAR-31)."
-        },
-        "hidden": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/HiddenHex"},
-          "minItems": 0,
-          "maxItems": 40,
-          "description": "Every hex that is under fog, in ascending order."
-        }
-      },
-      "required": ["type", "scene", "ships", "moved", "corsair", "flags", "hidden"],
-      "additionalProperties": false
-    },
-    "MareasFlag": {
-      "description": "The flag of an island, which stands at the building that won it (R-MAR-31, R-MAR-32).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "corner": {"$ref": "#/$defs/Corner", "description": "The settlement, or the city that it is now."},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Whose it is."}
-      },
-      "required": ["corner", "seat"],
-      "additionalProperties": false
-    },
-    "HiddenHex": {
-      "description": "What a fog hex hides (R-MAR-50).",
-      "x-audience": "server",
-      "type": "object",
-      "properties": {
-        "hex": {"$ref": "#/$defs/Hex", "description": "Which one."},
-        "content": {"$ref": "#/$defs/HexContent", "description": "What is there."}
-      },
-      "required": ["hex", "content"],
-      "additionalProperties": false
-    },
-    "MareasView": {
-      "description": "What Mareas shows to everyone.",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "mareas"},
-        "scene": {"$ref": "#/$defs/MareasScene", "description": "The scenario and its goal."},
-        "ships": {
-          "type": "array",
-          "items": {"anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}]},
-          "minItems": 72,
-          "maxItems": 254,
-          "description": "Indexed by edge number: the owner of the ship, or null (R-MAR-10)."
-        },
-        "moved": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 2,
-          "description": "How often the active player moved a ship this turn (R-MAR-15)."
-        },
-        "corsair": {"$ref": "#/$defs/Hex", "description": "Where the corsair is (R-MAR-40)."},
-        "flags": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/MareasFlag"},
-          "minItems": 0,
-          "maxItems": 54,
-          "description": "Every flag that was raised, in that order (R-MAR-31)."
-        },
-        "points_to_win": {"type": "integer", "minimum": 1, "maximum": 30, "description": "R-MAR-1."}
-      },
-      "required": ["type", "scene", "ships", "moved", "corsair", "flags", "points_to_win"],
-      "additionalProperties": false
-    },
-    "MurallasLevel": {
-      "description": "How far a branch has come (R-BRANCH-1).",
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 4
-    },
-    "MurallasLevels": {
-      "description": "The levels of one player (R-BRANCH-1).",
-      "type": "object",
-      "properties": {
-        "works": {"$ref": "#/$defs/MurallasLevel"},
-        "fair": {"$ref": "#/$defs/MurallasLevel"},
-        "watch": {"$ref": "#/$defs/MurallasLevel"}
-      },
-      "required": ["works", "fair", "watch"],
-      "additionalProperties": false
-    },
-    "MurallasLandmark": {
-      "description": "Who holds a landmark, and where it stands (R-MARK-3).",
-      "type": "object",
-      "properties": {
-        "seat": {"$ref": "#/$defs/Seat", "description": "Its holder."},
-        "corner": {
-          "$ref": "#/$defs/Corner",
-          "description": "A city of the holder, perhaps in ruins (R-MARK-5)."
-        }
-      },
-      "required": ["seat", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasLandmarks": {
-      "description": "The landmark of each branch, or null while nobody has reached level 3 (R-MARK-1).",
-      "type": "object",
-      "properties": {
-        "works": {"anyOf": [{"$ref": "#/$defs/MurallasLandmark"}, {"type": "null"}]},
-        "fair": {"anyOf": [{"$ref": "#/$defs/MurallasLandmark"}, {"type": "null"}]},
-        "watch": {"anyOf": [{"$ref": "#/$defs/MurallasLandmark"}, {"type": "null"}]}
-      },
-      "required": ["works", "fair", "watch"],
-      "additionalProperties": false
-    },
-    "MurallasRank": {
-      "description": "Rank of a banner: 1 to 3 (R-BAN-2).",
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 3
-    },
-    "MurallasBanner": {
-      "description": "A banner on the board (R-BAN-1).",
-      "type": "object",
-      "properties": {
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where it stands. No corner has two (INV-M3)."},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
-        "rank": {"$ref": "#/$defs/MurallasRank", "description": "Its strength."},
-        "ready": {"type": "boolean", "description": "Ready, or resting (R-BAN-3)."},
-        "today": {
-          "$ref": "#/$defs/MurallasToday",
-          "description": "What it did in this turn. All are `idle` when a turn starts (R-MUR-7)."
-        }
-      },
-      "required": ["corner", "seat", "rank", "ready", "today"],
-      "additionalProperties": false
-    },
-    "MurallasActionCounts": {
-      "description": "Number of action cards of each kind (R-DECK-1). Where it is, the name says whose they are.",
-      "type": "object",
-      "properties": {
-        "road_crew": {"type": "integer", "minimum": 0, "maximum": 4},
-        "masons": {"type": "integer", "minimum": 0, "maximum": 4},
-        "good_seam": {"type": "integer", "minimum": 0, "maximum": 3},
-        "new_route": {"type": "integer", "minimum": 0, "maximum": 2},
-        "full_kilns": {"type": "integer", "minimum": 0, "maximum": 3},
-        "market_day": {"type": "integer", "minimum": 0, "maximum": 4},
-        "toll": {"type": "integer", "minimum": 0, "maximum": 3},
-        "forced_barter": {"type": "integer", "minimum": 0, "maximum": 3},
-        "town_feast": {"type": "integer", "minimum": 0, "maximum": 3},
-        "caravan": {"type": "integer", "minimum": 0, "maximum": 3},
-        "alarm_bell": {"type": "integer", "minimum": 0, "maximum": 4},
-        "levy": {"type": "integer", "minimum": 0, "maximum": 4},
-        "ambush": {"type": "integer", "minimum": 0, "maximum": 3},
-        "scouts": {"type": "integer", "minimum": 0, "maximum": 3},
-        "safe_conduct": {"type": "integer", "minimum": 0, "maximum": 2}
-      },
-      "required": [
-        "road_crew", "masons", "good_seam", "new_route", "full_kilns", "market_day", "toll", "forced_barter",
-        "town_feast", "caravan", "alarm_bell", "levy", "ambush", "scouts", "safe_conduct"
-      ],
-      "additionalProperties": false
-    },
-    "MurallasActionHand": {
-      "description": "The action cards that one player holds, hidden from the others (O-MVIEW-2). At most 4 (R-DECK-2).",
-      "x-audience": "seat",
-      "$ref": "#/$defs/MurallasActionCounts"
-    },
-    "MurallasActionDeck": {
-      "description": "What is left in the three decks (O-MRAND-3). Nobody may see it (O-MVIEW-2).",
-      "x-audience": "server",
-      "$ref": "#/$defs/MurallasActionCounts"
-    },
-    "MurallasBranchCounts": {
-      "description": "A number of action cards of each branch.",
-      "type": "object",
-      "properties": {
-        "works": {"type": "integer", "minimum": 0, "maximum": 16},
-        "fair": {"type": "integer", "minimum": 0, "maximum": 16},
-        "watch": {"type": "integer", "minimum": 0, "maximum": 16}
-      },
-      "required": ["works", "fair", "watch"],
-      "additionalProperties": false
-    },
-    "MurallasDay": {
-      "description": "A day between two moves: 0 to 5 (R-RAID-1, INV-M6).",
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 5
-    },
-    "MurallasShare": {
-      "description": "What a player adds to the defence: at most 4 banners of rank 3 and 4 walls (R-RAID-3).",
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 16
-    },
-    "MurallasRaid": {
-      "description": "The raid (R-RAID-1).",
-      "type": "object",
-      "properties": {
-        "day": {"$ref": "#/$defs/MurallasDay", "description": "The day it is on."},
-        "attacks": {
-          "type": "integer",
-          "minimum": 0,
-          "description": "How many times it has attacked (R-RAID-9)."
-        }
-      },
-      "required": ["day", "attacks"],
-      "additionalProperties": false
-    },
-    "MurallasRaidView": {
-      "description": "The raid as everyone sees it, with what follows from the board, so that no screen repeats the rules.",
-      "type": "object",
-      "properties": {
-        "day": {"$ref": "#/$defs/MurallasDay", "description": "The day it is on."},
-        "attacks": {
-          "type": "integer",
-          "minimum": 0,
-          "description": "How many times it has attacked (R-RAID-9)."
-        },
-        "strength": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 27,
-          "description": "Its strength if it attacked now (R-RAID-2)."
-        },
-        "shares": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/MurallasShare"},
-          "minItems": 3,
-          "maxItems": 6,
-          "description": "By seat: what each player would add to the defence now (R-RAID-3)."
-        }
-      },
-      "required": ["day", "attacks", "strength", "shares"],
-      "additionalProperties": false
-    },
-    "MurallasTurn": {
-      "description": "What holds for the rest of the turn (O-MVIEW-1). Everything goes back to 0 and false when a turn starts, also the second part of a paired one (R-MUR-7).",
-      "type": "object",
-      "properties": {
-        "actions_played": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 2,
-          "description": "Action cards played (R-DECK-3)."
-        },
-        "free_rally_used": {
-          "type": "boolean",
-          "description": "Whether the ability of `watch` has paid for a banner (R-BRANCH-3). True only for a player who has it."
-        },
-        "road_crew": {"type": "boolean", "description": "Whether roads cost 1 wood and no brick (R-CARD-1)."},
-        "market_day": {
-          "type": "boolean",
-          "description": "Whether the next trade with the supply gives 2 cards (R-CARD-6)."
-        }
-      },
-      "required": ["actions_played", "free_rally_used", "road_crew", "market_day"],
-      "additionalProperties": false
-    },
-    "MurallasState": {
-      "description": "What Murallas adds to the state.",
-      "x-audience": "server",
-      "type": "object",
-      "properties": {
-        "type": {"const": "murallas"},
-        "levels": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/MurallasLevels"},
-          "minItems": 3,
-          "maxItems": 6,
-          "description": "By seat (R-BRANCH-1)."
-        },
-        "landmarks": {"$ref": "#/$defs/MurallasLandmarks", "description": "R-MARK-1 to R-MARK-5."},
-        "walls": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/Corner"},
-          "minItems": 0,
-          "maxItems": 24,
-          "uniqueItems": true,
-          "description": "The standing cities with a wall, ascending (R-WALL-1). The owner is that of the city."
-        },
-        "ruins": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/Corner"},
-          "minItems": 0,
-          "maxItems": 24,
-          "uniqueItems": true,
-          "description": "The cities that are ruins, ascending (R-RUIN-1). In `buildings` each is a `city`, and so is a city with a wall."
-        },
-        "banners": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/MurallasBanner"},
-          "minItems": 0,
-          "maxItems": 24,
-          "description": "Ascending by corner."
-        },
-        "raid": {"$ref": "#/$defs/MurallasRaid", "description": "The raid."},
-        "laurels": {
-          "type": "array",
-          "items": {"type": "integer", "minimum": 0, "maximum": 3},
-          "minItems": 3,
-          "maxItems": 6,
-          "description": "By seat (R-RAID-5)."
-        },
-        "deck": {"$ref": "#/$defs/MurallasActionDeck", "description": "What is left to draw."},
-        "played": {
-          "$ref": "#/$defs/MurallasActionCounts",
-          "description": "Played since their deck was formed again (R-DECK-1)."
-        },
-        "hands": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/MurallasActionHand"},
-          "minItems": 3,
-          "maxItems": 6,
-          "description": "By seat."
-        },
-        "safe": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/Seat"},
-          "minItems": 0,
-          "maxItems": 6,
-          "uniqueItems": true,
-          "description": "The seats under `safe_conduct`, ascending (R-CARD-15)."
-        },
-        "turn": {"$ref": "#/$defs/MurallasTurn", "description": "What holds for the rest of this turn."}
-      },
-      "required": [
-        "type", "levels", "landmarks", "walls", "ruins", "banners", "raid", "laurels", "deck", "played",
-        "hands", "safe", "turn"
-      ],
-      "additionalProperties": false
-    },
-    "MurallasView": {
-      "description": "What Murallas shows to everyone (O-MVIEW-1).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "murallas"},
-        "levels": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/MurallasLevels"},
-          "minItems": 3,
-          "maxItems": 6,
-          "description": "By seat (R-BRANCH-1)."
-        },
-        "landmarks": {"$ref": "#/$defs/MurallasLandmarks", "description": "R-MARK-1 to R-MARK-5."},
-        "walls": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/Corner"},
-          "minItems": 0,
-          "maxItems": 24,
-          "uniqueItems": true,
-          "description": "The standing cities with a wall, ascending (R-WALL-1). The owner is that of the city."
-        },
-        "ruins": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/Corner"},
-          "minItems": 0,
-          "maxItems": 24,
-          "uniqueItems": true,
-          "description": "The cities that are ruins, ascending (R-RUIN-1). In `buildings` each is a `city`, and so is a city with a wall."
-        },
-        "banners": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/MurallasBanner"},
-          "minItems": 0,
-          "maxItems": 24,
-          "description": "Ascending by corner."
-        },
-        "raid": {"$ref": "#/$defs/MurallasRaidView", "description": "The raid."},
-        "laurels": {
-          "type": "array",
-          "items": {"type": "integer", "minimum": 0, "maximum": 3},
-          "minItems": 3,
-          "maxItems": 6,
-          "description": "By seat (R-RAID-5)."
-        },
-        "deck_left": {
-          "$ref": "#/$defs/MurallasBranchCounts",
-          "description": "How many are left in each deck."
-        },
-        "played": {
-          "$ref": "#/$defs/MurallasActionCounts",
-          "description": "Played since their deck was formed again (R-DECK-1). What is in no hand and not here is still in the deck (O-MVIEW-6)."
-        },
-        "held": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/MurallasBranchCounts"},
-          "minItems": 3,
-          "maxItems": 6,
-          "description": "By seat: how many of each branch each player holds."
-        },
-        "safe": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/Seat"},
-          "minItems": 0,
-          "maxItems": 6,
-          "uniqueItems": true,
-          "description": "The seats under `safe_conduct`, ascending (R-CARD-15)."
-        },
-        "turn": {"$ref": "#/$defs/MurallasTurn", "description": "What holds for the rest of this turn."}
-      },
-      "required": [
-        "type", "levels", "landmarks", "walls", "ruins", "banners", "raid", "laurels", "deck_left", "played",
-        "held", "safe", "turn"
-      ],
-      "additionalProperties": false
-    },
-    "MurallasOwn": {
-      "description": "What Murallas shows to one player only (O-MVIEW-2). The own goods are in `resources`.",
-      "x-audience": "seat",
-      "type": "object",
-      "properties": {
-        "type": {"const": "murallas"},
-        "actions": {"$ref": "#/$defs/MurallasActionHand", "description": "The own action cards."}
-      },
-      "required": ["type", "actions"],
-      "additionalProperties": false
-    },
-    "CargoSettlers": {
-      "description": "Settlers: 2 holds.",
-      "type": "object",
-      "properties": {"type": {"const": "settlers"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
-    "CargoCrew": {
-      "description": "A crew: 1 hold.",
-      "type": "object",
-      "properties": {"type": {"const": "crew"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
-    "CargoCrate": {
-      "description": "A crate of 2 cards of one resource: 1 hold.",
-      "type": "object",
-      "properties": {
-        "type": {"const": "crate"},
-        "resource": {"$ref": "#/$defs/Resource", "description": "What is in it."}
-      },
-      "required": ["type", "resource"],
-      "additionalProperties": false
-    },
-    "CargoBloom": {
-      "description": "A moonbloom: 1 hold.",
-      "type": "object",
-      "properties": {"type": {"const": "bloom"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
-    "ExpansionState": {
-      "description": "The part of the state that belongs to the expansion.",
-      "x-audience": "server",
-      "oneOf": [
-        {"$ref": "#/$defs/MareasState"}, {"$ref": "#/$defs/CaravanasState"}, {"$ref": "#/$defs/VoyagesState"},
-        {"$ref": "#/$defs/MurallasState"}
-      ]
-    },
-    "ExpansionView": {
-      "description": "The part of the view that belongs to the expansion.",
-      "x-audience": "everyone",
-      "oneOf": [
-        {"$ref": "#/$defs/MareasView"}, {"$ref": "#/$defs/CaravanasView"}, {"$ref": "#/$defs/VoyagesView"},
-        {"$ref": "#/$defs/MurallasView"}
-      ]
-    },
-    "ExpansionOwn": {
-      "description": "What an expansion shows to one player only. An expansion without such secrets has no member here.",
-      "x-audience": "seat",
-      "oneOf": [{"$ref": "#/$defs/MurallasOwn"}]
-    },
-    "State": {
-      "description": "The whole game. It holds hidden cards and the deck: it never leaves the server. Send `View` instead.",
-      "x-audience": "server",
-      "type": "object",
-      "properties": {
-        "rules_version": {"$ref": "#/$defs/RulesVersion", "description": "Rules and shape version."},
-        "config": {"$ref": "#/$defs/Config", "description": "As given to engine_new."},
-        "board": {"$ref": "#/$defs/Board", "description": "Terrain, discs and ports."},
-        "robber": {"$ref": "#/$defs/Hex", "description": "Where the robber stands (R-FIX-4, R-VAR-8)."},
-        "buildings": {
-          "type": "array",
-          "items": {"anyOf": [{"$ref": "#/$defs/Building"}, {"type": "null"}]},
-          "minItems": 54,
-          "maxItems": 254,
-          "description": "Indexed by corner number; null is an empty corner (R-BLD-5, R-BLD-7)."
-        },
-        "roads": {
-          "type": "array",
-          "items": {"anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}]},
-          "minItems": 72,
-          "maxItems": 254,
-          "description": "Indexed by edge number: the owner of the road, or null (R-BLD-3)."
-        },
-        "players": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/PlayerState"},
-          "minItems": 2,
-          "maxItems": 6,
-          "description": "Indexed by seat; as many as `config.colours`."
-        },
-        "supply": {"$ref": "#/$defs/SupplyCounts", "description": "Cards left in the supply (R-COMP-5)."},
-        "deck": {"$ref": "#/$defs/Deck", "description": "The development deck."},
-        "longest_road": {
-          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
-          "description": "Holder of `longest_road`, or null (R-LONG-5)."
-        },
-        "largest_army": {
-          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
-          "description": "Holder of `largest_army`, or null (R-ARMY-1, R-ARMY-2)."
-        },
-        "phase": {"$ref": "#/$defs/Phase", "description": "What the game waits for."},
-        "expansion": {
-          "$ref": "#/$defs/ExpansionState",
-          "description": "The expansion of this game. The base game does not have this key (O-EXP-2)."
-        }
-      },
-      "required": [
-        "rules_version", "config", "board", "robber", "buildings", "roads", "players", "supply", "deck",
-        "longest_road", "largest_army", "phase"
-      ],
-      "additionalProperties": false
-    },
-    "SupplyLevels": {
-      "description": "Level of each supply stack (O-VIEW-3). A good without a card has no key: missing is `none`, and a written `none` is refused (O-MVIEW-3).",
-      "type": "object",
-      "properties": {
-        "wood": {"$ref": "#/$defs/SupplyLevel"},
-        "brick": {"$ref": "#/$defs/SupplyLevel"},
-        "wool": {"$ref": "#/$defs/SupplyLevel"},
-        "wheat": {"$ref": "#/$defs/SupplyLevel"},
-        "ore": {"$ref": "#/$defs/SupplyLevel"},
-        "tile": {"$ref": "#/$defs/SupplyLevel", "not": {"const": "none"}},
-        "ale": {"$ref": "#/$defs/SupplyLevel", "not": {"const": "none"}},
-        "steel": {"$ref": "#/$defs/SupplyLevel", "not": {"const": "none"}}
-      },
-      "required": ["wood", "brick", "wool", "wheat", "ore"],
-      "additionalProperties": false
-    },
-    "RateList": {
-      "description": "Every rate for one kind of card, lowest first.",
-      "type": "array",
-      "items": {"type": "integer", "enum": [2, 3, 4]},
-      "minItems": 1,
-      "maxItems": 3,
-      "uniqueItems": true
-    },
-    "TradeRates": {
-      "description": "For each kind of card, every rate this player is entitled to, lowest first: 4 always, 3 and 2 with a port (R-TRADE-8 to R-TRADE-11), 2 also with a fair of Mareas (R-MAR-25). Using a port is optional (O-MOVE-6). A game without goods has no key for them. In Murallas a 3:1 port serves goods, and `fair` at level 2 adds a rate 1 lower than each, never under 2 (R-GOOD-4, R-BRANCH-3, R-BRANCH-4).",
-      "type": "object",
-      "properties": {
-        "wood": {"$ref": "#/$defs/RateList"},
-        "brick": {"$ref": "#/$defs/RateList"},
-        "wool": {"$ref": "#/$defs/RateList"},
-        "wheat": {"$ref": "#/$defs/RateList"},
-        "ore": {"$ref": "#/$defs/RateList"},
-        "tile": {"$ref": "#/$defs/RateList"},
-        "ale": {"$ref": "#/$defs/RateList"},
-        "steel": {"$ref": "#/$defs/RateList"}
-      },
-      "required": ["wood", "brick", "wool", "wheat", "ore"],
-      "additionalProperties": false
-    },
-    "PublicPlayer": {
-      "description": "What everyone sees of one player (O-VIEW-2).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "seat": {"$ref": "#/$defs/Seat", "description": "The player."},
-        "colour": {"$ref": "#/$defs/Colour", "description": "Their colour."},
-        "resource_cards": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 180,
-          "description": "Number of cards in hand, goods included (R-INFO-1, R-GOOD-3)."
-        },
-        "development_cards": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 34,
-          "description": "Number of unplayed development cards, those bought this turn included (R-INFO-2)."
-        },
-        "played": {"$ref": "#/$defs/PlayedCounts", "description": "Development cards played (R-INFO-3)."},
-        "roads_left": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 15,
-          "description": "Roads not yet on the board (R-COMP-7)."
-        },
-        "settlements_left": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 5,
-          "description": "Settlements not on the board (R-COMP-7, R-BLD-7)."
-        },
-        "cities_left": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 4,
-          "description": "Cities not yet on the board (R-COMP-7)."
-        },
-        "route_length": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 30,
-          "description": "Longest route (R-LONG-1 to R-LONG-3). More than 15 only with ships (R-MAR-17)."
-        },
-        "public_points": {
-          "type": "integer",
-          "minimum": 0,
-          "description": "Points without hidden cards (R-WIN-1, O-VIEW-2)."
-        },
-        "rates": {"$ref": "#/$defs/TradeRates", "description": "Supply trade rates, own ports included."}
-      },
-      "required": [
-        "seat", "colour", "resource_cards", "development_cards", "played", "roads_left", "settlements_left",
-        "cities_left", "route_length", "public_points", "rates"
-      ],
-      "additionalProperties": false
-    },
-    "PublicView": {
-      "description": "Everything that everyone may see. It is byte for byte the same for every viewer of a state.",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "rules_version": {"$ref": "#/$defs/RulesVersion", "description": "Rules and shape version."},
-        "mode": {"$ref": "#/$defs/BoardMode", "description": "R-FIX-1."},
-        "board": {"$ref": "#/$defs/Board", "description": "Terrain, discs and ports."},
-        "robber": {"$ref": "#/$defs/Hex", "description": "Where the robber stands (R-FIX-4, R-VAR-8)."},
-        "buildings": {
-          "type": "array",
-          "items": {"anyOf": [{"$ref": "#/$defs/Building"}, {"type": "null"}]},
-          "minItems": 54,
-          "maxItems": 254,
-          "description": "Indexed by corner number; null is an empty corner (R-BLD-5, R-BLD-7)."
-        },
-        "roads": {
-          "type": "array",
-          "items": {"anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}]},
-          "minItems": 72,
-          "maxItems": 254,
-          "description": "Indexed by edge number: the owner of the road, or null (R-BLD-3)."
-        },
-        "players": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/PublicPlayer"},
-          "minItems": 2,
-          "maxItems": 6,
-          "description": "Indexed by seat."
-        },
-        "supply": {"$ref": "#/$defs/SupplyLevels", "description": "Never exact numbers (R-INFO-4)."},
-        "deck_cards": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 34,
-          "description": "Cards left in the deck, whose order nobody may see (R-INFO-2)."
-        },
-        "longest_road": {
-          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
-          "description": "Holder of `longest_road`, or null (R-LONG-5)."
-        },
-        "largest_army": {
-          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
-          "description": "Holder of `largest_army`, or null (R-ARMY-1, R-ARMY-2)."
-        },
-        "phase": {"$ref": "#/$defs/ViewPhase", "description": "What the game waits for."},
-        "must_act": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/Seat"},
-          "minItems": 0,
-          "maxItems": 6,
-          "uniqueItems": true,
-          "description": "The seats the game waits for, ascending. Their clocks run (O-TIME-1). Empty only in `finished`. In `main` that is the active player; opponents may answer trades without being listed (O-TIME-3)."
-        },
-        "expansion": {
-          "$ref": "#/$defs/ExpansionView",
-          "description": "The expansion of this game. The base game does not have this key (O-EXP-2)."
-        }
-      },
-      "required": [
-        "rules_version", "mode", "board", "robber", "buildings", "roads", "players", "supply", "deck_cards",
-        "longest_road", "largest_army", "phase", "must_act"
-      ],
-      "additionalProperties": false
-    },
-    "OwnCards": {
-      "description": "What only the owner sees (O-VIEW-1).",
-      "x-audience": "seat",
-      "type": "object",
-      "properties": {
-        "resources": {"$ref": "#/$defs/Hand", "description": "Resource cards in hand."},
-        "development": {
-          "$ref": "#/$defs/DevelopmentCounts",
-          "description": "Unplayed development cards bought in earlier turns."
-        },
-        "development_new": {
-          "$ref": "#/$defs/DevelopmentCounts",
-          "description": "Development cards bought this turn, not playable yet (R-DEV-4)."
-        },
-        "points": {
-          "type": "integer",
-          "minimum": 0,
-          "description": "Own total, `victory_point` cards included (R-WIN-1, R-DEV-6)."
-        },
-        "expansion": {
-          "$ref": "#/$defs/ExpansionOwn",
-          "description": "The secrets of this seat that belong to the expansion. Only games of an expansion that has some have this key."
-        }
-      },
-      "required": ["resources", "development", "development_new", "points"],
-      "additionalProperties": false
-    },
-    "SeatView": {
-      "description": "What one player sees.",
-      "x-audience": "seat",
-      "type": "object",
-      "properties": {
-        "type": {"const": "seat"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "The viewer."},
-        "own": {
-          "$ref": "#/$defs/OwnCards",
-          "description": "The viewer's hidden cards. Nobody else's are anywhere in a view."
-        },
-        "public": {"$ref": "#/$defs/PublicView", "description": "Public part."}
-      },
-      "required": ["type", "seat", "own", "public"],
-      "additionalProperties": false
-    },
-    "SpectatorView": {
-      "description": "What a spectator sees.",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "spectator"},
-        "public": {"$ref": "#/$defs/PublicView", "description": "Public part."}
-      },
-      "required": ["type", "public"],
-      "additionalProperties": false
-    },
-    "View": {
-      "description": "The only form of the game that may leave the server, already redacted for one viewer (O-VIEW-1 to O-VIEW-7).",
-      "x-audience": "seat",
-      "oneOf": [{"$ref": "#/$defs/SeatView"}, {"$ref": "#/$defs/SpectatorView"}]
-    },
-    "SeatViewer": {
-      "description": "A player.",
-      "type": "object",
-      "properties": {
-        "type": {"const": "seat"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Which one."}
-      },
-      "required": ["type", "seat"],
-      "additionalProperties": false
-    },
-    "SpectatorViewer": {
-      "description": "Anyone who is not playing.",
-      "type": "object",
-      "properties": {"type": {"const": "spectator"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
-    "Viewer": {
-      "description": "Who will look.",
-      "oneOf": [{"$ref": "#/$defs/SeatViewer"}, {"$ref": "#/$defs/SpectatorViewer"}]
-    },
-    "MoveRollFirst": {
-      "description": "Roll for first player (R-FIRST-1).",
-      "type": "object",
-      "properties": {"type": {"const": "roll_first"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
-    "MovePlaceSettlement": {
-      "description": "Place a free settlement in the placement rounds (R-SET-3). In round 1 of Murallas it is a city (R-MUR-6).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "place_settlement"},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
-      },
-      "required": ["type", "corner"],
-      "additionalProperties": false
-    },
-    "MovePlaceRoad": {
-      "description": "Place a free road: in the placement rounds (R-SET-4) or from `road_building` (R-DEV-8).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "place_road"},
-        "edge": {"$ref": "#/$defs/Edge", "description": "Where."}
-      },
-      "required": ["type", "edge"],
-      "additionalProperties": false
-    },
-    "MoveRollDice": {
-      "description": "Roll for production (R-TURN-2).",
-      "type": "object",
-      "properties": {"type": {"const": "roll_dice"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
-    "MovePlayKnight": {
-      "description": "Play a Knight (R-DEV-7). The robber moves in the next phase.",
-      "type": "object",
-      "properties": {"type": {"const": "play_knight"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
-    "MovePlayRoadBuilding": {
-      "description": "Play Road Building (R-DEV-8). Legal even with no road left or no legal edge: then it has no effect (R-DEV-9).",
-      "type": "object",
-      "properties": {"type": {"const": "play_road_building"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
-    "MovePlayYearOfPlenty": {
-      "description": "Play Invention (R-DEV-10, R-DEV-11).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "play_year_of_plenty"},
-        "cards": {"$ref": "#/$defs/YearOfPlentyCards", "description": "The cards to take."}
-      },
-      "required": ["type", "cards"],
-      "additionalProperties": false
-    },
-    "MovePlayMonopoly": {
-      "description": "Play Monopoly (R-DEV-12).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "play_monopoly"},
-        "resource": {"$ref": "#/$defs/Resource", "description": "The resource to collect."}
-      },
-      "required": ["type", "resource"],
-      "additionalProperties": false
-    },
-    "MoveDiscard": {
-      "description": "Discard after a 7, once and complete (R-SEVEN-1, O-MOVE-5).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "discard"},
-        "cards": {"$ref": "#/$defs/SomeResources", "description": "Exactly the number owed."}
-      },
-      "required": ["type", "cards"],
-      "additionalProperties": false
-    },
-    "MoveMoveRobber": {
-      "description": "Move the robber (R-ROB-2). With one opponent there it also steals (O-MOVE-4), the only choice the engine makes for a player.",
-      "type": "object",
-      "properties": {
-        "type": {"const": "move_robber"},
-        "hex": {"$ref": "#/$defs/Hex", "description": "A hex other than the current one."}
-      },
-      "required": ["type", "hex"],
-      "additionalProperties": false
-    },
-    "MoveSteal": {
-      "description": "Choose whom to steal from (R-ROB-4).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "steal"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "An opponent with a building on the robber's hex."}
-      },
-      "required": ["type", "seat"],
-      "additionalProperties": false
-    },
-    "MoveBuildRoad": {
-      "description": "Build a road (R-BLD-1, R-BLD-3, R-BLD-4).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "build_road"},
-        "edge": {"$ref": "#/$defs/Edge", "description": "Where."}
-      },
-      "required": ["type", "edge"],
-      "additionalProperties": false
-    },
-    "MoveBuildSettlement": {
-      "description": "Build a settlement (R-BLD-1, R-BLD-5, R-BLD-6).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "build_settlement"},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
-      },
-      "required": ["type", "corner"],
-      "additionalProperties": false
-    },
-    "MoveBuildCity": {
-      "description": "Turn an own settlement into a city (R-BLD-1, R-BLD-7).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "build_city"},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
-      },
-      "required": ["type", "corner"],
-      "additionalProperties": false
-    },
-    "MoveBuyDevelopment": {
-      "description": "Buy the top card of the deck (R-DEV-1).",
-      "type": "object",
-      "properties": {"type": {"const": "buy_development"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
-    "MoveTradeSupply": {
-      "description": "Return `rate` cards of one kind and take 1 of another (R-TRADE-8 to R-TRADE-12, O-MOVE-6), or 2 after `market_day` (R-CARD-6).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "trade_supply"},
-        "give": {"$ref": "#/$defs/CardKind", "description": "Kind returned."},
-        "rate": {
-          "type": "integer",
-          "enum": [2, 3, 4],
-          "description": "Cards returned: any rate the player is entitled to for `give`; 4 always is."
-        },
-        "get": {"$ref": "#/$defs/CardKind", "description": "A different kind."}
-      },
-      "required": ["type", "give", "rate", "get"],
-      "additionalProperties": false,
-      "not": {"$ref": "#/x-patterns/SameResource"}
-    },
-    "MoveOfferTrade": {
-      "description": "Open or replace the active player's offer (O-TRADE-1). The player need not hold what they offer (O-TRADE-4). One side may be all 0: an open request.",
-      "type": "object",
-      "properties": {
-        "type": {"const": "offer_trade"},
-        "give": {"$ref": "#/$defs/ResourceCounts", "description": "What the active player gives."},
-        "get": {"$ref": "#/$defs/ResourceCounts", "description": "What the active player gets."}
-      },
-      "required": ["type", "give", "get"],
-      "additionalProperties": false,
-      "not": {"anyOf": [{"$ref": "#/x-patterns/BothSidesEmpty"}, {"$ref": "#/x-patterns/SharedResource"}]}
-    },
-    "MoveCancelOffer": {
-      "description": "Withdraw the active player's offer (O-TRADE-3).",
-      "type": "object",
-      "properties": {"type": {"const": "cancel_offer"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
-    "MoveConfirmTrade": {
-      "description": "Close a trade (O-TRADE-5). Terms are always seen from the active player, who must be able to pay; if not, only they get the error (O-TRADE-6).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "confirm_trade"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "The opponent."},
-        "give": {
-          "$ref": "#/$defs/SomeResources",
-          "description": "What the active player gives: the offer's `give`, or the proposal's `get`."
-        },
-        "get": {
-          "$ref": "#/$defs/SomeResources",
-          "description": "What the active player gets: the offer's `get`, or the proposal's `give`."
-        }
-      },
-      "required": ["type", "seat", "give", "get"],
-      "additionalProperties": false,
-      "not": {"$ref": "#/x-patterns/SharedResource"}
-    },
-    "MoveEndTurn": {
-      "description": "End the turn (R-TURN-5).",
-      "type": "object",
-      "properties": {"type": {"const": "end_turn"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
-    "MoveAcceptTrade": {
-      "description": "Accept the open offer; the opponent must hold the cards in `get` (O-TRADE-2, O-TRADE-4). Turn and terms are repeated, so a late answer never counts for another turn or other terms. Illegal while this seat's acceptance is already open (O-MOVE-1). An open request cannot be accepted (O-TRADE-9).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "accept_trade"},
-        "turn": {
-          "$ref": "#/$defs/TurnNumber",
-          "description": "The turn this answer is for, as in the view; any other than the current one is an `illegal_target` (O-MOVE-1)."
-        },
-        "give": {
-          "$ref": "#/$defs/SomeResources",
-          "description": "The offer's `give`, exactly as the active player wrote it."
-        },
-        "get": {
-          "$ref": "#/$defs/SomeResources",
-          "description": "The offer's `get`, exactly as the active player wrote it."
-        }
-      },
-      "required": ["type", "turn", "give", "get"],
-      "additionalProperties": false,
-      "not": {"$ref": "#/x-patterns/SharedResource"}
-    },
-    "MoveDeclineTrade": {
-      "description": "Decline the open offer, repeating turn and terms (O-TRADE-2). Illegal while this seat's decline is already open (O-MOVE-1). An open request cannot be declined (O-TRADE-9).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "decline_trade"},
-        "turn": {
-          "$ref": "#/$defs/TurnNumber",
-          "description": "The turn this answer is for, as in the view; any other than the current one is an `illegal_target` (O-MOVE-1)."
-        },
-        "give": {
-          "$ref": "#/$defs/SomeResources",
-          "description": "The offer's `give`, exactly as the active player wrote it."
-        },
-        "get": {
-          "$ref": "#/$defs/SomeResources",
-          "description": "The offer's `get`, exactly as the active player wrote it."
-        }
-      },
-      "required": ["type", "turn", "give", "get"],
-      "additionalProperties": false,
-      "not": {"$ref": "#/x-patterns/SharedResource"}
-    },
-    "MoveProposeTrade": {
-      "description": "Open or replace an opponent's proposal for this turn; its author must hold what they give (O-TRADE-3, O-TRADE-4).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "propose_trade"},
-        "turn": {
-          "$ref": "#/$defs/TurnNumber",
-          "description": "The turn this proposal is for, as in the view; any other than the current one is an `illegal_target` (O-MOVE-1)."
-        },
-        "give": {"$ref": "#/$defs/SomeResources", "description": "What the proposing opponent gives."},
-        "get": {"$ref": "#/$defs/SomeResources", "description": "What the proposing opponent gets."}
-      },
-      "required": ["type", "turn", "give", "get"],
-      "additionalProperties": false,
-      "not": {"$ref": "#/x-patterns/SharedResource"}
-    },
-    "MoveWithdrawProposal": {
-      "description": "Withdraw an opponent's own proposal (O-TRADE-3).",
-      "type": "object",
-      "properties": {"type": {"const": "withdraw_proposal"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
-    "MareasMoveBuildShip": {
-      "description": "Build a ship (R-MAR-10 to R-MAR-12).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "build_ship"},
-        "edge": {"$ref": "#/$defs/Edge", "description": "Where."}
-      },
-      "required": ["type", "edge"],
-      "additionalProperties": false
-    },
-    "MareasMovePlaceShip": {
-      "description": "Place a ship in setup or from a card (R-MAR-14).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "place_ship"},
-        "edge": {"$ref": "#/$defs/Edge", "description": "Where."}
-      },
-      "required": ["type", "edge"],
-      "additionalProperties": false
-    },
-    "MareasMoveMoveShip": {
-      "description": "Move an open ship (R-MAR-15).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "move_ship"},
-        "origin": {"$ref": "#/$defs/Edge", "description": "Where it is."},
-        "edge": {"$ref": "#/$defs/Edge", "description": "Where it goes."}
-      },
-      "required": ["type", "origin", "edge"],
-      "additionalProperties": false
-    },
-    "MareasMoveMoveCorsair": {
-      "description": "Move the corsair instead of the robber (R-MAR-41).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "move_corsair"},
-        "hex": {"$ref": "#/$defs/Hex", "description": "Where it goes."}
-      },
-      "required": ["type", "hex"],
-      "additionalProperties": false
-    },
-    "MareasMoveCaptureShip": {
-      "description": "Choose which ship the corsair captures (R-MAR-45).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "capture_ship"},
-        "edge": {"$ref": "#/$defs/Edge", "description": "Where it is."}
-      },
-      "required": ["type", "edge"],
-      "additionalProperties": false
-    },
-    "MareasMoveRam": {
-      "description": "Ram the crag with a ship, which is spent (R-MAR-77).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "ram"},
-        "edge": {"$ref": "#/$defs/Edge", "description": "Where the ship is."}
-      },
-      "required": ["type", "edge"],
-      "additionalProperties": false
-    },
-    "MareasMove": {
-      "description": "Every move that Mareas adds.",
-      "oneOf": [
-        {"$ref": "#/$defs/MareasMoveBuildShip"},
-        {"$ref": "#/$defs/MareasMovePlaceShip"},
-        {"$ref": "#/$defs/MareasMoveMoveShip"},
-        {"$ref": "#/$defs/MareasMoveMoveCorsair"},
-        {"$ref": "#/$defs/MareasMoveCaptureShip"},
-        {"$ref": "#/$defs/MareasMoveRam"}
-      ]
-    },
-    "MareasMoves": {
-      "description": "A move of Mareas.",
-      "type": "object",
-      "properties": {
-        "type": {"const": "mareas"},
-        "move": {"$ref": "#/$defs/MareasMove", "description": "Which one."}
-      },
-      "required": ["type", "move"],
-      "additionalProperties": false
-    },
-    "MurallasActionRoadCrew": {
-      "description": "Roads cost 1 wood for the rest of the turn (R-CARD-1).",
-      "type": "object",
-      "properties": {"type": {"const": "road_crew"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
-    "MurallasActionMasons": {
-      "description": "Repair a ruin or build a wall, for free (R-CARD-2).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "masons"},
-        "corner": {
-          "$ref": "#/$defs/Corner",
-          "description": "An own ruin, or an own standing city without a wall."
-        }
-      },
-      "required": ["type", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasActionGoodSeam": {
-      "description": "Take what the own buildings on a hex yield (R-CARD-3).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "good_seam"},
-        "hex": {
-          "$ref": "#/$defs/Hex",
-          "description": "A hex with a number and an own building, without the robber."
-        }
-      },
-      "required": ["type", "hex"],
-      "additionalProperties": false
-    },
-    "MurallasActionNewRoute": {
-      "description": "Move an own road with a loose end (R-CARD-4).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "new_route"},
-        "origin": {"$ref": "#/$defs/Edge", "description": "The road to take away."},
-        "to": {
-          "$ref": "#/$defs/Edge",
-          "description": "Where it goes: another edge where the player may build a road once the first one is gone."
-        }
-      },
-      "required": ["type", "origin", "to"],
-      "additionalProperties": false
-    },
-    "MurallasActionFullKilns": {
-      "description": "Take 1 `tile`, and 1 more for each own wall (R-CARD-5).",
-      "type": "object",
-      "properties": {"type": {"const": "full_kilns"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
-    "MurallasActionMarketDay": {
-      "description": "The next trade with the supply gives 2 cards (R-CARD-6).",
-      "type": "object",
-      "properties": {"type": {"const": "market_day"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
-    "MurallasActionToll": {
-      "description": "Each opponent with more cards gives one at random (R-CARD-7).",
-      "type": "object",
-      "properties": {"type": {"const": "toll"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
-    "MurallasActionForcedBarter": {
-      "description": "Swap up to 2 cards with an opponent (R-CARD-8).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "forced_barter"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "The opponent."},
-        "get": {"$ref": "#/$defs/CardKind", "description": "The kind wanted."},
-        "give": {
-          "$ref": "#/$defs/CardKind",
-          "description": "Another kind, of which the player holds at least 2."
-        }
-      },
-      "required": ["type", "seat", "get", "give"],
-      "additionalProperties": false,
-      "not": {"$ref": "#/x-patterns/SameResource"}
-    },
-    "MurallasActionTownFeast": {
-      "description": "Take 2 goods (R-CARD-9).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "town_feast"},
-        "cards": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/Good"},
-          "minItems": 2,
-          "maxItems": 2,
-          "description": "Which ones, the same or different, in the order of `Good`."
-        }
-      },
-      "required": ["type", "cards"],
-      "additionalProperties": false
-    },
-    "MurallasActionCaravan": {
-      "description": "Take 1 resource of each kind of terrain that the own standing cities touch (R-CARD-10).",
-      "type": "object",
-      "properties": {"type": {"const": "caravan"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
-    "MurallasActionAlarmBell": {
-      "description": "All own banners that have not acted in this turn become ready and can act (R-CARD-11).",
-      "type": "object",
-      "properties": {"type": {"const": "alarm_bell"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
-    "MurallasActionLevy": {
-      "description": "Recruit or promote a banner for free (R-CARD-12).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "levy"},
-        "corner": {
-          "$ref": "#/$defs/Corner",
-          "description": "That of an own banner to promote it, or another to recruit one there."
-        }
-      },
-      "required": ["type", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasActionAmbush": {
-      "description": "An opponent's banner rests and loses a rank (R-CARD-13).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "ambush"},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where it stands."}
-      },
-      "required": ["type", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasActionScouts": {
-      "description": "Move the raid 2 days (R-CARD-14).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "scouts"},
-        "direction": {"$ref": "#/$defs/MurallasWay", "description": "Which way."}
-      },
-      "required": ["type", "direction"],
-      "additionalProperties": false
-    },
-    "MurallasActionSafeConduct": {
-      "description": "Protection until the player's next turn (R-CARD-15).",
-      "type": "object",
-      "properties": {"type": {"const": "safe_conduct"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
-    "MurallasAction": {
-      "description": "An action card that is played, told apart by its code, with its targets (contracts/murallas.md section 9). In the move and in the event.",
-      "oneOf": [
-        {"$ref": "#/$defs/MurallasActionRoadCrew"},
-        {"$ref": "#/$defs/MurallasActionMasons"},
-        {"$ref": "#/$defs/MurallasActionGoodSeam"},
-        {"$ref": "#/$defs/MurallasActionNewRoute"},
-        {"$ref": "#/$defs/MurallasActionFullKilns"},
-        {"$ref": "#/$defs/MurallasActionMarketDay"},
-        {"$ref": "#/$defs/MurallasActionToll"},
-        {"$ref": "#/$defs/MurallasActionForcedBarter"},
-        {"$ref": "#/$defs/MurallasActionTownFeast"},
-        {"$ref": "#/$defs/MurallasActionCaravan"},
-        {"$ref": "#/$defs/MurallasActionAlarmBell"},
-        {"$ref": "#/$defs/MurallasActionLevy"},
-        {"$ref": "#/$defs/MurallasActionAmbush"},
-        {"$ref": "#/$defs/MurallasActionScouts"},
-        {"$ref": "#/$defs/MurallasActionSafeConduct"}
-      ]
-    },
-    "MurallasMoveImprove": {
-      "description": "Raise a branch by one level (R-BRANCH-2).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "improve"},
-        "branch": {"$ref": "#/$defs/MurallasBranch", "description": "Which one."},
-        "site": {
-          "anyOf": [{"$ref": "#/$defs/Corner"}, {"type": "null"}],
-          "description": "The standing city for the landmark, exactly when this level takes it (O-MMOVE-2, R-MARK-3). Otherwise null."
-        }
-      },
-      "required": ["type", "branch", "site"],
-      "additionalProperties": false
-    },
-    "MurallasMoveBuildWall": {
-      "description": "Put a wall around an own standing city (R-WALL-1).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "build_wall"},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
-      },
-      "required": ["type", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasMoveRepair": {
-      "description": "Make an own ruin a standing city again (R-RUIN-3).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "repair"},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
-      },
-      "required": ["type", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasMoveRecruit": {
-      "description": "Put a new banner on the board (R-BAN-1).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "recruit"},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
-      },
-      "required": ["type", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasMovePromote": {
-      "description": "Raise an own banner by one rank (R-BAN-2).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "promote"},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where it stands."}
-      },
-      "required": ["type", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasMoveRally": {
-      "description": "Make an own resting banner ready (R-BAN-3).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "rally"},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where it stands."}
-      },
-      "required": ["type", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasMoveMarch": {
-      "description": "Move an own ready banner along own roads (R-BAN-5, R-BAN-6).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "march"},
-        "origin": {"$ref": "#/$defs/Corner", "description": "Where it stands."},
-        "to": {"$ref": "#/$defs/Corner", "description": "Where it goes."}
-      },
-      "required": ["type", "origin", "to"],
-      "additionalProperties": false
-    },
-    "MurallasMoveChaseRobber": {
-      "description": "An own ready banner drives the robber away (R-BAN-8). He moves in the next phase.",
-      "type": "object",
-      "properties": {
-        "type": {"const": "chase_robber"},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where the banner stands."}
-      },
-      "required": ["type", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasMoveYieldCity": {
-      "description": "Choose the standing city that the raid sacks (R-RAID-8).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "yield_city"},
-        "corner": {"$ref": "#/$defs/Corner", "description": "One of the own."}
-      },
-      "required": ["type", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasMoveRetreat": {
-      "description": "Choose where the displaced banner withdraws (R-BAN-7).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "retreat"},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where it goes."}
-      },
-      "required": ["type", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasMovePlayAction": {
-      "description": "Play an action card (R-DECK-3).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "play_action"},
-        "action": {"$ref": "#/$defs/MurallasAction", "description": "The card, with everything it needs."}
-      },
-      "required": ["type", "action"],
-      "additionalProperties": false
-    },
-    "MurallasMoveSellAction": {
-      "description": "Give an action card back for 1 good of its branch (R-DECK-5).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "sell_action"},
-        "card": {"$ref": "#/$defs/MurallasActionCard", "description": "Which one."}
-      },
-      "required": ["type", "card"],
-      "additionalProperties": false
-    },
-    "MurallasMove": {
-      "description": "Every move that Murallas adds.",
-      "oneOf": [
-        {"$ref": "#/$defs/MurallasMoveImprove"},
-        {"$ref": "#/$defs/MurallasMoveBuildWall"},
-        {"$ref": "#/$defs/MurallasMoveRepair"},
-        {"$ref": "#/$defs/MurallasMoveRecruit"},
-        {"$ref": "#/$defs/MurallasMovePromote"},
-        {"$ref": "#/$defs/MurallasMoveRally"},
-        {"$ref": "#/$defs/MurallasMoveMarch"},
-        {"$ref": "#/$defs/MurallasMoveChaseRobber"},
-        {"$ref": "#/$defs/MurallasMoveYieldCity"},
-        {"$ref": "#/$defs/MurallasMoveRetreat"},
-        {"$ref": "#/$defs/MurallasMovePlayAction"},
-        {"$ref": "#/$defs/MurallasMoveSellAction"}
-      ]
-    },
-    "MurallasMoves": {
-      "description": "A move of Murallas.",
-      "type": "object",
-      "properties": {
-        "type": {"const": "murallas"},
-        "move": {"$ref": "#/$defs/MurallasMove", "description": "Which one."}
-      },
-      "required": ["type", "move"],
-      "additionalProperties": false
-    },
     "ExpansionMove": {
       "description": "A move that belongs to an expansion.",
       "oneOf": [
@@ -4631,7 +4718,7 @@
       "additionalProperties": false
     },
     "Shortage": {
-      "description": "A kind of card the supply could not pay in full (R-PROD-5, R-PROD-6, R-GOOD-2).",
+      "description": "A kind of card the supply could not pay in full (R-PROD-5, R-PROD-6).",
       "type": "object",
       "properties": {
         "resource": {"$ref": "#/$defs/CardKind", "description": "The kind of card."},
@@ -4790,7 +4877,7 @@
       "additionalProperties": false
     },
     "EventCityBuilt": {
-      "description": "A settlement became a city (R-BLD-7), or a city was placed for free in round 1 of the setup of Murallas (R-MUR-6).",
+      "description": "A settlement became a city (R-BLD-7).",
       "x-audience": "everyone",
       "type": "object",
       "properties": {
@@ -4878,7 +4965,7 @@
       "additionalProperties": false
     },
     "ExtraCards": {
-      "description": "How many cards a trade with the supply gave, when they are not 1 (R-CARD-6).",
+      "description": "How many cards a trade with the supply gave, when they are not 1 (R-CARD-5).",
       "type": "integer",
       "minimum": 2,
       "maximum": 2
@@ -5163,397 +5250,6 @@
       "properties": {
         "type": {"const": "mareas"},
         "event": {"$ref": "#/$defs/MareasEvent", "description": "What happened."}
-      },
-      "required": ["type", "event"],
-      "additionalProperties": false
-    },
-    "MurallasEventEventRolled": {
-      "description": "The event die, rolled with the two dice (R-EVENT-1).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "event_rolled"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "The active player."},
-        "face": {"$ref": "#/$defs/MurallasFace", "description": "What it shows."}
-      },
-      "required": ["type", "seat", "face"],
-      "additionalProperties": false
-    },
-    "MurallasEventRaidMoved": {
-      "description": "The raid moved: by the event die (R-EVENT-3) or by `scouts` (R-CARD-14). It always changes the day.",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "raid_moved"},
-        "origin": {"type": "integer", "minimum": 0, "maximum": 5, "description": "The day it was on."},
-        "day": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 6,
-          "description": "The day it is on now. On day 6 it attacks at once (R-RAID-1)."
-        }
-      },
-      "required": ["type", "origin", "day"],
-      "additionalProperties": false
-    },
-    "MurallasEventRaidAttacked": {
-      "description": "The raid attacked (R-RAID-1 to R-RAID-4). All banners rest and the raid is on day 0 again (R-RAID-9).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "raid_attacked"},
-        "strength": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 27,
-          "description": "Its strength (R-RAID-2)."
-        },
-        "shares": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/MurallasShare"},
-          "minItems": 3,
-          "maxItems": 6,
-          "description": "By seat (R-RAID-3)."
-        },
-        "held": {"type": "boolean", "description": "Whether the defence held (R-RAID-4)."}
-      },
-      "required": ["type", "strength", "shares", "held"],
-      "additionalProperties": false
-    },
-    "MurallasEventLaurelWon": {
-      "description": "The best defender took a laurel (R-RAID-5).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "laurel_won"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Who."}
-      },
-      "required": ["type", "seat"],
-      "additionalProperties": false
-    },
-    "MurallasEventCardsTaken": {
-      "description": "Cards from the supply: after a defence without a laurel (R-RAID-6), from `good_seam`, `full_kilns`, `town_feast` or `caravan`, or for an action card that was sold (R-DECK-5). Not sent when there is none.",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "cards_taken"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Who took them."},
-        "cards": {"$ref": "#/$defs/SomeResources", "description": "What they took."}
-      },
-      "required": ["type", "seat", "cards"],
-      "additionalProperties": false
-    },
-    "MurallasEventWallLost": {
-      "description": "A wall was lost in place of its city (R-RAID-8).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "wall_lost"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
-      },
-      "required": ["type", "seat", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasEventCityRuined": {
-      "description": "A city became a ruin (R-RAID-8).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "city_ruined"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
-      },
-      "required": ["type", "seat", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasEventBannerMustered": {
-      "description": "The event die made a banner ready (R-EVENT-3).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "banner_mustered"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
-      },
-      "required": ["type", "seat", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasEventActionDrawnHidden": {
-      "description": "An action card was drawn. Sent to everyone except who drew it (O-MVIEW-4).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "action_drawn_hidden"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Who drew it."},
-        "branch": {"$ref": "#/$defs/MurallasBranch", "description": "From which deck."}
-      },
-      "required": ["type", "seat", "branch"],
-      "additionalProperties": false
-    },
-    "MurallasEventActionSoldHidden": {
-      "description": "An action card was sold. Sent to everyone except who sold it (O-MVIEW-4).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "action_sold_hidden"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Who sold it."},
-        "branch": {"$ref": "#/$defs/MurallasBranch", "description": "To which deck it went back."}
-      },
-      "required": ["type", "seat", "branch"],
-      "additionalProperties": false
-    },
-    "MurallasEventActionPlayed": {
-      "description": "An action card was played (R-DECK-3).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "action_played"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Who did it."},
-        "action": {"$ref": "#/$defs/MurallasAction", "description": "The card with its targets."}
-      },
-      "required": ["type", "seat", "action"],
-      "additionalProperties": false
-    },
-    "MurallasEventBranchRaised": {
-      "description": "A branch came to a new level (R-BRANCH-2).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "branch_raised"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Who did it."},
-        "branch": {"$ref": "#/$defs/MurallasBranch", "description": "Which one."},
-        "level": {"type": "integer", "minimum": 1, "maximum": 4, "description": "The new level."}
-      },
-      "required": ["type", "seat", "branch", "level"],
-      "additionalProperties": false
-    },
-    "MurallasEventLandmarkTaken": {
-      "description": "A landmark was taken (R-MARK-1 to R-MARK-3).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "landmark_taken"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "The new holder."},
-        "branch": {"$ref": "#/$defs/MurallasBranch", "description": "Which one."},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where it stands now."},
-        "previous": {
-          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
-          "description": "Who held it, or null."
-        }
-      },
-      "required": ["type", "seat", "branch", "corner", "previous"],
-      "additionalProperties": false
-    },
-    "MurallasEventWallBuilt": {
-      "description": "A wall was built: paid (R-WALL-1), or free with `masons` (R-CARD-2).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "wall_built"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
-      },
-      "required": ["type", "seat", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasEventCityRepaired": {
-      "description": "A ruin is a standing city again: paid (R-RUIN-3), or free with `masons` (R-CARD-2).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "city_repaired"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
-      },
-      "required": ["type", "seat", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasEventBannerRecruited": {
-      "description": "A new banner, of rank 1 and resting: paid (R-BAN-1), or free with `levy` (R-CARD-12).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "banner_recruited"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
-      },
-      "required": ["type", "seat", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasEventBannerPromoted": {
-      "description": "A banner rose by one rank: paid (R-BAN-2), or free with `levy` (R-CARD-12).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "banner_promoted"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where."},
-        "rank": {"type": "integer", "minimum": 2, "maximum": 3, "description": "The new rank."}
-      },
-      "required": ["type", "seat", "corner", "rank"],
-      "additionalProperties": false
-    },
-    "MurallasEventBannerRallied": {
-      "description": "A resting banner became ready (R-BAN-3).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "banner_rallied"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
-      },
-      "required": ["type", "seat", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasEventBannerMarched": {
-      "description": "A banner marched, and rests now (R-BAN-5).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "banner_marched"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
-        "origin": {"$ref": "#/$defs/Corner", "description": "Where it was."},
-        "to": {"$ref": "#/$defs/Corner", "description": "Where it is now."}
-      },
-      "required": ["type", "seat", "origin", "to"],
-      "additionalProperties": false
-    },
-    "MurallasEventBannerDisplaced": {
-      "description": "A march displaced this banner (R-BAN-6).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "banner_displaced"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where it stood."}
-      },
-      "required": ["type", "seat", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasEventBannerRetreated": {
-      "description": "The displaced banner withdrew, and rests now (R-BAN-7).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "banner_retreated"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
-        "origin": {"$ref": "#/$defs/Corner", "description": "Where it was."},
-        "to": {"$ref": "#/$defs/Corner", "description": "Where it is now."}
-      },
-      "required": ["type", "seat", "origin", "to"],
-      "additionalProperties": false
-    },
-    "MurallasEventBannerDismissed": {
-      "description": "The displaced banner had nowhere to go: its owner can recruit it again (R-BAN-7).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "banner_dismissed"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where it stood."}
-      },
-      "required": ["type", "seat", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasEventRobberChased": {
-      "description": "A banner drove the robber away, and rests now (R-BAN-8). `robber_moved` tells where he goes.",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "robber_chased"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where the banner stands."}
-      },
-      "required": ["type", "seat", "corner"],
-      "additionalProperties": false
-    },
-    "MurallasEventBartered": {
-      "description": "A `forced_barter`, open to all (O-MVIEW-5).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "bartered"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Who did it."},
-        "victim": {"$ref": "#/$defs/Seat", "description": "The opponent."},
-        "get": {"$ref": "#/$defs/CardKind", "description": "What the player asked for."},
-        "give": {"$ref": "#/$defs/CardKind", "description": "What the player gave."},
-        "count": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 2,
-          "description": "How many cards of each went over. 0 if the opponent had none."
-        }
-      },
-      "required": ["type", "seat", "victim", "get", "give", "count"],
-      "additionalProperties": false,
-      "not": {"$ref": "#/x-patterns/SameResource"}
-    },
-    "MurallasEventBannerAmbushed": {
-      "description": "An `ambush`: this banner rests, and has lost a rank if it had more than 1 (R-CARD-13).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "banner_ambushed"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where."},
-        "rank": {"$ref": "#/$defs/MurallasRank", "description": "Its rank now."}
-      },
-      "required": ["type", "seat", "corner", "rank"],
-      "additionalProperties": false
-    },
-    "MurallasEventRoadMoved": {
-      "description": "A `new_route`: a road went to another edge (R-CARD-4).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "road_moved"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Its owner."},
-        "origin": {"$ref": "#/$defs/Edge", "description": "Where it was."},
-        "to": {"$ref": "#/$defs/Edge", "description": "Where it is now."}
-      },
-      "required": ["type", "seat", "origin", "to"],
-      "additionalProperties": false
-    },
-    "MurallasEvent": {
-      "description": "Every event of Murallas that everyone may see.",
-      "x-audience": "everyone",
-      "oneOf": [
-        {"$ref": "#/$defs/MurallasEventEventRolled"},
-        {"$ref": "#/$defs/MurallasEventRaidMoved"},
-        {"$ref": "#/$defs/MurallasEventRaidAttacked"},
-        {"$ref": "#/$defs/MurallasEventLaurelWon"},
-        {"$ref": "#/$defs/MurallasEventCardsTaken"},
-        {"$ref": "#/$defs/MurallasEventWallLost"},
-        {"$ref": "#/$defs/MurallasEventCityRuined"},
-        {"$ref": "#/$defs/MurallasEventBannerMustered"},
-        {"$ref": "#/$defs/MurallasEventActionDrawnHidden"},
-        {"$ref": "#/$defs/MurallasEventActionSoldHidden"},
-        {"$ref": "#/$defs/MurallasEventActionPlayed"},
-        {"$ref": "#/$defs/MurallasEventBranchRaised"},
-        {"$ref": "#/$defs/MurallasEventLandmarkTaken"},
-        {"$ref": "#/$defs/MurallasEventWallBuilt"},
-        {"$ref": "#/$defs/MurallasEventCityRepaired"},
-        {"$ref": "#/$defs/MurallasEventBannerRecruited"},
-        {"$ref": "#/$defs/MurallasEventBannerPromoted"},
-        {"$ref": "#/$defs/MurallasEventBannerRallied"},
-        {"$ref": "#/$defs/MurallasEventBannerMarched"},
-        {"$ref": "#/$defs/MurallasEventBannerDisplaced"},
-        {"$ref": "#/$defs/MurallasEventBannerRetreated"},
-        {"$ref": "#/$defs/MurallasEventBannerDismissed"},
-        {"$ref": "#/$defs/MurallasEventRobberChased"},
-        {"$ref": "#/$defs/MurallasEventBartered"},
-        {"$ref": "#/$defs/MurallasEventBannerAmbushed"},
-        {"$ref": "#/$defs/MurallasEventRoadMoved"}
-      ]
-    },
-    "MurallasEvents": {
-      "description": "An event of Murallas.",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "murallas"},
-        "event": {"$ref": "#/$defs/MurallasEvent", "description": "What happened."}
       },
       "required": ["type", "event"],
       "additionalProperties": false
@@ -5960,67 +5656,6 @@
       "required": ["type", "event"],
       "additionalProperties": false
     },
-    "MurallasHiddenCard": {
-      "description": "The kind of an action card that only its owner knows (O-MVIEW-4).",
-      "x-audience": "seat",
-      "$ref": "#/$defs/MurallasActionCard"
-    },
-    "MurallasSecretActionDrawn": {
-      "description": "An action card was drawn. Sent to who drew it in place of `action_drawn_hidden` (O-MVIEW-4).",
-      "x-audience": "seat",
-      "type": "object",
-      "properties": {
-        "type": {"const": "action_drawn"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Who drew it."},
-        "card": {"$ref": "#/$defs/MurallasHiddenCard", "description": "The card."}
-      },
-      "required": ["type", "seat", "card"],
-      "additionalProperties": false
-    },
-    "MurallasSecretActionSold": {
-      "description": "An action card was sold. Sent to who sold it in place of `action_sold_hidden` (O-MVIEW-4).",
-      "x-audience": "seat",
-      "type": "object",
-      "properties": {
-        "type": {"const": "action_sold"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Who sold it."},
-        "card": {"$ref": "#/$defs/MurallasHiddenCard", "description": "The card."}
-      },
-      "required": ["type", "seat", "card"],
-      "additionalProperties": false
-    },
-    "MurallasSecret": {
-      "description": "Every event of Murallas for one seat only.",
-      "x-audience": "seat",
-      "oneOf": [{"$ref": "#/$defs/MurallasSecretActionDrawn"}, {"$ref": "#/$defs/MurallasSecretActionSold"}]
-    },
-    "MurallasSecrets": {
-      "description": "An event of Murallas for one seat only.",
-      "x-audience": "seat",
-      "type": "object",
-      "properties": {
-        "type": {"const": "murallas"},
-        "event": {"$ref": "#/$defs/MurallasSecret", "description": "What happened."}
-      },
-      "required": ["type", "event"],
-      "additionalProperties": false
-    },
-    "ExpansionSecret": {
-      "description": "An event of an expansion that names something hidden. An expansion without such events has no member here.",
-      "x-audience": "seat",
-      "oneOf": [{"$ref": "#/$defs/MurallasSecrets"}]
-    },
-    "EventExpansionSecret": {
-      "description": "Something of the expansion happened that only some may know. The others get an `expansion` event in its place.",
-      "x-audience": "seat",
-      "type": "object",
-      "properties": {
-        "type": {"const": "expansion_secret"},
-        "event": {"$ref": "#/$defs/ExpansionSecret", "description": "What."}
-      },
-      "required": ["type", "event"],
-      "additionalProperties": false
-    },
     "EventGameFinished": {
       "description": "The game ended (R-WIN-2). It is always the last event.",
       "x-audience": "everyone",
@@ -6108,8 +5743,7 @@
         {"$ref": "#/$defs/EventExpansion"},
         {"$ref": "#/$defs/EventGameFinished"},
         {"$ref": "#/$defs/EventTheftSeen"},
-        {"$ref": "#/$defs/EventDevelopmentBoughtSeen"},
-        {"$ref": "#/$defs/EventExpansionSecret"}
+        {"$ref": "#/$defs/EventDevelopmentBoughtSeen"}
       ]
     },
     "SeatDelivery": {
@@ -6259,7 +5893,7 @@
         "moves": {
           "type": "array",
           "items": {"$ref": "#/$defs/Move"},
-          "description": "Every legal move except those covered by `limit`: in the order of `Move`, and those of an expansion or an action card in the order of their own union, then ascending by each field in key order; a value of an enum counts by its place in that enum, null comes before any number, and a set of cards by comparing its counts in the order of `CardKind` as numbers, lowest first. A `confirm_trade` is listed only if this seat can pay it, so this list must reach only this seat (O-TRADE-6, O-TRADE-10)."
+          "description": "Every legal move except those covered by `limit`: in the order of `Move`, and those of an expansion or an edict in the order of their own union, then ascending by each field in key order; a value of an enum counts by its place in that enum, null comes before any number, and a set of cards by comparing its counts in the order of `CardKind` as numbers, lowest first. A `confirm_trade` is listed only if this seat can pay it, so this list must reach only this seat (O-TRADE-6, O-TRADE-10)."
         },
         "limit": {
           "anyOf": [{"$ref": "#/$defs/Limit"}, {"type": "null"}],

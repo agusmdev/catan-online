@@ -18,15 +18,16 @@ from banners import BANNERS
 from common import bake as line
 from common import paint
 from landmarks import LANDMARKS
-from raid import LIFT, THINGS
+from quarters import QUARTERS
+from raid import THINGS
 from walls import WALLED
 
-MODELS = BANNERS | WALLED | LANDMARKS | THINGS
+MODELS = BANNERS | WALLED | LANDMARKS | QUARTERS | THINGS
 SIZE = 1024  # at 2048 the file has twice the weight, and at the scales of the game nobody sees it
 OUTLINES = line.SRC3D.parents[1] / "frontend/src/features/board3d/outlines-murallas.json"
 # Share of the atlas for each model: the closer a player looks, the more.
-DETAIL = {"wall": 0.62, "ruin": 0.85, "raid": 1.0, "raid_track": 0.42, "event_die": 1.5, **dict.fromkeys(LANDMARKS, 1.15)}
-CLEAN = ("raid_track", "event_die", *LANDMARKS)  # they stand on no ground, so no earth sticks to them
+DETAIL = {"wall": 0.62, "ruin": 0.85, "raid": 1.0, "raid_track": 0.42, **dict.fromkeys(LANDMARKS, 1.15), **dict.fromkeys(QUARTERS, 1.5)}
+CLEAN = ("raid_track", *LANDMARKS)  # they stand on no ground, so no earth sticks to them
 
 
 def material(key, player):
@@ -39,16 +40,9 @@ def material(key, player):
     return carve.material(key, player)
 
 
-def shift(o, z):
-    for v in o.data.vertices:
-        v.co.z += z
-
-
 def measure(built):
     """--dry: the triangles and the size of each model, in the axes of the game. Seconds, and no picture."""
     for name, (o,) in built.items():
-        if name.startswith("event_die"):
-            shift(o, -LIFT)
         o.data.calc_loop_triangles()
         p = [v.co for v in o.data.vertices]
         spans = [(min(v[i] for v in p), max(v[i] for v in p)) for i in range(3)]
@@ -89,9 +83,6 @@ def main():
     line.save_atlas(pictures, out)
     carve.save_glow(pictures["glow"], out)
     baked = time.time()
-    for name in ("event_die", "event_die_low"):
-        if name in built:
-            shift(built[name][0], -LIFT)
     line.export("murallas", built, out)
     settings = dict(family="murallas", size=side, doubleSided=False, draft=draft or len(models) < len(MODELS))
     (out / "family.json").write_text(json.dumps(settings))

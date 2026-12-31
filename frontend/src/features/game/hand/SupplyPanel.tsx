@@ -2,14 +2,22 @@ import { RESOURCE_FILL } from '@/components/ResourceChip'
 import { GameIcon } from '@/components/GameIcon'
 import { t } from '@/i18n/es'
 import { cn } from '@/lib/utils'
-import { RESOURCE_VALUES, type SupplyLevels, type TradeRates } from '@/lib/engine/contract'
+import {
+  RESOURCE_VALUES,
+  type CardKind,
+  type SupplyLevels,
+  type TradeRates,
+} from '@/lib/engine/contract'
+import { tilesFor } from '../trade/ResourceTiles'
+import { bestRate, levelOf, ratesOf } from './resources'
 
 interface SupplyPanelProps {
   supply: SupplyLevels
   /** Mine. Leave out for a spectator. */
   rates?: TradeRates
-  /** Cards left in the development deck, or null in a game without it. */
+  /** Cards left in the development deck, or null in a game without one. */
   deckCards: number | null
+  kinds?: readonly CardKind[]
   className?: string
 }
 
@@ -18,18 +26,24 @@ interface SupplyPanelProps {
  * best rate. Its columns line up with `ResourceHand`.
  * Size: up to 26rem wide, about 7rem high. Large text takes more rows.
  */
-export function SupplyPanel({ supply, rates, deckCards, className }: SupplyPanelProps) {
+export function SupplyPanel({
+  supply,
+  rates,
+  deckCards,
+  kinds = RESOURCE_VALUES,
+  className,
+}: SupplyPanelProps) {
   const text = t.hand.bank
   return (
     <section aria-label={text.title} className={cn('max-w-104', className)}>
-      <ul className="grid grid-cols-[repeat(auto-fit,minmax(3.1rem,1fr))] gap-1.5 sm:gap-2 pr-1.5">
-        {RESOURCE_VALUES.map(resource => {
-          const level = supply[resource]
-          const best = rates && Math.min(...rates[resource])
+      <ul className={cn('grid gap-1.5 pr-1.5 sm:gap-2', tilesFor(kinds))}>
+        {kinds.map(resource => {
+          const level = levelOf(supply, resource)
+          const best = rates && bestRate(rates, resource)
           return (
             <li key={resource} className="flex flex-col items-center gap-0.5 text-center">
               <span className="sr-only">
-                {text.levelOf(resource, level)} {rates && text.rateOf(rates[resource])}
+                {text.levelOf(resource, level)} {rates && text.rateOf(ratesOf(rates, resource))}
               </span>
               <span
                 aria-hidden

@@ -45,6 +45,15 @@ pub struct BotStyle {
     pub sea: i64 = 160
     /// Of Voyages: it looks farther than two turns ahead for its ships, takes dens from others and drives off raiders.
     pub captain: bool = true
+    /// Of Murallas: looks past the next step, to a whole city, a landmark and the campaign after this one.
+    pub cunning: bool = false
+    /// Of Murallas: what a quarter is worth as a step on that way.
+    pub quarter: i64 = 600
+    /// Of Murallas: what a trial never does, to measure what each part of the game is worth. No level has any of them.
+    pub shuns_quarters: bool = false
+    pub shuns_defence: bool = false
+    pub shuns_landmarks: bool = false
+    pub shuns_edicts: bool = false
 }
 
 pub fn bot_style(level: BotLevel) -> BotStyle {
@@ -53,7 +62,7 @@ pub fn bot_style(level: BotLevel) -> BotStyle {
         .Medium => BotStyle { depth: 1, harmony: 40, captain: false }
         .Hard => BotStyle {
             ahead: true, route: 4, route_value: 900, contested: 100, development: 150
-            margin: 60, margin_ahead: 50, loose: 300, ports: 0, ore: 4
+            margin: 60, margin_ahead: 50, loose: 300, ports: 0, ore: 4, cunning: true, quarter: 1200
         }
     }
 }

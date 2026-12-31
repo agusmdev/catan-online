@@ -1,8 +1,7 @@
-"""The Company of the Raven: its marker `raid`, the road it comes by `raid_track`, and `event_die`."""
+"""The Company of the Raven: its marker `raid`, the road it comes by `raid_track`, and the pennant `raid_pennant` that names a city."""
 
 import math
 
-import bmesh
 from glyphs import RAVEN, SIGNS, moved
 from kit import TAU, Model, at, ball, hewn, lathe, limb, sheet, solid, spar
 from mathutils import Matrix, Vector
@@ -119,48 +118,43 @@ def raid_track():
     return m
 
 
-# --- the die
-
-SIDE, ROUND = 0.300, 0.030
-LIFT = 0.5  # build.py makes it here, free of the floor, and puts its middle back to the origin
-# As FACES in frontend/src/features/board3d/dice/roll.ts, X right, Y up, Z to the player: the face, the top of
-# its sign, the sign, its enamel and its colour. The turns of README.md bring each face up with its sign upright.
-FACES = {
-    1: ((0, 1, 0), (0, 0, -1), "march", "#e9dcb9", "#1c161c"),
-    2: ((0, 0, 1), (0, 1, 0), "forced_march", "#8a1f1a", "#f3e6c6"),
-    3: ((1, 0, 0), (0, 0, -1), "muster", "#e9dcb9", "#7a4a12"),
-    4: ((-1, 0, 0), (0, 0, -1), "works", "#2c5f9e", "#f6ecd2"),
-    5: ((0, 0, -1), (0, -1, 0), "fair", "#dd9a2c", "#3a1c10"),
-    6: ((0, -1, 0), (0, 0, 1), "watch", "#47535f", "#fbeec6"),
-}
+# --- the city that it has named
 
 
-def cube(segments):
-    bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=SIDE)
-    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=ROUND, segments=segments, affect="EDGES", profile=0.5)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.verts.index_update()
-    shape = [tuple(v.co) for v in bm.verts], [tuple(v.index for v in f.verts) for f in bm.faces]
-    bm.free()
-    return shape
+def raid_pennant():
+    """A black swallowtail on a pole, with the raven in bone and a red hem: it is planted before the city."""
+    m = Model("raid_pennant", 419)
+    for level, n in (("h", 40), ("m", 8), ("l", 6)):
+        m.add(level, lathe([(0.092, 0), (0.084, 0.022), (0.040, 0.046), (0, 0.050)], n), None, ASH, rough=0.88)
+    for k in range(18):
+        a, r = 2.4 * k, 0.078 * math.sqrt((k + 0.5) / 18)
+        m.add("h", hewn(m.rng, 0.030, 0.024, 0.010, 0.003, 0.002), at(r * math.cos(a), r * math.sin(a), 0.048 - 0.026 * (r / 0.078) ** 2, rz=m.rng.uniform(0, 180)), m.one_of(ASHES), rough=0.88)
+    pole = Matrix.Translation((-0.10, 0.0, 0.030)) @ Matrix.Rotation(math.radians(-24), 4, "X")
+    for level, n in (("h", 14), ("m", 5), ("l", 4)):
+        m.add(level, limb([((0, 0, 0), 0.016), ((0, 0, 0.500), 0.013)], n), pole, OAK, rough=0.8)
+        gold(m, level, lathe([(0.012, 0), (0.026, 0.020), (0, 0.062)], max(4, n)), pole @ at(0, 0, 0.494))
+    wave = lambda x: 0.012 * math.sin(math.pi * x / 0.17)
+    z0, z1, long, notch = 0.235, 0.480, 0.300, 0.205
+    middle, half = (z0 + z1) / 2, (z1 - z0) / 2
+    shape = [(0, z0), (notch, z0), (long, z0), (notch, middle), (long, z1), (notch, z1), (0, z1)]
+    verts, faces = solid(shape, 0.012)
+    m.add("ml", ([(x, y - wave(x) - 0.006, z) for x, y, z in verts], faces), pole, NIGHT, rough=0.96)
+    for colour, hem, out in (("#b3271b", 0.0, 0.0), (NIGHT, 0.022, 0.003)):  # each tail is a sheet of its own
+        end = long - hem * 1.8
+        for way in (-1, 1):
+            for side in (-1, 1):  # both faces of the cloth
 
+                def spot(u, v):
+                    x = end * u
+                    cleft = max(0.0, (x - notch + hem) / (long - notch)) * half
+                    z = middle + way * (min(cleft, half - hem) + (half - hem - min(cleft, half - hem)) * (v if way > 0 else 1 - v))
+                    return (x, -wave(x) + side * (0.006 + out), z)
 
-def event_die():
-    """Dark wood with a disc of enamel on each face: colour and sign say the same."""
-    m = Model("event_die", 419)
-    middle = at(0, 0, LIFT)
-    for level, segments in (("h", 5), ("m", 3), ("l", 1)):
-        m.add(level, cube(segments), middle, "#33241f", rough=0.6)
-    for face, top, sign, ground, ink in FACES.values():
-        out, up = (Vector((x, -z, y)) for x, y, z in (face, top))
-        right = up.cross(out)
-        place = middle @ Matrix.Translation(out * (SIDE / 2)) @ Matrix((right, up, out)).transposed().to_4x4()
-        gold(m, "h", lathe([(0.121, -0.004), (0.121, 0.002), (0.116, 0.005), (0.110, 0.002)], 64, cap=False), place)
-        m.add("h", lathe([(0.112, 0.001), (0, 0.0015)], 64), place, ground, rough=0.5)
-        for part in SIGNS[sign]:
-            m.add("h", solid(moved(part, 0, 0, 0.082), 0.005), place @ at(0, 0, 0.0045) @ at(rx=-90), ink, rough=0.5)
+                verts, faces = sheet(spot, 30, 2)
+                m.add("h", (verts, faces if side < 0 else [f[::-1] for f in faces]), pole, colour, rough=0.96 if colour == NIGHT else 0.8)
+    verts, faces = solid(moved(RAVEN, 0.112, (z0 + z1) / 2, 0.086), 0.020)
+    m.add("h", ([(x, y - wave(x) - 0.012, z) for x, y, z in verts], faces), pole, BONE, rough=0.7)
     return m
 
 
-THINGS = {"raid": raid, "raid_track": raid_track, "event_die": event_die}
+THINGS = {"raid": raid, "raid_track": raid_track, "raid_pennant": raid_pennant}

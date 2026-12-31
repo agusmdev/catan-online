@@ -42,8 +42,14 @@ export const readState = (game: string) =>
 export function deal(game: string, change: (state: State) => void) {
   const state = readState(game)
   change(state)
+  putState(game, state)
+}
+
+/** `awaited`: the seats that the server waits for, when they are others than before. */
+export function putState(game: string, state: State, awaited?: number[]) {
   const json = JSON.stringify(state).replaceAll("'", "''")
-  sql(`UPDATE games SET state = '${json}' WHERE id = '${game}'`)
+  const seats = awaited ? `, awaited_seats = '{${awaited.join()}}'` : ''
+  sql(`UPDATE games SET state = '${json}'${seats} WHERE id = '${game}'`)
 }
 
 export function giveCards(state: State, seat: number, amount: number) {

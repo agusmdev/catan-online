@@ -1,16 +1,19 @@
 import { useId, useState } from 'react'
+import { GameIcon } from '@/components/GameIcon'
 import { t } from '@/i18n/es'
 import {
-  RESOURCE_VALUES,
+  CARD_KIND_VALUES,
+  type CardKind,
   type DevelopmentCard,
   type LegalMoves,
   type Move,
   type PlayableCard,
-  type Resource,
   type SeatView,
 } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 import { CardPicture } from '../hand/art'
+import { kindsOf } from '../hand/kinds'
+import { countOf, isResource } from '../hand/resources'
 import { canPlay, heldCards, victoryCards } from '../hand/hand-state'
 import { PlayCardDialog } from '../hand/PlayCardDialog'
 import type { GameLayout } from '../screen/useLayout'
@@ -19,15 +22,17 @@ import type { GameLayout } from '../screen/useLayout'
 const BEHIND = 3
 
 interface GroupProps {
-  card: Resource | DevelopmentCard
+  card: CardKind | DevelopmentCard
   name: string
   count: number
   /** Its place in the fan, from the middle. */
   at: number
+  /** More kinds than five: where no name fits any more, on a phone, the sign takes its place. */
+  isCrowded?: boolean
 }
 
-function Group({ card, name, count, at }: GroupProps) {
-  const isResource = (RESOURCE_VALUES as readonly string[]).includes(card)
+function Group({ card, name, count, at, isCrowded }: GroupProps) {
+  const isKind = CARD_KIND_VALUES.some(kind => kind === card)
   const behind = Math.max(0, Math.min(BEHIND, count - 1))
   return (
     <span
@@ -38,7 +43,7 @@ function Group({ card, name, count, at }: GroupProps) {
       {Array.from({ length: behind }, (_, index) => (
         <span
           key={index}
-          data-enamel={isResource ? 'green' : 'plum'}
+          data-enamel={isKind ? 'green' : 'plum'}
           className="t3-card t3-behind art"
           style={{ '--behind': behind - index } as React.CSSProperties}
         >
@@ -46,13 +51,13 @@ function Group({ card, name, count, at }: GroupProps) {
         </span>
       ))}
       <span
-        data-enamel={isResource ? 'green' : 'plum'}
+        data-enamel={isKind ? 'green' : 'plum'}
         className={cn(
           't3-card art relative',
           count === 0 && '[&>img]:opacity-30 [&>img]:grayscale'
         )}
       >
-        <CardFace card={card} name={name} />
+        <CardFace card={card} name={name} isCrowded={isCrowded} />
       </span>
       <span
         className={cn(
@@ -67,11 +72,26 @@ function Group({ card, name, count, at }: GroupProps) {
 }
 
 /** The name is real text on a band of the frame's enamel; no picture holds words. */
-function CardFace({ card, name }: { card: Resource | DevelopmentCard; name?: string }) {
+function CardFace({
+  card,
+  name,
+  isCrowded,
+}: Pick<GroupProps, 'card' | 'isCrowded'> & { name?: string }) {
   return (
     <>
       <CardPicture card={card} />
-      {name && <span className="t3-title text-sm leading-[1.1rem] tracking-tight">{name}</span>}
+      {name && (
+        <span className="t3-title text-sm leading-[1.1rem] tracking-tight">
+          {isCrowded ? (
+            <>
+              <span className="@max-[34rem]:hidden">{name}</span>
+              <GameIcon name={card as CardKind} className="ml-1 size-5 @min-[34rem]:hidden" />
+            </>
+          ) : (
+            name
+          )}
+        </span>
+      )}
     </>
   )
 }
@@ -127,7 +147,11 @@ export function HandFan({
   // The time ran out with the dialog open: forget it, or it would open again next turn.
   if (chosen && !canPlay(legal, chosen)) setChosen(null)
 
-  const total = RESOURCE_VALUES.length + held.length + (victory > 0 ? 1 : 0)
+  // A good without cards takes no place: eight kinds are too many for a phone.
+  const kinds = kindsOf(view.public).filter(
+    kind => isResource(kind) || countOf(resources, kind) > 0
+  )
+  const total = kinds.length + held.length + (victory > 0 ? 1 : 0)
   const at = (index: number) => index - (total - 1) / 2
   const reading = held.find(({ card }) => card === read)
   const note =
@@ -151,7 +175,15 @@ export function HandFan({
   })
 
   return (
-    <div data-hand={view.seat} className={cn('@container relative', SHAPE[layout])}>
+    <div
+      data-hand={view.seat}
+      className={cn(
+        '@container relative',
+        SHAPE[layout],
+        // As high as a hand of five kinds, because the bar for a piece counts on that room.
+        kinds.length > 5 && layout === 'column' && '[--card-least:70px] [--clear:1rem] pr-7'
+      )}
+    >
       <div
         data-resting={resting || undefined}
         inert={resting}
@@ -159,9 +191,9 @@ export function HandFan({
         className="t3-hand relative flex items-end justify-center"
       >
         <ul aria-label={t.hand.title} className="flex items-end">
-          {RESOURCE_VALUES.map((resource, index) => (
+          {kinds.map((resource, index) => (
             <li key={resource} data-card={resource} className="t3-solid relative">
-              <span className="sr-only">{t.hand.held(resource, resources[resource])}</span>
+              <span className="sr-only">{t.hand.held(resource, countOf(resources, resource))}</span>
               {/* A short way to the costs for the hand that is here already. "Construir" says it. */}
               <button
                 type="button"
@@ -173,14 +205,15 @@ export function HandFan({
                 <Group
                   card={resource}
                   name={t.game.resource[resource]}
-                  count={resources[resource]}
+                  count={countOf(resources, resource)}
+                  isCrowded={kinds.length > 5}
                   at={at(index)}
                 />
               </button>
             </li>
           ))}
         </ul>
-        {total > RESOURCE_VALUES.length && (
+        {total > kinds.length && (
           <ul aria-label={text.title} className="ml-(--clear) flex items-end">
             {held.map(({ card, count, playable, reason }, index) => (
               <li key={card} className="t3-solid relative">
@@ -196,7 +229,12 @@ export function HandFan({
                   )}
                   {...reads(card)}
                 >
-                  <Group card={card} name={text.name(card)} count={count} at={at(5 + index)} />
+                  <Group
+                    card={card}
+                    name={text.name(card)}
+                    count={count}
+                    at={at(kinds.length + index)}
+                  />
                 </button>
                 <span id={`${id}${card}`} className="sr-only">
                   {text.effect[card]} {reason}

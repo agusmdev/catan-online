@@ -88,7 +88,7 @@ export function Scene(props: SceneProps) {
       <Eye camera={camera} />
       <Painter models={models} />
       <Room {...{ isNight, level, models, stage }} onHall={props.onHall} />
-      <Island {...{ view, robber }} models={models} lifts={lifts} />
+      <Island {...{ view, robber }} models={models} lifts={lifts} chosen={pending ?? selection} />
       <Tokens board={view.board} robber={robber} {...{ models, camera, lifts }} />
       <Sails board={view.board} models={models} camera={camera} isNight={isNight} />
       <Pieces {...{ view, robber, models, lifts, targets, selection, pending, isNight, camera }} />
@@ -145,10 +145,16 @@ function Eye({ camera }: Pick<SceneProps, 'camera'>) {
   return null
 }
 
-function terrainItems(board: Board, dim: readonly string[], own: string): Map<string, Item[]> {
+function terrainItems(
+  board: Board,
+  dim: readonly string[],
+  own: string,
+  taken: string
+): Map<string, Item[]> {
   const groups = new Map<string, Item[]>()
   const { hexSpots } = worldOf(board)
   const ownNodes = own.split(',')
+  const cleared = taken.split(',').map(Number)
   terrainNodes(board).forEach((usual, hex) => {
     const node = ownNodes[hex] || usual
     if (!node) return
@@ -156,6 +162,7 @@ function terrainItems(board: Board, dim: readonly string[], own: string): Map<st
       key: `hex-${hex}`,
       ...hexSpots[hex],
       shade: dim.includes(String(hex)) ? BLOCKED : 1,
+      cleared: cleared[hex],
     }
     groups.set(node, [...(groups.get(node) ?? []), item])
   })
@@ -167,16 +174,22 @@ interface IslandProps {
   robber: Hex | null
   models: Models
   lifts: Lifts
+  chosen: BoardTarget | null
 }
 
-function Island({ view, robber, models, lifts }: IslandProps) {
+function Island({ view, robber, models, lifts, chosen }: IslandProps) {
   const { board } = view
   // As one text, which stays the same from view to view.
   const own = board.hexes.map((_, hex) => models.own?.land?.(view, hex) ?? '').join()
   const dim = board.hexes
     .flatMap((_, hex) => (hex === robber || models.own?.isDim?.(view, hex) ? hex : []))
     .join()
-  const terrains = useMemo(() => [...terrainItems(board, dim.split(','), own)], [board, dim, own])
+  const spot = chosen && isExpansionTarget(chosen) ? spotOf(chosen) : null
+  const taken = board.hexes.map((_, hex) => models.own?.cleared?.(view, hex, spot) ?? 0).join()
+  const terrains = useMemo(
+    () => [...terrainItems(board, dim.split(','), own, taken)],
+    [board, dim, own, taken]
+  )
   const { edgeSpots, harbourSpot, harbourTurn } = worldOf(board)
   const harbours = useMemo(() => {
     const groups = new Map<string, Item[]>()

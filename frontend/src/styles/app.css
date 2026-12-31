@@ -14,6 +14,9 @@
 /* The other windows: the picture above, the words under it. */
 @custom-variant under (@media (width < 64rem) and (not ((orientation: landscape) and (max-height: 500px))));
 
+/* An upright phone with room for a line more. */
+@custom-variant tall (@media (orientation: portrait) and (min-height: 740px));
+
 /* The one focus style. Every control uses it. */
 @utility focus-ring {
   outline: 3px solid transparent;

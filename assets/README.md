@@ -155,17 +155,13 @@ With `prefers-reduced-motion`, show the two final faces at once. The roll can be
 
 ## Murallas y Estandartes
 
-The scripts are in `src/murallas/`, and the signs they share with the cards in `src/shared/murallas.py`. Cards, awards and icons: [`src/cards/README.md`](src/cards/README.md).
+The scripts are in `src/murallas/`, and the signs they share with the awards in `src/shared/murallas.py`. The app draws the banners, the quarters and the mark of the raid itself. Awards and icons: [`src/cards/README.md`](src/cards/README.md).
 
 | Name | What | Anchor and order |
 |---|---|---|
-| `murallas/banner-<1, 2, 3>-<ready, resting>-<colour>` | A banner. The rank is the number of tails of its cloth. Ready, it flies from a tall pole; resting, it hangs from a low rack | The corner |
-| `murallas/banner-<rank>-<state>-selected` | Its halo, one for all colours. Paint it just before the banner | The corner |
 | `murallas/ruin-<colour>`, `murallas/ruin-selected` | In place of `pieces/city-<colour>` | The corner |
 | `murallas/landmark-<works, fair, watch>` | Clock tower, exchange, citadel. Neutral. For a city, a walled city and a ruin | The corner. Paint it before the city or the ruin |
 | `murallas/wall` | The front of a ring, neutral. It leaves the mark of the player free, so it has no shadow | The corner. Paint it after the city |
-| `murallas/raid`, `murallas/raid-selected` | The marker of the raid | Its foot |
-| `murallas/die-<march, forced-march, muster, works, fair, watch>`, `murallas/die-roll-<1, 2, 3>` | The event die, gold. It rolls like the other two. One raven is one day, two are two | The middle |
 | `resources/<tile, ale, steel>` | The goods. WebP and SVG, like the resources | The middle |
 
 A stack is: shadow of the landmark, landmark, shadow of the city, city, wall. `uv run --script src/murallas/proof.py --out DIR` paints all of them on a late board at 360 px, and fails when one covers a number.

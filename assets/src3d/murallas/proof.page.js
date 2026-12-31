@@ -69,12 +69,16 @@ function stand(scene, name, x, z, player, unit, { y = 0, turn = 0 } = {}) {
 
 const on = (scene, landmark, x, z, seat = KEEP) => stand(scene, `landmark_${landmark}`, x + seat[0], z + seat[2], undefined, 1, { y: seat[1] })
 
+/** At the foot of a city, in front of it (features/expansions/murallas/places3d.ts). */
+const FOOT = { works: [-0.218, 0.3625], fair: [0, 0.41], watch: [0.218, 0.3625] }
+
 /** Each column a thing, each row a player. The first two columns are what nothing may be taken for. */
 const COLUMNS = [
-  ['settlement'], ['city'], ['banner_1'], ['banner_2'], ['banner_3'], ['banner_1_resting'], ['banner_2_resting'], ['banner_3_resting'],
-  ['ruin'], ['city', 'wall'], ['city', 'wall', 'works'], ['city', 'fair'], ['city', 'wall', 'watch'], ['ruin', 'works'], ['ruin', 'fair'], ['ruin', 'watch'],
+  ['settlement'], ['city'], ['banner_1'], ['banner_2'], ['banner_3'], ['ruin'], ['city', 'wall'], ['city', 'wall', 'works'], ['city', 'fair'],
+  ['city', 'wall', 'watch'], ['ruin', 'works'], ['ruin', 'fair'], ['ruin', 'watch'],
+  ['city', 'quarters'], ['city', 'wall', 'quarters'], ['ruin', 'quarters'], ['city', 'pennant'],
 ]
-const ALL = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 12, 13, 14, 15]]
+const ALL = [[0, 1, 2, 3, 4, 5, 6, 7, 8], [9, 10, 11, 12, 13, 14, 15, 16]]
 /**
  * rows: a player and the columns of each. unit: CSS pixels for one unit, as in the game: 29.5 on a phone of
  * 360 px, 66 at 1280 px. tilt: from straight down, 26 on a phone and 46 on a wide window.
@@ -92,29 +96,21 @@ window.table = ({ time = 'day', unit = 29.5, ratio = 3, tilt = 26, players = Obj
       scene.add(body)
       const [piece, ...more] = COLUMNS[column]
       stand(scene, piece, x, z, player, unit)
-      for (const thing of more) thing === 'wall' ? stand(scene, 'wall', x, z, undefined, unit) : on(scene, thing, x, z, piece === 'ruin' ? FLOOR : KEEP)
+      for (const thing of more) {
+        if (thing === 'quarters') {
+          for (const [kind, [dx, dz]] of Object.entries(FOOT)) {
+            const node = stand(scene, `quarter_${kind}`, x + dx, z + dz, undefined, unit)
+            if (piece === 'ruin') node.traverse(o => o.isMesh && (o.material = o.material.clone()).color.setScalar(0.32))
+          }
+        } else if (thing === 'pennant') stand(scene, 'raid_pennant', x + 0.3, z + 0.3, undefined, unit)
+        else thing === 'wall' ? stand(scene, 'wall', x, z, undefined, unit) : on(scene, thing, x, z, piece === 'ruin' ? FLOOR : KEEP)
+      }
     }),
   )
   const [w, h] = [most * wide, rows.length * deep]
   light(scene, time, Math.max(w, h) * 0.6)
   const [pw, ph] = [Math.round((w + 0.3) * unit), Math.round((h * Math.cos((tilt * Math.PI) / 180) + 0.5) * unit)]
   return shoot(scene, pw, ph, ratio, w + 0.3, [0, 0, -0.05], tilt)
-}
-
-/** All faces of the die, by the turn that README.md gives for each, and one as it lies at 26 px. */
-const TURNS = { march: [0, 0], forced_march: [-90, 0], muster: [0, 90], works: [0, -90], fair: [90, 0], watch: [180, 0] }
-window.dice = (time, unit = 260, ratio = 1) => {
-  const scene = new THREE.Scene()
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#5b3a20', roughness: 0.7 }))
-  floor.receiveShadow = true
-  scene.add(floor)
-  Object.values(TURNS).forEach(([x, z], i) => {
-    const node = stand(scene, 'event_die', ((i % 3) - 1) * 0.5 - 0.3, Math.floor(i / 3) * 0.56 - 0.28, undefined, unit, { y: 0.15 })
-    node.rotation.set((x * Math.PI) / 180, 0, (z * Math.PI) / 180)
-  })
-  for (const [i, name] of ['die', 'die_red'].entries()) if (nodes.has(name)) stand(scene, name, 1.0, i * 0.56 - 0.28, undefined, unit, { y: 0.15, turn: 0.3 - i * 0.5 })
-  light(scene, time, 1.8)
-  return shoot(scene, Math.round(2.2 * unit), Math.round(1.2 * unit), ratio, 2.2, [0.1, 0.1, 0], 30)
 }
 
 /** The frame of the sea with the track in its place, and the raid on a day. */

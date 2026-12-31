@@ -13,6 +13,7 @@ import pytest
 from tests.e2e import engine
 from tests.e2e.audit import Replay
 from tests.e2e.helpers import guest_session, start_room
+from tests.e2e.murallas import MURALLAS
 from tests.e2e.player import cards
 from tests.e2e.positions import position
 from tests.e2e.sockets import SocketClient, contract, open_sockets
@@ -25,6 +26,11 @@ if TYPE_CHECKING:
     from tests.e2e.stack import Database, LiveServer
 
 LEVELS = ("easy", "medium", "hard")
+
+
+def _name(value: Any) -> str:
+    """Of a parameter. The base game needs none."""
+    return str(value["type"] if isinstance(value, dict) else value or "base")
 
 
 @pytest.fixture
@@ -57,15 +63,28 @@ def start(db: Database, users: list[str | None], level: str, **options: Any) -> 
 
 
 @pytest.mark.parametrize(
-    ("seats", "level"), [*((4, level) for level in LEVELS), (5, "medium"), (6, "hard")]
+    ("seats", "level", "expansion"),
+    [
+        *((4, level, None) for level in LEVELS),
+        (5, "medium", None),
+        (6, "hard", None),
+        *((seats, "medium", MURALLAS) for seats in (3, 4, 5, 6)),
+    ],
+    ids=_name,
 )
 def test_bots_play_to_the_end(
-    quick_server: tuple[LiveServer, Database], guest: Any, seats: int, level: str
+    quick_server: tuple[LiveServer, Database],
+    guest: Any,
+    seats: int,
+    level: str,
+    expansion: Any,
 ) -> None:
     server, db = quick_server
     mark = server.log.mark()
     watcher_id, watcher = guest()
-    game_id = start(db, [None] * seats, level, spectators=[watcher_id])
+    game_id = start(
+        db, [None] * seats, level, spectators=[watcher_id], expansion=expansion
+    )
     watcher.send(watch_game(game_id))
     watcher.receive("spectator_snapshot")
     let_play(db, game_id)
@@ -91,14 +110,20 @@ def test_bots_play_to_the_end(
     assert not [e for e in server.log.events(mark) if e["level"] == "ERROR"]
 
 
-@pytest.mark.parametrize("level", LEVELS)
+@pytest.mark.parametrize(
+    ("level", "expansion"),
+    [*((level, None) for level in LEVELS), ("hard", MURALLAS)],
+    ids=_name,
+)
 def test_one_person_and_three_bots_play_to_the_end(
-    quick_server: tuple[LiveServer, Database], guest: Any, level: str
+    quick_server: tuple[LiveServer, Database], guest: Any, level: str, expansion: Any
 ) -> None:
     server, db = quick_server
     mark = server.log.mark()
     user_id, socket = guest()
-    game_id = start(db, [None, user_id, None, None], level, turn_seconds=60)
+    game_id = start(
+        db, [None, user_id, None, None], level, turn_seconds=60, expansion=expansion
+    )
     socket.send(watch_game(game_id))
     message = socket.receive("seat_snapshot")
     assert message["players"][0] == {"type": "bot", "seat": 0, "level": level}

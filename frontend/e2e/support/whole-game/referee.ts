@@ -5,9 +5,12 @@
 import type { GameEvent, PublicView, ResourceCounts, Seat, SeatView } from '../../../src/types/play'
 import {
   COSTS,
+  countOf,
   covers,
   isOpen,
+  kindsOf,
   mapCards,
+  mapKinds,
   mapOf,
   NONE,
   plus,
@@ -16,6 +19,7 @@ import {
   routeLength,
   sum,
   yieldOf,
+  type CardKind,
 } from './board'
 
 const DECK = { knight: 14, victory_point: 5, road_building: 2, year_of_plenty: 2, monopoly: 2 }
@@ -24,8 +28,9 @@ const LARGE_DECK = { ...DECK, knight: 20, road_building: 3, year_of_plenty: 3, m
 const CARDS = Object.keys(DECK) as (keyof typeof DECK)[]
 /** Five or six, on the large board (R-BIG-1). */
 const isLarge = ({ players }: PublicView) => players.length > 4
-/** Of each resource in the whole game. */
-const cardsIn = (game: PublicView) => (isLarge(game) ? 24 : 19)
+/** Of each kind of card in the whole game. */
+const cardsIn = (game: PublicView, kind: CardKind, house?: HouseRules) =>
+  RESOURCES.some(one => one === kind) ? (isLarge(game) ? 24 : 19) : (house?.goods?.(game) ?? 0)
 export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 export const show = (value: unknown) => JSON.stringify(value)
 
@@ -56,15 +61,23 @@ export interface Cards {
 
 /** What an expansion changes in the rules, worked out again from its document. */
 export interface HouseRules {
+  /** The cards of each good, in a game that has them. */
+  goods?: (game: PublicView) => number
   goal: (game: PublicView) => number
   /** Public points beside those of R-WIN-1. */
   points: (game: PublicView, seat: Seat) => number
-  /** Rates that a player has for every resource. */
-  rates: (game: PublicView, seat: Seat) => number[]
+  /** Rates that a player has for a kind of card, beside those of the ports. */
+  rates: (game: PublicView, seat: Seat, kind: CardKind) => number[]
+  /** What a road costs now, or null for the usual price. */
+  roadPrice?: (game: PublicView) => ResourceCounts | null
+  /** How many cards the next trade with the supply gives. Without it 1. */
+  tradeGives?: (game: PublicView, kind: CardKind) => number
   /** Who acts in a phase of the expansion. */
   mustAct: (game: PublicView) => Seat[]
   canPave: (game: PublicView, edge: number) => boolean
   canSettle: (game: PublicView, corner: number) => boolean
+  /** Whether the robber may come to this hex. Without it to any. */
+  canRob?: (game: PublicView, hex: number) => boolean
   /** Nobody may steal from this player. */
   isSafe: (game: PublicView, seat: Seat) => boolean
   judgeState: (game: PublicView, check: Report) => void
@@ -76,7 +89,9 @@ export interface Ledger {
   hear: (event: GameEvent) => void
   /** Where the robber is now, and what a building on a hex gives when its number comes. */
   robber: () => number
-  gives: (hex: number, seat: Seat, isCity: boolean) => number
+  gives: (hex: number, seat: Seat, isCity: boolean, corner: number) => number
+  /** Whether a theft that is not the robber's is right, or null when it is the robber's. */
+  robs?: (victim: Seat) => boolean | null
   close: (is: PublicView, events: GameEvent[]) => void
 }
 
@@ -115,19 +130,19 @@ function production(
   const map = mapOf(game)
   const due = game.players.map(() => ({ ...NONE }))
   const robber = ledger ? ledger.robber() : game.robber
-  const gives = (hex: number, seat: Seat, isCity: boolean) =>
-    ledger ? ledger.gives(hex, seat, isCity) : hex === robber ? 0 : isCity ? 2 : 1
+  const gives = (hex: number, seat: Seat, isCity: boolean, corner: number) =>
+    ledger ? ledger.gives(hex, seat, isCity, corner) : hex === robber ? 0 : isCity ? 2 : 1
   const hexes = map.hexes.map(({ hex }) => hex).filter(hex => yieldOf(game, hex)?.number === number)
   const paying = new Set<number>()
   for (const hex of hexes) {
     const { resource } = yieldOf(game, hex)!
     // The one of the robber pays only who trails, with the gentle robber.
-    if (hex !== robber && ledger?.gives(hex, 0, false) !== 0) paying.add(hex)
+    if (hex !== robber && ledger?.gives(hex, 0, false, -1) !== 0) paying.add(hex)
     for (const corner of map.hexes[hex].corners) {
       const building = game.buildings[corner]
       // A seat that is no player gets nothing.
       if (!building || !due[building.seat]) continue
-      const count = gives(hex, building.seat, building.piece === 'city')
+      const count = gives(hex, building.seat, building.piece === 'city', corner)
       due[building.seat][resource] += count
       if (count > 0) paying.add(hex)
     }
@@ -159,12 +174,16 @@ function judgeState(views: SeatView[], check: Report, house?: HouseRules) {
   for (const view of views.slice(1))
     check('INV-5', same(view.public, game), () => `seats 0 and ${view.seat} see another table`)
 
-  const supply = supplyOf(views)
-  for (const resource of RESOURCES) {
-    const left = supply[resource]
+  const supply = supplyOf(views, house)
+  for (const resource of kindsOf(house)) {
+    const left = countOf(supply, resource)
     const level = left === 0 ? 'none' : left === 1 ? 'one' : 'two_or_more'
     check('INV-1', left >= 0, () => `${left} of ${resource} left in the supply`)
-    check('O-VIEW-3', game.supply[resource] === level, () => `${resource}: ${left} left`)
+    check(
+      'O-VIEW-3',
+      (game.supply[resource] ?? 'none') === level,
+      () => `${resource}: ${left} left`
+    )
   }
   let known = 0
   for (const card of CARDS) {
@@ -213,8 +232,8 @@ function judgeState(views: SeatView[], check: Report, house?: HouseRules) {
       player.route_length === lengths[seat],
       () => `route of ${who}: ${player.route_length}, not ${lengths[seat]}`
     )
-    for (const resource of RESOURCES) {
-      const rates = new Set([4, ...(house?.rates(game, seat) ?? [])])
+    for (const resource of kindsOf(house)) {
+      const rates = new Set([4, ...(house?.rates(game, seat, resource) ?? [])])
       for (const port of game.board.ports) {
         if (!map.edges[port.edge].corners.some(at => buildings[at]?.seat === seat)) continue
         if (port.type === 'any') rates.add(3)
@@ -222,7 +241,7 @@ function judgeState(views: SeatView[], check: Report, house?: HouseRules) {
       }
       check(
         'R-TRADE-11',
-        same([...rates].sort(), [...player.rates[resource]].sort()),
+        same([...rates].sort(), [...(player.rates[resource] ?? [])].sort()),
         () => `rates of ${who} for ${resource}: ${player.rates[resource]}`
       )
     }
@@ -264,9 +283,15 @@ function judgeState(views: SeatView[], check: Report, house?: HouseRules) {
   house?.judgeState(game, check)
 }
 
-const supplyOf = (views: SeatView[]) =>
-  mapCards(
-    one => cardsIn(views[0].public) - views.reduce((all, { own }) => all + own.resources[one], 0)
+const supplyBeside = (game: PublicView, hands: ResourceCounts[], house?: HouseRules) =>
+  mapKinds(
+    kind => cardsIn(game, kind, house) - hands.reduce((all, hand) => all + countOf(hand, kind), 0)
+  )
+const supplyOf = (views: SeatView[], house?: HouseRules) =>
+  supplyBeside(
+    views[0].public,
+    views.map(({ own }) => own.resources),
+    house
   )
 
 /** What one move changed, told by its events. */
@@ -288,8 +313,7 @@ function judgeMove(
   const take = (seat: Seat, gain: ResourceCounts) => {
     hands[seat] = plus(hands[seat], gain)
   }
-  const supply = () =>
-    mapCards(one => cardsIn(was) - hands.reduce((all, hand) => all + hand[one], 0))
+  const supply = () => supplyBeside(was, hands, house)
   const ledger = house?.open(was, { hands, pay, take, supply }, check)
   const canPave = (edge: number) => !house || house.canPave(was, edge)
   const active = 'turn' in was.phase ? was.phase.turn.active : null
@@ -329,7 +353,8 @@ function judgeMove(
         mine(event.seat, 'rolls')
         const total = event.dice[0] + event.dice[1]
         check('R-PROD-1', (total !== 7) === has('resources_produced'), () => `a ${total}`)
-        if (total !== 7) break
+        // A 7 can end a game with an expansion: judgeState says whether it may.
+        if (total !== 7 || is.phase.type === 'finished') break
         const owed = hands.flatMap((hand, seat) =>
           sum(hand) > 7 && !house?.isSafe(was, seat)
             ? [{ seat, count: Math.floor(sum(hand) / 2) }]
@@ -402,7 +427,8 @@ function judgeMove(
         const card = { ...NONE, [event.resource]: 1 }
         check(
           'R-ROB-3',
-          targetsAt(is, is.robber, event.thief, house).includes(event.victim),
+          ledger?.robs?.(event.victim) ??
+            targetsAt(is, is.robber, event.thief, house).includes(event.victim),
           () => `seat ${event.victim} has nothing on the hex of the robber`
         )
         pay(event.victim, card, 'R-ROB-7')
@@ -418,7 +444,7 @@ function judgeMove(
             : roadPlaces(was, seat).includes(edge)
         const rule = source === 'setup' ? 'R-SET-4' : 'R-BLD-4'
         check(rule, isRight && canPave(edge), () => `seat ${seat} builds a road on edge ${edge}`)
-        if (source === 'purchase') pay(seat, COSTS.road, 'R-BLD-1')
+        if (source === 'purchase') pay(seat, house?.roadPrice?.(was) ?? COSTS.road, 'R-BLD-1')
         break
       }
       case 'settlement_built': {
@@ -454,7 +480,8 @@ function judgeMove(
         break
       }
       case 'year_of_plenty_taken': {
-        const due = Math.min(2, sum(supplyOf(before)))
+        const left = supplyOf(before, house)
+        const due = Math.min(2, sum(mapCards(one => left[one])))
         check('R-DEV-10', sum(event.cards) === due, () => `takes ${show(event.cards)}`)
         take(event.seat, event.cards)
         break
@@ -481,15 +508,20 @@ function judgeMove(
           was.players[seat].rates[give]?.includes(rate) ?? false,
           () => `${rate}:1`
         )
-        check('R-TRADE-12', (supplyOf(before)[get] ?? 0) > 0, () => `no ${get} in the supply`)
+        const left = countOf(supplyOf(before, house), get)
+        check('R-TRADE-12', left > 0, () => `no ${get} in the supply`)
+        const count = house?.tradeGives?.(was, get) ?? 1
+        check('R-TRADE-8', (event.count ?? 1) === count, () => `gives ${event.count}, not ${count}`)
         pay(seat, { ...NONE, [give]: rate }, 'R-TRADE-8')
-        take(seat, { ...NONE, [get]: 1 })
+        take(seat, { ...NONE, [get]: count })
         break
       }
       case 'trade_completed': {
         const { seat, partner, give, get } = event
         mine(seat, 'trades')
-        const isFair = RESOURCES.every(one => give[one] === 0 || get[one] === 0)
+        const isFair = kindsOf(house).every(
+          one => countOf(give, one) === 0 || countOf(get, one) === 0
+        )
         check('R-TRADE-5', isFair, () => `${show(give)} for ${show(get)}`)
         check('R-TRADE-4', sum(give) > 0 && sum(get) > 0, () => 'a gift')
         pay(seat, give, 'R-TRADE-2')

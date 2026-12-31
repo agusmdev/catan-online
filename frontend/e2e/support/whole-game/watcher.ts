@@ -14,6 +14,7 @@ import type {
   ServerMessage,
   ViewPhase,
 } from '../../../src/types/play'
+import { kindsOf } from './board'
 import type { ExpansionPlay } from './expansion'
 import type { Moment } from './referee'
 
@@ -54,7 +55,7 @@ const EVENT: Record<GameEvent['type'], string[]> = {
   development_played: ['seat', 'card'],
   year_of_plenty_taken: ['seat', 'cards'],
   monopoly_taken: ['seat', 'resource', 'losses'],
-  supply_traded: ['seat', 'give', 'rate', 'get'],
+  supply_traded: ['seat', 'give', 'rate', 'get', 'count'],
   offer_made: ['seat', 'give', 'get'],
   offer_cancelled: ['seat'],
   offer_accepted: ['seat'],
@@ -64,7 +65,6 @@ const EVENT: Record<GameEvent['type'], string[]> = {
   trade_completed: ['seat', 'partner', 'give', 'get'],
   award_changed: ['award', 'previous', 'holder'],
   expansion: ['event'],
-  expansion_secret: ['event'],
   game_finished: ['winner', 'results'],
 }
 const PUBLIC = [
@@ -95,7 +95,6 @@ const PLAYER = [
   'public_points',
   'rates',
 ]
-const COUNTS = 'wood brick wool wheat ore'.split(' ')
 /** Names that only the state of the server has, in any answer over HTTP. */
 const SECRET = /"(deck|entropy|supply|resources|development|development_new|own|state)"\s*:/
 
@@ -139,7 +138,7 @@ function leaksIn(message: ServerMessage, play: ExpansionPlay | null): string[] {
   only(game.phase, ['type', ...PHASE[game.phase.type]], game.phase.type)
   if ('turn' in game.phase) only(game.phase.turn, TURN, 'turn')
   for (const player of game.players) only(player, PLAYER, `player ${player.seat}`)
-  only(game.supply, COUNTS, 'supply')
+  only(game.supply, [...kindsOf(play?.rules)], 'supply')
   for (const level of Object.values(game.supply))
     if (!['none', 'one', 'two_or_more'].includes(level))
       leaks.push(`the supply tells an exact number: ${level}`)
