@@ -7,7 +7,7 @@ the points at the end and not when they were bought (O-VIEW-6, O-VIEW-7).
 """
 
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any, get_args
 
@@ -29,6 +29,7 @@ from app.modules.history.schemas import (
 
 _RESOURCES = get_args(Resource)
 _AWARD_POINTS = 2  # R-WIN-1
+_POINT_EVENTS = {"settlement_built", "city_built", "award_changed", "expansion"}
 
 
 @dataclass(frozen=True)
@@ -70,14 +71,20 @@ class _Seat:
 
 
 def count(
-    start: PublicView, moves: Sequence[Iterable[PublicEvent]], end: PublicView
+    start: PublicView,
+    moves: Sequence[Iterable[PublicEvent]],
+    end: PublicView,
+    after: Callable[[int], PublicView],
 ) -> Statistics:
-    """``moves`` has the public events of each move, in order."""
+    """``moves`` has the public events of each move, in order. ``after`` gives what
+    everybody saw after a move, which only a game with an expansion needs.
+    """
     seats = [_Seat() for _ in start["players"]]
     dice: Counter[int] = Counter()
     turn = 0
     points = [player["public_points"] for player in start["players"]]
     over_time = [PointsAt(seq=0, turn=0, points=list(points))]
+    has_expansion = "expansion" in start
     for seq, events in enumerate(moves, 1):
         for event in events:
             if event["type"] == "turn_started":
@@ -86,6 +93,13 @@ def count(
                 dice[sum(event["dice"])] += 1
             _count_cards(seats, event)
             _count_points(points, event)
+        # An expansion gives points for reasons of its own.
+        if has_expansion and _POINT_EVENTS & {event["type"] for event in events}:
+            players = after(seq)["players"]
+            points = [player["public_points"] for player in players]
+        for event in events:
+            if event["type"] == "game_finished":
+                points = [result["points"] for result in event["results"]]
         if points != over_time[-1].points:
             over_time.append(PointsAt(seq=seq, turn=turn, points=list(points)))
     return Statistics(
@@ -139,9 +153,11 @@ def _count_expansion_cards(seats: list[_Seat], event: ExpansionEvent) -> None:
     """One case for each expansion."""
     match event["type"]:
         case "mareas":
-            if event["event"]["type"] == "good_chosen":
-                chosen = event["event"]
-                seats[chosen["seat"]].add("produced", {chosen["resource"]: 1})
+            what = event["event"]
+            if what["type"] == "good_chosen":
+                seats[what["seat"]].add("produced", {what["resource"]: 1})
+            elif what["type"] == "fog_lifted" and what["card"] is not None:
+                seats[what["seat"]].add("produced", {what["card"]: 1})
 
 
 def _count_points(points: list[int], event: PublicEvent) -> None:
@@ -154,16 +170,21 @@ def _count_points(points: list[int], event: PublicEvent) -> None:
                 points[event["previous"]] -= _AWARD_POINTS
             if event["holder"] is not None:
                 points[event["holder"]] += _AWARD_POINTS
-        case "game_finished":
-            points[:] = [result["points"] for result in event["results"]]
+
+
+def _sources(number: int, end: PublicView, cards: int, total: int) -> PointSources:
+    own = [b["piece"] for b in end["buildings"] if b and b["seat"] == number]
+    known = {
+        "settlements": own.count("settlement"),
+        "cities": 2 * own.count("city"),
+        "longest_road": _AWARD_POINTS if end["longest_road"] == number else 0,
+        "largest_army": _AWARD_POINTS if end["largest_army"] == number else 0,
+        "victory_point_cards": cards,
+    }
+    return PointSources(**known, expansion=total - sum(known.values()), total=total)
 
 
 def _seat_statistics(number: int, seat: _Seat, end: PublicView) -> SeatStatistics:
-    pieces = Counter(
-        building["piece"]
-        for building in end["buildings"]
-        if building and building["seat"] == number
-    )
     phase = end["phase"]
     if phase["type"] != "finished":
         raise ValueError("The game has not finished")
@@ -190,12 +211,5 @@ def _seat_statistics(number: int, seat: _Seat, end: PublicView) -> SeatStatistic
             given=seat.total("given_to_supply"),
             received=seat.total("got_from_supply"),
         ),
-        points=PointSources(
-            settlements=pieces["settlement"],
-            cities=2 * pieces["city"],
-            longest_road=_AWARD_POINTS if end["longest_road"] == number else 0,
-            largest_army=_AWARD_POINTS if end["largest_army"] == number else 0,
-            victory_point_cards=result["victory_point_cards"],
-            total=result["points"],
-        ),
+        points=_sources(number, end, result["victory_point_cards"], result["points"]),
     )

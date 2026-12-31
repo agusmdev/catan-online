@@ -102,6 +102,7 @@ class Replay:
             self._view(0, None)["public"],
             public_events,
             self._view(self.last_seq, None)["public"],
+            lambda seq: self._view(seq, None)["public"],
         )
 
     @property

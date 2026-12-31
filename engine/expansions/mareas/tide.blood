@@ -1,0 +1,124 @@
+/// The part of a game that belongs to Mareas, in one shape for the state and for what a seat sees of it. The checks
+/// read it from a view and the moves from the state.
+namespace engine
+
+pub struct Tide {
+    pub scene: MareasScene
+    pub ships: Vec<Option<u8>>
+    pub fresh: Vec<u8>
+    pub moved: bool
+    pub corsair: Option<u8>
+    pub flags: Vec<u8>
+    /// Empty in what comes from a view.
+    pub hidden: Vec<HiddenHex>
+}
+
+/// Traps in a game without Mareas: expansions/dispatch.blood asks only in one with it.
+pub fn State.tide(state: State) -> Tide {
+    if state.expansion is .Some(part) && part is .Mareas { scene, ships, fresh, moved, corsair, flags, hidden } {
+        return Tide { scene: scene.clone(), ships: ships.clone(), fresh: fresh.clone(), moved, corsair, flags: flags.clone(), hidden: hidden.clone() }
+    }
+    mareas_no_tide()
+}
+
+pub fn PublicView.tide(all: PublicView) -> Tide {
+    if all.expansion is .Some(part) && part is .Mareas { scene, ships, fresh, moved, corsair, flags, .. } {
+        return Tide { scene: scene.clone(), ships: ships.clone(), fresh: fresh.clone(), moved, corsair, flags: flags.clone(), hidden: [] }
+    }
+    mareas_no_tide()
+}
+
+priv fn mareas_no_tide() -> Tide {
+    assert false
+    Tide { scene: .Ferias, ships: [], fresh: [], moved: false, corsair: .None, flags: [], hidden: [] }
+}
+
+pub fn Tide.part(t: Tide) -> ExpansionState {
+    .Mareas { scene: t.scene.clone(), ships: t.ships.clone(), fresh: t.fresh.clone(), moved: t.moved, corsair: t.corsair, flags: t.flags.clone(), hidden: t.hidden.clone() }
+}
+
+pub fn State.set_tide(mut state: State, tide: Tide) { state.expansion = .Some(tide.part()) }
+
+/// What everybody sees: all but what the fog hides (R-MAR-50).
+pub fn mareas_view(tide: Tide) -> ExpansionView {
+    .Mareas {
+        scene: tide.scene.clone(), ships: tide.ships.clone(), fresh: tide.fresh.clone(), moved: tide.moved, corsair: tide.corsair, flags: tide.flags.clone()
+        points_to_win: mareas_points_to_win(tide.scene.scenario()).to_u8()
+    }
+}
+
+pub fn MareasScene.scenario(scene: MareasScene) -> MareasScenario {
+    match scene {
+        .DosOrillas { .. } => .DosOrillas
+        .Collar { .. } => .Collar
+        .Bruma { .. } => .Bruma
+        .Faros { .. } => .Faros
+        .Guarida { .. } => .Guarida
+        .Ferias => .Ferias
+        .Archipielago => .Archipielago
+    }
+}
+
+/// A turn begins (R-MAR-15, R-MAR-16, R-MAR-74).
+pub fn mareas_turn_starts(mut s: Step) {
+    let tide = s.state.tide()
+    tide.fresh = []
+    tide.moved = false
+    if tide.scene is .Guarida { lair, left, hits, .. } { tide.scene = .Guarida { lair, left, hits: hits.clone(), struck: false } }
+    s.state.set_tide(tide)
+}
+
+/// Lists of the right length, seats that play, and nothing where it cannot be. `active` is the player whose turn it is.
+pub fn mareas_is_sound(tide: Tide, board: Board, roads: [Option<u8>], active: Option<u8>, seats: u64) -> bool {
+    if tide.ships.len() != roads.len() || tide.flags.len() != seats { return false }
+    for edge in 0..roads.len().to_u8() {
+        let .Some(seat) = tide.ships[edge] else { continue }
+        if seat >= seats || roads[edge].is_some() { return false }
+    }
+    for seat in 0..seats.to_u8() {
+        if mareas_ships_built(tide.ships, seat) > MAREAS_SHIPS { return false }
+    }
+    for edge in tide.fresh {
+        if edge >= roads.len() || active.is_none() || tide.ships[edge] != active { return false }
+    }
+    if tide.moved && active.is_none() { return false }
+    if tide.corsair is .Some(hex) && (hex >= board.hexes.len() || board.hexes[hex] != .Sea) { return false }
+    let fallen = false
+    let sound = match tide.scene {
+        .DosOrillas { prize } => mareas_seat_plays(prize, seats)
+        .Collar { prize } => mareas_seat_plays(prize, seats)
+        .Bruma { lifted } => lifted.len() == seats
+        .Faros { lights } => {
+            let good = mareas_marks(.Faros, seats) == [one.hex for one in lights]
+            for one in lights { good = good && mareas_seat_plays(one.seat, seats) }
+            good
+        }
+        .Guarida { lair, left, hits, .. } => {
+            fallen = left == 0
+            let sum = left.to_u64()
+            for one in hits { sum += one.to_u64() }
+            mareas_marks(.Guarida, seats) == [lair] && hits.len() == seats && sum == mareas_strength(seats).to_u64()
+        }
+        .Ferias | .Archipielago => true
+    }
+    sound && fallen == tide.corsair.is_none()
+}
+
+priv fn mareas_seat_plays(seat: Option<u8>, seats: u64) -> bool {
+    if seat is .Some(one) { one < seats } else { true }
+}
+
+/// The hexes with a lighthouse or a lair.
+priv fn mareas_marks(scenario: MareasScenario, seats: u64) -> Vec<u8> {
+    let .Some(chart) = mareas_chart(scenario, seats) else { return [] }
+    let letters = mareas_letters(chart.hexes)
+    [hex for hex in 0..letters.len().to_u8() if letters[hex] == '!' || letters[hex] == '&']
+}
+
+/// A phase of Mareas: the seats, that a fair has something to give, and that the corsair has these targets.
+pub fn mareas_phase_is_sound(phase: MareasPhase, tide: Tide, active: u8, seats: u64, no_supply: bool) -> bool {
+    match phase {
+        .ChooseGood { owed, .. } => !no_supply && seats_ascend([one.seat for one in owed], seats)
+        .StealAtSea { targets, .. } => tide.corsair is .Some(hex) && targets == mareas_targets(tide.ships, hex, active)
+    }
+}

@@ -1,43 +1,121 @@
-/// The boards of Mareas (R-MAR-2 to R-MAR-6): what each scenario fixes, and what chance fills in.
+/// The boards of Mareas (R-MAR-1 to R-MAR-8): what each scenario fixes, and what chance fills in.
 ///
-/// A chart has one letter for each hex, in rows as on the frame. `~` is sea. F forest, H hills, P pasture, W fields,
-/// M mountains, D desert and G fair are the home islands, where everybody starts; the same letters in lower case are
-/// the far islands. Chance moves the terrains and the discs around within the home islands, and within the far ones.
+/// A chart has one letter for each hex, in rows as on the frame. F forest, H hills, P pasture, W fields, M mountains,
+/// D desert and G fair are the home islands, where everybody starts; the same letters in lower case are the far
+/// islands. Chance moves the terrains and the discs around within the home islands, and within the far ones. All the
+/// rest is water: `~` sea, `^` sea where the corsair starts, `&` its lair, `!` a lighthouse. `?` is fog, which hides
+/// one of the letters of `fog`.
 namespace engine
 
-/// Shuffles of 58 terrains, 58 discs, 11 ports and 34 cards, and the start of the ports take less.
+/// Bytes for engine_new (R-MAR-80). The most that a board takes is about 700.
 pub const MAREAS_ENTROPY: u64 = 1024
 
 pub struct MareasChart {
     pub hexes: str
     /// The discs of the home islands and of the far ones.
     pub home: Vec<u8>
-    pub far: Vec<u8>
+    pub far: Vec<u8> = []
+    /// What the fog hides, and the discs under it.
+    pub fog: str = ""
+    pub under: Vec<u8> = []
 }
 
-pub fn mareas_points_to_win(scenario: MareasScenario) -> u32 {
+/// What a flag is worth (R-MAR-30): less where islands lie close together.
+pub fn mareas_flag_points(scenario: MareasScenario) -> u32 {
     match scenario {
-        .DosOrillas => 13
+        .Collar | .Archipielago => 1
+        _ => 2
     }
 }
 
-pub fn mareas_chart(scenario: MareasScenario, seats: u64) -> MareasChart {
+/// None for `archipielago`, where chance draws the islands.
+pub fn mareas_chart(scenario: MareasScenario, seats: u64) -> Option<MareasChart> {
     let large = seats_need_large(seats)
-    match scenario {
+    .Some(match scenario {
+        .Archipielago => return .None
         .DosOrillas => if large {
             MareasChart {
-                hexes: "~PFW~~h HWMPF~~w FPWHM~~~f ~MFDPHF~~g WHPFM~~~h MWHPW~~p ~~~~~mw"
+                hexes: "~PFW~~h HWMPF~~w FPWHM~~~f ~MFDPHF^~g WHPFM~~~h MWHPW~~p ~~~~~mw"
                 home: [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12]
                 far: [3, 4, 5, 6, 8, 9, 10, 11]
             }
         } else {
             MareasChart {
-                hexes: "~PF~~ HWM~~f FPWH~~g ~MFDP~~h WHPF~~p MW~~~m ~~~~w"
+                hexes: "~PF~~ HWM~~f FPWH~~g ~MFDP^~h WHPF~~p MW~~~m ~~~~w"
                 home: [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12]
-                far: [4, 5, 8, 9, 10, 3]
+                far: [3, 4, 5, 8, 9, 10]
             }
         }
-    }
+        .Collar => if large {
+            MareasChart {
+                hexes: "FP~W~HM WM~PF~FP ~~~~~~~~~ HW~~gw~~MF ~~~~^~~~~ PH~hf~WP FW~d~HM"
+                home: [2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 12]
+                far: [5, 6, 8, 9]
+            }
+        } else {
+            MareasChart {
+                hexes: "FP~HW WM~~MF ~~~~~~~ PH~~^~FP ~~~~~~~ hw~~pm dm~gf"
+                home: [3, 4, 4, 5, 5, 6, 8, 9, 9, 10, 10, 11]
+                far: [3, 5, 6, 8, 9, 10, 11]
+            }
+        }
+        .Bruma => if large {
+            MareasChart {
+                hexes: "FPW~??? HWMF~??? PFWHP~??? MHDFWM^??? WPFMP~??? FWHP~??? HMF~???"
+                home: [2, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12]
+                far: []
+                fog: "fhpwmgwmfg~~~~~~~~~~~"
+                under: [3, 4, 4, 5, 6, 8, 9, 10, 10, 11]
+            }
+        } else {
+            MareasChart {
+                hexes: "FP~?? HWM~?? PFW~??? ~MHP^??? WFD~??? PWM~?? FH~??"
+                home: [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12]
+                far: []
+                fog: "fhpwmgwm~~~~~~~~~"
+                under: [3, 4, 5, 6, 8, 9, 10, 11]
+            }
+        }
+        .Faros => if large {
+            MareasChart {
+                hexes: "!~~^~~! m~~FPW~p ~~MFHPW~~ !~WHMDFP~! ~~FPWHM~~ f~~WFP~g !~~!~~!"
+                home: [2, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12]
+                far: [5, 6, 9, 10]
+            }
+        } else {
+            MareasChart {
+                hexes: "!~^~! m~FP~p ~~WMF~~ !~PHDW~! ~~FHP~~ f~WM~g !~~~!"
+                home: [3, 4, 4, 5, 5, 6, 8, 8, 9, 9, 10, 10, 11]
+                far: [5, 6, 9, 10]
+            }
+        }
+        .Guarida => if large {
+            MareasChart {
+                hexes: "FPW~HWF MWH~~PMF HFP~&~FPW PDM~~~~HWM WFH~g~PHF ~~~~~~~~ p~m~f~w"
+                home: [2, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12]
+                far: [4, 6, 8, 9, 10]
+            }
+        } else {
+            MareasChart {
+                hexes: "FP~HW MW~~FP HF~&~WM PD~~~~HF WM~g~FP ~~~~~~ p~m~w"
+                home: [2, 3, 3, 4, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12]
+                far: [5, 6, 9, 10]
+            }
+        }
+        .Ferias => if large {
+            MareasChart {
+                hexes: "g~~g~~g ~~~^~~~~ ~~FPHWM~~ g~WMDFHP~g ~~PWFMW~~ ~~~HFP~~ g~~~~~g"
+                home: [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12]
+                far: [3, 4, 5, 8, 9, 10, 11]
+            }
+        } else {
+            MareasChart {
+                hexes: "~g~g~ ~~~^~~ ~~FPH~~ g~WMDF~g ~HPWF~~ ~MWP~~ ~~~~g"
+                home: [3, 4, 4, 5, 5, 6, 8, 8, 9, 9, 10, 10, 11]
+                far: [3, 4, 5, 9, 10]
+            }
+        }
+    })
 }
 
 /// The letters without the spaces between the rows.
@@ -52,17 +130,18 @@ pub fn mareas_letters(chart: str) -> Vec<u8> {
 priv fn mareas_is_home(letter: u8) -> bool { letter >= 'A' && letter <= 'Z' }
 
 priv fn mareas_content(letter: u8, number: u8) -> HexContent {
-    let home = if mareas_is_home(letter) { letter } else { letter - 'a' + 'A' }
+    let home = if letter >= 'a' && letter <= 'z' { letter - 'a' + 'A' } else { letter }
     if home == 'F' { return .Land { terrain: .Forest, number } }
     if home == 'H' { return .Land { terrain: .Hills, number } }
     if home == 'P' { return .Land { terrain: .Pasture, number } }
     if home == 'W' { return .Land { terrain: .Fields, number } }
     if home == 'M' { return .Land { terrain: .Mountains, number } }
     if home == 'G' { return .Fair(number) }
+    if letter == '~' { return .Sea }
     .Desert
 }
 
-/// Shuffles the letters of the hexes `at` among themselves, then lays the discs. Hexes whose letter is a desert get
+/// Shuffles the letters of the hexes `at` among themselves, then lays the discs. A desert and the sea get
 /// none (R-MAR-4).
 priv fn mareas_fill(mut letters: Vec<u8>, at: Vec<u8>, move discs: Vec<u8>, frame: Frame, mut hexes: Vec<HexContent>, mut chance: Chance) {
     let drawn: Vec<u8> = [letters[hex] for hex in at]
@@ -71,7 +150,7 @@ priv fn mareas_fill(mut letters: Vec<u8>, at: Vec<u8>, move discs: Vec<u8>, fram
     let laid: u64 = 0
     for i in 0..at.len() {
         letters[at[i]] = drawn[i]
-        let bare = drawn[i] == 'D' || drawn[i] == 'd'
+        let bare = drawn[i] == 'D' || drawn[i] == 'd' || drawn[i] == '~'
         hexes[at[i]] = mareas_content(drawn[i], if bare { 0 } else { discs[laid] })
         if !bare { laid += 1 }
     }
@@ -128,7 +207,7 @@ priv fn mareas_home_coasts(letters: Vec<u8>, board: Board, frame: Frame) -> Vec<
         if seen[start] || !edge_on_coast(board, start) { continue }
         let home = false
         for hex in edge_hexes(frame, start) {
-            if board.hexes[hex] != .Sea && mareas_is_home(letters[hex]) { home = true }
+            if mareas_is_home(letters[hex]) { home = true }
         }
         let coast: Vec<u8> = []
         let edge = start
@@ -180,54 +259,230 @@ priv fn mareas_ports(letters: Vec<u8>, board: Board, frame: Frame, seats: u64, m
     ports
 }
 
-/// The board, the robber on the first desert, and no ships (R-MAR-2 to R-MAR-7). Chance is used in this order: home
-/// terrains, home discs, far terrains, far discs, kinds of the ports, their start.
+/// What lies on the water: a corsair, a lair and lighthouses are no part of the board.
+priv fn mareas_is_water(letter: u8) -> bool { letter == '~' || letter == '^' || letter == '&' || letter == '!' }
+
+/// The terrains of an archipelago, and its discs, from the first to the last that there is room for (R-MAR-8).
+const MAREAS_BAG: str = "DGFPWHMFPWHMFPWHMFPWHMF"
+const MAREAS_BAG_LARGE: str = "DGGFPWHMFPWHMFPWHMFPWHMFPWHMFPWHM"
+const MAREAS_BAG_DISCS: [u8; 32] = [8, 6, 5, 9, 4, 10, 3, 11, 5, 9, 4, 10, 6, 8, 3, 11, 2, 12, 5, 9, 4, 10, 3, 11, 6, 8, 5, 9, 4, 10, 3, 11]
+
+/// The islands that chance draws (R-MAR-8), as the letters of a chart.
+priv fn mareas_draw_islands(frame: Frame, seats: u64, mut chance: Chance) -> Vec<u8> {
+    let large = seats_need_large(seats)
+    let many = hexes_on(frame)
+    let bag = if large { MAREAS_BAG_LARGE } else { MAREAS_BAG }
+    let order: Vec<u8> = [hex for hex in 0..many]
+    chance.shuffle(mut order)
+    // The island of each hex, from 1, and how many hexes each has.
+    let island: Vec<u8> = [0 for _hex in 0..many]
+    let sizes: [u8; 8] = [0; 8]
+    let seeds: u8 = 0
+    let most: u8 = if large { 7 } else { 5 }
+    let near: Vec<bool> = [false for _hex in 0..many]
+    for hex in order {
+        if seeds == most { break }
+        if near[hex] { continue }
+        seeds += 1
+        island[hex] = seeds
+        sizes[seeds] = 1
+        near[hex] = true
+        for one in hex_neighbours(frame, hex) {
+            near[one] = true
+            for two in hex_neighbours(frame, one) { near[two] = true }
+        }
+    }
+    let land = seeds.to_u64()
+    let grows = true
+    while grows && land < bag.len() {
+        grows = false
+        for hex in order {
+            if land == bag.len() || island[hex] != 0 { continue }
+            let touched: u8 = 0
+            let several = false
+            for one in hex_neighbours(frame, hex) {
+                if island[one] == 0 { continue }
+                if touched != 0 && touched != island[one] { several = true }
+                touched = island[one]
+            }
+            if touched == 0 || several || sizes[touched] >= 7 { continue }
+            island[hex] = touched
+            sizes[touched] += 1
+            land += 1
+            grows = true
+        }
+    }
+    let letters: Vec<u8> = []
+    let used: u64 = 0
+    for hex in 0..many {
+        if island[hex] == 0 { letters.push('~') } else {
+            letters.push(bag.byte(used))
+            used += 1
+        }
+    }
+    letters
+}
+
+/// The sea hex with the most sea around it (R-MAR-40).
+priv fn mareas_open_sea(board: Board, frame: Frame) -> u8 {
+    let best: u8 = 0
+    let most: i32 = 0 - 1
+    for hex in 0..hexes_on(frame) {
+        if board.hexes[hex] != .Sea { continue }
+        let around: i32 = 0
+        for near in hex_neighbours(frame, hex) {
+            if board.hexes[near] == .Sea { around += 1 }
+        }
+        if around > most {
+            most = around
+            best = hex
+        }
+    }
+    best
+}
+
+/// The scenario as a game starts it.
+priv fn mareas_first_scene(scenario: MareasScenario, letters: Vec<u8>, seats: u64) -> MareasScene {
+    let none: Vec<u8> = [0 for _seat in 0..seats]
+    let marked: Vec<u8> = []
+    for hex in 0..letters.len().to_u8() {
+        if letters[hex] == '!' || letters[hex] == '&' { marked.push(hex) }
+    }
+    match scenario {
+        .DosOrillas => .DosOrillas(.None)
+        .Collar => .Collar(.None)
+        .Bruma => .Bruma(none)
+        .Faros => .Faros([Lighthouse { hex, seat: .None } for hex in marked])
+        .Guarida => .Guarida { lair: marked[0], left: mareas_strength(seats), hits: none, struck: false }
+        .Ferias => .Ferias
+        .Archipielago => .Archipielago
+    }
+}
+
+/// The board, the robber on the first desert, the corsair at its place, and no ships (R-MAR-2 to R-MAR-8). Chance is
+/// used in the order of R-MAR-80.
 pub fn mareas_setup(scenario: MareasScenario, config: Config, mut chance: Chance) -> ExpansionSetup {
     let seats = config.colours.len()
     let frame = expansion_frame(.Some(.Mareas(scenario)), seats)
-    let chart = mareas_chart(scenario, seats)
-    let letters = mareas_letters(chart.hexes)
+    let given = mareas_chart(scenario, seats)
+    let letters = if given is .Some(chart) { mareas_letters(chart.hexes) } else { mareas_draw_islands(frame, seats, mut chance) }
     let hexes: Vec<HexContent> = [.Sea for _letter in letters]
     let home: Vec<u8> = []
     let far: Vec<u8> = []
+    let fog: Vec<u8> = []
+    let start: Option<u8> = .None
     for hex in 0..letters.len().to_u8() {
-        if letters[hex] == '~' { continue }
-        if mareas_is_home(letters[hex]) { home.push(hex) } else { far.push(hex) }
+        if letters[hex] == '^' || letters[hex] == '&' { start = .Some(hex) }
+        if letters[hex] == '?' { fog.push(hex) } else if mareas_is_water(letters[hex]) { continue } else if mareas_is_home(letters[hex]) { home.push(hex) } else { far.push(hex) }
     }
-    mareas_fill(mut letters, home, chart.home.clone(), frame, mut hexes, mut chance)
-    mareas_fill(mut letters, far, chart.far.clone(), frame, mut hexes, mut chance)
+    let under = letters.clone()
+    if given is .Some(chart) {
+        mareas_fill(mut letters, home, chart.home.clone(), frame, mut hexes, mut chance)
+        mareas_fill(mut letters, far, chart.far.clone(), frame, mut hexes, mut chance)
+        for i in 0..fog.len() { under[fog[i]] = chart.fog.byte(i) }
+        mareas_fill(mut under, fog, chart.under.clone(), frame, mut hexes, mut chance)
+    } else {
+        let discs: Vec<u8> = [MAREAS_BAG_DISCS[i] for i in 0..home.len() - 1]
+        // The second fair has a disc too, so only the desert goes without.
+        mareas_fill(mut letters, home, discs, frame, mut hexes, mut chance)
+    }
+    let hidden: Vec<HiddenHex> = []
+    for hex in fog {
+        hidden.push(HiddenHex { hex, content: hexes[hex] })
+        hexes[hex] = .Fog
+    }
     let board = Board { hexes, ports: [] }
     board.ports = mareas_ports(letters, board, frame, seats, mut chance)
     let robber: u8 = 0
     while board.hexes[robber] != .Desert { robber += 1 }
-    let ships: Vec<Option<u8>> = [.None for _edge in 0..edges_on(frame)]
-    ExpansionSetup { board, robber, part: .Mareas { scenario, ships } }
+    let tide = Tide {
+        scene: mareas_first_scene(scenario, letters, seats)
+        ships: [.None for _edge in 0..edges_on(frame)]
+        fresh: []
+        moved: false
+        corsair: .Some(start ?? mareas_open_sea(board, frame))
+        flags: [0 for _seat in 0..seats]
+        hidden
+    }
+    ExpansionSetup { board, robber, part: tide.part() }
 }
 
-/// The terrains and discs that the chart has where the chart has them: sea, home islands and far ones.
+/// Whether a hex is of the home islands (R-MAR-3).
+pub fn mareas_is_home_hex(scenario: MareasScenario, seats: u64, hex: u8) -> bool {
+    let .Some(chart) = mareas_chart(scenario, seats) else { return true }
+    mareas_is_home(mareas_letters(chart.hexes)[hex])
+}
+
+/// Terrains, discs and ports as the scenario has them, in some order.
 pub fn mareas_board_is_sound(scenario: MareasScenario, board: Board, seats: u64) -> bool {
-    let chart = mareas_chart(scenario, seats)
+    if board.ports.len() != if seats_need_large(seats) { 11u64 } else { 9 } || !board.hexes.contains(.Desert) { return false }
+    let given = mareas_chart(scenario, seats)
+    let .Some(chart) = given else { return !board.hexes.contains(.Fog) }
     let letters = mareas_letters(chart.hexes)
-    if board.hexes.len() != letters.len() || board.ports.len() != if seats_need_large(seats) { 11u64 } else { 9 } { return false }
+    if board.hexes.len() != letters.len() { return false }
+    let home = MareasPile.new(chart.home)
+    let far = MareasPile.new(chart.far)
+    let fog = MareasPile.new(chart.under)
+    for i in 0..chart.fog.len() { fog.add(mareas_content(chart.fog.byte(i), 0)) }
     for hex in 0..letters.len() {
-        if (letters[hex] == '~') != (board.hexes[hex] == .Sea) { return false }
+        let letter = letters[hex]
+        let there = board.hexes[hex]
+        if letter == '?' {
+            // What is still under the fog is nobody's business here.
+            if there != .Fog && !fog.take(there) { return false }
+        } else if mareas_is_water(letter) {
+            if there != .Sea { return false }
+        } else if mareas_is_home(letter) {
+            home.add(mareas_content(letter, 0))
+            if !home.take(there) { return false }
+        } else {
+            far.add(mareas_content(letter, 0))
+            if !far.take(there) { return false }
+        }
     }
-    mareas_zone_is_sound(letters, board, chart.home, true) && mareas_zone_is_sound(letters, board, chart.far, false)
+    home.is_even() && far.is_even()
 }
 
-/// Whether the home islands, or the far ones, have the terrains and the discs of the chart in some order.
-priv fn mareas_zone_is_sound(letters: Vec<u8>, board: Board, discs: Vec<u8>, home: bool) -> bool {
-    let left: [i32; 7] = [0; 7]
-    let numbers: [i32; 13] = [0; 13]
-    for number in discs { numbers[number] += 1 }
+/// Hexes and discs that are due, by kind. More may be taken than was added, until the end.
+priv struct MareasPile { kinds: [i32; 8], discs: [i32; 13] }
+
+priv fn MareasPile.new(discs: Vec<u8>) -> MareasPile {
+    let pile = MareasPile { kinds: [0; 8], discs: [0; 13] }
+    for number in discs { pile.discs[number] += 1 }
+    pile
+}
+
+priv fn MareasPile.add(mut pile: MareasPile, content: HexContent) { pile.kinds[mareas_kind(content)] += 1 }
+
+/// False when no such disc is left, or for fog.
+priv fn MareasPile.take(mut pile: MareasPile, content: HexContent) -> bool {
+    if content == .Fog { return false }
+    pile.kinds[mareas_kind(content)] -= 1
+    let number = mareas_disc(content)
+    if number > 0 { pile.discs[number] -= 1 }
+    pile.discs[number] >= 0
+}
+
+priv fn MareasPile.is_even(pile: MareasPile) -> bool { pile.kinds == [0; 8] && pile.discs == [0; 13] }
+
+/// Whether fog and what lies under it are together the pool of the chart.
+pub fn mareas_fog_is_sound(scenario: MareasScenario, board: Board, hidden: Vec<HiddenHex>, seats: u64) -> bool {
+    let .Some(chart) = mareas_chart(scenario, seats) else { return hidden.is_empty() }
+    let letters = mareas_letters(chart.hexes)
+    let pile = MareasPile.new(chart.under)
+    for i in 0..chart.fog.len() { pile.add(mareas_content(chart.fog.byte(i), 0)) }
+    let next: u64 = 0
     for hex in 0..letters.len() {
-        if letters[hex] == '~' || mareas_is_home(letters[hex]) != home { continue }
-        left[mareas_kind(mareas_content(letters[hex], 2))] += 1
-        left[mareas_kind(board.hexes[hex])] -= 1
-        let number = mareas_disc(board.hexes[hex])
-        if number > 0 { numbers[number] -= 1 }
+        if letters[hex] != '?' { continue }
+        let there = board.hexes[hex]
+        if there == .Fog {
+            if next == hidden.len() || hidden[next].hex != hex { return false }
+            there = hidden[next].content
+            next += 1
+        }
+        if !pile.take(there) { return false }
     }
-    left == [0; 7] && numbers == [0; 13]
+    next == hidden.len() && pile.is_even()
 }
 
 /// A number for each kind of hex.
@@ -235,6 +490,7 @@ priv fn mareas_kind(content: HexContent) -> u8 {
     match content {
         .Land { terrain, .. } => terrain.index()
         .Fair { .. } => 5
-        _ => 6
+        .Sea => 6
+        _ => 7
     }
 }

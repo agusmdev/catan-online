@@ -69,14 +69,26 @@ pub enum ExpansionChoice {
 @derive(Copy, Eq)
 pub enum MareasScenario {
     DosOrillas
+    Collar
+    Bruma
+    Faros
+    Guarida
+    Ferias
+    Archipielago
 }
 
 /// Every MareasScenario, in the order of the contract.
-pub const MAREAS_SCENARIO_ALL: [MareasScenario; 1] = [.DosOrillas]
+pub const MAREAS_SCENARIO_ALL: [MareasScenario; 7] = [.DosOrillas, .Collar, .Bruma, .Faros, .Guarida, .Ferias, .Archipielago]
 
 pub fn MareasScenario.index(v: MareasScenario) -> u8 {
     match v {
         .DosOrillas => 0
+        .Collar => 1
+        .Bruma => 2
+        .Faros => 3
+        .Guarida => 4
+        .Ferias => 5
+        .Archipielago => 6
     }
 }
 
@@ -153,6 +165,7 @@ pub enum HexContent {
     Desert
     Sea
     Fair { number: u8 }
+    Fog
 }
 
 /// A terrain that produces (R-COMP-3).
@@ -372,6 +385,7 @@ pub enum ExpansionPhase {
 @derive(Eq)
 pub enum MareasPhase {
     ChooseGood { dice: [u8; 2], owed: Vec<GoodsOwed> }
+    StealAtSea { resume: Resume, targets: Vec<u8> }
 }
 
 /// Cards that a seat still has to choose at a fair.
@@ -407,8 +421,34 @@ pub struct CaravanasGiftOwed {
 /// The part of the state that belongs to the expansion.
 @derive(Eq)
 pub enum ExpansionState {
-    Mareas { scenario: MareasScenario, ships: Vec<Option<u8>> }
+    Mareas { scene: MareasScene, ships: Vec<Option<u8>>, fresh: Vec<u8>, moved: bool, corsair: Option<u8>, flags: Vec<u8>, hidden: Vec<HiddenHex> }
     Caravanas { variants: CaravanasVariants, chronicles: Option<ChronicleBook>, event: Option<ChronicleEvent>, table: CaravanasTable }
+}
+
+/// The scenario of a game with what its goal keeps.
+@derive(Eq)
+pub enum MareasScene {
+    DosOrillas { prize: Option<u8> }
+    Collar { prize: Option<u8> }
+    Bruma { lifted: Vec<u8> }
+    Faros { lights: Vec<Lighthouse> }
+    Guarida { lair: u8, left: u8, hits: Vec<u8>, struck: bool }
+    Ferias
+    Archipielago
+}
+
+/// A lighthouse on a sea hex (R-MAR-73).
+@derive(Copy, Eq)
+pub struct Lighthouse {
+    pub hex: u8
+    pub seat: Option<u8>
+}
+
+/// What a fog hex hides (R-MAR-50).
+@derive(Copy, Eq)
+pub struct HiddenHex {
+    pub hex: u8
+    pub content: HexContent
 }
 
 /// The chronicles in the state (CF-CHR-1).
@@ -578,7 +618,12 @@ pub enum ExpansionMove {
 @derive(Copy, Eq)
 pub enum MareasMove {
     BuildShip { edge: u8 }
+    PlaceShip { edge: u8 }
+    MoveShip { origin: u8, edge: u8 }
+    MoveCorsair { hex: u8 }
+    StealAtSea { seat: u8 }
     ChooseGood { resource: Resource }
+    Strike
 }
 
 /// Every move that Caravanas adds.
@@ -649,7 +694,7 @@ pub struct Shortage {
     pub receiver: Option<u8>
 }
 
-/// Placement round (R-SET-5), paid (R-BLD-1) or free from a card (R-DEV-8).
+/// As for a road.
 @derive(Copy, Eq)
 pub enum RoadSource {
     Setup
@@ -740,8 +785,16 @@ pub enum ExpansionEvent {
 /// Every event that Mareas adds.
 @derive(Copy, Eq)
 pub enum MareasEvent {
-    ShipBuilt { seat: u8, edge: u8 }
+    ShipBuilt { seat: u8, edge: u8, source: RoadSource }
+    ShipMoved { seat: u8, origin: u8, edge: u8 }
+    CorsairMoved { seat: u8, origin: u8, hex: u8 }
     GoodChosen { seat: u8, resource: Resource }
+    FlagWon { seat: u8, corner: u8 }
+    FogLifted { seat: u8, hex: u8, content: HexContent, card: Option<Resource> }
+    LightLit { seat: u8, hex: u8 }
+    LairStruck { seat: u8, left: u8 }
+    LairFallen { seat: Option<u8> }
+    PrizeWon { seat: u8 }
 }
 
 /// Every event that Caravanas adds.
@@ -1008,7 +1061,7 @@ pub struct CaravanasBidSeen {
 /// The part of the view that belongs to the expansion.
 @derive(Eq)
 pub enum ExpansionView {
-    Mareas { scenario: MareasScenario, ships: Vec<Option<u8>> }
+    Mareas { scene: MareasScene, ships: Vec<Option<u8>>, fresh: Vec<u8>, moved: bool, corsair: Option<u8>, flags: Vec<u8>, points_to_win: u8 }
     Caravanas { variants: CaravanasVariants, chronicles: Option<ChroniclePage>, event: Option<ChronicleEvent>, table: CaravanasViewTable }
 }
 

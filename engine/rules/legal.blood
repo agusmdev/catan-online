@@ -112,7 +112,7 @@ priv fn legal_default(view: SeatView, moves: Vec<Move>) -> Option<Move> {
 }
 
 /// How much a move is wanted as the default: 0 for never.
-priv fn legal_worth(view: SeatView, move_: Move) -> u32 {
+pub fn legal_worth(view: SeatView, move_: Move) -> u32 {
     match move_ {
         .RollFirst | .RollDice | .EndTurn | .PlaceRoad { .. } => 1
         .PlaceSettlement { corner } => {

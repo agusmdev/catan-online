@@ -14,7 +14,13 @@ export const mareas: Expansion<'mareas'> = {
   start: { type: 'mareas', scenario: 'dos_orillas' },
   RoomOptions: ScenarioChoice,
   summary: ({ scenario }) => text.scenarios[scenario].name,
-  prompt({ phase }, { names, me }) {
+  prompt({ phase }, { view, names, me }) {
+    if (phase.type === 'steal_at_sea') {
+      return {
+        own: text.steal.own(phase.targets.map(seat => names[seat])),
+        other: text.steal.other(view.must_act.map(seat => names[seat])[0]),
+      }
+    }
     const own = phase.owed.find(({ seat }) => seat === me)
     return {
       own: text.choose.own(own?.count ?? 0),
@@ -22,12 +28,30 @@ export const mareas: Expansion<'mareas'> = {
     }
   },
   sentence({ event }, who) {
-    if (event.type === 'ship_built') return text.event.ship_built(who(event.seat))
-    return text.event.good_chosen(who(event.seat), event.resource)
+    const say = text.event
+    switch (event.type) {
+      case 'ship_built':
+        return say.ship_built[event.source](who(event.seat))
+      case 'good_chosen':
+        return say.good_chosen(who(event.seat), event.resource)
+      case 'fog_lifted': {
+        const { content } = event
+        // Fog never hides fog.
+        const what =
+          content.type === 'land' ? content : content.type === 'fog' ? 'sea' : content.type
+        return say.fog_lifted(who(event.seat), what, event.card)
+      }
+      case 'lair_struck':
+        return say.lair_struck(who(event.seat), event.left)
+      case 'lair_fallen':
+        return say.lair_fallen(event.seat === null ? null : who(event.seat))
+      default:
+        return say[event.type](who(event.seat))
+    }
   },
   actor: ({ event }) => event.seat,
   EventIcon: ({ event: { event } }) => (
-    <SheetIcon name={event.type === 'ship_built' ? 'trade' : 'hand'} />
+    <SheetIcon name={event.type === 'good_chosen' ? 'hand' : 'trade'} />
   ),
   Buttons: GoodButtons,
 }
