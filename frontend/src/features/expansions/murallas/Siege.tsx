@@ -412,7 +412,8 @@ function CityLine({ view, city }: { view: PublicView; city: City }) {
 
 /**
  * Two lines for a phone: how near it is, and whose city would hold or fall. What the reader can do
- * comes before the rest of the second line, in a few words, or in a line of its own.
+ * comes before the rest of the second line, in a few words, or in a line of its own: on a tall phone,
+ * and beside the board, where the strip is narrow. A phone on its side has room for neither.
  */
 function Brief({ all, view, names, me, last, advice }: PartProps) {
   const { campaign, day } = all.raid
@@ -480,12 +481,14 @@ function Brief({ all, view, names, me, last, advice }: PartProps) {
               <Sign name="wall" className="size-4" />
               {siege.defence}
               {short && (
-                <span className={cn('tall:hidden', !isLargeText && 'truncate')}>{short}</span>
+                <span className={cn('tall:hidden landscape:hidden', !isLargeText && 'truncate')}>
+                  {short}
+                </span>
               )}
               <span
                 className={cn(
                   'items-center gap-x-1',
-                  short ? 'hidden tall:inline-flex' : 'inline-flex'
+                  short ? 'hidden tall:inline-flex landscape:inline-flex' : 'inline-flex'
                 )}
               >
                 {siege.holds ? text.holds : text.falls}
@@ -504,7 +507,7 @@ function Brief({ all, view, names, me, last, advice }: PartProps) {
             className={cn(
               'whitespace-nowrap',
               comesNow && 'font-bold text-link',
-              short && 'hidden tall:inline'
+              short && 'hidden tall:inline landscape:inline'
             )}
           >
             {text.nextShort(left, !!siege, perRound)}
@@ -512,7 +515,10 @@ function Brief({ all, view, names, me, last, advice }: PartProps) {
         </span>
       )}
       {siege && whole && !last && (
-        <span aria-hidden className="hidden font-bold tall:block">
+        <span
+          aria-hidden
+          className="hidden font-bold tall:block landscape:[@media(min-height:501px)]:block"
+        >
           {!siege.holds &&
             siege.city.seat === me &&
             `${text.missing(siege.strength - siege.defence)} `}

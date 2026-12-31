@@ -3,7 +3,6 @@
  * move and a spec reads what the page would send. Then games on the real server, made in
  * support/murallas.ts.
  */
-import { RULES } from '../src/features/expansions/murallas/rules'
 import { later, t } from '../src/i18n/es'
 import type { GameStatistics, ReplayPage } from '../src/types/finished-game'
 import {
@@ -141,6 +140,11 @@ test.describe('on a phone', () => {
     await expect(strip(page)).toContainText(adviceShort.take_laurel(4, false))
     await strip(page).click()
     await expect(sheet.getByText(advice.take_laurel(4, false))).toBeVisible()
+    // Beside the board the strip is narrow: the advice has lines of its own there.
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await open(page, 'turno')
+    await expect(strip(page).getByText(advice.take_laurel(4, false), { exact: true })).toBeVisible()
+    await page.setViewportSize(PHONE)
     // With six players a round is worth two days.
     await open(page, 'seis')
     expect(await strip(page).textContent()).toContain(words.siege.next(3, true, 2))
@@ -465,8 +469,8 @@ async function play(
 const endsTheRound = (state: WallsState) => {
   state.phase.turn.first = 1
 }
-/** So many laurels are worth 4 points. */
-const FOUR_POINTS = 4 / RULES.laurelPoints
+/** So many laurels are worth 4 points, whatever one is worth. */
+const fourPoints = async () => 4 / (await ask<{ laurelPoints: number }>('rules')).laurelPoints
 const CITY = { named: 44, plain: 45 }
 const me = { name: '', me: true }
 /** Sends the piece on trial. */
@@ -704,11 +708,12 @@ test.describe('a real game on a wide table', () => {
     api,
     loginAs,
   }) => {
+    const laurels = await fourPoints()
     const { page } = await play({ api, loginAs }, ['main'], state => {
       const { expansion } = state
       expansion.quarters = { works: [44, 45], fair: [44, 45], watch: [44] }
       expansion.landmarks = { works: 44, fair: null, watch: null }
-      Object.assign(expansion, { laurels: [FOUR_POINTS, 0, 0], ruins: [] })
+      Object.assign(expansion, { laurels: [laurels, 0, 0], ruins: [] })
       Object.assign(expansion.raid, { campaign: 7, attacks: 6 })
       hold(state, 0, { steel: 3 })
     })
@@ -717,7 +722,7 @@ test.describe('a real game on a wide table', () => {
     await plain.getByRole('button', { name: new RegExp(`^${words.cities.open('watch')}`) }).click()
     const results = page.getByRole('dialog', { name: t.game.screen.over.youWon })
     await expect(results.getByRole('img', { name: t.design.parts.points(12) })).toBeVisible()
-    const had = { laurels: FOUR_POINTS, landmarks: 1, thriving: 2, ruins: 0 }
+    const had = { laurels, landmarks: 1, thriving: 2, ruins: 0 }
     await expect(results.getByText(words.seat.result(had))).toBeVisible()
   })
 
@@ -725,11 +730,12 @@ test.describe('a real game on a wide table', () => {
     api,
     loginAs,
   }) => {
+    const laurels = await fourPoints()
     const { page, game } = await play({ api, loginAs }, ['main'], state => {
       endsTheRound(state)
       // The ninth campaign ends with this turn, and seat 1 begins without the lead.
       Object.assign(state.expansion.raid, { campaign: 9, day: 5, attacks: 7, target: 9 })
-      state.expansion.laurels = [FOUR_POINTS, 0, 0]
+      state.expansion.laurels = [laurels, 0, 0]
       // Without cards nobody has to discard after a 7, or can overtake.
       for (const seat of [0, 1, 2]) hold(state, seat, {})
     })

@@ -154,7 +154,8 @@ test('without motion an attack leaves nothing of the state before it', async ({ 
   const after = await atRest(page)
   // A table that is laid anew knows only the newest state.
   for (const view of ['flat', 'low'] as const) {
-    await button(t.board.view.open).click()
+    // With the keyboard: a note about the made-up state lies over it.
+    await button(t.board.view.open).press('Enter')
     await page.getByRole('radio', { name: t.board.view.options[view] }).check()
     await button(t.common.close).click()
     if (view === 'flat') await expect(page.locator('[data-view=low]')).toHaveCount(0)
@@ -162,7 +163,8 @@ test('without motion an attack leaves nothing of the state before it', async ({ 
   await isDrawn()
   const anew = await atRest(page)
   const { x, y, width, height } = (await page.locator('[data-free]').boundingBox())!
-  expect(changed(after, anew, [x, y, x + width, y + height])).toBeLessThan(0.002)
+  // Under that note.
+  expect(changed(after, anew, [x, y + 60, x + width, y + height])).toBeLessThan(0.002)
 })
 
 test('only its games download its pieces', async ({ page }) => {
