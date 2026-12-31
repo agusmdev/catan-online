@@ -278,7 +278,7 @@ export function Table({
     aimed: placing.selection?.as === 'robber' ? placing.selection.id : null,
   })
   const tradeStrip = useTradeStrip({ ...table, onSee: () => setTrading('open') })
-  const ownNews = useOwnNews({ log: game.log, names, me, board: view.public.board })
+  const ownNews = useOwnNews({ log: game.log, names, me, view: view.public })
   const isRobbing =
     phase.type === 'discard' || phase.type === 'move_robber' || phase.type === 'steal'
   const strip =
@@ -813,7 +813,7 @@ export function Table({
         news={
           // Never twice: the PlacingBar asks for the robber or what goes in its place, and an open trade speaks for itself.
           strip &&
-          !(isWide && isTrading) &&
+          !(isWide && task === 'trade') &&
           placing.piece !== 'robber' &&
           !(phase.type === 'move_robber' && placing.piece) && (
             <div

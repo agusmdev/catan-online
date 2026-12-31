@@ -3,12 +3,13 @@ import type { Expansion } from '../parts'
 import { Cities } from './Cities'
 import { describe } from './describe'
 import { Edicts, EdictsSign } from './Edicts'
-import { cardsOf, ICONS, isMinor, isNews, placeOf, soundOf } from './events'
+import { cardsOf, ICONS, isMinor, placeOf, soundOf } from './events'
 import { cardParts } from './facts'
 import { flat, Layer } from './flat'
 import { Guide, RoomGuide } from './Guide'
+import { newsOf } from './news'
 import { pieces } from './pieces'
-import { SeatNote } from './SeatNote'
+import { resultOf, SeatNote } from './SeatNote'
 import { Status } from './Siege'
 import { Medal } from './signs'
 import { pack } from './sounds'
@@ -84,7 +85,14 @@ export const murallas: Expansion<'murallas'> = {
   describe,
   placeOf: ({ event }) => placeOf(event),
   cardsOf: ({ event }) => cardsOf(event),
-  isNews: ({ event }, me) => isNews(event, me),
+  newsOf: (events, me, who, view) =>
+    newsOf(
+      events.map(({ event }) => event),
+      me,
+      who,
+      view
+    ),
+  resultOf,
   isMinor: ({ event }) => isMinor(event),
   sound: { pack, of: ({ event }) => soundOf(event) },
 }

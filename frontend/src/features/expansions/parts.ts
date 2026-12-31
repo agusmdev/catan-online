@@ -359,7 +359,7 @@ export interface Expansion<Type extends ExpansionType> {
     names: string[]
     me: Seat | null
     /** What happened, the newest last: for what the view does not repeat, such as a bid. */
-    moves: readonly Pick<LoggedMove, 'events'>[]
+    moves: readonly Pick<LoggedMove, 'seq' | 'events'>[]
     brief?: boolean
     /** With what belongs to each player, where their plates do not say it. */
     withSeats?: boolean
@@ -388,8 +388,18 @@ export interface Expansion<Type extends ExpansionType> {
   cardsOf?(event: Of<ExpansionEvent, Type>): { seat: Seat; card: CardKind; isLost?: boolean }[]
   /** The picture of the card that this event drew in place of the dice, which stand on it. */
   drawnOf?(event: Of<ExpansionEvent, Type>): PictureName | null
-  /** Easy to miss, so the line over the hand of this reader says it too for some seconds. */
-  isNews?(event: Of<ExpansionEvent, Type>, me: Seat): boolean
+  /**
+   * What of one move is easy to miss, in one short text, or null. The line over the hand of this reader
+   * says it for some seconds.
+   */
+  newsOf?(
+    events: Of<ExpansionEvent, Type>[],
+    me: Seat,
+    who: (seat: Seat) => Who,
+    view: PublicView | undefined
+  ): string | null
+  /** What a player had at the end beside their points, for the results: "1 laurel y 1 ciudad en ruinas". */
+  resultOf?(view: PublicView, seat: Seat): string | null
   /** Little news: said aloud only when there is time for it. */
   isMinor?(event: Of<ExpansionEvent, Type>): boolean
   sound?: {
