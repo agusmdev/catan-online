@@ -85,9 +85,7 @@ export const filesFor = (level: Level, isLarge = false) =>
   ofLevel(
     files.filter(
       file =>
-        stageOf(file) >= 0 &&
-        !isOwnFile(familyOf(file)) &&
-        (isLarge || !file.nodes.includes(LARGE))
+        stageOf(file) >= 0 && !isOwnFile(familyOf(file)) && (isLarge || !file.nodes.includes(LARGE))
     ),
     level
   )
