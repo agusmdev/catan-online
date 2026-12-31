@@ -84,7 +84,7 @@ export const caravanas = (terms: Terms) => {
       },
       fair: {
         name: `${capitalize(terms.fair.the)} errante`,
-        about: `Compra y vende con monedas. Los precios cambian con cada trato y ${terms.fair.the} no se queda quieta.`,
+        about: `Compra y vende con monedas. Los precios cambian con cada trato y ${terms.fair.the} no se queda ${terms.fair.agree('quiet')}.`,
         help: [
           'Vende una carta a su precio, o cómprala por una moneda más. Cada venta baja el precio y cada compra lo sube.',
           `Cada vez que te toca puedes hacer 3 tratos, o 5 si tienes un edificio en ${terms.fair.the}.`,
@@ -252,8 +252,8 @@ export const caravanas = (terms: Terms) => {
           : 'Nivel 3: fuerza 10 desde tu próximo turno, y lugar para 2 encargos.',
       raiseTop: 'Tu carro ya tiene el nivel más alto.',
       raiseShort: 'Mejorar',
-      cards: 'Una carta por 4 monedas',
-      favourCards: 'Una carta por 2 favores',
+      cards: (have: number) => `Una carta por 4 monedas (tienes ${number(have)})`,
+      favourCards: (have: number) => `Una carta por 2 favores (tienes ${number(have)})`,
       banishAbout: `${capitalize(terms.robber.the)} se va ${terms.desert.toThe} y nadie pierde cartas.`,
       banishShort: 'Mandar',
       notNow: 'Solo en tu turno, después de tirar los dados.',

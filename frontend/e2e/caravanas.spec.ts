@@ -299,7 +299,7 @@ test.describe('a person against bots, on a phone', () => {
     await expect(board.getByText(/de los colonos libres/)).toHaveCount(2)
     await openShop(page)
     await button(page, text.act.banish).click()
-    await expect(page.getByText(new RegExp(text.panel.favours(2))).first()).toBeVisible()
+    await expect(page.getByText(text.act.favourCards(2))).toBeVisible()
     await button(page, text.act.askFavour('ore')).click()
     await expect.poll(() => tableOf(game).favours[0]).toBe(0)
     expect(handOf(game).ore).toBe(RICH + 1)

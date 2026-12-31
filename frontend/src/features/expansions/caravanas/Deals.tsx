@@ -68,7 +68,8 @@ function Opens({
         disabled={play.busy}
         onClick={() => setOpen(true)}
       >
-        <Sign name={icon} className="size-6.5" />
+        {/* In px, as the painted ones beside it. */}
+        <Sign name={icon} className="size-[26px]" />
         {name}
       </Button>
       <Sheet open={open} onOpenChange={setOpen}>
