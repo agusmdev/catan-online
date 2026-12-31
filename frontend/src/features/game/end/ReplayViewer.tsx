@@ -178,8 +178,6 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
                 names,
                 me,
                 board: view.public.board,
-                view: view.public,
-                later: () => step.events.slice(index + 1),
               })}
             </p>
           ))}

@@ -385,9 +385,9 @@ export type CaravanasScenario = (typeof CARAVANAS_SCENARIO_VALUES)[number]
 export interface CaravanasVariants {
   /** A deck of 36 results in place of the dice (CF-CHR-1). */
   chronicles: boolean
-  /** Who trails is spared by the robber (CF-GEN-1 to CF-GEN-3). */
-  gentle_robber: boolean
-  /** Points for buildings on several ports (CF-GUILD-1). */
+  /** Who trails is spared by the robber and by a 7 (CF-GEN-1 to CF-GEN-3). */
+  truce: boolean
+  /** Points for buildings on 2:1 ports of several resources (CF-GUILD-1). */
   harbour_guild: boolean
 }
 
@@ -405,7 +405,7 @@ export const CHRONICLE_EVENT_VALUES = [
   'fair_wind',
   'soft_rain',
   'road_crew',
-  'amnesty',
+  'pilgrims',
   'deep_vein',
   'merchantmen',
   'open_hand',
@@ -459,21 +459,14 @@ export interface CaravanasOrder {
 
 /** The wagon of a player (CF-SHOP-3, CF-SHOP-4). */
 export interface CaravanasWagon {
-  /** Where it stands. Null until the second settlement of its player is placed. */
-  corner: Corner | null
-  /** 1 to 3. */
-  level: number
+  /** Where it stands. */
+  corner: Corner
   /** What is left for the road in this part of the turn. */
   strength: number
   /** The orders it carries, the first loaded first. */
   load: CaravanasOrder[]
   /** Opponents who receive a coin with the next delivery, ascending (CF-SHOP-5). */
   hosts: Seat[]
-  /**
-   * The pairs of workshops that its player joined, with the lower number as origin, ascending
-   * (CF-SHOP-7).
-   */
-  joined: CaravanasOrder[]
 }
 
 /** The closed orders. The first opens next. Audience: `server`. */
@@ -541,11 +534,11 @@ export interface CaravanasTableLanterns {
   guide: Seat | null
 }
 
-/** Raiders and riders (CF-FIRE-1). */
+/** Cargo, beacons and riders (CF-FIRE-1). */
 export interface CaravanasTableCoastFires {
   type: 'coast_fires'
-  /** Raiders on each hex, indexed by hex number (CF-FIRE-2). */
-  raiders: number[]
+  /** Bundles of cargo on each hex, indexed by hex number (CF-FIRE-2). */
+  bundles: number[]
   /** Indexed by hex number (CF-FIRE-7). */
   beacons: (Seat | null)[]
   /** In ascending order of edge (CF-FIRE-4). */
@@ -770,9 +763,9 @@ export interface CaravanasMoveGrowSettlement {
   corner: Corner
 }
 
-/** Spend 1 favour: the robber goes to the desert (CF-DUEL-5). */
-export interface CaravanasMoveBanishRobber {
-  type: 'banish_robber'
+/** Spend 1 favour: the free settlers grow at once (CF-DUEL-5). */
+export interface CaravanasMoveCallSettlers {
+  type: 'call_settlers'
 }
 
 /** Spend 2 favours on a card from the supply (CF-DUEL-5). */
@@ -822,7 +815,7 @@ export interface CaravanasMoveRecruit {
   edge: Edge
 }
 
-/** Ride along up to 3 edges (CF-FIRE-5). */
+/** Ride to another edge (CF-FIRE-5). */
 export interface CaravanasMoveRide {
   type: 'ride'
   /** Where the rider is. */
@@ -845,19 +838,14 @@ export interface CaravanasMoveDrive {
   edge: Edge
 }
 
-/** Raise the wagon one level (CF-SHOP-8). */
-export interface CaravanasMoveRaiseWagon {
-  type: 'raise_wagon'
-}
-
-/** Pave an own road (CF-SHOP-8). */
+/** Pave an own road beside the wagon with 4 coins (CF-SHOP-8). */
 export interface CaravanasMovePave {
   type: 'pave'
   /** Where. */
   edge: Edge
 }
 
-/** Buy a card with 4 coins (CF-SHOP-8). */
+/** Buy a card with 6 coins (CF-SHOP-8). */
 export interface CaravanasMoveBuyWithCoins {
   type: 'buy_with_coins'
   /** Which card. */
@@ -872,7 +860,7 @@ export type CaravanasMove =
   | CaravanasMoveTakeGift
   | CaravanasMoveGrowRoad
   | CaravanasMoveGrowSettlement
-  | CaravanasMoveBanishRobber
+  | CaravanasMoveCallSettlers
   | CaravanasMoveAskFavour
   | CaravanasMoveSell
   | CaravanasMoveBuy
@@ -883,7 +871,6 @@ export type CaravanasMove =
   | CaravanasMoveRide
   | CaravanasMoveLoadOrder
   | CaravanasMoveDrive
-  | CaravanasMoveRaiseWagon
   | CaravanasMovePave
   | CaravanasMoveBuyWithCoins
 
@@ -929,15 +916,11 @@ export interface CaravanasEventCardsGranted {
   gains: Gain[]
 }
 
-/** The robber went to the desert (CF-CHR-3, CF-DUEL-5). Audience: `everyone`. */
-export interface CaravanasEventRobberBanished {
-  type: 'robber_banished'
-  /** Who spent a favour for it, or null for an amnesty. */
-  seat: Seat | null
-  /** Where it was. */
-  origin: Hex
-  /** Where it is. */
-  hex: Hex
+/** A seat spent a favour, and the free settlers grow (CF-DUEL-5). Audience: `everyone`. */
+export interface CaravanasEventSettlersCalled {
+  type: 'settlers_called'
+  /** Who. */
+  seat: Seat
 }
 
 /**
@@ -1075,30 +1058,32 @@ export interface CaravanasEventCaravanLed {
   edge: Edge
   /** Where it is now. */
   corner: Corner
-  /** Who received a lantern for the road, or null. */
-  lantern: Seat | null
+  /** Lanterns that the guide sold there. */
+  lanterns: number
 }
 
 /** The march ended (CF-LAN-6). Audience: `everyone`. */
 export interface CaravanasEventCaravanCamped {
   type: 'caravan_camped'
+  /** The guide. */
+  seat: Seat
   /** Where. */
   corner: Corner
-  /** Lanterns received. In ascending order of seat, without those with none. */
-  lanterns: CaravanasSeatCount[]
 }
 
-/** A boat landed (CF-FIRE-1, CF-FIRE-2). Audience: `everyone`. */
-export interface CaravanasEventRaiderLanded {
-  type: 'raider_landed'
+/** A merchant ship came to the coast (CF-FIRE-1, CF-FIRE-2). Audience: `everyone`. */
+export interface CaravanasEventShipCame {
+  type: 'ship_came'
   /** Where. */
   hex: Hex
-  /** How many are there now: 0 after a beacon went out or they sailed away. */
-  raiders: number
-  /** Whose beacon went out, or null. */
+  /** How many lie there now: 0 after a beacon brought the ship in. */
+  bundles: number
+  /** Whether it left a bundle. False too when two lay there already. */
+  wrecked: boolean
+  /** Whose beacon brought it in and burnt down, or null. */
   beacon: Seat | null
-  /** The card each player lost, in ascending order of seat. */
-  lost: Gain[]
+  /** What that player received. */
+  gains: Gain[]
 }
 
 /** A rider was recruited (CF-FIRE-4). Audience: `everyone`. */
@@ -1121,15 +1106,15 @@ export interface CaravanasEventRiderRode {
   target: Edge
 }
 
-/** A rider drove a raider off (CF-FIRE-6, CF-FIRE-7). Audience: `everyone`. */
-export interface CaravanasEventRaiderDriven {
-  type: 'raider_driven'
+/** A rider picked up a bundle (CF-FIRE-6, CF-FIRE-7). Audience: `everyone`. */
+export interface CaravanasEventCargoTaken {
+  type: 'cargo_taken'
   /** Who. */
   seat: Seat
   /** Where. */
   hex: Hex
   /** How many are left. */
-  raiders: number
+  bundles: number
   /** The card received, or null. */
   resource: Resource | null
   /** Whether a beacon was lit. */
@@ -1169,19 +1154,8 @@ export interface CaravanasEventOrderDelivered {
   order: CaravanasOrder
   /** Coins received. */
   coins: number
-  /** Whether it joined two workshops for the first time (CF-SHOP-7). */
-  joined: boolean
   /** Opponents who received a coin for their roads (CF-SHOP-5). */
   hosts: Seat[]
-}
-
-/** A wagon was raised (CF-SHOP-8). Audience: `everyone`. */
-export interface CaravanasEventWagonRaised {
-  type: 'wagon_raised'
-  /** Who. */
-  seat: Seat
-  /** Its level now. */
-  level: number
 }
 
 /** A road was paved (CF-SHOP-8). Audience: `everyone`. */
@@ -1191,13 +1165,17 @@ export interface CaravanasEventRoadPaved {
   seat: Seat
   /** Where. */
   edge: Edge
+  /** The workshop that its player joined with it, or null (CF-SHOP-9). */
+  workshop: number | null
+  /** Whether that closed the round. */
+  closed: boolean
 }
 
 /** Every event that Caravanas adds. Audience: `everyone`. */
 export type CaravanasEvent =
   | CaravanasEventChronicleDrawn
   | CaravanasEventCardsGranted
-  | CaravanasEventRobberBanished
+  | CaravanasEventSettlersCalled
   | CaravanasEventGiftTaken
   | CaravanasEventFavoursGained
   | CaravanasEventSettlersRoad
@@ -1213,14 +1191,13 @@ export type CaravanasEvent =
   | CaravanasEventBidsOpened
   | CaravanasEventCaravanLed
   | CaravanasEventCaravanCamped
-  | CaravanasEventRaiderLanded
+  | CaravanasEventShipCame
   | CaravanasEventRiderRecruited
   | CaravanasEventRiderRode
-  | CaravanasEventRaiderDriven
+  | CaravanasEventCargoTaken
   | CaravanasEventOrderLoaded
   | CaravanasEventWagonDrove
   | CaravanasEventOrderDelivered
-  | CaravanasEventWagonRaised
   | CaravanasEventRoadPaved
 
 /** An event of Caravanas. Audience: `everyone`. */

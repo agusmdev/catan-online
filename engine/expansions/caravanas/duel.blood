@@ -4,7 +4,7 @@ namespace engine
 /// The seat number on the pieces of the settlers.
 pub const DUEL_SETTLERS: u8 = 2
 const DUEL_MOST_FAVOURS: u8 = 5
-const DUEL_COST_BANISH: u8 = 1
+const DUEL_COST_CALL: u8 = 1
 const DUEL_COST_CARD: u8 = 2
 
 /// Two corners with three hexes that keep their distance (CF-DUEL-2).
@@ -45,9 +45,9 @@ pub fn duel_favour_check(view: SeatView, table: CaravanasTable, move_: Caravanas
     let .Duel { favours } = table else { return .None }
     let have = favours[view.seat]
     match move_ {
-        .BanishRobber => .Some(Checks {
-            illegal_target: broken(view.public.robber == caravanas_desert(view.public.board), "CF-DUEL-5")
-            not_enough_cards: broken(have < DUEL_COST_BANISH, "CF-DUEL-5")
+        .CallSettlers => .Some(Checks {
+            illegal_target: broken(!duel_can_grow(view.public.buildings, view.public.roads), "CF-DUEL-5")
+            not_enough_cards: broken(have < DUEL_COST_CALL, "CF-DUEL-5")
         })
         .AskFavour { resource } => .Some(Checks {
             not_enough_cards: broken(have < DUEL_COST_CARD, "CF-DUEL-5")
@@ -65,9 +65,12 @@ priv fn duel_spend(mut s: Step, count: u8) {
     s.state.set_table(.Duel(after))
 }
 
-pub fn duel_banish(mut s: Step) {
-    duel_spend(mut s, DUEL_COST_BANISH)
-    caravanas_banish(mut s, .Some(s.seat))
+/// The settlers grow, and then the action phase goes on.
+pub fn duel_call(mut s: Step) {
+    let .Main { turn, dice, .. } = s.state.phase else { return }
+    duel_spend(mut s, DUEL_COST_CALL)
+    s.tell_caravanas(.SettlersCalled(s.seat))
+    s.state.phase = .Expansion { turn, phase: .Caravanas(.Settlers(dice)) }
 }
 
 pub fn duel_ask(mut s: Step, resource: Resource) {
@@ -76,7 +79,7 @@ pub fn duel_ask(mut s: Step, resource: Resource) {
     s.tell_caravanas(.GiftTaken { seat: s.seat, resource, source: .Favours })
 }
 
-// ---- The settlers grow (CF-DUEL-3) ----
+// ---- The settlers grow (CF-DUEL-3, CF-DUEL-5) ----
 
 /// A road by R-BLD-4, as if the settlers were a player.
 pub fn duel_road_check(view: SeatView, edge: u8) -> Checks {
@@ -106,17 +109,25 @@ priv fn duel_settlement_fits(buildings: [Option<Building>], roads: [Option<u8>],
     buildings[corner].is_none() && corner_on_own_road(roads, DUEL_SETTLERS, corner) && corner_keeps_distance(buildings, corner)
 }
 
-pub fn duel_can_grow(state: State) -> bool {
-    let on = pieces_on_board(state.buildings, state.roads, DUEL_SETTLERS)
+pub fn duel_can_grow(buildings: [Option<Building>], roads: [Option<u8>]) -> bool {
+    let on = pieces_on_board(buildings, roads, DUEL_SETTLERS)
     if on.roads < PIECES.roads {
-        for edge in 0..state.roads.len().to_u8() {
-            if duel_road_fits(state.buildings, state.roads, edge) { return true }
+        for edge in 0..roads.len().to_u8() {
+            if duel_road_fits(buildings, roads, edge) { return true }
         }
     }
     if on.settlements < PIECES.settlements {
-        for corner in 0..state.buildings.len().to_u8() {
-            if duel_settlement_fits(state.buildings, state.roads, corner) { return true }
+        for corner in 0..buildings.len().to_u8() {
+            if duel_settlement_fits(buildings, roads, corner) { return true }
         }
+    }
+    false
+}
+
+/// Whether a road of the seat touches a settlement of the settlers, who then barter with it (CF-DUEL-6).
+pub fn duel_barters(buildings: [Option<Building>], roads: [Option<u8>], seat: u8) -> bool {
+    for corner in 0..buildings.len().to_u8() {
+        if buildings[corner] is .Some(building) && building.seat == DUEL_SETTLERS && corner_on_own_road(roads, seat, corner) { return true }
     }
     false
 }

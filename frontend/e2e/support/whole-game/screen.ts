@@ -6,18 +6,17 @@ import { t } from '../../../src/i18n/es'
 import type { Page } from '../../fixtures'
 import type { GameEvent, PublicView, Seat, SeatView } from '../../../src/types/play'
 import { RESOURCES } from './board'
+import { mapOf } from './board'
+import type { ExpansionPlay } from './expansion'
 import type { Watcher } from './watcher'
 
 /** The colours of the players, as the pictures and the texts name them. */
 const LAST_LINES = 60
-/** The rows of the board, as the first and the last hex of each. */
-const ROWS = [
-  [0, 3],
-  [3, 7],
-  [7, 12],
-  [12, 16],
-  [16, 19],
-] as const
+/** The hexes of each row of the board, from the first one on. */
+const rowsOf = (game: PublicView) => {
+  const { hexes } = mapOf(game)
+  return [...new Set(hexes.map(({ y }) => y))].map(y => hexes.filter(hex => hex.y === y))
+}
 
 /** Reads the page in one go, so that all of it is of the same moment. */
 const readPage = (page: Page) =>
@@ -38,6 +37,12 @@ const readPage = (page: Page) =>
       const robber = board?.querySelector('[data-sprite="pieces/robber"]')
       const foot = robber && middle(robber)
       const tiles = board ? all('[data-sprite^="tiles/"]', board).map(middle) : []
+      const headings = board ? all('.sr-only > p', board) : []
+      /** The list under a heading of the board in words. */
+      const headed = (name: string) => {
+        const list = headings.find(one => clean(one.textContent) === name)?.nextElementSibling
+        return list?.tagName === 'UL' ? all(':scope > li', list) : []
+      }
       const lines = all(`[role="region"][aria-label="${labels.log}"] ol > li`)
       return {
         pieces: board
@@ -53,11 +58,26 @@ const readPage = (page: Page) =>
           ? all('.sr-only > ul:first-of-type > li', board).map(li => clean(li.textContent))
           : [],
         /** Of each building one line, and of each player's roads one. */
-        built: board
-          ? all('.sr-only > ul:nth-of-type(3) > li', board).map(li =>
-              clean((li.querySelector('p') ?? li).textContent)
+        built: headed(labels.pieces).map(li => clean((li.querySelector('p') ?? li).textContent)),
+        /** What an expansion says after everything of the base game: its title, and each sentence. */
+        more: headings
+          .filter(one => !labels.own.includes(clean(one.textContent)))
+          .flatMap(one => [one, ...headed(clean(one.textContent))])
+          .map(one => clean(one.textContent)),
+        /** What an expansion has on the board, with its picture. */
+        things: board
+          ? all('[data-thing]', board).flatMap(thing =>
+              [thing, ...all('[data-sprite]', thing)]
+                .map(one => one.dataset.sprite ?? '')
+                .filter(name => name && !name.endsWith('-shadow'))
+                .map(name => `${thing.dataset.thing} ${name}`)
             )
           : [],
+        /** The panel beside a wide board, or the strip of a small screen. */
+        status: shown('[data-status="whole"], [data-status="brief"]').map(one => ({
+          isStrip: one.dataset.status === 'brief',
+          text: clean(one.textContent),
+        }))[0],
         /** The hexes from the nearest to the robber on. */
         robber: foot
           ? tiles
@@ -103,6 +123,13 @@ const readPage = (page: Page) =>
     [
       {
         board: t.board.label,
+        pieces: t.board.description.pieces,
+        own: [
+          t.board.description.terrains,
+          t.board.description.ports,
+          t.board.description.pieces,
+          t.board.description.noPieces,
+        ],
         hand: t.hand.title,
         log: t.status.log.title,
         scroll: t.game.screen.log,
@@ -113,7 +140,13 @@ const readPage = (page: Page) =>
   )
 
 /** One line of the log. */
-function sentence(event: GameEvent, names: string[], me: Seat, game: PublicView): string {
+function sentence(
+  event: GameEvent,
+  names: string[],
+  me: Seat,
+  game: PublicView,
+  play: ExpansionPlay | null
+): string {
   const say = t.status.event
   const who = (seat: Seat) => ({ name: names[seat], me: seat === me })
   const orNull = (seat: Seat | null) => (seat === null ? null : who(seat))
@@ -181,14 +214,14 @@ function sentence(event: GameEvent, names: string[], me: Seat, game: PublicView)
     }
     case 'expansion':
     case 'expansion_secret':
-      throw new Error('These are games without an expansion')
+      return play!.screen.sentence(event, who)
     default:
       return say[event.type](who(event.seat))
   }
 }
 
 /** The player that a line of the log is about, if it is one. */
-function actorOf(event: GameEvent): Seat | null {
+function actorOf(event: GameEvent, play: ExpansionPlay | null): Seat | null {
   switch (event.type) {
     case 'first_player_tied':
       return null
@@ -204,14 +237,15 @@ function actorOf(event: GameEvent): Seat | null {
       return event.winner
     case 'expansion':
     case 'expansion_secret':
-      return null
+      return play!.screen.actorOf(event)
     default:
       return event.seat
   }
 }
 
 /** What the bar at the top may say. */
-function prompts({ seat, own, public: game }: SeatView, names: string[]): string[] {
+function prompts(view: SeatView, names: string[], play: ExpansionPlay | null): string[] {
+  const { seat, own, public: game } = view
   const { mine, theirs } = t.status.turn
   const { phase, must_act } = game
   const isMine = must_act.includes(seat)
@@ -242,8 +276,10 @@ function prompts({ seat, own, public: game }: SeatView, names: string[]): string
       const count = phase.owed.find(owed => owed.seat === seat)?.count ?? 0
       return either(mine.discard(count), theirs.discard(waiting))
     }
-    case 'expansion':
-      throw new Error('These are games without an expansion')
+    case 'expansion': {
+      const { own: yes, other } = play!.screen.prompt(view, names)
+      return isMine || other ? either(yes, other) : []
+    }
     case 'move_robber':
       return either(mine.move_robber, theirs.move_robber(active))
     case 'steal':
@@ -251,6 +287,9 @@ function prompts({ seat, own, public: game }: SeatView, names: string[]): string
     case 'road_building':
       return either(mine.road_building[phase.remaining], theirs.road_building(active))
     case 'main': {
+      // The second part of a turn of five or six belongs to the partner (R-BIG-8, O-BIG-1).
+      if (game.players.length > 4 && phase.turn.number % 2 === 0)
+        return either(mine.partner, theirs.partner(active))
       const { offer, proposals } = phase.trade
       const hasAnswered =
         proposals.some(one => one.seat === seat) ||
@@ -264,16 +303,19 @@ function prompts({ seat, own, public: game }: SeatView, names: string[]): string
   }
 }
 
-function diceOf({ seat, public: { phase } }: SeatView): string {
+function diceOf({ seat, public: game }: SeatView, play: ExpansionPlay | null): string {
+  const { phase } = game
   const { parts } = t.design
   const own =
     phase.type === 'first_player'
       ? phase.round.find(one => one.seat === seat)?.dice
       : 'dice' in phase
         ? phase.dice
-        : 'resume' in phase && phase.resume.type === 'main'
-          ? phase.resume.dice
-          : null
+        : phase.type === 'expansion'
+          ? play!.screen.dice(game)
+          : 'resume' in phase && phase.resume.type === 'main'
+            ? phase.resume.dice
+            : null
   return own ? parts.dice(...own) : parts.diceWaiting
 }
 
@@ -282,7 +324,8 @@ export async function compareScreen(
   page: Page,
   { now: view, log, players }: Watcher,
   names: string[],
-  isFlat: boolean
+  isFlat: boolean,
+  play: ExpansionPlay | null
 ): Promise<string[]> {
   const screen = await readPage(page)
   const { seat: me, own, public: game } = view
@@ -297,15 +340,19 @@ export async function compareScreen(
   }
 
   const pieces = [
-    ...game.roads.flatMap((seat, edge) =>
-      seat === null ? [] : [`edge-${edge} pieces/road-${game.players[seat].colour}`]
-    ),
-    ...game.buildings.flatMap((one, corner) =>
-      one ? [`corner-${corner} pieces/${one.piece}-${game.players[one.seat].colour}`] : []
-    ),
+    ...game.roads.flatMap((seat, edge) => {
+      if (seat === null) return []
+      const own = play?.screen.picture(game, 'edge', edge)
+      return [`edge-${edge} ${own ?? `pieces/road-${game.players[seat].colour}`}`]
+    }),
+    ...game.buildings.flatMap((one, corner) => {
+      if (!one) return []
+      const own = play?.screen.picture(game, 'corner', corner)
+      return [`corner-${corner} ${own ?? `pieces/${one.piece}-${game.players[one.seat].colour}`}`]
+    }),
   ].sort()
-  // The name of a road ends with its direction, which is a matter of drawing.
-  const seen = screen.pieces.map(one => one.replace(/(road-[a-z]+)-.*$/, '$1')).sort()
+  // The name of what lies on an edge ends with its direction, which is a matter of drawing.
+  const seen = screen.pieces.map(one => one.replace(/-(v|up|down)$/, '')).sort()
   if (isFlat)
     same(
       'board, missing',
@@ -320,17 +367,19 @@ export async function compareScreen(
     )
   if (isFlat) same('board, robber', screen.robber, game.robber)
   const { hex: hexName, description } = t.board
-  const rows = ROWS.map(([from, to], row) => {
-    const texts = game.board.hexes.slice(from, to).map((content, index) => {
+  const rows = rowsOf(game).map((row, index) => {
+    const texts = row.map(({ hex }) => {
+      const content = game.board.hexes[hex]
       const name =
         content.type === 'land' ? hexName(content.terrain, content.number) : hexName('desert')
-      return from + index === game.robber ? description.blocked(name) : name
+      return hex === game.robber ? description.blocked(name) : name
     })
-    return description.row(row + 1, texts)
+    return description.row(index + 1, texts)
   })
   same('board, in words', screen.rows, rows)
   // The words are the same on the 3D table, which has no pictures of pieces to read.
-  const buildings = game.buildings.filter(one => one !== null)
+  const { length: count } = game.players
+  const buildings = game.buildings.filter(one => one !== null && one.seat < count)
   const roads = game.players.flatMap(({ seat, colour, route_length }) => {
     const count = game.roads.filter(owner => owner === seat).length
     return count > 0
@@ -339,6 +388,19 @@ export async function compareScreen(
   })
   same('board, buildings in words', screen.built.length - roads.length, buildings.length)
   same('board, roads in words', screen.built.slice(buildings.length), roads)
+
+  if (play) {
+    const { things, described, panel, strip } = play.screen
+    if (isFlat) same('the expansion on the board', screen.things.sort(), things(game).sort())
+    const colours = game.players.map(({ colour }) => t.status.player.colour[colour])
+    same('the expansion in words', [...screen.more].sort(), described(game, colours).sort())
+    if (!screen.status) faults.push('the expansion has no panel and no strip')
+    else {
+      const { isStrip, text } = screen.status
+      const what = isStrip ? 'strip of the expansion' : 'panel of the expansion'
+      for (const part of isStrip ? strip(view) : panel(view, names, colours)) has(what, text, part)
+    }
+  }
 
   same(
     'hand',
@@ -371,6 +433,10 @@ export async function compareScreen(
     // A small plate leaves the route out when it needs the room for the other award.
     if (!isSmall || isRoute || !isArmy)
       stat(player.route_length, say.routeLength(player.route_length), isRoute && longest_road)
+    if (play) {
+      const facts = play.screen.facts(game, seat)
+      for (const { value, label, award } of facts) stat(value, label, award)
+    }
     if (!isArmy && text.includes(largest_army)) faults.push(`${what}: has "${largest_army}"`)
     if (!isRoute && text.includes(longest_road)) faults.push(`${what}: has "${longest_road}"`)
   }
@@ -391,16 +457,17 @@ export async function compareScreen(
 
   const mine = players.find(({ seat }) => seat === me)
   const isBot = mine?.type === 'person' && mine.control.type === 'bot'
-  const allowed = isBot && !results ? [t.status.turn.botPlaysForYou] : prompts(view, names)
-  if (!allowed.includes(screen.prompt)) same('what to do now', screen.prompt, allowed[0])
-  for (const dice of screen.dice) same('dice', dice, diceOf(view))
+  const allowed = isBot && !results ? [t.status.turn.botPlaysForYou] : prompts(view, names, play)
+  if (allowed.length > 0 && !allowed.includes(screen.prompt))
+    same('what to do now', screen.prompt, allowed[0])
+  for (const dice of screen.dice) same('dice', dice, diceOf(view, play))
   const { byTimer, byBot } = t.status.log
   const lines = log.flatMap(({ origin, events }) =>
     events.map((event, index) => {
-      const text = sentence(event, names, me, game)
+      const text = sentence(event, names, me, game, play)
       // The line of a new turn is about the next player, not about who ended the last one.
       if (origin === 'player' || event.type === 'turn_started') return { text, note: text }
-      const actor = players.find(({ seat }) => seat === actorOf(event))
+      const actor = players.find(({ seat }) => seat === actorOf(event, play))
       const note = origin === 'timer' ? byTimer : actor?.type === 'person' ? byBot : null
       return {
         text: index === 0 && note ? `${text} (${note})` : text,

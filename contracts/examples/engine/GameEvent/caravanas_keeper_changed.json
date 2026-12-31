@@ -1,4 +1,4 @@
 {
   "type": "expansion",
-  "event": {"type": "caravanas", "event": {"type": "keeper_changed", "previous": null, "holder": 0}}
+  "event": {"type": "caravanas", "event": {"type": "keeper_changed", "previous": null, "holder": 1}}
 }

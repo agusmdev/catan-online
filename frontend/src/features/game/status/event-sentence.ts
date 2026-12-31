@@ -1,4 +1,4 @@
-import type { Board, GameEvent, Hex, PublicView, Seat } from '@/lib/engine/contract'
+import type { Board, GameEvent, Hex, Seat } from '@/lib/engine/contract'
 import { partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import { whoIs } from './names'
@@ -10,10 +10,6 @@ export interface SentenceContext {
   me: Seat | null
   /** With the board, the robber's sentence says where it went. */
   board?: Board
-  /** The state after it, or after `later`. */
-  view?: PublicView
-  /** What happened between it and that state. */
-  later?: () => readonly GameEvent[]
 }
 
 const placeOf = (board: Board | undefined, hex: Hex) => {
@@ -25,10 +21,7 @@ const placeOf = (board: Board | undefined, hex: Hex) => {
 }
 
 /** What happened, in one short Spanish text. For the log and for screen readers. */
-export function eventSentence(
-  event: GameEvent,
-  { names, me, board, view, later }: SentenceContext
-): string {
+export function eventSentence(event: GameEvent, { names, me, board }: SentenceContext): string {
   const say = t.status.event
   const who = (seat: Seat) => whoIs(names, me, seat)
   const whoOrNull = (seat: Seat | null) => (seat === null ? null : who(seat))
@@ -89,7 +82,7 @@ export function eventSentence(
       )
     case 'expansion':
     case 'expansion_secret':
-      return partsOf(event.event).sentence(event.event, who, { view, later })
+      return partsOf(event.event).sentence(event.event, who)
     case 'first_player_chosen':
     case 'city_built':
     case 'development_bought_hidden':

@@ -28,7 +28,7 @@ export const caravanas: Expansion<'caravanas'> = {
   start: {
     type: 'caravanas',
     scenario: 'fair',
-    variants: { chronicles: false, gentle_robber: false, harbour_guild: false },
+    variants: { chronicles: false, truce: false, harbour_guild: false },
   },
   RoomOptions,
   players: ({ scenario }) => (scenario === 'duel' ? [2] : [3, 4, 5, 6]),
@@ -60,14 +60,13 @@ export const caravanas: Expansion<'caravanas'> = {
         return { own: prompt.settlers.own, other: prompt.settlers.other(names[view.must_act[0]]) }
     }
   },
-  sentence: ({ event }, who, told) => sentence(event, who, told),
+  sentence: ({ event }, who) => sentence(event, who),
   actor: ({ event }) => actor(event),
   EventIcon: ({ event: { event } }) => <Sign name={ICON[event.type]} />,
   Buttons: PhaseButtons,
   Guide,
   RoomGuide,
-  isSafeFromRobber: (view, seat) =>
-    !!caravanasOf(view)?.variants.gentle_robber && trails(view, seat),
+  isSafeFromRobber: (view, seat) => !!caravanasOf(view)?.variants.truce && trails(view, seat),
   // Neither is legal twice for the same question: the server refuses it (CF-LAN-2, CF-GIFT-1).
   hasOwnTerms: ({ move }) => move.type === 'place_bid' || move.type === 'take_gift',
   MainButtons,
