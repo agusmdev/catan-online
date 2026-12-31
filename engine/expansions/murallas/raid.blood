@@ -3,6 +3,10 @@ namespace engine
 
 /// Earlier attacks add this much to the strength at most (R-RAID-2).
 const MURALLAS_MOST_ATTACKS: u32 = 3
+/// R-RAID-1.
+const MURALLAS_ATTACK_DAY: u8 = 6
+/// R-RAID-5.
+pub const MURALLAS_MOST_LAURELS: u8 = 3
 
 /// The strength of the raid if it attacked now (R-RAID-2).
 pub fn murallas_strength(state: State, mine: MurallasState) -> u8 {
@@ -24,23 +28,86 @@ pub fn murallas_shares(state: State, mine: MurallasState) -> Vec<u8> {
     shares
 }
 
-/// Moves the raid forward. On day 6 it attacks: the laurel or the goods, or the sacks, of which those with a choice wait
-/// in the phase `sack` (R-RAID-1 to R-RAID-9). True if somebody has a choice. Events: `raid_moved`, `raid_attacked` and
-/// what follows from it.
-///
-/// To do. Only the event die calls it: `scouts` never reach day 6 (R-CARD-14).
-pub fn murallas_advance(mut _s: Step, _turn: Turn, _dice: [u8; 2], _days: u8) -> bool {
-    murallas_unreachable()
+/// The seats from the active player on, clockwise.
+pub fn murallas_clockwise(active: u8, seats: u8) -> Vec<u8> { [(active + i) % seats for i in 0..seats] }
+
+/// Moves the raid forward, and it attacks on day 6 (R-RAID-1). True if somebody has to choose what it sacks. Only the
+/// event die calls it: `scouts` never reach day 6 (R-CARD-14).
+pub fn murallas_advance(mut s: Step, turn: Turn, dice: [u8; 2], days: u8) -> bool {
+    let .Some(mine) = s.state.murallas() else { return false }
+    let origin = mine.raid.day
+    let day = std.num.min(origin + days, MURALLAS_ATTACK_DAY)
+    s.log.tell(.Expansion(.Murallas(.RaidMoved { origin, day })))
+    if day < MURALLAS_ATTACK_DAY {
+        mine.raid.day = day
+        s.state.set_murallas(mine)
+        return false
+    }
+    let strength = murallas_strength(s.state, mine)
+    let shares = murallas_shares(s.state, mine)
+    let defence: u8 = 0
+    for share in shares { defence += share }
+    // Whatever follows, the attack itself is over (R-RAID-9).
+    mine.raid = MurallasRaid { day: 0, attacks: mine.raid.attacks + 1 }
+    mine.banners = [MurallasBanner { ready: false, ..one } for one in mine.banners]
+    s.state.set_murallas(mine)
+    let held = defence >= strength
+    s.log.tell(.Expansion(.Murallas(.RaidAttacked { strength, shares: shares.clone(), held })))
+    if held {
+        murallas_reward(mut s, turn.active, shares)
+        return false
+    }
+    let pending = murallas_sacks(mut s, turn.active, shares)
+    if pending.is_empty() { return false }
+    s.state.phase = .Expansion { turn, phase: .Murallas(.Sack { dice, pending }) }
     true
 }
 
-/// A standing city of the seat (R-RAID-8).
-///
-/// To do.
-pub fn murallas_yield_city_check(_view: SeatView, _all: MurallasView, _corner: u8) -> Checks { murallas_unfinished() }
+/// The laurel, or a card of each good for each of the best (R-RAID-5, R-RAID-6).
+priv fn murallas_reward(mut s: Step, active: u8, shares: Vec<u8>) {
+    let most: u8 = 0
+    for share in shares { most = std.num.max(most, share) }
+    if most == 0 { return }
+    let best = [seat for seat in murallas_clockwise(active, s.state.seats()) if shares[seat] == most]
+    let .Some(mine) = s.state.murallas() else { return }
+    if best.len() == 1 && mine.laurels[best[0]] < MURALLAS_MOST_LAURELS {
+        mine.laurels[best[0]] += 1
+        s.state.set_murallas(mine)
+        return s.log.tell(.Expansion(.Murallas(.LaurelWon { seat: best[0] })))
+    }
+    for seat in best { murallas_take(mut s, seat, ResourceCounts { by: [0, 0, 0, 0, 0, 1, 1, 1] }) }
+}
 
-/// The wall is lost, or the city becomes a ruin. After the last choice `production_resolve` goes on with the two dice.
-/// Events: `wall_lost` or `city_ruined`.
-///
-/// To do.
-pub fn murallas_yield_city(mut _s: Step, _corner: u8) { murallas_unreachable() }
+/// Sacks each player with the smallest share among those with a standing city (R-RAID-7). Who has only one has nothing
+/// to choose. The others are the answer, ascending (R-RAID-8).
+priv fn murallas_sacks(mut s: Step, active: u8, shares: Vec<u8>) -> Vec<u8> {
+    let .Some(mine) = s.state.murallas() else { return [] }
+    let cities = [murallas_standing(s.state.buildings, mine.ruins, seat) for seat in 0..s.state.seats()]
+    let least: u8 = 255
+    for seat in 0..s.state.seats() {
+        if !cities[seat].is_empty() { least = std.num.min(least, shares[seat]) }
+    }
+    let pending: Vec<u8> = []
+    for seat in murallas_clockwise(active, s.state.seats()) {
+        if cities[seat].is_empty() || shares[seat] != least { continue }
+        if cities[seat].len() == 1 { murallas_sack(mut s, seat, cities[seat][0]) } else { pending.push(seat) }
+    }
+    pending.sort()
+    pending
+}
+
+/// A standing city of the seat (R-RAID-8).
+pub fn murallas_yield_city_check(view: SeatView, all: MurallasView, corner: u8) -> Checks {
+    Checks { illegal_target: broken(!murallas_standing(view.public.buildings, all.ruins, view.seat).contains(corner), "R-RAID-8") }
+}
+
+/// The wall is lost, or the city becomes a ruin. After the last choice the two dice count.
+pub fn murallas_yield_city(mut s: Step, corner: u8) {
+    let .Expansion { turn, phase } = s.state.phase else { return }
+    let .Murallas { phase: one } = phase else { return }
+    let .Sack { dice, pending } = one else { return }
+    murallas_sack(mut s, s.seat, corner)
+    let left = [seat for seat in pending if seat != s.seat]
+    if left.is_empty() { return production_resolve(mut s, turn, dice) }
+    s.state.phase = .Expansion { turn, phase: .Murallas(.Sack { dice, pending: left }) }
+}

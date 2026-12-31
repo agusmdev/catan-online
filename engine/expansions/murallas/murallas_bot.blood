@@ -1,0 +1,4 @@
+/// The bot of Murallas.
+namespace engine
+
+pub fn murallas_bot(view: SeatView) -> Option<Move> { legal_moves(view).default }
