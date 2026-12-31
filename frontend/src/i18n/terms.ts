@@ -60,8 +60,9 @@ export const termWords = {
   den: { gender: 'm', one: 'escondite', many: 'escondites' },
   village: { gender: 'f', one: 'aldea', many: 'aldeas' },
   grove: { gender: 'm', one: 'jardín de luna', many: 'jardines de luna' },
-  infirmary: { gender: 'f', one: 'Casa de Sanación', many: 'Casas de Sanación' },
-  voyage: { gender: 'f', one: 'travesía', many: 'travesías' },
+  fever: { gender: 'f', one: 'fiebre', many: 'fiebres' },
+  hoard: { gender: 'm', one: 'botín', many: 'botines' },
+  favour: { gender: 'm', one: 'favor', many: 'favores' },
   // Cards. The names of single cards are proper names, in upper case.
   development: { gender: 'f', one: 'carta de desarrollo', many: 'cartas de desarrollo' },
   knight: { gender: 'm', one: 'Caballero', many: 'Caballeros' },

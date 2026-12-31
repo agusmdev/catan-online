@@ -63,7 +63,7 @@ export interface SceneProps {
 const FEW = 12
 /** While the robber is in the player's hand it is above its place. */
 const RAISED = 0.12
-/** The hexagon that the robber blocks. */
+/** A hexagon that produces nothing, because of the robber or of an expansion. */
 const BLOCKED = 0.58
 
 /** Everything on the table. Each part changes only what differs, and draws only when it does. */
@@ -145,14 +145,18 @@ function Eye({ camera }: Pick<SceneProps, 'camera'>) {
   return null
 }
 
-function terrainItems(board: Board, robber: Hex | null, own: string): Map<string, Item[]> {
+function terrainItems(board: Board, dim: readonly string[], own: string): Map<string, Item[]> {
   const groups = new Map<string, Item[]>()
   const { hexSpots } = worldOf(board)
   const ownNodes = own.split(',')
   terrainNodes(board).forEach((usual, hex) => {
     const node = ownNodes[hex] || usual
     if (!node) return
-    const item = { key: `hex-${hex}`, ...hexSpots[hex], shade: hex === robber ? BLOCKED : 1 }
+    const item = {
+      key: `hex-${hex}`,
+      ...hexSpots[hex],
+      shade: dim.includes(String(hex)) ? BLOCKED : 1,
+    }
     groups.set(node, [...(groups.get(node) ?? []), item])
   })
   return groups
@@ -169,7 +173,10 @@ function Island({ view, robber, models, lifts }: IslandProps) {
   const { board } = view
   // As one text, which stays the same from view to view.
   const own = board.hexes.map((_, hex) => models.own?.land?.(view, hex) ?? '').join()
-  const terrains = useMemo(() => [...terrainItems(board, robber, own)], [board, robber, own])
+  const dim = board.hexes
+    .flatMap((_, hex) => (hex === robber || models.own?.isDim?.(view, hex) ? hex : []))
+    .join()
+  const terrains = useMemo(() => [...terrainItems(board, dim.split(','), own)], [board, dim, own])
   const { edgeSpots, harbourSpot, harbourTurn } = worldOf(board)
   const harbours = useMemo(() => {
     const groups = new Map<string, Item[]>()

@@ -1,15 +1,14 @@
-import { layoutOf } from '@/features/board/geometry'
+import { layoutOf, type Point } from '@/features/board/geometry'
 import { Sprite } from '@/features/board/Sprite'
 import { SheetIcon } from '@/features/game/hand/art'
 import { t } from '@/i18n/es'
-import type { Density, IconName, SpriteName } from '@/lib/art'
+import { BOARD_ART, type Density, type IconName, type SpriteName } from '@/lib/art'
 import {
   RESOURCE_VALUES,
   type Colour,
   type Hex,
   type PublicView,
   type Resource,
-  type VoyagesCargo,
   type VoyagesGame,
   type VoyagesGoods,
   type VoyagesMove,
@@ -22,7 +21,8 @@ import type {
   PieceSpot,
   SeatViewOf,
 } from '../parts'
-import { COSTS, NUMBERS } from './rules'
+import { holdsFor, loadOf } from './fleet'
+import { COSTS, hasCrews, hasMission, NUMBERS } from './rules'
 
 const text = t.voyages.piece
 
@@ -68,13 +68,24 @@ function founders(moves: Moves) {
 }
 
 /**
+ * What the player does first when they want to sail: they choose a ship, or if only one can go, where
+ * it goes. Null when none can sail or found anything.
+ */
+export function sailStep(moves: Moves): string | null {
+  const ships = movingShips(moves)
+  const canFound = find(moves, 'found').length > 0
+  if (ships.length === 0) return canFound ? 'landing' : null
+  return ships.length === 1 && !canFound ? `sail:${ships[0]}` : 'fleet'
+}
+
+/**
  * A raider that is on the map is chosen first, and then where it goes. One that hides comes out where
- * the player says (R-VOY-26).
+ * the player says (R-VOY-126).
  */
 function raiderPlaces(moves: Moves, { public: { expansion } }: View): PiecePlace[] {
   const { raiders } = expansion.game
-  const hiding = raiders.indexOf(null)
-  const chosen: PiecePlace[] = raiders.flatMap((hex, raider) =>
+  const hiding = raiders.findIndex(({ hex }) => hex === null)
+  const chosen: PiecePlace[] = raiders.flatMap(({ hex }, raider) =>
     hex === null
       ? []
       : [{ at: 'hex', id: hex, name: text.raiderNamed(raider + 1), next: `raider:${raider}` }]
@@ -86,6 +97,16 @@ const raiderGoals = (moves: Moves, raider: number): PiecePlace[] =>
   find(moves, 'move_raider').flatMap(({ own, move }) =>
     own.raider === raider ? [{ at: 'hex', id: own.hex, move }] : []
   )
+
+const feverPlaces = (moves: Moves): PiecePlace[] =>
+  find(moves, 'bring_fever').map(({ own, move }) => ({ at: 'hex', id: own.hex, move }))
+
+/** A raider on the sea or a fever on the land (R-VOY-125). With one raider there is nothing to choose first. */
+function troublePlaces(moves: Moves, view: View): PiecePlace[] {
+  const { raiders } = view.public.expansion.game
+  const sea = raiders.length === 1 ? raiderGoals(moves, 0) : raiderPlaces(moves, view)
+  return [...sea, ...feverPlaces(moves)]
+}
 
 function places(piece: string, moves: Moves, view: View): PiecePlace[] {
   const [name, of] = split(piece)
@@ -134,6 +155,17 @@ function places(piece: string, moves: Moves, view: View): PiecePlace[] {
     case 'raider':
     case 'raider-or-hiding':
       return of ? raiderGoals(moves, Number(of)) : raiderPlaces(moves, view)
+    case 'fever':
+      return feverPlaces(moves)
+    case 'trouble':
+      return troublePlaces(moves, view)
+    case 'nerevi':
+      return find(moves, 'ask_nerevi').map(({ own, move }) => ({
+        ...shipPlace(view, own.ship),
+        move,
+      }))
+    case 'tirrun':
+      return find(moves, 'ask_tirrun').map(({ own, move }) => ({ at: 'hex', id: own.hex, move }))
     default:
       return []
   }
@@ -150,6 +182,8 @@ const ICON = {
   settlers: sign('voyages/settlers'),
   crew: sign('voyages/crew'),
   crate: sign('voyages/crate'),
+  nerevi: sign('voyages/nerevi'),
+  tirrun: sign('voyages/tirrun'),
 }
 
 const crateOf = (resource: Resource): PieceOffer => ({
@@ -159,30 +193,24 @@ const crateOf = (resource: Resource): PieceOffer => ({
   cost: { [resource]: NUMBERS.crate_cards },
 })
 
-const holdsFor = (cargo: VoyagesCargo['type']) =>
-  cargo === 'settlers' ? NUMBERS.holds_settlers : NUMBERS.holds_other
-
 /** What stands between a ship of the player and cargo that takes this many holds. */
 function loadNeeds({ seat, public: { board, buildings, expansion } }: View, size: number): string {
   const { players, raiders } = expansion.game
   const { hexes } = layoutOf(board).map
-  const holds = NUMBERS.holds + (players[seat].crates.oskani > 0 ? 1 : 0)
   const isBlocked = players[seat].ships.some(
     ({ hex, cargo }) =>
-      raiders.includes(hex) &&
-      cargo.reduce((sum, one) => sum + holdsFor(one.type), 0) + size <= holds &&
-      hexes[hex].corners.some(corner => {
-        const building = buildings[corner]
-        return building?.seat === seat && building.piece === 'wharf'
-      })
+      raiders.some(raider => raider.hex === hex) &&
+      loadOf(cargo) + size <= NUMBERS.holds &&
+      hexes[hex].corners.some(corner => buildings[corner]?.seat === seat)
   )
-  return isBlocked ? text.needs.freeWharf : text.needs.load
+  return isBlocked ? text.needs.free : text.needs.load
 }
 
 function offers(view: View): PieceOffer[] {
   const { seat, own } = view
   const { buildings, expansion } = view.public
-  const { ships } = expansion.game.players[seat]
+  const { scenario, players } = expansion.game
+  const { ships, favours } = players[seat]
   // Of each resource only when there is enough for one: five rows would say little.
   const crates = RESOURCE_VALUES.filter(
     resource => own.resources[resource] >= NUMBERS.crate_cards
@@ -203,14 +231,36 @@ function offers(view: View): PieceOffer[] {
     needs:
       piece === 'crew' || piece === 'settlers'
         ? loadNeeds(view, holdsFor(piece))
-        : text.needs[piece],
+        : piece === 'ship' && ships.length >= wharves
+          ? text.needs.berth
+          : text.needs[piece],
     ...(left !== undefined && { left }),
   })
+  // A favour is paid with itself (R-VOY-159). Those that need no place are in Shop.tsx.
+  const favourOf = (piece: 'nerevi' | 'tirrun'): PieceOffer[] =>
+    favours[piece] > 0
+      ? [
+          {
+            piece,
+            name: text.name[piece],
+            icon: ICON[piece],
+            cost: text.favour,
+            needs: text.needs[piece],
+          },
+        ]
+      : []
   return [
+    ...favourOf('nerevi'),
+    ...favourOf('tirrun'),
     offer('wharf', NUMBERS.wharves - wharves),
     offer('ship', NUMBERS.ships - ships.length),
     ...(ships.length > 0
-      ? [offer('settlers'), offer('crew'), ...(crates.length > 0 ? crates : [noCrate])]
+      ? [
+          offer('settlers'),
+          ...(hasCrews(scenario) ? [offer('crew')] : []),
+          // Only the villages want them.
+          ...(hasMission(scenario, 'trust') ? (crates.length > 0 ? crates : [noCrate]) : []),
+        ]
       : []),
   ]
 }
@@ -220,14 +270,21 @@ export function onSea({ players, raiders }: VoyagesGame, hex: Hex) {
   const ships = players.flatMap((player, seat) =>
     player.ships.flatMap((ship, number) => (ship.hex === hex ? [{ seat, number, ship }] : []))
   )
-  return { ships, raider: raiders.indexOf(hex) }
+  return { ships, raider: raiders.findIndex(raider => raider.hex === hex) }
 }
 
+/** Beside the disc of a hex, where the robber of the base game stands: there lies a fever. */
+export const sickbed = ({ x, y }: Point): Point => ({
+  x: x + BOARD_ART.robber[0],
+  y: y + BOARD_ART.robber[1],
+})
+
 /** What goes on an offered place, by its name in the 3D models, or null when it is there already. */
-export function ghostPiece({ at, piece }: PieceSpot) {
+export function ghostPiece({ at, id, piece }: PieceSpot, { board }: PublicView) {
   const [name] = split(piece)
+  if (name === 'fever' || (name === 'trouble' && board.hexes[id].type === 'land')) return 'fever'
   if (at === 'corner') return name === 'fleet' || name === 'landing' ? 'settlement' : 'wharf'
-  if (name === 'raider' || name === 'raider-or-hiding') return 'raider'
+  if (name === 'raider' || name === 'raider-or-hiding' || name === 'trouble') return 'raider'
   return name === 'ship' || name === 'first-ship' || name === 'sail' ? 'voyager' : null
 }
 
@@ -244,18 +301,22 @@ function Ghost({
   density: Density
 }) {
   const { cornerPoints, hexCentres } = layoutOf(view.board)
-  const piece = ghostPiece(spot)
+  const piece = ghostPiece(spot, view)
   const sprite: SpriteName | null =
     piece === 'settlement'
       ? `pieces/settlement-${colour}`
-      : piece === 'raider'
-        ? 'voyages/raider'
+      : piece === 'raider' || piece === 'fever'
+        ? `voyages/${piece}`
         : piece && `voyages/${piece}-${colour}`
   return (
     sprite && (
       <Sprite
         name={sprite}
-        {...(spot.at === 'corner' ? cornerPoints : hexCentres)[spot.id]}
+        {...(spot.at === 'corner'
+          ? cornerPoints[spot.id]
+          : piece === 'fever'
+            ? sickbed(hexCentres[spot.id])
+            : hexCentres[spot.id])}
         density={density}
       />
     )
@@ -275,24 +336,18 @@ export const leavingRaider = (placing: string | null): number | null => {
 
 export const pieces: ExpansionPieces<'voyages'> = {
   offers,
-  asked({ phase }, view, moves) {
-    if (phase.type === 'move_raider') {
-      const { raiders } = view.public.expansion.game
-      const onMap = raiders.filter(hex => hex !== null).length
-      if (raiders.length === 1 || onMap === 0) return 'raider:0'
-      return onMap === raiders.length ? 'raider' : 'raider-or-hiding'
-    }
-    if (phase.type !== 'voyage') return null
-    const ships = movingShips(moves)
-    const canFound = find(moves, 'found').length > 0
-    if (ships.length === 0 && !canFound) return null
-    // The only thing to choose is where it goes.
-    if (ships.length === 0) return 'landing'
-    return ships.length === 1 && !canFound ? `sail:${ships[0]}` : 'fleet'
+  asked({ phase }, view) {
+    if (phase.type !== 'trouble') return null
+    const { raiders, scenario } = view.public.expansion.game
+    if (raiders.length === 0) return 'fever'
+    if (hasMission(scenario, 'cures')) return 'trouble'
+    const onMap = raiders.filter(({ hex }) => hex !== null).length
+    if (raiders.length === 1 || onMap === 0) return 'raider:0'
+    return onMap === raiders.length ? 'raider' : 'raider-or-hiding'
   },
   askedInstead({ public: { phase } }) {
     if (phase.type === 'setup_settlement' && phase.round === 1) return 'first-wharf'
-    return phase.type === 'setup_road' && phase.round === 1 ? 'first-ship' : null
+    return phase.type === 'setup_road' && phase.round === 2 ? 'first-ship' : null
   },
   asSettlement: ['first-wharf'],
   places,
@@ -302,6 +357,8 @@ export const pieces: ExpansionPieces<'voyages'> = {
     if (name === 'settlers' || name === 'crew') return text.load(text.name[name])
     if (name === 'raider') return of ? text.raider : text.anyRaider
     if (name === 'raider-or-hiding') return text.raiderOrHiding
+    if (name === 'fever' || name === 'trouble' || name === 'nerevi' || name === 'tirrun')
+      return text[name]
     if (name === 'landing') return text.landing
     if (name === 'founder') return text.founder
     if (name === 'sail') return text.sail

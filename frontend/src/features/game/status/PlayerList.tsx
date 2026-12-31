@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { PlayerAvatar } from '@/components/PlayerAvatar'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { hasBaseExtras, partsOf } from '@/features/expansions/registry'
+import { hasBaseExtras, hasLongestRoad, partsOf } from '@/features/expansions/registry'
 import { PersonActions } from '@/features/moderation/PersonActions'
 import { t } from '@/i18n/es'
 import { cn } from '@/lib/utils'
@@ -51,8 +51,10 @@ function PlayerDetails({
       ? ([
           [text.development, facts.development_cards],
           [text.knights, facts.played.knight],
-          [text.longestRoute, facts.route_length],
         ] as [string, number][])
+      : []),
+    ...(hasLongestRoad(view)
+      ? ([[text.longestRoute, facts.route_length]] as [string, number][])
       : []),
     [
       text.left,

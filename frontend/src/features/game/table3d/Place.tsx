@@ -15,7 +15,7 @@ import { clockText, useSecondsUntil, type ArrivedClocks } from '../status/clocks
 import { isBot, isOnTurn } from '../status/PlayerPlate'
 import { pointsOf } from '../status/points'
 import { ReactionBubble } from '../status/Reactions'
-import { hasBaseExtras } from '@/features/expansions/registry'
+import { hasBaseExtras, hasLongestRoad } from '@/features/expansions/registry'
 import { hasSeatNote, SeatNote } from '../status/SeatNote'
 import { AnswerSign, type Answer } from '../trade/OpenTrades'
 import { CardBacks } from './CardBacks'
@@ -236,7 +236,7 @@ export function Place(props: PlaceProps) {
       award={awards.knight}
     />
   )
-  const route = hasExtras && (
+  const route = hasLongestRoad(view.public) && (
     <Stat
       icon={small ? <GameIcon name="road" /> : <PaintedIcon name="road-length" />}
       value={facts.route_length}

@@ -2,11 +2,12 @@ import { layoutOf } from '@/features/board/geometry'
 import { NUMBERS } from '../rules'
 import type { HexContent, SeatView, VoyagesCargo } from '@/lib/engine/contract'
 
-/** On the three ships of each player. */
+/** On the four ships of each player. */
 const CARGO: VoyagesCargo[][] = [
   [{ type: 'settlers' }, { type: 'crew' }],
   [{ type: 'crate', resource: 'wheat' }, { type: 'bloom' }, { type: 'crew' }],
-  [{ type: 'bloom' }, { type: 'crew' }],
+  [{ type: 'bloom' }, { type: 'crew' }, { type: 'crew' }],
+  [{ type: 'crate', resource: 'ore' }, { type: 'settlers' }],
 ]
 const TERRAINS = ['forest', 'mountains', 'pasture', 'fields', 'hills'] as const
 
@@ -21,9 +22,7 @@ export function fullest(view: SeatView): SeatView {
   const hexes = board.hexes.map((content, hex): HexContent => {
     if (content.type === 'uncharted')
       return { type: 'land', terrain: TERRAINS[hex % TERRAINS.length], number: 8 }
-    return content.type === 'den'
-      ? { ...content, crews: players.map((_, seat) => (seat < content.strength - 1 ? 1 : 0)) }
-      : content
+    return content.type === 'den' ? { ...content, holder: hex % players.length, crews: 3 } : content
   })
   const isLand = (hex: number) => hexes[hex].type === 'land'
   const seas = hexes.flatMap(({ type }, hex) => (type === 'sea' ? hex : []))
@@ -56,10 +55,16 @@ export function fullest(view: SeatView): SeatView {
         ...expansion,
         game: {
           ...expansion.game,
-          raiders: expansion.game.raiders.map((_, raider) => seas[middle + raider * 2]),
+          raiders: expansion.game.raiders.map((raider, number) => ({
+            ...raider,
+            hex: seas[middle + number * 2],
+          })),
+          fevers: hexes
+            .flatMap(({ type }, hex) => (type === 'land' ? hex : []))
+            .slice(0, NUMBERS.fevers_most_large),
           players: expansion.game.players.map(player => ({
             ...player,
-            ships: CARGO.map((cargo, ship) => ({ hex: seas[middle + ship], cargo })),
+            ships: CARGO.map((cargo, ship) => ({ hex: seas[middle + ship], cargo, sailed: 0 })),
           })),
         },
       },
