@@ -191,13 +191,18 @@ def _clip(im, x, y, size):
 
 
 def board(pos, w, h, W, cx, cy, ghosts=False):
+    return on_table(scene(pos, ghosts), w, h, W, cx, cy)
+
+
+def on_table(things, w, h, W, cx, cy):
+    """Paints what `scene` gives. An expansion with a frame of its own brings its own list."""
     canvas = Image.new("RGBA", (w, h))
     tag = "1x" if max(w, h) <= 900 else "2x"  # the table covers the screen, like CSS background-size: cover
     t = Image.open(os.path.join(args.sprites, f"board/table@{tag}.webp")).convert("RGBA")
     k = max(w / t.width, h / t.height)
     t = t.resize((math.ceil(t.width * k), math.ceil(t.height * k)), Image.Resampling.LANCZOS)
     canvas.paste(t, ((w - t.width) // 2, (h - t.height) // 2))
-    for layer, _, name, x, y, opacity in scene(pos, ghosts):
+    for layer, _, name, x, y, opacity in things:
         X, Y = cx + x * W, cy + y * W
         if layer == "blocked":
             n, k = 2 * math.ceil(W), 4 * W * B["blocked"]["scale"]

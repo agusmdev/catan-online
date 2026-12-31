@@ -12,7 +12,7 @@ if [ "${1:-}" != --pack ]; then
   only='*'
   [ "${1:-}" != --only ] || only="$2"
   # One turn in the lane is short, so each kind takes its own.
-  for part in $([ "$only" = '*' ] && echo 'icons/[a-g]*' 'icons/[h-z]*' 'crests/*,emblem/*' 'avatars/[a-f]*' 'avatars/[g-o]*' 'avatars/[p-z]*' || echo "$only"); do
+  for part in $([ "$only" = '*' ] && echo 'icons/[a-g]*' 'icons/[h-z]*' 'mareas/*' 'crests/*,emblem/*' 'avatars/[a-f]*' 'avatars/[g-o]*' 'avatars/[p-z]*' || echo "$only"); do
     "$here/../../../tools/slot" --light blender -b --factory-startup -t 2 --python-exit-code 1 -P "$here/build.py" -- \
       "$raw" --only "$part" --samples "${SAMPLES:-16}" --scale "${SCALE:-1}" | grep -E '^MADE|Error' || true
   done
