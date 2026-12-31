@@ -401,6 +401,11 @@ export function Table({
 
   const { MainButtons, Shop } = view.public.expansion ? partsOf(view.public.expansion) : NO_PARTS
   const isMyMain = phase.type === 'main' && phase.turn.active === me
+  // Its buttons come and go with its moves, so the bar has to hear of them: see ActionBar.
+  const extraMoves =
+    MainButtons && isMyMain
+      ? [...new Set(play?.legal?.expansion.map(({ move }) => move.move.type))].join()
+      : ''
   const shop = Shop && play && <Shop play={play} />
 
   /** The buttons near the thumb, with a name for each set of them: see ActionBar. */
@@ -498,7 +503,7 @@ export function Table({
               ),
             }
     return {
-      shows: `${layout} ${main.shows} ${phase.type === 'main'} ${isPlacing}`,
+      shows: `${layout} ${main.shows} ${phase.type === 'main'} ${isPlacing} ${extraMoves}`,
       buttons: (
         <>
           <Button

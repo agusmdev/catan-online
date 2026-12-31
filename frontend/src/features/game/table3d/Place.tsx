@@ -15,7 +15,7 @@ import { clockText, useSecondsUntil, type ArrivedClocks } from '../status/clocks
 import { isBot, isOnTurn } from '../status/PlayerPlate'
 import { pointsOf } from '../status/points'
 import { ReactionBubble } from '../status/Reactions'
-import { SeatNote } from '../status/SeatNote'
+import { hasSeatNote, SeatNote } from '../status/SeatNote'
 import { AnswerSign, type Answer } from '../trade/OpenTrades'
 import { CardBacks } from './CardBacks'
 
@@ -272,7 +272,12 @@ export function Place(props: PlaceProps) {
             </p>
             {points}
           </div>
-          <div className="t3-stats flex min-h-6 items-center justify-between *:gap-px *:px-0 *:text-xs *:tracking-tight [&_svg]:size-[13px]">
+          <div
+            className={cn(
+              't3-stats flex min-h-6 items-center justify-between *:gap-px *:px-0 *:text-xs *:tracking-tight [&_svg]:size-[13px]',
+              hasSeatNote(view.public) && 'flex-wrap gap-x-1.5'
+            )}
+          >
             <Stat
               icon={<SheetIcon name="hand" />}
               value={facts.resource_cards}
