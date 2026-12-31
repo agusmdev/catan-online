@@ -53,7 +53,7 @@ priv fn views_player(state: State, seat: u8) -> PublicPlayer {
         cities_left: PIECES.cities - on.cities
         route_length: longest_road_length(state.buildings, state.roads, seat)
         public_points: state.public_points(seat)
-        rates: supply_trade_rates(state.board, state.buildings, seat)
+        rates: supply_trade_rates(state.board, state.buildings, seat, expansion_has_three(state, seat))
     }
 }
 
@@ -83,7 +83,7 @@ priv fn views_phase(state: State) -> ViewPhase {
             .Discard { turn: views_turn(turn), dice, owed }
         }
         .MoveRobber { turn, cause, resume } => .MoveRobber { turn: views_turn(turn), cause, resume }
-        .Steal { turn, resume } => .Steal { turn: views_turn(turn), resume, targets: robber_targets(state.buildings, state.robber, turn.active) }
+        .Steal { turn, resume } => .Steal { turn: views_turn(turn), resume, targets: state.robber_victims(state.robber, turn.active) }
         .Main { turn, dice, trade } => .Main { turn: views_turn(turn), dice, trade: trade.clone() }
         .RoadBuilding { turn, remaining, resume } => .RoadBuilding { turn: views_turn(turn), remaining, resume }
         .Expansion { turn, phase } => .Expansion { turn: views_turn(turn), phase: expansion_view_phase(phase) }
@@ -110,6 +110,6 @@ priv fn views_must_act(phase: Phase) -> Vec<u8> {
         .Steal { turn, .. } => [turn.active]
         .Main { turn, .. } => [turn.active]
         .RoadBuilding { turn, .. } => [turn.active]
-        .Expansion { phase: inner, .. } => expansion_must_act(inner)
+        .Expansion { turn, phase: inner } => expansion_must_act(inner, turn)
     }
 }

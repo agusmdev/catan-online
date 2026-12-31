@@ -1,0 +1,4 @@
+{
+  "type": "expansion",
+  "event": {"type": "caravanas", "event": {"type": "wagon_raised", "seat": 0, "level": 2}}
+}

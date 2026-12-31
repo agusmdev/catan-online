@@ -186,11 +186,872 @@ export interface MareasChoice {
   scenario: MareasScenario
 }
 
+/** The scenario of a game of Caravanas (CF-CFG-1). */
+export const CARAVANAS_SCENARIO_VALUES = [
+  'open_road',
+  'duel',
+  'fair',
+  'river_mills',
+  'lanterns',
+  'coast_fires',
+  'workshops',
+] as const
+export type CaravanasScenario = (typeof CARAVANAS_SCENARIO_VALUES)[number]
+
+/** Small changes that go with any scenario (CF-CFG-1). */
+export interface CaravanasVariants {
+  /** A deck of 36 results in place of the dice (CF-CHR-1). */
+  chronicles: boolean
+  /** Who trails is spared by the robber (CF-GEN-1 to CF-GEN-3). */
+  gentle_robber: boolean
+  /** Points for buildings on several ports (CF-GUILD-1). */
+  harbour_guild: boolean
+}
+
+/** The game is played with Caravanas y Fronteras. */
+export interface CaravanasChoice {
+  type: 'caravanas'
+  /** CF-CFG-1. */
+  scenario: CaravanasScenario
+  /** CF-CFG-1. */
+  variants: CaravanasVariants
+}
+
+/** An event of the wheel of the chronicles, in its order (CF-CHR-3). */
+export const CHRONICLE_EVENT_VALUES = [
+  'fair_wind',
+  'soft_rain',
+  'road_crew',
+  'amnesty',
+  'deep_vein',
+  'merchantmen',
+  'open_hand',
+] as const
+export type ChronicleEvent = (typeof CHRONICLE_EVENT_VALUES)[number]
+
+/** What everyone sees of the chronicles. Audience: `everyone`. */
+export interface ChroniclePage {
+  /** The cards of this chapter, in the order drawn. A 7 is its last (CF-CHR-2). */
+  drawn: Dice[]
+  /** The next event of the wheel (CF-CHR-3). */
+  next: ChronicleEvent
+}
+
+/**
+ * The cards of the chronicles still in the deck, as their dice. The first is the next. Audience:
+ * `server`.
+ */
+export type ChronicleDeck = Dice[]
+
+/** The chronicles in the state (CF-CHR-1). Audience: `server`. */
+export interface ChronicleBook {
+  /** What is left of this chapter. */
+  deck: ChronicleDeck
+  /** The cards of this chapter, in the order drawn. A 7 is its last (CF-CHR-2). */
+  drawn: Dice[]
+  /** The next event of the wheel (CF-CHR-3). */
+  next: ChronicleEvent
+}
+
+/** A rider on an edge (CF-FIRE-4). */
+export interface CaravanasRider {
+  /** Where. */
+  edge: Edge
+  /** Whose. */
+  seat: Seat
+  /** Whether it can no longer ride in this part of the turn (CF-FIRE-5). */
+  rode: boolean
+}
+
+/**
+ * Goods that one workshop sends to another (CF-SHOP-2). Workshops count from 0, in the order of
+ * CF-SHOP-1.
+ */
+export interface CaravanasOrder {
+  /** Where it is loaded. */
+  origin: number
+  /** Where it is delivered. */
+  destination: number
+}
+
+/** The wagon of a player (CF-SHOP-3, CF-SHOP-4). */
+export interface CaravanasWagon {
+  /** Where it stands. Null until the second settlement of its player is placed. */
+  corner: Corner | null
+  /** 1 to 3. */
+  level: number
+  /** What is left for the road in this part of the turn. */
+  strength: number
+  /** The orders it carries, the first loaded first. */
+  load: CaravanasOrder[]
+  /** Opponents who receive a coin with the next delivery, ascending (CF-SHOP-5). */
+  hosts: Seat[]
+  /**
+   * The pairs of workshops that its player joined, with the lower number as origin, ascending
+   * (CF-SHOP-7).
+   */
+  joined: CaravanasOrder[]
+}
+
+/** The closed orders. The first opens next. Audience: `server`. */
+export type CaravanasOrderDeck = CaravanasOrder[]
+
+/** The price of a card of each resource, in coins (CF-FAIR-1). */
+export interface CaravanasPrices {
+  wood: number
+  brick: number
+  wool: number
+  wheat: number
+  ore: number
+}
+
+/** Nothing more than the base game (CF-CFG-2). */
+export interface CaravanasTableOpenRoad {
+  type: 'open_road'
+}
+
+/**
+ * Two players and the free settlers (CF-DUEL-1). The pieces of the settlers are in `buildings`
+ * and `roads`, with seat 2.
+ */
+export interface CaravanasTableDuel {
+  type: 'duel'
+  /** Favours (CF-DUEL-4). Indexed by seat. */
+  favours: number[]
+}
+
+/** The wandering fair (CF-FAIR-1). */
+export interface CaravanasTableFair {
+  type: 'fair'
+  /** Coins (CF-COIN-1). Indexed by seat. */
+  coins: number[]
+  /** Charters bought (CF-FAIR-6). Indexed by seat. */
+  charters: number[]
+  /** CF-FAIR-1. */
+  prices: CaravanasPrices
+  /** Where the fair stands (CF-FAIR-4). */
+  hex: Hex
+  /** Deals of the active player in this part of the turn (CF-FAIR-3). */
+  deals: number
+}
+
+/**
+ * The river, its bridges and mills (CF-MILL-1). A bridge is a road on a river edge, and a mill
+ * belongs to the owner of the building on its corner.
+ */
+export interface CaravanasTableRiverMills {
+  type: 'river_mills'
+  /** Corners with a mill, ascending (CF-MILL-3). */
+  mills: Corner[]
+  /** Holder of `bridge_keeper`, or null (CF-MILL-4). */
+  keeper: Seat | null
+}
+
+/** The caravan of lanterns (CF-LAN-1). */
+export interface CaravanasTableLanterns {
+  type: 'lanterns'
+  /** Where it stands. */
+  caravan: Corner
+  /** Lanterns (CF-LAN-8). Indexed by seat. */
+  lanterns: number[]
+  /** The last guide, or null (CF-LAN-3). */
+  guide: Seat | null
+}
+
+/** Raiders and riders (CF-FIRE-1). */
+export interface CaravanasTableCoastFires {
+  type: 'coast_fires'
+  /** Raiders on each hex, indexed by hex number (CF-FIRE-2). */
+  raiders: number[]
+  /** Indexed by hex number (CF-FIRE-7). */
+  beacons: (Seat | null)[]
+  /** In ascending order of edge (CF-FIRE-4). */
+  riders: CaravanasRider[]
+}
+
+/** Workshops, orders and wagons (CF-SHOP-1). Audience: `server`. */
+export interface CaravanasTableWorkshops {
+  type: 'workshops'
+  /** Coins (CF-COIN-1). Indexed by seat. */
+  coins: number[]
+  /** Indexed by seat. */
+  wagons: CaravanasWagon[]
+  /** Orders that anybody may load (CF-SHOP-2). */
+  open: CaravanasOrder[]
+  /** Orders that are not open yet. */
+  closed: CaravanasOrderDeck
+  /** Edges with a paved road, ascending (CF-SHOP-8). */
+  paved: Edge[]
+}
+
+/** Workshops, orders and wagons (CF-SHOP-1). Audience: `everyone`. */
+export interface CaravanasViewTableWorkshops {
+  type: 'workshops'
+  /** Coins (CF-COIN-1). Indexed by seat. */
+  coins: number[]
+  /** Indexed by seat. */
+  wagons: CaravanasWagon[]
+  /** Orders that anybody may load (CF-SHOP-2). */
+  open: CaravanasOrder[]
+  /** How many orders are not open yet. Nobody sees which comes next. */
+  closed: number
+  /** Edges with a paved road, ascending (CF-SHOP-8). */
+  paved: Edge[]
+}
+
+/** What lies on the table in the scenario of this game. Audience: `server`. */
+export type CaravanasTable =
+  | CaravanasTableOpenRoad
+  | CaravanasTableDuel
+  | CaravanasTableFair
+  | CaravanasTableRiverMills
+  | CaravanasTableLanterns
+  | CaravanasTableCoastFires
+  | CaravanasTableWorkshops
+
+/**
+ * What lies on the table in the scenario of this game, as everyone sees it. Audience:
+ * `everyone`.
+ */
+export type CaravanasViewTable =
+  | CaravanasTableOpenRoad
+  | CaravanasTableDuel
+  | CaravanasTableFair
+  | CaravanasTableRiverMills
+  | CaravanasTableLanterns
+  | CaravanasTableCoastFires
+  | CaravanasViewTableWorkshops
+
+/** What Caravanas adds to the state. Audience: `server`. */
+export interface CaravanasState {
+  type: 'caravanas'
+  /** As chosen. */
+  variants: CaravanasVariants
+  /** Null without the variant. */
+  chronicles: ChronicleBook | null
+  /** The event of the last card, while its part of the turn lasts, or null. */
+  event: ChronicleEvent | null
+  /** The scenario. */
+  table: CaravanasTable
+}
+
+/** What Caravanas shows to everyone. Audience: `everyone`. */
+export interface CaravanasView {
+  type: 'caravanas'
+  /** As chosen. */
+  variants: CaravanasVariants
+  /** Null without the variant. */
+  chronicles: ChroniclePage | null
+  /** The event of the last card, while its part of the turn lasts, or null. */
+  event: ChronicleEvent | null
+  /** The scenario. */
+  table: CaravanasViewTable
+}
+
+/** The bid of one seat (CF-LAN-2). Audience: `server`. */
+export interface CaravanasBid {
+  /** Who. */
+  seat: Seat
+  /** Its cards, still in the hand, or null until it is made. */
+  cards: Hand | null
+}
+
+/** Whether a seat has bid. Nobody sees what (CF-INFO-1). Audience: `everyone`. */
+export interface CaravanasBidSeen {
+  /** Who. */
+  seat: Seat
+  /** Whether it is made. */
+  placed: boolean
+}
+
+/** Gifts that a seat still chooses (CF-GIFT-1). */
+export interface CaravanasGiftOwed {
+  /** Who. */
+  seat: Seat
+  /** How many. */
+  count: number
+}
+
+/** Everybody bids for the way of the caravan (CF-LAN-2). Audience: `server`. */
+export interface CaravanasPhaseBid {
+  type: 'bid'
+  /** In ascending order of seat. */
+  bids: CaravanasBid[]
+}
+
+/** Everybody bids for the way of the caravan (CF-LAN-2). Audience: `everyone`. */
+export interface CaravanasViewPhaseBid {
+  type: 'bid'
+  /** In ascending order of seat. */
+  bids: CaravanasBidSeen[]
+}
+
+/** The guide leads the caravan (CF-LAN-4). */
+export interface CaravanasPhaseMarch {
+  type: 'march'
+  /** Who leads. */
+  guide: Seat
+  /** Steps that are left. */
+  steps: number
+  /** Edges of this march, in order. */
+  used: Edge[]
+}
+
+/** These seats choose their gifts, one card at a time and in any order (CF-GIFT-1). */
+export interface CaravanasPhaseGift {
+  type: 'gift'
+  /** The roll of this turn. */
+  dice: Dice
+  /** In ascending order of seat. */
+  owed: CaravanasGiftOwed[]
+  /** Whether the settlers grow afterwards (CF-DUEL-3). */
+  grow: boolean
+}
+
+/** The active player makes the free settlers grow (CF-DUEL-3). */
+export interface CaravanasPhaseSettlers {
+  type: 'settlers'
+  /** The roll of this turn. */
+  dice: Dice
+}
+
+/** What a game of Caravanas waits for, beyond the phases of the base game. Audience: `server`. */
+export type CaravanasPhase =
+  | CaravanasPhaseBid
+  | CaravanasPhaseMarch
+  | CaravanasPhaseGift
+  | CaravanasPhaseSettlers
+
+/** What a game of Caravanas waits for, as everyone sees it. Audience: `everyone`. */
+export type CaravanasViewPhase =
+  | CaravanasViewPhaseBid
+  | CaravanasPhaseMarch
+  | CaravanasPhaseGift
+  | CaravanasPhaseSettlers
+
+/** A phase of Caravanas. Audience: `server`. */
+export interface CaravanasPhases {
+  type: 'caravanas'
+  /** Which one. */
+  phase: CaravanasPhase
+}
+
+/** A phase of Caravanas. Audience: `everyone`. */
+export interface CaravanasViewPhases {
+  type: 'caravanas'
+  /** Which one. */
+  phase: CaravanasViewPhase
+}
+
+/** What a card from the supply was taken for. */
+export const CARAVANAS_GIFT_SOURCE_VALUES = ['gift', 'favours', 'coins'] as const
+export type CaravanasGiftSource = (typeof CARAVANAS_GIFT_SOURCE_VALUES)[number]
+
+/** Bid for the way of the caravan: 0 to 5 cards (CF-LAN-2). */
+export interface CaravanasMovePlaceBid {
+  type: 'place_bid'
+  /** The cards, which stay in the hand until all have bid. */
+  cards: ResourceCounts
+}
+
+/** Lead the caravan along an edge (CF-LAN-4). */
+export interface CaravanasMoveLeadCaravan {
+  type: 'lead_caravan'
+  /** An edge at its corner. */
+  edge: Edge
+}
+
+/** End the march here (CF-LAN-6). */
+export interface CaravanasMoveCamp {
+  type: 'camp'
+}
+
+/** Take one card from the supply (CF-GIFT-1). */
+export interface CaravanasMoveTakeGift {
+  type: 'take_gift'
+  /** Which card. */
+  resource: Resource
+}
+
+/** Place a road of the free settlers (CF-DUEL-3). */
+export interface CaravanasMoveGrowRoad {
+  type: 'grow_road'
+  /** Where. */
+  edge: Edge
+}
+
+/** Place a settlement of the free settlers (CF-DUEL-3). */
+export interface CaravanasMoveGrowSettlement {
+  type: 'grow_settlement'
+  /** Where. */
+  corner: Corner
+}
+
+/** Spend 1 favour: the robber goes to the desert (CF-DUEL-5). */
+export interface CaravanasMoveBanishRobber {
+  type: 'banish_robber'
+}
+
+/** Spend 2 favours on a card from the supply (CF-DUEL-5). */
+export interface CaravanasMoveAskFavour {
+  type: 'ask_favour'
+  /** Which card. */
+  resource: Resource
+}
+
+/** Sell a card at the fair (CF-FAIR-2). */
+export interface CaravanasMoveSell {
+  type: 'sell'
+  /** Which card. */
+  resource: Resource
+}
+
+/** Buy a card at the fair (CF-FAIR-2). */
+export interface CaravanasMoveBuy {
+  type: 'buy'
+  /** Which card. */
+  resource: Resource
+}
+
+/** Buy a charter (CF-FAIR-6). */
+export interface CaravanasMoveBuyCharter {
+  type: 'buy_charter'
+}
+
+/** Build a bridge (CF-MILL-2). */
+export interface CaravanasMoveBuildBridge {
+  type: 'build_bridge'
+  /** Where. */
+  edge: Edge
+}
+
+/** Build a mill (CF-MILL-3). */
+export interface CaravanasMoveBuildMill {
+  type: 'build_mill'
+  /** Where. */
+  corner: Corner
+}
+
+/** Recruit a rider (CF-FIRE-4). */
+export interface CaravanasMoveRecruit {
+  type: 'recruit'
+  /** Where. */
+  edge: Edge
+}
+
+/** Ride along up to 3 edges (CF-FIRE-5). */
+export interface CaravanasMoveRide {
+  type: 'ride'
+  /** Where the rider is. */
+  origin: Edge
+  /** Where it goes. */
+  target: Edge
+}
+
+/** Load an open order (CF-SHOP-6). */
+export interface CaravanasMoveLoadOrder {
+  type: 'load_order'
+  /** Which one. */
+  order: CaravanasOrder
+}
+
+/** Drive the wagon along an edge (CF-SHOP-4). */
+export interface CaravanasMoveDrive {
+  type: 'drive'
+  /** An edge at its corner. */
+  edge: Edge
+}
+
+/** Raise the wagon one level (CF-SHOP-8). */
+export interface CaravanasMoveRaiseWagon {
+  type: 'raise_wagon'
+}
+
+/** Pave an own road (CF-SHOP-8). */
+export interface CaravanasMovePave {
+  type: 'pave'
+  /** Where. */
+  edge: Edge
+}
+
+/** Buy a card with 4 coins (CF-SHOP-8). */
+export interface CaravanasMoveBuyWithCoins {
+  type: 'buy_with_coins'
+  /** Which card. */
+  resource: Resource
+}
+
+/** Every move that Caravanas adds. */
+export type CaravanasMove =
+  | CaravanasMovePlaceBid
+  | CaravanasMoveLeadCaravan
+  | CaravanasMoveCamp
+  | CaravanasMoveTakeGift
+  | CaravanasMoveGrowRoad
+  | CaravanasMoveGrowSettlement
+  | CaravanasMoveBanishRobber
+  | CaravanasMoveAskFavour
+  | CaravanasMoveSell
+  | CaravanasMoveBuy
+  | CaravanasMoveBuyCharter
+  | CaravanasMoveBuildBridge
+  | CaravanasMoveBuildMill
+  | CaravanasMoveRecruit
+  | CaravanasMoveRide
+  | CaravanasMoveLoadOrder
+  | CaravanasMoveDrive
+  | CaravanasMoveRaiseWagon
+  | CaravanasMovePave
+  | CaravanasMoveBuyWithCoins
+
+/** A move of Caravanas. */
+export interface CaravanasMoves {
+  type: 'caravanas'
+  /** Which one. */
+  move: CaravanasMove
+}
+
+/** A number of something for one seat. Audience: `everyone`. */
+export interface CaravanasSeatCount {
+  /** Who. */
+  seat: Seat
+  /** How many. */
+  count: number
+}
+
+/**
+ * A card of the chronicles took the place of the dice (CF-CHR-1). `dice_rolled` follows.
+ * Audience: `everyone`.
+ */
+export interface CaravanasEventChronicleDrawn {
+  type: 'chronicle_drawn'
+  /** Its event, or null. */
+  event: ChronicleEvent | null
+  /** Whether the deck was shuffled for it (CF-CHR-2). */
+  shuffled: boolean
+}
+
+/** Cards received by one player. */
+export interface Gain {
+  /** Who received them. */
+  seat: Seat
+  /** What they received. */
+  cards: SomeResources
+}
+
+/** An event of the chronicles gave cards (CF-CHR-3). Audience: `everyone`. */
+export interface CaravanasEventCardsGranted {
+  type: 'cards_granted'
+  /** What each one received, in ascending order of seat. */
+  gains: Gain[]
+}
+
+/** The robber went to the desert (CF-CHR-3, CF-DUEL-5). Audience: `everyone`. */
+export interface CaravanasEventRobberBanished {
+  type: 'robber_banished'
+  /** Who spent a favour for it, or null for an amnesty. */
+  seat: Seat | null
+  /** Where it was. */
+  origin: Hex
+  /** Where it is. */
+  hex: Hex
+}
+
+/**
+ * A seat took a gift, or a card for favours or coins (CF-GIFT-1, CF-DUEL-5, CF-SHOP-8).
+ * Audience: `everyone`.
+ */
+export interface CaravanasEventGiftTaken {
+  type: 'gift_taken'
+  /** Who. */
+  seat: Seat
+  /** Which card. */
+  resource: Resource
+  /** What for. */
+  source: CaravanasGiftSource
+}
+
+/** A player who is behind received favours (CF-DUEL-4). Audience: `everyone`. */
+export interface CaravanasEventFavoursGained {
+  type: 'favours_gained'
+  /** Who. */
+  seat: Seat
+  /** How many. */
+  count: number
+}
+
+/** The free settlers have one road more (CF-DUEL-3). Audience: `everyone`. */
+export interface CaravanasEventSettlersRoad {
+  type: 'settlers_road'
+  /** Who. */
+  seat: Seat
+  /** Where. */
+  edge: Edge
+}
+
+/** The free settlers have one settlement more (CF-DUEL-3). Audience: `everyone`. */
+export interface CaravanasEventSettlersSettlement {
+  type: 'settlers_settlement'
+  /** Who. */
+  seat: Seat
+  /** Where. */
+  corner: Corner
+}
+
+/** The fair went on (CF-FAIR-5). Audience: `everyone`. */
+export interface CaravanasEventFairMoved {
+  type: 'fair_moved'
+  /** Where it is now. */
+  hex: Hex
+  /** Coins earned. In ascending order of seat, without those with none. */
+  coins: CaravanasSeatCount[]
+}
+
+/** A card was sold (CF-FAIR-2). Audience: `everyone`. */
+export interface CaravanasEventCardSold {
+  type: 'card_sold'
+  /** Who. */
+  seat: Seat
+  /** Which card. */
+  resource: Resource
+  /** Coins received. */
+  coins: number
+}
+
+/** A card was bought (CF-FAIR-2). Audience: `everyone`. */
+export interface CaravanasEventCardBought {
+  type: 'card_bought'
+  /** Who. */
+  seat: Seat
+  /** Which card. */
+  resource: Resource
+  /** Coins paid. */
+  coins: number
+}
+
+/** A charter was bought (CF-FAIR-6). Audience: `everyone`. */
+export interface CaravanasEventCharterBought {
+  type: 'charter_bought'
+  /** Who. */
+  seat: Seat
+  /** Coins paid. */
+  coins: number
+}
+
+/** A bridge was built (CF-MILL-2). Audience: `everyone`. */
+export interface CaravanasEventBridgeBuilt {
+  type: 'bridge_built'
+  /** Who. */
+  seat: Seat
+  /** Where. */
+  edge: Edge
+}
+
+/** A mill was built (CF-MILL-3). Audience: `everyone`. */
+export interface CaravanasEventMillBuilt {
+  type: 'mill_built'
+  /** Who. */
+  seat: Seat
+  /** Where. */
+  corner: Corner
+}
+
+/** `bridge_keeper` changed hands (CF-MILL-4). Audience: `everyone`. */
+export interface CaravanasEventKeeperChanged {
+  type: 'keeper_changed'
+  /** Who held it, or null. */
+  previous: Seat | null
+  /** Who holds it now. */
+  holder: Seat
+}
+
+/** A seat has bid. Nobody learns what until all have (CF-LAN-2). Audience: `everyone`. */
+export interface CaravanasEventBidPlaced {
+  type: 'bid_placed'
+  /** Who. */
+  seat: Seat
+}
+
+/** All have bid (CF-LAN-3). Audience: `everyone`. */
+export interface CaravanasEventBidsOpened {
+  type: 'bids_opened'
+  /** How many cards each seat bid. Indexed by seat. */
+  counts: number[]
+  /** Who leads, or null if nobody bid a card. */
+  guide: Seat | null
+  /** What the guide paid. Everybody sees it. */
+  paid: ResourceCounts
+}
+
+/** The caravan went along an edge (CF-LAN-5). Audience: `everyone`. */
+export interface CaravanasEventCaravanLed {
+  type: 'caravan_led'
+  /** Who. */
+  seat: Seat
+  /** Which. */
+  edge: Edge
+  /** Where it is now. */
+  corner: Corner
+  /** Who received a lantern for the road, or null. */
+  lantern: Seat | null
+}
+
+/** The march ended (CF-LAN-6). Audience: `everyone`. */
+export interface CaravanasEventCaravanCamped {
+  type: 'caravan_camped'
+  /** Where. */
+  corner: Corner
+  /** Lanterns received. In ascending order of seat, without those with none. */
+  lanterns: CaravanasSeatCount[]
+}
+
+/** A boat landed (CF-FIRE-1, CF-FIRE-2). Audience: `everyone`. */
+export interface CaravanasEventRaiderLanded {
+  type: 'raider_landed'
+  /** Where. */
+  hex: Hex
+  /** How many are there now: 0 after a beacon went out or they sailed away. */
+  raiders: number
+  /** Whose beacon went out, or null. */
+  beacon: Seat | null
+  /** The card each player lost, in ascending order of seat. */
+  lost: Gain[]
+}
+
+/** A rider was recruited (CF-FIRE-4). Audience: `everyone`. */
+export interface CaravanasEventRiderRecruited {
+  type: 'rider_recruited'
+  /** Who. */
+  seat: Seat
+  /** Where. */
+  edge: Edge
+}
+
+/** A rider rode (CF-FIRE-5). Audience: `everyone`. */
+export interface CaravanasEventRiderRode {
+  type: 'rider_rode'
+  /** Who. */
+  seat: Seat
+  /** Where it was. */
+  origin: Edge
+  /** Where it is. */
+  target: Edge
+}
+
+/** A rider drove a raider off (CF-FIRE-6, CF-FIRE-7). Audience: `everyone`. */
+export interface CaravanasEventRaiderDriven {
+  type: 'raider_driven'
+  /** Who. */
+  seat: Seat
+  /** Where. */
+  hex: Hex
+  /** How many are left. */
+  raiders: number
+  /** The card received, or null. */
+  resource: Resource | null
+  /** Whether a beacon was lit. */
+  beacon: boolean
+}
+
+/** An order was loaded (CF-SHOP-6). Audience: `everyone`. */
+export interface CaravanasEventOrderLoaded {
+  type: 'order_loaded'
+  /** Who. */
+  seat: Seat
+  /** Which one. */
+  order: CaravanasOrder
+  /** The order that opened in its place, or null. */
+  opened: CaravanasOrder | null
+  /** Whether the delivered orders were shuffled for it. */
+  shuffled: boolean
+}
+
+/** A wagon went along an edge (CF-SHOP-4). Audience: `everyone`. */
+export interface CaravanasEventWagonDrove {
+  type: 'wagon_drove'
+  /** Who. */
+  seat: Seat
+  /** Which. */
+  edge: Edge
+  /** Where it is now. */
+  corner: Corner
+}
+
+/** An order arrived (CF-SHOP-7). Audience: `everyone`. */
+export interface CaravanasEventOrderDelivered {
+  type: 'order_delivered'
+  /** Who. */
+  seat: Seat
+  /** Which one. */
+  order: CaravanasOrder
+  /** What it paid. */
+  coins: number
+  /** Whether it joined two workshops for the first time (CF-SHOP-7). */
+  joined: boolean
+  /** Opponents who received a coin for their roads (CF-SHOP-5). */
+  hosts: Seat[]
+}
+
+/** A wagon was raised (CF-SHOP-8). Audience: `everyone`. */
+export interface CaravanasEventWagonRaised {
+  type: 'wagon_raised'
+  /** Who. */
+  seat: Seat
+  /** Its level now. */
+  level: number
+}
+
+/** A road was paved (CF-SHOP-8). Audience: `everyone`. */
+export interface CaravanasEventRoadPaved {
+  type: 'road_paved'
+  /** Who. */
+  seat: Seat
+  /** Where. */
+  edge: Edge
+}
+
+/** Every event that Caravanas adds. Audience: `everyone`. */
+export type CaravanasEvent =
+  | CaravanasEventChronicleDrawn
+  | CaravanasEventCardsGranted
+  | CaravanasEventRobberBanished
+  | CaravanasEventGiftTaken
+  | CaravanasEventFavoursGained
+  | CaravanasEventSettlersRoad
+  | CaravanasEventSettlersSettlement
+  | CaravanasEventFairMoved
+  | CaravanasEventCardSold
+  | CaravanasEventCardBought
+  | CaravanasEventCharterBought
+  | CaravanasEventBridgeBuilt
+  | CaravanasEventMillBuilt
+  | CaravanasEventKeeperChanged
+  | CaravanasEventBidPlaced
+  | CaravanasEventBidsOpened
+  | CaravanasEventCaravanLed
+  | CaravanasEventCaravanCamped
+  | CaravanasEventRaiderLanded
+  | CaravanasEventRiderRecruited
+  | CaravanasEventRiderRode
+  | CaravanasEventRaiderDriven
+  | CaravanasEventOrderLoaded
+  | CaravanasEventWagonDrove
+  | CaravanasEventOrderDelivered
+  | CaravanasEventWagonRaised
+  | CaravanasEventRoadPaved
+
+/** An event of Caravanas. Audience: `everyone`. */
+export interface CaravanasEvents {
+  type: 'caravanas'
+  /** What happened. */
+  event: CaravanasEvent
+}
+
 /**
  * Which expansion a game uses, with the options of that expansion. A game has one or none
  * (O-EXP-1).
  */
-export type ExpansionChoice = MareasChoice
+export type ExpansionChoice = MareasChoice | CaravanasChoice
 
 /**
  * Secret random bytes as lower case hex: 192 for 3 or 4 players, 416 for 5 or 6 (O-RAND-1,
@@ -467,10 +1328,10 @@ export interface MareasPhases {
 }
 
 /** A phase that belongs to an expansion, in the state. Audience: `server`. */
-export type ExpansionPhase = MareasPhases
+export type ExpansionPhase = MareasPhases | CaravanasPhases
 
 /** A phase that belongs to an expansion, in a view. Audience: `everyone`. */
-export type ExpansionViewPhase = MareasPhases
+export type ExpansionViewPhase = MareasPhases | CaravanasViewPhases
 
 /** A discard that is still owed. */
 export interface DiscardOwed {
@@ -735,10 +1596,10 @@ export interface MareasView {
 }
 
 /** The part of the state that belongs to the expansion. Audience: `server`. */
-export type ExpansionState = MareasState
+export type ExpansionState = MareasState | CaravanasState
 
 /** The part of the view that belongs to the expansion. Audience: `everyone`. */
-export type ExpansionView = MareasView
+export type ExpansionView = MareasView | CaravanasView
 
 /**
  * The whole game. It holds hidden cards and the deck: it never leaves the server. Send `View`
@@ -1141,7 +2002,7 @@ export interface MareasMoves {
 }
 
 /** A move that belongs to an expansion. */
-export type ExpansionMove = MareasMoves
+export type ExpansionMove = MareasMoves | CaravanasMoves
 
 /**
  * A move of the expansion of this game (O-EXP-3). In a game without that expansion it is
@@ -1221,14 +2082,6 @@ export interface EventDiceRolled {
   /** The active player. */
   seat: Seat
   dice: Dice
-}
-
-/** Cards received by one player. */
-export interface Gain {
-  /** Who received them. */
-  seat: Seat
-  /** What they received. */
-  cards: SomeResources
 }
 
 /** A resource the supply could not pay in full (R-PROD-5, R-PROD-6). */
@@ -1551,7 +2404,7 @@ export interface MareasEvents {
 }
 
 /** An event that belongs to an expansion, for everyone. Audience: `everyone`. */
-export type ExpansionEvent = MareasEvents
+export type ExpansionEvent = MareasEvents | CaravanasEvents
 
 /** Something of the expansion happened (O-EXP-3). Audience: `everyone`. */
 export interface EventExpansion {

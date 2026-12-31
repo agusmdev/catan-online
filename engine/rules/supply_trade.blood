@@ -2,8 +2,9 @@
 namespace engine
 
 /// Every rate a player is entitled to, by resource, lowest first (R-TRADE-8 to R-TRADE-11).
-pub fn supply_trade_rates(board: Board, buildings: [Option<Building>], seat: u8) -> TradeRates {
-    let three = false
+/// `three` says that an expansion gives the rate 3 for everything.
+pub fn supply_trade_rates(board: Board, buildings: [Option<Building>], seat: u8, granted: bool = false) -> TradeRates {
+    let three = granted
     let two: [bool; 5] = [false; 5]
     for port in board.ports {
         let owned = false

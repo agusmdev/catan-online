@@ -29,7 +29,7 @@ pub fn building_road(mut s: Step, edge: u8) {
 pub fn building_settlement_check(view: SeatView, corner: u8) -> Checks {
     let all = view.public
     let reached = corner_on_own_road(all.roads, view.seat, corner) || (all.expansion is .Some(part) && part.leads_to(view.seat, corner))
-    let place = if all.buildings[corner].is_some() || !corner_on_land(all.board, corner) || !reached {
+    let place = if all.buildings[corner].is_some() || !corner_on_land(all.board, corner) || all.takes_corner(corner) || !reached {
         broken(true, "R-BLD-5")
     } else {
         broken(!corner_keeps_distance(all.buildings, corner), "R-BLD-6")

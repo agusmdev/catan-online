@@ -30,7 +30,7 @@ pub fn bot_choose(view: SeatView, style: BotStyle, entropy: [u8]) -> Option<Move
         if all.phase is .Main { turn, trade, .. } { return bot_trade_answer(view, style, turn, trade) }
         return .None
     }
-    if expansion_bot(view) is .Some(move_) { return .Some(move_) }
+    if expansion_bot(view, style) is .Some(move_) { return .Some(move_) }
     match all.phase {
         .FirstPlayer { .. } => .Some(.RollFirst)
         .SetupSettlement { first, round, .. } => .Some(.PlaceSettlement(bot_setup_corner(bot_sight(view, style), first, round, mut luck)))
@@ -75,6 +75,7 @@ priv fn bot_step(goal: BotGoal) -> (Move, ResourceCounts) {
         .Settlement { corner } => (.BuildSettlement(corner), COST_SETTLEMENT)
         .City { corner } => (.BuildCity(corner), COST_CITY)
         .Development | .Route => (.BuyDevelopment, COST_DEVELOPMENT)
+        .Extra { move_ } => (.Expansion(.Caravanas(move_)), goal.cost)
     }
 }
 

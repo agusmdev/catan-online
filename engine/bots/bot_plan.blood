@@ -16,6 +16,8 @@ pub enum BotAim {
     Development
     /// The longest road (R-LONG).
     Route
+    /// A move of the expansion that is paid with cards (expansion_goals).
+    Extra { move_: CaravanasMove }
 }
 
 @derive(Copy)

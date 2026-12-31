@@ -1,0 +1,13 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "caravanas",
+    "event": {
+      "type": "order_loaded",
+      "seat": 1,
+      "order": {"origin": 4, "destination": 3},
+      "opened": {"origin": 2, "destination": 0},
+      "shuffled": false
+    }
+  }
+}

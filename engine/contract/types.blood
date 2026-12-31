@@ -62,6 +62,7 @@ pub fn Colour.index(v: Colour) -> u8 {
 @derive(Copy, Eq)
 pub enum ExpansionChoice {
     Mareas { scenario: MareasScenario }
+    Caravanas { scenario: CaravanasScenario, variants: CaravanasVariants }
 }
 
 /// The board and the goal of a game of Mareas (R-MAR-1).
@@ -77,6 +78,41 @@ pub fn MareasScenario.index(v: MareasScenario) -> u8 {
     match v {
         .DosOrillas => 0
     }
+}
+
+/// The scenario of a game of Caravanas (CF-CFG-1).
+@derive(Copy, Eq)
+pub enum CaravanasScenario {
+    OpenRoad
+    Duel
+    Fair
+    RiverMills
+    Lanterns
+    CoastFires
+    Workshops
+}
+
+/// Every CaravanasScenario, in the order of the contract.
+pub const CARAVANAS_SCENARIO_ALL: [CaravanasScenario; 7] = [.OpenRoad, .Duel, .Fair, .RiverMills, .Lanterns, .CoastFires, .Workshops]
+
+pub fn CaravanasScenario.index(v: CaravanasScenario) -> u8 {
+    match v {
+        .OpenRoad => 0
+        .Duel => 1
+        .Fair => 2
+        .RiverMills => 3
+        .Lanterns => 4
+        .CoastFires => 5
+        .Workshops => 6
+    }
+}
+
+/// Small changes that go with any scenario (CF-CFG-1).
+@derive(Copy, Eq)
+pub struct CaravanasVariants {
+    pub chronicles: bool
+    pub gentle_robber: bool
+    pub harbour_guild: bool
 }
 
 /// Output of engine_new.
@@ -329,6 +365,7 @@ pub struct TradeProposal {
 @derive(Eq)
 pub enum ExpansionPhase {
     Mareas { phase: MareasPhase }
+    Caravanas { phase: CaravanasPhase }
 }
 
 /// What a game of Mareas waits for, beyond the phases of the base game.
@@ -344,10 +381,107 @@ pub struct GoodsOwed {
     pub count: u8
 }
 
+/// What a game of Caravanas waits for, beyond the phases of the base game.
+@derive(Eq)
+pub enum CaravanasPhase {
+    Bid { bids: Vec<CaravanasBid> }
+    March { guide: u8, steps: u8, used: Vec<u8> }
+    Gift { dice: [u8; 2], owed: Vec<CaravanasGiftOwed>, grow: bool }
+    Settlers { dice: [u8; 2] }
+}
+
+/// The bid of one seat (CF-LAN-2).
+@derive(Copy, Eq)
+pub struct CaravanasBid {
+    pub seat: u8
+    pub cards: Option<ResourceCounts>
+}
+
+/// Gifts that a seat still chooses (CF-GIFT-1).
+@derive(Copy, Eq)
+pub struct CaravanasGiftOwed {
+    pub seat: u8
+    pub count: u8
+}
+
 /// The part of the state that belongs to the expansion.
 @derive(Eq)
 pub enum ExpansionState {
     Mareas { scenario: MareasScenario, ships: Vec<Option<u8>> }
+    Caravanas { variants: CaravanasVariants, chronicles: Option<ChronicleBook>, event: Option<ChronicleEvent>, table: CaravanasTable }
+}
+
+/// The chronicles in the state (CF-CHR-1).
+@derive(Eq)
+pub struct ChronicleBook {
+    pub deck: Vec<[u8; 2]>
+    pub drawn: Vec<[u8; 2]>
+    pub next: ChronicleEvent
+}
+
+/// An event of the wheel of the chronicles, in its order (CF-CHR-3).
+@derive(Copy, Eq)
+pub enum ChronicleEvent {
+    FairWind
+    SoftRain
+    RoadCrew
+    Amnesty
+    DeepVein
+    Merchantmen
+    OpenHand
+}
+
+/// Every ChronicleEvent, in the order of the contract.
+pub const CHRONICLE_EVENT_ALL: [ChronicleEvent; 7] = [.FairWind, .SoftRain, .RoadCrew, .Amnesty, .DeepVein, .Merchantmen, .OpenHand]
+
+pub fn ChronicleEvent.index(v: ChronicleEvent) -> u8 {
+    match v {
+        .FairWind => 0
+        .SoftRain => 1
+        .RoadCrew => 2
+        .Amnesty => 3
+        .DeepVein => 4
+        .Merchantmen => 5
+        .OpenHand => 6
+    }
+}
+
+/// What lies on the table in the scenario of this game.
+@derive(Eq)
+pub enum CaravanasTable {
+    OpenRoad
+    Duel { favours: Vec<u8> }
+    Fair { coins: Vec<u32>, charters: Vec<u8>, prices: ResourceCounts, hex: u8, deals: u8 }
+    RiverMills { mills: Vec<u8>, keeper: Option<u8> }
+    Lanterns { caravan: u8, lanterns: Vec<u32>, guide: Option<u8> }
+    CoastFires { raiders: Vec<u8>, beacons: Vec<Option<u8>>, riders: Vec<CaravanasRider> }
+    Workshops { coins: Vec<u32>, wagons: Vec<CaravanasWagon>, open: Vec<CaravanasOrder>, closed: Vec<CaravanasOrder>, paved: Vec<u8> }
+}
+
+/// A rider on an edge (CF-FIRE-4).
+@derive(Copy, Eq)
+pub struct CaravanasRider {
+    pub edge: u8
+    pub seat: u8
+    pub rode: bool
+}
+
+/// The wagon of a player (CF-SHOP-3, CF-SHOP-4).
+@derive(Eq)
+pub struct CaravanasWagon {
+    pub corner: Option<u8>
+    pub level: u8
+    pub strength: u8
+    pub load: Vec<CaravanasOrder>
+    pub hosts: Vec<u8>
+    pub joined: Vec<CaravanasOrder>
+}
+
+/// Goods that one workshop sends to another (CF-SHOP-2).
+@derive(Copy, Eq)
+pub struct CaravanasOrder {
+    pub origin: u8
+    pub destination: u8
 }
 
 /// A typed error, only for the seat that made the move.
@@ -437,6 +571,7 @@ pub enum Move {
 @derive(Copy, Eq)
 pub enum ExpansionMove {
     Mareas { move_: MareasMove }
+    Caravanas { move_: CaravanasMove }
 }
 
 /// Every move that Mareas adds.
@@ -444,6 +579,31 @@ pub enum ExpansionMove {
 pub enum MareasMove {
     BuildShip { edge: u8 }
     ChooseGood { resource: Resource }
+}
+
+/// Every move that Caravanas adds.
+@derive(Copy, Eq)
+pub enum CaravanasMove {
+    PlaceBid { cards: ResourceCounts }
+    LeadCaravan { edge: u8 }
+    Camp
+    TakeGift { resource: Resource }
+    GrowRoad { edge: u8 }
+    GrowSettlement { corner: u8 }
+    BanishRobber
+    AskFavour { resource: Resource }
+    Sell { resource: Resource }
+    Buy { resource: Resource }
+    BuyCharter
+    BuildBridge { edge: u8 }
+    BuildMill { corner: u8 }
+    Recruit { edge: u8 }
+    Ride { origin: u8, target: u8 }
+    LoadOrder { order: CaravanasOrder }
+    Drive { edge: u8 }
+    RaiseWagon
+    Pave { edge: u8 }
+    BuyWithCoins { resource: Resource }
 }
 
 /// Output of engine_apply.
@@ -571,9 +731,10 @@ pub fn Award.index(v: Award) -> u8 {
 }
 
 /// An event that belongs to an expansion, for everyone.
-@derive(Copy, Eq)
+@derive(Eq)
 pub enum ExpansionEvent {
     Mareas { event: MareasEvent }
+    Caravanas { event: CaravanasEvent }
 }
 
 /// Every event that Mareas adds.
@@ -581,6 +742,64 @@ pub enum ExpansionEvent {
 pub enum MareasEvent {
     ShipBuilt { seat: u8, edge: u8 }
     GoodChosen { seat: u8, resource: Resource }
+}
+
+/// Every event that Caravanas adds.
+@derive(Eq)
+pub enum CaravanasEvent {
+    ChronicleDrawn { event: Option<ChronicleEvent>, shuffled: bool }
+    CardsGranted { gains: Vec<Gain> }
+    RobberBanished { seat: Option<u8>, origin: u8, hex: u8 }
+    GiftTaken { seat: u8, resource: Resource, source: CaravanasGiftSource }
+    FavoursGained { seat: u8, count: u8 }
+    SettlersRoad { seat: u8, edge: u8 }
+    SettlersSettlement { seat: u8, corner: u8 }
+    FairMoved { hex: u8, coins: Vec<CaravanasSeatCount> }
+    CardSold { seat: u8, resource: Resource, coins: u8 }
+    CardBought { seat: u8, resource: Resource, coins: u8 }
+    CharterBought { seat: u8, coins: u8 }
+    BridgeBuilt { seat: u8, edge: u8 }
+    MillBuilt { seat: u8, corner: u8 }
+    KeeperChanged { previous: Option<u8>, holder: u8 }
+    BidPlaced { seat: u8 }
+    BidsOpened { counts: Vec<u8>, guide: Option<u8>, paid: ResourceCounts }
+    CaravanLed { seat: u8, edge: u8, corner: u8, lantern: Option<u8> }
+    CaravanCamped { corner: u8, lanterns: Vec<CaravanasSeatCount> }
+    RaiderLanded { hex: u8, raiders: u8, beacon: Option<u8>, lost: Vec<Gain> }
+    RiderRecruited { seat: u8, edge: u8 }
+    RiderRode { seat: u8, origin: u8, target: u8 }
+    RaiderDriven { seat: u8, hex: u8, raiders: u8, resource: Option<Resource>, beacon: bool }
+    OrderLoaded { seat: u8, order: CaravanasOrder, opened: Option<CaravanasOrder>, shuffled: bool }
+    WagonDrove { seat: u8, edge: u8, corner: u8 }
+    OrderDelivered { seat: u8, order: CaravanasOrder, coins: u8, joined: bool, hosts: Vec<u8> }
+    WagonRaised { seat: u8, level: u8 }
+    RoadPaved { seat: u8, edge: u8 }
+}
+
+/// What a card from the supply was taken for.
+@derive(Copy, Eq)
+pub enum CaravanasGiftSource {
+    Gift
+    Favours
+    Coins
+}
+
+/// Every CaravanasGiftSource, in the order of the contract.
+pub const CARAVANAS_GIFT_SOURCE_ALL: [CaravanasGiftSource; 3] = [.Gift, .Favours, .Coins]
+
+pub fn CaravanasGiftSource.index(v: CaravanasGiftSource) -> u8 {
+    match v {
+        .Gift => 0
+        .Favours => 1
+        .Coins => 2
+    }
+}
+
+/// A number of something for one seat.
+@derive(Copy, Eq)
+pub struct CaravanasSeatCount {
+    pub seat: u8
+    pub count: u32
 }
 
 /// Final score of one player (R-WIN-6, O-VIEW-7).
@@ -767,12 +986,49 @@ pub struct DiscardOwed {
 @derive(Eq)
 pub enum ExpansionViewPhase {
     Mareas { phase: MareasPhase }
+    Caravanas { phase: CaravanasViewPhase }
+}
+
+/// What a game of Caravanas waits for, as everyone sees it.
+@derive(Eq)
+pub enum CaravanasViewPhase {
+    Bid { bids: Vec<CaravanasBidSeen> }
+    March { guide: u8, steps: u8, used: Vec<u8> }
+    Gift { dice: [u8; 2], owed: Vec<CaravanasGiftOwed>, grow: bool }
+    Settlers { dice: [u8; 2] }
+}
+
+/// Whether a seat has bid.
+@derive(Copy, Eq)
+pub struct CaravanasBidSeen {
+    pub seat: u8
+    pub placed: bool
 }
 
 /// The part of the view that belongs to the expansion.
 @derive(Eq)
 pub enum ExpansionView {
     Mareas { scenario: MareasScenario, ships: Vec<Option<u8>> }
+    Caravanas { variants: CaravanasVariants, chronicles: Option<ChroniclePage>, event: Option<ChronicleEvent>, table: CaravanasViewTable }
+}
+
+/// What everyone sees of the chronicles.
+@derive(Eq)
+pub struct ChroniclePage {
+    pub drawn: Vec<[u8; 2]>
+    pub next: ChronicleEvent
+}
+
+/// What lies on the table in the scenario of this game, as everyone sees it.
+@derive(Eq)
+pub enum CaravanasViewTable {
+    OpenRoad
+    Duel { favours: Vec<u8> }
+    Fair { coins: Vec<u32>, charters: Vec<u8>, prices: ResourceCounts, hex: u8, deals: u8 }
+    RiverMills { mills: Vec<u8>, keeper: Option<u8> }
+    Lanterns { caravan: u8, lanterns: Vec<u32>, guide: Option<u8> }
+    CoastFires { raiders: Vec<u8>, beacons: Vec<Option<u8>>, riders: Vec<CaravanasRider> }
+    Workshops { coins: Vec<u32>, wagons: Vec<CaravanasWagon>, open: Vec<CaravanasOrder>, closed: u8, paved: Vec<u8> }
 }
 
 /// Input of engine_legal.

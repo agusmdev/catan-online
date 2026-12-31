@@ -1,0 +1,121 @@
+/// What the parts of Caravanas must have beyond their shape, so that no rule can trap on one (CF-INV-3). Whether a
+/// game could have led there is for the tests.
+namespace engine
+
+const SOUND_MOST_COINS: u32 = 500
+
+pub fn caravanas_state_is_sound(state: State) -> bool {
+    let .Some(part) = state.caravanas() else { return false }
+    let seats = state.players.len()
+    if part.chronicles.is_some() != part.variants.chronicles { return false }
+    if part.chronicles is .Some(book) && (book.deck.len() + book.drawn.len() != 36 || (book.deck.is_empty() && !chronicles_closed(book.drawn))) { return false }
+    if !caravanas_table_is_sound(part.table, state.board, state.buildings, seats) { return false }
+    if part.table is .Workshops { closed, .. } && closed.len() > 0 && !caravanas_orders_are_sound(closed, state.buildings.len()) { return false }
+    let .Expansion { turn, phase: outer } = state.phase else { return true }
+    let .Caravanas { phase } = outer else { return false }
+    // They come before or after a roll, and a partner never rolls (CF-CFG-4).
+    if turns_is_paired(turn.number, seats) { return false }
+    match phase {
+        .Bid { bids } => {
+            if bids.len() != seats || !(part.table is .Lanterns { .. }) { return false }
+            for seat in 0..seats {
+                if bids[seat].seat != seat { return false }
+                if bids[seat].cards is .Some(cards) && (cards.total() > 5 || !state.players[seat].resources.holds(cards)) { return false }
+            }
+            caravanas_must_act(phase, turn).len() > 0
+        }
+        .March { guide, used, .. } => caravanas_march_is_sound(part.table, guide, used, seats, state.roads.len())
+        .Gift { owed, .. } => caravanas_owed_is_sound(owed, seats) && !state.supply.is_empty()
+        .Settlers { .. } => part.table is .Duel { .. } && duel_can_grow(state)
+    }
+}
+
+pub fn caravanas_view_is_sound(all: PublicView) -> bool {
+    let .Some(part) = all.caravanas() else { return false }
+    let seats = all.players.len()
+    if !caravanas_table_is_sound(part.table, all.board, all.buildings, seats) { return false }
+    let .Expansion { turn, phase: outer } = all.phase else { return true }
+    let .Caravanas { phase } = outer else { return false }
+    if turns_is_paired(turn.number, seats) { return false }
+    match phase {
+        .Bid { bids } => {
+            if bids.len() != seats || !(part.table is .Lanterns { .. }) { return false }
+            for seat in 0..seats {
+                if bids[seat].seat != seat { return false }
+            }
+            true
+        }
+        .March { guide, used, .. } => caravanas_march_is_sound(part.table, guide, used, seats, all.roads.len())
+        .Gift { owed, .. } => caravanas_owed_is_sound(owed, seats)
+        .Settlers { .. } => part.table is .Duel { .. }
+    }
+}
+
+priv fn caravanas_march_is_sound(table: CaravanasTable, guide: u8, used: [u8], seats: u64, edges: u64) -> bool {
+    let .Lanterns { caravan, .. } = table else { return false }
+    let way = false
+    for edge in corner_edges(frame_of(edges), caravan) {
+        if !caravanas_has(used, edge) { way = true }
+    }
+    guide < seats && way
+}
+
+priv fn caravanas_owed_is_sound(owed: [CaravanasGiftOwed], seats: u64) -> bool { seats_ascend([one.seat for one in owed], seats) }
+
+priv fn caravanas_orders_are_sound(orders: [CaravanasOrder], corners: u64) -> bool {
+    let count = workshops_corners(is_large_board(corners)).len()
+    for order in orders {
+        if order.origin >= count || order.destination >= count || order.origin == order.destination { return false }
+    }
+    true
+}
+
+priv fn caravanas_ascends(list: [u8], below: u64) -> bool {
+    for i in 0..list.len() {
+        if list[i] >= below || (i > 0 && list[i - 1] >= list[i]) { return false }
+    }
+    true
+}
+
+priv fn caravanas_purses_are_sound(coins: [u32], seats: u64) -> bool {
+    for one in coins {
+        if one > SOUND_MOST_COINS { return false }
+    }
+    coins.len() == seats
+}
+
+priv fn caravanas_table_is_sound(table: CaravanasTable, board: Board, buildings: [Option<Building>], seats: u64) -> bool {
+    let corners = buildings.len()
+    let edges = edges_on(frame_of(corners)).to_u64()
+    match table {
+        .OpenRoad => true
+        .Duel { favours } => favours.len() == seats && seats == 2
+        .Fair { coins, charters, hex, .. } => caravanas_purses_are_sound(coins, seats) && charters.len() == seats && fair_ring(is_large_board(corners)).contains(hex)
+        .RiverMills { mills, keeper } => {
+            for corner in mills {
+                if corner >= corners || buildings[corner].is_none() { return false }
+            }
+            caravanas_ascends(mills, corners) && (keeper ?? 0) < seats
+        }
+        .Lanterns { caravan, lanterns, guide } => caravan < corners && lanterns.len() == seats && (guide ?? 0) < seats
+        .CoastFires { raiders, beacons, riders } => {
+            if raiders.len() != board.hexes.len() || beacons.len() != board.hexes.len() || !caravanas_ascends([one.edge for one in riders], edges) { return false }
+            for one in riders {
+                if one.seat >= seats { return false }
+            }
+            for hex in 0..raiders.len().to_u8() {
+                let used = raiders[hex] > 0 || beacons[hex].is_some()
+                if used && (board.hexes[hex] == .Desert || !coast_is_coastal(raiders.len(), hex)) { return false }
+                if (raiders[hex] > 0 && beacons[hex].is_some()) || (beacons[hex] ?? 0) >= seats { return false }
+            }
+            true
+        }
+        .Workshops { coins, wagons, open, paved, .. } => {
+            if !caravanas_purses_are_sound(coins, seats) || wagons.len() != seats { return false }
+            for wagon in wagons {
+                if (wagon.corner ?? 0) >= corners || !caravanas_orders_are_sound(wagon.load, corners) || !caravanas_orders_are_sound(wagon.joined, corners) || !seats_ascend(wagon.hosts, seats) { return false }
+            }
+            caravanas_ascends(paved, edges) && caravanas_orders_are_sound(open, corners)
+        }
+    }
+}

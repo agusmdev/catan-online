@@ -35,11 +35,11 @@ pub fn corner_on_land(board: Board, corner: u8) -> bool {
 
 /// Whether the edge has room for a road (R-BLD-3): nothing lies on it, and it is on land.
 pub fn State.takes_road(state: State, edge: u8) -> bool {
-    state.roads[edge].is_none() && edge_on_land(state.board, edge) && !(state.expansion is .Some(part) && part.takes_edge(edge))
+    state.roads[edge].is_none() && edge_on_land(state.board, edge) && !(state.expansion is .Some(part) && part.takes_edge(state.roads.len(), edge))
 }
 
 pub fn PublicView.takes_road(all: PublicView, edge: u8) -> bool {
-    all.roads[edge].is_none() && edge_on_land(all.board, edge) && !(all.expansion is .Some(part) && part.takes_edge(edge))
+    all.roads[edge].is_none() && edge_on_land(all.board, edge) && !(all.expansion is .Some(part) && part.takes_edge(all.roads.len(), edge))
 }
 
 /// Whether one of the player's roads touches the corner (R-BLD-5).

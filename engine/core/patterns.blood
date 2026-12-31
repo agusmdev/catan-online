@@ -34,6 +34,9 @@ pub fn pattern_config(mode: BoardMode, colours: Vec<Colour>, mut r: Reader) {
     r.note(!seats_need_large(colours.len()) && (colours.contains(.Green) || colours.contains(.Brown)), .Other)
 }
 
+/// Two players need an expansion for two (R-COMP-1, CF-CFG-1). engine_new asks it for the rest (expansion_takes).
+pub fn pattern_players(config: Config, expansion: Option<ExpansionChoice>, mut r: Reader) { r.note(config.colours.len() == 2 && !(expansion is .Some(one) && one is .Caravanas { .. }), .Other) }
+
 pub fn pattern_unique<T: std.Eq>(items: Vec<T>, mut r: Reader) {
     for i in 0..items.len() {
         for j in 0..i { r.note(items[i] == items[j], .Other) }

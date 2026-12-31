@@ -1,0 +1,14 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "caravanas",
+    "event": {
+      "type": "order_delivered",
+      "seat": 0,
+      "order": {"origin": 2, "destination": 0},
+      "coins": 3,
+      "joined": true,
+      "hosts": [2]
+    }
+  }
+}

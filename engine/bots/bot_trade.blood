@@ -5,11 +5,11 @@
 /// more: once refused, nothing leads back to it. That is how a bot without memory does not repeat itself.
 namespace engine
 
-/// Points on the table from which a player gets no more cards from a bot.
-const BOT_NEARLY_WON: u32 = 8
+/// A player who lacks only this many points on the table gets no more cards from a bot.
+const BOT_NEARLY_WON: u32 = 2
 
 /// Whether the bot trades with this player at all.
-priv fn bot_trade_partner(view: SeatView, seat: u8) -> bool { view.public.players[seat].public_points < BOT_NEARLY_WON }
+priv fn bot_trade_partner(view: SeatView, seat: u8) -> bool { view.public.players[seat].public_points + BOT_NEARLY_WON < expansion_points_to_win(view.public.choice()) }
 
 /// What a trade must gain, in thousandths of a point.
 priv fn bot_trade_margin(b: BotSight, seat: u8) -> i64 {
@@ -78,7 +78,8 @@ pub fn bot_trade_offer(b: BotSight, view: SeatView, goal: BotGoal, ticks: i64, t
         }
     }
     // After the goal is built, or if a counteroffer changes the goal.
-    if bot_trade_returns(spare, one, get) || bot_trade_returns(b.hand.plus(get), one, get) { return .None }
+    let others = expansion_costs(view.public)
+    if bot_trade_returns(spare, one, get, others) || bot_trade_returns(b.hand.plus(get), one, get, others) { return .None }
     let .Some(open) = trade.offer else {
         // The supply may sell the card too. Then a refusal is followed by more moves, and must leave nothing to repeat.
         if ticks == 0 && spare.by[heap] > 1 { return .None }
@@ -92,9 +93,10 @@ pub fn bot_trade_offer(b: BotSight, view: SeatView, goal: BotGoal, ticks: i64, t
 
 /// Whether this hand could lead to the same offer again: something lacks just that card, with the card to give
 /// still to spare. Any other trade in between only leaves less.
-priv fn bot_trade_returns(hand: ResourceCounts, give: ResourceCounts, get: ResourceCounts) -> bool {
+priv fn bot_trade_returns(hand: ResourceCounts, give: ResourceCounts, get: ResourceCounts, others: Vec<ResourceCounts> = []) -> bool {
     let far = COST_SETTLEMENT.plus(COST_ROAD)
-    let costs: [ResourceCounts; 6] = [COST_SETTLEMENT, far, far.plus(COST_ROAD), far.plus(COST_ROAD).plus(COST_ROAD), COST_CITY, COST_DEVELOPMENT]
+    let costs: Vec<ResourceCounts> = [COST_SETTLEMENT, far, far.plus(COST_ROAD), far.plus(COST_ROAD).plus(COST_ROAD), COST_CITY, COST_DEVELOPMENT]
+    for cost in others { costs.push(cost) }
     for cost in costs {
         if !hand.holds(cost) && hand.plus(get).holds(cost.plus(give)) { return true }
     }

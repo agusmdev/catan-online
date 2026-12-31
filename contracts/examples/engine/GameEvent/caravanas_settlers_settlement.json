@@ -1,0 +1,4 @@
+{
+  "type": "expansion",
+  "event": {"type": "caravanas", "event": {"type": "settlers_settlement", "seat": 0, "corner": 10}}
+}

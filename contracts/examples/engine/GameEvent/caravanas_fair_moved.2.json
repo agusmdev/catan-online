@@ -1,0 +1,7 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "caravanas",
+    "event": {"type": "fair_moved", "hex": 5, "coins": [{"seat": 2, "count": 2}]}
+  }
+}
