@@ -13,7 +13,12 @@ import { CardPicker } from '@/features/game/hand/CardPicker'
 import { countOf, mapResources, NO_RESOURCES, totalOf } from '@/features/game/hand/resources'
 import type { Play } from '@/features/game/screen/table'
 import { Choice } from '@/features/game/trade/SupplyTrade'
-import { GOOD_VALUES, type MurallasCard, type MurallasEdict } from '@/lib/engine/contract'
+import {
+  GOOD_VALUES,
+  type CardKind,
+  type MurallasCard,
+  type MurallasEdict,
+} from '@/lib/engine/contract'
 import { murallasOf, type OwnMove } from './facts'
 import { RULES } from './rules'
 import { EdictPicture } from './signs'
@@ -37,9 +42,13 @@ function Feast({ options, onChange }: ChoiceProps) {
   const pairs = options.flatMap(({ edict, move }) =>
     edict.type === 'town_feast' ? [{ cards: edict.cards, move }] : []
   )
-  const most = mapResources(kind =>
-    Math.max(0, ...pairs.map(pair => pair.cards.filter(card => card === kind).length))
+  const inPair = (pair: readonly CardKind[], kind: CardKind) =>
+    pair.filter(card => card === kind).length
+  // Only what makes a pair with the good that is chosen already: not every pair does something.
+  const open = pairs.filter(pair =>
+    GOOD_VALUES.every(good => inPair(pair.cards, good) >= countOf(cards, good))
   )
+  const most = mapResources(kind => Math.max(0, ...open.map(pair => inPair(pair.cards, kind))))
   return (
     <CardPicker
       label={ask.feast}

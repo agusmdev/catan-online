@@ -644,6 +644,32 @@ test.describe('a real turn on a phone', () => {
     await expect(strip(seam.page)).toHaveAccessibleName(new RegExp(words.siege.day(2)))
   })
 
+  test('a feast offers no two goods that would do nothing', async ({ api, loginAs }) => {
+    // The supply has only ale, and no rival has a city that could take the one that is paid.
+    const { game, page } = await play({ api, loginAs }, ['with_edict', 'town_feast'], state => {
+      state.expansion.walls = [CITY.named]
+      state.expansion.ruins = [8, 9, 23, 25]
+      hold(state, 0, { ale: 2 })
+      hold(state, 1, { tile: 14 })
+      hold(state, 2, { steel: 14 })
+    })
+    const { board } = words
+    await edicts(page).click()
+    await button(page, board.proclaimNamed('town_feast')).click()
+    const feast = page.getByRole('dialog', { name: board.dialog.title('town_feast') })
+    const [tile, ale, steel] = [0, 1, 2].map(good => feast.locator('[data-add]').nth(good))
+    const isOff = (good: typeof tile, off: boolean) =>
+      expect(good).toHaveAttribute('aria-disabled', `${off}`)
+    for (const good of [tile, ale, steel]) await isOff(good, false)
+    await tile.click()
+    for (const good of [tile, steel]) await isOff(good, true)
+    await isOff(ale, false)
+    await ale.click()
+    await feast.getByRole('button', { name: board.proclaim }).click()
+    await expect.poll(() => wallsOf(game).turn.proclaimed).toBe(true)
+    expect(handOf(game).ale).toBe(2)
+  })
+
   test('an edict without its quarter costs a good more', async ({ api, loginAs }) => {
     const { game, page } = await play({ api, loginAs }, ['with_edict', 'ambush'], state => {
       const { quarters } = state.expansion
