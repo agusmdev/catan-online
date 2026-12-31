@@ -74,7 +74,7 @@ pub fn bot_step(goal: BotGoal) -> (Move, ResourceCounts) {
     if goal.roads > 0 { return (.BuildRoad(goal.edge), COST_ROAD) }
     match goal.aim {
         .Settlement { corner } => (.BuildSettlement(corner), COST_SETTLEMENT)
-        .City { corner } => (.BuildCity(corner), COST_CITY)
+        .City { corner } => (.BuildCity(corner), goal.cost)
         .Development | .Route => (.BuyDevelopment, COST_DEVELOPMENT)
         .Other { move_ } => (move_, goal.cost)
     }

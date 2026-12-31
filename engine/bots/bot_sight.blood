@@ -6,7 +6,7 @@ namespace engine
 
 pub const BOT_CARD: i64 = 288
 
-/// The cards that this bot plans and trades with. An expansion with more kinds brings a bot of its own.
+/// The cards that this bot plans and trades with. What it does with the goods of an expansion is in the folder of that one.
 pub const BOT_KINDS: [CardKind; 5] = [.Wood, .Brick, .Wool, .Wheat, .Ore]
 
 /// What a player can spend and expects to receive.
@@ -65,6 +65,8 @@ pub struct BotSight {
     /// The rates that a building on each corner gives.
     pub ports: [[i64; 5]; 254]
     pub hand: ResourceCounts
+    /// What one good of each kind in the hand is worth, in a game that has them.
+    pub goods: [i64; 3] = [0; 3]
     /// One for each seat. `cards` is only known for the own one.
     pub sides: [BotSide; 6]
     /// Resource cards in each hand.
@@ -154,10 +156,10 @@ pub fn bot_sight(view: SeatView, style: BotStyle) -> BotSight {
     }
     for i in 0..5u64 { b.sides[view.seat].cards[i] = view.own.resources.by[i].to_i64() * BOT_CARD }
     b.horizon = std.num.max(target - most, 1) * style.pace
-    b.paths = expansion_bot_paths(view, b, view.seat, true) ?? bot_paths(all.buildings, b.roads, view.seat, 3)
+    b.paths = expansion_bot_paths(view, b, view.seat, true) ?? bot_paths(all.buildings, b.roads, b.barred, view.seat, 3)
     for seat in 0..b.seats {
         if seat == view.seat { continue }
-        let theirs = expansion_bot_paths(view, b, seat, false) ?? bot_paths(all.buildings, b.roads, seat, 2)
+        let theirs = expansion_bot_paths(view, b, seat, false) ?? bot_paths(all.buildings, b.roads, all.barred(seat), seat, 2)
         for corner in 0..corners { b.rival[corner] = std.num.min(b.rival[corner], theirs.far[corner]) }
     }
     expansion_bot_sight(view, mut b)
@@ -186,7 +188,7 @@ pub fn bot_better_rates(one: [i64; 5], two: [i64; 5]) -> [i64; 5] {
 }
 
 /// Walks out from the player's network along free edges (R-BLD-4), up to `limit` roads.
-priv fn bot_paths(buildings: [Option<Building>], roads: [Option<u8>], seat: u8, limit: u8) -> BotPaths {
+priv fn bot_paths(buildings: [Option<Building>], roads: [Option<u8>], barred: Vec<u8>, seat: u8, limit: u8) -> BotPaths {
     let paths = BotPaths { far: [BOT_TOO_FAR; 254], edge: [BOT_NO_EDGE; 254] }
     let frame = frame_of(buildings.len())
     for corner in 0..corners_on(frame) {
@@ -194,7 +196,7 @@ priv fn bot_paths(buildings: [Option<Building>], roads: [Option<u8>], seat: u8, 
     }
     for steps in 0..limit {
         for corner in 0..corners_on(frame) {
-            if paths.far[corner] != steps || (buildings[corner] is .Some(b) && b.seat != seat) { continue }
+            if paths.far[corner] != steps || (buildings[corner] is .Some(b) && b.seat != seat) || barred.contains(corner) { continue }
             for edge in corner_edges(frame, corner) {
                 let next = edge_far_end(frame, edge, corner)
                 if roads[edge].is_some() || paths.far[next] <= steps + 1 { continue }
