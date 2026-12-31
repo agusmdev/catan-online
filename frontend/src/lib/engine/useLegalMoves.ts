@@ -1,6 +1,6 @@
-import { createContext, use, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { SeatView, View } from './contract'
-import { loadEngine, type Engine, type EngineFailure } from './engine'
+import { loadEngine, type EngineFailure } from './engine'
 import { lookUp, type LegalLookup } from './legal-lookup'
 import { refusedVersion } from './version'
 
@@ -24,10 +24,6 @@ interface Answer {
   failure: EngineFailure['error'] | null
 }
 
-/** Who says what is legal under it. Only a page for developers has another one than the rules engine. */
-export const EngineContext =
-  createContext<() => Promise<Pick<Engine, 'legal'> | EngineFailure>>(loadEngine)
-
 /** The waits before the engine file is tried again, for a view that stays on screen. */
 const RETRY_AFTER = [1_000, 3_000, 10_000, 30_000, 60_000]
 
@@ -44,11 +40,9 @@ function afterPaint(): Promise<void> {
 
 /**
  * What the viewer may do now. Pass the view object as it arrived: the engine runs once for each new
- * object, after the update is on screen. `given` is only for the developer page.
+ * object, after the update is on screen. `load` is only for the developer page.
  */
-export function useLegalMoves(view: View | null, given?: typeof loadEngine): LegalMovesState {
-  const usual = use(EngineContext)
-  const load = given ?? usual
+export function useLegalMoves(view: View | null, load = loadEngine): LegalMovesState {
   const [answer, setAnswer] = useState<Answer | null>(null)
   const seatView = view?.type === 'seat' ? view : null
 

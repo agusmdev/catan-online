@@ -1,10 +1,32 @@
 /**
- * Murallas y Estandartes on the screen, over the examples of /dev/murallas. They bring their own legal
- * moves, and nobody answers a move there: a spec reads what the screen would send. Games on the real
- * server come with the rules in the engine.
+ * Murallas y Estandartes: first the screen over the examples of /dev/murallas, where nobody answers a
+ * move and a spec reads what the page would send. Then games on the real server, made in
+ * support/murallas.ts.
  */
 import { later, t } from '../src/i18n/es'
-import { expect, gamePage, test, type Page } from './fixtures'
+import type { GameStatistics, ReplayPage } from '../src/types/finished-game'
+import {
+  authHeaders,
+  createGuest,
+  expect,
+  gamePage,
+  storeFinishedGame,
+  test,
+  type APIRequestContext,
+  type Page,
+  type TestUser,
+} from './fixtures'
+import { readState } from './support/game-state'
+import {
+  ask,
+  goOnFrom,
+  handOf,
+  hold,
+  MURALLAS,
+  startRoom,
+  wallsOf,
+  type WallsState,
+} from './support/murallas'
 
 const text = t.murallas
 const { actions } = t.game.screen
@@ -320,6 +342,14 @@ for (const [width, height] of [
   })
 }
 
+test('with six players the siege takes two lines of a small phone, and no more', async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE)
+  await open(page, 'seis')
+  expect((await strip(page).boundingBox())!.height).toBeLessThanOrEqual(48)
+})
+
 test('a base game loads no code of the expansion', async ({ page }) => {
   const scripts: Promise<string>[] = []
   page.on('response', response => {
@@ -332,4 +362,354 @@ test('a base game loads no code of the expansion', async ({ page }) => {
   expect(await has()).toBe(false)
   await open(page, 'turno')
   expect(await has()).toBe(true)
+})
+
+test('every number that the texts and panels say is that of the rules engine', async ({ page }) => {
+  await page.goto('/dev/murallas')
+  const said = JSON.parse((await page.getByTestId('rules').textContent()) ?? '')
+  expect(said).toEqual(await ask('rules'))
+})
+
+// ---------------------------------------------------------------------------------------------------
+
+type LoginAs = (user: TestUser) => Promise<Page>
+
+/** A person at a real game that goes on from this position, with bots in the other seats. */
+async function play(
+  { api, loginAs }: { api: APIRequestContext; loginAs: LoginAs },
+  position: string[],
+  change?: (state: WallsState) => void
+) {
+  const user = await createGuest(api)
+  const { game } = await startRoom(api, user)
+  await goOnFrom(game, position, change)
+  const page = await loginAs(user)
+  await page.goto(`/partida/${game}`)
+  await expect(boardOf(page)).toBeVisible()
+  return { game, page, user }
+}
+
+/** The end of the own turn begins a round: the raid goes on by a day. */
+const endsTheRound = (state: WallsState) => {
+  state.phase.turn.first = 1
+}
+const CITY = { named: 44, plain: 45 }
+const me = { name: '', me: true }
+/** Sends the piece on trial. */
+const place = (page: Page, action: string) => button(page, t.placing.here(action))
+/** Here the panel of the siege is whole. */
+const WIDE = { viewport: { width: 1440, height: 900 } }
+
+test('a room with bots: the host starts it, and the raid is on the table from the start', async ({
+  api,
+  loginAs,
+}) => {
+  const ana = await createGuest(api)
+  const { room_id } = (await (
+    await api.post('/rooms', {
+      headers: authHeaders(ana),
+      data: { board: 'variable', players: 3, turn_seconds: 90, bots: 'easy', expansion: MURALLAS },
+    })
+  ).json()) as { room_id: string }
+  const page = await loginAs(ana)
+  await page.goto(`/sala/${room_id}`)
+  for (const left of [2, 1]) {
+    const add = page.getByRole('button', { name: new RegExp(`^${t.room.seats.addBot}`) })
+    await expect(add).toHaveCount(left)
+    await add.first().click()
+  }
+  await page.getByRole('button', { name: t.room.begin.action }).click()
+  await expect(page).toHaveURL(`/partida/${room_id}`)
+  await expect(boardOf(page)).toBeVisible()
+  await expect(page.getByText(words.siege.nobody)).toBeVisible()
+  await expect(gamePage(page).roll).toBeVisible()
+  await edicts(page).click()
+  await expect(panel(page, words.board.title).getByText(words.board.blocked.waiting)).toHaveCount(3)
+})
+
+test.describe('a real turn on a phone', () => {
+  test.use({ viewport: PHONE })
+
+  test('make, open, wall, recruit, march and an edict without a target', async ({
+    api,
+    loginAs,
+  }) => {
+    const { game, page } = await play({ api, loginAs }, ['with_edict', 'full_kilns'], state => {
+      state.expansion.turn.worked = []
+      hold(state, 0, { wood: 3, brick: 1, wool: 1, wheat: 4, ore: 1, tile: 1 })
+    })
+    const { cities, piece, board } = words
+    await button(page, cities.button).click()
+    const sheet = panel(page, cities.title)
+    const plain = sheet.locator(`[data-city="${CITY.plain}"]`)
+    await plain.getByRole('button', { name: new RegExp(`^${cities.make('ale')}`) }).click()
+    await expect(plain.getByText(cities.worked)).toBeVisible()
+    await plain.getByRole('button', { name: new RegExp(`^${cities.open('fair')}`) }).click()
+    await expect(plain.getByText(cities.isOpen, { exact: true })).toBeVisible()
+    await plain.getByRole('button', { name: new RegExp(`^${cities.wall}`) }).click()
+    await expect(plain.getByText(cities.hasWall)).toBeVisible()
+    await page.keyboard.press('Escape')
+    expect(wallsOf(game)).toMatchObject({ quarters: { fair: [8, 44, 45] }, walls: [9, 44, 45] })
+
+    await button(page, actions.build).click()
+    await button(page, t.hand.buy.offerNamed(piece.recruit.confirm, piece.recruit.name)).click()
+    await page.locator('[data-target="hex-14"]').press('Enter')
+    await place(page, piece.recruit.confirm).click()
+    const mine = page.locator('[data-banner$="-0"]')
+    await expect(page.locator('[data-banner="14-0"]')).toBeVisible()
+    const marching = await page.locator('[data-banner="14-0"]').elementHandle()
+
+    await button(page, actions.build).click()
+    await button(page, t.hand.buy.offerNamed(piece.march.confirm, piece.march.name)).click()
+    await page.locator('[data-target="hex-14"]').press('Enter')
+    await page.locator('[data-target="hex-16"]').press('Enter')
+    await place(page, piece.march.confirm).click()
+    await expect(page.locator('[data-banner="16-0"]')).toBeVisible()
+    // It is the same element, so it glides there.
+    expect(await marching?.getAttribute('data-banner')).toBe('16-0')
+    await expect(mine).toHaveCount(2)
+
+    await edicts(page).click()
+    const { proclaimNamed, blocked } = board
+    await button(page, proclaimNamed('full_kilns')).click()
+    await expect(panel(page, board.title).getByText(blocked.proclaimed)).toHaveCount(3)
+    await page.keyboard.press('Escape')
+    await button(page, cities.button).click()
+    await expect(plain.getByText(cities.ready)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await gamePage(page).end.click()
+    await expect.poll(() => readState(game).phase.turn?.active).not.toBe(0)
+  })
+
+  test('an edict with a target on the board, and one with a question', async ({ api, loginAs }) => {
+    const { board, piece } = words
+    const seam = await play({ api, loginAs }, ['with_edict', 'good_seam'])
+    await edicts(seam.page).click()
+    await button(seam.page, board.proclaimNamed('good_seam')).click()
+    // The hills between both cities give 2 for each.
+    const { brick } = handOf(seam.game)
+    await seam.page.locator('[data-target="hex-17"]').press('Enter')
+    await place(seam.page, piece.good_seam.confirm).click()
+    await expect.poll(() => handOf(seam.game).brick).toBe(brick + 4)
+
+    await goOnFrom(seam.game, ['with_edict', 'scouts'], ({ expansion }) => {
+      expansion.raid.day = 4
+    })
+    await seam.page.reload()
+    await edicts(seam.page).click()
+    await button(seam.page, board.proclaimNamed('scouts')).click()
+    const scouts = seam.page.getByRole('dialog', { name: board.dialog.title('scouts') })
+    // Two days forward end where one does, so there is no way to choose them.
+    await expect(scouts.getByRole('radio')).toHaveCount(3)
+    await expect(scouts.getByText(board.dialog.reaches(5))).toHaveCount(1)
+    const back = scouts.locator('label').filter({ hasText: board.dialog.back(2) })
+    await expect(back).toContainText(board.dialog.reaches(2))
+    await back.click()
+    await scouts.getByRole('button', { name: board.proclaim }).click()
+    await expect.poll(() => wallsOf(seam.game).raid.day).toBe(2)
+    await seam.page.keyboard.press('Escape')
+    await expect(strip(seam.page)).toHaveAccessibleName(new RegExp(words.siege.day(2)))
+  })
+
+  test('goods are changed with the supply, and discarded after a 7', async ({ api, loginAs }) => {
+    const { game, page } = await play({ api, loginAs }, ['main'])
+    const { tile = 0, ore } = handOf(game)
+    await button(page, actions.trade).click()
+    await page.getByRole('tab', { name: t.trade.tabs.supply }).click()
+    const choose = (group: string, name: string) =>
+      page
+        .getByRole('group', { name: group })
+        .locator('label')
+        .filter({ has: page.getByRole('radio', { name: new RegExp(`^${name}`) }) })
+        .click()
+    await choose(t.trade.supply.give, t.terms.tile.title)
+    await choose(t.trade.supply.receive, t.terms.ore.title)
+    await button(page, t.trade.supply.swapFor({ tile: 2 }, { ore: 1 })).click()
+    await expect.poll(() => handOf(game)).toMatchObject({ ore: ore + 1 })
+    expect(handOf(game).tile ?? 0).toBe(tile - 2)
+
+    await goOnFrom(game, ['discard'])
+    await page.reload()
+    const { discard } = t.robber
+    await expect(button(page, discard.confirm(4))).toBeDisabled()
+    const add = page.locator('[data-add]')
+    // In the order of the hand: five resources, and then the goods.
+    for (const good of [5, 5, 6, 6]) await add.nth(good).click()
+    await button(page, discard.confirm(4)).click()
+    await expect.poll(() => handOf(game)).toMatchObject({ wood: 1, tile: 2, ale: 2 })
+  })
+})
+
+test.describe('a real game on a wide table', () => {
+  test.use(WIDE)
+
+  test('a city holds with the banners of another player, who takes the laurel', async ({
+    api,
+    loginAs,
+  }) => {
+    const { game, page } = await play({ api, loginAs }, ['before_the_attack'], state => {
+      endsTheRound(state)
+      state.phase.turn.active = 0
+    })
+    const saviour = { name: 'Bot (naranja)', me: false }
+    await expect(page.getByText(words.siege.holdsShort(saviour))).toBeVisible()
+    await gamePage(page).end.click()
+    const told = words.news.attack({
+      owner: me,
+      laurel: saviour,
+      held: true,
+      strength: 4,
+      defence: 6,
+    })
+    // Over the hand, and beside the board, where no 7 takes it away.
+    await expect(page.getByText(told)).toHaveCount(2)
+    expect(wallsOf(game)).toMatchObject({ laurels: [0, 0, 2], ruins: [8] })
+    expect(wallsOf(game).raid.attacks).toBe(3)
+  })
+
+  test('a city falls: why, what is left of it, and what the repair costs', async ({
+    api,
+    loginAs,
+  }) => {
+    const { game, page } = await play({ api, loginAs }, ['before_the_attack'], state => {
+      endsTheRound(state)
+      state.phase.turn.active = 0
+      state.expansion.walls = [9]
+      state.expansion.banners = [{ hex: 16, seat: 0, rank: 1 }]
+      // Too few cards for a 7 to ask for some.
+      hold(state, 0, { wood: 1 })
+    })
+    await expect(page.getByText(words.siege.fallsShort(2))).toBeVisible()
+    await gamePage(page).end.click()
+    const attack = { owner: me, laurel: null, held: false, strength: 4, defence: 2 }
+    await expect(page.getByText(words.news.attack(attack)).first()).toBeVisible()
+    await expect(page.getByText(words.news.bannerHome)).toBeVisible()
+    await expect(page.locator('[data-sprite="murallas/ruin-blue"]')).toHaveCount(1)
+    await expect(page.locator('[data-banner]')).toHaveCount(0)
+    await button(page, words.cities.button).click()
+    const ruin = panel(page, words.cities.title).locator(`[data-city="${CITY.named}"]`)
+    await expect(ruin.getByText(words.cities.ruined)).toBeVisible()
+    await expect(ruin.getByRole('button', { name: words.cities.repair })).toBeDisabled()
+
+    await goOnFrom(game, ['main'], ({ expansion }) => {
+      Object.assign(expansion, { ruins: [CITY.named], walls: [] })
+      expansion.raid.target = 9
+    })
+    await page.reload()
+    await button(page, words.cities.button).click()
+    await ruin.getByRole('button', { name: new RegExp(`^${words.cities.repair}`) }).click()
+    await expect(ruin.getByText(words.cities.isOpen, { exact: true })).toHaveCount(3)
+    expect(wallsOf(game).ruins).toEqual([])
+  })
+
+  test('13 points win at once, and the results say what they are made of', async ({
+    api,
+    loginAs,
+  }) => {
+    const { page } = await play({ api, loginAs }, ['main'], state => {
+      const { expansion } = state
+      expansion.quarters = { works: [44, 45], fair: [44, 45], watch: [44] }
+      expansion.landmarks = { works: 44, fair: null, watch: null }
+      Object.assign(expansion, { laurels: [5, 0, 0], ruins: [] })
+      Object.assign(expansion.raid, { campaign: 7, attacks: 6 })
+      hold(state, 0, { steel: 3 })
+    })
+    await button(page, words.cities.button).click()
+    const plain = panel(page, words.cities.title).locator(`[data-city="${CITY.plain}"]`)
+    await plain.getByRole('button', { name: new RegExp(`^${words.cities.open('watch')}`) }).click()
+    const results = page.getByRole('dialog', { name: t.game.screen.over.youWon })
+    await expect(results.getByRole('img', { name: t.design.parts.points(13) })).toBeVisible()
+    const had = { laurels: 5, landmarks: 1, thriving: 2, ruins: 0 }
+    await expect(results.getByText(words.seat.result(had))).toBeVisible()
+  })
+
+  test('after the last campaign whoever leads wins when their turn starts', async ({
+    api,
+    loginAs,
+  }) => {
+    const { page, game } = await play({ api, loginAs }, ['main'], state => {
+      endsTheRound(state)
+      // The ninth campaign ends with this turn, and seat 1 begins without the lead.
+      Object.assign(state.expansion.raid, { campaign: 9, day: 5, attacks: 7, target: 9 })
+      state.expansion.laurels = [4, 0, 0]
+      for (const seat of [1, 2]) hold(state, seat, {})
+    })
+    await gamePage(page).end.click()
+    await expect(page.getByText(words.siege.homeGoal(11), { exact: true })).toBeVisible()
+    expect(wallsOf(game).raid.campaign).toBe(10)
+    await expect(page.getByRole('dialog', { name: t.game.screen.over.youWon })).toBeVisible({
+      timeout: 25_000,
+    })
+  })
+})
+
+test('who watches a real game sees the raid and the edicts, and its moves late', async ({
+  api,
+  loginAs,
+}) => {
+  const [ana, eva] = [await createGuest(api), await createGuest(api)]
+  const { game, code } = await startRoom(api, ana, { spectators: true })
+  const [host, watcher] = [await loginAs(ana), await loginAs(eva)]
+  await Promise.all([host.goto(`/partida/${game}`), watcher.goto(`/mirar/${code}`)])
+  await expect(boardOf(watcher)).toBeVisible({ timeout: 20_000 })
+  await expect(watcher.getByText(words.siege.nobody).first()).toBeAttached()
+  await edicts(watcher).click()
+  const board = panel(watcher, words.board.title)
+  for (const card of Object.values(wallsOf(game).board) as (keyof typeof words.edicts)[])
+    await expect(board.getByText(words.effect[card])).toBeVisible()
+  await expect(board.getByRole('button', { name: words.board.proclaim })).toHaveCount(0)
+  await button(watcher, new RegExp(`^${t.game.screen.log}`)).click()
+  await gamePage(host).roll.click()
+  const log = watcher.getByRole('region', { name: t.status.log.title })
+  await expect(log.getByRole('listitem').filter({ hasText: ana.name }).first()).toBeVisible()
+})
+
+test('a whole game: where each point came from, and its attacks in the replay', async ({
+  api,
+  loginAs,
+}) => {
+  const ana = await createGuest(api)
+  const game = await storeFinishedGame(api, [ana, null, null], { expansion: MURALLAS })
+  const read = async <Answer>(path: string) =>
+    (await (await api.get(path, { headers: authHeaders(ana) })).json()) as Answer
+  const { seats } = await read<GameStatistics>(`/games/${game}/statistics`)
+  const page = await loginAs(ana)
+  await page.goto(`/partida/${game}/resumen`)
+  const standings = page.getByRole('listitem').filter({ has: page.locator('[data-points]') })
+  for (const { points, murallas } of seats) {
+    const own = standings.filter({ hasText: t.end.standings.sources(points, murallas) }).first()
+    await expect(own).toBeVisible()
+    const tiles = await own
+      .locator('[data-points]')
+      .evaluateAll(all => all.map(tile => Number((tile as HTMLElement).dataset.points)))
+    expect(tiles.reduce((sum, value) => sum + value, 0)).toBe(points.total)
+  }
+  for (const what of ['laurels', 'landmarks', 'thriving', 'ruins'] as const)
+    await expect(
+      page.getByRole('row').filter({ hasText: t.end.walls[what] }).getByRole('cell')
+    ).toHaveText(seats.map(({ murallas }) => String(murallas?.[what])))
+
+  type Step = ReplayPage['steps'][number]
+  const isAttack = ({ events }: Step) =>
+    events.some(
+      ({ type, ...rest }) =>
+        type === 'expansion' && JSON.stringify(rest).includes('"type":"raid_attacked"')
+    )
+  let attack: Step | undefined
+  for (let from = 0, last = 0; !attack && from <= last; from += 100) {
+    const some = await read<ReplayPage>(`/games/${game}/replay?from_seq=${from}&limit=100`)
+    last = some.last_seq
+    attack = some.steps.find(isAttack)
+  }
+  const phase = attack?.view.public.phase
+  if (!phase || !('turn' in phase)) throw new Error('This game has no attack')
+  await page.goto(`/partida/${game}/repeticion?turno=${phase.turn.number}`)
+  await expect(boardOf(page)).toBeVisible()
+  // What the page opened with is old news. Seen as it happens, it says how the attack went.
+  await expect(async () => {
+    await button(page, t.end.replay.nextMove).click()
+    await expect(page.getByText(new RegExp(`^${words.siege.last}: (Cayó|Resistió)`))).toBeVisible({
+      timeout: 300,
+    })
+  }).toPass()
 })
