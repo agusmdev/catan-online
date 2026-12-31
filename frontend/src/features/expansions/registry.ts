@@ -3,7 +3,7 @@ import type { Expansion, ExpansionType } from './parts'
 
 /**
  * Every expansion that the engine knows, each in a file of its own for the browser: only its games
- * and rooms download it. Import nothing of its folder from anywhere else. How to add one:
+ * and rooms download it. What another file imports of its folder goes to every page. How to add one:
  * docs/ARCHITECTURE.md.
  */
 const EXPANSIONS: { [Type in ExpansionType]: () => Promise<Expansion<Type>> } = {
