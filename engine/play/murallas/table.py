@@ -6,19 +6,19 @@ Nothing here comes from the engine or from board.json: the same mistake in both 
 RESOURCES = ["wood", "brick", "wool", "wheat", "ore"]
 GOODS = ["tile", "ale", "steel"]
 CARDS = RESOURCES + GOODS
-BRANCHES = ["works", "fair", "watch"]
-GOOD_OF = dict(zip(BRANCHES, GOODS, strict=True))
+QUARTERS = ["works", "fair", "watch"]
+GOOD_OF = dict(zip(QUARTERS, GOODS, strict=True))
 YIELD = {"forest": "wood", "hills": "brick", "pasture": "wool", "fields": "wheat", "mountains": "ore"}
-SECOND = {"hills": "tile", "fields": "ale", "mountains": "steel"}  # R-GOOD-1
-DECKS = {  # section 9
-    "works": {"road_crew": 4, "masons": 4, "good_seam": 3, "new_route": 2, "full_kilns": 3},
-    "fair": {"market_day": 4, "toll": 3, "forced_barter": 3, "town_feast": 3, "caravan": 3},
-    "watch": {"alarm_bell": 4, "levy": 4, "ambush": 3, "scouts": 3, "safe_conduct": 2},
+MADE_ON = {"tile": "hills", "ale": "fields", "steel": "mountains"}  # R-SHOP-1
+EDICTS = {  # section 8, in its order. There are 3 copies of each (R-MUR-5)
+    "works": ["road_crew", "masons", "good_seam", "full_kilns"],
+    "fair": ["market_day", "toll", "town_feast", "caravan"],
+    "watch": ["alarm_bell", "levy", "ambush", "scouts"],
 }
-ACTIONS = [card for deck in DECKS.values() for card in deck]
-BRANCH_OF = {card: branch for branch, deck in DECKS.items() for card in deck}
-FACES = ["march", "forced_march", "muster", *BRANCHES]  # R-EVENT-1
+ALL_EDICTS = [card for kind in EDICTS.values() for card in kind]
+KIND_OF = {card: quarter for quarter, kind in EDICTS.items() for card in kind}
 DEVELOPMENT = ["knight", "victory_point", "road_building", "year_of_plenty", "monopoly"]
+PLAYABLE = [card for card in DEVELOPMENT if card != "victory_point"]
 COLOURS = ["blue", "red", "orange", "white", "green", "brown"]
 
 
@@ -56,6 +56,8 @@ class Map:
         self.edges_at = [[e for e, ends in enumerate(self.ends) if c in ends] for c in range(len(points))]
         self.next_to = [[a + b - c for a, b in (self.ends[e] for e in self.edges_at[c])] for c in range(len(points))]
         self.hexes_at = [[h for h, corners in enumerate(self.corners) if c in corners] for c in range(len(points))]
+        self.beside = [{other for other, theirs in enumerate(self.corners) if len(set(one) & set(theirs)) == 2} for one in self.corners]  # hexes that share an edge
+        self.near = [sorted(set().union(one, *(self.beside[h] for h in one)) - {at}) for at, one in enumerate(self.beside)]  # R-BAN-3: 1 or 2 steps away
         shore = {side for side in self.ends if sides.count(side) == 1}
         coast = [3, 0]  # clockwise
         while len(coast) < len(shore):
@@ -69,7 +71,7 @@ FRAMES = [[(0, "any"), (3, "wool")], [(2, "any")], [(0, "any"), (3, "brick")], [
 
 
 def lay_board(map_, seats, chance):
-    """O-RAND-3 and O-BIG-3, without the deck (O-MRAND-1)."""
+    """O-RAND-3 and O-BIG-3, up to the deck."""
     if seats < 5:
         frames = chance.shuffled(FRAMES)
         ports = [(5 * slot + offset, kind) for slot, frame in enumerate(frames) for offset, kind in frame]
@@ -87,6 +89,12 @@ def lay_board(map_, seats, chance):
     hexes = [{"type": "desert"} if t == "desert" else {"type": "land", "terrain": t, "number": numbers[h]} for h, t in enumerate(terrains)]
     lying = sorted((map_.coast[at], kind) for at, kind in ports)
     return {"hexes": hexes, "ports": [{"type": "any", "edge": e} if kind == "any" else {"type": "resource", "edge": e, "resource": kind} for e, kind in lying]}
+
+
+def deck_of(seats):
+    """O-RAND-4 and R-BIG-3, before the shuffle."""
+    counts = [14, 5, 2, 2, 2] if seats < 5 else [20, 5, 3, 3, 3]
+    return [card for card, n in zip(DEVELOPMENT, counts, strict=True) for _ in range(n)]
 
 
 def cards(of=None, **more):

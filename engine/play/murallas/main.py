@@ -12,12 +12,11 @@
 
 After every move the state and what each audience is told are, byte for byte, what `Referee` gives: it is written from
 the contracts and asks nothing of the engine. Then come the invariants (promises.py), and in some of the states the
-views, the legal moves, limits and defaults of the seats, a twin that nobody may tell apart (INV-M7), and what the
+views, the legal moves, limits and defaults of the seats, twins that nobody may tell apart (INV-M6), and what the
 events told. Before every move two wild ones, most of them illegal, must get the error of contracts/engine.md. At the
 end the log gives the same state again (INV-7).
 
-While the engine answers the roll of the dice with "not there yet", its missing moves are counted and everything else is
-compared. From the first roll that it answers, nothing may be missing. ENGINE names another library than
+ENGINE names another library than
 dist/libengine.so.
 """
 
@@ -39,22 +38,21 @@ import player
 import promises
 import referee as rules
 import sight
-from table import ACTIONS, COLOURS
+from table import COLOURS
 
 HERE = pathlib.Path(__file__).resolve().parent
 DIST = HERE.parents[1] / "dist"
 EXPORTS = ("engine_new", "engine_apply", "engine_view", "engine_legal")
 ROOM = 1 << 18
-LONGEST = 1500  # moves. A random game has no end of its own (O-BOT-3)
-NOT_YET = ["malformed_move", "O-EXP-3"]  # what the engine answers to a move that it cannot carry out yet
+LONGEST = 30_000  # moves. Every game ends long before (R-MWIN-4)
 
 
 class Difference(Exception):
     """`kind` names the difference without the numbers of one game."""
 
-    def __init__(self, kind, text, not_yet=None):
+    def __init__(self, kind, text):
         super().__init__(text)
-        self.kind, self.not_yet = kind, not_yet
+        self.kind = kind
 
 
 def compact(value):
@@ -105,23 +103,6 @@ class Itself:
         return answer_to(one, value["seat"], value["move"], value["entropy"])
 
 
-ALL_OF_OURS = {name for name in rules.OUR_MOVES if name != "play_action"} | {f"play_action {card}" for card in ACTIONS} | {"roll_dice"}
-
-
-@functools.cache
-def unfinished(engine):
-    """The moves that may be missing: all of Murallas while the engine cannot roll its dice, and none from then on."""
-    if isinstance(engine, Itself):
-        return frozenset()
-    luck = random.Random(0)
-    referee = rules.Referee.new({"mode": "variable", "colours": COLOURS[:3]}, luck.randbytes(192).hex())
-    while referee.phase() != "roll":
-        seat = referee.acts()[0]
-        referee.play(seat, luck.choice(sight.legal_moves(referee, seat)), luck.randbytes(40).hex())
-    answer = engine.call("engine_apply", compact({"state": referee.state, "seat": referee.active(), "move": {"type": "roll_dice"}, "entropy": "00" * 40}))
-    return frozenset(ALL_OF_OURS if answer == refusal(NOT_YET) else ())
-
-
 def expected_error(referee, seat, move):
     if move in player.BROKEN and referee.phase() != "finished":
         return ["malformed_move", "O-MOVE-1"]
@@ -164,16 +145,10 @@ def as_jsonb(value):
     return [as_jsonb(v) for v in value] if isinstance(value, list) else value
 
 
-def same_list(got, want, not_yet):
-    """INV-4 and INV-11, with the first wrong move by its name. `not_yet` are the kinds that the engine cannot play yet."""
-    if got == want:
-        return
-    if not_yet:
-        given, wanted = json.loads(got), json.loads(want)
-        wanted["legal"]["moves"] = [move for move in wanted["legal"]["moves"] if name_of(move) not in not_yet or move in given["legal"]["moves"]]
-        if given["legal"]["default"] is None and wanted["legal"]["default"] and name_of(wanted["legal"]["default"]) in not_yet:
-            wanted["legal"]["default"] = None
-        got, want = compact(given), compact(wanted)
+def same_list(got, want):
+    """INV-4 and INV-11, with the first wrong move by its name."""
+    if got == want or not got.startswith(b'{"type":"ok"'):
+        return compare(got, want, "engine_legal")
     listed, right = json.loads(got)["legal"]["moves"], json.loads(want)["legal"]["moves"]
     for move in listed:
         if move not in right:
@@ -181,12 +156,12 @@ def same_list(got, want, not_yet):
     for move in right:
         if move not in listed:
             raise Difference(f"INV-4: {name_of(move)} missing", f"INV-4: engine_legal does not give {json.dumps(move)}")
-    compare(got, want, "engine_legal")
+    return compare(got, want, "engine_legal")
 
 
 def name_of(move):
     kind = player.kind_of(move)
-    return f"{kind} {move['move']['move']['action']['type']}" if kind == "play_action" and "action" in move["move"]["move"] else kind
+    return f"{kind} {move['move']['move']['edict']['type']}" if kind == "proclaim" else kind
 
 
 def jumps(seed):
@@ -199,13 +174,9 @@ class Game:
         self.seed, self.engine, self.tally, self.go_on = seed, engine, tally, go_on
         self.luck = random.Random(seed)
         self.last = None
-        self.waiting = unfinished(engine)
 
     def apart(self, one):
         """Stops the game, or keeps the first difference of its kind."""
-        if one.not_yet and self.waiting:
-            self.tally[f"not there yet {one.not_yet}"] += 1
-            return
         if self.go_on is None:
             raise one
         kind, text = one.kind, str(one)
@@ -231,10 +202,10 @@ class Game:
             if answer != want and answer.startswith(b'{"type":"error"') and want.startswith(b'{"type":"error"'):
                 got, right = (list(json.loads(one)["error"].values()) for one in (answer, want))
                 text = f"INV-4: seat {seat} gets {got} for {json.dumps(move)}, and the rules give {right}"
-                raise Difference(f"{what}: error {right}, not {got}", text, name_of(move) if got == NOT_YET else None)
+                raise Difference(f"{what}: error {right}, not {got}", text)
             if answer.startswith(b'{"type":"error"') and want.startswith(b'{"type":"ok"'):
                 got = list(json.loads(answer)["error"].values())
-                raise Difference(f"{what}: refused with {got}", f"INV-4: seat {seat} gets {got} for the legal {json.dumps(move)}", name_of(move) if got == NOT_YET else None)
+                raise Difference(f"{what}: refused with {got}", f"INV-4: seat {seat} gets {got} for the legal {json.dumps(move)}")
             compare(answer, want, what)
 
         self.check(go)
@@ -244,7 +215,7 @@ class Game:
         luck, seed = self.luck, self.seed
         seats = [4, 3, 6, 5][seed % 4]
         config = {"mode": "variable", "colours": luck.sample(COLOURS[: 4 if seats < 5 else 6], seats)}
-        entropy = luck.randbytes(192 if seats < 5 else 416).hex()
+        entropy = luck.randbytes(204 if seats < 5 else 416).hex()
         self.count, self.log = 0, []
         first = rules.Referee.new(config, entropy)
         if isinstance(self.engine, Library):
@@ -265,11 +236,13 @@ class Game:
             view = sight.view(referee, who)
             want = compact({"type": "ok", "view": view})
             self.ask("engine_view", b'{"state":%b,"viewer":%b}' % (state, compact(viewer)), want, "engine_view")
-            twin = compact(sight.twin(referee.state, who, luck))
-            self.ask("engine_view", b'{"state":%b,"viewer":%b}' % (twin, compact(viewer)), want, "INV-M7: the view of a twin")
+            for name, goods_only in (("INV-5", False), ("INV-M6", True)):
+                twin = compact(sight.twin(referee.state, who, luck, goods_only))
+                self.tally[f"twins that differ, {name}"] += twin != state
+                self.ask("engine_view", b'{"state":%b,"viewer":%b}' % (twin, compact(viewer)), want, f"{name}: the view of a twin")
             if who is not None:
                 right = compact({"type": "ok", "legal": sight.legal(referee, who, self.legal(referee, who))})
-                self.check(lambda: same_list(self.list_of(view, state, who), right, self.waiting))  # noqa: B023
+                self.check(lambda: same_list(self.list_of(view, state, who), right))  # noqa: B023
             if who == self.listener.who:
                 self.check(self.listener.agrees, view)
 
@@ -301,13 +274,15 @@ class Game:
                     state = origin = compact(later)
                     self.log = []
                     self.tally["games from the middle"] += 1
-            if luck.random() < (0.7 if referee.phase() in ("steal", "sack", "retreat", "discard") else 0.2):
+            if luck.random() < (0.7 if referee.phase() in ("steal", "discard", "road_building") else 0.2):
                 self.look(referee, state)
             for _ in range(2):
                 seat, move = player.wild(referee, luck)
                 if no := expected_error(referee, seat, move):
                     self.apply(state, seat, move, "00" * 40, refusal(no), "a wild move")
                     self.tally[f"error {no[0]} {no[1]}"] += 1
+                    if no[1] == "R-EDICT-5":
+                        self.tally[f"it would do nothing: {move['move']['move']['edict']['type']}"] += 1
             seat, move = self.player.step(referee, lambda one: self.legal(referee, one))  # noqa: B023
             if no := referee.verdict(seat, move):
                 raise AssertionError(f"the player makes the illegal move {move}: {no}")
@@ -322,11 +297,11 @@ class Game:
                 self.apply(state, seat, {"type": "end_turn"}, "00" * 40, refusal(["game_finished", "O-MOVE-1"]), "after the end")
                 self.tally["error game_finished O-MOVE-1"] += 1
         self.tally["games finished" if referee.phase() == "finished" else "games stopped"] += 1
-        if isinstance(self.engine, Library) and self.go_on is None and not self.waiting:
+        if isinstance(self.engine, Library) and self.go_on is None:
             self.again(origin, state)
 
     def turn(self, referee, state, seat, move):
-        luck, was = self.luck, referee.phase()
+        luck, was, raid = self.luck, referee.phase(), notes.raid_before(referee)
         entropy = luck.randbytes(40).hex()
         self.tally.update(notes.before(referee, seat, move))
         mixed = compact(as_jsonb(json.loads(state))) if luck.random() < 0.03 and isinstance(self.engine, Library) else None
@@ -338,10 +313,10 @@ class Game:
             self.apply(mixed, seat, move, entropy, want, "with its keys in the order of Postgres")
         self.count += 1
         self.log.append((seat, move, entropy))
-        self.tally.update(["moves", *notes.after(referee, seat, move, was)])
+        self.tally.update(["moves", *notes.after(referee, seat, move, was, raid)])
         self.listener.hear(referee.heard_by(self.listener.who))
         seats = range(referee.seats)
-        self.check(promises.invariants, referee.state, [referee.route(s) for s in seats], [referee.points(s) for s in seats])
+        self.check(promises.invariants, referee.state, [referee.route(s) for s in seats], [referee.points(s) for s in seats], referee.points_to_win())
 
     def again(self, state, end):
         """INV-7."""
@@ -382,7 +357,7 @@ def table(tally):
     never = [name for name in (HERE / "expected.txt").read_text().splitlines() if not tally[name]]
     print("never came up: " + ("; ".join(never) if never else "nothing on the list"))
     known = set((HERE / "expected.txt").read_text().splitlines())
-    if new := sorted(name for name in tally if name not in known and not name.startswith(("difference", "not there yet", "games stopped"))):
+    if new := sorted(name for name in tally if name not in known and not name.startswith(("difference", "games stopped"))):
         print("not in expected.txt: " + "; ".join(new))
 
 
@@ -407,8 +382,6 @@ def run(args):
         sys.exit("murallas: " + "\n".join(failures))
     games = tally["games finished"] + tally["games stopped"]
     print(f"murallas: {games} games, {tally['moves']} moves in {time.monotonic() - started:.0f} s, " + (f"{len(kinds)} kinds of difference" if kinds else "the same as the second implementation of the rules"))
-    if late := sorted(name.removeprefix("not there yet ") for name in tally if name.startswith("not there yet")):
-        print(f"murallas: THE ENGINE CANNOT ROLL ITS DICE YET. The games went on by the rules, and {len(late)} kinds of move were not compared: {', '.join(late)}")
     if kinds:
         sys.exit(1)
 

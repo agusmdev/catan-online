@@ -1,114 +1,157 @@
 """What came up in a game, under names that expected.txt lists."""
 
 from player import kind_of
-from table import BRANCH_OF, BRANCHES, GOODS
+from referee import CAMPAIGNS
+from table import EDICTS, GOODS, KIND_OF
 
 
 def before(referee, seat, move):
     """What only shows before the move is played."""
     names, part, kind = [], referee.part, kind_of(move)
-    if kind == "roll_dice":
-        for one in range(referee.seats):
-            if referee.held(one) == 4:
-                names.append("roll with 4 action cards in a hand")
-        names += [f"roll with an empty deck and {'some' if any(part['played'][c] for c in BRANCH_OF if BRANCH_OF[c] == b) else 'no'} cards to form it" for b in BRANCHES if not deck_size(part, b)]
-        names += ["roll with a player safe"] * bool(part["safe"])
-    elif kind == "improve":
-        body = move["move"]["move"]
-        mark = part["landmarks"][body["branch"]]
-        if body["site"] is None and mark and mark["seat"] != seat and part["levels"][seat][body["branch"]] + 1 == part["levels"][mark["seat"]][body["branch"]]:
-            names.append("improve: equal levels leave the landmark")
-        if mark and body["site"] is not None:
-            names.append("landmark taken out of a " + ("ruin" if mark["corner"] in part["ruins"] else "standing city"))
-    elif kind == "repair" and any(one and one["corner"] == move["move"]["move"]["corner"] for one in part["landmarks"].values()):
-        names.append("repair of a ruin with a landmark")
-    elif kind == "rally":
-        names.append("rally at no cost" if not referee.price(seat, "rally") else "rally for 1 wheat")
-        if referee.banner(move["move"]["move"]["corner"])["today"] == "acted":
-            names.append("rally of a banner that has acted")
-    elif kind in ("march", "chase_robber", "play_action", "build_city") and referee.second_part():
+    body = move["move"]["move"] if move["type"] == "expansion" else move
+    raid, turn = part["raid"], part["turn"]
+    if referee.turn() and referee.second_part():
         names.append(f"second part: {kind}")
-    elif kind == "march" and any(referee.own_banner(seat, c) for c in referee.reach(seat, move["move"]["move"]["origin"])):
-        names.append("march with an own banner within reach")
+    if kind in ("roll_dice", "end_turn"):
+        names += [f"a hand with {'8 or more' if goods > 7 else '4 to 7'} goods" for goods in (sum(referee.hand(s).get(g, 0) for g in GOODS) for s in range(referee.seats)) if goods > 3]
+        names += [f"no {good} left in the supply" for good in GOODS if not referee.state["supply"].get(good)]
+    if kind == "make":
+        names.append("make " + body["good"] + (" without wood" if "wood" not in referee.price_to_make(body["corner"], body["good"]) else ""))
+        names += ["make: the last one of the supply"] * (referee.state["supply"][body["good"]] == 1)
+        names += ["make under the robber"] * (referee.state["robber"] in referee.map.hexes_at[body["corner"]])
+    elif kind == "open_quarter":
+        names.append(f"quarter number {len(referee.quarters(body['corner'])) + 1}" + (" for nothing" if turn["masons"] else ""))
+        names += ["quarter in a city with a landmark"] * referee.marked(body["corner"])
+    elif kind == "repair":
+        names.append(f"repair of a ruin with {len(referee.quarters(body['corner']))} quarters" + (" and a landmark" if referee.marked(body["corner"]) else ""))
+    elif kind == "recruit":
+        names.append(f"recruit with rank {referee.first_rank(seat, body['hex'])}")
+    elif kind == "march":
+        names.append("march for nothing" if turn["free_marches"] else "march for 1 wheat")
+        names.append("march of one step" if body["to"] in referee.map.beside[body["origin"]] else "march of two steps")
+        names += ["march beside a banner of somebody else"] * any(one["hex"] == body["to"] for one in part["banners"])
+    elif kind == "proclaim":
+        edict = body["edict"]
+        names += edict_notes(referee, seat, edict)
     elif kind == "trade_supply":
-        if part["turn"]["market_day"]:
+        if turn["market_day"]:
             names.append("market_day trade with " + {1: "1 card", 2: "2 cards"}.get(referee.state["supply"][move["get"]], "more cards") + " in the stack")
-        names.append(f"supply trade at {move['rate']}" + (" by the ability of fair" if referee.able(seat, "fair") else ""))
-        names += [f"supply trade {way} a good" for way in ("give", "get") if move[way] in GOODS]
+        names.append(f"supply trade at {move['rate']}" + (" with a fair" if referee.able(seat, "fair") else ""))
+        names += [f"supply trade {way} a good at {move['rate']}" for way in ("give", "get") if move[way] in GOODS]
     elif kind == "discard":
         names += ["discard of goods"] * any(move["cards"].get(good) for good in GOODS)
-    elif kind in ("build_road", "build_wall", "build_city", "repair") and referee.price(seat, kind.replace("build_", "")).get("ore", 9) == {"build_city": 2}.get(kind, 0):
-        names.append(f"{kind} with Andamios")
-    if kind == "build_road" and part["turn"]["road_crew"]:
+    elif kind == "build_road" and turn["road_crew"]:
         names.append("build_road with road_crew")
+    elif kind == "play_year_of_plenty":
+        names.append(f"year_of_plenty with {referee.invention()} cards")
+    elif kind == "end_turn" and raid["target"] is not None:
+        names += ["a target at the end of a turn"]
     return names
 
 
-def deck_size(part, branch):
-    return sum(n for card, n in part["deck"].items() if BRANCH_OF[card] == branch)
+def edict_notes(referee, seat, edict):
+    card, supply = edict["type"], referee.state["supply"]
+    names = [f"edict {card}"]
+    if card == "scouts":
+        day = referee.part["raid"]["day"]
+        names.append(f"scouts {edict['way']} {edict['days']}")
+        names += ["scouts that stop at the edge"] * (day - edict["days"] < 0 if edict["way"] == "back" else day + edict["days"] > 5)
+        names += ["scouts without a target"] * (referee.part["raid"]["target"] is None)
+    elif card == "levy":
+        names.append(f"levy with rank {referee.first_rank(seat, edict['hex'])}")
+        names += ["levy off the ground of a standing city"] * (not any(edict["hex"] in referee.map.hexes_at[c] for c in referee.standing(seat)))
+    elif card == "town_feast":
+        names += ["town_feast with an empty stack"] * any(not supply.get(good) for good in edict["cards"])
+    elif card == "toll":
+        names.append(f"toll from {len(referee.tolls(seat))}")
+    elif card == "caravan":
+        names += ["caravan with an empty stack"] * any(not supply[one] for one in referee.caravan(seat))
+    elif card == "good_seam":
+        due = referee.yields(seat, edict["hex"])
+        names += ["good_seam with too few in the supply"] * any(supply[one] < n for one, n in due.items())
+    return names
 
 
-def after(referee, seat, move, was):
-    """`was` is the phase before the move."""
+def after(referee, seat, move, was, raid):
+    """`was` is the phase before the move, and `raid` what the raid was, with the ranks of each opponent beside its target."""
     part, kind, log = referee.part, kind_of(move), referee.log
     names = [f"move {kind}", f"phase {referee.phase()}"]
-    events = [one["event"]["event"] if one["type"].startswith("expansion") else one for one in log]
+    events = [one["event"]["event"] if one["type"] == "expansion" else one for one in log]
     names += [f"event {one['type']}" for one in events]
     told = {one["type"]: one for one in events}
-    if kind == "play_action":
-        names.append(f"card {move['move']['move']['action']['type']}" + (", the second of the turn" if part["turn"]["actions_played"] == 2 else ""))
-    if "event_rolled" in told:
-        face = told["event_rolled"]["face"]
-        names.append(f"face {face}" + (" with a 7" if sum(told["dice_rolled"]["dice"]) == 7 else ""))
-        if face in BRANCHES:
-            names.append(f"{len([one for one in events if one['type'] == 'action_drawn'])} players draw")
-    if "raid_attacked" in told:
-        held, best = told["raid_attacked"]["held"], max(told["raid_attacked"]["shares"])
-        if held:
-            many = told["raid_attacked"]["shares"].count(best)
-            capped = many == 1 and "laurel_won" not in told
-            names.append("raid: a laurel" if "laurel_won" in told else "raid: held, but 3 laurels already" if capped else f"raid: held by {many} alike")
-            names += ["raid: goods run out while they are taken"] * ("laurel_won" not in told and any(len(one["cards"]) < 8 for one in events if one["type"] == "cards_taken"))
-        else:
-            owes = len(referee.ours()["pending"]) if referee.phase() == "sack" else 0
-            at_once = len([one for one in events if one["type"] in ("wall_lost", "city_ruined")])
-            if owes or at_once:
-                names.append(f"raid: sack, {'some' if owes else 'nobody'} with a choice, {'some' if at_once else 'nobody'} without")
-            else:
-                names.append("raid: sack of nobody, no city stands")
-        names += ["raid: players without a standing city"] * any(not referee.standing(s) for s in range(referee.seats))
+    names += raid_notes(referee, kind, events, told, raid)
     for one in events:
-        if one["type"] == "city_ruined" and any(mark and mark["corner"] == one["corner"] for mark in part["landmarks"].values()):
-            names.append("ruin with a landmark")
+        if one["type"] == "edict_opened" and not any(part["proclaimed"][card] for card in EDICTS[KIND_OF[one["card"]]]):
+            names.append(f"reshuffle of {KIND_OF[one['card']]}")
         elif one["type"] == "resources_produced":
             for short in one["shortages"]:
-                what = "a good" if short["resource"] in GOODS else "a resource"
-                names.append(f"shortage of {what}: " + ("nobody gets any" if short["receiver"] is None else "one player takes the rest" if short["supply"] else "one player, nothing left"))
+                names.append("shortage: " + ("nobody gets any" if short["receiver"] is None else "one player takes the rest" if short["supply"] else "one player, nothing left"))
         elif one["type"] == "theft_seen":
             names.append("theft of a good" if one["resource"] in GOODS else "theft of a resource")
-        elif one["type"] == "bartered":
-            names.append(f"barter of {one['count']} cards")
-        elif one["type"] == "wall_lost":
-            names.append("wall lost by " + ("choice" if kind == "yield_city" else "an only city"))
         elif one["type"] == "supply_traded" and "count" in one:
             names.append("supply trade that gives 2")
         elif one["type"] == "award_changed":
-            way = "taken" if one["previous"] is None else "lost to nobody" if one["holder"] is None else "changes hands"
-            names.append(f"longest_road {way} by {kind}" + (f" {move['move']['move']['action']['type']}" if kind == "play_action" else ""))
-        elif one["type"] == "landmark_taken":
-            names.append("landmark " + ("taken" if one["previous"] is None else "taken from another"))
-        elif one["type"] == "turn_started" and part["safe"]:
-            names.append("safe while another turn starts")
-    if "banner_displaced" in told:
-        names.append("displaced: " + ("dismissed" if "banner_dismissed" in told else "one place" if "banner_retreated" in told else "a choice"))
-    if kind == "roll_dice" and sum(told["dice_rolled"]["dice"]) == 7 and "turn" in referee.state["phase"]:
-        for one in range(referee.seats):
-            if referee.count(one) > 7:
-                spared = "safe" if one in part["safe"] else "walls" if referee.count(one) <= referee.hand_limit(one) else None
-                names += [f"spared from a discard: {spared}"] * (spared is not None)
-    if kind in ("move_robber", "steal") and part["safe"]:
-        there = {(referee.state["buildings"][c] or {}).get("seat") for c in referee.map.corners[referee.state["robber"]]}
-        names += ["robber on a hex of somebody safe" + (", with a choice of others" if referee.phase() == "steal" else "")] * bool(there & set(part["safe"]))
+            names.append(f"{one['award']} " + ("taken" if one["previous"] is None else "lost to nobody" if one["holder"] is None else "changes hands"))
+    if kind == "proclaim" and move["move"]["move"]["edict"]["type"] == "town_feast":
+        poor = [s for s in range(referee.seats) if s != seat and referee.standing(s)][len([one for one in events if one["type"] == "cards_taken"]) - 1 :]
+        names += ["town_feast: the ale runs out"] * bool(poor)
+    if kind == "play_road_building" and referee.phase() != "road_building":
+        names.append("road_building without a road")
+    if kind == "place_road" and was == "road_building" and referee.phase() == "road_building":
+        names.append("a second free road")
     if "game_finished" in told:
-        names.append("won by " + (kind if kind != "play_action" else f"play_action {move['move']['move']['action']['type']}") + f" in {was}")
+        names.append(f"won in {was} by {kind}")
+        names.append("won at " + ("13 or more" if referee.points(referee.active()) >= 13 else "less than 13, after the last campaign"))
+        names += ["won with hidden points"] * (referee.public_points(referee.active()) < referee.points_to_win())
+        names += ["won with a day, before the roll"] * (kind == "end_turn" and "raid_moved" in told)
+    elif part["raid"]["campaign"] > CAMPAIGNS:
+        names.append("a move after the last campaign")
+    return names
+
+
+def raid_before(referee):
+    raid = referee.part["raid"]
+    owner = None if raid["target"] is None else referee.owner(raid["target"])
+    return raid | {"helpers": [] if owner is None else [n for s in range(referee.seats) if s != owner and (n := referee.ranks(s, raid["target"]))]}
+
+
+def raid_notes(referee, kind, events, told, raid):
+    names = []
+    if "raid_moved" in told and kind != "proclaim":
+        names.append(f"a day with a {'7' if kind == 'roll_dice' else 'round'}")
+    if told.get("raid_moved", {}).get("day") == 6:
+        names.append(f"campaign {raid['campaign']} ends" + ("" if raid["target"] is not None else " without a target"))
+        names += ["day 6 on a 7"] * (kind == "roll_dice")
+    if attack := told.get("raid_attacked"):
+        names.append(f"attack with strength {attack['strength']}" + (" after an ambush" if raid["ambushed"] else ""))
+        names += ["attack: defence equal to strength"] * (attack["defence"] == attack["strength"])
+        ground = [one for one in events if one["type"] in ("banner_rose", "banner_lost")]
+        helpers = {one["seat"] for one in ground} - {attack["seat"]}
+        if attack["held"]:
+            hero = told["laurel_won"]["seat"]
+            if hero == attack["seat"]:
+                names.append("held by the owner alone" + (", with helpers there" if helpers else ""))
+            else:
+                names.append("held by helpers")
+                names += ["held by several helpers"] * (len(helpers) > 1 or len(raid["helpers"]) > 1)
+                names += ["held by helpers of equal strength"] * (raid["helpers"].count(max(raid["helpers"])) > 1)
+            names += ["a banner of rank 3 stays so"] * any(one["rank"] == 3 and one["hex"] in referee.map.hexes_at[attack["corner"]] and {"type": "banner_rose", **{k: one[k] for k in ("seat", "hex", "rank")}} not in events for one in referee.part["banners"])
+        else:
+            names.append(f"fall of a city with {len(referee.quarters(attack['corner']))} quarters" + (" and a landmark" if referee.marked(attack["corner"]) else ""))
+            names += ["fall with banners of others"] * bool(helpers)
+    if start := told.get("campaign_started"):
+        cities = [c for s in range(referee.seats) for c in referee.standing(s)]
+        if start["target"] is None:
+            names.append("target: no city stands")
+        else:
+            others = [c for c in cities if c != raid["target"]] or cities
+            best = max(map(referee.splendour, others))
+            alike = [c for c in others if referee.splendour(c) == best]
+            points = [referee.public_points(referee.owner(c)) for c in alike]
+            names.append("target: " + ("the most splendid" if len(alike) == 1 else "by the points of its owner" if points.count(max(points)) == 1 else "by the lowest corner"))
+            names += ["target: the same again, no other stands"] * (start["target"] == raid["target"])
+            if raid["target"] in cities and start["target"] != raid["target"]:
+                names += ["target: another although the last one is more splendid"] * (referee.splendour(raid["target"]) > best)
+    if ended := told.get("raid_ended"):
+        names.append("the raid goes home with 13 points to win" if ended["points_to_win"] == 13 else "the raid goes home with fewer points to win")
     return names

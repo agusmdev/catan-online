@@ -1,7 +1,8 @@
 """Faults planted in the rules, one at a time. The games must find each of them, or they prove nothing about the engine.
 
 A fault is a line of referee.py or sight.py and what a careless author could have written in its place. The copy with
-the fault plays the part of the engine, behind the same exports and in JSON, against the right referee.
+the fault plays the part of the engine, behind the same exports and in JSON, against the right referee. The situations
+of hand_made.py are asked too: a rule that only the referee gets wrong shows there and nowhere else.
 """
 
 import collections
@@ -13,99 +14,121 @@ import types
 
 HERE = pathlib.Path(__file__).resolve().parent
 GAMES = 150  # after so many games without a difference a fault counts as missed
+FEWER = 40  # for one that hand_made.py finds
 MOVES = 200  # of each game: many positions find more than long games
 
 FAULTS = {
-    # Goods and production
-    "ruins yield like cities": ('or corner in self.part["ruins"]:\n            return', "or False:\n            return"),
-    "forest yields a good of its own": ('return collections.Counter({YIELD[terrain]: 2})', 'return collections.Counter({YIELD[terrain]: 1})'),
-    "a short good is shared out": ("due[s][card] = left if alone else 0", "due[s][card] = min(due[s][card], left) if alone or left > 1 else 0"),
-    "the robber blocks nothing": (' and h != self.state["robber"]]\n        due', "]\n        due"),
-    "a 12 has no event": ("        pending = []\n        if face in BRANCHES:", "        pending = []\n        if sum(dice) == 12:\n            pass\n        elif face in BRANCHES:"),
-    # Branches and landmarks
-    "level 4 costs 4": ("4: 5}", "4: 4}"),
-    "an equal level takes the landmark": ('level > self.part["levels"][held["seat"]][branch]', 'level >= self.part["levels"][held["seat"]][branch]'),
-    "a landmark goes beside another": ("if c not in marked]", "]"),
-    "a landmark in a ruin counts": ('one["corner"] not in self.part["ruins"])', "True)"),
-    "abilities at level 1": ('[branch] >= 2', '[branch] >= 1'),
-    "Regateo gives rate 3 alone": ("rates |= {max(rate - 1, 2) for rate in rates}", "rates.add(3)"),
-    "Andamios for walls only": ('"ore": 3 - less', '"ore": 3'),
-    "Andamios takes a brick": ('"repair": {"brick": 1, "wheat": 1, "ore": 1 - less}', '"repair": {"brick": 1 - less, "wheat": 1, "ore": 1}'),
-    # Walls, ruins, sevens
-    "a wall allows 1 card": ("7 + 2 * len", "7 + len"),
-    "walls of ruins stay": ('            self.part["walls"].remove(corner)\n', '            self.part["walls"].remove(corner)\n            self.part["ruins"] = sorted([*self.part["ruins"], corner])\n'),
-    "safe players discard": ('> self.hand_limit(s) and s not in self.part["safe"]]', "> self.hand_limit(s)]"),
-    "safe players are robbed": ('return sorted(there - {thief} - set(self.part["safe"]))', "return sorted(there - {thief})"),
+    # Workshops and goods
+    "a workshop works twice": (' and corner not in self.part["turn"]["worked"], "illegal_target", "R-SHOP-1")', ', "illegal_target", "R-SHOP-1")'),
+    "a workshop in a ruin": ('need(self.stands(seat, corner), "illegal_target", "R-SHOP-1")', 'need(corner in self.pieces(seat, "city"), "illegal_target", "R-SHOP-1")'),
+    "works save the terrain card": ('return {YIELD[MADE_ON[good]]: 1} | ({} if corner in self.part["quarters"]["works"] else {"wood": 1})', 'return {"wood": 1} | ({} if corner in self.part["quarters"]["works"] else {YIELD[MADE_ON[good]]: 1})'),
+    "works save wood everywhere": ('({} if corner in self.part["quarters"]["works"] else {"wood": 1})', '({} if self.able(self.owner(corner), "works") else {"wood": 1})'),
+    "the empty supply comes first": ('''        need(self.pays(seat, self.price_to_make(corner, good)), "not_enough_cards", "R-SHOP-1")
+        need(self.state["supply"].get(good), "supply_empty", "R-SHOP-2")''', '''        need(self.state["supply"].get(good), "supply_empty", "R-SHOP-2")
+        need(self.pays(seat, self.price_to_make(corner, good)), "not_enough_cards", "R-SHOP-1")'''),
     "goods do not count for a 7": ("return sum(self.hand(seat).values())", "return sum(self.hand(seat)[c] for c in RESOURCES)"),
+    "a fair gives goods 2:1 only": ("rates |= {3, 2} if card in GOODS else {3}", "rates |= {2} if card in GOODS else {3}"),
+    "a fair in a ruin": ('if self.able(seat, "fair"):', 'if any(c in self.part["quarters"]["fair"] for c in self.pieces(seat, "city")):'),
+    "a 3:1 port serves no goods": ("                    rates.add(3)\n", "                    rates.add(3 if card in RESOURCES else 4)\n"),
+    # Quarters, landmarks, walls and ruins
+    "quarters cost by the player": ("GOOD_OF[kind]: len(self.quarters(corner)) + 1}", 'GOOD_OF[kind]: sum(len(self.quarters(c)) for c in self.standing(self.owner(corner))) + 1}'),
+    "every quarter costs 1": ("GOOD_OF[kind]: len(self.quarters(corner)) + 1}", "GOOD_OF[kind]: 1}"),
+    "no point for a thriving city": ("sum(1 for c in standing if len(self.quarters(c)) == 3) + ", ""),
+    "a landmark costs 2 of its kind alone": ("return dict.fromkeys(GOODS, 1) | {GOOD_OF[kind]: 2}", "return {GOOD_OF[kind]: 2}"),
+    "a landmark in a ruin counts": ("sum(2 for c in standing if self.marked(c))", 'sum(2 for c in self.pieces(seat, "city") if self.marked(c))'),
+    "two landmarks in a city": (' and not self.marked(corner), "illegal_target", "R-MARK-1")', ', "illegal_target", "R-MARK-1")'),
+    "a landmark adds 1 splendour": ("+ 2 * self.marked(corner)", "+ self.marked(corner)"),
+    "a ruin yields like a city": ("+= 2 if self.stands(seat, corner) else 1", '+= 2 if corner in self.pieces(seat, "city") else 1'),
+    "a wall around a ruin": ('need(self.stands(seat, move["corner"]) and move["corner"] not in self.part["walls"]', 'need(move["corner"] in self.pieces(seat, "city") and move["corner"] not in self.part["walls"]'),
+    "a sack leaves the wall": ('        self.part["walls"] = [c for c in self.part["walls"] if c != city]\n', ""),
+    "a repair for 2 ore": ('"repair": {"brick": 1, "wheat": 1, "ore": 1}', '"repair": {"brick": 1, "wheat": 1, "ore": 2}'),
     # Banners
-    "a rally can act at once": ('one["today"] = "rallied"', 'one["today"] = "idle"'),
-    "a second rally is free": ('            self.part["turn"]["free_rally_used"] = True', "            pass"),
-    "who acted acts again after a rally": ('        if one["today"] == "idle":\n            one["today"] = "rallied"', '        one["today"] = "rallied"'),
-    "a march passes banners": ("                    if not self.hostile(seat, other):\n                        waiting", '                    if not self.hostile(seat, other) or not self.state["buildings"][other]:\n                        waiting'),
-    "equal ranks displace": ('there["rank"] < one["rank"]', 'there["rank"] <= one["rank"]'),
-    "a displaced banner stays ready": ('"rank": rank, "ready": False', '"rank": rank, "ready": today == "idle" and rank > 1'),
-    "a displaced banner loses its rank": ("self.put(to, seat, rank, \"idle\")", "self.put(to, seat, 1, \"idle\")"),
-    "one place is asked for": ("            if len(places) > 1:", "            if len(places) >= 1:"),
-    "a displaced banner goes to the lowest corner": ("            if len(places) > 1:", "            if len(places) > 9:"),
-    "banners do not cut routes": ('there = self.state["buildings"][corner] or self.banner(corner)\n', 'there = self.state["buildings"][corner]\n'),
-    "the award does not wait": ("                return self.to_ours(self.turn(), type=\"retreat\"", "                self.award()\n                return self.to_ours(self.turn(), type=\"retreat\""),
-    "a recruit moves no award": ('tell("banner_recruited", seat=seat, corner=corner))\n        self.award()', 'tell("banner_recruited", seat=seat, corner=corner))'),
-    "settlements on own banners": ("need(not self.takes_corner(corner) and self.own_roads(seat, corner), \"illegal_target\", \"R-BLD-5\")", "need(not self.state[\"buildings\"][corner] and self.own_roads(seat, corner), \"illegal_target\", \"R-BLD-5\")"),
-    "a chase from anywhere": ('need(move["corner"] in self.map.corners[self.state["robber"]], "illegal_target", "R-BAN-8")', "pass"),
+    "4 banners": ("BANNERS = 3", "BANNERS = 4"),
+    "one banner on a hex": ("return hex_ != self.state[\"robber\"] and not self.own_banner(seat, hex_)", 'return hex_ != self.state["robber"] and all(one["hex"] != hex_ for one in self.part["banners"])'),
+    "banners beside the robber": ('return hex_ != self.state["robber"] and not', "return not"),
+    "the robber goes to own banners": ('need(all(one["hex"] != move["hex"] for one in self.part["banners"])', 'need(all(one["hex"] != move["hex"] or one["seat"] == _seat for one in self.part["banners"])'),
+    "recruits always start with 1": ("return 2 if any(c in self", "return 1 if any(c in self"),
+    "a watch in a ruin trains": ('in self.map.hexes_at[c] for c in self.standing(seat)) else 1', 'in self.map.hexes_at[c] for c in self.pieces(seat, "city")) else 1'),
+    "a recruit beside a ruin": ('in self.map.hexes_at[c] for c in self.standing(seat)), "illegal_target", "R-BAN-2")', 'in self.map.hexes_at[c] for c in self.pieces(seat, "city")), "illegal_target", "R-BAN-2")'),
+    "a march of one step": ('move["to"] in self.map.near[move["origin"]]', 'move["to"] in self.map.beside[move["origin"]]'),
+    "the rows of a march change places": ('''        need(self.free_hex(seat, move["to"]), "illegal_target", "R-BAN-1")
+        need(self.own_banner(seat, move["origin"]) and move["to"] in self.map.near[move["origin"]], "illegal_target", "R-BAN-3")''', '''        need(self.own_banner(seat, move["origin"]) and move["to"] in self.map.near[move["origin"]], "illegal_target", "R-BAN-3")
+        need(self.free_hex(seat, move["to"]), "illegal_target", "R-BAN-1")'''),
+    "a march loses the rank": ('self.put(move["to"], seat, one["rank"])', 'self.put(move["to"], seat, 1)'),
     # The raid
-    "a muster takes the lowest corner": ('key=lambda one: (-one["rank"], one["corner"]))\n                best', 'key=lambda one: one["corner"])\n                best'),
-    "days left over are kept": ('self.part["raid"] = {"day": 0, "attacks"', 'self.part["raid"] = {"day": 1 if shares[0] > 3 else 0, "attacks"'),
-    "strength without a limit": ('min(self.part["raid"]["attacks"], 3)', 'self.part["raid"]["attacks"]'),
-    "resting banners defend": ('if one["ready"]) + len', ') + len'),
-    "a defence must be larger": ("held = sum(shares) >= strength", "held = sum(shares) > strength"),
-    "a fourth laurel": ('self.part["laurels"][best[0]] < 3', 'self.part["laurels"][best[0]] < 4'),
-    "nobody is paid at the limit of laurels": ("elif max(shares):", "elif len(best) > 1:"),
-    "goods from the lowest seat on": ("best = [s for s in self.clockwise(active)", "best = [s for s in range(self.seats)"),
-    "who has no city shields the rest": ("for s in range(self.seats) if choices[s]), default=None)", "for s in range(self.seats)), default=None)"),
-    "only one is sacked": ("        for seat in sacked:\n", "        sacked = sacked[:1]\n        for seat in sacked:\n"),
-    "a single city is asked for": ("return sorted(s for s in sacked if choices[s] > 1)", "return sorted(s for s in sacked if self.standing(s))"),
-    "banners stay ready after an attack": ('        for one in self.part["banners"]:\n            one["ready"] = False\n', ""),
-    "the dice count although a laurel won": ("elif not self.won():", "else:"),
-    # Decks and the event die
-    "the higher die decides": ("[face] >= min(dice)", "[face] >= max(dice)"),
-    "five action cards": ("HAND_OF_ACTIONS = 4", "HAND_OF_ACTIONS = 5"),
-    "draws start with seat 0": ("            for one in self.clockwise(seat):\n                if self.part[\"levels\"]", "            for one in range(self.seats):\n                if self.part[\"levels\"]"),
-    "an empty deck stays empty": ("deck[card], played[card] = played[card], 0", "pass"),
-    "a deck forms from every branch": ('            for card in DECKS[branch]:\n                deck[card], played', '            for card in ACTIONS:\n                deck[card], played'),
-    "a third action card": ('["actions_played"] < 2, "card', '["actions_played"] < 3, "card'),
-    "a sale counts as played": ('self.part["deck"][card] += 1\n', 'self.part["played"][card] += 1\n'),
-    # Action cards
-    "new_route takes any road": ("need(self.loose(seat, origin) and", 'need(self.state["roads"][origin] == seat and'),
-    "new_route joins itself": ("need(self.joins(seat, to, gone=origin)", "need(self.joins(seat, to)"),
-    "new_route moves no award": ('to=action["to"]))\n        self.award()', 'to=action["to"]))'),
-    "good_seam under the robber": ('["type"] == "land" and hex_ != self.state["robber"]', '["type"] == "land"'),
+    "a day in the first round": ("if number > 1 and active == first and not dice:", "if active == first and not dice:"),
+    "a day for a second part": ("if number > 1 and active == first and not dice:", "if number > 1 and active == first:"),
+    "no day on a 7": ("        self.day()  # R-WIN-3: if that wins, `play` drops what the 7 asks for\n", ""),
+    "the strength counts campaigns": ('strength = min(2 + raid["attacks"], 7)', 'strength = min(1 + raid["campaign"], 7)'),
+    "strength without a limit": ('strength = min(2 + raid["attacks"], 7)', 'strength = 2 + raid["attacks"]'),
+    "an ambush can leave 0": ("return max(strength - 2, 1)", "return strength - 2"),
+    "a passing raid was an attack": ('                self.attack(raid["target"])\n', '                self.attack(raid["target"])\n            else:\n                raid["attacks"] += 1\n'),
+    "a defence must be larger": ("held = defence >= strength", "held = defence > strength"),
+    "only the owner defends": ('return self.alone(target) + sum(self.ranks(s, target) for s in range(self.seats) if s != self.owner(target))', "return self.alone(target)"),
+    "a wall is worth 1": ('return 2 * (corner in self.part["walls"])', 'return (corner in self.part["walls"])'),
+    "the owner always takes the laurel": ("hero = owner if self.alone(city) >= strength else max", "hero = owner if self.alone(city) else max"),
+    "helpers from seat 0 on": ("helpers = [s for s in self.clockwise(owner) if s != owner]", "helpers = [s for s in range(self.seats) if s != owner]"),
+    "a helper needs more than the owner": ("hero = owner if self.alone(city) >= strength else max", "hero = owner if self.alone(city) >= strength or self.ranks(owner, city) >= max(self.ranks(s, city) for s in helpers) else max"),
+    "only the banners of the winner rise": ('                if one["rank"] < 3:\n', '                if one["rank"] < 3 and one["seat"] == hero:\n'),
+    "banners rise to 4": ('                if one["rank"] < 3:\n', '                if one["rank"] < 4:\n'),
+    "helpers stay after a sack": ("        for one in ground:\n            self.part[\"banners\"].remove(one)", "        for one in [one for one in ground if one[\"seat\"] == owner]:\n            self.part[\"banners\"].remove(one)"),
+    "the same city twice": ("cities = [c for c in cities if c != before] or cities", "cities = [*cities]"),
+    "no other city, no target": ("cities = [c for c in cities if c != before] or cities", "cities = [c for c in cities if c != before]"),
+    "equal cities by the corner": ("(-self.splendour(c), -self.public_points(self.owner(c)), c)", "(-self.splendour(c), c)"),
+    "the target by hidden points": ("(-self.splendour(c), -self.public_points(self.owner(c)), c)", "(-self.splendour(c), -self.points(self.owner(c)), c)"),
+    "the target by points first": ("(-self.splendour(c), -self.public_points(self.owner(c)), c)", "(-self.public_points(self.owner(c)), -self.splendour(c), c)"),
+    "8 campaigns": ("CAMPAIGNS = 9", "CAMPAIGNS = 8"),
+    "the raid never goes home": ("CAMPAIGNS = 9", "CAMPAIGNS = 10"),
+    "edicts stay after the last campaign": ("        for kind in QUARTERS:\n            self.put_away(kind)\n            self.open_edict(kind)\n        number", "        for kind in QUARTERS if raid[\"campaign\"] < 9 else []:\n            self.put_away(kind)\n            self.open_edict(kind)\n        number"),
+    "edicts stay when the raid passes": ("        for kind in QUARTERS:\n            self.put_away(kind)\n            self.open_edict(kind)\n        number", "        for kind in QUARTERS if raid[\"target\"] is not None else []:\n            self.put_away(kind)\n            self.open_edict(kind)\n        number"),
+    # The board of edicts
+    "never the same edict again": ("for _ in range(COPIES - proclaimed[card])]", "for _ in range(COPIES - proclaimed[card]) if card != self.part[\"board\"][kind]]"),
+    "all kinds go back together": ("            for card in EDICTS[kind]:\n                proclaimed[card] = 0", "            for card in ALL_EDICTS:\n                proclaimed[card] = 0"),
+    "the last one does not go back": ("            for card in EDICTS[kind]:\n                proclaimed[card] = 0", "            for card in EDICTS[kind]:\n                proclaimed[card] = int(card == self.part[\"board\"][kind])"),
+    "two edicts in a turn": ('        need(not self.part["turn"]["proclaimed"], "card_not_playable", "R-EDICT-2")\n', ""),
+    "an edict with a quarter in a ruin": ('need(self.able(seat, kind), "card_not_playable", "R-EDICT-2")', 'need(any(c in self.part["quarters"][kind] for c in self.pieces(seat, "city")), "card_not_playable", "R-EDICT-2")'),
+    "an edict for 2 goods": ('''        kind = KIND_OF[edict["type"]]
+        self.pay(seat, {GOOD_OF[kind]: 1})''', '''        kind = KIND_OF[edict["type"]]
+        self.pay(seat, {GOOD_OF[kind]: min(2, self.hand(seat)[GOOD_OF[kind]])})'''),
+    "the next edict comes before the tolls": ('''        getattr(self, "edict_" + edict["type"])(seat, edict)
+        self.put_away(kind)
+        self.open_edict(kind)''', '''        self.put_away(kind)
+        self.open_edict(kind)
+        getattr(self, "edict_" + edict["type"])(seat, edict)'''),
+    # The edicts
+    "a road_crew for one road": ('            "road": {"wood": 1} if turn["road_crew"] else', '            "road": {"wood": 1} if turn["road_crew"] and self.state["roads"].count(seat) % 2 else'),
+    "masons last the turn": ('        self.part["turn"]["masons"] = False\n', ""),
+    "good_seam under the robber": ('need(due and edict["hex"] != self.state["robber"]', "need(due"),
+    "full_kilns without work": ('self.does(self.part["turn"]["worked"])', "pass"),
     "market_day lasts the turn": ('        self.part["turn"]["market_day"] = False\n', ""),
-    "market_day needs 2 in the supply": ('count = min(2 if', 'count = 1 if self.state["supply"][move["get"]] < 3 else min(2 if'),
-    "toll compares each time": ("        for victim in self.tolls(seat):\n", "        for victim in self.tolls(seat):\n            if self.count(victim) <= self.count(seat):\n                continue\n"),
-    "toll reaches who is safe": ('> self.count(seat) and s not in self.part["safe"]]', "> self.count(seat)]"),
-    "a barter for nothing": ("self.hand_over(seat, other, {give: count})", "self.hand_over(seat, other, {give: 2})"),
-    "a barter with who is safe": ('need(other not in self.part["safe"], "illegal_target", "R-CARD-15")', "pass"),
-    "a caravan takes a good": ('return {YIELD[one["terrain"]]: 1 for one in', 'return {SECOND.get(one["terrain"], YIELD[one["terrain"]]): 1 for one in'),
-    "a caravan from ruins": ('hexes = {h for c in self.standing(seat)', 'hexes = {h for c in self.pieces(seat, "city")'),
-    "alarm_bell wakes who acted": ('            if one["today"] != "acted":\n', "            if True:\n"),
-    "ambush keeps the rank": ('max(one["rank"] - 1, 1)', 'one["rank"]'),
-    "scouts bring an attack": ("min(origin + 2, 5)", "min(origin + 2, 4)"),
-    "safe for the turn only": ('[s for s in self.part["safe"] if s != active]', "[]"),
-    "kilns without walls": ('{"tile": 1 + len(self.walls(seat))}', '{"tile": 1}'),
+    "market_day needs 2 in the supply": ("count = min(2 if", 'count = 1 if self.state["supply"][move["get"]] < 3 else min(2 if'),
+    "toll takes two from who has two": ("            self.rob(seat, victim)\n\n    def edict_town", "            self.rob(seat, victim)\n            if self.count(victim):\n                self.rob(seat, victim)\n\n    def edict_town"),
+    "toll reaches cities only": ('guarded = {self.owner(c) for one in self.banners(seat) for c in self.map.corners[one["hex"]]}', 'guarded = {self.owner(c) for one in self.banners(seat) for c in self.map.corners[one["hex"]] if self.owner(c) is not None and self.stands(self.owner(c), c)}'),
+    "toll from the lowest seat on": ("return [s for s in self.clockwise(seat)[1:] if s in guarded", "return [s for s in range(self.seats) if s != seat and s in guarded"),
+    "a feast for ruins too": ("            if self.standing(other):\n", '            if self.pieces(other, "city"):\n'),
+    "the ale of a feast is not there yet": ('self.does("ale" in edict["cards"] or self.has(edict["cards"]))', 'self.does(self.has(edict["cards"]))'),
+    "a caravan from ruins": ("for c in self.standing(seat) for terrain in", 'for c in self.pieces(seat, "city") for terrain in'),
+    "2 marches from the bell": ('self.part["turn"]["free_marches"] = 3', 'self.part["turn"]["free_marches"] = 2'),
+    "a levy beside cities only": ('need(any(self.owner(c) == seat for c in self.map.corners[edict["hex"]])', 'need(any(self.stands(seat, c) for c in self.map.corners[edict["hex"]])'),
+    "an ambush for nobody": (' and self.part["raid"]["target"] is not None)', ")"),
+    "scouts twice in a campaign": ('self.does(not raid["scouted"] and raid', "self.does(raid"),
+    "scouts bring day 6": ('min(origin + edict["days"], 5)', 'min(origin + edict["days"], 4)'),
     # Turns, points and the end
-    "13 points win": ("POINTS_TO_WIN = 14", "POINTS_TO_WIN = 13"),
-    "banners stay tired": ('            one["today"] = "idle"\n        if dice:', "            pass\n        if dice:"),
-    "a road_crew stays": ('        self.part["turn"] = new_turn_part()\n', '        self.part["turn"] = new_turn_part() | {"road_crew": self.part["turn"]["road_crew"]}\n'),
-    "goods at the start": ("            self.gain(seat, got)\n            self.log.append({\"type\": \"starting", "            got = got + collections.Counter({\"ale\": 1})\n            self.gain(seat, got)\n            self.log.append({\"type\": \"starting"),
+    "12 points win": ("POINTS_TO_WIN = 13", "POINTS_TO_WIN = 12"),
+    "always 13 points": ("return min(POINTS_TO_WIN, max(self.public_points(s) for s in range(self.seats)))", "return POINTS_TO_WIN"),
+    "hidden points raise the bar": ("return min(POINTS_TO_WIN, max(self.public_points(s) for s in range(self.seats)))", "return min(POINTS_TO_WIN, max(self.points(s) for s in range(self.seats)))"),
+    "a win waits for the discards": ("if self.turn() and self.won():", 'if self.turn() and self.won() and self.phase() != "discard":'),
+    "a turn keeps its flags": ('        self.part["turn"] = new_turn_part()\n', '        self.part["turn"] = new_turn_part() | {"free_marches": self.part["turn"]["free_marches"]}\n'),
+    "goods for year_of_plenty": ('return min(2, sum(self.state["supply"][card] for card in RESOURCES))', 'return min(2, sum(self.state["supply"].values()))'),
     "the thief is told to all": ('if event["type"] == "theft_seen" and who not in', 'if event["type"] == "theft_seen" and who is None and who not in'),
-    "everybody sees what is drawn": ('and who != event["event"]["event"]["seat"]:', "and who is None:"),
+    "a bought card counts at once": ('need(held, "card_not_playable", "R-DEV-4")', "pass"),
     # Views, lists and defaults
-    "the view counts a deck wrong": ("sum(part[\"deck\"][card] for card in DECKS[branch])", "sum(1 for card in DECKS[branch] if part[\"deck\"][card])"),
     "the view tells the exact supply": ('"one" if count == 1 else "two_or_more"', '"one" if count == 1 else "two_or_more" if count < 9 else "many"'),
-    "the default sack is not walled": ('places = [c for c in places if c in referee.part["walls"]] or places', "pass"),
-    "the default retreat is the highest": ('if phase == "main" else moves[0]', 'if phase == "main" else moves[-1]'),
-    "safe players are listed for a theft": ('seen["targets"] = referee.targets(referee.active(), referee.state["robber"])', 'seen["targets"] = sorted({(referee.state["buildings"][c] or {"seat": referee.active()})["seat"] for c in referee.map.corners[referee.state["robber"]]} - {referee.active()})'),
-    "town_feast wants both goods": ("itertools.combinations_with_replacement(GOODS, 2)]", "itertools.combinations(GOODS, 2)]"),
+    "the view shows no ambush": ('"strength": referee.strength()', '"strength": min(2 + part["raid"]["attacks"], 7)'),
+    "the default looks at every desert": ('places = [move["hex"] for move in moves]', 'places = [h for h in range(len(state["board"]["hexes"])) if h != state["robber"]]'),
+    "goods first in the default discard": ("most = max(CARDS, key", "most = max(CARDS[::-1], key"),
+    "scouts are listed days first": ('for way in ("back", "forward") for days in (1, 2)]', 'for days in (1, 2) for way in ("back", "forward")]'),
+    "town_feast wants two kinds": ("itertools.combinations_with_replacement(GOODS, 2)]", "itertools.combinations(GOODS, 2)]"),
 }  # fmt: skip
 
 
@@ -123,29 +146,49 @@ def plant(name):
     return made["referee"], made["sight"]
 
 
+def by_hand(rules, sight):
+    """Which situation of hand_made.py finds the fault, or None."""
+    import hand_made
+
+    right = hand_made.rules, hand_made.sight
+    hand_made.rules, hand_made.sight = rules, sight
+    try:
+        for one in hand_made.TESTS:
+            try:
+                one()
+            except (AssertionError, LookupError, TypeError, ValueError):
+                return one.__name__
+        return None
+    finally:
+        hand_made.rules, hand_made.sight = right
+
+
 def look_for(name):
-    """The first game that finds the fault, or None."""
+    """The first game that finds the fault, or None, and the situation that does."""
     import main
 
     main.LONGEST = MOVES
-    engine, tally, started = main.Itself(*plant(name)), collections.Counter(), time.process_time()
-    for seed in [seed for seed in range(2 * GAMES) if main.jumps(seed)]:
+    planted, started = plant(name), time.process_time()
+    hand, engine, tally = by_hand(*planted), main.Itself(*planted), collections.Counter()
+    for seed in [seed for seed in range(2 * (FEWER if hand else GAMES)) if main.jumps(seed)]:
         try:
             main.Game(seed, engine, tally).play()
         except (main.Difference, AssertionError) as error:
-            return name, seed, tally["moves"], str(error)[:150], time.process_time() - started
-    return name, None, tally["moves"], "", time.process_time() - started
+            return name, hand, seed, tally["moves"], str(error)[:150], time.process_time() - started
+    return name, hand, None, tally["moves"], "", time.process_time() - started
 
 
 def prove(name, cores, share, shares):
     names = [name] if name else list(FAULTS)[share - 1 :: shares]
     for one in names:
         plant(one)
-    missed = []
+    missed, seen = [], 0
     with multiprocessing.Pool(cores) as pool:
-        for one, seed, moves, text, seconds in pool.imap_unordered(look_for, names):
-            print(f"{'MISSED' if seed is None else 'found '} {one}: " + (f"nothing in {GAMES} games, {moves} moves" if seed is None else f"game {seed}, after {moves} moves, {seconds:.0f} s: {text}"), flush=True)
-            missed += [one] * (seed is None)
-    print(f"faults: {len(names) - len(missed)} of {len(names)} found")
+        for one, hand, seed, moves, text, seconds in pool.imap_unordered(look_for, names):
+            games = f"in no game, {moves} moves" if seed is None else f"game {seed}, after {moves} moves, {seconds:.0f} s: {text}"
+            print(f"{'MISSED' if seed is None and hand is None else 'found '} {one}: by hand in {hand}; {games}", flush=True)
+            missed += [one] * (seed is None and hand is None)
+            seen += seed is not None
+    print(f"faults: {len(names) - len(missed)} of {len(names)} found, {seen} of them in games")
     if missed:
         sys.exit(1)

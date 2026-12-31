@@ -5,7 +5,7 @@ import copy
 
 from referee import new_turn_part, the_map
 from sight import level
-from table import BRANCH_OF, BRANCHES, CARDS, DECKS, GOOD_OF, GOODS, cards
+from table import ALL_EDICTS, CARDS, DEVELOPMENT, EDICTS, GOOD_OF, GOODS, KIND_OF, QUARTERS, YIELD, cards, deck_of, none_of
 
 
 def holds(right, name):
@@ -13,8 +13,8 @@ def holds(right, name):
         raise AssertionError(f"{name} does not hold")
 
 
-def invariants(state, routes, points):
-    """Section 15 of murallas.md, and of section 16 of rules.md what still applies. `routes` and `points` are by seat."""
+def invariants(state, routes, points, to_win):
+    """Section 12 of murallas.md and section 16 of rules.md. `routes` and `points` are by seat, hidden cards included."""
     seats, part, small = range(len(state["players"])), state["expansion"], len(state["players"]) < 5
     map_, buildings, roads = the_map(len(seats)), state["buildings"], state["roads"]
     for card in CARDS:
@@ -33,28 +33,40 @@ def invariants(state, routes, points):
                     waiting += new
         holds(all(map_.ends[e][0] in joined for e, one in enumerate(roads) if one == s), "INV-3 (roads)")
     holds(not any(buildings[a] and buildings[b] for a, b in map_.ends), "INV-3 (distance)")
-    for deck in DECKS.values():
-        for card, count in deck.items():
-            holds(part["deck"][card] + part["played"][card] + sum(hand[card] for hand in part["hands"]) == count, "INV-M2 (cards)")
-    holds(all(sum(hand.values()) <= 4 for hand in part["hands"]), "INV-M2 (hand)")
-    places, banners = [one["corner"] for one in part["banners"]], collections.Counter(one["seat"] for one in part["banners"])
-    holds(all(n <= 4 for n in banners.values()), "INV-M3 (four)")
-    holds(places == sorted(set(places)) and not any(buildings[c] for c in places), "INV-M3 (corners)")
-    holds(all(c in cities for c in part["walls"] + part["ruins"]) and not set(part["walls"]) & set(part["ruins"]), "INV-M4 (walls)")
-    marks = [one for one in part["landmarks"].values() if one]
-    holds(all(cities.get(one["corner"]) == one["seat"] for one in marks) and len({one["corner"] for one in marks}) == len(marks), "INV-M4 (landmarks)")
-    for branch in BRANCHES:
-        levels, mark = [one[branch] for one in part["levels"]], part["landmarks"][branch]
-        holds((mark is not None) == (max(levels) >= 3) and (mark is None or levels[mark["seat"]] == max(levels)), "INV-M5")
-    holds(0 <= part["raid"]["day"] <= 5, "INV-M6")
-    holds(all(0 <= n <= 3 for n in part["laurels"]), "INV-M8")
-    phase, holder = state["phase"], state["longest_road"]
-    waits = phase["type"] == "expansion" and phase["phase"]["phase"]["type"] == "retreat"  # R-BAN-11
-    holds(waits or holder is None or routes[holder] >= 5 and routes[holder] == max(routes), "INV-9")
-    holds(state["largest_army"] is None and not state["deck"] and not any(sum(p["development"].values()) for p in state["players"]), "R-MUR-2")
+    deck = collections.Counter(state["deck"])
+    for p in state["players"]:
+        deck.update(p["development"])
+        deck.update(p["played"])
+    deck.update(state["phase"].get("turn", {}).get("bought", {}))
+    holds(deck == collections.Counter(deck_of(len(seats))), "INV-8")
+    for kind, open_ in part["board"].items():
+        holds(open_ in EDICTS[kind], "INV-M2 (one of each kind)")
+        holds(all(0 <= part["proclaimed"][card] + (card == open_) <= 3 for card in EDICTS[kind]), "INV-M2 (copies)")
+    places = [(one["hex"], one["seat"]) for one in part["banners"]]
+    holds(all(n <= 3 for n in collections.Counter(seat for _, seat in places).values()), "INV-M3 (three)")
+    holds(places == sorted(set(places)) and all(0 <= h < len(state["board"]["hexes"]) for h, _ in places), "INV-M3 (hexes)")
+    holds(state["robber"] not in [h for h, _ in places], "INV-M3 (robber)")
+    standing = set(cities) - set(part["ruins"])
+    lists = [part["walls"], part["ruins"], *part["quarters"].values(), part["turn"]["worked"]]
+    holds(all(one == sorted(set(one)) for one in lists), "the lists of corners ascend")
+    holds(set(part["walls"]) <= standing and set(part["turn"]["worked"]) <= standing, "INV-M4 (walls)")
+    holds(all(c in cities for one in lists for c in one), "INV-M4 (cities)")
+    marks = {kind: corner for kind, corner in part["landmarks"].items() if corner is not None}
+    holds(all(corner in part["quarters"][kind] for kind, corner in marks.items()) and len(set(marks.values())) == len(marks), "INV-M4 (landmarks)")
+    raid = part["raid"]
+    holds(0 <= raid["day"] <= 5 and 1 <= raid["campaign"] <= 10 and 0 <= raid["attacks"] < raid["campaign"], "INV-M5")
+    holds(raid["target"] is None or raid["target"] in standing, "INV-M5 (target)")
+    holds(raid["campaign"] < 10 or raid == {"campaign": 10, "day": 0, "attacks": raid["attacks"], "target": None, "ambushed": False, "scouted": False}, "INV-M5 (home)")
+    holds(sum(part["laurels"]) <= raid["attacks"], "a laurel for each attack at most")
+    phase, holder, army = state["phase"], state["longest_road"], state["largest_army"]
+    holds(holder is None or routes[holder] >= 5 and routes[holder] == max(routes), "INV-9 (road)")
+    knights = [p["played"]["knight"] for p in state["players"]]
+    holds(max(knights) < 3 if army is None else knights[army] >= 3 and knights[army] == max(knights), "INV-9 (army)")
     if "turn" in phase:
-        holds((points[phase["turn"]["active"]] >= 14) == (phase["type"] == "finished"), "INV-10")
-        holds(phase["turn"]["active"] not in part["safe"] or phase["type"] in ("main", "expansion", "move_robber", "steal", "finished"), "R-CARD-15")
+        turn = phase["turn"]
+        holds((points[turn["active"]] >= to_win) == (phase["type"] == "finished"), "INV-10")
+        rounds = (turn["number"] - 1) // (len(seats) * (1 if small else 2)) + 1
+        holds(rounds <= 75, "R-MWIN-4")  # the raid is home after 72, and then somebody leads. The rest is for awards that go back
 
 
 class Listener:
@@ -64,19 +76,21 @@ class Listener:
         state = copy.deepcopy(state)
         part = state["expansion"]
         self.who = who
+        self.map, self.terrain = the_map(len(state["players"])), [one.get("terrain") for one in state["board"]["hexes"]]
         self.supply = collections.Counter(state["supply"])
         self.counts = [sum(p["resources"].values()) for p in state["players"]]
         self.hand = collections.Counter(state["players"][who]["resources"]) if who is not None else None
-        self.actions = part["hands"][who] if who is not None else None
-        self.held = [{b: sum(hand[card] for card in DECKS[b]) for b in BRANCHES} for hand in part["hands"]]
-        self.deck_left = {b: sum(part["deck"][card] for card in DECKS[b]) for b in BRANCHES}
-        self.board = {key: state[key] for key in ("robber", "buildings", "roads", "longest_road")}
-        self.part = {key: part[key] for key in ("levels", "landmarks", "walls", "ruins", "laurels", "played", "safe", "turn")}
-        self.banners = {one["corner"]: one for one in part["banners"]}
-        self.day, self.attacks = part["raid"]["day"], part["raid"]["attacks"]
+        self.cards = state["players"][who]["development"] if who is not None else None
+        self.new = none_of(DEVELOPMENT)  # those bought in this turn
+        self.held, self.deck = [sum(p["development"].values()) for p in state["players"]], len(state["deck"])
+        self.played = [p["played"] for p in state["players"]]
+        self.board = {key: state[key] for key in ("robber", "buildings", "roads", "longest_road", "largest_army")}
+        self.part = {key: part[key] for key in ("quarters", "landmarks", "walls", "ruins", "laurels", "board", "proclaimed", "turn")}
+        self.banners = {(one["hex"], one["seat"]): one["rank"] for one in part["banners"]}
+        self.raid = part["raid"]
         turn = state["phase"].get("turn") or {"active": None, "number": 0}
         self.active, self.number, self.over = turn["active"], turn["number"], None
-        self.out = self.playing = None  # a banner that waits for a place, and the action card that is being played
+        self.playing = None  # the edict that is being carried out
         self.trade = copy.deepcopy(state["phase"].get("trade")) or {"offer": None, "proposals": []}
 
     def moves(self, seat, what, sign=1, supply=True):
@@ -88,12 +102,20 @@ class Listener:
                 self.hand[card] += sign * n
 
     def pays(self, seat, **price):
-        """Free if an action card pays."""
-        if self.playing is None:
-            self.moves(seat, price, -1)
+        self.moves(seat, price, -1)
 
-    def able(self, seat, branch):
-        return self.part["levels"][seat][branch] >= 2
+    def strength(self):
+        """R-RAID-4, from what was told."""
+        full = [2, 3, 4, 5, 6, 7, 7, 7, 7, 7][self.raid["attacks"]]
+        return [1, 1, 1, 1, 2, 3, 4, 5][full] if self.raid["ambushed"] else full
+
+    def defence(self):
+        """R-RAID-5, from what was told."""
+        target = self.raid["target"]
+        if target is None:
+            return None
+        ground = self.map.hexes_at[target]
+        return 2 * (target in self.part["walls"]) + (target in self.part["quarters"]["watch"]) + sum(rank for (h, _), rank in self.banners.items() if h in ground)
 
     def hear(self, events):
         self.playing = None
@@ -101,16 +123,16 @@ class Listener:
         if events[0]["type"] not in quiet:
             self.trade = {"offer": None, "proposals": []}
         for event in events:
-            if event["type"].startswith("expansion"):
+            if event["type"] == "expansion":
                 event = event["event"]["event"]
             getattr(self, "on_" + event["type"], lambda _event: None)(event)
 
     def on_turn_started(self, e):
         self.active, self.number = e["seat"], e["number"]
         self.part["turn"] = new_turn_part()
-        self.part["safe"] = [s for s in self.part["safe"] if s != e["seat"]]
-        for one in self.banners.values():
-            one["today"] = "idle"
+        if self.who is not None:
+            self.cards = {card: n + self.new[card] for card, n in self.cards.items()}
+        self.new = none_of(DEVELOPMENT)
 
     def on_resources_produced(self, e):
         for one in e["gains"]:
@@ -119,7 +141,7 @@ class Listener:
     def on_cards_taken(self, e):
         self.moves(e["seat"], e["cards"])
 
-    on_starting_resources = on_cards_taken
+    on_starting_resources = on_year_of_plenty_taken = on_cards_taken
 
     def on_cards_discarded(self, e):
         self.moves(e["seat"], e["cards"], -1)
@@ -146,10 +168,28 @@ class Listener:
             self.pays(e["seat"], wood=1, brick=1, wool=1, wheat=1)
 
     def on_city_built(self, e):
-        free = self.board["buildings"][e["corner"]] is None  # in the setup
         self.board["buildings"][e["corner"]] = {"seat": e["seat"], "piece": "city"}
-        if not free:
-            self.pays(e["seat"], wheat=2, ore=2 if self.able(e["seat"], "works") else 3)
+        self.pays(e["seat"], wheat=2, ore=3)
+
+    def on_development_bought_hidden(self, e):
+        self.pays(e["seat"], wool=1, wheat=1, ore=1)
+        self.held[e["seat"]] += 1
+        self.deck -= 1
+
+    def on_development_bought_seen(self, e):
+        self.on_development_bought_hidden(e)
+        self.new[e["card"]] += 1
+
+    def on_development_played(self, e):
+        self.held[e["seat"]] -= 1
+        self.played[e["seat"]][e["card"]] += 1
+        if e["seat"] == self.who:
+            self.cards[e["card"]] -= 1
+
+    def on_monopoly_taken(self, e):
+        for one in e["losses"]:
+            self.moves(one["seat"], {e["resource"]: one["count"]}, -1, supply=False)
+            self.moves(e["seat"], {e["resource"]: one["count"]}, supply=False)
 
     def on_supply_traded(self, e):
         self.moves(e["seat"], {e["give"]: e["rate"]}, -1)
@@ -187,143 +227,133 @@ class Listener:
             self.moves(taker, what, supply=False)
 
     def on_award_changed(self, e):
-        self.board["longest_road"] = e["holder"]
+        holds(self.board[e["award"]] == e["previous"] != e["holder"], "EVENTS: the holder before")
+        self.board[e["award"]] = e["holder"]
 
     def on_game_finished(self, e):
         self.over = e["winner"]
 
-    def on_raid_moved(self, e):
-        self.day = e["day"]
+    def on_good_made(self, e):
+        terrain = {"tile": "hills", "ale": "fields", "steel": "mountains"}[e["good"]]
+        holds(terrain in [self.terrain[h] for h in self.map.hexes_at[e["corner"]]], "EVENTS: the terrain of a workshop")
+        self.pays(e["seat"], **({} if e["corner"] in self.part["quarters"]["works"] else {"wood": 1}))
+        self.pays(e["seat"], **{YIELD[terrain]: 1})
+        self.moves(e["seat"], {e["good"]: 1})
+        self.part["turn"]["worked"].append(e["corner"])
 
-    def on_raid_attacked(self, _e):
-        self.day, self.attacks = 0, self.attacks + 1
-        for one in self.banners.values():
-            one["ready"] = False
+    def on_quarter_opened(self, e):
+        already = sum(e["corner"] in one for one in self.part["quarters"].values())
+        if self.part["turn"]["masons"]:
+            self.part["turn"]["masons"] = False
+        else:
+            self.pays(e["seat"], **{GOOD_OF[e["quarter"]]: already + 1})
+        self.part["quarters"][e["quarter"]].append(e["corner"])
+
+    def on_landmark_built(self, e):
+        self.pays(e["seat"], tile=1, ale=1, steel=1)
+        self.pays(e["seat"], **{GOOD_OF[e["quarter"]]: 1})
+        self.part["landmarks"][e["quarter"]] = e["corner"]
+
+    def on_wall_built(self, e):
+        self.pays(e["seat"], wood=1, brick=1, ore=1)
+        self.part["walls"].append(e["corner"])
+
+    def on_city_repaired(self, e):
+        self.pays(e["seat"], brick=1, wheat=1, ore=1)
+        self.part["ruins"].remove(e["corner"])
+
+    def on_banner_recruited(self, e):
+        if self.playing != "levy":
+            self.pays(e["seat"], wool=1, wheat=1)
+        self.banners[e["hex"], e["seat"]] = e["rank"]
+
+    def on_banner_marched(self, e):
+        if self.part["turn"]["free_marches"]:
+            self.part["turn"]["free_marches"] -= 1
+        else:
+            self.pays(e["seat"], wheat=1)
+        self.banners[e["to"], e["seat"]] = self.banners.pop((e["origin"], e["seat"]))
+
+    def on_banner_rose(self, e):
+        holds(self.banners[e["hex"], e["seat"]] + 1 == e["rank"], "EVENTS: a banner rises by one")
+        self.banners[e["hex"], e["seat"]] = e["rank"]
+
+    def on_banner_lost(self, e):
+        del self.banners[e["hex"], e["seat"]]
+
+    def on_edict_proclaimed(self, e):
+        card, turn = e["edict"]["type"], self.part["turn"]
+        holds(self.part["board"][KIND_OF[card]] == card and not turn["proclaimed"], "EVENTS: the edict lay open")
+        self.playing = card
+        self.pays(e["seat"], **{GOOD_OF[KIND_OF[card]]: 1})
+        turn["proclaimed"] = True
+        if card in ("road_crew", "masons", "market_day"):
+            turn[card] = True
+        elif card == "full_kilns":
+            turn["worked"] = []
+        elif card == "alarm_bell":
+            turn["free_marches"] = 3
+        elif card in ("ambush", "scouts"):
+            self.raid["ambushed" if card == "ambush" else "scouted"] = True
+
+    def on_edict_opened(self, e):
+        """What lay there is put away. If that was the last of its kind, all go back."""
+        kind, proclaimed = KIND_OF[e["card"]], self.part["proclaimed"]
+        proclaimed[self.part["board"][kind]] += 1
+        if sum(proclaimed[card] for card in EDICTS[kind]) == 12:
+            proclaimed.update(dict.fromkeys(EDICTS[kind], 0))
+        self.part["board"][kind] = e["card"]
+
+    def on_raid_moved(self, e):
+        holds(self.raid["day"] == e["origin"], "EVENTS: the day before")
+        self.raid["day"] = e["day"]
+
+    def on_raid_attacked(self, e):
+        told = (e["corner"], e["seat"], e["strength"], e["defence"], e["held"])
+        known = (self.raid["target"], self.board["buildings"][e["corner"]]["seat"], self.strength(), self.defence(), self.defence() >= self.strength())
+        holds(told == known, f"EVENTS: the attack: the events told {told}, and it was {known}: this")
+        self.raid["attacks"] += 1
 
     def on_laurel_won(self, e):
         self.part["laurels"][e["seat"]] += 1
 
-    def on_wall_lost(self, e):
-        self.part["walls"].remove(e["corner"])
-
     def on_city_ruined(self, e):
         self.part["ruins"].append(e["corner"])
+        if e["corner"] in self.part["walls"]:
+            self.part["walls"].remove(e["corner"])
 
-    def on_wall_built(self, e):
-        self.part["walls"].append(e["corner"])
-        self.pays(e["seat"], wood=1, brick=1, ore=0 if self.able(e["seat"], "works") else 1)
+    def campaign(self, number, target):
+        holds(self.raid["day"] == 6 and self.raid["campaign"] + 1 == number, "EVENTS: a campaign ends on day 6")
+        self.raid |= {"campaign": number, "day": 0, "target": target, "ambushed": False, "scouted": False}
 
-    def on_city_repaired(self, e):
-        self.part["ruins"].remove(e["corner"])
-        self.pays(e["seat"], brick=1, wheat=1, ore=0 if self.able(e["seat"], "works") else 1)
+    def on_campaign_started(self, e):
+        self.campaign(e["campaign"], e["target"])
 
-    def on_branch_raised(self, e):
-        self.part["levels"][e["seat"]][e["branch"]] = e["level"]
-        self.pays(e["seat"], **{GOOD_OF[e["branch"]]: [1, 2, 3, 5][e["level"] - 1]})
-
-    def on_landmark_taken(self, e):
-        before = self.part["landmarks"][e["branch"]]
-        holds((before and before["seat"]) == e["previous"], "EVENTS: the holder before")
-        self.part["landmarks"][e["branch"]] = {"seat": e["seat"], "corner": e["corner"]}
-
-    def on_banner_mustered(self, e):
-        self.banners[e["corner"]]["ready"] = True
-
-    def on_banner_recruited(self, e):
-        self.banners[e["corner"]] = {"corner": e["corner"], "seat": e["seat"], "rank": 1, "ready": False, "today": "idle"}
-        self.pays(e["seat"], wood=1, wool=1)
-
-    def on_banner_promoted(self, e):
-        self.banners[e["corner"]]["rank"] = e["rank"]
-        self.pays(e["seat"], wool=1, ore=1)
-
-    def on_banner_rallied(self, e):
-        one = self.banners[e["corner"]]
-        one["ready"], one["today"] = True, "acted" if one["today"] == "acted" else "rallied"
-        if self.able(e["seat"], "watch") and not self.part["turn"]["free_rally_used"]:
-            self.part["turn"]["free_rally_used"] = True
-        else:
-            self.pays(e["seat"], wheat=1)
-
-    def on_banner_marched(self, e):
-        self.out = self.banners.get(e["to"])
-        self.banners[e["to"]] = self.banners.pop(e["origin"]) | {"corner": e["to"], "ready": False, "today": "acted"}
-
-    def on_banner_retreated(self, e):
-        self.banners[e["to"]] = self.out | {"corner": e["to"], "ready": False, "today": "idle"}
-
-    def on_robber_chased(self, e):
-        self.banners[e["corner"]] |= {"ready": False, "today": "acted"}
-
-    def on_banner_ambushed(self, e):
-        self.banners[e["corner"]] |= {"rank": e["rank"], "ready": False}
-
-    def on_road_moved(self, e):
-        self.board["roads"][e["origin"]], self.board["roads"][e["to"]] = None, e["seat"]
-
-    def on_bartered(self, e):
-        for giver, taker, card in ((e["victim"], e["seat"], e["get"]), (e["seat"], e["victim"], e["give"])):
-            self.moves(giver, {card: e["count"]}, -1, supply=False)
-            self.moves(taker, {card: e["count"]}, supply=False)
-
-    def on_action_played(self, e):
-        card, turn = e["action"]["type"], self.part["turn"]
-        self.playing = card
-        self.part["played"][card] += 1
-        self.held[e["seat"]][BRANCH_OF[card]] -= 1
-        turn["actions_played"] += 1
-        if e["seat"] == self.who:
-            self.actions[card] -= 1
-        if card in ("road_crew", "market_day"):
-            turn[card] = True
-        elif card == "safe_conduct":
-            self.part["safe"].append(e["seat"])
-        elif card == "alarm_bell":
-            for one in self.banners.values():
-                if one["seat"] == e["seat"] and one["today"] != "acted":
-                    one["ready"], one["today"] = True, "idle"
-
-    def on_action_drawn_hidden(self, e):
-        branch = e["branch"]
-        if not self.deck_left[branch]:
-            for card in DECKS[branch]:
-                self.deck_left[branch] += self.part["played"][card]
-                self.part["played"][card] = 0
-        self.deck_left[branch] -= 1
-        self.held[e["seat"]][branch] += 1
-
-    def on_action_sold_hidden(self, e):
-        self.deck_left[e["branch"]] += 1
-        self.held[e["seat"]][e["branch"]] -= 1
-
-    def on_action_drawn(self, e):
-        self.on_action_drawn_hidden({"seat": e["seat"], "branch": BRANCH_OF[e["card"]]})
-        self.actions[e["card"]] += 1
-
-    def on_action_sold(self, e):
-        self.on_action_sold_hidden({"seat": e["seat"], "branch": BRANCH_OF[e["card"]]})
-        self.actions[e["card"]] -= 1
+    def on_raid_ended(self, _e):
+        self.campaign(10, None)
 
     def agrees(self, view):
         """Whether the view shows what this listener knows."""
         public = view["public"]
         shown, phase = public["expansion"], public["phase"]
         turn = phase.get("turn") or {"active": None, "number": 0}
+        part = self.part | {key: sorted(self.part[key]) for key in ("walls", "ruins")}
+        part |= {"quarters": {kind: sorted(self.part["quarters"][kind]) for kind in QUARTERS}, "turn": self.part["turn"] | {"worked": sorted(self.part["turn"]["worked"])}}
         pairs = {key: (self.board[key], public[key]) for key in self.board}
-        pairs |= {key: (sorted(self.part[key]) if key in ("walls", "ruins", "safe") else self.part[key], shown[key]) for key in self.part}
+        pairs |= {key: (part[key], shown[key]) for key in part}
         pairs |= {
-            "banners": ([self.banners[c] for c in sorted(self.banners)], shown["banners"]),
-            "raid": ([self.day, self.attacks], [shown["raid"]["day"], shown["raid"]["attacks"]]),
-            "deck_left": (self.deck_left, shown["deck_left"]),
-            "held": (self.held, shown["held"]),
+            "banners": ([{"hex": h, "seat": s, "rank": self.banners[h, s]} for h, s in sorted(self.banners)], shown["banners"]),
+            "raid": (self.raid | {"strength": self.strength(), "defence": self.defence()}, shown["raid"]),
+            "edicts": (list(shown["proclaimed"]), ALL_EDICTS),
             "hand sizes": (self.counts, [p["resource_cards"] for p in public["players"]]),
+            "development cards": ([self.held, self.deck], [[p["development_cards"] for p in public["players"]], public["deck_cards"]]),
+            "played cards": (self.played, [p["played"] for p in public["players"]]),
             "supply": ({c: level(self.supply[c]) for c in CARDS}, {c: public["supply"].get(c, "none") for c in CARDS}),
             "turn number": ([self.active, self.number], [turn["active"], turn["number"]]),
             "winner": (self.over, phase.get("winner")),
         }
         if self.who is not None:
-            own = view["own"]
-            pairs |= {"own hand": (cards(self.hand), own["resources"]), "own action cards": (self.actions, own["expansion"]["actions"])}
+            pairs |= {"own hand": (cards(self.hand), view["own"]["resources"]), "own development cards": ([self.cards, self.new], [view["own"]["development"], view["own"]["development_new"]])}
         if phase["type"] == "main":
             offer = phase["trade"]["offer"]
             seen = offer and {"give": offer["give"], "get": offer["get"], "answers": {one["seat"]: one["accepted"] for one in offer.get("answers", [])}}
