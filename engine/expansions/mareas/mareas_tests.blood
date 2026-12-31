@@ -61,6 +61,26 @@ test "R-MAR-2 to R-MAR-7: every board is sound, for every number of players" {
     }
 }
 
+test "R-MAR-2 to R-MAR-11: a board or a ship that no game can have is refused" {
+    let state = mareas_test_new(4, 1)
+    for hex in 0..state.board.hexes.len() {
+        if state.board.hexes[hex] is .Fair { number } {
+            let other = state.clone()
+            other.board.hexes[hex] = .Land { terrain: .Forest, number }
+            assert !state_is_sound(other)
+        }
+    }
+    for edge in 0..state.roads.len().to_u8() {
+        let ships = mareas_test_ships(state)
+        ships[edge] = .Some(1)
+        let other = state.clone()
+        other.expansion = .Some(.Mareas { scenario: .DosOrillas, ships })
+        assert state_is_sound(other) == mareas_edge_at_sea(state.board.hexes, edge)
+        other.roads[edge] = .Some(2)
+        assert !state_is_sound(other)
+    }
+}
+
 test "R-MAR-5: red numbers do not touch" {
     for seed in 0..60u8 {
         let state = mareas_test_new(4, seed)

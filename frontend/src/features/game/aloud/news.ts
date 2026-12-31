@@ -125,6 +125,7 @@ function changesOfEvent(event: GameEvent, move: LoggedMove, reader: Reader): Cha
     case 'settlement_built':
       return [say(isMine || event.source === 'purchase' ? 2 : 1, sentence())]
     case 'city_built':
+      return [say(2, sentence())]
     case 'expansion':
       return [say(isMine ? 3 : 2, sentence())]
     case 'theft_empty':

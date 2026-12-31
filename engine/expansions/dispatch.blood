@@ -208,9 +208,10 @@ pub fn expansion_state_is_sound(state: State) -> bool {
     let .Some(part) = state.expansion else { return !(state.phase is .Expansion { .. }) }
     match part {
         .Mareas { ships, .. } => {
-            if !mareas_ships_are_sound(ships, state.roads.len(), state.players.len()) { return false }
-            if state.phase is .Expansion { phase, .. } && phase is .Mareas { phase: one } { return mareas_phase_is_sound(one, state.players.len()) }
-            true
+            if !mareas_ships_are_sound(ships, state.board, state.roads, state.players.len()) { return false }
+            let .Expansion { phase, .. } = state.phase else { return true }
+            // A phase of another expansion is no phase of this game.
+            phase is .Mareas { phase: one } && mareas_phase_is_sound(one, state.players.len())
         }
     }
 }
@@ -219,9 +220,9 @@ pub fn expansion_view_is_sound(all: PublicView) -> bool {
     let .Some(part) = all.expansion else { return !(all.phase is .Expansion { .. }) }
     match part {
         .Mareas { ships, .. } => {
-            if !mareas_ships_are_sound(ships, all.roads.len(), all.players.len()) { return false }
-            if all.phase is .Expansion { phase, .. } && phase is .Mareas { phase: one } { return mareas_phase_is_sound(one, all.players.len()) }
-            true
+            if !mareas_ships_are_sound(ships, all.board, all.roads, all.players.len()) { return false }
+            let .Expansion { phase, .. } = all.phase else { return true }
+            phase is .Mareas { phase: one } && mareas_phase_is_sound(one, all.players.len())
         }
     }
 }

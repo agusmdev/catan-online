@@ -146,7 +146,8 @@ class MatchmakingService:
                     raise _NotAllHereError()
                 game = await self.repo.create_ranked_game(user_ids, _SETTINGS)
                 first = first_state(
-                    Config(mode=game.board, colours=colours[: len(user_ids)])
+                    Config(mode=game.board, colours=colours[: len(user_ids)]),
+                    None,  # Ranked games are the base game (O-EXP-7).
                 )
                 # The server then expects them, and starts the clocks (WS-CLOCK-4).
                 await LockedGame(self.repo, game).start(
