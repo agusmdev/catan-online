@@ -1,0 +1,131 @@
+{
+  "source": "a0c52e3052a5a3938a75f25cb2e540b0c1da5278f0ce70a6f9a9e40954082eab",
+  "files": {
+    "mareas.mp3": {
+      "bytes": 112580,
+      "sha256": "f3f6791417fb0b6163313619f58c52af9c2f46cc6ea1fc9d46e3ff8bfcd483c8"
+    }
+  },
+  "effects": {
+    "ship-build": {
+      "start": 0.08,
+      "seconds": 0.783,
+      "lufs": -26.5,
+      "phone_lufs": -27.6,
+      "peak_db": -11.1,
+      "middle_hz": 580,
+      "over_6khz_percent": 2.1,
+      "tone_percent": 4,
+      "start_db": -71.0,
+      "end_db": -99.0
+    },
+    "ship-move": {
+      "start": 0.943,
+      "seconds": 0.793,
+      "lufs": -26.7,
+      "phone_lufs": -27.7,
+      "peak_db": -8.0,
+      "middle_hz": 557,
+      "over_6khz_percent": 1.0,
+      "tone_percent": 9,
+      "start_db": -79.0,
+      "end_db": -99.0
+    },
+    "corsair": {
+      "start": 1.816,
+      "seconds": 0.793,
+      "lufs": -25.6,
+      "phone_lufs": -27.9,
+      "peak_db": -10.3,
+      "middle_hz": 409,
+      "over_6khz_percent": 0.0,
+      "tone_percent": 9,
+      "start_db": -91.1,
+      "end_db": -99.8
+    },
+    "good-chosen": {
+      "start": 2.689,
+      "seconds": 0.503,
+      "lufs": -27.8,
+      "phone_lufs": -28.7,
+      "peak_db": -6.8,
+      "middle_hz": 553,
+      "over_6khz_percent": 0.6,
+      "tone_percent": 14,
+      "start_db": -98.3,
+      "end_db": -99.0
+    },
+    "flag": {
+      "start": 3.272,
+      "seconds": 0.793,
+      "lufs": -25.6,
+      "phone_lufs": -27.7,
+      "peak_db": -8.2,
+      "middle_hz": 460,
+      "over_6khz_percent": 0.7,
+      "tone_percent": 13,
+      "start_db": -83.3,
+      "end_db": -99.0
+    },
+    "fog-lifts": {
+      "start": 4.145,
+      "seconds": 0.793,
+      "lufs": -26.5,
+      "phone_lufs": -27.0,
+      "peak_db": -15.7,
+      "middle_hz": 875,
+      "over_6khz_percent": 1.5,
+      "tone_percent": 15,
+      "start_db": -99.0,
+      "end_db": -95.2
+    },
+    "lighthouse": {
+      "start": 5.018,
+      "seconds": 0.793,
+      "lufs": -25.5,
+      "phone_lufs": -25.9,
+      "peak_db": -9.4,
+      "middle_hz": 1032,
+      "over_6khz_percent": 2.0,
+      "tone_percent": 10,
+      "start_db": -60.8,
+      "end_db": -99.0
+    },
+    "lair-strike": {
+      "start": 5.891,
+      "seconds": 0.723,
+      "lufs": -24.6,
+      "phone_lufs": -27.0,
+      "peak_db": -9.8,
+      "middle_hz": 382,
+      "over_6khz_percent": 1.0,
+      "tone_percent": 13,
+      "start_db": -70.6,
+      "end_db": -99.0
+    },
+    "lair-falls": {
+      "start": 6.6939,
+      "seconds": 1.173,
+      "lufs": -24.1,
+      "phone_lufs": -25.3,
+      "peak_db": -11.2,
+      "middle_hz": 523,
+      "over_6khz_percent": 1.4,
+      "tone_percent": 2,
+      "start_db": -75.7,
+      "end_db": -99.0
+    },
+    "prize": {
+      "start": 7.9469,
+      "seconds": 1.273,
+      "lufs": -25.1,
+      "phone_lufs": -27.0,
+      "peak_db": -8.7,
+      "middle_hz": 482,
+      "over_6khz_percent": 0.5,
+      "tone_percent": 10,
+      "start_db": -76.2,
+      "end_db": -99.0
+    }
+  }
+}

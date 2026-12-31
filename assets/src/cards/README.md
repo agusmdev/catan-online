@@ -57,6 +57,9 @@ The chronicles are in `caravanas_cards.py`, the award and the emblems in `carava
 
 An emblem of `scenarios/` is for the choice of a game, before it begins, so no game loads them all: they come when a page shows them.
 
+## Mareas
+
+`icons/mareas/<name>`: `ship corsair fair fog lighthouse lair flag island`, drawn in `mareas_icons.py`. They have a sheet of their own, `icons/mareas.svg`; in the app `iconUrl('mareas/ship')`.
 
 `assets/sprites/interface.json` lists every file with its layer, its box in the form of the board sprites, and its weight in KB, as a file and compressed. The box is in units of the picture's own width, not in tiles.
 
