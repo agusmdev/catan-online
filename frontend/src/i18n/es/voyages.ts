@@ -121,6 +121,30 @@ export const voyages = (terms: Terms) => {
         other: (name: string) => `${name} navega`,
       },
     },
+    act: {
+      set_sail: 'Zarpar',
+      fair_wind: 'Viento a favor',
+      land_crew: 'Desembarcar',
+      give_crate: `Entregar ${terms.crate.one}`,
+      pick_bloom: 'Recoger flor',
+      deliver_bloom: 'Entregar flor',
+      chase: `Perseguir ${terms.raider.toThe}`,
+      /** "Barco 2: Recoger flor", when several ships can act. */
+      of: (ship: number, action: string) => `${terms.voyager.title} ${ship}: ${action}`,
+      raid: (name: string, cards: number) =>
+        `Robar a ${name}, que tiene ${count(cards, { one: 'carta', other: 'cartas' })}`,
+    },
+    shop: {
+      title: 'Una carta a elección',
+      about: (price: number, most: number) =>
+        `Cuesta ${silver(price)}. Hasta ${most} por turno, antes de zarpar.`,
+      have: (amount: number) => silver(amount),
+      buy: (resource: ResourceCode, price: number) =>
+        `Comprar ${terms[resource].one} por ${silver(price)}`,
+      notNow: 'Podrás comprar en tu turno, mientras construyes.',
+      noMore: (most: number) => `Ya compraste ${most} en este turno.`,
+      missing: (amount: number) => `Te ${amount === 1 ? 'falta' : 'faltan'} ${silver(amount)}.`,
+    },
     event: {
       wharf_built: (who: Who) => `${did(who, 'Construiste', 'construyó')} ${terms.wharf.a}.`,
       ship_built: (who: Who) => `${did(who, 'Botaste', 'botó')} ${terms.voyager.a}.`,
