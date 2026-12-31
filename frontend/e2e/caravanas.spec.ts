@@ -942,6 +942,33 @@ test.describe('on the large island', () => {
   })
 })
 
+test('the wagons leave the first workshop with the first turn, and do not hide it before', async ({
+  api,
+  loginAs,
+}) => {
+  const { game, page } = await play(api, loginAs, {
+    scenario: 'workshops',
+    // Nobody has any before the second settlement.
+    cards: 0,
+    change: state => {
+      state.phase = {
+        type: 'setup_settlement',
+        first: 0,
+        round: 1,
+        active: 0,
+      } as unknown as Prepared['phase']
+    },
+  })
+  const { board } = gamePage(page)
+  await expect(board.locator('[data-thing="workshop-0"]')).toBeAttached()
+  await expect(board.locator('[data-thing^="wagon-"]')).toHaveCount(0)
+  deal(game, state => {
+    state.phase = { type: 'main', turn: TURN, dice: [2, 3], trade: NO_TRADE }
+  })
+  await page.reload()
+  await expect(board.locator('[data-thing^="wagon-"]')).toHaveCount(4)
+})
+
 test('a low window tells the guide how many steps are left', async ({ api, loginAs }) => {
   const { page } = await play(api, loginAs, {
     scenario: 'lanterns',
