@@ -106,7 +106,7 @@ def test_a_game_with_an_expansion_starts_from_its_room(
     )
     assert expansion == MAREAS
     assert "expansion" not in config
-    assert state["expansion"]["scenario"] == MAREAS["scenario"]
+    assert state["expansion"]["scene"]["type"] == MAREAS["scenario"]
     first = engine.new_game(config, bytes(entropy), expansion)
     assert first["board"] == state["board"]
     assert engine.view(state, None)["public"]["expansion"]["type"] == "mareas"
