@@ -410,7 +410,7 @@
   grid-template:
     'top across tools' auto
     'left across right' auto
-    '. scene act' minmax(0, 1fr)
+    'status scene act' minmax(0, 1fr)
     'bank hand act' auto
     'near hand act' auto / 17rem minmax(0, 1fr) 20.5rem;
   gap: 12px;
@@ -519,7 +519,7 @@
     'top across tools'
     'farleft across farright'
     'left scene right'
-    '. scene act'
+    'status scene act'
     'bank hand act'
     'near hand act';
 }
@@ -547,6 +547,15 @@
   right: auto;
   bottom: calc(13.5rem + 156px);
   left: 16px;
+}
+/* The state of a scenario ends above those tools, and what is longer scrolls. */
+.t3-table[data-layout='wide'] > [data-status] {
+  align-self: stretch;
+  max-height: calc(100% - 9.75rem);
+}
+/* There is no other view to choose then, and the sound goes beside the zoom. */
+.t3-scene[data-layout='wide']:has(~ .t3-table > [data-status]) [data-board-tools='sound'] {
+  bottom: calc(13.5rem + 104px);
 }
 /* The sound is beside the view: the same row, one button further. */
 .t3-scene[data-layout='wide'] [data-board-tools='sound'] {

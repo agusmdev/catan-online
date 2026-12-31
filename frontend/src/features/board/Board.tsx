@@ -13,7 +13,7 @@ import { partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import type { Show } from '@/features/board3d/motion/Show'
 import type { View } from '@/lib/engine/contract'
-import { boardPreload, gamePreload, sprite, type Density } from '@/lib/art'
+import { boardPreload, expansionPreload, gamePreload, sprite, type Density } from '@/lib/art'
 import { cn } from '@/lib/utils'
 import { BoardDescription } from './BoardDescription'
 import { Camera, pageBounds, type Insets } from './camera'
@@ -122,7 +122,9 @@ export function Board({
   const island = layoutOf(board)
   const { placePoint, robberPoint } = island
   const isLarge = island !== SMALL
-  const Layer = view.public.expansion && partsOf(view.public.expansion).Layer
+  const parts = view.public.expansion && partsOf(view.public.expansion)
+  const { Layer, flat } = parts ?? {}
+  const art = flat?.art
   const pageName = isLarge ? 'board/page-large' : 'board/page'
   const region = useRef<HTMLElement>(null)
   const frame = useRef<HTMLDivElement>(null)
@@ -174,7 +176,9 @@ export function Board({
   useEffect(() => {
     if (!wanted) return
     let stale = false
-    void Promise.all(boardPreload(wanted, isLarge).map(load)).then(() => {
+    const files = boardPreload(wanted, isLarge)
+    if (art) files.push(...expansionPreload(art, wanted))
+    void Promise.all(files.map(load)).then(() => {
       if (stale) return
       setReady(wanted)
       // What the game shows soon after the board, such as cards and dice.
@@ -183,7 +187,7 @@ export function Board({
     return () => {
       stale = true
     }
-  }, [wanted, isLarge])
+  }, [wanted, isLarge, art])
 
   // The choice is made or given up: back to where the player was looking.
   useEffect(() => {
@@ -284,6 +288,7 @@ export function Board({
         roads={roads}
         players={players}
         longest_road={longestRoad}
+        expanded={parts ? view.public : null}
       />
       <div
         ref={frame}
@@ -302,10 +307,18 @@ export function Board({
               <div aria-hidden>
                 <Sprite name={pageName} x={0} y={0} density={density} />
                 <Tiles board={board} density={density} />
+                {flat?.Ground && <flat.Ground view={view.public} density={density} />}
                 <Blocked at={island.hexCentres[robber]} />
                 <HexMarks board={board} targets={targets} />
                 <Piers board={board} density={density} />
-                <Roads board={board} roads={roads} players={players} density={density} />
+                <Roads
+                  board={board}
+                  roads={roads}
+                  players={players}
+                  density={density}
+                  flat={flat}
+                  view={view.public}
+                />
                 {Layer && <Layer view={view.public} density={density} />}
                 <Ships board={board} density={density} />
                 <Shields board={board} density={density} />
@@ -314,6 +327,8 @@ export function Board({
                   buildings={buildings}
                   players={players}
                   density={density}
+                  flat={flat}
+                  view={view.public}
                   replaced={[...targets, ...(pending ? [pending] : [])]
                     .filter(({ as }) => as === 'city')
                     .map(({ id }) => id)}

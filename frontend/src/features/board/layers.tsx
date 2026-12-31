@@ -6,9 +6,11 @@ import {
   type Corner,
   type Piece,
   type PublicPlayer,
+  type PublicView,
   type ResourceTerrain,
   type Seat,
 } from '@/lib/engine/contract'
+import type { FlatParts, Standing } from '@/features/expansions/parts'
 import { cn } from '@/lib/utils'
 import { BOARD_ART, type Density, type SpriteName } from '@/lib/art'
 import { hexPath, layoutOf, shipSprite, type Point } from './geometry'
@@ -83,6 +85,9 @@ interface PiecesProps {
   board: Board
   players: PublicPlayer[]
   density: Density
+  /** What an expansion has in place of some pieces. */
+  flat?: FlatParts
+  view: PublicView
 }
 
 export function Roads({
@@ -90,18 +95,20 @@ export function Roads({
   roads,
   players,
   density,
+  flat,
+  view,
 }: PiecesProps & { roads: readonly (Seat | null)[] }) {
   const { map, edgeRuns, edgeMiddles } = layoutOf(board)
   return map.edges.map(({ edge }) => {
     const seat = roads[edge]
     if (seat === null) return null
+    const name =
+      flat?.road?.(view, edge) ??
+      ofPlayer(players, seat, colour => `pieces/road-${colour}-${edgeRuns[edge]}`)
+    if (!name) return null
     return (
       <div key={edge} data-piece={`edge-${edge}`}>
-        <Sprite
-          name={`pieces/road-${players[seat].colour}-${edgeRuns[edge]}`}
-          {...edgeMiddles[edge]}
-          density={density}
-        />
+        <Sprite name={name} {...edgeMiddles[edge]} density={density} />
       </div>
     )
   })
@@ -111,31 +118,73 @@ export function Roads({
 const spriteOf = (piece: Piece, colour: Colour): SpriteName =>
   piece === 'wharf' ? `voyages/wharf-${colour}` : `pieces/${piece}-${colour}`
 
+/** An expansion may have pieces of a seat that is no player (O-EXP). Only it can paint them. */
+const ofPlayer = (
+  players: PublicPlayer[],
+  seat: Seat,
+  name: (colour: Colour) => SpriteName
+): SpriteName | null => (seat < players.length ? name(players[seat].colour) : null)
+
 export function Buildings({
   board,
   buildings,
   players,
   density,
   replaced,
+  flat,
+  view,
 }: PiecesProps & {
   buildings: readonly (Building | null)[]
   /** Corners whose settlement gives way to the mark of a city. */
   replaced: readonly Corner[]
 }) {
   const { map, cornerPoints } = layoutOf(board)
-  return map.corners.map(({ corner }) => {
+  const built = map.corners.flatMap(({ corner }) => {
     const building = buildings[corner]
-    if (!building || replaced.includes(corner)) return null
-    return (
+    if (!building || replaced.includes(corner)) return []
+    const name =
+      flat?.building?.(view, corner) ??
+      ofPlayer(players, building.seat, colour => spriteOf(building.piece, colour))
+    if (!name) return []
+    const node = (
       <div key={corner} data-piece={`corner-${corner}`}>
-        <Sprite
-          name={spriteOf(building.piece, players[building.seat].colour)}
-          {...cornerPoints[corner]}
-          density={density}
-        />
+        <Sprite name={name} {...cornerPoints[corner]} density={density} />
       </div>
     )
+    return [{ foot: cornerPoints[corner].y, node }]
   })
+  if (!flat?.standing) return built.map(({ node }) => node)
+  const standing = flat.standing(view).map(({ key, foot, ...thing }) => ({
+    foot,
+    node: <Thing key={key} name={key} {...thing} density={density} />,
+  }))
+  return [...built, ...standing].sort((a, b) => a.foot - b.foot).map(({ node }) => node)
+}
+
+/** It glides to its next place, unless the person wants no movement. */
+function Thing({
+  name: thing,
+  sprites,
+  at,
+  count,
+  density,
+}: Omit<Standing, 'key' | 'foot'> & { name: string; density: Density }) {
+  return (
+    <div
+      data-thing={thing}
+      className="absolute top-0 left-0 transition-transform duration-ui ease-in-out motion-reduce:transition-none"
+      style={{ transform: `translate(${at.x * UNIT}px, ${at.y * UNIT}px)` }}
+    >
+      {sprites.map(name => (
+        <Sprite key={name} name={name} x={0} y={0} density={density} />
+      ))}
+      {!!count && (
+        <span className="absolute top-[-58px] left-[10px] grid size-[34px] place-items-center rounded-full border-3 border-ink bg-parchment text-[24px] leading-none font-bold text-ink">
+          {count}
+        </span>
+      )}
+    </div>
+  )
 }
 
 /** The wash over the hex that the robber blocks. */

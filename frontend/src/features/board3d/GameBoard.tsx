@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Board, type BoardProps } from '@/features/board/Board'
+import { partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import { cn } from '@/lib/utils'
 import { giveUp, takeFrozenNote, useBoardView } from './level'
@@ -17,7 +18,11 @@ const Board3D = lazy(() => import('./Board3D'))
  * other.
  */
 export function GameBoard(props: BoardProps) {
-  const { drawn } = useBoardView()
+  const { drawn: chosen } = useBoardView()
+  const { expansion } = props.view.public
+  // An expansion whose pieces are not in 3D yet is played on the flat board, whatever was chosen.
+  const isOnlyFlat = !!expansion && !!partsOf(expansion).flat
+  const drawn = isOnlyFlat ? 'flat' : chosen
   const [isLaid, setLaid] = useState(false)
   const { stands, watch } = useStandIn(isLaid, props)
   const [reported, setReported] = useState(false)
@@ -59,7 +64,7 @@ export function GameBoard(props: BoardProps) {
           )}
         </Fallback>
       )}
-      <ViewButton />
+      {!isOnlyFlat && <ViewButton />}
     </div>
   )
 }

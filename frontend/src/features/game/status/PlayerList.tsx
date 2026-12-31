@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { PlayerAvatar } from '@/components/PlayerAvatar'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { partsOf } from '@/features/expansions/registry'
 import { PersonActions } from '@/features/moderation/PersonActions'
 import { t } from '@/i18n/es'
 import { cn } from '@/lib/utils'
@@ -12,6 +13,7 @@ import type { ArrivedClocks } from './clocks'
 import { whoIs } from './names'
 import { PlayerPlate } from './PlayerPlate'
 import { pointsOf } from './points'
+import { SeatNote } from './SeatNote'
 
 function controlText(player: GamePlayer) {
   const text = t.status.details
@@ -35,6 +37,10 @@ function PlayerDetails({
   const facts = view.players[player.seat]
   const isFinished = view.phase.type === 'finished'
   const awards = AWARD_VALUES.filter(award => view[award] === player.seat)
+  const parts = view.expansion && partsOf(view.expansion)
+  const expansion: [string, React.ReactNode][] = parts?.SeatNote
+    ? [[parts.name, <SeatNote key="note" view={view} seat={player.seat} />]]
+    : []
   const rows: [label: string, value: React.ReactNode][] = [
     // At the end everything counts and is on the table (R-WIN-6).
     [isFinished ? text.finalPoints : text.points, pointsOf(view, player.seat)],
@@ -44,6 +50,7 @@ function PlayerDetails({
     [text.knights, facts.played.knight],
     [text.longestRoute, facts.route_length],
     [text.left, text.pieces(facts.roads_left, facts.settlements_left, facts.cities_left)],
+    ...expansion,
     [text.colour, t.status.player.colour[facts.colour]],
     [text.control, controlText(player)],
   ]

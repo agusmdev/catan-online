@@ -154,6 +154,8 @@ The sounds (`features/game/sound/`) belong to the movements: they start at the m
 
 **Spectators.** Who only watches has no hand and no buttons: the action bar says "Estás mirando" and how late (`SpectatorNote`), and all players have their seats, the first one on the near side. On an upright phone all are over the board and fill the rows, three in one or two in each of two, with their whole names. Players see an eye with the number of people who watch in the lower left corner of the board (`Watchers`), and the host taps it to end it.
 
+**The state of a scenario.** An expansion has one sheet of vellum for what its table shows: prices, orders, the next event. On a wide table it lies under the left plate and over the tools of the board, and the island keeps clear of it. A small screen has one strip under the turn with the player's own numbers, and a tap opens the same sheet with everybody's numbers and the rules. It never opens or grows by itself.
+
 Where offers are in a sheet, a new one shows as a line over the board with the button that opens it. Placing a piece happens on the board, with one line of help and the buttons Cancelar and confirm (`PlacingBar`): never a dialog over the board. With large text (`useIsLargeText`) that bar takes the place of the actions in every layout, so it covers no place.
 
 The action bar changes under the finger: the dice become the end of the turn, a sheet closes over it. `ActionBar` takes no press for half a second after that, so a double tap does nothing more. Give a new set of buttons there a name in `shows`; a button elsewhere that changes its terms is a `MoveButton`.

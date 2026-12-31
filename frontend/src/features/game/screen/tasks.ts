@@ -3,7 +3,9 @@
  * right one beside the hand, or in a sheet on a small screen, with its title. Each component gets
  * only these props, and decides nothing about where it is.
  */
+import { partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
+import type { SeatView } from '@/lib/engine/contract'
 import type { Play } from './table'
 
 export interface TaskProps {
@@ -16,11 +18,20 @@ export interface TaskProps {
   start?: 'open' | 'new'
 }
 
-export type TaskName = 'discard' | 'trade'
+/** `expansion`: what a phase of the expansion asks for in a panel. */
+export type TaskName = 'discard' | 'trade' | 'expansion'
 
 /** What the rules ask of this player now, with no choice. */
-export function askedTask({ legal }: Play): TaskName | null {
-  return legal?.discard ? 'discard' : null
+export function askedTask({ legal, view }: Play): TaskName | null {
+  if (legal?.discard) return 'discard'
+  const isAsked = view.public.must_act.includes(view.seat)
+  return legal && isAsked && expansionTitle(view) !== null ? 'expansion' : null
 }
 
-export const taskTitle = (task: TaskName) => t.game.screen[task].title
+/** The title of the panel that this phase of the expansion asks for, or null. */
+function expansionTitle({ public: { phase } }: SeatView): string | null {
+  return phase.type === 'expansion' ? (partsOf(phase.phase).Task?.title(phase.phase) ?? null) : null
+}
+
+export const taskTitle = (task: TaskName, view: SeatView) =>
+  task === 'expansion' ? (expansionTitle(view) ?? '') : t.game.screen[task].title
