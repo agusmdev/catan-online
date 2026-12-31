@@ -8,15 +8,9 @@ import { Instances, type Item } from '@/features/board3d/Instances'
 import type { Model, Models } from '@/features/board3d/models'
 import { hexagon, worldOf, type Spot } from '@/features/board3d/world'
 import type { Ghost3DProps, Layer3DProps, PieceSpot, Scene3D, Stage3D } from '../parts'
-import type {
-  Board,
-  Colour,
-  MareasFlag,
-  MareasScene,
-  MareasView,
-  PublicView,
-} from '@/lib/engine/contract'
+import type { Board, Colour, MareasScene, MareasView, PublicView } from '@/lib/engine/contract'
 import { companyOf } from './company'
+import { standingFlags, type StandingFlag } from './goal'
 import { MOVES_TO, STANDS } from './places'
 
 /** The water, and the beach on which a ship of the coast lies. */
@@ -48,13 +42,13 @@ const inSea = (board: Board, hex: number, key: string): Item => ({
  */
 const ASIDE = hexagon(0.6)
 const CORNERS = [2, 4, 3, 1, 5, 0].map(corner => ASIDE[corner])
-/** The fort is wide: it makes room on the other side, whether the corsair is there or not. */
-const FORT = { x: -0.104, z: -0.06 }
+/** The crag is wide: it makes room on the other side, whether the corsair is there or not. */
+const CRAG = { x: -0.104, z: -0.06 }
 
 const from = (centre: Spot, { x, z }: Spot): Spot => ({ x: centre.x + x, z: centre.z + z })
-const fortAt = (board: Board, hex: number): Item => {
-  const item = inSea(board, hex, 'fort')
-  return { ...item, ...from(item, FORT) }
+const cragAt = (board: Board, hex: number): Item => {
+  const item = inSea(board, hex, 'crag')
+  return { ...item, ...from(item, CRAG) }
 }
 
 function corsairAt(view: PublicView, hex: number, key: string): Item {
@@ -131,14 +125,17 @@ function Ground({
 }
 
 /** A flag stands beside its building, on no road: the third edge of the corner says on which side. */
-function flagAt({ board, buildings, players }: PublicView, { corner, seat }: MareasFlag): Item {
+function flagAt(
+  { board, buildings, players }: PublicView,
+  { corner, seat, before, key }: StandingFlag
+): Item {
   const { map, cornerSpots } = worldOf(board)
   const { x, z } = cornerSpots[corner]
   const [hex] = map.corners[corner].hexes
   const goesAway = map.hexes[hex].corners.indexOf(corner) % 2 === 0
   return {
-    key: `flag-${corner}`,
-    x: x + (buildings[corner]?.piece === 'city' ? 0.3 : 0.23),
+    key,
+    x: x + (buildings[corner]?.piece === 'city' ? 0.3 : 0.23) + before * 0.16,
     z: z + (goesAway ? -0.06 : 0.06),
     colour: players[seat].colour,
   }
@@ -202,16 +199,16 @@ function AtSea({
   // The ship that moves turns pale while its new place is chosen.
   const leaving = placing?.startsWith(MOVES_TO) ? `ship-${placing.slice(MOVES_TO.length)}` : null
   // The scene draws again for every place under the mouse. What stands here changes only with the view.
-  const { flags, fort, corsair, still, moving } = useMemo(() => {
+  const { flags, crag, corsair, still, moving } = useMemo(() => {
     const { board, players } = view
-    const { scene, ships, corsair, flags } = mareas
+    const { scene, ships, corsair } = mareas
     const fleet = ships.flatMap((seat, edge) =>
       seat === null ? [] : shipOn(board, edge, players[seat].colour)
     )
     return {
-      flags: flags.map(flag => flagAt(view, flag)),
-      fort: scene.type === 'fortin' ? [fortAt(board, scene.fort)] : [],
-      corsair: corsair === null ? [] : [corsairAt(view, corsair, 'corsair')],
+      flags: standingFlags(mareas).map(flag => flagAt(view, flag)),
+      crag: scene.type === 'penon' ? [cragAt(board, scene.crag)] : [],
+      corsair: [corsairAt(view, corsair, 'corsair')],
       still: fleet.filter(({ key }) => key !== leaving),
       moving: fleet.filter(({ key }) => key === leaving),
     }
@@ -221,19 +218,17 @@ function AtSea({
       <Ground {...{ board: view.board, robber: view.robber, models, lifts }} />
       {scene.type === 'faros' && <Lights {...{ view, scene, models, isNight }} />}
       <Instances model={models.get('flag')} items={flags} />
-      {scene.type === 'fortin' && (
-        <Instances model={models.get(scene.left > 0 ? 'lair' : 'lair_ruin')} items={fort} />
+      {scene.type === 'penon' && (
+        <Instances model={models.get(scene.left > 0 ? 'lair' : 'lair_ruin')} items={crag} />
       )}
       <Instances model={models.get('ship')} items={still} lifts={lifts} />
       {moving.length > 0 && <Instances model={models.get('ship')} items={moving} ghost />}
-      {corsair.length > 0 && (
-        <Instances
-          model={models.get('corsair')}
-          items={corsair}
-          lifts={lifts}
-          ghost={placing === 'corsair'}
-        />
-      )}
+      <Instances
+        model={models.get('corsair')}
+        items={corsair}
+        lifts={lifts}
+        ghost={placing === 'corsair'}
+      />
     </>
   )
 }

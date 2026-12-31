@@ -24,7 +24,7 @@ async function table(page: Page, search: string) {
 type Place = readonly [x: number, y: number, z: number]
 /** From the middle of its hex: the corsair, and what was there before it. */
 const SHARED: Record<string, { hex: number; corsair: Place; other: Place }> = {
-  fort: { hex: 21, corsair: [0.52, 0.15, 0.3], other: [-0.1, 0.25, 0] },
+  crag: { hex: 21, corsair: [0.52, 0.15, 0.3], other: [-0.1, 0.25, 0] },
   light: { hex: 21, corsair: [0.52, 0.15, 0.3], other: [0, 0.25, 0] },
   // The harbour lies before the western island, so the corsair is on the other side.
   harbour: { hex: 13, corsair: [0.52, 0.15, 0.3], other: [-0.43, 0.15, 0] },

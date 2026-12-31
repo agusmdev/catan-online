@@ -6091,7 +6091,7 @@ pub fn mareas_points_to_win(scenario: MareasScenario) -> u32 {
         .Collar => 11
         .Bruma => 13
         .Faros => 14
-        .Fortin => 13
+        .Penon => 13
         .Ferias => 14
         .Archipielago => 12
     }

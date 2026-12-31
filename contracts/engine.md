@@ -71,13 +71,13 @@ The moves of Mareas go through the same codes in the same order:
 | `malformed_move` | An edge or hex that the board of this game does not have | O-MOVE-1 |
 | `nothing_left` | `build_ship`, `place_ship`: no ship left | R-MAR-10 |
 | | `place_road` from `road_building`: no road left, which only a game with ships can meet | R-BLD-2 |
-| | `ram`: this game has no fort, or it has fallen | R-MAR-77 |
+| | `ram`: this game has no crag, or it has fallen | R-MAR-77 |
 | `illegal_target` | A ship: the edge is taken or has no sea | R-MAR-11 |
 | | `place_ship` in setup: the edge does not touch the new settlement | R-MAR-14 |
 | | A ship: the corsair is there | R-MAR-42 |
 | | A ship: not connected | R-MAR-12 |
 | | `move_ship`: the seat has no open ship there, or moved twice this turn already | R-MAR-15 |
-| | `move_corsair`: no sea, the hex it is on, or no corsair is left | R-MAR-41 |
+| | `move_corsair`: no sea, or the hex it is on | R-MAR-41 |
 | | `capture_ship`: not one of the ships of the phase | R-MAR-45 |
 | | `ram`: no ship of its own there, or it rammed this turn already | R-MAR-77 |
 | `not_enough_cards` | `build_ship` | R-MAR-10 |
@@ -188,7 +188,7 @@ Mareas, all of the type `expansion`:
 | `move_ship` | `ship_moved`, then what it reaches |
 | `move_corsair` | `corsair_moved`. With one ship to capture, `ship_captured` |
 | `capture_ship` | `ship_captured` |
-| `ram` | `fort_rammed`, `fort_fallen`? |
+| `ram` | `crag_rammed`, `crag_fallen`? |
 | `build_settlement` | After `settlement_built`: what it reaches, then `flag_won`? |
 | `build_city` | The same after `city_built` |
 

@@ -36,12 +36,12 @@ export const mareas = (terms: Terms) => {
       faros: {
         name: 'Los faros',
         about: 'Una isla en el centro y faros apagados en el horizonte.',
-        goal: `${flag} Encender un faro da 1 punto, y solo lo enciende quien llega primero.`,
+        goal: `${flag} Encender un faro da 1 punto, y solo lo enciende quien llega primero. ${capitalize(corsair.the)} no captura ${ship.many} junto a un faro encendido.`,
       },
-      fortin: {
-        name: 'El fortín',
-        about: `${capitalize(corsair.the)} tiene su fuerte entre las dos islas.`,
-        goal: `${flag} Con ${ship.a} tuyo en un borde del fortín puedes embestirlo una vez por turno: gastas ese ${ship.one} y 1 de ${terms.ore.one}, y ganas 1 punto. Cuando cae, quien más embistió gana 2 puntos más.`,
+      penon: {
+        name: 'El peñón',
+        about: `${capitalize(corsair.the)} se esconde en un peñón entre las dos islas.`,
+        goal: `${flag} Con ${ship.a} tuyo en un borde del peñón puedes embestirlo una vez por turno: gastas ese ${ship.one} y 1 de ${terms.ore.one}, y ganas 1 punto. Cuando cae, quien más embistió gana 2 puntos más.`,
       },
       ferias: {
         name: `Ruta de los ${fair.many}`,
@@ -63,10 +63,10 @@ export const mareas = (terms: Terms) => {
       flag: (name: string, place: string) => `Bandera de color ${name}. ${place}`,
       light: (name: string | null, place: string) =>
         `${name ? `Faro encendido de color ${name}` : 'Faro apagado'} en ${place}`,
-      fort: (left: number, place: string) =>
+      crag: (left: number, place: string) =>
         left > 0
-          ? `El fortín, con fuerza ${left}, está en ${place}`
-          : `Las ruinas del fortín están en ${place}`,
+          ? `El peñón, con fuerza ${left}, está en ${place}`
+          : `Las ruinas del peñón están en ${place}`,
     },
     guide: {
       progress: 'Cómo va cada quien',
@@ -79,7 +79,7 @@ export const mareas = (terms: Terms) => {
       hits: (amount: number) =>
         plural(amount, { one: '1 embestida', other: `${amount} embestidas` }),
       prize: 'objetivo cumplido',
-      fort: (left: number) => (left > 0 ? `Fuerza del fortín: ${left}.` : 'El fortín cayó.'),
+      crag: (left: number) => (left > 0 ? `Fuerza del peñón: ${left}.` : 'El peñón cayó.'),
       dark: (amount: number) =>
         plural(amount, { one: 'Queda 1 faro apagado.', other: `Quedan ${amount} faros apagados.` }),
       rules: 'Lo que cambia',
@@ -152,11 +152,11 @@ export const mareas = (terms: Terms) => {
         confirm: 'Capturar',
       },
       ram: {
-        name: 'Embestir el fortín',
+        name: 'Embestir el peñón',
         ask: `Elige con qué ${ship.one} embistes`,
         trial: `¿Gastas este ${ship.one}?`,
         confirm: 'Embestir',
-        needs: `Necesitas ${ship.a} en un borde del fortín. Se puede una vez por turno.`,
+        needs: `Necesitas ${ship.a} en un borde del peñón. Se puede una vez por turno.`,
       },
     },
     toWin: (points: number) => `Gana quien llega a ${points} puntos.`,
@@ -187,12 +187,12 @@ export const mareas = (terms: Terms) => {
         return `${did(who, 'Levantaste', 'levantó')} la niebla: ${found}.`
       },
       light_lit: (who: Who) => `${did(who, 'Encendiste', 'encendió')} un faro.`,
-      fort_rammed: (who: Who, left: number) =>
-        `${did(who, 'Embestiste', 'embistió')} el fortín. ${left > 0 ? `Le queda fuerza ${left}.` : ''}`.trim(),
-      fort_fallen: (who: Who | null) =>
+      crag_rammed: (who: Who, left: number) =>
+        `${did(who, 'Embestiste', 'embistió')} el peñón. ${left > 0 ? `Le queda fuerza ${left}.` : ''}`.trim(),
+      crag_fallen: (who: Who | null) =>
         who
-          ? `El fortín cayó. ${did(who, 'Fuiste quien más lo embistió', 'fue quien más lo embistió')}.`
-          : 'El fortín cayó, y nadie lo embistió más que los demás.',
+          ? `El peñón cayó. ${did(who, 'Fuiste quien más lo embistió', 'fue quien más lo embistió')}.`
+          : 'El peñón cayó, y nadie lo embistió más que los demás.',
       prize_won: (who: Who) => `${did(who, 'Cumpliste', 'cumplió')} el objetivo del escenario.`,
     },
   }

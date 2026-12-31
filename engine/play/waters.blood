@@ -73,7 +73,7 @@ struct Sea {
     scene: engine.MareasScene
     ships: Vec<Option<u8>>
     moved: u8
-    corsair: Option<u8>
+    corsair: u8
     flags: Vec<engine.MareasFlag>
     hidden: Vec<engine.HiddenHex>
 }
@@ -83,7 +83,7 @@ priv fn sea_of(state: engine.State) -> Sea {
         return Sea { scene: scene.clone(), ships: ships.clone(), moved, corsair, flags: flags.clone(), hidden: hidden.clone() }
     }
     assert false
-    Sea { scene: .Ferias, ships: [], moved: 0, corsair: .None, flags: [], hidden: [] }
+    Sea { scene: .Ferias, ships: [], moved: 0, corsair: 0, flags: [], hidden: [] }
 }
 
 priv fn is_dry(content: engine.HexContent) -> bool { content is .Land { .. } || content == .Fair || content == .Desert }
@@ -106,8 +106,8 @@ priv fn ships_of(sea: Sea, seat: u8) -> u64 { [one for one in sea.ships if one =
 /// Why no ship of this seat can come to the edge, or "" if one can. `gone`: the ship that moves.
 priv fn no_berth(w: Waters, state: engine.State, sea: Sea, seat: u8, edge: u8, gone: Option<u8>) -> str {
     if state.roads[edge].is_some() || sea.ships[edge].is_some() || !is_wet(w, state, edge) { return "illegal_target R-MAR-11" }
-    let own_fort = sea.scene is .Fortin { fort, .. } && sea.corsair == .Some(fort)
-    if sea.corsair is .Some(raider) && w.sides[edge].contains(raider) && !own_fort { return "illegal_target R-MAR-42" }
+    let own_crag = sea.scene is .Penon { crag, .. } && sea.corsair == crag
+    if w.sides[edge].contains(sea.corsair) && !own_crag { return "illegal_target R-MAR-42" }
     for corner in w.ends[edge] {
         if owner_at(state, corner) is .Some(owner) {
             if owner == seat { return "" }
@@ -180,21 +180,21 @@ priv fn verdict(w: Waters, state: engine.State, seat: u8, m: engine.MareasMove) 
             let .MoveRobber { turn, .. } = phase else { return "wrong_phase O-MOVE-1" }
             if turn.active != seat { return "seat_may_not_act R-TURN-6" }
             if hex >= state.board.hexes.len() { return "malformed_move O-MOVE-1" }
-            if sea.corsair.is_none() || sea.corsair == .Some(hex) || state.board.hexes[hex] != .Sea { "illegal_target R-MAR-41" } else { "" }
+            if sea.corsair == hex || state.board.hexes[hex] != .Sea { "illegal_target R-MAR-41" } else { "" }
         }
         .CaptureShip { edge } => {
             if phase is .Expansion { turn, phase: inner } && inner is .Mareas { .. } {
                 if turn.active != seat { return "seat_may_not_act R-TURN-6" }
                 if edge >= edges { return "malformed_move O-MOVE-1" }
-                return if prey_at(w, state, sea, seat, sea.corsair ?? 0).contains(edge) { "" } else { "illegal_target R-MAR-45" }
+                return if prey_at(w, state, sea, seat, sea.corsair).contains(edge) { "" } else { "illegal_target R-MAR-45" }
             }
             "wrong_phase O-MOVE-1"
         }
         .Ram { edge } => {
             if edge >= edges { return "malformed_move O-MOVE-1" }
-            let .Fortin { fort, left, rammed, .. } = sea.scene else { return "nothing_left R-MAR-77" }
+            let .Penon { crag, left, rammed, .. } = sea.scene else { return "nothing_left R-MAR-77" }
             if left == 0 { return "nothing_left R-MAR-77" }
-            if rammed || sea.ships[edge] != .Some(seat) || !w.sides[edge].contains(fort) { return "illegal_target R-MAR-77" }
+            if rammed || sea.ships[edge] != .Some(seat) || !w.sides[edge].contains(crag) { return "illegal_target R-MAR-77" }
             if has(state, seat, 0, 1) { "" } else { "not_enough_cards R-MAR-77" }
         }
     }
@@ -204,9 +204,15 @@ priv fn verdict(w: Waters, state: engine.State, seat: u8, m: engine.MareasMove) 
 priv fn prey_at(w: Waters, state: engine.State, sea: Sea, seat: u8, hex: u8) -> Vec<u8> {
     let found: Vec<u8> = []
     for edge in 0..w.ends.len().to_u8() {
-        if sea.ships[edge] is .Some(owner) && owner != seat && w.sides[edge].contains(hex) && is_loose(w, state, sea, owner, edge) { found.push(edge) }
+        if sea.ships[edge] is .Some(owner) && owner != seat && w.sides[edge].contains(hex) && is_loose(w, state, sea, owner, edge) && !in_light(w, sea, edge) { found.push(edge) }
     }
     found
+}
+
+/// R-MAR-47: a lighthouse on one side of the edge is lit.
+priv fn in_light(w: Waters, sea: Sea, edge: u8) -> bool {
+    let .Faros { lights } = sea.scene else { return false }
+    [one.seat.is_some() && w.sides[edge].contains(one.hex) for one in lights].contains(true)
 }
 
 priv fn sails_by(w: Waters, sea: Sea, seat: u8, hex: u8) -> bool {
@@ -238,10 +244,10 @@ priv fn sea_moves(w: Waters, state: engine.State, seat: u8) -> Vec<engine.Mareas
     for hex in 0..state.board.hexes.len().to_u8() { list.push(.MoveCorsair(hex)) }
     for edge in 0..edges { list.push(.CaptureShip(edge)) }
     // The engine lists them as the sides of the hex go around.
-    if sea.scene is .Fortin { fort, .. } {
+    if sea.scene is .Penon { crag, .. } {
         for i in 0..6u64 {
             for edge in 0..edges {
-                let (from, to) = (w.hexes[fort][i], w.hexes[fort][(i + 1) % 6])
+                let (from, to) = (w.hexes[crag][i], w.hexes[crag][(i + 1) % 6])
                 if w.ends[edge] == [from, to] || w.ends[edge] == [to, from] { list.push(.Ram(edge)) }
             }
         }
@@ -318,7 +324,7 @@ priv fn goal_points(w: Waters, state: engine.State, log: Journal, seat: u8) -> u
     if log.prize == .Some(seat) { sum += 2 }
     for one in log.lights { if one.1 == seat { sum += 1 } }
     let sea = sea_of(state)
-    if sea.scene is .Fortin { left, .. } && left == 0 {
+    if sea.scene is .Penon { left, .. } && left == 0 {
         let best = true
         for other in 0..log.hits.len().to_u8() { if other != seat && log.hits[other] >= log.hits[seat] { best = false } }
         if best { sum += 2 }
@@ -448,7 +454,7 @@ priv fn holds(w: Waters, state: engine.State, log: Journal, mover: u8, deep: boo
     }
     let target: u32 = match sea.scene {
         .Faros { .. } | .Ferias => 14
-        .Bruma { .. } | .Fortin { .. } => 13
+        .Bruma { .. } | .Penon { .. } => 13
         .DosOrillas { .. } | .Archipielago => 12
         .Collar { .. } => 11
     }

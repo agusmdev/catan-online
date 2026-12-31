@@ -174,7 +174,7 @@ class Config(TypedDict):
 
 # The board and the goal of a game of Mareas (R-MAR-1).
 MareasScenario = Literal[
-    "dos_orillas", "collar", "bruma", "faros", "fortin", "ferias", "archipielago"
+    "dos_orillas", "collar", "bruma", "faros", "penon", "ferias", "archipielago"
 ]
 
 # A line of city improvement, paid with `tile`, `ale` and `steel` in this order
@@ -255,12 +255,12 @@ class SceneFaros(TypedDict):
     lights: Annotated[list[Lighthouse], Field(min_length=1, max_length=10)]
 
 
-# The fort of the corsair (R-MAR-77).
+# The crag of the corsair (R-MAR-77).
 @with_config(_STRICT)
-class SceneFortin(TypedDict):
-    type: Literal["fortin"]
+class ScenePenon(TypedDict):
+    type: Literal["penon"]
     # Where it is.
-    fort: Hex
+    crag: Hex
     # Strength that is left: 0 when it has fallen.
     left: Annotated[int, Field(ge=0, le=7)]
     # How often each seat rammed it.
@@ -289,7 +289,7 @@ MareasScene = Annotated[
     | SceneCollar
     | SceneBruma
     | SceneFaros
-    | SceneFortin
+    | ScenePenon
     | SceneFerias
     | SceneArchipielago,
     Field(discriminator="type"),
@@ -2017,8 +2017,8 @@ class MareasState(TypedDict):
     ships: Annotated[list[Seat | None], Field(min_length=72, max_length=254)]
     # How often the active player moved a ship this turn (R-MAR-15).
     moved: Annotated[int, Field(ge=0, le=2)]
-    # Where the corsair is, or null when it left the game (R-MAR-77).
-    corsair: Hex | None
+    # Where the corsair is (R-MAR-40).
+    corsair: Hex
     # Every flag that was raised, in that order (R-MAR-31).
     flags: Annotated[list[MareasFlag], Field(min_length=0, max_length=54)]
     # Every hex that is under fog, in ascending order.
@@ -2035,8 +2035,8 @@ class MareasView(TypedDict):
     ships: Annotated[list[Seat | None], Field(min_length=72, max_length=254)]
     # How often the active player moved a ship this turn (R-MAR-15).
     moved: Annotated[int, Field(ge=0, le=2)]
-    # Where the corsair is, or null when it left the game (R-MAR-77).
-    corsair: Hex | None
+    # Where the corsair is (R-MAR-40).
+    corsair: Hex
     # Every flag that was raised, in that order (R-MAR-31).
     flags: Annotated[list[MareasFlag], Field(min_length=0, max_length=54)]
     # R-MAR-1.
@@ -2838,7 +2838,7 @@ class MareasMoveCaptureShip(TypedDict):
     edge: Edge
 
 
-# Ram the fort with a ship, which is spent (R-MAR-77).
+# Ram the crag with a ship, which is spent (R-MAR-77).
 @with_config(_STRICT)
 class MareasMoveRam(TypedDict):
     type: Literal["ram"]
@@ -3782,10 +3782,10 @@ class MareasEventLightLit(TypedDict):
     hex: Hex
 
 
-# The fort was rammed with a ship (R-MAR-77). Audience: `everyone`.
+# The crag was rammed with a ship (R-MAR-77). Audience: `everyone`.
 @with_config(_STRICT)
-class MareasEventFortRammed(TypedDict):
-    type: Literal["fort_rammed"]
+class MareasEventCragRammed(TypedDict):
+    type: Literal["crag_rammed"]
     # Who.
     seat: Seat
     # Where the ship was.
@@ -3794,10 +3794,10 @@ class MareasEventFortRammed(TypedDict):
     left: Annotated[int, Field(ge=0, le=6)]
 
 
-# The fort fell, and the corsair left the game (R-MAR-77). Audience: `everyone`.
+# The crag fell (R-MAR-77). Audience: `everyone`.
 @with_config(_STRICT)
-class MareasEventFortFallen(TypedDict):
-    type: Literal["fort_fallen"]
+class MareasEventCragFallen(TypedDict):
+    type: Literal["crag_fallen"]
     # Who gets the 2 points, or null on a tie.
     seat: Seat | None
 
@@ -3819,8 +3819,8 @@ MareasEvent = Annotated[
     | MareasEventFlagWon
     | MareasEventFogLifted
     | MareasEventLightLit
-    | MareasEventFortRammed
-    | MareasEventFortFallen
+    | MareasEventCragRammed
+    | MareasEventCragFallen
     | MareasEventPrizeWon,
     Field(discriminator="type"),
 ]
@@ -4997,7 +4997,7 @@ class MareasTargets(TypedDict):
     collar: Annotated[int, Field(ge=1, le=30)]
     bruma: Annotated[int, Field(ge=1, le=30)]
     faros: Annotated[int, Field(ge=1, le=30)]
-    fortin: Annotated[int, Field(ge=1, le=30)]
+    penon: Annotated[int, Field(ge=1, le=30)]
     ferias: Annotated[int, Field(ge=1, le=30)]
     archipielago: Annotated[int, Field(ge=1, le=30)]
 
@@ -5007,7 +5007,7 @@ class MareasTargets(TypedDict):
 class MareasData(TypedDict):
     # What a ship costs (R-MAR-10).
     ship: ResourceCounts
-    # What ramming the fort costs beside the ship (R-MAR-77).
+    # What ramming the crag costs beside the ship (R-MAR-77).
     ram: ResourceCounts
     # Ships of each player (R-MAR-10).
     ships: Annotated[int, Field(ge=1, le=15)]

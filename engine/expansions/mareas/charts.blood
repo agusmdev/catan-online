@@ -3,7 +3,7 @@
 /// A chart has one letter for each hex, in rows as on the frame. F forest, H hills, P pasture, W fields, M mountains,
 /// D desert and G fair are the home islands, where everybody starts; the same letters in lower case are the far
 /// islands. Chance moves the terrains and the discs around within the home islands, and within the far ones. All the
-/// rest is water: `~` sea, `^` sea where the corsair starts, `&` its fort, `!` a lighthouse. `?` is fog, which hides
+/// rest is water: `~` sea, `^` sea where the corsair starts, `&` its crag, `!` a lighthouse. `?` is fog, which hides
 /// one of the letters of `fog`.
 namespace engine
 
@@ -84,7 +84,7 @@ pub fn mareas_chart(scenario: MareasScenario, seats: u64) -> Option<MareasChart>
                 far: [5, 6, 10]
             }
         }
-        .Fortin => if large {
+        .Penon => if large {
             MareasChart {
                 hexes: "FPW~HWF MWH~~PMF HFP~&~FPW PDM~~~~HWM WFH~g~PHF ~~~~~~~~ p~m~f~w"
                 home: [2, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12]
@@ -255,7 +255,7 @@ priv fn mareas_ports(letters: Vec<u8>, board: Board, frame: Frame, seats: u64, m
     ports
 }
 
-/// What lies on the water: a corsair, a fort and lighthouses are no part of the board.
+/// What lies on the water: a corsair, a crag and lighthouses are no part of the board.
 priv fn mareas_is_water(letter: u8) -> bool { letter == '~' || letter == '^' || letter == '&' || letter == '!' }
 
 /// The terrains of an archipelago, and its discs, from the first to the last that there is room for (R-MAR-8).
@@ -349,7 +349,7 @@ priv fn mareas_first_scene(scenario: MareasScenario, letters: Vec<u8>, seats: u6
         .Collar => .Collar(.None)
         .Bruma => .Bruma(none)
         .Faros => .Faros([Lighthouse { hex, seat: .None } for hex in marked])
-        .Fortin => .Fortin { fort: marked[0], left: mareas_strength(seats), hits: none, rammed: false }
+        .Penon => .Penon { crag: marked[0], left: mareas_strength(seats), hits: none, rammed: false }
         .Ferias => .Ferias
         .Archipielago => .Archipielago
     }
@@ -396,7 +396,7 @@ pub fn mareas_setup(scenario: MareasScenario, config: Config, mut chance: Chance
         scene: mareas_first_scene(scenario, letters, seats)
         ships: [.None for _edge in 0..edges_on(frame)]
         moved: 0
-        corsair: .Some(start ?? mareas_open_sea(board, frame))
+        corsair: start ?? mareas_open_sea(board, frame)
         flags: []
         hidden
     }

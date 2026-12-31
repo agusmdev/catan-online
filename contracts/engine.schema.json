@@ -307,7 +307,7 @@
     "MareasScenario": {
       "description": "The board and the goal of a game of Mareas (R-MAR-1).",
       "type": "string",
-      "enum": ["dos_orillas", "collar", "bruma", "faros", "fortin", "ferias", "archipielago"]
+      "enum": ["dos_orillas", "collar", "bruma", "faros", "penon", "ferias", "archipielago"]
     },
     "MurallasBranch": {
       "description": "A line of city improvement, paid with `tile`, `ale` and `steel` in this order (contracts/murallas.md section 1).",
@@ -408,12 +408,12 @@
       "required": ["type", "lights"],
       "additionalProperties": false
     },
-    "SceneFortin": {
-      "description": "The fort of the corsair (R-MAR-77).",
+    "ScenePenon": {
+      "description": "The crag of the corsair (R-MAR-77).",
       "type": "object",
       "properties": {
-        "type": {"const": "fortin"},
-        "fort": {"$ref": "#/$defs/Hex", "description": "Where it is."},
+        "type": {"const": "penon"},
+        "crag": {"$ref": "#/$defs/Hex", "description": "Where it is."},
         "left": {
           "type": "integer",
           "minimum": 0,
@@ -429,7 +429,7 @@
         },
         "rammed": {"type": "boolean", "description": "The active player rammed it this turn."}
       },
-      "required": ["type", "fort", "left", "hits", "rammed"],
+      "required": ["type", "crag", "left", "hits", "rammed"],
       "additionalProperties": false
     },
     "SceneFerias": {
@@ -450,7 +450,7 @@
       "description": "The scenario of a game with what its goal keeps.",
       "oneOf": [
         {"$ref": "#/$defs/SceneDosOrillas"}, {"$ref": "#/$defs/SceneCollar"}, {"$ref": "#/$defs/SceneBruma"},
-        {"$ref": "#/$defs/SceneFaros"}, {"$ref": "#/$defs/SceneFortin"}, {"$ref": "#/$defs/SceneFerias"},
+        {"$ref": "#/$defs/SceneFaros"}, {"$ref": "#/$defs/ScenePenon"}, {"$ref": "#/$defs/SceneFerias"},
         {"$ref": "#/$defs/SceneArchipielago"}
       ]
     },
@@ -2708,10 +2708,7 @@
           "maximum": 2,
           "description": "How often the active player moved a ship this turn (R-MAR-15)."
         },
-        "corsair": {
-          "anyOf": [{"$ref": "#/$defs/Hex"}, {"type": "null"}],
-          "description": "Where the corsair is, or null when it left the game (R-MAR-77)."
-        },
+        "corsair": {"$ref": "#/$defs/Hex", "description": "Where the corsair is (R-MAR-40)."},
         "flags": {
           "type": "array",
           "items": {"$ref": "#/$defs/MareasFlag"},
@@ -2772,10 +2769,7 @@
           "maximum": 2,
           "description": "How often the active player moved a ship this turn (R-MAR-15)."
         },
-        "corsair": {
-          "anyOf": [{"$ref": "#/$defs/Hex"}, {"type": "null"}],
-          "description": "Where the corsair is, or null when it left the game (R-MAR-77)."
-        },
+        "corsair": {"$ref": "#/$defs/Hex", "description": "Where the corsair is (R-MAR-40)."},
         "flags": {
           "type": "array",
           "items": {"$ref": "#/$defs/MareasFlag"},
@@ -3937,7 +3931,7 @@
       "additionalProperties": false
     },
     "MareasMoveRam": {
-      "description": "Ram the fort with a ship, which is spent (R-MAR-77).",
+      "description": "Ram the crag with a ship, which is spent (R-MAR-77).",
       "type": "object",
       "properties": {
         "type": {"const": "ram"},
@@ -5132,12 +5126,12 @@
       "required": ["type", "seat", "hex"],
       "additionalProperties": false
     },
-    "MareasEventFortRammed": {
-      "description": "The fort was rammed with a ship (R-MAR-77).",
+    "MareasEventCragRammed": {
+      "description": "The crag was rammed with a ship (R-MAR-77).",
       "x-audience": "everyone",
       "type": "object",
       "properties": {
-        "type": {"const": "fort_rammed"},
+        "type": {"const": "crag_rammed"},
         "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
         "edge": {"$ref": "#/$defs/Edge", "description": "Where the ship was."},
         "left": {"type": "integer", "minimum": 0, "maximum": 6, "description": "The strength that is left."}
@@ -5145,12 +5139,12 @@
       "required": ["type", "seat", "edge", "left"],
       "additionalProperties": false
     },
-    "MareasEventFortFallen": {
-      "description": "The fort fell, and the corsair left the game (R-MAR-77).",
+    "MareasEventCragFallen": {
+      "description": "The crag fell (R-MAR-77).",
       "x-audience": "everyone",
       "type": "object",
       "properties": {
-        "type": {"const": "fort_fallen"},
+        "type": {"const": "crag_fallen"},
         "seat": {
           "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
           "description": "Who gets the 2 points, or null on a tie."
@@ -5178,8 +5172,8 @@
         {"$ref": "#/$defs/MareasEventFlagWon"},
         {"$ref": "#/$defs/MareasEventFogLifted"},
         {"$ref": "#/$defs/MareasEventLightLit"},
-        {"$ref": "#/$defs/MareasEventFortRammed"},
-        {"$ref": "#/$defs/MareasEventFortFallen"},
+        {"$ref": "#/$defs/MareasEventCragRammed"},
+        {"$ref": "#/$defs/MareasEventCragFallen"},
         {"$ref": "#/$defs/MareasEventPrizeWon"}
       ]
     },
@@ -6752,11 +6746,11 @@
         "collar": {"type": "integer", "minimum": 1, "maximum": 30},
         "bruma": {"type": "integer", "minimum": 1, "maximum": 30},
         "faros": {"type": "integer", "minimum": 1, "maximum": 30},
-        "fortin": {"type": "integer", "minimum": 1, "maximum": 30},
+        "penon": {"type": "integer", "minimum": 1, "maximum": 30},
         "ferias": {"type": "integer", "minimum": 1, "maximum": 30},
         "archipielago": {"type": "integer", "minimum": 1, "maximum": 30}
       },
-      "required": ["dos_orillas", "collar", "bruma", "faros", "fortin", "ferias", "archipielago"],
+      "required": ["dos_orillas", "collar", "bruma", "faros", "penon", "ferias", "archipielago"],
       "additionalProperties": false
     },
     "MareasData": {
@@ -6766,7 +6760,7 @@
         "ship": {"$ref": "#/$defs/ResourceCounts", "description": "What a ship costs (R-MAR-10)."},
         "ram": {
           "$ref": "#/$defs/ResourceCounts",
-          "description": "What ramming the fort costs beside the ship (R-MAR-77)."
+          "description": "What ramming the crag costs beside the ship (R-MAR-77)."
         },
         "ships": {
           "type": "integer",

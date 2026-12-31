@@ -86,7 +86,7 @@ pub fn MareasScenario.read(mut r: Reader) -> MareasScenario fails { Bad } {
     if r.word("collar") { return .Collar }
     if r.word("bruma") { return .Bruma }
     if r.word("faros") { return .Faros }
-    if r.word("fortin") { return .Fortin }
+    if r.word("penon") { return .Penon }
     if r.word("ferias") { return .Ferias }
     if r.word("archipielago") { return .Archipielago }
     fail Bad {}
@@ -1030,11 +1030,7 @@ pub fn ExpansionState.read(mut r: Reader) -> ExpansionState fails { Bad } {
         r.field(mut o, "moved")?
         let v_moved = r.count(0, 2)?.to_u8()
         r.field(mut o, "corsair")?
-        let v_corsair: Option<u8> = .None
-        if !r.null() {
-            let v_corsair_some = r.count(0, 99)?.to_u8()
-            v_corsair = .Some(v_corsair_some)
-        }
+        let v_corsair = r.count(0, 99)?.to_u8()
         r.field(mut o, "flags")?
         let v_flags: Vec<MareasFlag> = []
         r.byte('[')?
@@ -1143,9 +1139,9 @@ pub fn MareasScene.read(mut r: Reader) -> MareasScene fails { Bad } {
         r.close(o)?
         return .Faros { lights: v_lights }
     }
-    if r.word("fortin") {
-        r.field(mut o, "fort")?
-        let v_fort = r.count(0, 99)?.to_u8()
+    if r.word("penon") {
+        r.field(mut o, "crag")?
+        let v_crag = r.count(0, 99)?.to_u8()
         r.field(mut o, "left")?
         let v_left = r.count(0, 7)?.to_u8()
         r.field(mut o, "hits")?
@@ -1159,7 +1155,7 @@ pub fn MareasScene.read(mut r: Reader) -> MareasScene fails { Bad } {
         r.field(mut o, "rammed")?
         let v_rammed = r.boolean()?
         r.close(o)?
-        return .Fortin { fort: v_fort, left: v_left, hits: v_hits, rammed: v_rammed }
+        return .Penon { crag: v_crag, left: v_left, hits: v_hits, rammed: v_rammed }
     }
     if r.word("ferias") {
         r.close(o)?
@@ -2925,7 +2921,7 @@ pub fn MareasEvent.read(mut r: Reader) -> MareasEvent fails { Bad } {
         r.close(o)?
         return .LightLit { seat: v_seat, hex: v_hex }
     }
-    if r.word("fort_rammed") {
+    if r.word("crag_rammed") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "edge")?
@@ -2933,9 +2929,9 @@ pub fn MareasEvent.read(mut r: Reader) -> MareasEvent fails { Bad } {
         r.field(mut o, "left")?
         let v_left = r.count(0, 6)?.to_u8()
         r.close(o)?
-        return .FortRammed { seat: v_seat, edge: v_edge, left: v_left }
+        return .CragRammed { seat: v_seat, edge: v_edge, left: v_left }
     }
-    if r.word("fort_fallen") {
+    if r.word("crag_fallen") {
         r.field(mut o, "seat")?
         let v_seat: Option<u8> = .None
         if !r.null() {
@@ -2943,7 +2939,7 @@ pub fn MareasEvent.read(mut r: Reader) -> MareasEvent fails { Bad } {
             v_seat = .Some(v_seat_some)
         }
         r.close(o)?
-        return .FortFallen { seat: v_seat }
+        return .CragFallen { seat: v_seat }
     }
     if r.word("prize_won") {
         r.field(mut o, "seat")?
@@ -4828,11 +4824,7 @@ pub fn ExpansionView.read(mut r: Reader) -> ExpansionView fails { Bad } {
         r.field(mut o, "moved")?
         let v_moved = r.count(0, 2)?.to_u8()
         r.field(mut o, "corsair")?
-        let v_corsair: Option<u8> = .None
-        if !r.null() {
-            let v_corsair_some = r.count(0, 99)?.to_u8()
-            v_corsair = .Some(v_corsair_some)
-        }
+        let v_corsair = r.count(0, 99)?.to_u8()
         r.field(mut o, "flags")?
         let v_flags: Vec<MareasFlag> = []
         r.byte('[')?

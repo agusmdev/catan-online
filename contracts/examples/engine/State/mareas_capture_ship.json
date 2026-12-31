@@ -142,7 +142,7 @@
   },
   "expansion": {
     "type": "mareas",
-    "scene": {"type": "fortin", "fort": 14, "left": 5, "hits": [0, 0, 0], "rammed": false},
+    "scene": {"type": "penon", "crag": 14, "left": 5, "hits": [0, 0, 0], "rammed": false},
     "ships": [
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,

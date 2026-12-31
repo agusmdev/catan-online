@@ -1,7 +1,7 @@
 /// New islands, fog and the goals of the scenarios (R-MAR-31 to R-MAR-33, R-MAR-50 to R-MAR-77).
 namespace engine
 
-/// The strength of the fort when the game starts (R-MAR-74).
+/// The strength of the crag when the game starts (R-MAR-74).
 pub fn mareas_strength(seats: u64) -> u8 { if seats_need_large(seats) { 7 } else { 5 } }
 
 /// The island of each hex: the lowest hex of its group, or 255 for sea and fog (R-MAR-9).
@@ -168,8 +168,8 @@ pub fn mareas_is_far(corners: u64, seats: u64, corner: u8) -> bool {
 }
 
 pub fn mareas_ram_check(view: SeatView, tide: Tide, edge: u8) -> Checks {
-    let .Fortin { fort, left, rammed, .. } = tide.scene else { return Checks { nothing_left: .Some("R-MAR-77") } }
-    let there = tide.ships[edge] == .Some(view.seat) && hex_edges(frame_of(tide.ships.len()), fort).has(edge)
+    let .Penon { crag, left, rammed, .. } = tide.scene else { return Checks { nothing_left: .Some("R-MAR-77") } }
+    let there = tide.ships[edge] == .Some(view.seat) && hex_edges(frame_of(tide.ships.len()), crag).has(edge)
     Checks {
         nothing_left: broken(left == 0, "R-MAR-77")
         illegal_target: broken(rammed || !there, "R-MAR-77")
@@ -180,17 +180,14 @@ pub fn mareas_ram_check(view: SeatView, tide: Tide, edge: u8) -> Checks {
 /// The ship is spent and goes back to its owner.
 pub fn mareas_ram(mut s: Step, edge: u8) {
     let tide = s.state.tide()
-    let .Fortin { fort, left, hits, .. } = tide.scene else { return }
+    let .Penon { crag, left, hits, .. } = tide.scene else { return }
     s.state.pay(s.seat, MAREAS_COST_RAM)
     tide.ships[edge] = .None
     let after = hits.clone()
     after[s.seat] += 1
-    s.log.tell(.Expansion(.Mareas(.FortRammed { seat: s.seat, edge, left: left - 1 })))
-    if left == 1 {
-        tide.corsair = .None
-        s.log.tell(.Expansion(.Mareas(.FortFallen(mareas_hero(after)))))
-    }
-    tide.scene = .Fortin { fort, left: left - 1, hits: after, rammed: true }
+    s.log.tell(.Expansion(.Mareas(.CragRammed { seat: s.seat, edge, left: left - 1 })))
+    if left == 1 { s.log.tell(.Expansion(.Mareas(.CragFallen(mareas_hero(after))))) }
+    tide.scene = .Penon { crag, left: left - 1, hits: after, rammed: true }
     s.state.set_tide(tide)
 }
 
@@ -222,7 +219,7 @@ pub fn mareas_points(state: State, seat: u8) -> u32 {
             }
             lit
         }
-        .Fortin { left, hits, .. } => hits[seat].to_u32() + if left == 0 && mareas_hero(hits) == .Some(seat) { 2 } else { 0 }
+        .Penon { left, hits, .. } => hits[seat].to_u32() + if left == 0 && mareas_hero(hits) == .Some(seat) { 2 } else { 0 }
         .Ferias => {
             let seals: u32 = 0
             for hex in 0..state.board.hexes.len().to_u8() {

@@ -73,7 +73,7 @@ pub fn MareasScenario.code(v: MareasScenario) -> str {
         .Collar => "collar"
         .Bruma => "bruma"
         .Faros => "faros"
-        .Fortin => "fortin"
+        .Penon => "penon"
         .Ferias => "ferias"
         .Archipielago => "archipielago"
     }
@@ -872,12 +872,7 @@ pub fn ExpansionState.write(v: ExpansionState, mut w: std.bytes.Bytes) {
             w.push_str("],\"moved\":")
             w.push_u64(moved.to_u64())
             w.push_str(",\"corsair\":")
-            match corsair {
-                .None => w.push_str("null")
-                .Some(some_0) => {
-                    w.push_u64(some_0.to_u64())
-                }
-            }
+            w.push_u64(corsair.to_u64())
             w.push_str(",\"flags\":[")
             for i_0 in 0..flags.len() {
                 if i_0 > 0 { w.push_byte(',') }
@@ -968,9 +963,9 @@ pub fn MareasScene.write(v: MareasScene, mut w: std.bytes.Bytes) {
             }
             w.push_str("]}")
         }
-        .Fortin { fort, left, hits, rammed } => {
-            w.push_str("{\"type\":\"fortin\",\"fort\":")
-            w.push_u64(fort.to_u64())
+        .Penon { crag, left, hits, rammed } => {
+            w.push_str("{\"type\":\"penon\",\"crag\":")
+            w.push_u64(crag.to_u64())
             w.push_str(",\"left\":")
             w.push_u64(left.to_u64())
             w.push_str(",\"hits\":[")
@@ -2477,8 +2472,8 @@ pub fn MareasEvent.write(v: MareasEvent, mut w: std.bytes.Bytes) {
             w.push_u64(hex.to_u64())
             w.push_str("}")
         }
-        .FortRammed { seat, edge, left } => {
-            w.push_str("{\"type\":\"fort_rammed\",\"seat\":")
+        .CragRammed { seat, edge, left } => {
+            w.push_str("{\"type\":\"crag_rammed\",\"seat\":")
             w.push_u64(seat.to_u64())
             w.push_str(",\"edge\":")
             w.push_u64(edge.to_u64())
@@ -2486,8 +2481,8 @@ pub fn MareasEvent.write(v: MareasEvent, mut w: std.bytes.Bytes) {
             w.push_u64(left.to_u64())
             w.push_str("}")
         }
-        .FortFallen { seat } => {
-            w.push_str("{\"type\":\"fort_fallen\",\"seat\":")
+        .CragFallen { seat } => {
+            w.push_str("{\"type\":\"crag_fallen\",\"seat\":")
             match seat {
                 .None => w.push_str("null")
                 .Some(some_0) => {
@@ -4091,12 +4086,7 @@ pub fn ExpansionView.write(v: ExpansionView, mut w: std.bytes.Bytes) {
             w.push_str("],\"moved\":")
             w.push_u64(moved.to_u64())
             w.push_str(",\"corsair\":")
-            match corsair {
-                .None => w.push_str("null")
-                .Some(some_0) => {
-                    w.push_u64(some_0.to_u64())
-                }
-            }
+            w.push_u64(corsair.to_u64())
             w.push_str(",\"flags\":[")
             for i_0 in 0..flags.len() {
                 if i_0 > 0 { w.push_byte(',') }

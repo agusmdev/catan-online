@@ -22,7 +22,7 @@ export function describe(
         const ships = shipsOf(mareas, seat).map(id => placeName({ at: 'edge', id }))
         return ships.length > 0 ? [text.ships(colours[seat], ships)] : []
       }),
-      ...(corsair === null ? [] : [text.corsair(hex(corsair))]),
+      text.corsair(hex(corsair)),
       ...flags.map(({ corner, seat }) =>
         text.flag(colours[seat], placeName({ at: 'corner', id: corner }))
       ),
@@ -31,7 +31,7 @@ export function describe(
             text.light(seat === null ? null : colours[seat], hex(id))
           )
         : []),
-      ...(scene.type === 'fortin' ? [text.fort(scene.left, hex(scene.fort))] : []),
+      ...(scene.type === 'penon' ? [text.crag(scene.left, hex(scene.crag))] : []),
     ],
   }
 }

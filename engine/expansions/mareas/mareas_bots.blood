@@ -131,11 +131,11 @@ pub fn mareas_bot_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
                 if way.0 <= left { voyages.push(mareas_bot_voyage(b, way, 1, 1000)) }
             }
         }
-        .Fortin { fort, left: strength, rammed, .. } => {
-            if strength > 0 && mareas_sails_at(tide.ships, b.seat, fort) {
-                if !rammed { goals.push(BotGoal { aim: .Other(.Expansion(.Mareas(.Ram(mareas_bot_rammer(all, tide, b.seat, fort))))), cost: MAREAS_COST_RAM, points: 1, value: 1150, patience: 24 }) }
+        .Penon { crag, left: strength, rammed, .. } => {
+            if strength > 0 && mareas_sails_at(tide.ships, b.seat, crag) {
+                if !rammed { goals.push(BotGoal { aim: .Other(.Expansion(.Mareas(.Ram(mareas_bot_rammer(all, tide, b.seat, crag))))), cost: MAREAS_COST_RAM, points: 1, value: 1150, patience: 24 }) }
             } else if strength > 0 {
-                let way = mareas_bot_beside(all, tide, b, fort)
+                let way = mareas_bot_beside(all, tide, b, crag)
                 if way.0 <= left {
                     // The ship is spent there: together with its ore it is worth a point.
                     let goal = mareas_bot_voyage(b, way, 1, 3000 + 150 * std.num.min(strength, 4).to_i64())
@@ -188,10 +188,10 @@ pub fn mareas_bot(view: SeatView, style: BotStyle, mut luck: BotLuck) -> Option<
     }
 }
 
-/// The ship that a bot spends at the fort: an open one, so that its line stays whole, if there is one.
-priv fn mareas_bot_rammer(all: PublicView, tide: Tide, seat: u8, fort: u8) -> u8 {
+/// The ship that a bot spends at the crag: an open one, so that its line stays whole, if there is one.
+priv fn mareas_bot_rammer(all: PublicView, tide: Tide, seat: u8, crag: u8) -> u8 {
     let pick = BOT_NO_EDGE
-    for edge in hex_edges(frame_of(tide.ships.len()), fort) {
+    for edge in hex_edges(frame_of(tide.ships.len()), crag) {
         if tide.ships[edge] != .Some(seat) { continue }
         if pick == BOT_NO_EDGE || mareas_is_open(all.buildings, tide.ships, edge) { pick = edge }
     }
@@ -234,10 +234,10 @@ priv fn mareas_bot_first_ship(view: SeatView, settlement: u8) -> u8 {
 priv fn mareas_bot_corsair(b: BotSight, view: SeatView, mut luck: BotLuck) -> Option<Move> {
     let all = view.public
     let tide = all.tide()
-    let .Some(now) = tide.corsair else { return .None }
+    let now = tide.corsair
     let _ = luck.below(2)
     let best = 60 + bot_robber_best(b, view)
-    if mareas_sails_at(tide.ships, b.seat, now) && !(tide.scene is .Fortin { fort, .. } && fort == now) { best -= 160 }
+    if mareas_sails_at(tide.ships, b.seat, now) && !(tide.scene is .Penon { crag, .. } && crag == now) { best -= 160 }
     let pick: Option<u8> = .None
     for hex in 0..all.board.hexes.len().to_u8() {
         if hex == now || all.board.hexes[hex] != .Sea { continue }
@@ -251,7 +251,7 @@ priv fn mareas_bot_corsair(b: BotSight, view: SeatView, mut luck: BotLuck) -> Op
             }
             let threat = if b.style.beginner { 20 } else { b.threat[seat] }
             score += threat * 2
-            if mareas_is_open(all.buildings, tide.ships, edge) { loot = std.num.max(loot, threat * 2 + 40) }
+            if mareas_is_open(all.buildings, tide.ships, edge) && !mareas_is_lit(tide, edge) { loot = std.num.max(loot, threat * 2 + 40) }
         }
         if score + loot > best {
             best = score + loot

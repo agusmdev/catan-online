@@ -74,13 +74,13 @@ pub enum MareasScenario {
     Collar
     Bruma
     Faros
-    Fortin
+    Penon
     Ferias
     Archipielago
 }
 
 /// Every MareasScenario, in the order of the contract.
-pub const MAREAS_SCENARIO_ALL: [MareasScenario; 7] = [.DosOrillas, .Collar, .Bruma, .Faros, .Fortin, .Ferias, .Archipielago]
+pub const MAREAS_SCENARIO_ALL: [MareasScenario; 7] = [.DosOrillas, .Collar, .Bruma, .Faros, .Penon, .Ferias, .Archipielago]
 
 pub fn MareasScenario.index(v: MareasScenario) -> u8 {
     match v {
@@ -88,7 +88,7 @@ pub fn MareasScenario.index(v: MareasScenario) -> u8 {
         .Collar => 1
         .Bruma => 2
         .Faros => 3
-        .Fortin => 4
+        .Penon => 4
         .Ferias => 5
         .Archipielago => 6
     }
@@ -494,7 +494,7 @@ pub enum MurallasPhase {
 /// The part of the state that belongs to the expansion.
 @derive(Eq)
 pub enum ExpansionState {
-    Mareas { scene: MareasScene, ships: Vec<Option<u8>>, moved: u8, corsair: Option<u8>, flags: Vec<MareasFlag>, hidden: Vec<HiddenHex> }
+    Mareas { scene: MareasScene, ships: Vec<Option<u8>>, moved: u8, corsair: u8, flags: Vec<MareasFlag>, hidden: Vec<HiddenHex> }
     Caravanas { variants: CaravanasVariants, chronicles: Option<ChronicleBook>, event: Option<ChronicleEvent>, table: CaravanasTable }
     Voyages { game: VoyagesGame, hidden: Vec<Option<HexContent>> }
     Murallas(MurallasState)
@@ -507,7 +507,7 @@ pub enum MareasScene {
     Collar { prize: Option<u8> }
     Bruma { lifted: Vec<u8> }
     Faros { lights: Vec<Lighthouse> }
-    Fortin { fort: u8, left: u8, hits: Vec<u8>, rammed: bool }
+    Penon { crag: u8, left: u8, hits: Vec<u8>, rammed: bool }
     Ferias
     Archipielago
 }
@@ -1200,8 +1200,8 @@ pub enum MareasEvent {
     FlagWon { seat: u8, corner: u8, previous: Option<u8> }
     FogLifted { seat: u8, hex: u8, content: HexContent }
     LightLit { seat: u8, hex: u8 }
-    FortRammed { seat: u8, edge: u8, left: u8 }
-    FortFallen { seat: Option<u8> }
+    CragRammed { seat: u8, edge: u8, left: u8 }
+    CragFallen { seat: Option<u8> }
     PrizeWon { seat: u8 }
 }
 
@@ -1630,7 +1630,7 @@ pub struct CaravanasBidSeen {
 /// The part of the view that belongs to the expansion.
 @derive(Eq)
 pub enum ExpansionView {
-    Mareas { scene: MareasScene, ships: Vec<Option<u8>>, moved: u8, corsair: Option<u8>, flags: Vec<MareasFlag>, points_to_win: u8 }
+    Mareas { scene: MareasScene, ships: Vec<Option<u8>>, moved: u8, corsair: u8, flags: Vec<MareasFlag>, points_to_win: u8 }
     Caravanas { variants: CaravanasVariants, chronicles: Option<ChroniclePage>, event: Option<ChronicleEvent>, table: CaravanasViewTable }
     Voyages { game: VoyagesGame }
     Murallas(MurallasView)

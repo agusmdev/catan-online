@@ -112,7 +112,7 @@ test "R-MAR-1 to R-MAR-8: every board of every scenario is sound, for every numb
                 for seat in 0..seats.to_u8() { assert view_is_sound(views_seat(state, seat)) }
                 assert state.board.hexes.len() == if seats > 4 { 58u64 } else { 44 }
                 assert state.board.hexes[state.robber] == .Desert
-                assert state.tide().corsair is .Some(hex) && state.board.hexes[hex] == .Sea
+                assert state.board.hexes[state.tide().corsair] == .Sea
                 let taken: Vec<u8> = []
                 let waters: Vec<u8> = []
                 for port in state.board.ports {
@@ -199,7 +199,7 @@ test "R-MAR-50, INV-5: what the fog hides never reaches a view" {
 }
 
 test "R-MAR-5: red numbers do not touch" {
-    for scenario in [MareasScenario.DosOrillas, .Fortin, .Archipielago] {
+    for scenario in [MareasScenario.DosOrillas, .Penon, .Archipielago] {
         for seed in 0..8u64 {
             let state = mareas_test_new(scenario, 4, seed)
             for hex in 0..state.board.hexes.len().to_u8() {
@@ -273,7 +273,7 @@ test "R-MAR-10 to R-MAR-42: the errors of build_ship come in the order of O-MOVE
     assert fixture_answer(early, 0, build) == "wrong_phase R-TURN-3"
     let guarded = state.clone()
     let tide = guarded.tide()
-    for hex in edge_hexes(frame_of(state.roads.len()), edge) { tide.corsair = .Some(hex) }
+    for hex in edge_hexes(frame_of(state.roads.len()), edge) { tide.corsair = hex }
     guarded.set_tide(tide)
     assert fixture_answer(guarded, 0, build) == "illegal_target R-MAR-42"
     let many: Vec<u8> = []
@@ -336,6 +336,13 @@ test "R-MAR-32: who counts more on an island takes its flag, and a tie changes n
     assert tied.tide().flags == [MareasFlag { corner: other, seat: 1 }]
     let won = fixture_play(tied, 0, .BuildCity(there), MAREAS_TEST_ZERO.to_vec())?.state
     assert won.tide().flags == [MareasFlag { corner: there, seat: 0 }] && state_is_sound(won)
+    // Where fog joined two islands there are two flags, and one city takes both.
+    let joined = tied.clone()
+    let two = joined.tide()
+    two.flags = [MareasFlag { corner: other, seat: 1 }, MareasFlag { corner: other, seat: 1 }]
+    joined.set_tide(two)
+    let all = fixture_play(joined, 0, .BuildCity(there), MAREAS_TEST_ZERO.to_vec())?.state
+    assert all.tide().flags == [MareasFlag { corner: there, seat: 0 }, MareasFlag { corner: there, seat: 0 }] && state_is_sound(all) && expansion_points(all, 0) == 4
     assert expansion_points(won, 0) == 2 && expansion_points(won, 1) == 0
 }
 
@@ -442,12 +449,12 @@ test "R-MAR-41 to R-MAR-46: the corsair moves in place of the robber, guards its
     state.phase = .MoveRobber { turn: fixture_turn(), cause: .Knight, resume: .Roll }
     state.receive(1, fixture_cards([1, 0, 0, 0, 0]))
     let hex: u8 = 0
-    while state.board.hexes[hex] != .Sea || state.tide().corsair == .Some(hex) { hex += 1 }
+    while state.board.hexes[hex] != .Sea || state.tide().corsair == hex { hex += 1 }
     let sides: Vec<u8> = [edge for edge in hex_edges(frame_of(state.roads.len()), hex)]
     sides.sort()
     let robber = state.robber
     let one = mareas_test_play(mareas_test_with(state, 1, [sides[0]]), 0, .MoveCorsair(hex))?.state
-    assert one.phase is .Roll { .. } && one.robber == robber && one.tide().corsair == .Some(hex)
+    assert one.phase is .Roll { .. } && one.robber == robber && one.tide().corsair == hex
     // The ship is back with its owner, who loses no card.
     assert one.tide().ships[sides[0]].is_none() && one.players[1].resources.total() == 1 && state_is_sound(one)
     // An own ship there is safe, and so is a line that is held at both ends.
@@ -469,6 +476,30 @@ test "R-MAR-41 to R-MAR-46: the corsair moves in place of the robber, guards its
     let after = mareas_test_play(two, 0, .CaptureShip(sides[0]))?.state
     assert after.tide().ships[sides[0]].is_none() && after.tide().ships[sides[5]] == .Some(2) && after.phase is .Roll { .. } && state_is_sound(after)
     assert legal_moves(views_seat(state, 0)).default is .Some(move_) && move_ is .MoveRobber { .. }
+}
+
+test "R-MAR-47: the corsair captures no ship in the light of a lighthouse" {
+    let state = mareas_test_main(.Faros).0
+    state.phase = .MoveRobber { turn: fixture_turn(), cause: .Knight, resume: .Roll }
+    let tide = state.tide()
+    let .Faros { lights } = tide.scene else { return assert false }
+    let hex = lights[0].hex
+    tide.ships[mareas_test_side(state, hex)] = .Some(1)
+    let dark = state.clone()
+    dark.set_tide(tide)
+    assert mareas_ships_built(mareas_test_play(dark, 0, .MoveCorsair(hex))?.state.tide().ships, 1) == 0
+    let lit = lights.clone()
+    lit[0].seat = .Some(2)
+    tide.scene = .Faros(lit)
+    state.set_tide(tide)
+    let after = mareas_test_play(state, 0, .MoveCorsair(hex))?.state
+    assert mareas_ships_built(after.tide().ships, 1) == 1 && after.phase is .Roll { .. } && state_is_sound(after)
+}
+
+/// A side of the hex.
+priv fn mareas_test_side(state: State, hex: u8) -> u8 {
+    for edge in hex_edges(frame_of(state.roads.len()), hex) { return edge }
+    BOT_NO_EDGE
 }
 
 test "O-EXP-3: a move of the expansion is malformed in a game without it" {
@@ -560,11 +591,11 @@ test "R-MAR-73: who sails to a lighthouse first lights it" {
     assert now[0].seat == .Some(0) && expansion_points(after, 0) == 1
 }
 
-test "R-MAR-77: the fort falls ship by ship, and takes the corsair with it" {
-    let made = mareas_test_main(.Fortin)
+test "R-MAR-77: the crag falls ship by ship, and the corsair stays" {
+    let made = mareas_test_main(.Penon)
     let state = made.0
-    let .Fortin { fort, left, .. } = state.tide().scene else { return assert false }
-    let way = mareas_test_way_beside(state, made.1, fort)
+    let .Penon { crag, left, .. } = state.tide().scene else { return assert false }
+    let way = mareas_test_way_beside(state, made.1, crag)
     let last = way.pop() ?? 0
     let ram = mareas_test_do(.Ram(last))
     assert fixture_answer(state, 0, ram) == "illegal_target R-MAR-77"
@@ -581,12 +612,12 @@ test "R-MAR-77: the fort falls ship by ship, and takes the corsair with it" {
     poor.pay(0, fixture_cards([0, 0, 0, 0, 5]))
     assert fixture_answer(poor, 0, ram) == "not_enough_cards R-MAR-77"
     let tide = there.tide()
-    tide.scene = .Fortin { fort, left: 1, hits: [left - 2, 1, 0, 0], rammed: false }
+    tide.scene = .Penon { crag, left: 1, hits: [left - 2, 1, 0, 0], rammed: false }
     let end = there.clone()
     end.set_tide(tide)
     assert state_is_sound(end)
     let fallen = mareas_test_play(end, 0, .Ram(last))?.state
-    assert fallen.tide().corsair.is_none() && state_is_sound(fallen)
+    assert fallen.tide().corsair == end.tide().corsair && state_is_sound(fallen)
     assert expansion_points(fallen, 0) == expansion_points(end, 0) + 3
     let after = mareas_test_play(fallen, 0, .BuildShip(last))?.state
     assert fixture_answer(after, 0, ram) == "nothing_left R-MAR-77"

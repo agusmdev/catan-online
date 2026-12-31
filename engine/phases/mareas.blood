@@ -58,7 +58,7 @@ fn waters(state: engine.State) -> Vec<u8> {
     let frame = engine.frame_of(state.roads.len())
     let found: Vec<u8> = []
     for hex in 0..state.board.hexes.len().to_u8() {
-        if state.board.hexes[hex] != .Sea || tide.corsair == .Some(hex) { continue }
+        if state.board.hexes[hex] != .Sea || tide.corsair == hex { continue }
         let open = true
         for edge in engine.hex_edges(frame, hex) { open = open && engine.mareas_edge_at_sea(state.board, edge) && tide.ships[edge].is_none() }
         if open { found.push(hex) }
@@ -110,14 +110,14 @@ fn worlds() -> Vec<World> {
     raid.phase = .Roll { turn: FIRST }
     let heavy = raid.clone()
     give(mut heavy, 1, [7, 0, 0, 0, 0])
-    // A fort with one ram left in it, and one at full strength.
-    let fort = started(.Fortin)
-    if fort.tide().scene is .Fortin { fort: den, .. } { moor(mut fort, den, [0, 1]) }
-    give(mut fort, 0, [2, 0, 0, 0, 2])
-    let last = fort.clone()
+    // A crag with one ram left in it, and one at full strength.
+    let crag = started(.Penon)
+    if crag.tide().scene is .Penon { crag: den, .. } { moor(mut crag, den, [0, 1]) }
+    give(mut crag, 0, [2, 0, 0, 0, 2])
+    let last = crag.clone()
     let tide = last.tide()
-    if tide.scene is .Fortin { fort: den, .. } {
-        tide.scene = .Fortin { fort: den, left: 1, hits: [1, 3, 0], rammed: false }
+    if tide.scene is .Penon { crag: den, .. } {
+        tide.scene = .Penon { crag: den, left: 1, hits: [1, 3, 0], rammed: false }
         last.set_tide(tide)
     }
     // Free roads that may be ships, a ship to buy and one to move.
@@ -135,7 +135,7 @@ fn worlds() -> Vec<World> {
         World { name: "fair", root: market(), dice: [[1, 1]], places: 5 }
         World { name: "raid", root: raid, dice: [[3, 4], [1, 1]], places: 6 }
         World { name: "discard", root: heavy, dice: [[3, 4]], places: 3 }
-        World { name: "fort", root: fort, dice: [[1, 1]], places: 2 }
+        World { name: "crag", root: crag, dice: [[1, 1]], places: 2 }
         World { name: "last ram", root: last, dice: [[1, 1]], places: 2 }
         World { name: "fleet", root: fleet, dice: [[1, 1]], places: 3 }
     ]
@@ -249,7 +249,7 @@ fn waiting(state: engine.State) -> u64 { [seat for seat in 0..3u8 if allows(stat
 /// Ships of opponents beside the corsair. Here each lies alone, so all of them are open.
 fn sailors(before: engine.State, after: engine.State) -> u64 {
     let .Some(turn) = after.phase.turn() else { return 0 }
-    let .Some(hex) = after.tide().corsair else { return 0 }
+    let hex = after.tide().corsair
     let ships = before.tide().ships
     [edge for edge in engine.hex_edges(engine.frame_of(ships.len()), hex) if ships[edge].is_some() && ships[edge] != .Some(turn.active)].len()
 }

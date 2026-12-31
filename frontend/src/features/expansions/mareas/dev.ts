@@ -81,8 +81,8 @@ function position(scene: MareasScene, corsair: number, ports: Port[] = []): Seat
 const harbour = map.hexes[COAST].edges.find(edge => map.edges[edge].coast)!
 
 export const scenarios = {
-  mareas_fort: position(
-    { type: 'fortin', fort: OPEN, left: 5, hits: [0, 0, 0], rammed: false },
+  mareas_crag: position(
+    { type: 'penon', crag: OPEN, left: 5, hits: [0, 0, 0], rammed: false },
     OPEN
   ),
   mareas_light: position({ type: 'faros', lights: [{ hex: OPEN, seat: 1 }] }, OPEN),
@@ -91,16 +91,19 @@ export const scenarios = {
 
 const { name, scenarios: texts } = t.mareas
 export const scenarioNames: Record<keyof typeof scenarios, string> = {
-  mareas_fort: texts.fortin.name,
+  mareas_crag: texts.penon.name,
   mareas_light: texts.faros.name,
   mareas_harbour: name,
 }
 
-/** The same table without the corsair. */
-export const withoutCorsair = (view: SeatView): SeatView =>
+/** The same table with the corsair far away, on the last hex. */
+export const withCorsairAway = (view: SeatView): SeatView =>
   view.public.expansion?.type === 'mareas'
     ? {
         ...view,
-        public: { ...view.public, expansion: { ...view.public.expansion, corsair: null } },
+        public: {
+          ...view.public,
+          expansion: { ...view.public.expansion, corsair: hexes.length - 1 },
+        },
       }
     : view

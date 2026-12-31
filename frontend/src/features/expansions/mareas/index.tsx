@@ -43,10 +43,10 @@ export const mareas: Expansion<'mareas'> = {
               : 'sea'
         return say.fog_lifted(who(event.seat), what)
       }
-      case 'fort_rammed':
-        return say.fort_rammed(who(event.seat), event.left)
-      case 'fort_fallen':
-        return say.fort_fallen(event.seat === null ? null : who(event.seat))
+      case 'crag_rammed':
+        return say.crag_rammed(who(event.seat), event.left)
+      case 'crag_fallen':
+        return say.crag_fallen(event.seat === null ? null : who(event.seat))
       default:
         return say[event.type](who(event.seat))
     }

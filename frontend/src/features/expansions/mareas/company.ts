@@ -9,6 +9,6 @@ export function companyOf(view: PublicView, hex: Hex): { ports: Port[]; isShared
   const ports = view.board.ports.filter(({ edge }) => edges.includes(edge))
   const isBuilt =
     (scene?.type === 'faros' && scene.lights.some(light => light.hex === hex)) ||
-    (scene?.type === 'fortin' && scene.fort === hex)
+    (scene?.type === 'penon' && scene.crag === hex)
   return { ports, isShared: isBuilt || ports.length > 0 }
 }

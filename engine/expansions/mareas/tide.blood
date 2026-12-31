@@ -6,7 +6,7 @@ pub struct Tide {
     pub scene: MareasScene
     pub ships: Vec<Option<u8>>
     pub moved: u8
-    pub corsair: Option<u8>
+    pub corsair: u8
     pub flags: Vec<MareasFlag>
     /// Empty in what comes from a view.
     pub hidden: Vec<HiddenHex>
@@ -29,7 +29,7 @@ pub fn PublicView.tide(all: PublicView) -> Tide {
 
 priv fn mareas_no_tide() -> Tide {
     assert false
-    Tide { scene: .Ferias, ships: [], moved: 0, corsair: .None, flags: [], hidden: [] }
+    Tide { scene: .Ferias, ships: [], moved: 0, corsair: 0, flags: [], hidden: [] }
 }
 
 pub fn Tide.part(t: Tide) -> ExpansionState {
@@ -52,7 +52,7 @@ pub fn MareasScene.scenario(scene: MareasScene) -> MareasScenario {
         .Collar { .. } => .Collar
         .Bruma { .. } => .Bruma
         .Faros { .. } => .Faros
-        .Fortin { .. } => .Fortin
+        .Penon { .. } => .Penon
         .Ferias => .Ferias
         .Archipielago => .Archipielago
     }
@@ -62,7 +62,7 @@ pub fn MareasScene.scenario(scene: MareasScene) -> MareasScenario {
 pub fn mareas_turn_starts(mut s: Step) {
     let tide = s.state.tide()
     tide.moved = 0
-    if tide.scene is .Fortin { fort, left, hits, .. } { tide.scene = .Fortin { fort, left, hits: hits.clone(), rammed: false } }
+    if tide.scene is .Penon { crag, left, hits, .. } { tide.scene = .Penon { crag, left, hits: hits.clone(), rammed: false } }
     s.state.set_tide(tide)
 }
 
@@ -76,16 +76,14 @@ pub fn mareas_is_sound(tide: Tide, board: Board, buildings: [Option<Building>], 
     for seat in 0..seats.to_u8() {
         if mareas_ships_built(tide.ships, seat) > MAREAS_SHIPS { return false }
     }
-    let marked: Vec<u8> = []
+    // Two may stand at one building, where fog joined two islands (R-MAR-33).
     for flag in tide.flags {
-        if flag.corner >= buildings.len() || marked.contains(flag.corner) { return false }
+        if flag.corner >= buildings.len() { return false }
         if !(buildings[flag.corner] is .Some(building) && building.seat == flag.seat) { return false }
-        marked.push(flag.corner)
     }
     if tide.moved > 0 && active.is_none() { return false }
-    if tide.corsair is .Some(hex) && (hex >= board.hexes.len() || board.hexes[hex] != .Sea) { return false }
-    let fallen = false
-    let sound = match tide.scene {
+    if tide.corsair >= board.hexes.len() || board.hexes[tide.corsair] != .Sea { return false }
+    match tide.scene {
         .DosOrillas { prize } => mareas_seat_plays(prize, seats)
         .Collar { prize } => mareas_seat_plays(prize, seats)
         .Bruma { lifted } => lifted.len() == seats
@@ -94,22 +92,20 @@ pub fn mareas_is_sound(tide: Tide, board: Board, buildings: [Option<Building>], 
             for one in lights { good = good && mareas_seat_plays(one.seat, seats) }
             good
         }
-        .Fortin { fort, left, hits, .. } => {
-            fallen = left == 0
+        .Penon { crag, left, hits, .. } => {
             let sum = left.to_u64()
             for one in hits { sum += one.to_u64() }
-            mareas_marks(.Fortin, seats) == [fort] && hits.len() == seats && sum == mareas_strength(seats).to_u64()
+            mareas_marks(.Penon, seats) == [crag] && hits.len() == seats && sum == mareas_strength(seats).to_u64()
         }
         .Ferias | .Archipielago => true
     }
-    sound && fallen == tide.corsair.is_none()
 }
 
 priv fn mareas_seat_plays(seat: Option<u8>, seats: u64) -> bool {
     if seat is .Some(one) { one < seats } else { true }
 }
 
-/// The hexes with a lighthouse or a fort.
+/// The hexes with a lighthouse or a crag.
 priv fn mareas_marks(scenario: MareasScenario, seats: u64) -> Vec<u8> {
     let .Some(chart) = mareas_chart(scenario, seats) else { return [] }
     let letters = mareas_letters(chart.hexes)
@@ -119,5 +115,5 @@ priv fn mareas_marks(scenario: MareasScenario, seats: u64) -> Vec<u8> {
 /// A phase of Mareas: the corsair has these ships to choose from.
 pub fn mareas_phase_is_sound(phase: MareasPhase, tide: Tide, buildings: [Option<Building>], active: u8) -> bool {
     let .CaptureShip { edges, .. } = phase
-    tide.corsair is .Some(hex) && edges.len() > 1 && edges == mareas_prey(buildings, tide.ships, hex, active)
+    edges.len() > 1 && edges == mareas_prey(buildings, tide, tide.corsair, active)
 }

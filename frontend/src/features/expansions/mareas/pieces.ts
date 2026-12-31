@@ -4,7 +4,7 @@ import type { ExpansionPieces, MoveOf, PiecePlace } from '../parts'
 import { Ghost } from './flat'
 import { shipsOf } from './goal'
 import { MOVES_TO } from './places'
-import { FortSign, ShipSign } from './signs'
+import { CragSign, ShipSign } from './signs'
 
 const text = t.mareas.pieces
 const { ship: cost, ram, ships: all } = BOARD.mareas
@@ -28,8 +28,8 @@ export const pieces: ExpansionPieces<'mareas'> = {
       left: all - shipsOf(expansion, seat).length,
     },
     { piece: 'ship-from', name: text['ship-from'].name, icon: ShipSign, cost: {} },
-    ...(expansion.scene.type === 'fortin' && expansion.scene.left > 0
-      ? [{ piece: 'ram', name: text.ram.name, icon: FortSign, cost: ram, needs: text.ram.needs }]
+    ...(expansion.scene.type === 'penon' && expansion.scene.left > 0
+      ? [{ piece: 'ram', name: text.ram.name, icon: CragSign, cost: ram, needs: text.ram.needs }]
       : []),
   ],
   asked: () => 'capture',

@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils'
 const Board3D = lazy(() => import('@/features/board3d/Board3D'))
 
 const without = (view: SeatView) =>
-  view.public.expansion?.type === 'mareas' ? mareas.withoutCorsair(view) : withoutThings(view)
+  view.public.expansion?.type === 'mareas' ? mareas.withCorsairAway(view) : withoutThings(view)
 
 const LEVELS = ['high', 'medium', 'low'] as const
 // Only the component may use these: what `validateSearch` needs goes to every page.
@@ -41,7 +41,7 @@ export const Route = createFileRoute('/dev/tablero3d')({
     offer: z.enum(offerNames).catch('none').default('none'),
     level: z.enum(LEVELS).catch('high').default('high'),
     bare: z.boolean().optional().catch(undefined),
-    /** Without what an expansion puts on the table, or without its corsair: to compare the pictures. */
+    /** Without what an expansion puts on the table, or with its corsair far away: to compare the pictures. */
     plain: z.boolean().optional().catch(undefined),
     opening: z.boolean().optional().catch(undefined),
   }),

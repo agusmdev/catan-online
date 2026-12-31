@@ -13,6 +13,6 @@ export const ShipSign = ({ className }: { className?: string }) => (
   <Sign name="ship" className={className} />
 )
 
-export const FortSign = ({ className }: { className?: string }) => (
+export const CragSign = ({ className }: { className?: string }) => (
   <Sign name="lair" className={className} />
 )

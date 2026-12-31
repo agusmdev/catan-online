@@ -44,8 +44,8 @@ The game does not play `murallas` or `voyages` yet: nothing imports their files.
 | `flag` | `flag_won` |
 | `fog-lifts` | `fog_lifted`. Once for a move that lifts several |
 | `lighthouse` | `light_lit` |
-| `lair-strike` | `fort_rammed` |
-| `lair-falls` | `fort_fallen`, in place of `lair-strike` |
+| `lair-strike` | `crag_rammed` |
+| `lair-falls` | `crag_fallen`, in place of `lair-strike` |
 | `prize` | `prize_won`: the goal of a scenario |
 
 ## Limits

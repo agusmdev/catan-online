@@ -43,14 +43,14 @@ interface Mareas {
   scene: {
     type: Scenario
     lights: Light[]
-    fort: number
+    crag: number
     left: number
     hits: number[]
     rammed: boolean
     lifted: number[]
   }
   ships: (number | null)[]
-  corsair: number | null
+  corsair: number
   flags: { corner: number; seat: number }[]
   hidden: { hex: number; content: { type: string } }[]
 }
@@ -100,11 +100,11 @@ test.describe('each scenario says what its view says', () => {
       const built = ships.filter(seat => seat !== null).length
       await expect(board.locator('[data-piece^="ship-"]')).toHaveCount(built)
       await expect(board.locator('[data-thing^="flag-"]')).toHaveCount(flags.length)
-      await expect(thing(page, 'corsair')).toHaveCount(expansion.corsair === null ? 0 : 1)
+      await expect(thing(page, 'corsair')).toHaveCount(1)
       const { name, about, goal } = text.scenarios[scenario]
       await expect(board).toContainText(text.board.title(name))
-      if (scenario === 'fortin')
-        await expect(board).toContainText(text.board.fort(scene.left, '').trimEnd())
+      if (scenario === 'penon')
+        await expect(board).toContainText(text.board.crag(scene.left, '').trimEnd())
 
       await page.setViewportSize({ width: 390, height: 844 })
       await help(page).click()
@@ -347,11 +347,11 @@ test.describe('a person at a table of three, on a phone', () => {
     expect(state().expansion.scene.lifted[0]).toBe(1)
   })
 
-  test('the fort falls by the last ship, and the corsair leaves', async ({ api, loginAs }) => {
+  test('the crag falls by the last ship, and the corsair stays', async ({ api, loginAs }) => {
     let edge = -1
-    const { page, state } = await play(api, loginAs, 'fortin', prepared => {
+    const { page, state } = await play(api, loginAs, 'penon', prepared => {
       const { scene, ships } = prepared.expansion
-      ;[edge] = FRAME.hexes[scene.fort].edges
+      ;[edge] = FRAME.hexes[scene.crag].edges
       ships[edge] = 0
       scene.hits = [scene.left - 1, 0, 0]
       scene.left = 1
@@ -363,18 +363,14 @@ test.describe('a person at a table of three, on a phone', () => {
     await button(page, t.hand.buy.offerNamed(ram.confirm, ram.name)).click()
     await place(page, `edge-${edge}`).press('Enter')
     await button(page, t.placing.here(ram.confirm)).click()
-    await expect(thing(page, 'corsair')).toHaveCount(0)
     await expect(thing(page, `ship-${edge}`)).toHaveCount(0)
+    await expect(thing(page, 'corsair')).toHaveCount(1)
     const { expansion, players } = state()
-    const { scene, corsair, ships } = expansion
-    expect({ left: scene.left, corsair, ship: ships[edge] }).toEqual({
-      left: 0,
-      corsair: null,
-      ship: null,
-    })
+    const { scene, ships } = expansion
+    expect({ left: scene.left, ship: ships[edge] }).toEqual({ left: 0, ship: null })
     expect(players[0].resources).toMatchObject({ wood: 1, ore: 0 })
     await help(page).click()
-    await expect(sheetOf(page)).toContainText(text.guide.fort(0))
+    await expect(sheetOf(page)).toContainText(text.guide.crag(0))
   })
 
   test('a flag goes from who raised it to who has more there', async ({ api, loginAs }) => {
@@ -422,12 +418,12 @@ test('the replay shows the board of the game, and its help', async ({ api, login
   expect([...pages]).toEqual(['page_mareas_small'])
 })
 
-test('the replay marks the fort where it is rammed, and helps on a phone too', async ({
+test('the replay marks the crag where it is rammed, and helps on a phone too', async ({
   api,
   loginAs,
 }) => {
   const ana = await registerUser(api)
-  const expansion = { type: 'mareas', scenario: 'fortin' } as const
+  const expansion = { type: 'mareas', scenario: 'penon' } as const
   const game = await storeFinishedGame(api, [ana, null, null], { expansion })
   const steps: ReplayStep[] = []
   for (let last = 0; steps.length <= last; ) {
@@ -438,10 +434,10 @@ test('the replay marks the fort where it is rammed, and helps on a phone too', a
   }
   const isStrike = ({ events }: ReplayStep) =>
     events.some(
-      event => event.type === 'expansion' && JSON.stringify(event).includes('fort_rammed')
+      event => event.type === 'expansion' && JSON.stringify(event).includes('crag_rammed')
     )
   const struck = steps.find(isStrike)
-  if (!struck) throw new Error('nobody rammed the fort in this game')
+  if (!struck) throw new Error('nobody rammed the crag in this game')
   const turnOf = ({ view: { public: view } }: ReplayStep) =>
     'turn' in view.phase ? view.phase.turn.number : 0
   const turn = turnOf(struck)
@@ -453,9 +449,9 @@ test('the replay marks the fort where it is rammed, and helps on a phone too', a
   await expect(next).toBeVisible()
   for (let seq = first.seq; seq < struck.seq; seq++) await next.click()
   const { scene } = struck.view.public.expansion as unknown as Mareas
-  await expect(page.locator(`[data-change="hex-${scene.fort}"]`)).toHaveCount(1)
+  await expect(page.locator(`[data-change="hex-${scene.crag}"]`)).toHaveCount(1)
 
   await page.setViewportSize({ width: 390, height: 844 })
   await help(page).click()
-  await expect(sheetOf(page)).toContainText(text.scenarios.fortin.goal)
+  await expect(sheetOf(page)).toContainText(text.scenarios.penon.goal)
 })

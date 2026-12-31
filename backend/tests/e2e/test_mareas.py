@@ -27,7 +27,7 @@ SCENARIOS = (
     "collar",
     "bruma",
     "faros",
-    "fortin",
+    "penon",
     "ferias",
     "archipielago",
 )

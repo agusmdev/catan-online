@@ -12,8 +12,8 @@ export const SIGN = {
   flag_won: 'flag',
   fog_lifted: 'fog',
   light_lit: 'lighthouse',
-  fort_rammed: 'lair',
-  fort_fallen: 'lair',
+  crag_rammed: 'lair',
+  crag_fallen: 'lair',
   prize_won: 'island',
 } as const satisfies Record<MareasEvent['type'], string>
 
@@ -25,14 +25,14 @@ const SOUND = {
   flag_won: 'flag',
   fog_lifted: 'fog-lifts',
   light_lit: 'lighthouse',
-  fort_rammed: 'lair-strike',
-  fort_fallen: 'lair-falls',
+  crag_rammed: 'lair-strike',
+  crag_fallen: 'lair-falls',
   prize_won: 'prize',
 } as const satisfies Record<MareasEvent['type'], MareasSound>
 
 /** The last blow sounds as the fall that comes with it. */
 export const soundOf = (event: MareasEvent): MareasSound | null =>
-  event.type === 'fort_rammed' && event.left === 0 ? null : SOUND[event.type]
+  event.type === 'crag_rammed' && event.left === 0 ? null : SOUND[event.type]
 
 export function placeOf(event: MareasEvent, view: PublicView): Place | null {
   switch (event.type) {
@@ -46,10 +46,10 @@ export function placeOf(event: MareasEvent, view: PublicView): Place | null {
       return { at: 'hex', id: event.hex }
     case 'flag_won':
       return { at: 'corner', id: event.corner }
-    case 'fort_rammed':
-    case 'fort_fallen': {
+    case 'crag_rammed':
+    case 'crag_fallen': {
       const scene = mareasOf(view)?.scene
-      return scene?.type === 'fortin' ? { at: 'hex', id: scene.fort } : null
+      return scene?.type === 'penon' ? { at: 'hex', id: scene.crag } : null
     }
     default:
       return null

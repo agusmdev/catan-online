@@ -23,7 +23,7 @@ function doneFor({ scene }: MareasView, seat: Seat): string | null {
       return text.lifted(scene.lifted[seat])
     case 'faros':
       return text.lights(scene.lights.filter(light => light.seat === seat).length)
-    case 'fortin':
+    case 'penon':
       return text.hits(scene.hits[seat])
     case 'ferias':
     case 'archipielago':
@@ -33,7 +33,7 @@ function doneFor({ scene }: MareasView, seat: Seat): string | null {
 
 /** Where the goal stands for everybody, or null. */
 function stateOf({ scene }: MareasView): string | null {
-  if (scene.type === 'fortin') return text.fort(scene.left)
+  if (scene.type === 'penon') return text.crag(scene.left)
   if (scene.type !== 'faros') return null
   const dark = scene.lights.filter(({ seat }) => seat === null).length
   return dark > 0 ? text.dark(dark) : null

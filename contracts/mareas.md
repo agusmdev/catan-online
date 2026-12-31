@@ -14,7 +14,7 @@ Ships carry the players from the home islands to the far ones. This expansion is
 | `collar` | 11 | R-MAR-71 |
 | `bruma` | 13 | R-MAR-72 |
 | `faros` | 14 | R-MAR-73 |
-| `fortin` | 13 | R-MAR-77 |
+| `penon` | 13 | R-MAR-77 |
 | `ferias` | 14 | R-MAR-75 |
 | `archipielago` | 12 | none: the board is new every time |
 
@@ -47,7 +47,7 @@ Ships carry the players from the home islands to the far ones. This expansion is
 
 - **R-MAR-31** An island where nobody built in the placement rounds has a **flag**. The first player who builds there raises it.
 - **R-MAR-32** Each settlement on an island counts 1 there, and each city 2. When a player builds a settlement or a city on an island whose flag is another player's, and then counts more there than its holder, they take the flag. On a tie it stays.
-- **R-MAR-33** A flag is worth 2 points to its holder. If fog lifts and joins two islands, each keeps its flag.
+- **R-MAR-33** A flag is worth 2 points to its holder. If fog lifts and joins two islands, both flags stay, and one building may take both.
 
 ## The corsair
 
@@ -56,6 +56,7 @@ Ships carry the players from the home islands to the far ones. This expansion is
 - **R-MAR-42** Nobody builds, places or moves a ship to an edge of the corsair's hex. Ships that are there stay and may leave.
 - **R-MAR-45** The corsair captures one open ship (R-MAR-15) of an opponent on an edge of its new hex: it goes back to its owner, who may build it again. A ship that is not open is safe. With two or more to choose from, the phase `capture_ship` asks the active player for one.
 - **R-MAR-46** In `capture_ship` the default is a ship of the opponent with the most public points; on a tie, of the next one clockwise; then the one on the lowest edge. The default of `move_robber` never moves the corsair.
+- **R-MAR-47** The corsair captures no ship on an edge of a hex with a lighthouse that somebody lit (R-MAR-73).
 
 ## Fog
 
@@ -69,7 +70,7 @@ Ships carry the players from the home islands to the far ones. This expansion is
 - **R-MAR-71** `collar`, *the necklace*: the first player with buildings on 4 different islands gets 2 points.
 - **R-MAR-72** `bruma`, *the map*: every third fog hex that a player lifts gives them 1 point.
 - **R-MAR-73** `faros`, *the lights*: some sea hexes have a lighthouse. The first player with a ship on an edge of its hex lights it, and gets 1 point for good.
-- **R-MAR-77** `fortin`, *the fort*: the corsair starts at its fort in the middle of the sea, which has a strength of 5, or 7 with 5 or 6 players. Once in each of their turns, in the action phase, a player with a ship on an edge of the hex of the fort may ram it (`ram`): that ship and 1 ore are spent, and the ship goes back to its owner. Each ram takes 1 from the strength and gives 1 point. When nothing is left, the corsair leaves the game, and the player with more rams than anybody else gets 2 more points. Here R-MAR-42 does not hold for the hex of the fort.
+- **R-MAR-77** `penon`, *the crag*: the corsair starts at a crag in the middle of the sea, which has a strength of 5, or 7 with 5 or 6 players. Once in each of their turns, in the action phase, a player with a ship on an edge of the hex of the crag may ram it (`ram`): that ship and 1 ore are spent, and the ship goes back to its owner. Each ram takes 1 from the strength and gives 1 point. When nothing is left, the player with more rams than anybody else gets 2 more points, and nobody rams it again. The corsair sails on. Here R-MAR-42 does not hold for the hex of the crag.
 - **R-MAR-75** `ferias`, *the seals*: each fair where a player has a building gives them 1 more point.
 - **R-MAR-76** Points of flags and goals are public and count for R-WIN-2 at once.
 

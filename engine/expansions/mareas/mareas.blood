@@ -111,8 +111,8 @@ pub fn mareas_candidates(view: SeatView) -> Vec<MareasMove> {
     if all.phase is .Expansion { phase, .. } && phase is .Mareas { phase: one } && one is .CaptureShip { edges, .. } {
         for edge in edges { moves.push(.CaptureShip(edge)) }
     }
-    if tide.scene is .Fortin { fort, .. } {
-        for edge in hex_edges(frame_of(all.roads.len()), fort) { moves.push(.Ram(edge)) }
+    if tide.scene is .Penon { crag, .. } {
+        for edge in hex_edges(frame_of(all.roads.len()), crag) { moves.push(.Ram(edge)) }
     }
     moves
 }

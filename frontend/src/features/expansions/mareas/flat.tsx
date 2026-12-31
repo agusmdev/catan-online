@@ -6,7 +6,7 @@ import type { Board, Colour, PublicView } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 import type { FlatParts, PieceSpot, Standing } from '../parts'
 import { companyOf } from './company'
-import { mareasOf } from './goal'
+import { mareasOf, standingFlags } from './goal'
 import { MOVES_TO, STANDS } from './places'
 
 const isLand = ({ type }: Board['hexes'][number]) => type !== 'sea' && type !== 'fog'
@@ -24,7 +24,7 @@ function Shore({ board, density }: { board: Board; density: Density }) {
   )
 }
 
-/** Fairs, fog, lighthouses and the fort. */
+/** Fairs, fog, lighthouses and the crag. */
 function Ground({ view, density }: { view: PublicView; density: Density }) {
   const mareas = mareasOf(view)
   if (!mareas) return null
@@ -55,10 +55,10 @@ function Ground({ view, density }: { view: PublicView; density: Density }) {
           density={density}
         />
       ))}
-      {scene.type === 'fortin' && (
+      {scene.type === 'penon' && (
         <Sprite
           name={scene.left > 0 ? 'sea/lair' : 'sea/lair-fallen'}
-          {...hexCentres[scene.fort]}
+          {...hexCentres[scene.crag]}
           density={density}
         />
       )}
@@ -111,23 +111,24 @@ function standing(view: PublicView, placing: string | null): Standing[] {
   const mareas = mareasOf(view)
   if (!mareas) return []
   const { cornerPoints } = layoutOf(view.board)
-  const { corsair, flags } = mareas
-  const things: Standing[] = flags.map(({ corner, seat }) => ({
-    key: `flag-${corner}`,
-    sprites: [`pieces/flag-${view.players[seat].colour}`],
-    at: cornerPoints[corner],
-    foot: cornerPoints[corner].y + AFTER,
-  }))
-  if (corsair !== null) {
-    const at = corsairPoint(view, corsair)
-    things.push({
-      key: 'corsair',
-      sprites: ['pieces/corsair'],
-      at,
-      foot: at.y,
-      isLeaving: placing === 'corsair',
-    })
-  }
+  const { corsair } = mareas
+  const things: Standing[] = standingFlags(mareas).map(({ key, corner, seat, before }) => {
+    const { x, y } = cornerPoints[corner]
+    return {
+      key,
+      sprites: [`pieces/flag-${view.players[seat].colour}`],
+      at: { x: x + before * 0.12, y },
+      foot: y + AFTER * (1 + before),
+    }
+  })
+  const at = corsairPoint(view, corsair)
+  things.push({
+    key: 'corsair',
+    sprites: ['pieces/corsair'],
+    at,
+    foot: at.y,
+    isLeaving: placing === 'corsair',
+  })
   return things
 }
 
