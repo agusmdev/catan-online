@@ -803,13 +803,7 @@ export function Table({
             <div className="space-y-5">
               {Status && (
                 <Suspense fallback={null}>
-                  <Status
-                    view={view.public}
-                    names={names}
-                    me={me}
-                    moves={game.log}
-                    withSeats={!isWide}
-                  />
+                  <Status view={view.public} names={names} me={me} moves={game.log} withSeats />
                 </Suspense>
               )}
               {Guide && <Guide view={view.public} names={names} />}
