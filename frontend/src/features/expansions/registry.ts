@@ -17,3 +17,8 @@ export const OFFERED = (Object.keys(EXPANSIONS) as ExpansionType[]).filter(
 
 /** The choice that a room gets with this expansion. */
 export const startOf = (type: ExpansionType): ExpansionChoice => EXPANSIONS[type].start
+
+/** The files of models that belong to an expansion. A game without it never asks for them. */
+export const OWN_FILES: ReadonlySet<string> = new Set(
+  Object.values(EXPANSIONS).flatMap(({ Layer3D }) => Layer3D?.files ?? [])
+)

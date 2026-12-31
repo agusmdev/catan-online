@@ -1,19 +1,125 @@
 import type { ComponentType } from 'react'
 import type {
+  Colour,
   ExpansionChoice,
   ExpansionEvent,
+  ExpansionMove,
+  ExpansionView,
   ExpansionViewPhase,
+  Move,
+  MoveExpansion,
   PublicView,
+  ResourceCounts,
   Seat,
+  SeatView,
 } from '@/lib/engine/contract'
 import type { Who } from '@/i18n/es/status'
 import type { RoomSettings } from '@/lib/socket/messages'
 import type { Density } from '@/lib/art'
+import type { TableCamera } from '@/features/board3d/camera'
+import type { Level } from '@/features/board3d/level'
+import type { Lifts } from '@/features/board3d/lift'
+import type { Models } from '@/features/board3d/models'
 import type { Play } from '@/features/game/screen/table'
 
 export type ExpansionType = ExpansionChoice['type']
 /** The member of a union that belongs to an expansion. */
 type Of<Union, Type> = Extract<Union, { type: Type }>
+
+/** The view of a player in a game of this expansion. */
+export type SeatViewOf<Type extends ExpansionType> = SeatView & {
+  public: { expansion: Of<ExpansionView, Type> }
+}
+/** A legal move of this expansion, as the engine wrote it. */
+export type MoveOf<Type extends ExpansionType> = MoveExpansion & { move: Of<ExpansionMove, Type> }
+
+/** Something that the player may start from the panel for building. */
+export interface PieceOffer {
+  piece: string
+  /** In upper case, as the title of its row. */
+  name: string
+  /** Decorative. It gets its size from `className`. */
+  icon: ComponentType<{ className?: string }>
+  /** Cards of the hand, or a short text for any other price. No cards at all: it is free. */
+  cost: Partial<ResourceCounts> | string
+  /** How many the player still has, if they can run out. */
+  left?: number
+}
+
+/** A place on the board, and the piece of the expansion that it is about. */
+export interface PieceSpot {
+  at: 'corner' | 'edge' | 'hex'
+  id: number
+  piece: string
+}
+
+/**
+ * A place that the player may choose for a piece: with the move that it is, or with the piece that is
+ * asked for after it, for a move in two steps. The second one goes on at once, with no confirmation.
+ */
+export type PiecePlace = Omit<PieceSpot, 'piece'> &
+  ({ move: Move; next?: undefined } | { next: string; move?: undefined })
+
+export interface PieceText {
+  /** What to do now: "Elige dónde va tu velero". */
+  ask: string
+  /** The question about the chosen place: "¿Un velero aquí?" */
+  trial: string
+  /** The button that sends it: "Construir". It is also the button of its offer. */
+  confirm: string
+}
+
+/**
+ * The pieces that go on a place of the board. Marks, keys, touch, names of places and the bar with
+ * the buttons are the same as for a road: features/game/placing and both boards look after them.
+ * `piece` is any name that the expansion likes, such as `ship`, or `ship-from:12` for a second step.
+ */
+export interface ExpansionPieces<Type extends ExpansionType> {
+  /** What the player may start in their turn, also what they cannot pay now. */
+  offers(view: SeatViewOf<Type>, moves: readonly MoveOf<Type>[]): PieceOffer[]
+  /**
+   * The piece that a phase of the expansion asks this player for, with no choice, or null. It is asked
+   * of every seat in `must_act`, whoever has the turn.
+   */
+  asked(phase: Of<ExpansionViewPhase, Type>, view: SeatViewOf<Type>): string | null
+  /**
+   * Where it may go now: only what `moves` allow. Something may stand there, such as a city that gets a
+   * wall: then the mark is wider and the piece stays in view under the `Ghost`, which draws beside it.
+   */
+  places(piece: string, moves: readonly MoveOf<Type>[], view: SeatViewOf<Type>): PiecePlace[]
+  text(piece: string): PieceText
+  /**
+   * The piece on the flat board while it is offered, on trial or on its way. The board makes it pale
+   * and marks its place with gold. Null for a step that only chooses what already stands there.
+   */
+  Ghost: ComponentType<{ spot: PieceSpot; view: PublicView; colour: Colour; density: Density }>
+}
+
+/** What is on the 3D board, in a module of its own that only games of the expansion download. */
+export interface Scene3D {
+  /** What lies on it. */
+  Layer: ComponentType<Layer3DProps>
+  /** Like `Ghost`, for all places at once. The marks on the ground are there already. */
+  Ghost: ComponentType<Ghost3DProps>
+}
+export interface Layer3DProps {
+  view: PublicView
+  models: Models
+  lifts: Lifts
+  camera: TableCamera
+  level: Level
+  isNight: boolean
+  placing: string | null
+}
+export interface Ghost3DProps {
+  view: PublicView
+  models: Models
+  colour: Colour
+  /** Where it may go: draw it pale. */
+  pale: readonly PieceSpot[]
+  /** Under the mouse, on trial or on its way: draw it as it will stand. */
+  whole: readonly PieceSpot[]
+}
 
 /** Everything the pages ask of an expansion. Each lives in a folder of its own beside this file. */
 export interface Expansion<Type extends ExpansionType> {
@@ -48,5 +154,17 @@ export interface Expansion<Type extends ExpansionType> {
   /** The buttons near the thumb in a phase of the expansion, for who must act. */
   Buttons?: ComponentType<{ play: Play; className?: string }>
   /** Painted over the roads of the flat board, and under its buildings. */
-  Layer?: ComponentType<{ view: PublicView; density: Density }>
+  Layer?: ComponentType<{
+    view: PublicView
+    density: Density
+    /** The piece whose place is being chosen: what leaves its place for it can turn pale. */
+    placing: string | null
+  }>
+  /** The same for the 3D board. If a part of it does not come, the game goes on with the flat one. */
+  Layer3D?: {
+    /** The files it needs: `murallas` is public/assets3d/murallas.glb. No other game loads them. */
+    files: readonly string[]
+    load: () => Promise<Scene3D>
+  }
+  pieces?: ExpansionPieces<Type>
 }

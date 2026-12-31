@@ -1,10 +1,35 @@
 import { SheetIcon } from '@/features/game/hand/art'
 import { t } from '@/i18n/es'
 import { GoodButtons } from './GoodButtons'
-import type { Expansion } from '../parts'
+import type { Expansion, ExpansionPieces } from '../parts'
 import { ScenarioChoice } from './ScenarioChoice'
+import { ShipGhost, ShipIcon, Ships } from './Ships'
 
 const text = t.mareas
+
+/** Each player has this many, and what one costs (R-MAR-10). */
+const SHIPS = 15
+const SHIP_COST = { wood: 1, wool: 1 }
+
+const pieces: ExpansionPieces<'mareas'> = {
+  offers: ({ seat, public: { expansion } }) => [
+    {
+      piece: 'ship',
+      name: text.ship.name,
+      icon: ShipIcon,
+      cost: SHIP_COST,
+      left: SHIPS - expansion.ships.filter(owner => owner === seat).length,
+    },
+  ],
+  asked: () => null,
+  places: (_piece, moves) =>
+    moves.flatMap(move => {
+      const { move: ship } = move.move
+      return ship.type === 'build_ship' ? { at: 'edge', id: ship.edge, move } : []
+    }),
+  text: () => text.ship,
+  Ghost: ShipGhost,
+}
 
 /** Ships and islands (contracts/mareas.md). */
 export const mareas: Expansion<'mareas'> = {
@@ -54,4 +79,7 @@ export const mareas: Expansion<'mareas'> = {
     <SheetIcon name={event.type === 'good_chosen' ? 'hand' : 'trade'} />
   ),
   Buttons: GoodButtons,
+  Layer: Ships,
+  Layer3D: { files: [], load: async () => (await import('./Scene3D')).scene },
+  pieces,
 }

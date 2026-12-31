@@ -9,7 +9,10 @@ import {
   type ResourceCounts,
   type SeatView,
 } from '@/lib/engine/contract'
+import type { ExpansionPiece } from '@/features/board/aim'
+import type { PieceOffer } from '@/features/expansions/parts'
 import { t } from '@/i18n/es'
+import { offersOf, textOf } from '../placing/expansion-pieces'
 import { mapResources, totalOf } from './resources'
 
 /**
@@ -20,7 +23,7 @@ import { mapResources, totalOf } from './resources'
 export const BUY_ITEMS = ['road', 'settlement', 'city', 'development'] as const
 export type BuyItem = (typeof BUY_ITEMS)[number]
 /** These need a place on the board, so buying one starts with choosing it. */
-export type PlacedItem = Exclude<BuyItem, 'development'>
+export type PlacedItem = Exclude<BuyItem, 'development'> | ExpansionPiece
 
 const BUY_MOVE = {
   road: 'build_road',
@@ -29,14 +32,22 @@ const BUY_MOVE = {
   development: 'buy_development',
 } as const satisfies Record<BuyItem, Move['type']>
 
-export interface BuyOption {
-  item: BuyItem
+export type BuyOption = BuyFacts &
+  ({ item: BuyItem; icon: null } | { item: ExpansionPiece; icon: PieceOffer['icon'] })
+
+interface BuyFacts {
+  name: string
+  /** The button, and its whole name for screen readers. */
+  action: string
+  actionName: string
+  /** How many are left, or null when there is nothing to say. */
+  note: string | null
   possible: boolean
   cost: ResourceCounts
+  /** In place of the cards, when it costs something else or nothing. */
+  price: string | null
   /** Cards of the cost that the player lacks. */
   missing: ResourceCounts
-  /** Pieces, or cards in the deck. */
-  left: number
   /** Why it is not possible, when that is about this item and not about the moment. */
   reason: string | null
 }
@@ -72,7 +83,8 @@ export function buyOptions(view: SeatView, legal: LegalMoves | null): BuyOption[
   }
   const isMoment = legal !== null && buyingBlocked(view) === null
 
-  return BUY_ITEMS.map(item => {
+  const text = t.hand.buy
+  const base = BUY_ITEMS.map((item): BuyOption => {
     const cost = BOARD.costs[item]
     const missing = mapResources(resource =>
       Math.max(0, cost[resource] - view.own.resources[resource])
@@ -84,8 +96,35 @@ export function buyOptions(view: SeatView, legal: LegalMoves | null): BuyOption[
       if (totalOf(missing) > 0) return t.hand.buy.missing(missing)
       return isMoment && item !== 'development' ? t.hand.buy.noPlace(item) : null
     }
-    return { item, possible, cost, missing, left: left[item], reason: reason() }
+    return {
+      item,
+      icon: null,
+      name: text.item(item),
+      action: text.action[item],
+      actionName: text.actionNamed(item),
+      note: left[item] > 0 ? text.left(item, left[item]) : null,
+      possible,
+      cost,
+      price: null,
+      missing,
+      reason: reason(),
+    }
   })
+  const moves = (legal?.moves ?? []).filter(move => move.type === 'expansion')
+  const own = offersOf(view, moves).map(({ piece, left: amount, ...offer }): BuyOption => {
+    const { confirm } = textOf(view.public.expansion, piece)
+    const isKnown = !offer.possible && (isMoment || amount === 0 || totalOf(offer.missing) > 0)
+    return {
+      ...offer,
+      item: piece,
+      action: confirm,
+      actionName: text.offerNamed(confirm, offer.name),
+      note: amount ? text.leftOfIt(amount) : null,
+      reason: isKnown ? offer.reason : null,
+    }
+  })
+  // The cards come last, after everything that goes on the board.
+  return [...base.slice(0, -1), ...own, ...base.slice(-1)]
 }
 
 export interface HeldCard {

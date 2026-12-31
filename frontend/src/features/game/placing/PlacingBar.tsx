@@ -2,18 +2,20 @@ import type { ReactNode } from 'react'
 import { NumberToken } from '@/components/NumberToken'
 import { RESOURCE_FILL, ResourceChip } from '@/components/ResourceChip'
 import { GameIcon } from '@/components/GameIcon'
-import type { BoardTarget } from '@/features/board/aim'
+import { isExpansionPiece, type BoardTarget } from '@/features/board/aim'
 import { placeName } from '@/features/board/names'
 import { t } from '@/i18n/es'
 import {
   BOARD,
   RESOURCE_VALUES,
+  type ResourceCounts,
   type SeatView,
   type ViewPhaseRoadBuilding,
 } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 import { ConfirmBar } from './ConfirmBar'
-import { yieldsOf, type BuildPiece, type Yield } from './pieces'
+import { textOf } from './expansion-pieces'
+import { yieldsOf, type Piece, type Yield } from './pieces'
 import type { Placing } from './usePlacing'
 
 const text = t.placing
@@ -38,6 +40,8 @@ export function PlacingBar({ view, placing, below, beside, aside }: PlacingBarPr
     pending,
     reason,
     optional,
+    isLaterStep,
+    offer,
     canConfirm,
     cancel,
     confirm,
@@ -52,10 +56,11 @@ export function PlacingBar({ view, placing, below, beside, aside }: PlacingBarPr
         beside={beside}
         title={reason}
         onCancel={cancel}
-        cancelLabel={text.close}
+        cancelLabel={isLaterStep ? text.back : text.close}
       />
     )
   }
+  const words = wordsOf(view, piece)
   const { phase } = view.public
   const isFree = phase.type !== 'main'
   const shown = selection ?? aimed
@@ -67,26 +72,27 @@ export function PlacingBar({ view, placing, below, beside, aside }: PlacingBarPr
       ref={measureBar}
       below={below}
       beside={beside}
-      title={
-        isWaiting ? text.sending[piece] : selection ? text.trial[selection.as] : ask(view, piece)
-      }
+      title={isWaiting ? words.sending : selection ? words.trial : words.ask}
       spoken={selection ? `${placeName(view.public.board, selection)}.` : undefined}
       aside={
         shown && aside ? (
           aside(shown)
         ) : isSettlement ? (
           <Yields yields={yieldsOf(view, shown.id)} />
+        ) : isExpansionPiece(piece) ? (
+          offer && (offer.price ?? <Cost cost={offer.cost} />)
         ) : piece !== 'robber' && !isFree ? (
-          <Cost piece={piece} />
+          <Cost cost={BOARD.costs[piece]} />
         ) : piece !== 'robber' && !pending && selection ? (
           <span className="text-muted-foreground">{text.free}</span>
         ) : null
       }
       hint={isWaiting ? undefined : hintFor(view)}
       onCancel={selection || optional ? cancel : undefined}
+      cancelLabel={isLaterStep ? text.back : undefined}
       onConfirm={selection ? confirm : undefined}
-      confirmLabel={text.confirm[piece]}
-      confirmName={text.confirmHere[piece]}
+      confirmLabel={words.confirm}
+      confirmName={words.confirmHere}
       loading={isWaiting}
       disabled={!canConfirm}
     />
@@ -97,8 +103,23 @@ export function PlacingBar({ view, placing, below, beside, aside }: PlacingBarPr
 const freeRoads = ({ public: { players }, seat }: SeatView, { remaining }: ViewPhaseRoadBuilding) =>
   Math.min(remaining, players[seat].roads_left)
 
+/** What the bar says about a piece, from its question to its button. */
+function wordsOf(view: SeatView, piece: Piece) {
+  if (isExpansionPiece(piece)) {
+    const { ask, trial, confirm } = textOf(view.public.expansion, piece)
+    return { ask, trial, confirm, sending: text.sendingMove, confirmHere: text.here(confirm) }
+  }
+  return {
+    ask: ask(view, piece),
+    trial: text.trial[piece],
+    sending: text.sending[piece],
+    confirm: text.confirm[piece],
+    confirmHere: text.confirmHere[piece],
+  }
+}
+
 /** One sentence for each thing that can be placed. */
-function ask(view: SeatView, piece: NonNullable<Placing['piece']>): string {
+function ask(view: SeatView, piece: keyof typeof text.ask & Piece): string {
   const { phase } = view.public
   if (phase.type === 'setup_settlement') return text.ask.setupSettlement(phase.round)
   if (phase.type === 'setup_road') return text.ask.setupRoad
@@ -114,8 +135,7 @@ function hintFor(view: SeatView): string | undefined {
   if (phase.type === 'road_building') return text.hint.freeRoads(freeRoads(view, phase))
 }
 
-function Cost({ piece }: { piece: BuildPiece }) {
-  const cost = BOARD.costs[piece]
+function Cost({ cost }: { cost: ResourceCounts }) {
   return (
     <span role="group" aria-label={text.cost} className="flex flex-wrap">
       {RESOURCE_VALUES.filter(resource => cost[resource] > 0).map(resource => (

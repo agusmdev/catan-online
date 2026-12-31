@@ -34,7 +34,8 @@ interface CostBoardProps {
 }
 
 /** What it costs, one sign for each card. A card that I lack is pale and has a cross over it. */
-function Price({ option: { cost, missing } }: { option: BuyOption }) {
+function Price({ option: { cost, price, missing } }: { option: BuyOption }) {
+  if (price) return <span className="text-sm">{price}</span>
   return (
     <span aria-hidden className="flex flex-wrap gap-[3px]">
       {RESOURCE_VALUES.flatMap(resource =>
@@ -81,26 +82,30 @@ export function CostBoard({ view, legal, placing, busy, onPlace, onMove }: CostB
       {blocked && <p className="text-sm text-muted-foreground">{blocked}</p>}
       <ul className="-mt-1 divide-y divide-line">
         {options.map(option => {
-          const { item, possible, left, reason, cost } = option
+          const { item, possible, name, action, actionName, reason, cost, price } = option
           const isPlacing = placing === item
           const note = isPlacing ? text.choosing : reason
           // The crosses on the price say what is missing. Any other reason needs its words.
           const isShown = isPlacing || (reason && Object.values(option.missing).every(n => !n))
           return (
             <li key={item} className="flex min-h-14 items-center gap-2 py-1.5">
-              <PaintedIcon name={item} className="size-[34px]" />
+              {option.icon ? (
+                <option.icon className="size-[34px] shrink-0" />
+              ) : (
+                <PaintedIcon name={option.item} className="size-[34px]" />
+              )}
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-baseline gap-x-1.5 leading-5">
                   <span className="font-bold">
-                    {item === 'development' ? t.game.screen.card : text.item(item)}
+                    {item === 'development' ? t.game.screen.card : name}
                   </span>
-                  {left > 0 && (
-                    <span className="text-sm text-muted-foreground">{text.left(item, left)}</span>
+                  {option.note && (
+                    <span className="text-sm text-muted-foreground">{option.note}</span>
                   )}
                 </p>
                 <Price option={option} />
                 <span className="sr-only">
-                  {text.cost(cost)} {!isShown && note}
+                  {!price && text.cost(cost)} {!isShown && note}
                 </span>
                 {isShown && (
                   <p
@@ -118,13 +123,13 @@ export function CostBoard({ view, legal, placing, busy, onPlace, onMove }: CostB
                 variant="secondary"
                 className={cn('px-2.5', possible && !isPlacing && 'border-gold-ink')}
                 disabled={busy || !possible || isPlacing}
-                aria-label={text.actionNamed(item)}
+                aria-label={actionName}
                 onClick={() => {
                   if (item === 'development') setIsConfirming(true)
                   else onPlace(item)
                 }}
               >
-                {text.action[item]}
+                {action}
               </Button>
             </li>
           )
