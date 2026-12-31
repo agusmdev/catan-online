@@ -41,7 +41,6 @@ function tileOf(content: Board['hexes'][number]): string | null {
     case 'uncharted':
     case 'den':
     case 'grove':
-    case 'infirmary':
       return `tile_${content.type}`
     case 'village':
       return `tile_village_${content.people}`
@@ -86,28 +85,16 @@ function Shores({ board, models }: { board: Board } & Pick<Layer3DProps, 'models
   return <Instances model={models.get('shore_voyages')} items={shores} />
 }
 
-// ---- Crews at a den ----
+// ---- Garrisons ----
 
-/** Around the low place of a tile, beside its number: one for each crew that makes the den fall. */
+/** Around the low place of a tile, beside its number: one for each crew that a den can have. */
 const CAMP = { x: -0.45, z: 0 }
-const CREWS: Readonly<Record<number, readonly Spot[]>> = {
-  2: [
-    { x: -0.09, z: 0 },
-    { x: 0.09, z: 0 },
-  ],
-  3: [
-    { x: 0, z: -0.11 },
-    { x: -0.09, z: 0.07 },
-    { x: 0.09, z: 0.07 },
-  ],
-  4: [
-    { x: -0.09, z: -0.1 },
-    { x: 0.09, z: -0.1 },
-    { x: -0.09, z: 0.08 },
-    { x: 0.09, z: 0.08 },
-  ],
-}
-/** A place that still waits for a crew. */
+const CREWS: readonly Spot[] = [
+  { x: 0, z: -0.11 },
+  { x: -0.09, z: 0.07 },
+  { x: 0.09, z: 0.07 },
+]
+/** Room for one more crew. */
 const WAITING: Model = {
   isFinished: false,
   parts: [
@@ -127,13 +114,17 @@ function Crews({ view, models, lifts }: Pick<Layer3DProps, 'view' | 'models' | '
     const waiting: Item[] = []
     board.hexes.forEach((content, hex) => {
       if (content.type !== 'den') return
-      const seats = content.crews.flatMap((count, seat) => Array<number>(count).fill(seat))
-      CREWS[content.strength].forEach((spot, place) => {
-        const x = hexSpots[hex].x + CAMP.x + spot.x
-        const z = hexSpots[hex].z + CAMP.z + spot.z
-        const key = `crew-${hex}-${place}`
-        if (place < seats.length) crews.push({ key, x, z, colour: players[seats[place]].colour })
-        else waiting.push({ key, x, z, y: 0.045 })
+      const { holder } = content
+      CREWS.forEach((spot, place) => {
+        const item = {
+          key: `crew-${hex}-${place}`,
+          x: hexSpots[hex].x + CAMP.x + spot.x,
+          z: hexSpots[hex].z + CAMP.z + spot.z,
+        }
+        if (place >= content.crews) waiting.push({ ...item, y: 0.045 })
+        // The garrison of nobody is darker than any player.
+        else if (holder === null) crews.push({ ...item, colour: 'white', shade: 0.28 })
+        else crews.push({ ...item, colour: players[holder].colour })
       })
     })
     return { crews, waiting }
@@ -268,6 +259,21 @@ function Sea({
   )
 }
 
+/** Beside the disc of a hex, in the place of the robber of the base game. */
+function Fevers({
+  view,
+  models,
+  lifts,
+  hexes,
+}: Pick<Layer3DProps, 'view' | 'models' | 'lifts'> & { hexes: Hex[] }) {
+  const items = useMemo(() => {
+    const { robberSpot } = worldOf(view.board)
+    return hexes.map((hex): Item => ({ key: `fever-${hex}`, ...robberSpot(hex) }))
+  }, [view.board, hexes])
+  if (items.length === 0) return null
+  return <Instances model={models.get('fever')} items={items} lifts={lifts} />
+}
+
 function Layer(props: Layer3DProps) {
   const { view, models, lifts, camera, placing } = props
   if (view.expansion?.type !== 'voyages') return null
@@ -278,6 +284,7 @@ function Layer(props: Layer3DProps) {
       <Tiles board={view.board} {...{ models, lifts }} />
       <Signs board={view.board} camera={camera} />
       <Crews {...{ view, models, lifts }} />
+      <Fevers {...{ view, models, lifts }} hexes={game.fevers} />
       <Sea {...{ view, game, models, lifts, placing }} />
     </>
   )
@@ -302,14 +309,16 @@ function joining(
 function offered(view: PublicView, colour: Colour, spots: readonly PieceSpot[]) {
   const groups = new Map<string, Item[]>()
   for (const spot of spots) {
-    const node = ghostPiece(spot)
+    const node = ghostPiece(spot, view)
     if (!node) continue
     const key = `offer-${spot.at}-${spot.id}`
     const place =
       spot.at === 'corner'
         ? worldOf(view.board).cornerSpots[spot.id]
-        : joining(view, spot.id, node === 'raider' ? node : 'ship')
-    const item = { key, ...place, ...(node !== 'raider' && { colour }) }
+        : node === 'fever'
+          ? worldOf(view.board).robberSpot(spot.id)
+          : joining(view, spot.id, node === 'raider' ? node : 'ship')
+    const item = { key, ...place, ...(node !== 'raider' && node !== 'fever' && { colour }) }
     groups.set(node, [...(groups.get(node) ?? []), item])
   }
   return [...groups]
@@ -344,6 +353,8 @@ export const scene: Scene3D = {
   Layer,
   Ghost,
   land,
+  isDim: (view, hex) =>
+    view.expansion?.type === 'voyages' && view.expansion.game.fevers.includes(hex),
   stage: stageOf,
   replaces: piece => piece === 'wharf',
 }

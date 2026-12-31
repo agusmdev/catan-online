@@ -8,7 +8,7 @@ import { movesIn, send } from './moves'
 const text = t.voyages.act
 
 /**
- * To throw cargo away (R-VOY-36), behind a button of its own: it is seldom wanted, and nothing comes
+ * To throw cargo away (R-VOY-136), behind a button of its own: it is seldom wanted, and nothing comes
  * back for it.
  */
 export function Overboard({ play, className }: { play: Play; className?: string }) {

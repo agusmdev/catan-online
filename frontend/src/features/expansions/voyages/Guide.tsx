@@ -1,7 +1,7 @@
 import { SheetIcon } from '@/features/game/hand/art'
 import { t } from '@/i18n/es'
 import type { PublicView, VoyagesChoice, VoyagesScenario } from '@/lib/engine/contract'
-import { MILESTONES, SCENARIOS } from './rules'
+import { hasCrews, hasMission, MILESTONES, SCENARIOS } from './rules'
 
 const text = t.voyages.guide
 
@@ -20,24 +20,30 @@ function About({ scenario }: { scenario: VoyagesScenario }) {
             <SheetIcon name={`voyages/mission-${mission}`} className="mt-0.5 size-6 shrink-0" />
             <span className="min-w-0 flex-1">
               <b>{t.voyages.missions[mission].name}.</b> {t.voyages.missions[mission].about}{' '}
-              {text.milestones(MILESTONES[mission])}
+              {(mission === 'charts' || mission === 'cures') &&
+                text.milestones(MILESTONES[mission])}
             </span>
           </li>
         ))}
       </ul>
-      <p className="mt-2">{text.banner}</p>
     </section>
   )
 }
 
-/** The rules that every scenario has. */
-const Rules = () => (
+/** The rules of this scenario: what it does not have is not told. */
+const Rules = ({ scenario }: { scenario: VoyagesScenario }) => (
   <section>
     <h3 className="text-lg font-bold">{text.rules}</h3>
     <ul className="mt-1 list-disc space-y-1.5 pl-5">
-      {text.list.map(rule => (
-        <li key={rule}>{rule}</li>
-      ))}
+      {text
+        .list({
+          hasRaiders: SCENARIOS[scenario].raiders,
+          hasFevers: hasMission(scenario, 'cures'),
+          hasCrews: hasCrews(scenario),
+        })
+        .map(rule => (
+          <li key={rule}>{rule}</li>
+        ))}
     </ul>
   </section>
 )
@@ -46,16 +52,17 @@ const Rules = () => (
 export const RoomGuide = ({ choice: { scenario } }: { choice: VoyagesChoice }) => (
   <div className="space-y-4">
     <About scenario={scenario} />
-    <Rules />
+    <Rules scenario={scenario} />
   </div>
 )
 
 export function Guide({ view }: { view: PublicView; names: string[] }) {
   if (view.expansion?.type !== 'voyages') return null
+  const { scenario } = view.expansion.game
   return (
     <div className="space-y-4">
-      <About scenario={view.expansion.game.scenario} />
-      <Rules />
+      <About scenario={scenario} />
+      <Rules scenario={scenario} />
     </div>
   )
 }

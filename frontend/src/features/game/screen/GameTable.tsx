@@ -28,6 +28,7 @@ import { DevelopmentCards } from '../hand/DevelopmentCards'
 import { buyOptions, type PlacedItem } from '../hand/hand-state'
 import { GameMotion, useStage } from '../motion/GameMotion'
 import { useTold } from '../motion/useTold'
+import { expansionPiece } from '@/features/board/aim'
 import { targetOf } from '../placing/pieces'
 import { PlacingBar } from '../placing/PlacingBar'
 import { usePlacing } from '../placing/usePlacing'
@@ -576,7 +577,13 @@ export function Table({
               {text.actions.cards(view.public.players[play.view.seat].development_cards)}
             </Button>
           )}
-          {hasMainButtons && <MainButtons play={play} className={actionClass} />}
+          {hasMainButtons && (
+            <MainButtons
+              play={play}
+              className={actionClass}
+              onPlace={piece => place(expansionPiece(piece))}
+            />
+          )}
           {main.buttons}
         </>
       ),

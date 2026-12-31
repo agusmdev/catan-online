@@ -1,17 +1,20 @@
 import { SheetIcon } from '@/features/game/hand/art'
 import { Stat } from '@/features/game/status/Stat'
 import { t } from '@/i18n/es'
-import type { PublicView, Seat } from '@/lib/engine/contract'
+import { VOYAGES_PEOPLE_VALUES, type PublicView, type Seat } from '@/lib/engine/contract'
+import { hasMission } from './rules'
 
-/** The silver of a player. Everybody sees it (O-VOY-2). */
+/** How many favours a player may still use. Everybody sees them (O-VOY-102). */
 export function SeatNote({ view, seat }: { view: PublicView; seat: Seat }) {
   if (view.expansion?.type !== 'voyages') return null
-  const { silver } = view.expansion.game.players[seat]
+  const { scenario, players } = view.expansion.game
+  if (!hasMission(scenario, 'trust')) return null
+  const owed = VOYAGES_PEOPLE_VALUES.filter(people => players[seat].favours[people] > 0)
   return (
     <Stat
-      icon={<SheetIcon name="voyages/silver" />}
-      value={silver}
-      label={t.voyages.shop.have(silver)}
+      icon={<SheetIcon name="voyages/favour" />}
+      value={owed.length}
+      label={t.voyages.guide.owed(owed)}
     />
   )
 }
