@@ -53,6 +53,8 @@ for line in sys.stdin:
         own = [one["move"]["move"] for one in legal if one["type"] == "expansion"]
         aim = "seat" if kind == "raid" else "hex"
         ship = move["move"]["move"].get("ship")
-        targets = [one[aim] for one in own if one["type"] == kind and one.get("ship") == ship]
+        targets = [
+            one[aim] for one in own if one["type"] == kind and one.get("ship") == ship
+        ]
     answer = {"seq": seq, "phase": state["phase"]["type"], "seat": seat, "move": move}
     print(json.dumps({**answer, "targets": targets}), flush=True)
