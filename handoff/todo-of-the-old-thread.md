@@ -1,0 +1,46 @@
+# Caravanas y Fronteras: estado
+- [x] Rules on main (#3). Seam on main (#6).
+- [x] PR #8 engine merged (be1fd88).
+- [x] PR #9 server merged. Known flake on main: test_whole_games short_game can end before a refused bluff.
+- [x] PR #12 engine split merged. Worktree /tmp/cv/rules-wt is free.
+- Horizontes (voyages) lands an engine PR soon: hooks overlap, whoever is second adapts.
+- [ ] Murallas will change ResourceCounts to 8 places (feat/murallas-contract-hooks).
+- Delegates (their completion wakes this thread):
+  - art flat: feat/caravanas-art-sounds (t3-75eee034), nearly done -> review, PR, merge
+  - 3D models: feat/caravanas-3d-models (t3-8a6744fa) -> review, PR, merge
+  - pieces on the board: feat/expansion-pieces (t3-f554ba28) -> PR, review, merge
+  - screen: feat/caravanas-screen -> PR on top of #9
+- [ ] Then: Layer3D of Caravanas, tutorial/help check, enable (isComplete, COMPLETE, ProtocolVersion), full e2e, README/docs, whole game in real browsers with screenshots.
+- [x] PR #16 art and sounds merged. Screen delegate told to rebase PR #14 on main.
+- [ ] JavaScript and CSS of the first load: 761 KB on main, limit 700 (assets/pack --check, only after a frontend build, so CI does not see it). Expansions in registry.ts should load on demand. Do it as a shared PR after `pieces`, tell the siblings.
+- [x] PR of the 3D models (feat/caravanas-3d-models, t3-8a6744fa): looked at, watched. Green: merge. Head d35b89e: main merged in, node is `coast_raider`, own high limits per table. Merge when ALL checks are green. MERGED (#19).
+- [ ] Layer3D of Caravanas: needs `pieces` PR (slot Layer3D) and these models. Places and notes: docs/ART3D.md and assets/src3d/caravanas/README.md. outline.ts must merge outlines.caravanas.json (BITS), rimMaterial for raiders, mill, caravan, emissiveIntensity at night.
+- [x] MERGED PR #21 pieces (feat/expansion-pieces, t3-f554ba28), head 947ce29: reviewed by me, no findings; test fixed. Watched. All green: merge, then (1) tell siblings, (2) screen delegate merges it for board moves, (3) delegate Layer3D of Caravanas.
+- 05:56 #21 head e6776aa (main #22 merged in, select-tests runs trade-robber for placing). Wait for ALL checks incl. first trade-robber run.
+- #14 head 28a598e: screen complete, 21 caravanas specs green. After #21 lands: rebase onto main (only own commits: 2240906..28a598e). Delegates: caravanas-screen-review-1 (sol, review), caravanas-layer3d-1 (opus, feat/caravanas-3d-board).
+- Ask/verify: old shot coast_fires-1440x900-day shows "No cargaron las ayudas del juego".
+- Leftovers of the screen delegate: /tmp/cv/rebase worktree, branches save/caravanas-screen-*, wip/caravanas-pieces.
+- Not proven yet: a person playing a scenario from start to win; 5 and 6 players looked at; 200% text only partly.
+- 06:03 #21 merged (e2c4176), siblings told. #14 head 73c9512 on main, watched. Merge when: all checks green AND findings of caravanas-screen-review-1 fixed.
+- 07:00 #14 MERGED (a539e5f) after MY review of the shared code only; Caravanas' own code is in review by caravanas-screen-review-3 (Opus; codex/sol hung twice in "starting", an hour lost). Its findings must be fixed before enabling.
+- 07:08 #29 perf/expansions-on-demand (worktree /tmp/cv/rules-wt), watched. In CI check: chunk names (mareas-*.js), size of the main script (was 313 KB gz, 280 before expansions). It replaces `isComplete` by OFFERED: conflicts with Mareas #25 (release): whoever lands second adapts. Tell siblings when green.
+- FACT: JS+CSS was 751 KB > 700 BEFORE any expansion (build of 940d9c9). CI's `checks` job has no build. Do not raise the limit; report it.
+- 07:20 Review 3 done: 12 findings, all accepted -> screen delegate fixes them in fix/caravanas-screen-review (clientRequestId caravanas-screen-fixes-1). Worst: duel crashes when the robber is aimed at the free settlers. NOT enable before it is merged.
+- "No cargaron las ayudas" = only the sample page (impossible beacon on the desert). Settled.
+- #29: main script 313 -> 299 KB gz. Murallas (#27) merged in. Green on all: merge, then tell the 3 siblings: `isComplete` -> OFFERED, WithExpansion, nothing imported from outside the folder.
+- 07:28 #29 MERGED, siblings and both delegates told. Waiting: fix/caravanas-screen-review (PR), feat/caravanas-3d-board (PR). Then: enable (OFFERED, COMPLETE, ProtocolVersion), tutorial/help check, docs, make check + make test, whole game in browsers with pictures I look at, final report.
+- 07:55 PRIORITY #31 fix/first-press-in-the-bar (main is red since #29). Red proof runs in background (bwxdjsl8h) in /tmp/cv/rules-wt on main + the test. When ALL green: merge, tell Mareas to rebase #23, screen delegate rebases #30 (drops its retry helper).
+- FINAL: one message to thread 9193008f-073f-49f2-8254-718956e36784 (t3_thread_send) when done by "Done means" or blocked; no progress messages. Contents: merged PRs, what was proved and how, what is not finished, last originality check (name, rule wording, scenario names, premises and maps, cards, art, sounds).
+- At the end remove my temporary checkouts in /tmp (/tmp/cv/*).
+- 08:25 #31 MERGED (ad2e98b). Whole suite started by hand on main (workflow_dispatch) because select-tests did not choose trade-robber (double tap). CHECK ITS RESULT on the next wake. Add to tools/select-tests: GAME/settle.ts and screen/ActionBar -> trade-robber (in my next PR).
+  whole suite run id: 52953022924; push run of ad2e98b: 52952973859
+- 08:10 main green incl. whole suite (52953022924, double taps). #30 MERGED. Local red proof of #31 never ran (server did not start in 120 s on the loaded machine): say so, cause is from code + trace.
+- NEXT for me: enabling PR (OFFERED, COMPLETE, ProtocolVersion, UNFINISHED tests), prepared now, landed after the 3D board. Then whole game in browsers.
+- 08:20 Screen delegate has the whole-game task queued (branch test/whole-game-caravanas, clientRequestId whole-game-caravanas): seven scenarios to the win by people in browsers, pictures in /tmp/cv/games/.
+- Enabling PR = model origin/feat/mareas-release (#25): COMPLETE in rooms/expansions.py, OFFERED in registry.ts, ProtocolVersion +1 (messages.py via tools/contracts from contracts/socket.schema.json, play/service.py `protocol=`, socket/machine.ts PROTOCOL), WS-VER-3 text in contracts/socket.md, backend test_expansions.py (offers only what is complete), frontend expansions.spec.ts, README sentence. If #25 lands first: raise from 3 to 4. Branch feat/caravanas-release exists in /tmp/cv/rules-wt (empty, on b8bea56).
+- #34 MERGED (press once).
+- 08:45 #33 (3D board, feat/caravanas-3d-board) reviewed + pictures looked at (coast, workshops, mills large night, duel, fair): 4 points sent (pr33-review-1). Watched: merge when they are done and all green. Whole games: first duel being played.
+- 08:55 FLAKE caravanas.spec.ts:729 (seen by Murallas in #35, run 52957539029): trace shows the button was enabled (no aria-disabled), pressed, and nothing was sent. Suspects: `send` in Table.tsx drops a press silently while engine.legal is null (engine works out the view), or the guard. Probe run bx6nrp1iy in /tmp/cv/rules-wt (detached main + console probes; discard after). Fix idea if it is `send`: keep the press made on view V and deliver it when the engine answers for V and it is legal; drop only if the view changed.
+- 09:08 #36 DRAFT probe/lost-sale: 24 repeats with probes in CI. Read 'PROBE' lines in the e2e logs, then CLOSE the PR and delete the branch. Seen 3x: #35, main 2746605, #28.
+- 09:25 #33 MERGED (3D board). FLAKE 729 CAUSE: the fair's sheet is a React child of ActionBar (portal), so the bar's guard ate presses in it for a frame after the button was ready. Fix #37 fix/sheet-of-the-bar (worktree /tmp/cv/bar), watched. Red proof = draft #36 (new test x6 without the fix: must fail). Then: merge #37, close #36, delete branch probe/lost-sale, tell nobody else needed (siblings said no reply).
+- NEXT: whole games (screen delegate; tell it that 3D and #37 are on main), enabling PR.

@@ -1,0 +1,65 @@
+    0.1  seat 0 is Ana desktop
+    0.1  seat 1 is Bruno phone, a guest
+   20.1  FAULT  move 0, seat 0 on the desktop: board, buildings in words: the screen has 2, the view 0
+   20.2  FAULT  move 0, seat 1 on the phone: board, buildings in words: the screen has 2, the view 0
+   22.6  FAULT  move 0, seat 0 on the desktop: board, roads in words: the screen has ["Poblado de los colonos libres. Encrucijada entre bosque 8, sembrado 10 y cerro 3.","Poblado de los colonos libres. Encrucijada entre cerro 6, bosque 11 y sembrado 12."], the view []
+   22.6  FAULT  move 0, seat 1 on the phone: board, roads in words: the screen has ["Poblado de los colonos libres. Encrucijada entre bosque 8, sembrado 10 y cerro 3.","Poblado de los colonos libres. Encrucijada entre cerro 6, bosque 11 y sembrado 12."], the view []
+   24.0  FAULT  move 0, seat 1 on the phone: the expansion in words: the screen has ["Duelo de sendas, en el tablero","Poblado de los colonos libres. Encrucijada entre bosque 8, sembrado 10 y cerro 3.","Poblado de los colonos libres. Encrucijada entre cerro 6, bosque 11 y sembrado 12.","Todavía no hay construcciones."], the view ["Duelo de sendas, en el tablero","Poblado de los colonos libres. Encrucijada entre bosque 8, sembrado 10 y cerro 3.","Poblado de los colonos libres. Encrucijada entre cerro 6, bosque 11 y sembrado 12."]
+   24.0  FAULT  move 0, seat 0 on the desktop: the expansion in words: the screen has ["Duelo de sendas, en el tablero","Poblado de los colonos libres. Encrucijada entre bosque 8, sembrado 10 y cerro 3.","Poblado de los colonos libres. Encrucijada entre cerro 6, bosque 11 y sembrado 12.","Todavía no hay construcciones."], the view ["Duelo de sendas, en el tablero","Poblado de los colonos libres. Encrucijada entre bosque 8, sembrado 10 y cerro 3.","Poblado de los colonos libres. Encrucijada entre cerro 6, bosque 11 y sembrado 12."]
+   28.1  1  seat 0  {"type":"roll_first"}
+   49.2  FAULT  move 1, seat 0 on the desktop: board, buildings in words: the screen has 2, the view 0
+   49.2  FAULT  move 1, seat 1 on the phone: board, buildings in words: the screen has 2, the view 0
+   50.5  FAULT  move 1, seat 1 on the phone: board, roads in words: the screen has ["Poblado de los colonos libres. Encrucijada entre bosque 8, sembrado 10 y cerro 3.","Poblado de los colonos libres. Encrucijada entre cerro 6, bosque 11 y sembrado 12."], the view []
+   50.5  FAULT  move 1, seat 0 on the desktop: board, roads in words: the screen has ["Poblado de los colonos libres. Encrucijada entre bosque 8, sembrado 10 y cerro 3.","Poblado de los colonos libres. Encrucijada entre cerro 6, bosque 11 y sembrado 12."], the view []
+   51.8  FAULT  move 1, seat 1 on the phone: the expansion in words: the screen has ["Duelo de sendas, en el tablero","Poblado de los colonos libres. Encrucijada entre bosque 8, sembrado 10 y cerro 3.","Poblado de los colonos libres. Encrucijada entre cerro 6, bosque 11 y sembrado 12.","Todavía no hay construcciones."], the view ["Duelo de sendas, en el tablero","Poblado de los colonos libres. Encrucijada entre bosque 8, sembrado 10 y cerro 3.","Poblado de los colonos libres. Encrucijada entre cerro 6, bosque 11 y sembrado 12."]
+   51.9  FAULT  move 1, seat 0 on the desktop: the expansion in words: the screen has ["Duelo de sendas, en el tablero","Poblado de los colonos libres. Encrucijada entre bosque 8, sembrado 10 y cerro 3.","Poblado de los colonos libres. Encrucijada entre cerro 6, bosque 11 y sembrado 12.","Todavía no hay construcciones."], the view ["Duelo de sendas, en el tablero","Poblado de los colonos libres. Encrucijada entre bosque 8, sembrado 10 y cerro 3.","Poblado de los colonos libres. Encrucijada entre cerro 6, bosque 11 y sembrado 12."]
+   53.3  2  seat 1  {"type":"roll_first"}
+   74.2  FAULT  move 2, seat 1 on the phone: board, buildings in words: the screen has 2, the view 0
+   74.3  FAULT  move 2, seat 0 on the desktop: board, buildings in words: the screen has 2, the view 0
+   77.2  FAULT  move 2, seat 1 on the phone: board, roads in words: the screen has ["Poblado de los colonos libres. Encrucijada entre bosque 8, sembrado 10 y cerro 3.","Poblado de los colonos libres. Encrucijada entre cerro 6, bosque 11 y sembrado 12."], the view []
+   77.3  FAULT  move 2, seat 0 on the desktop: board, roads in words: the screen has ["Poblado de los colonos libres. Encrucijada entre bosque 8, sembrado 10 y cerro 3.","Poblado de los colonos libres. Encrucijada entre cerro 6, bosque 11 y sembrado 12."], the view []
+   78.9  FAULT  move 2, seat 1 on the phone: the expansion in words: the screen has ["Duelo de sendas, en el tablero","Poblado de los colonos libres. Encrucijada entre bosque 8, sembrado 10 y cerro 3.","Poblado de los colonos libres. Encrucijada entre cerro 6, bosque 11 y sembrado 12.","Todavía no hay construcciones."], the view ["Duelo de sendas, en el tablero","Poblado de los colonos libres. Encrucijada entre bosque 8, sembrado 10 y cerro 3.","Poblado de los colonos libres. Encrucijada entre cerro 6, bosque 11 y sembrado 12."]
+   79.1  FAULT  move 2, seat 0 on the desktop: the expansion in words: the screen has ["Duelo de sendas, en el tablero","Poblado de los colonos libres. Encrucijada entre bosque 8, sembrado 10 y cerro 3.","Poblado de los colonos libres. Encrucijada entre cerro 6, bosque 11 y sembrado 12.","Todavía no hay construcciones."], the view ["Duelo de sendas, en el tablero","Poblado de los colonos libres. Encrucijada entre bosque 8, sembrado 10 y cerro 3.","Poblado de los colonos libres. Encrucijada entre cerro 6, bosque 11 y sembrado 12."]
+   80.7  3  seat 0  {"type":"place_settlement","corner":28}
+   85.1  4  seat 0  {"type":"place_road","edge":34}
+   87.9  5  seat 1  {"type":"place_settlement","corner":39}
+   89.9  6  seat 1  {"type":"place_road","edge":50}
+   91.6  7  seat 1  {"type":"place_settlement","corner":23}
+   93.5  8  seat 1  {"type":"place_road","edge":26}
+   95.3  9  seat 0  {"type":"place_settlement","corner":4}
+   97.1  10  seat 0  {"type":"place_road","edge":2}
+  100.4  11  seat 0  {"type":"roll_dice"}
+  103.3  12  seat 0  {"type":"end_turn"}
+  104.2  13  seat 1  {"type":"roll_dice"}
+  105.2  14  seat 1  {"type":"buy_development"}
+  108.9  15  seat 1  {"type":"end_turn"}
+  109.4  16  seat 0  {"type":"roll_dice"}
+  111.2  17  seat 0  {"type":"end_turn"}
+  113.8  18  seat 1  {"type":"roll_dice"}
+  114.9  19  seat 1  {"type":"end_turn"}
+  117.3  20  seat 0  {"type":"roll_dice"}
+  118.6  21  seat 0  {"type":"move_robber","hex":16}
+  121.4  22  seat 0  {"type":"end_turn"}
+  122.7  23  seat 1  {"type":"roll_dice"}
+  123.9  24  seat 1  {"type":"buy_development"}
+  127.9  25  seat 1  {"type":"end_turn"}
+  128.4  26  seat 0  {"type":"roll_dice"}
+  129.1  27  seat 0  {"type":"expansion","move":{"type":"caravanas","move":{"type":"grow_road","edge":37}}}
+  131.0  28  seat 0  {"type":"end_turn"}
+  132.4  29  seat 1  {"type":"play_knight"}
+  142.0  30  seat 1  {"type":"move_robber","hex":1}
+  143.4  31  seat 1  {"type":"roll_dice"}
+  144.3  32  seat 1  {"type":"expansion","move":{"type":"caravanas","move":{"type":"grow_road","edge":14}}}
+  146.1  33  seat 1  {"type":"end_turn"}
+  147.1  34  seat 0  {"type":"roll_dice"}
+  148.2  35  seat 0  {"type":"trade_supply","give":"wood","rate":2,"get":"wheat"}
+  151.9  36  seat 0  {"type":"build_city","corner":28}
+  156.2  37  seat 0  {"type":"end_turn"}
+  157.3  38  seat 1  {"type":"roll_dice"}
+  158.5  39  seat 1  {"type":"expansion","move":{"type":"caravanas","move":{"type":"banish_robber"}}}
+  161.4  40  seat 1  {"type":"end_turn"}
+  161.9  41  seat 0  {"type":"roll_dice"}
+  162.9  42  seat 0  {"type":"end_turn"}
+  168.0  43  seat 1  {"type":"roll_dice"}
+  168.6  44  seat 1  {"type":"expansion","move":{"type":"caravanas","move":{"type":"grow_road","edge":8}}}
+  169.2  FAULT  move 43, seat 1 on the phone: cannot expansion touchscreen.tap: Target page, context or browser has been closed
