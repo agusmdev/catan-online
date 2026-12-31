@@ -131,6 +131,8 @@ export const voyages = (terms: Terms) => {
       chase: `Perseguir ${terms.raider.toThe}`,
       /** "Barco 2: Recoger flor", when several ships can act. */
       of: (ship: number, action: string) => `${terms.voyager.title} ${ship}: ${action}`,
+      /** "Recoger flor al este", when a ship has two groves beside it. `null`: where it is. */
+      at: (action: string, towards: string | null) => `${action} ${towards ?? 'aquí'}`,
       raid: (name: string, cards: number) =>
         `Robar a ${name}, que tiene ${count(cards, { one: 'carta', other: 'cartas' })}`,
     },

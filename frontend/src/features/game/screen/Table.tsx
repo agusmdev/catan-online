@@ -460,7 +460,8 @@ export function Table({
       const { Buttons } = partsOf(phase.phase)
       if (Buttons) {
         return {
-          shows: `expansion ${phase.phase.type} ${phase.phase.phase.type}`,
+          // Its buttons follow its moves, and one that comes or goes moves the others.
+          shows: `expansion ${phase.phase.phase.type} ${JSON.stringify(play.legal?.expansion)}`,
           buttons: <Buttons play={play} className={actionClass} />,
         }
       }

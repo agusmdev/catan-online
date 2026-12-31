@@ -15,8 +15,11 @@ const text = t.voyages
 interface View {
   seat: number
   public: {
+    board: { hexes: object[] }
     players: object[]
-    expansion: { game: { players: { silver: number }[]; cards_bought: number } }
+    expansion: {
+      game: { players: { silver: number; ships: { hex: number }[] }[]; cards_bought: number }
+    }
   }
 }
 const viewOf = (example: number): View => read(`engine/View/voyages_${example}`)
@@ -44,12 +47,12 @@ async function open(page: Page, view: View) {
   await page.getByRole('button', { name: t.connection.dev.show }).click()
 }
 
-/** The last move that went out, without what wraps it. */
-const lastMove = async (page: Page) => {
+/** The last move that went out, and the same without what wraps those of an expansion. */
+const sentMove = async (page: Page) => {
   const sent = JSON.parse((await page.getByTestId('sent').textContent()) ?? '[]')
-  const move = sent.filter(({ type }: { type: string }) => type === 'move').at(-1)?.move
-  return move?.move.move
+  return sent.filter(({ type }: { type: string }) => type === 'move').at(-1)?.move
 }
+const lastMove = async (page: Page) => (await sentMove(page))?.move.move
 
 /** Seat 2 builds, with a ship at sea and this much silver. */
 function building(silver: number, bought = 0): View {
@@ -90,6 +93,30 @@ test('a ship gets a fair wind for silver', async ({ page }) => {
   await open(page, viewOf(7))
   await page.getByRole('button', { name: text.act.fair_wind }).click()
   await expect.poll(() => lastMove(page)).toEqual({ type: 'fair_wind', ship: 1 })
+})
+
+test('the turn can end during the voyage', async ({ page }) => {
+  await open(page, viewOf(7))
+  await page.getByRole('button', { name: t.status.turn.end }).click()
+  await expect.poll(() => sentMove(page)).toEqual({ type: 'end_turn' })
+})
+
+test('two villages beside one ship have a button each, with where they lie', async ({ page }) => {
+  // Two villages that want what the ship of the player carries, at its east and at its west.
+  const view = viewOf(7)
+  const { board, expansion } = view.public
+  const hex = expansion.game.players[view.seat].ships[1].hex
+  for (const [side, people] of [
+    [1, 'nerevi'],
+    [-1, 'veluma'],
+  ] as const) {
+    board.hexes[hex + side] = { type: 'village', people, wants: 'wheat' }
+  }
+  await open(page, view)
+  for (const side of ['e', 'w'] as const) {
+    const name = text.act.at(text.act.give_crate, t.board.towards(side))
+    await expect(page.getByRole('button', { name })).toBeVisible()
+  }
 })
 
 test('the player chooses whom the raider robs', async ({ page }) => {
