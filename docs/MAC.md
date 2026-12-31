@@ -9,7 +9,7 @@ tools/mac setup      # once for the whole Mac, about 80 s, more with a slow line
 tools/mac COMMAND    # runs it in the folder where you are, inside the machine
 ```
 
-`setup` needs no sudo. Everything is in `~/.local/share/comarca-mac`, and the pinned tools inside the machine. Docker Desktop is not used: the machine has a Docker of its own.
+`setup` needs no sudo. Everything is in `~/.local/share/comarca-mac`, the pinned tools inside the machine, and the download of Ubuntu in `~/Library/Caches/lima`. Docker Desktop is not used: the machine has a Docker of its own.
 
 The machine sees two folders of the Mac, at the same paths: the main checkout and `~/.t3/worktrees/<name of the main checkout>`. A worktree somewhere else is not there. Set `COMARCA_WORKTREES` before the first `setup` for another folder.
 
@@ -58,7 +58,7 @@ A command ends in the machine too when you stop it on the Mac, also with `kill -
 | | |
 |---|---|
 | `tools/mac status` | Is it on, its free memory and disk, the size of Blood's builds |
-| `tools/mac stop` | Turns it off and gives its memory back to the Mac. The next command starts it again (20 s). Look first that nobody has tests running |
+| `tools/mac stop` | Turns it off and gives its memory back to the Mac. The next command starts it again (some 10 s). Look first that nobody has tests running |
 | `tools/mac clean` | Deletes what Blood keeps of folders that are gone |
 
 **Blood's builds.** Blood keeps 70 to 210 MB in `~/.cache/blood/v1/ws` for every folder and `--slot` in which it built, and `blood cache prune` does not see them. A worktree that ran every check has 15 of them, 1.6 GB. Each new build of the server's library leaves 123 MB more, because it builds in a folder that is then deleted. `tools/mac` deletes those of folders that are gone, once an hour and with `clean`. So:
