@@ -140,6 +140,13 @@ pub fn voyages_apply(mut s: Step, move_: VoyagesMove) {
     s.state.expansion = .Some(.Voyages { game: part.game, hidden: part.hidden })
 }
 
+/// The hexes next to a hex, in ascending order.
+priv fn voyages_beside(hexes: u8, hex: u8) -> Vec<u8> {
+    let beside: Vec<u8> = [near for near in voyages_around(hexes, hex)]
+    beside.sort()
+    beside
+}
+
 /// Every move that might be legal, in the order of `VoyagesMove`, and each kind in ascending order.
 pub fn voyages_candidates(view: SeatView, game: VoyagesGame) -> Vec<VoyagesMove> {
     let hexes = view.public.board.hexes.len().to_u8()
@@ -171,11 +178,10 @@ pub fn voyages_candidates(view: SeatView, game: VoyagesGame) -> Vec<VoyagesMove>
         for resource in RESOURCE_ALL { moves.push(.Load { ship, cargo: .Crate(resource) }) }
     }
     for ship in 0..count {
-        let seen: Vec<VoyagesCargo> = []
-        for cargo in ships[ship].cargo {
-            if !seen.contains(cargo) { seen.push(cargo) }
-        }
-        for cargo in seen { moves.push(.ThrowAway { ship, cargo }) }
+        moves.push(.ThrowAway { ship, cargo: .Settlers })
+        moves.push(.ThrowAway { ship, cargo: .Crew })
+        for resource in RESOURCE_ALL { moves.push(.ThrowAway { ship, cargo: .Crate(resource) }) }
+        moves.push(.ThrowAway { ship, cargo: .Bloom })
     }
     for ship in 0..count {
         for hex in 0..hexes { moves.push(.Sail { ship, hex }) }
@@ -189,16 +195,16 @@ pub fn voyages_candidates(view: SeatView, game: VoyagesGame) -> Vec<VoyagesMove>
         if view.public.board.hexes[hex] is .Den { .. } { moves.push(.Storm(hex)) }
     }
     for ship in 0..count {
-        for hex in voyages_around(hexes, ships[ship].hex) { moves.push(.LandCrew { ship, hex }) }
+        for hex in voyages_beside(hexes, ships[ship].hex) { moves.push(.LandCrew { ship, hex }) }
     }
     for ship in 0..count {
-        for hex in voyages_around(hexes, ships[ship].hex) { moves.push(.GiveCrate { ship, hex }) }
+        for hex in voyages_beside(hexes, ships[ship].hex) { moves.push(.GiveCrate { ship, hex }) }
     }
     for ship in 0..count {
-        for hex in voyages_around(hexes, ships[ship].hex) { moves.push(.PickBloom { ship, hex }) }
+        for hex in voyages_beside(hexes, ships[ship].hex) { moves.push(.PickBloom { ship, hex }) }
     }
     for ship in 0..count {
-        for hex in voyages_around(hexes, ships[ship].hex) { moves.push(.Cure { ship, hex }) }
+        for hex in voyages_beside(hexes, ships[ship].hex) { moves.push(.Cure { ship, hex }) }
     }
     for ship in 0..count {
         for raider in 0..game.raiders.len().to_u8() { moves.push(.Chase { ship, raider }) }

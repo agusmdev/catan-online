@@ -58,7 +58,8 @@ pub fn voyages_bring_fever_check(view: SeatView, game: VoyagesGame, hex: u8) -> 
     let hexes = view.public.board.hexes
     if hex >= hexes.len() { return Checks { malformed_move: .Some("O-MOVE-1") } }
     let fits = voyages_has_cures(game.scenario) && voyages_is_coast(hexes, hex) && !game.fevers.contains(hex)
-    Checks { illegal_target: if !fits { .Some("R-VOY-128") } else { broken(voyages_near_own(game, view.seat, hexes.len().to_u8(), hex), "R-VOY-125") } }
+    // The rows of section 12 go from the top: the own ships come first.
+    Checks { illegal_target: if voyages_near_own(game, view.seat, hexes.len().to_u8(), hex) { .Some("R-VOY-125") } else { broken(!fits, "R-VOY-128") } }
 }
 
 /// Whether it is a land hex that touches charted sea.
