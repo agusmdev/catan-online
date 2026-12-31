@@ -28,12 +28,13 @@ MODULE = ROOT / "frontend/src/lib/art3d.ts"
 PALE = np.array([0xF4, 0xE2, 0xB8]) / 255
 INK = np.array([0x1D, 0x10, 0x14]) / 255
 LIMIT = 350  # KB, everything that a base game may load, together
-EXPANSION_LIMIT = 45  # KB, the sheet of one expansion
+EXPANSION_LIMIT = {"mareas": 45, "murallas": 72}  # KB, the sheet of each expansion: 8 icons, and 22
 
 # sheet -> (folder and names, cell in px, quality, columns). The cell is twice the size on screen.
 SHEETS = {
     "icons": ("icons/*", 96, 58, 7),
     "icons-mareas": ("mareas/*", 96, 58, 4),
+    "icons-murallas": ("murallas/*", 96, 58, 8),
     "shields": ("crests/shield-*", 192, 60, 6),
     "seals": ("crests/seal-*", 96, 72, 6),
     "avatars": ("avatars/*", 256, 56, 5),
@@ -269,8 +270,8 @@ def main():
     if total > LIMIT:
         sys.exit(f"icons/pack.py: the set is too heavy: {total:.0f} KB of {LIMIT}")
     for n, size in extra.items():
-        if size > EXPANSION_LIMIT:
-            sys.exit(f"icons/pack.py: {n} is too heavy: {size:.0f} KB of {EXPANSION_LIMIT}")
+        if size > EXPANSION_LIMIT[n.removeprefix("icons-")]:
+            sys.exit(f"icons/pack.py: {n} is too heavy: {size:.0f} KB of {EXPANSION_LIMIT[n.removeprefix('icons-')]}")
 
 
 def write_module(url, sheets, lists):

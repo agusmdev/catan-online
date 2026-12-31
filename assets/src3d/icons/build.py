@@ -19,9 +19,10 @@ def jobs():
     """name -> (function, view, px). The raw picture is larger than the final one: pack.py brings it down."""
     out = {}
     import mareas
+    import murallas
     import objects
 
-    for folder, module in (("icons", objects), ("mareas", mareas)):  # an expansion has a folder, and a sheet, of its own
+    for folder, module in (("icons", objects), ("mareas", mareas), ("murallas", murallas)):  # an expansion has a folder, and a sheet, of its own
         out |= {f"{folder}/{n}": (f, v, 288) for n, (f, v) in module.ICONS.items()}
     for module, folder, px in (("crests", "crests", 448), ("portraits", "avatars", 576), ("emblem", "emblem", 900)):
         if (Path(__file__).parent / f"{module}.py").exists():

@@ -25,7 +25,7 @@ One mark every 0.15 along u, about 0.09 wide, puts one on the big roof of each b
 
 ## The outline
 
-The game draws two lines around road, settlement and city. They go around plain convex blocks, not around the mesh: `m.solid(front, near, far)` in `models.py` adds one next to each part, and the build writes all of them to `frontend/src/features/board3d/outlines.json`. A part that sticks out of every block has no line there.
+The game draws two lines around road, settlement and city. They go around plain convex blocks, not around the mesh: `m.solid(front, near, far)` in `models.py` adds one next to each part, and the build writes all of them to `frontend/src/features/board3d/outlines.json`. The family `murallas` is made with the same kit and writes its own `outlines-murallas.json`. A part that sticks out of every block has no line there.
 
 ## The lights by night
 
