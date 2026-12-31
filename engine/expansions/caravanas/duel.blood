@@ -67,7 +67,7 @@ priv fn duel_spend(mut s: Step, count: u8) {
 
 pub fn duel_banish(mut s: Step) {
     duel_spend(mut s, DUEL_COST_BANISH)
-    caravanas_banish(mut s)
+    caravanas_banish(mut s, .Some(s.seat))
 }
 
 pub fn duel_ask(mut s: Step, resource: Resource) {

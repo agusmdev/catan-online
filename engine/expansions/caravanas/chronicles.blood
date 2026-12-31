@@ -67,7 +67,7 @@ pub fn chronicles_event(mut s: Step, event: ChronicleEvent) {
             s.tell_caravanas(.CardsGranted([Gain { seat: s.seat, cards }]))
         }
         .Merchantmen => chronicles_merchantmen(mut s)
-        .Amnesty => caravanas_banish(mut s)
+        .Amnesty => caravanas_banish(mut s, .None)
     }
 }
 
@@ -94,11 +94,11 @@ priv fn chronicles_merchantmen(mut s: Step) {
     if !gains.is_empty() { s.tell_caravanas(.CardsGranted(gains)) }
 }
 
-/// The robber goes to the desert, if it is elsewhere (CF-CHR-3, CF-DUEL-5).
-pub fn caravanas_banish(mut s: Step) {
+/// The robber goes to the desert, if it is elsewhere (CF-CHR-3, CF-DUEL-5). `seat` spent a favour for it.
+pub fn caravanas_banish(mut s: Step, seat: Option<u8>) {
     let hex = caravanas_desert(s.state.board)
     if s.state.robber == hex { return }
-    s.tell_caravanas(.RobberBanished { origin: s.state.robber, hex })
+    s.tell_caravanas(.RobberBanished { seat, origin: s.state.robber, hex })
     s.state.robber = hex
 }
 
