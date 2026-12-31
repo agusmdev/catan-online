@@ -218,3 +218,60 @@ test('no panel speaks of cards and cities that this game does not have', async (
   await expect(details.getByText(t.status.details.knights, { exact: true })).toHaveCount(0)
   await expect(details.getByText(new RegExp(t.terms.city.many))).toHaveCount(0)
 })
+
+test('the state of the game says how far each mission is and what each ship carries', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, viewOf(7))
+  await expect(page.getByRole('heading', { name: text.guide.fleet })).toBeVisible()
+  await expect(page.getByText(text.missions.trust.name, { exact: true })).toBeVisible()
+  // Of a mission that the scenario does not have, nothing.
+  await expect(page.getByText(text.missions.blooms.name, { exact: true })).toHaveCount(0)
+  const crate = { type: 'crate', resource: 'wheat' } as const
+  // The description of the board says it too, in a longer sentence.
+  await expect(page.getByText(`${text.guide.hold([crate])}.`, { exact: true })).toBeAttached()
+  await expect(page.getByText(text.guide.movement(4))).toBeVisible()
+  // The reader has 1 step of the 3 for the second point, and Invitado 4821 has a banner.
+  await expect(page.getByText(`Ana (blanco): ${text.guide.steps(1, 3)}.`)).toHaveCount(1)
+  const leader = `Invitado 4821: ${text.guide.steps(4, 5)}. ${text.guide.hasBanner}.`
+  await expect(page.getByText(leader)).toHaveCount(1)
+})
+
+test('cargo goes overboard only after a second press', async ({ page }) => {
+  await open(page, viewOf(7))
+  const crate = page.getByRole('button', {
+    name: text.act.overboard(2, { type: 'crate', resource: 'wheat' }),
+  })
+  await expect(crate).toBeHidden()
+  await page.getByRole('button', { name: text.act.throwAway }).click()
+  await expect(crate).toBeVisible()
+  expect(await sentMove(page)).toBeUndefined()
+  await crate.click()
+  await expect
+    .poll(() => lastMove(page))
+    .toEqual({ type: 'throw_away', ship: 1, cargo: { type: 'crate', resource: 'wheat' } })
+})
+
+test('who does not see the board reads where ships, crews and raiders are', async ({ page }) => {
+  const view = viewOf(7)
+  // Two players wait at the same den.
+  Object.assign(view.public.board.hexes[0], { crews: [1, 0, 1, 0, 0, 0] })
+  await open(page, view)
+  const board = page.getByRole('region', { name: t.board.label })
+  await expect(board.getByText(new RegExp(`^${t.terms.raider.title}: `))).toHaveCount(1)
+  await expect(board.getByText(new RegExp(`^${t.terms.voyager.title} [12] `))).toHaveCount(5)
+  const crews = [{ type: 'crew' }, { type: 'crew' }] as const
+  const where = text.board.ship('blanco', 1, 'PLACE', [...crews]).split('PLACE')
+  await expect(board.getByText(where[0])).toContainText(where[1])
+  // Hex 0 begins the first row.
+  const row = t.board.description.row(1, [text.hex.den(8, 3, 2)]).slice(0, -1)
+  await expect(board.getByText(row)).toHaveCount(1)
+  // "mar" alone would be any of them.
+  await expect(board.getByText(where[0])).toContainText('mar, al ')
+  const waiting = [
+    { colour: t.status.player.colour.blue, count: 1 },
+    { colour: t.status.player.colour.orange, count: 1 },
+  ]
+  await expect(board.getByText(text.board.crews('', waiting).slice(2))).toHaveCount(1)
+})

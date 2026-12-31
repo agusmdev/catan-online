@@ -5,13 +5,19 @@ import type { IconName } from '@/lib/art'
 import type { Seat, VoyagesEvent } from '@/lib/engine/contract'
 import type { Expansion } from '../parts'
 import { PhaseButtons } from './PhaseButtons'
-import { Ground, Layer } from './Layer'
+import { describe } from './describe'
+import { cardsOf, isMinor, placeOf, soundOf } from './events'
+import { flat } from './flat'
+import { Guide, RoomGuide } from './Guide'
+import { Layer } from './Layer'
 import { pieces } from './pieces'
 import { SCENARIOS } from './rules'
 import { ScenarioChoice } from './ScenarioChoice'
 import { SeatNote } from './SeatNote'
 import { SetSail } from './SetSail'
 import { Shop } from './Shop'
+import { pack } from './sounds'
+import { Status } from './Status'
 
 const text = t.voyages
 
@@ -101,5 +107,13 @@ export const voyages: Expansion<'voyages'> = {
   hasBaseExtras: false,
   pieces,
   Layer,
-  flat: { art: 'voyages', Ground },
+  flat,
+  Status,
+  Guide,
+  RoomGuide,
+  describe,
+  placeOf: ({ event }) => placeOf(event),
+  cardsOf: ({ event }) => cardsOf(event),
+  isMinor: ({ event }) => isMinor(event),
+  sound: { pack, of: ({ event }) => soundOf(event) },
 }

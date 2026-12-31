@@ -3,8 +3,9 @@
  * player from every land, by day and by night, also for people who see few colours.
  *
  * It goes around the plain blocks that a piece is made of (outlines.json, which assets/src3d/pieces
- * writes with the models). Each block is drawn a little larger and from inside, with its corners where
- * its moved sides meet, so no corner is open or frayed.
+ * writes with the models). An expansion adds those of its own pieces with `addOutlines`. Each block is
+ * drawn a little larger and from inside, with its corners where its moved sides meet, so no corner is
+ * open or frayed.
  */
 import {
   AlwaysStencilFunc,
@@ -22,7 +23,6 @@ import { sameMaterial } from './materials'
 import outlines from './outlines.json'
 import { shared } from './shared'
 
-type Outlined = keyof typeof outlines
 type Pair = readonly number[]
 interface Block {
   /** Convex, counter-clockwise as the player sees it: x and y. */
@@ -43,16 +43,28 @@ const FOOT = 0.03
  * No line runs over a piece of its own kind, so a castle is one shape and not a heap of blocks. A road
  * and a house have different bits: the line of the house shows on the road that leads to it.
  */
-const BITS: Record<Outlined, number> = { settlement: 1, city: 1, road: 2 }
+export const BIT = { house: 1, road: 2, rider: 4 }
 
-export const isOutlined = (node: string): node is Outlined & string => node in outlines
+const known = new Map<string, { blocks: Block[]; bit: number }>()
+/** Before the first model of these nodes is asked for. */
+export function addOutlines(blocks: Record<string, Block[]>, bits: Record<string, number>) {
+  for (const [node, bit] of Object.entries(bits)) known.set(node, { blocks: blocks[node], bit })
+}
+addOutlines(outlines, { settlement: BIT.house, city: BIT.house, road: BIT.road })
+
+export const isOutlined = (node: string) => known.has(node)
+function outlineFor(node: string) {
+  const found = known.get(node)
+  if (!found) throw new Error(`${node} has no outline`)
+  return found
+}
 
 /** The material of the piece itself. It says where the outline must not go. */
-export function outlined(source: Material, node: Outlined): Material {
+export function outlined(source: Material, node: string): Material {
   const material = sameMaterial(source)
   material.stencilWrite = true
   material.stencilFunc = AlwaysStencilFunc
-  material.stencilRef = material.stencilWriteMask = BITS[node]
+  material.stencilRef = material.stencilWriteMask = outlineFor(node).bit
   material.stencilZPass = ReplaceStencilOp
   return material
 }
@@ -82,7 +94,7 @@ function lineMaterial(bit: number) {
   material.customProgramCacheKey = () => 'outline'
   return shared(material)
 }
-const materials = new Map(Object.values(BITS).map(bit => [bit, lineMaterial(bit)]))
+const materials = new Map(Object.values(BIT).map(bit => [bit, lineMaterial(bit)]))
 
 /** Where a corner goes when both sides that meet there move out by 1. The foot stays on the ground. */
 function cornersOut(front: Pair[]): Pair[] {
@@ -144,13 +156,14 @@ function geometryOf(blocks: Block[]): BufferGeometry {
   return shared(geometry)
 }
 
-const parts = new Map<Outlined, { geometry: BufferGeometry; material: Material }>()
+const parts = new Map<string, { geometry: BufferGeometry; material: Material }>()
 
 /** The lines around a piece, to be drawn after it. */
-export function outlineOf(node: Outlined) {
-  const known = parts.get(node)
-  if (known) return known
-  const made = { geometry: geometryOf(outlines[node]), material: materials.get(BITS[node])! }
+export function outlineOf(node: string) {
+  const old = parts.get(node)
+  if (old) return old
+  const { blocks, bit } = outlineFor(node)
+  const made = { geometry: geometryOf(blocks), material: materials.get(bit)! }
   parts.set(node, made)
   return made
 }

@@ -8,6 +8,7 @@ import { t } from '@/i18n/es'
 import type { IconName } from '@/lib/art'
 import type { Hex, PublicView, VoyagesGame, VoyagesMove } from '@/lib/engine/contract'
 import { movesIn, send } from './moves'
+import { Overboard } from './Overboard'
 
 const text = t.voyages.act
 
@@ -89,6 +90,7 @@ export function PhaseButtons({ play, className }: { play: Play; className?: stri
           {labelOf(move, actions, view, game, seat)}
         </MoveButton>
       ))}
+      <Overboard play={play} className={className} />
       <MainAction legal={play.moves} busy={play.busy} onMove={play.send} className={className} />
     </>
   )
