@@ -4,6 +4,7 @@ import { RESOURCE_FILL, ResourceChip } from '@/components/ResourceChip'
 import { GameIcon } from '@/components/GameIcon'
 import { isExpansionPiece, type BoardTarget } from '@/features/board/aim'
 import { targetName } from '@/features/board/names'
+import { mayMixFree } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import {
   BOARD,
@@ -125,7 +126,9 @@ function ask(view: SeatView, piece: keyof typeof text.ask & Piece): string {
   const { phase } = view.public
   if (phase.type === 'setup_settlement') return text.ask.setupSettlement(phase.round)
   if (phase.type === 'setup_road') return text.ask.setupRoad
-  if (phase.type === 'road_building') return text.ask.freeRoads(freeRoads(view, phase))
+  // One by one where the next may be another piece.
+  if (phase.type === 'road_building')
+    return text.ask.freeRoads(mayMixFree(view.public) ? 1 : freeRoads(view, phase))
   if (phase.type === 'move_robber') return t.robber.move.ask(phase.cause)
   return text.ask[piece]
 }
@@ -134,7 +137,10 @@ function hintFor(view: SeatView, piece: Piece): string | undefined {
   const { phase } = view.public
   if (phase.type === 'setup_settlement') return text.hint.setupSettlement(phase.round)
   if (phase.type === 'setup_road' && piece === 'road') return text.hint.setupRoad
-  if (phase.type === 'road_building') return text.hint.freeRoads(freeRoads(view, phase))
+  if (phase.type !== 'road_building') return
+  return mayMixFree(view.public)
+    ? text.hint.freePieces(phase.remaining)
+    : text.hint.freeRoads(freeRoads(view, phase))
 }
 
 function Cost({ cost }: { cost: ResourceCounts }) {

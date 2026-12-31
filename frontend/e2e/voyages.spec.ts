@@ -268,7 +268,7 @@ test('who does not see the board reads where ships, crews and raiders are', asyn
   const row = t.board.description.row(1, [text.hex.den(8, 3, 2)]).slice(0, -1)
   await expect(board.getByText(row)).toHaveCount(1)
   // "mar" alone would be any of them.
-  await expect(board.getByText(where[0])).toContainText('mar, al ')
+  await expect(board.getByText(where[0])).toContainText(/mar, fila \d+, hexágono \d+, al /)
   const waiting = [
     { colour: t.status.player.colour.blue, count: 1 },
     { colour: t.status.player.colour.orange, count: 1 },

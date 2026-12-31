@@ -7,6 +7,8 @@ export interface Frame {
   hexes: { corners: number[]; edges: number[] }[]
   /** The two corners of each edge. */
   edges: number[][]
+  /** Where they are, from the middle of the board: right and down, in sides of a hexagon. */
+  spots: Record<'hexes' | 'corners', { x: number; z: number }[]>
 }
 
 /** From the centre of a hex, clockwise from the top. */
@@ -21,11 +23,14 @@ const AROUND = [
 
 export function frameOf(rows: number[]): Frame {
   const widest = Math.max(...rows)
-  const all = rows.flatMap((count, row) =>
-    Array.from({ length: count }, (_, column) =>
-      AROUND.map(([dx, dy]) => [widest + 1 - count + 2 * column + dx, 2 + 3 * row + dy])
-    )
+  const centres = rows.flatMap((count, row) =>
+    Array.from({ length: count }, (_, column) => [widest + 1 - count + 2 * column, 2 + 3 * row])
   )
+  const all = centres.map(([x, y]) => AROUND.map(([dx, dy]) => [x + dx, y + dy]))
+  const spotOf = ([x, y]: number[]) => ({
+    x: ((x - widest) * Math.sqrt(3)) / 2,
+    z: (y - (3 * rows.length + 1) / 2) / 2,
+  })
   const numbered = (points: number[][], order: (a: number[], b: number[]) => number) =>
     new Map(
       [...new Map(points.map(point => [`${point}`, point])).values()]
@@ -44,5 +49,9 @@ export function frameOf(rows: number[]): Frame {
       edges: sides[hex].map(side => edges.get(`${side}`)!),
     })),
     edges: [...edges.keys()].map(side => side.split(',').map(Number)),
+    spots: {
+      hexes: centres.map(spotOf),
+      corners: [...corners.keys()].map(point => spotOf(point.split(',').map(Number))),
+    },
   }
 }

@@ -6,8 +6,7 @@ type Cargo = { type: 'settlers' | 'crew' | 'bloom' } | { type: 'crate'; resource
 type PeopleCode = 'nerevi' | 'oskani' | 'veluma' | 'tirrun'
 type MissionCode = 'charts' | 'dens' | 'blooms' | 'trust'
 type Content =
-  | { type: 'sea' | 'fog' | 'infirmary' | 'uncharted' | 'desert' }
-  | { type: 'fair'; number: number }
+  | { type: 'sea' | 'fog' | 'fair' | 'infirmary' | 'uncharted' | 'desert' }
   | {
       type: 'land'
       terrain: 'forest' | 'hills' | 'pasture' | 'fields' | 'mountains'

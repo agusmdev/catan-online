@@ -379,13 +379,14 @@ def test_who_leaves_again_before_an_outage_is_settled_gets_no_more_grace(
         outage.settle()
 
         assert outage.seat(table, 1, _GRACE_ENDS) - before > 60
-        # As for everybody: 30 s until it begins, and then its 60 s.
-        until = "coalesce(grace_ends_at, grace_starts_at + interval '60 s')"
+        # First their old server ended, then their socket came back, and then it was gone:
+        # only the last of the three starts their grace, the whole of it.
         _wait(
-            lambda: outage.seat(table, 0, f"{until} IS NOT NULL"),
+            lambda: outage.seat(table, 0, "grace_ends_at IS NOT NULL"),
             "nobody saw that they left",
         )
-        assert outage.seat(table, 0, f"{until} <= now() + interval '91 s'")
+        ends = "grace_ends_at <= now() + %s * interval '1 s'" % (GRACE_S + 1)
+        assert outage.seat(table, 0, ends)
     finally:
         outage.end()
 

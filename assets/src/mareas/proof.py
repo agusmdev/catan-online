@@ -141,9 +141,9 @@ def position(chart, seed=4):
         put("ship", name, *chart.hexes[i])
     if len(free) > len(names):
         put("robber", "pieces/corsair", *chart.hexes[free[len(names)]])
-    bx, by = c.B["corsair"]["beside"]
     for i in [free[0], free[2], *busy][: 3]:  # with the lair, a lighthouse and a harbour
         x, y = chart.hexes[i]
+        bx, by = c.B["corsair"]["harbour" if i in busy else "beside"]
         put("robber", "pieces/corsair", x + bx, y + by)
     return sorted(out, key=lambda s: (c.B["layers"].index(s[0]), s[1]))
 
