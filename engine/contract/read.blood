@@ -3619,7 +3619,7 @@ pub fn MurallasEvent.read(mut r: Reader) -> MurallasEvent fails { Bad } {
         r.field(mut o, "corner")?
         let v_corner = r.count(0, 253)?.to_u8()
         r.field(mut o, "strength")?
-        let v_strength = r.count(1, 7)?.to_u8()
+        let v_strength = r.count(1, 9)?.to_u8()
         r.field(mut o, "defence")?
         let v_defence = r.count(0, 1000000000)?
         r.field(mut o, "held")?
@@ -3655,7 +3655,7 @@ pub fn MurallasEvent.read(mut r: Reader) -> MurallasEvent fails { Bad } {
     }
     if r.word("raid_ended") {
         r.field(mut o, "points_to_win")?
-        let v_points_to_win = r.count(1, 13)?.to_u8()
+        let v_points_to_win = r.count(1, 12)?.to_u8()
         r.close(o)?
         return .RaidEnded { points_to_win: v_points_to_win }
     }
@@ -4897,7 +4897,7 @@ priv fn murallas_view_rest(mut r: Reader, mut o: Object) -> MurallasView fails {
     r.field(mut o, "turn")?
     let v_turn = MurallasTurn.read(mut r)?
     r.field(mut o, "points_to_win")?
-    let v_points_to_win = r.count(1, 13)?.to_u8()
+    let v_points_to_win = r.count(1, 12)?.to_u8()
     r.close(o)?
     MurallasView { quarters: v_quarters, landmarks: v_landmarks, walls: v_walls, ruins: v_ruins, banners: v_banners, raid: v_raid, laurels: v_laurels, board: v_board, proclaimed: v_proclaimed, turn: v_turn, points_to_win: v_points_to_win }
 }
@@ -4921,7 +4921,7 @@ pub fn MurallasRaidView.read(mut r: Reader) -> MurallasRaidView fails { Bad } {
     r.field(mut o, "scouted")?
     let v_scouted = r.boolean()?
     r.field(mut o, "strength")?
-    let v_strength = r.count(1, 7)?.to_u8()
+    let v_strength = r.count(1, 9)?.to_u8()
     r.field(mut o, "defence")?
     let v_defence: Option<u32> = .None
     if !r.null() {

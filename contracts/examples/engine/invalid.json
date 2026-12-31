@@ -710,16 +710,16 @@
     "remove": true
   },
   {
-    "why": "more points to win than 13 (R-MWIN-2)",
+    "why": "more points to win than 12 (R-MWIN-2)",
     "from": "View/murallas_main.owner.json",
     "at": "/public/expansion/points_to_win",
-    "set": 14
+    "set": 13
   },
   {
-    "why": "a raid stronger than 7 (R-RAID-4)",
+    "why": "a raid stronger than 9 (R-RAID-4)",
     "from": "View/murallas_main.owner.json",
     "at": "/public/expansion/raid/strength",
-    "set": 8
+    "set": 10
   },
   {
     "why": "a level of the supply of goods that is not said (O-VIEW-3)",

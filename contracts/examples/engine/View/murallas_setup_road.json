@@ -161,7 +161,7 @@
         "target": null,
         "ambushed": false,
         "scouted": false,
-        "strength": 2,
+        "strength": 5,
         "defence": null
       },
       "laurels": [0, 0, 0],
@@ -188,7 +188,7 @@
         "market_day": false,
         "free_marches": 0
       },
-      "points_to_win": 13
+      "points_to_win": 12
     }
   }
 }

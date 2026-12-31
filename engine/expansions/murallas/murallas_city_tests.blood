@@ -88,15 +88,15 @@ test "O-TRADE-7: every move of the expansion closes the open offer" {
     assert s.state.phase is .Main { trade, .. } && trade == Trade.none()
 }
 
-test "R-QUART-1 and R-QUART-2: quarters open in any order, and cost 1, 2 and 3 goods of their kind" {
+test "R-QUART-1 and R-QUART-2: quarters open in any order, and cost 1, 1 and 2 goods of their kind" {
     let state = murallas_test_main()
-    murallas_test_give(mut state, 0, [0, 0, 0, 0, 0, 2, 3, 1])
+    murallas_test_give(mut state, 0, [0, 0, 0, 0, 0, 1, 2, 1])
     assert murallas_test_answer(state, 0, .OpenQuarter { corner: 40, quarter: .Watch }) == "ok"
     let one = murallas_test_play(state, .OpenQuarter { corner: 40, quarter: .Watch })?
-    assert murallas_test_news(one) == [.QuarterOpened { seat: 0, corner: 40, quarter: .Watch }] && one.state.players[0].resources.by == [0, 0, 0, 0, 0, 2, 3, 0]
+    assert murallas_test_news(one) == [.QuarterOpened { seat: 0, corner: 40, quarter: .Watch }] && one.state.players[0].resources.by == [0, 0, 0, 0, 0, 1, 2, 0]
     assert murallas_test_answer(one.state, 0, .OpenQuarter { corner: 40, quarter: .Watch }) == "illegal_target R-QUART-1"
     let two = murallas_test_play(one.state, .OpenQuarter { corner: 40, quarter: .Works })?.state
-    assert two.players[0].resources.by == [0, 0, 0, 0, 0, 0, 3, 0] && two.points(0) == 4
+    assert two.players[0].resources.by == [0, 0, 0, 0, 0, 0, 2, 0] && two.points(0) == 4
     // Another city starts from 1 again.
     assert murallas_test_answer(two, 0, .OpenQuarter { corner: 31, quarter: .Fair }) == "ok" && murallas_test_answer(two, 0, .OpenQuarter { corner: 31, quarter: .Works }) == "not_enough_cards R-QUART-2"
     let three = murallas_test_play(two, .OpenQuarter { corner: 40, quarter: .Fair })?.state
@@ -135,15 +135,14 @@ test "R-QUART-3 and R-RUIN-2: a fair gives 3:1 for all cards and 2:1 for goods, 
     assert views_public(state).players[0].rates.by[5] == [4] && views_public(state).players[0].rates.by[0] == [4]
 }
 
-test "R-MARK-1: a landmark costs 2 goods of its kind and 1 of each other, and stands in a city with the quarter" {
+test "R-MARK-1: a landmark costs 1 good of each kind, and stands in a city with the quarter" {
     let state = murallas_test_main()
     murallas_test_give(mut state, 0, [0, 0, 0, 0, 0, 3, 3, 3])
     murallas_test_quarters(mut state, 40, 5)
     murallas_test_quarters(mut state, 31, 1)
-    let cost: [[u8; 8]; 3] = [[0, 0, 0, 0, 0, 1, 2, 2], [0; 8], [0, 0, 0, 0, 0, 2, 2, 1]]
     for kind in [MurallasQuarter.Works, .Watch] {
         let s = murallas_test_play(state, .BuildLandmark { corner: 40, quarter: kind })?
-        assert s.state.players[0].resources.by == cost[kind.index()] && s.state.points(0) == 6
+        assert s.state.players[0].resources.by == [0, 0, 0, 0, 0, 2, 2, 2] && s.state.points(0) == 6
         assert murallas_test_news(s) == [.LandmarkBuilt { seat: 0, corner: 40, quarter: kind }]
     }
     assert murallas_test_answer(state, 0, .BuildLandmark { corner: 40, quarter: .Fair }) == "illegal_target R-MARK-1" && murallas_test_answer(state, 0, .BuildLandmark { corner: 39, quarter: .Works }) == "illegal_target R-MARK-1"
@@ -208,7 +207,7 @@ test "R-WALL-1: a wall costs 1 wood, 1 brick and 1 ore, one for each standing ci
     murallas_test_change(mut state, |mut mine| mine.raid.target = .Some(31))
     let s = murallas_test_play(state, .BuildWall(31))?
     assert s.state.players[0].resources.by == [1, 1, 0, 0, 0, 0, 0, 0] && murallas_test_news(s) == [.WallBuilt { seat: 0, corner: 31 }]
-    assert views_public(s.state).murallas() is .Some(mine) && mine.raid.defence == .Some(2)
+    assert views_public(s.state).murallas() is .Some(mine) && mine.raid.defence == .Some(3)
     assert murallas_test_answer(s.state, 0, .BuildWall(31)) == "illegal_target R-WALL-1" && murallas_test_answer(s.state, 0, .BuildWall(40)) == "not_enough_cards R-WALL-1"
     for corner in [39u8, 9, 0] { assert murallas_test_answer(state, 0, .BuildWall(corner)) == "illegal_target R-WALL-1" }
 }

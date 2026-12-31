@@ -3,19 +3,28 @@ namespace engine
 
 /// After this many the raid goes home for good (R-RAID-8).
 pub const MURALLAS_CAMPAIGNS: u8 = 9
+/// What a wall adds to the defence (R-WALL-1).
+pub const MURALLAS_WALL: u8 = 3
+/// The strength of the first attack, what each one adds for the next, and the most (R-RAID-4).
+const MURALLAS_FIRST_STRENGTH: u8 = 5
+const MURALLAS_MORE_STRENGTH: u8 = 2
+const MURALLAS_LAST_STRENGTH: u8 = 9
 /// R-RAID-1.
 const MURALLAS_ATTACK_DAY: u8 = 6
 
+/// Days that a round moves the raid. With 5 or 6 players everybody has two parts in it (R-RAID-2).
+pub fn murallas_round_days(seats: u64) -> u8 { if seats_need_large(seats) { 2 } else { 1 } }
+
 /// The strength of an attack after so many earlier ones (R-RAID-4).
 pub fn murallas_strength(attacks: u8, ambushed: bool) -> u8 {
-    let strength = std.num.min(2 + attacks, 7)
-    if ambushed { std.num.max(strength, 3) - 2 } else { strength }
+    let strength = std.num.min(MURALLAS_FIRST_STRENGTH + attacks * MURALLAS_MORE_STRENGTH, MURALLAS_LAST_STRENGTH)
+    if ambushed { strength - 2 } else { strength }
 }
 
 /// What defends a city: its wall, its `watch` and the ranks of all banners on its ground, or with `only` those of that seat
 /// (R-RAID-5, R-RAID-6).
 pub fn murallas_defence(frame: Frame, walls: Vec<u8>, quarters: MurallasQuarters, banners: Vec<MurallasBanner>, corner: u8, only: Option<u8> = .None) -> u32 {
-    let sum: u32 = (if walls.contains(corner) { 2 } else { 0 }) + (if murallas_has(quarters, corner, .Watch) { 1 } else { 0 })
+    let sum: u32 = (if walls.contains(corner) { MURALLAS_WALL.to_u32() } else { 0 }) + (if murallas_has(quarters, corner, .Watch) { 1 } else { 0 })
     let ground = corner_hexes(frame, corner)
     for one in banners {
         if ground.has(one.hex) && (only.is_none() || only == .Some(one.seat)) { sum += one.rank.to_u32() }

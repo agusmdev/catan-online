@@ -102,14 +102,13 @@ The moves of Murallas go through the same codes in the same order. "Its own" mea
 | | `build_landmark`: it stands already, also in a ruin | R-MARK-1 |
 | `card_not_playable` | `proclaim`: it is not open | R-EDICT-1 |
 | | `proclaim`: one was proclaimed in this turn | R-EDICT-2 |
-| | `proclaim`: no standing city of its own has the quarter of its kind | R-EDICT-2 |
 | `illegal_target` | `make`, `open_quarter`, `build_landmark`, `build_wall`: not a standing city of its own | R-SHOP-1, R-QUART-1, R-MARK-1, R-WALL-1 |
 | | `make`: the city touches no terrain of that good, or it has worked in this turn | R-SHOP-1 |
 | | `open_quarter`: the city has it | R-QUART-1 |
 | | `build_landmark`: the city does not have the quarter, or has another landmark | R-MARK-1 |
 | | `build_wall`: it has one | R-WALL-1 |
 | | `repair`: not a ruin of its own | R-RUIN-3 |
-| | `recruit`: the hex is not of the ground of a standing city of its own | R-BAN-2 |
+| | `recruit`: no building of its own is on the hex | R-BAN-2 |
 | | `recruit`, `march`, `levy`: the hex where the banner goes is not free for the player | R-BAN-1 |
 | | `march`: no own banner on `origin`, or `to` is not 1 or 2 steps away | R-BAN-3 |
 | | `proclaim`: see the next table | |

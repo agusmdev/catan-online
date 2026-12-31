@@ -311,7 +311,7 @@ class MurallasRaidView(TypedDict):
     # Whether `scouts` have moved it in this campaign (R-CARD-12).
     scouted: bool
     # Its strength if it attacked now (R-RAID-4).
-    strength: Annotated[int, Field(ge=1, le=7)]
+    strength: Annotated[int, Field(ge=1, le=9)]
     # The defence of the target now, or null without a target (R-RAID-5).
     defence: Annotated[int, Field(ge=0)] | None
 
@@ -392,7 +392,7 @@ class MurallasView(TypedDict):
     # What holds for the rest of this turn.
     turn: MurallasTurn
     # The points that win now (R-MWIN-2, R-MWIN-3).
-    points_to_win: Annotated[int, Field(ge=1, le=13)]
+    points_to_win: Annotated[int, Field(ge=1, le=12)]
 
 
 # Roads without brick (R-CARD-1).
@@ -738,7 +738,7 @@ class MurallasEventRaidAttacked(TypedDict):
     # The city.
     corner: Corner
     # Its strength (R-RAID-4).
-    strength: Annotated[int, Field(ge=1, le=7)]
+    strength: Annotated[int, Field(ge=1, le=9)]
     # The defence (R-RAID-5).
     defence: Annotated[int, Field(ge=0)]
     # Whether the city held.
@@ -778,7 +778,7 @@ class MurallasEventCampaignStarted(TypedDict):
 class MurallasEventRaidEnded(TypedDict):
     type: Literal["raid_ended"]
     # The points that win from now on (R-MWIN-3).
-    points_to_win: Annotated[int, Field(ge=1, le=13)]
+    points_to_win: Annotated[int, Field(ge=1, le=12)]
 
 
 # Something that only Murallas has happened (contracts/engine.md). Audience: `everyone`.

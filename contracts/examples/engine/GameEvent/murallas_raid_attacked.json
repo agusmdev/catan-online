@@ -2,6 +2,6 @@
   "type": "expansion",
   "event": {
     "type": "murallas",
-    "event": {"type": "raid_attacked", "seat": 0, "corner": 44, "strength": 4, "defence": 8, "held": true}
+    "event": {"type": "raid_attacked", "seat": 0, "corner": 44, "strength": 9, "defence": 9, "held": true}
   }
 }

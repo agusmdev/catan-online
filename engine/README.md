@@ -46,9 +46,10 @@ After a contract change run `./generate`. The compiler then points at each place
 | `bot_goals.blood`, `bot_plan.blood` | What to build. `bot_worth` puts a number on a hand, and discards, trades and cards all use it |
 | `bot_setup.blood`, `bot_robber.blood`, `bot_cards.blood`, `bot_trade.blood` | One topic each |
 | `bot_style.blood` | The numbers that make the levels |
+| `expansions/*/` | What the bot of each expansion adds |
 | `arena.blood` | Tournaments. A program of its own, which the libraries do not contain |
 
-`blood build engine.arena.main --release -o dist/arena`, then `dist/arena hmmm 500 1` plays 500 games of one hard bot against three medium ones from seed 1. Add `show` to read the first game, and for Caravanas the scenario and the variants: `dist/arena hmmm 100 1 caravanas=fair chronicles gentle guild`. For Murallas add `murallas`: it also counts campaigns, attacks, laurels, moves and edicts of each kind, where the points of the winners came from, and how many games only the end of the raid ended. `sizes` measures the longest answer of `engine_legal`. A seat `x` is hard with other numbers: `dist/arena xhhh 500 1 depth=2`. It fails on an illegal move, a game without end, or a refused offer made again in the same turn.
+`blood build engine.arena.main --release -o dist/arena`, then `dist/arena hmmm 500 1` plays 500 games of one hard bot against three medium ones from seed 1. Add `show` to read the first game, and for Caravanas the scenario and the variants: `dist/arena hmmm 100 1 caravanas=fair chronicles gentle guild`. For Murallas add `murallas`: it also counts campaigns, attacks, who held them, laurels, moves and edicts of each kind, where the points of the winners came from, and how many games only the end of the raid ended. There `shun=quarters`, `defence`, `landmarks` or `edicts` makes the seat `x` leave that part alone, and the odd players `d` (passes), `r` (chance) and `g` (only defends and delays) show that every game ends. `sizes` measures the longest answer of `engine_legal`. A seat `x` is hard with other numbers: `dist/arena xhhh 500 1 depth=2`. It fails on an illegal move, a game without end, or a refused offer made again in the same turn.
 
 | 1,000 games of 4 on random boards, 2026-12-27 | Share of wins, 95% margin (chance is 25%) |
 |---|---|
@@ -56,6 +57,15 @@ After a contract change run `./generate`. The compiler then points at each place
 | One hard among three medium | 40.9% ± 3.0 |
 
 A game lasts 77 turns and 340 moves on average, and 135 turns at most. `engine_bot` at the hard level, JSON included, takes 0.1 ms of CPU at the median, 0.8 ms at p99 and 1.5 ms at most. Looking three goals ahead instead of two did not win more games.
+
+**Murallas.** `expansions/murallas/murallas_bot.blood` gives the planner more goals: quarters, landmarks and repairs, and from `murallas_bot_siege.blood` whole defences with a deadline. A good that lacks costs what making it takes (`BotSide.craft`). Only the hard bot looks past the next quarter, to the campaign after this one, and at what an edict would do for an opponent (`cunning`).
+
+| Murallas, games of 4, 2026-12-31 | Share of wins, 95% margin |
+|---|---|
+| One medium among three easy, 600 games | 56.7% ± 4.0 |
+| One hard among three medium, 1,000 games | 34.8% ± 3.0 |
+
+A game lasts 92 turns and 404 moves on average with medium bots, and 136 turns at most. `engine_bot` at the hard level, JSON included, takes 0.06 ms of processor time at the median, 0.4 ms at p99 and 0.7 ms at most with 4 players, and 1.8 ms at most with 6. The other numbers are in `contracts/murallas.md`, section 13.
 
 ## Test
 
