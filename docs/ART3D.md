@@ -110,7 +110,7 @@ The raiders, the mill and the caravan need the pale edge that the code draws aro
 | Crews at a den | around (-0.45, 0), one place for each that it needs. A pale ring waits for one |
 | Signs | square plaques on the middle of a village (what it wants) and of a grove (its blooms), which lean as the numbers do. A den has its number as every land |
 
-With up to 40 hexagons that are not water, all trees and all wheat would cost some 300,000 triangles. So forests have the plain shape of the low level on every level, and on the large map the fields too: `plain` in `Scene3D.tsx`.
+With up to 40 hexagons that are not water, all trees and all wheat would cost some 300,000 triangles. So forests have the plain shape of the low level on every level, and on the large map the fields and the mountains too: `plain` in `Scene3D.tsx`.
 
 ## Files
 

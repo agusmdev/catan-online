@@ -333,5 +333,5 @@ export const scene: Scene3D = {
   Layer,
   Ghost,
   replaces: piece => piece === 'wharf',
-  plain: ({ hexes }) => (hexes.length > SMALL_MAP ? ['forest', 'fields'] : ['forest']),
+  plain: ({ hexes }) => (hexes.length > SMALL_MAP ? ['forest', 'fields', 'mountains'] : ['forest']),
 }

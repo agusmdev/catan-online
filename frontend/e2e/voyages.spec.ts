@@ -150,7 +150,9 @@ test.describe('on the 3D table', () => {
     test.setTimeout(150_000)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const view = viewOf(2)
+    // With the ore that they hold. The engine refuses a view that miscounts the hand.
     Object.assign(view.own.resources, { wood: 1, wool: 1 })
+    Object.assign(view.public.players[view.seat], { resource_cards: 3 })
     await open(page, view)
     // Nothing is offered yet, so the flat board makes room as soon as the table is laid.
     await expect(page.locator('canvas')).toBeVisible({ timeout: 90_000 })
