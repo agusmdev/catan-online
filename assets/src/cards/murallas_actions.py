@@ -66,13 +66,6 @@ def flames(p, x, y, s):
         p.fill([(x + (dx + a * w * 0.55) * s, y + b * h * 0.62 * s) for a, b in ((-0.9, 0), (0.9, 0), (0.8, 0.40), (0.0, 1.0), (-0.8, 0.40))], YELLOW, 0)
 
 
-def face(p, x, y, s, look=0.0):
-    p.disc(x, y, 0.115 * s, SKIN, 0.018, ry=0.135 * s)
-    for k in (-1, 1):
-        p.disc(x + (k * 0.045 + look) * s, y + 0.012 * s, 0.016 * s, INK, 0)
-    p.line([(x + (look - 0.030) * s, y - 0.062 * s), (x + (look + 0.035) * s, y - 0.062 * s)], 0.013)
-
-
 # ==== works ====
 @action("road-crew", "works", [(SKY, 0), (FIELD, 0.14), (MEADOW, -0.28)], lambda p, x, y: shovel(p, x, y + 0.004, 0.245, -0.75, 0))
 def road_crew(p):
@@ -124,30 +117,6 @@ def good_seam(p):
     for x in (-0.07, 0.10, 0.27):
         good(p, "tile", x, -0.495, 0.175)
     p.line([(-0.16, -0.605), (0.35, -0.605)], 0.016, WOOD_DARK, round_ends=False)
-
-
-def turn_sign(p, x, y):
-    """A way that bends off to an arrow."""
-    p.line([(x - 0.07, y - 0.10), (x - 0.07, y + 0.035), (x + 0.03, y + 0.035)], 0.038, CREAM, round_ends=False)
-    p.fill([(x + 0.02, y + 0.095), (x + 0.105, y + 0.035), (x + 0.02, y - 0.025)], CREAM, 0)
-    for k in range(2):
-        p.disc(x + 0.02 + 0.055 * k, y - 0.08, 0.014, YELLOW, 0)
-
-
-@action("new-route", "works", [(SKY, 0), (FIELD, 0.20), (MEADOW, -0.26)], turn_sign)
-def new_route(p):
-    for k in range(6):  # what is left of the old way
-        x, y = -0.115 - 0.058 * k, -0.265 + 0.045 * k
-        p.fill(place(rect(-0.024, -0.030, 0.024, 0.030), x, y - 0.03, 1, -0.65), WALL, 0.013)
-    gate(p, 0.235, 0.185, 0.44)
-    paved(p, curve([(0.235, 0.185), (0.26, 0.06), (0.12, -0.06), (0.08, -0.22), (0.03, -0.44), (-0.08, -0.80)], 12, closed=False), 0.165)
-    straps(p, [[(0.300, -0.62), (0.300, -0.02)]], 0.044, WOOD)
-    p.fill([(0.175, -0.155), (0.385, -0.155), (0.445, -0.095), (0.385, -0.035), (0.175, -0.035)], CUT, 0.022)
-    p.fill([(0.405, -0.310), (0.225, -0.310), (0.165, -0.250), (0.225, -0.190), (0.405, -0.190)], CUT, 0.022)
-    p.line([(0.215, -0.095), (0.345, -0.095)], 0.016, WOOD)
-    p.line([(0.255, -0.250), (0.375, -0.250)], 0.016, WOOD)
-    tree(p, -0.340, -0.620, 1.55, VERMILION)
-    tree(p, 0.02, 0.235, 0.85, TEAL)
 
 
 @action("full-kilns", "works", [("#6b3a5a", 0), ("#8f3f3a", 0.10), ("#5c2a24", -0.42)], lambda p, x, y: flames(p, x, y - 0.098, 0.31))
@@ -226,35 +195,6 @@ def toll(p):
     coin(p, -0.160, -0.545, 0.068)
     for x, y in ((0.175, -0.560), (0.290, -0.610), (0.255, -0.475)):
         coin(p, x, y, 0.056)
-
-
-def swap_sign(p, x, y):
-    for k in (-1, 1):
-        q = lambda pts: [(x + k * a, y + k * (b + 0.045)) for a, b in pts]
-        p.fill(q([(-0.105, -0.018), (0.030, -0.018), (0.030, -0.052), (0.110, 0.0), (0.030, 0.052), (0.030, 0.018), (-0.105, 0.018)]), CREAM if k > 0 else YELLOW, 0)
-
-
-def arm(p, y, s, sleeve, kind):
-    """A hand with a card, from the side s."""
-    at = lambda pts: [(s * a, y + b) for a, b in pts]
-    p.fill(at([(-0.60, -0.125), (-0.255, -0.095), (-0.255, 0.095), (-0.60, 0.125)]), sleeve, 0.022)
-    p.fill(at([(-0.285, -0.110), (-0.220, -0.110), (-0.220, 0.110), (-0.285, 0.110)]), GOLD, 0.018)
-    p.fill(place(rect(-0.125, -0.165, 0.125, 0.165), s * 0.085, y + 0.045, 1, -s * 0.16), CREAM, 0.022)
-    kind(p, s * 0.095, y + 0.065)
-    p.fill(at(curve([(-0.225, 0.065), (-0.12, 0.075), (-0.015, 0.045), (0.050, 0.010), (0.045, -0.035), (-0.02, -0.075), (-0.12, -0.085), (-0.225, -0.070)], 5)), SKIN, 0.018)
-    for k in (0.012, -0.022):
-        p.line(at([(-0.045, k), (0.035, k - 0.008)]), 0.012)
-
-
-@action("forced-barter", "fair", [("#e8a860", 0), ("#c4581f", 0.02)], swap_sign)
-def forced_barter(p):
-    p.fill(rect(-0.5, -0.80, 0.5, -0.545), "#6f2015", 0)
-    p.line([(-0.5, -0.545), (0.5, -0.545)], 0.018, round_ends=False)
-    arm(p, 0.105, -1, AZURE, lambda q, x, y: sign(q, "wheat", x, y, 0.200))
-    arm(p, -0.330, 1, "#3f7d4e", lambda q, x, y: good(q, "steel", x, y, 0.200))
-    for k, y in ((-1, 0.440), (1, -0.625)):
-        q = lambda pts: [(0.12 * (y > 0) + k * a, y + b) for a, b in pts]
-        p.fill(q([(-0.24, -0.028), (0.09, -0.028), (0.09, -0.075), (0.24, 0.0), (0.09, 0.075), (0.09, 0.028), (-0.24, 0.028)]), CREAM, 0.020)
 
 
 def drum(p, x, y, s, ink=0.020, skin=CREAM):
@@ -441,38 +381,3 @@ def scouts(p):
     p.line([(0.030, -0.095), (0.450, -0.095)], 0.018, round_ends=False)
     tree(p, -0.270, -0.430, 1.35, VERMILION)
     tree(p, -0.090, -0.560, 1.35, TEAL)
-
-
-def scroll_sign(p, x, y):
-    p.fill(rect(x - 0.065, y - 0.080, x + 0.065, y + 0.090), CREAM, 0)
-    for k in (-1, 1):
-        p.disc(x, y + k * 0.086, 0.090, CREAM, 0, 0.022)
-    for k in (0.045, 0.015):
-        p.line([(x - 0.038, y + k), (x + 0.038, y + k)], 0.012, "#27325e")
-    p.disc(x, y - 0.042, 0.036, VERMILION, 0)
-
-
-@action("safe-conduct", "watch", [("#f0d9a4", 0), ("#d9b26a", -0.10)], scroll_sign)
-def safe_conduct(p):
-    for i in range(9):
-        a = math.radians(-14 + i * 26)
-        p.fill([(0.06, 0.0), (0.06 + 0.9 * math.cos(a), 0.9 * math.sin(a)), (0.06 + 0.9 * math.cos(a + 0.22), 0.9 * math.sin(a + 0.22))], "#f6e6bd", 0)
-    sheet = [(-0.195, -0.43), (0.325, -0.43), (0.325, 0.40), (-0.195, 0.40)]
-    p.fill(sheet, "#fdf5df", 0.022)
-    for y in (0.415, -0.445):
-        p.fill(rect(-0.255, y - 0.042, 0.385, y + 0.042), "#f3dfb0", 0.022)
-        for x in (-0.255, 0.385):
-            p.disc(x, y, 0.024, WOOD, 0.018, ry=0.058)
-    # a raised hand: let this one pass
-    hand = [(-0.005, -0.09), (-0.035, 0.03), (-0.085, 0.105), (-0.055, 0.135), (0.000, 0.075), (0.000, 0.245), (0.045, 0.245), (0.048, 0.285), (0.092, 0.285), (0.095, 0.255), (0.138, 0.255), (0.141, 0.205), (0.180, 0.205), (0.180, 0.02), (0.150, -0.09)]
-    p.fill(hand, SKIN, 0.018)
-    for x in (0.047, 0.094, 0.140):
-        p.line([(x, 0.105), (x, 0.235)], 0.012)
-    p.fill(rect(-0.030, -0.145, 0.175, -0.085), AZURE, 0.016)
-    for y, x1 in ((-0.205, 0.255), (-0.265, 0.255)):
-        p.line([(-0.125, y), (x1, y)], 0.016, "#8a6a3c")
-    for s in (-1, 1):
-        p.fill([(0.065 + s * 0.012, -0.42), (0.065 + s * 0.095, -0.44), (0.065 + s * 0.125, -0.665), (0.065 + s * 0.075, -0.620), (0.065 + s * 0.030, -0.655)], AZURE, 0.018)
-    p.disc(0.065, -0.405, 0.110, VERMILION, 0.022)
-    p.disc(0.065, -0.405, 0.080, "#a8241a", 0.012)
-    p.fill(star(0.065, -0.405, 0.058, 6, 0.45), YELLOW, 0)

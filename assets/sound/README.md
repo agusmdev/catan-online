@@ -47,8 +47,6 @@ Those of the expansions are fetched only in their games: `sound` in `frontend/sr
 | `recruit`, `march`, `promote`, `displace` | `banner_recruited`, `banner_marched`, `banner_rose`, `banner_lost` |
 | `action-play` | `edict_proclaimed` |
 
-`event-die`, `rally`, `action-draw` and `action-sell` are of the first design: no event has them now.
-
 ### Mareas
 
 | Sound | When |

@@ -12,20 +12,6 @@ import synth as s
 # ---- The raid ----
 
 
-def event_die():
-    """A third die, bigger than the other two and slower: it falls, and rolls onto its face."""
-
-    def touch(seed, pitch, hard):
-        bone = s.modes(0.2, [(pitch, 0.02, 1.0), (pitch * 1.57, 0.014, 0.7), (pitch * 2.5, 0.008, 0.35)], seed, 0.0003, 0.12)
-        return bone * 0.4 + s.wood(0.2, seed + 5, pitch=390, body=160, hard=hard, boom=0.9, dry=0.034) * 0.8
-
-    return s.in_hall(
-        s.mix(0.38, (0, 1.0, touch(501, 1120, 0.5)), (0.11, 0.5, touch(511, 1240, 0.35)), (0.175, 0.24, touch(521, 1060, 0.25))),
-        21,
-        0.08,
-    )
-
-
 def far(signal, seed):
     """From behind the hills: the high tones stay on the way, and the valley answers."""
     return s.in_hall(s.band(signal, 90, 1300, 1.5), seed, 0.42, 0.5)
@@ -130,14 +116,6 @@ def promote():
     return s.in_hall(s.mix(0.68, (0, 1.4, flag(0.3, 719, 0.5, 0.35)), *clasps, (0.34, 0.4, pole(711, 430))), 29, 0.12)
 
 
-def rally():
-    """To arms: a hand on a shield, short, short, long, and a blade leaves its sheath a little."""
-    hits = [(0.0, 0.6, shield(721, 500)), (0.105, 0.65, shield(728, 500)), (0.25, 1.0, shield(735, 450))]
-    draw = s.band(s.grains(0.26, 742, 3200, 900, 4600), 900, 4600)
-    draw = draw / s.rms(draw) * s.rises(0.26, 0.75, 0.2) * 0.05
-    return s.in_hall(s.mix(0.62, *hits, (0.29, 1.0, draw)), 30, 0.1)
-
-
 def muster():
     """Every company stands up at once: cloth all round, and four shafts set down almost together."""
     shafts = [
@@ -208,11 +186,6 @@ def parchment(length, seed, up=0.35, down=0.5):
     return s.paper(length, seed, up, down, 480, 2600) + folds
 
 
-def action_draw():
-    """A roll is pulled out from among others. Every one sounds alike, whatever it says."""
-    return s.mix(0.44, (0, 1.0, parchment(0.36, 821, 0.6, 0.25)), (0.3, 0.45, s.slap(0.14, 829, 0.5)))
-
-
 def action_play():
     """It is opened with one pull, and a seal is pressed on it."""
     seal = s.wood(0.3, 841, pitch=330, body=120, hard=0.15, boom=1.0, dry=0.05)
@@ -221,15 +194,7 @@ def action_play():
     )
 
 
-def action_sell():
-    """It is pushed over the table, and one thing comes back: a small crate, with metal on it."""
-    crate = s.wood(0.28, 867, pitch=460, body=140, hard=0.4, boom=0.8, dry=0.04)
-    clasp = s.coin(0.26, 861, 2150, 0.06)
-    return s.in_hall(s.mix(0.6, (0, 1.0, parchment(0.28, 851, 0.4, 0.4)), (0.29, 0.9, crate), (0.295, 0.26, clasp)), 37, 0.08)
-
-
 RECIPES = {
-    "event-die": event_die,
     "raid-day": raid_day,
     "raid-attack": raid_attack,
     "defence-holds": defence_holds,
@@ -238,14 +203,11 @@ RECIPES = {
     "repair": repair,
     "recruit": recruit,
     "promote": promote,
-    "rally": rally,
     "muster": muster,
     "march": march,
     "displace": displace,
     "branch": branch,
     "landmark": landmark,
     "laurel": laurel,
-    "action-draw": action_draw,
     "action-play": action_play,
-    "action-sell": action_sell,
 }

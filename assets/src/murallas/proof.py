@@ -9,7 +9,6 @@
 board-360@1x is what a phone shows; board-360-zoom is the same picture three times as large.
 """
 import json
-import random
 import sys
 from pathlib import Path
 
@@ -20,14 +19,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from shared import compose as c
 from shared import spec
 
-RANKS, STATES, BRANCHES = (1, 2, 3), ("ready", "resting"), ("works", "fair", "watch")
+BRANCHES = ("works", "fair", "watch")
 WHO = list(spec.PLAYERS)
-KINDS = [(r, s) for r in RANKS for s in STATES]
 
 
 def position():
-    """A crowded game: two cities in ruins, walls, the three landmarks, and banners on the free corners."""
-    pos, more, rng = c.crowded(), [], random.Random(5)
+    """A crowded game: two cities in ruins, walls and the three landmarks."""
+    pos, more = c.crowded(), []
     cities = [k for k, (_, b) in pos["built"].items() if b == "city"]
     put = lambda name, at, dy=0.0: more.append(("piece", c.CORNER[at][1] + dy, f"murallas/{name}", *c.CORNER[at], 1))
     for i, k in enumerate(cities):
@@ -41,23 +39,14 @@ def position():
             put(f"landmark-{BRANCHES[i % 3]}", k, -1e-6)
         if i % 2 == 0:
             put("wall", k, 1e-6)
-    free = [k for k in c.CORNER if k not in pos["built"] and not any(m[3:5] == c.CORNER[k] for m in more)]
-    rng.shuffle(free)
-    for i, k in enumerate(free[:22]):
-        rank, state = KINDS[i % 6]
-        if i == 0:
-            put(f"banner-{rank}-{state}-selected", k, -1e-6)
-        put(f"banner-{rank}-{state}-{WHO[(i + i // 6) % 6]}", k)
-    x, y = c.HEX[0]
-    more.append(("robber", y, "murallas/raid", x - 0.62, y + 0.05, 1))
     return dict(pos, more=more)
 
 
 def table(W):
     """Every piece in every colour, on the colour of a terrain, at the size of a hexagon of W px."""
-    rows = [f"banner-{r}-{s}-{{}}" for s in STATES for r in RANKS] + ["ruin-{}", "city", "wall", "landmark-works", "landmark-fair", "landmark-watch", "all", "sacked"]
+    rows = ["ruin-{}", "city", "wall", "landmark-works", "landmark-fair", "landmark-watch", "all", "sacked"]
     cw, ch = round(W * 0.72), round(W * 0.78)
-    im = Image.new("RGBA", (cw * len(rows), ch * 7), spec.GROUND["fields"])
+    im = Image.new("RGBA", (cw * len(rows), ch * 6), spec.GROUND["fields"])
     for j, who in enumerate(WHO):
         for i, row in enumerate(rows):
             x, y = i * cw, j * ch
@@ -74,9 +63,6 @@ def table(W):
                 for part in (c.INFO[n].get("shadow"), n):
                     if part:
                         c.paste(im, part, x + cw / 2, y + ch * 0.58, W)
-    faces = [f"murallas/die-{k}" for k in ("march", "forced-march", "muster", *BRANCHES, "roll-1", "roll-2", "roll-3")]
-    for i, n in enumerate([*faces, "dice/ivory-5", "dice/red-6", "murallas/raid", "pieces/robber"]):
-        c.paste(im, n, (i + 0.5) * cw, ch * (6.5 if "di" in n and "raid" not in n else 6.75), W)
     return im.convert("RGB")
 
 

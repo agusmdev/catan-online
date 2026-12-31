@@ -1,13 +1,12 @@
-"""Murallas y Estandartes: the cards of the goods, the backs of the three decks, the awards and what an action card is made of.
+"""Murallas y Estandartes: the cards of the goods, the awards and what an edict is made of.
 
-A good has the square initial of a resource and a border of gold with studs, because it is worth more. An action
-card has the colour of its branch on the border and in its round initial, and the sign of the branch on a tab
-below: the left third of a card in a fan shows all three. The pictures of the action cards are in murallas_actions.py.
+A good has the square initial of a resource and a border of gold with studs, because it is worth more. An edict
+has the colour of its kind on the border and in its round initial, and its sign on a tab
+below: the left third of a card in a fan shows all three. The pictures of the edicts are in murallas_actions.py.
 """
 import math
 
 from awards import BOX, tile
-from development import back
 from kit import CARD, CREAM, GOLD, GOLD_DARK, INK, PANEL, STEEL, STEEL_LIT, VELLUM, VERMILION, WALL, WALL_SHADE, WOOD, WOOD_DARK, arc, art, card, curve, place, rect, star, straps
 from shared.murallas import AZURE, AZURE_DARK, BEER, BRANCHES, FOAM, GOODS, branch, good, landmark
 
@@ -129,9 +128,9 @@ for kind in GOODS:
     art(f"murallas/good-{kind}", CARD)(lambda p, kind=kind: good_card(p, kind, *GOOD_CARDS[kind]))
 
 
-# ---- action cards ----
+# ---- edicts ----
 def action(name, kind, stripes, draw_sign):
-    """The picture under the initial and the tab of its branch. draw_sign gets the middle and the free radius."""
+    """The picture under the initial and the tab of its kind. draw_sign gets the middle and the free radius."""
 
     def register(picture):
         def draw(p):
@@ -151,45 +150,6 @@ def action(name, kind, stripes, draw_sign):
         return picture
 
     return register
-
-
-# ---- backs ----
-def back_works(p):
-    """A star of eight, as in the tiles of a floor."""
-    for turn in (0, math.pi / 4):
-        p.fill(place(rect(-0.275, -0.275, 0.275, 0.275), 0, 0, 1, turn), GOLD, 0.022)
-    for turn in (0, math.pi / 4):
-        p.fill(place(rect(-0.232, -0.232, 0.232, 0.232), 0, 0, 1, turn), CREAM, 0)
-    p.disc(0, 0, 0.212, COLOUR["works"], 0.020)
-    branch(p, "works", 0, 0.005, 0.300)
-
-
-def back_fair(p):
-    """A round of coins."""
-    for i in range(12):
-        a = 2 * math.pi * i / 12
-        x, y = 0.330 * math.sin(a), 0.330 * math.cos(a)
-        p.disc(x, y, 0.070, YELLOW, 0.018)
-        p.disc(x, y, 0.036, None, 0.012, line=GOLD_DARK)
-    p.disc(0, 0, 0.258, CREAM, 0.022)
-    p.disc(0, 0, 0.218, "#8a3a1c", 0.018)
-    branch(p, "fair", 0, 0.005, 0.330)
-
-
-def back_watch(p):
-    """A shield before two crossed spears."""
-    for s in (-1, 1):
-        straps(p, [[(-s * 0.30, -0.40), (s * 0.27, 0.36)]], 0.030, "#d99a55", 0.016)
-        p.fill(place([(0, 0.10), (0.045, 0), (0, -0.05), (-0.045, 0)], s * 0.285, 0.385, 1, -s * 0.64), STEEL_LIT, 0.016)
-    shape = lambda k: [(k * x, k * y + 0.0) for x, y in [(-0.27, 0.27), (0.27, 0.27), (0.27, 0.02), (0.20, -0.16), (0, -0.34), (-0.20, -0.16), (-0.27, 0.02)]]
-    p.fill(shape(1.0), GOLD, 0.022)
-    p.fill(shape(0.85), "#a8322a", 0.018)
-    branch(p, "watch", 0, 0.000, 0.330)
-
-
-art("murallas/back-works", CARD)(lambda p: back(p, "#2f9490", COLOUR["works"], "#27325e", back_works, VELLUM))
-art("murallas/back-fair", CARD)(lambda p: back(p, "#c4581f", COLOUR["fair"], "#8a2f22", back_fair, VELLUM))
-art("murallas/back-watch", CARD)(lambda p: back(p, "#3f4f8c", COLOUR["watch"], "#8a2f22", back_watch, VELLUM))
 
 
 # ---- awards ----
