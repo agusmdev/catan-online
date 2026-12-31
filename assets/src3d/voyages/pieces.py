@@ -9,6 +9,8 @@ The deck of `voyager` has three holds in a row. A thing of the cargo stands with
 
 `cargo_settlers` takes two holds: it stands in the middle between them, at x = -0.0125 (1 and 2) or -0.0975 (2 and 3).
 A ship has two holds, and three for a friend of the Oskani: fill them from 1 to 3.
+
+The pieces of a player also have the plain blocks that the outline in the game goes around: `m.solid`, as in ../pieces.
 """
 import math
 
@@ -21,6 +23,21 @@ PLAYER_HULL = ("player_hull", "player_beam", "player_beam", "player_deck")
 
 
 # ---------------------------------------------------------------- pieces of a player
+
+def upright(m, x0, x1, z0, z1, near, far):
+    m.solid([(x0, z0), (x1, z0), (x1, z1), (x0, z1)], near, far)
+
+
+def bar(m, a, b, thick, count):
+    """The blocks along a beam from a up to b that also goes in depth: `count` short ones, or one would be a wall."""
+    long = math.hypot(b[0] - a[0], b[2] - a[2])
+    nx, nz = (b[2] - a[2]) / long * thick / 2, -(b[0] - a[0]) / long * thick / 2
+    at = lambda k: tuple(p + (q - p) * k / count for p, q in zip(a, b))
+    for k in range(count):
+        p, q = at(k), at(k + 1)
+        m.solid([(p[0] + nx, p[2] + nz), (q[0] + nx, q[2] + nz), (q[0] - nx, q[2] - nz), (p[0] - nx, p[2] - nz)],
+                min(p[1], q[1]) - thick / 2, max(p[1], q[1]) + thick / 2)
+
 
 def wharf():
     """A small boathouse, a landing stage on piles and a tall derrick. Its outline is a gable with an arm beside
@@ -68,6 +85,12 @@ def wharf():
     wheel = Part().put(tube([(0, -0.017, 0), (0, 0.017, 0)], 0.062, 10, "player_beam", ends="player_wall"))  # the winch
     m.put(wheel, mast[0], mast[1] - 0.036, 0.168)
     m.put(tube([(mast[0], mast[1] - 0.062, 0.168), (mast[0], mast[1] - 0.040, 0.168)], 0.016, 6, "player_dark", ends="player_dark"))
+    upright(m, -0.045, 0.256, 0, 0.094, -0.200, 0.135)
+    m.solid([(x - w / 2, 0), (x + w / 2, 0), (x + w / 2, h), (x, h + rise), (x - w / 2, h)], y0, y1)
+    m.solid([(x - 0.130, 0.132), (x + 0.130, 0.132), (x + 0.130, 0.146), (x, 0.332), (x - 0.130, 0.146)], y0 - slope, y1 + slope)
+    upright(m, 0.053, 0.097, 0.09, 0.454, 0.030, 0.074)
+    bar(m, (0.082, 0.046, 0.170), tip, 0.036, 3)
+    upright(m, tip[0] - 0.044, tip[0] + 0.036, 0.213, 0.290, tip[1] - 0.037, tip[1] + 0.037)
     return m
 
 
@@ -95,6 +118,15 @@ def voyager():
     m.put(tube([(a[0] - 0.014, a[1] + 0.006, a[2] + 0.004), (b[0] + 0.02, b[1] + 0.006, b[2] + 0.002)], 0.0095, 5, "player_beam", ends="player_beam"))
     m.put(tube([(mx, my, 0.385), (0.194, 0, 0.182)], 0.0042, 3, "player_beam"))
     m.add([(mx + 0.004, my, 0.414), (mx + 0.004, my, 0.384), (mx + 0.074, my - 0.004, 0.396)], [(0, 1, 2), (2, 1, 0)], "player")
+    # the hull is a lens from above, so its blocks get narrower to both ends: x, half of its width and height there
+    ribs = [(-0.206, 0.030, 0.150), (-0.160, 0.066, 0.132), (-0.090, 0.095, 0.120), (0.090, 0.095, 0.120), (0.160, 0.066, 0.132), (0.206, 0.030, 0.150)]
+    for (x0, w0, h0), (x1, w1, h1) in zip(ribs, ribs[1:]):
+        wide = max(w0, w1) if min(w0, w1) > 0.09 else (w0 + w1) / 2 + 0.006
+        m.solid([(x0, 0), (x1, 0), (x1, h1), (x0, h0)], -wide, wide)
+    bar(m, (0.176, 0, 0.112), (0.201, 0, 0.198), 0.026, 1)
+    upright(m, mx - 0.015, mx + 0.015, 0.09, 0.21, my - 0.015, my + 0.015)
+    # lower at the stern, so that the outline also runs along the foot of the sail
+    m.solid([(-0.178, 0.176), (0.112, 0.186), (0.112, 0.384), (-0.108, 0.412)], my - 0.052, my + 0.008)
     return m
 
 
@@ -109,6 +141,9 @@ def crew_marker():
     m.put(tube([(0.018, -0.004, 0.112), (0.034, -0.020, 0.096), (0.045, -0.014, 0.112)], [0.0125, 0.0115, 0.010], 5, "player_beam", ends="player_beam"))
     m.put(tube([(0.045, -0.012, 0.0), (0.045, -0.012, 0.150)], 0.0062, 5, "player_beam"))
     m.put(box(0.028, 0.009, 0.062, "player", taper=0.72), 0.045, -0.012, 0.138)
+    m.solid([(-0.052, 0), (0.034, 0), (0.026, 0.128), (-0.046, 0.128)], -0.036, 0.036)
+    m.solid([(-0.034, 0.120), (0.014, 0.120), (0.031, 0.153), (0.031, 0.162), (0.010, 0.188), (-0.030, 0.188), (-0.051, 0.162), (-0.051, 0.153)], -0.040, 0.040)
+    upright(m, 0.030, 0.060, 0, 0.200, -0.019, -0.005)
     return m
 
 

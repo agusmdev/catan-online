@@ -27,7 +27,7 @@ Everything is original and made by these scripts. No file of others is used.
 
 ## The colour of a player
 
-`wharf`, `voyager` and `crew_marker` are wholly of the material `player`, as road and settlement are. The second UV map is for the mark, in units: on both slopes of the roof of the boathouse and on both sides of the sail, with (0, 0) near the middle. Everything else has v = 1, far from every mark. The outline of the game goes around plain blocks (`outlines.json`), and these pieces have none yet.
+`wharf`, `voyager` and `crew_marker` are wholly of the material `player`, as road and settlement are. The second UV map is for the mark, in units: on both slopes of the roof of the boathouse and on both sides of the sail, with (0, 0) near the middle. Everything else has v = 1, far from every mark. The outline of the game goes around plain blocks, not around the mesh: `m.solid(front, near, far)` in `pieces.py` adds one, and the build writes all of them to `frontend/src/features/board3d/outlines.voyages.json`. A part that sticks out of every block has no line there.
 
 ## The four peoples
 
