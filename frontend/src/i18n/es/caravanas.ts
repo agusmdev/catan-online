@@ -161,18 +161,6 @@ export const caravanas = (terms: Terms) => {
       /** The strip of a phone, which opens the rest. */
       open: (name: string) => `${name}: ver el escenario y sus reglas`,
       players: 'Cómo va cada uno',
-      names: {
-        coins: 'Monedas',
-        lanterns: 'Faroles',
-        beacons: 'Fogatas encendidas',
-        riders: 'Jinetes',
-        favours: 'Favores',
-        charters: 'Cartas de privilegio',
-        mills: 'Molinos',
-        bridges: 'Puentes',
-        joined: 'Pares de talleres unidos',
-        ports: `${terms.port.titleMany} distintos`,
-      },
       prices: 'Precios de hoy',
       nextCharter: (price: number) => `Tu próximo privilegio cuesta ${coins(price)}`,
       noMoreCharters: 'Ya tienes las 3 cartas de privilegio',
@@ -197,10 +185,8 @@ export const caravanas = (terms: Terms) => {
       noKeeper: 'Nadie es Guardián de los puentes todavía: hacen falta 2 puentes',
       keeperIs: (name: string) => `Guardián de los puentes: ${name}`,
       ownJoined: 'Lo que ya uniste',
-      noJoined: 'Todavía no uniste talleres',
       pair: (a: number, b: number) => `${signOf(a)} y ${signOf(b).toLowerCase()}`,
       happening: (name: string) => `Ahora: ${name}`,
-      chapter: 'Capítulo',
       chapterHint: 'Si uno de estos números se repite, gira la rueda.',
       nextTitle: 'Próximo suceso',
       variantsOn: 'También se juega con',
@@ -222,7 +208,7 @@ export const caravanas = (terms: Terms) => {
       wagon: (level: number) => `Carro de nivel ${number(level)}`,
       strength: (value: number) => `Fuerza: ${number(value)}`,
       keeper: 'Guardián de los puentes',
-      nextChronicle: (name: string) => `Próximo suceso: ${name}`,
+      ports: (value: number) => `${terms.port.count(value)} con edificio`,
       drawnChronicles: (totals: number[]) =>
         totals.length === 0
           ? 'Las crónicas están recién barajadas'
@@ -266,15 +252,16 @@ export const caravanas = (terms: Terms) => {
           : 'Nivel 3: fuerza 10 desde tu próximo turno, y lugar para 2 encargos.',
       raiseTop: 'Tu carro ya tiene el nivel más alto.',
       raiseShort: 'Mejorar',
-      driveAbout: (strength: number) => `Te queda fuerza ${number(strength)}.`,
-      driveShort: 'Mover',
-      paveAbout: `El carro gasta solo 1 en ${terms.road.a} ${terms.road.agree('empedrad')}.`,
       cards: 'Una carta por 4 monedas',
       favourCards: 'Una carta por 2 favores',
       banishAbout: `${capitalize(terms.robber.the)} se va ${terms.desert.toThe} y nadie pierde cartas.`,
       banishShort: 'Mandar',
       notNow: 'Solo en tu turno, después de tirar los dados.',
-      noDeals: 'Ya hiciste todos los tratos de este turno.',
+      missingCoins: (value: number) =>
+        `${plural(value, { one: 'Te falta', other: 'Te faltan' })} ${coins(value)}.`,
+      missingFavours: (value: number) =>
+        `${plural(value, { one: 'Te falta', other: 'Te faltan' })} ${favours(value)}.`,
+      robberIsHome: `${capitalize(terms.robber.the)} ya está en ${terms.desert.the}.`,
       noOrderHere: 'Lleva el carro a un taller con un encargo abierto para cargarlo.',
       sell: (resource: ResourceCode, price: number) =>
         `Vender ${good(resource)} por ${coins(price)}`,

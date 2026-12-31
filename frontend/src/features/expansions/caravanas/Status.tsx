@@ -19,6 +19,7 @@ import {
   caravanasOf,
   CHARTER_COINS,
   dealsLeft,
+  hasClosedRound,
   lanternsForPoint,
   MOST,
   payOf,
@@ -364,6 +365,9 @@ function Workshops({ view, me, expansion }: PartProps) {
             ))}
           </ul>
           {wagon.joined.length > 0 && <Joined view={view} pairs={wagon.joined} />}
+          {me !== null && hasClosedRound(view, me) && (
+            <p className="font-bold text-gold-ink">{text.round}</p>
+          )}
         </section>
       )}
     </div>

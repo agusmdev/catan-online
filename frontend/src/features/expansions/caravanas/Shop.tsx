@@ -4,8 +4,13 @@ import type { Play } from '@/features/game/screen/table'
 import { MoveButton } from '@/features/game/trade/MoveButton'
 import { ResourceSign } from '@/features/game/trade/ResourceTiles'
 import { t } from '@/i18n/es'
-import { RESOURCE_VALUES, type MoveExpansion, type ResourceCounts } from '@/lib/engine/contract'
-import { find, type Found } from './moves'
+import {
+  RESOURCE_VALUES,
+  type MoveExpansion,
+  type Resource,
+  type ResourceCounts,
+} from '@/lib/engine/contract'
+import { find } from './moves'
 import { caravanasOf, CHARTER_COINS, COST, MOST, PRICE } from './rules'
 import { Sign, type SignName } from './signs'
 
@@ -20,10 +25,12 @@ interface RowProps {
   action: string
   name: string
   move: MoveExpansion | undefined
+  /** Why it is not possible, when neither the price nor the moment says it. */
+  reason?: string | false
   children?: React.ReactNode
 }
 
-const Row = ({ play, icon, title, about, action, name, move, children }: RowProps) => (
+const Row = ({ play, icon, title, about, action, name, move, reason, children }: RowProps) => (
   <ActionRow
     picture={<Sign name={icon} className="size-7" />}
     title={title}
@@ -42,6 +49,7 @@ const Row = ({ play, icon, title, about, action, name, move, children }: RowProp
   >
     {children}
     <p className="text-sm text-muted-foreground">{about}</p>
+    {!move && reason && <p className="text-sm">{reason}</p>}
   </ActionRow>
 )
 
@@ -54,14 +62,16 @@ function CardRow({
   have,
   found,
   name,
+  reason,
 }: {
   play: Play
   icon: SignName
   title: string
   price: number
   have: number
-  found: Found<'ask_favour' | 'buy_with_coins'>[]
-  name: (resource: (typeof RESOURCE_VALUES)[number]) => string
+  found: { own: { resource: Resource }; move: MoveExpansion }[]
+  name: (resource: Resource) => string
+  reason: string
 }) {
   return (
     <li className="py-2.5">
@@ -70,7 +80,9 @@ function CardRow({
         {title}
       </p>
       {/* Without enough for it the row says so, and there is nothing to press. */}
-      {have >= price && (
+      {have < price ? (
+        <p className="pl-10 text-sm font-normal">{reason}</p>
+      ) : (
         <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(2.9rem,1fr))] gap-2">
           {RESOURCE_VALUES.map(resource => (
             <MoveButton
@@ -110,6 +122,8 @@ export function Shop({ play }: { play: Play }) {
   const { view, moves } = play
   const { seat, own } = view
   const table = caravanasOf(view.public)?.table
+  const { phase } = view.public
+  const waits = !(phase.type === 'main' && phase.turn.active === seat) && act.notNow
   switch (table?.type) {
     case 'fair': {
       const price = CHARTER_COINS[table.charters[seat]]
@@ -126,6 +140,9 @@ export function Shop({ play }: { play: Play }) {
               action={act.charterShort(price)}
               name={act.charter(price)}
               move={find(moves, 'buy_charter')[0]?.move}
+              reason={
+                table.coins[seat] < price ? act.missingCoins(price - table.coins[seat]) : waits
+              }
             />
           )}
         </ul>
@@ -145,6 +162,7 @@ export function Shop({ play }: { play: Play }) {
               action={act.raiseShort}
               name={act.raise}
               move={find(moves, 'raise_wagon')[0]?.move}
+              reason={waits}
             >
               <Cost cost={COST.wagon} own={own.resources} />
             </Row>
@@ -159,6 +177,7 @@ export function Shop({ play }: { play: Play }) {
             have={coins}
             found={find(moves, 'buy_with_coins')}
             name={act.buyWithCoins}
+            reason={act.missingCoins(PRICE.cardCoins - coins)}
           />
         </ul>
       )
@@ -175,6 +194,13 @@ export function Shop({ play }: { play: Play }) {
             action={act.banishShort}
             name={act.banish}
             move={find(moves, 'banish_robber')[0]?.move}
+            reason={
+              favours < PRICE.banishFavours
+                ? act.missingFavours(PRICE.banishFavours)
+                : view.public.board.hexes[view.public.robber].type === 'desert'
+                  ? act.robberIsHome
+                  : waits
+            }
           />
           <CardRow
             play={play}
@@ -184,6 +210,7 @@ export function Shop({ play }: { play: Play }) {
             have={favours}
             found={find(moves, 'ask_favour')}
             name={act.askFavour}
+            reason={act.missingFavours(PRICE.cardFavours - favours)}
           />
         </ul>
       )

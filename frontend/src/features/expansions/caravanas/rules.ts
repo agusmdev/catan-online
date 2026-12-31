@@ -104,3 +104,14 @@ export function payOf(view: PublicView, { origin, destination }: CaravanasOrder)
   }
   return 0
 }
+
+/** Whether the joined pairs of a player link all the workshops (CF-SHOP-7). */
+export function hasClosedRound(view: PublicView, seat: number): boolean {
+  const { joined } = tableOf(view, 'workshops')?.wagons[seat] ?? { joined: [] }
+  const reached = new Set([0])
+  // Each pass reaches at least one more, or it is over.
+  for (let pass = 0; pass < joined.length; pass++)
+    for (const { origin, destination } of joined)
+      if (reached.has(origin) || reached.has(destination)) reached.add(origin).add(destination)
+  return reached.size === workshopsOf(view).length
+}
