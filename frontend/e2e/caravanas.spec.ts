@@ -194,7 +194,9 @@ async function play(api: APIRequestContext, loginAs: LoginAs, options: Prepare) 
   const page = await loginAs(user)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(`/partida/${game}`)
-  await expect(gamePage(page).board).toBeVisible()
+  // A bid opens its sheet at once, and then the board behind it has no role.
+  const board = { name: t.board.label, includeHidden: true }
+  await expect(page.getByRole('region', board)).toBeVisible()
   return { game, page }
 }
 type LoginAs = (user: TestUser) => Promise<Page>
@@ -315,6 +317,8 @@ test.describe('a person against bots, on a phone', () => {
     const { game, page } = await play(api, loginAs, {
       scenario: 'open_road',
       variants: { chronicles: true },
+      // Few enough to keep them all when the card is a 7.
+      cards: 1,
       change: state => {
         const owed = [{ seat: 0, count: 1 }]
         state.phase = phaseOf({ type: 'gift', dice: [1, 1], owed, grow: false })
@@ -322,7 +326,7 @@ test.describe('a person against bots, on a phone', () => {
     })
     await button(page, text.prompt.gift.take('brick')).click()
     await expect.poll(() => readState(game).phase.type).toBe('main')
-    expect(handOf(game).brick).toBe(RICH + 1)
+    expect(handOf(game).brick).toBe(2)
     deal(game, state => {
       state.phase = { type: 'roll', turn: TURN }
     })
