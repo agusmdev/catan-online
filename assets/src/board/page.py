@@ -7,6 +7,7 @@ from shared import spec
 from shared.pen import circle, curve, hexagon, place, rect, tint
 from shared.sprite import sprite
 
+CHART = "#3f5b9c"  # thin lines between the hexes of the sea
 SEA_W, SEA_H = 3.28, 2.62
 FISH = [(-2.02, 2.26, 0.46, "#c98f3a", False, 0.12), (2.02, 2.26, 0.42, "#6f9f9a", True, -0.10), (-2.02, -2.26, 0.42, "#6f9f9a", False, -0.12), (2.02, -2.26, 0.46, "#c98f3a", True, 0.10)]
 TILES = [spec.tile_xy(q, r) for q in range(-2, 3) for r in range(-2, 3) if abs(q + r) <= 2]
@@ -16,6 +17,15 @@ TILES = [spec.tile_xy(q, r) for q in range(-2, 3) for r in range(-2, 3) if abs(q
 LARGE_TILES = [(k - (n - 1) / 2, spec.ROW * (3 - r)) for r, n in enumerate((3, 4, 5, 6, 5, 4, 3)) for k in range(n)]
 LARGE_W, LARGE_H = SEA_W + 0.5, SEA_H + spec.ROW
 LARGE_FISH = [(x + math.copysign(0.42, x), y + math.copysign(spec.ROW, y), *rest) for x, y, *rest in FISH]
+
+
+# The frames of Mareas: any hex may be sea, so the page has water only, and the islands bring their own shore.
+def frame(rows):
+    middle = (len(rows) - 1) / 2
+    return [(k - (n - 1) / 2, spec.ROW * (middle - r)) for r, n in enumerate(rows) for k in range(n)]
+
+
+MAREAS = {"small": (frame((5, 6, 7, 8, 7, 6, 5)), 4.78, 3.36), "large": (frame((7, 8, 9, 10, 9, 8, 7)), 5.78, 3.36)}
 
 
 def around(d):
@@ -33,7 +43,7 @@ def around(d):
 def shore(x, y, tiles):
     """Distance from open sea to the nearest tile, in W."""
     y = y / spec.SQUASH
-    return min(max(abs((x - tx) * math.cos(math.radians(a)) + (y - ty / spec.SQUASH) * math.sin(math.radians(a))) for a in (0, 60, 120)) - 0.5 for tx, ty in tiles)
+    return min((max(abs((x - tx) * math.cos(math.radians(a)) + (y - ty / spec.SQUASH) * math.sin(math.radians(a))) for a in (0, 60, 120)) - 0.5 for tx, ty in tiles), default=9)
 
 
 def fish(p, x, y, s, col, flip, turn):
@@ -78,7 +88,15 @@ def page_large(p):
     paint(p, LARGE_W, LARGE_H, LARGE_TILES, LARGE_FISH)
 
 
-def paint(p, sea_w, sea_h, tiles, fishes):
+for size, (hexes, sea_w, sea_h) in MAREAS.items():
+    x = sea_w - 0.62  # in the corners that no hex reaches
+    shoal = [(-x, 2.86, 0.62, "#c98f3a", False, 0.16), (x, 2.86, 0.56, "#6f9f9a", True, -0.12), (-x, -2.86, 0.56, "#6f9f9a", False, -0.14), (x, -2.86, 0.62, "#c98f3a", True, 0.12)]
+    # These frames are wide, so a hexagon of theirs is never as large on screen as one of the base game: fewer pixels do.
+    sprite(f"board/page-mareas-{size}", layer="board", samples=8, quality=80, scale=0.75)(lambda p, a=(sea_w, sea_h, [], shoal, hexes): paint(p, *a))
+
+
+def paint(p, sea_w, sea_h, tiles, fishes, chart=()):
+    """tiles: the island that is part of the page. chart: hexes that show as thin lines on the water."""
     m = 0.30
     w, h = sea_w + 0.33 + m, sea_h + 0.33 + 0.16
     wavy = lambda x, y: (x + 0.012 * math.sin(y * 5.1) + 0.008 * math.sin(y * 13), y + 0.012 * math.sin(x * 4.3) + 0.008 * math.sin(x * 11))
@@ -88,6 +106,14 @@ def paint(p, sea_w, sea_h, tiles, fishes):
     p.fill([wavy(x * 0.996, y * 0.996) for x, y in edge], "#e6cc96", 0)
     p.fill([(x * 0.978, y * 0.978) for x, y in edge], "#eed9a8", 0)
     p.fill(rect(-sea_w, -sea_h, sea_w, sea_h), spec.SEA, 0)
+    lines = {}
+    for x, y in chart:
+        for i, (a, b) in enumerate(hexagon()):
+            c, d = hexagon()[(i + 1) % 6]
+            ends = sorted([(round(x + a, 3), round(y + b, 3)), (round(x + c, 3), round(y + d, 3))])
+            lines[tuple(ends)] = ends
+    for a, b in lines.values():
+        p.line([a, b], 0.0130, CHART, round_ends=False)
     # Few, quiet waves: short runs that leave the water calm.
     for r in range(round(sea_h * 6.9)):
         y0, run = -sea_h + 0.16 + r * 0.30, []
