@@ -58,8 +58,11 @@ export async function openShop(page: Page) {
     exact: true,
   })
   await expect(opens).toBeEnabled()
-  if (!(await road.isVisible())) await opens.click()
-  await expect(road).toBeVisible()
+  // It can open between the look and the click, which then closes it: look again.
+  await expect(async () => {
+    if (!(await road.isVisible())) await opens.click({ timeout: 2000 })
+    await expect(road).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 30_000 })
 }
 
 export const at = (page: Page, key: string) => page.locator(`[data-target="${key}"]`)
