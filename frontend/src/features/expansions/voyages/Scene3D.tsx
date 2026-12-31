@@ -293,13 +293,17 @@ function Layer(props: Layer3DProps) {
 // ---- What is offered ----
 
 /** Where one more would lie on this hex, beside what is there. */
-function joining({ board, expansion }: PublicView, hex: Hex): Omit<Item, 'key'> {
+function joining(
+  { board, expansion }: PublicView,
+  hex: Hex,
+  piece: 'ship' | 'raider'
+): Omit<Item, 'key'> {
   const spot = worldOf(board).hexSpots[hex]
   if (expansion?.type !== 'voyages') return { ...spot, y: WATER }
   const { ships, raider } = onSea(expansion.game, hex)
   const places = placesAfloat(ships.length, raider >= 0)
   const taken = [...places.ships, ...(raider >= 0 ? [places.raider] : [])]
-  return at(spot, taken.length > 0 ? freeSpot(taken) : { x: 0, z: 0 })
+  return at(spot, freeSpot(taken, piece))
 }
 
 function offered(view: PublicView, colour: Colour, spots: readonly PieceSpot[]) {
@@ -309,7 +313,9 @@ function offered(view: PublicView, colour: Colour, spots: readonly PieceSpot[]) 
     if (!node) continue
     const key = `offer-${spot.at}-${spot.id}`
     const place =
-      spot.at === 'corner' ? worldOf(view.board).cornerSpots[spot.id] : joining(view, spot.id)
+      spot.at === 'corner'
+        ? worldOf(view.board).cornerSpots[spot.id]
+        : joining(view, spot.id, node === 'raider' ? node : 'ship')
     const item = { key, ...place, ...(node !== 'raider' && { colour }) }
     groups.set(node, [...(groups.get(node) ?? []), item])
   }

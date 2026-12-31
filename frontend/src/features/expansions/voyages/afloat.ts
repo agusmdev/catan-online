@@ -26,10 +26,20 @@ export function placesAfloat(ships: number, withRaider: boolean) {
 
 const away = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z)
 
-/** Where one more has the most room between these. */
-export function freeSpot(taken: readonly Spot[]): Spot {
+/** Two ships this far apart do not touch. */
+const APART = 0.42
+const JOINS = {
+  ship: [...row(0, -0.5, 0.5), ...FOUR, ...SIX, ...CROWD.spots],
+  raider: [RAIDER.behind, RAIDER.farBehind],
+}
+
+/** Where one more is shown beside these before it is there: the first place with room, or the widest. */
+export function freeSpot(taken: readonly Spot[], piece: keyof typeof JOINS): Spot {
+  if (taken.length === 0) return RAIDER.alone
   const room = (spot: Spot) => Math.min(...taken.map(other => away(spot, other)))
-  return [{ x: 0, z: 0 }, ...FOUR, ...SIX].reduce((best, spot) =>
-    room(spot) > room(best) ? spot : best
+  const spots = JOINS[piece]
+  return (
+    spots.find(spot => room(spot) >= APART) ??
+    spots.reduce((best, spot) => (room(spot) > room(best) ? spot : best))
   )
 }
