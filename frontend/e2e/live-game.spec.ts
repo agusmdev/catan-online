@@ -241,14 +241,19 @@ overSlowLine.describe('the first press after the page opens', () => {
       const end = bar.getByRole('button', { name: t.status.turn.end, exact: true })
       await expect(opens).toBeEnabled()
       await expect(end).toBeDisabled()
-      const before = await opens.boundingBox()
+      // It shrinks a little under the finger, but it stays where it is.
+      const middle = async () => {
+        const box = await opens.boundingBox()
+        return box && [box.x + box.width / 2, box.y + box.height / 2].map(Math.round)
+      }
+      const before = await middle()
 
       // The finger goes down before the rules are here, and up when they are.
       await opens.hover()
       await page.mouse.down()
       line.release()
       await expect(end).toBeEnabled()
-      expect(await opens.boundingBox()).toEqual(before)
+      expect(await middle()).toEqual(before)
       await page.mouse.up()
       await expect(page.getByRole('dialog', { name: title })).toBeVisible()
     })
