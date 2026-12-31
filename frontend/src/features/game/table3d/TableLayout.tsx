@@ -287,7 +287,12 @@ export function TableLayout({
                 'flex shrink-0',
                 isWide
                   ? 'pl-2'
-                  : cn('items-center justify-center gap-2', !signs && 'max-[640px]:hidden')
+                  : cn(
+                      'items-center justify-center gap-1',
+                      signs
+                        ? '[&_[data-table=dice]]:gap-1! [&_[data-table=dice]]:[--die:25px]!'
+                        : 'max-[640px]:hidden'
+                    )
               )}
             >
               {/* A low window has no other row for them. */}

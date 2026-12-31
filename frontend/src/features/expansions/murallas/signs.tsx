@@ -99,8 +99,7 @@ export const QuarterSign = ({
     strokeLinejoin="round"
     className={cn(
       'size-7 shrink-0',
-      closed ? 'text-muted-foreground' : 'art',
-      FIELD[quarter],
+      closed ? 'text-muted-foreground' : cn('art', FIELD[quarter]),
       className
     )}
   >
