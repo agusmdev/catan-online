@@ -11,7 +11,7 @@ import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { t } from '../src/i18n/es'
-import type { BoardView } from '../src/features/board3d/level'
+import type { BoardView } from '../src/types/board-view'
 import type { Move } from '../src/types/play'
 import {
   authHeaders,
