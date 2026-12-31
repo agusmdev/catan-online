@@ -402,13 +402,19 @@ export function Table({
   const { expansion } = view.public
   const parts = expansion && partsOf(expansion)
   const { Status, Guide, MainButtons, Shop } = parts ?? NO_PARTS
-  const isMyMain = phase.type === 'main' && phase.turn.active === me
-  const shop = Shop && play && <Shop play={play} />
   // What a phase of the expansion asks for near the thumb, if no panel asks for it.
   const PhaseButtons =
     phase.type === 'expansion' && me !== null && view.public.must_act.includes(me) && !asked
       ? partsOf(phase.phase).Buttons
       : undefined
+
+  const hasMainButtons =
+    !!MainButtons && phase.type === 'main' && phase.turn.active === me && !isPlacing
+  // Its buttons come and go with its moves, so the bar has to hear of them: see ActionBar.
+  const extraMoves = hasMainButtons
+    ? [...new Set(play?.legal?.expansion.map(({ move }) => move.move.type))].join()
+    : ''
+  const shop = Shop && play && <Shop play={play} />
 
   /** The buttons near the thumb, with a name for each set of them: see ActionBar. */
   const { shows, buttons } = ((): { shows: string; buttons: React.ReactNode } => {
@@ -502,7 +508,7 @@ export function Table({
               ),
             }
     return {
-      shows: `${layout} ${main.shows} ${phase.type === 'main'} ${isPlacing}`,
+      shows: `${layout} ${main.shows} ${phase.type === 'main'} ${isPlacing} ${extraMoves}`,
       buttons: (
         <>
           <Button
@@ -542,9 +548,7 @@ export function Table({
               {text.actions.cards(view.public.players[play.view.seat].development_cards)}
             </Button>
           )}
-          {MainButtons && isMyMain && !isPlacing && (
-            <MainButtons play={play} className={actionClass} />
-          )}
+          {hasMainButtons && <MainButtons play={play} className={actionClass} />}
           {main.buttons}
         </>
       ),
