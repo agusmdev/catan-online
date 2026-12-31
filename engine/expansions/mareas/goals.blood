@@ -128,7 +128,7 @@ pub fn mareas_reach(mut s: Step) {
             }
             tide.scene = .Faros(after)
         }
-        .DosOrillas { prize } => if prize.is_none() && mareas_colony(s.state, s.seat) >= 3 {
+        .DosOrillas { prize } => if prize.is_none() && mareas_colony(s.state.buildings, s.state.players.len(), s.seat) >= 3 {
             tide.scene = .DosOrillas(.Some(s.seat))
             s.log.tell(.Expansion(.Mareas(.PrizeWon(s.seat))))
         }
@@ -149,17 +149,22 @@ pub fn mareas_sails_at(ships: [Option<u8>], seat: u8, hex: u8) -> bool {
     false
 }
 
-/// Buildings of the seat on the far islands (R-MAR-70).
-priv fn mareas_colony(state: State, seat: u8) -> u8 {
+/// What the seat counts on the far islands: 1 for a settlement and 2 for a city (R-MAR-70).
+pub fn mareas_colony(buildings: [Option<Building>], seats: u64, seat: u8) -> u8 {
     let count: u8 = 0
-    let frame = frame_of(state.buildings.len())
-    for corner in 0..state.buildings.len().to_u8() {
-        if !(state.buildings[corner] is .Some(building) && building.seat == seat) { continue }
-        let home = false
-        for hex in corner_hexes(frame, corner) { home = home || mareas_is_home_hex(.DosOrillas, state.players.len(), hex) }
-        if !home { count += 1 }
+    for corner in 0..buildings.len().to_u8() {
+        if !mareas_is_far(buildings.len(), seats, corner) { continue }
+        if buildings[corner] is .Some(building) && building.seat == seat { count += if building.piece == .City { 2 } else { 1 } }
     }
     count
+}
+
+/// Whether the corner touches none of the home islands of `dos_orillas`.
+pub fn mareas_is_far(corners: u64, seats: u64, corner: u8) -> bool {
+    for hex in corner_hexes(frame_of(corners), corner) {
+        if mareas_is_home_hex(.DosOrillas, seats, hex) { return false }
+    }
+    true
 }
 
 pub fn mareas_ram_check(view: SeatView, tide: Tide, edge: u8) -> Checks {

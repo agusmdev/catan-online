@@ -77,6 +77,8 @@ pub fn mareas_bot_sight(view: SeatView, mut b: BotSight) {
         // One settlement more counts 1 there, and so does a city in the place of a settlement.
         if mareas_bot_wins_flag(all.buildings, islands, tide, view.seat, island) { b.bonus[corner] += MAREAS_FLAG.to_i64() }
         if tide.scene is .Collar { prize } && prize.is_none() && settled.len() == 3 && !settled.contains(island) { b.bonus[corner] += 2 }
+        // The second and the third step to the colony share its prize.
+        if tide.scene is .DosOrillas { prize } && prize.is_none() && mareas_is_far(all.buildings.len(), all.players.len(), corner) && mareas_colony(all.buildings, all.players.len(), view.seat) > 0 { b.bonus[corner] += 1 }
     }
 }
 

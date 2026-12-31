@@ -592,7 +592,26 @@ test "R-MAR-77: the fort falls ship by ship, and takes the corsair with it" {
     assert fixture_answer(after, 0, ram) == "nothing_left R-MAR-77"
 }
 
-test "R-MAR-70, R-MAR-71 and R-MAR-75: buildings on other islands count for the goals" {
+test "R-MAR-70: a settlement and a city on the far shore are the colony" {
+    let made = mareas_test_sailed()
+    let state = made.0
+    state.receive(0, fixture_cards([4, 4, 4, 4, 4]))
+    let one = fixture_play(state, 0, .BuildSettlement(made.1), MAREAS_TEST_ZERO.to_vec())?.state
+    let two = fixture_play(one, 0, .BuildCity(made.1), MAREAS_TEST_ZERO.to_vec())?.state
+    assert two.tide().scene == .DosOrillas(.None)
+    for corner in 0..two.buildings.len().to_u8() {
+        if two.tide().scene != .DosOrillas(.None) || two.buildings[corner].is_some() || !corner_on_land(two.board, corner) || !mareas_is_far(two.buildings.len(), 4, corner) || !corner_keeps_distance(two.buildings, corner) { continue }
+        for edge in corner_edges(frame_of(two.roads.len()), corner) {
+            if two.takes_road(edge) { two.roads[edge] = .Some(0) }
+        }
+        let before = expansion_points(two, 0)
+        two = fixture_play(two, 0, .BuildSettlement(corner), MAREAS_TEST_ZERO.to_vec())?.state
+        assert expansion_points(two, 0) == before + 2 && state_is_sound(two)
+    }
+    assert two.tide().scene == .DosOrillas(.Some(0))
+}
+
+test "R-MAR-75: a building at a fair is a seal" {
     let state = mareas_test_main(.Ferias).0
     let frame = frame_of(state.roads.len())
     let before = state.public_points(0)

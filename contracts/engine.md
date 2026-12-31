@@ -189,8 +189,8 @@ Mareas, all of the type `expansion`:
 | `move_corsair` | `corsair_moved`. With one ship to capture, `ship_captured` |
 | `capture_ship` | `ship_captured` |
 | `ram` | `fort_rammed`, `fort_fallen`? |
-| `build_settlement` | After `settlement_built`: `flag_won`?, then what it reaches |
-| `build_city` | After `city_built`: `flag_won`? |
+| `build_settlement` | After `settlement_built`: what it reaches, then `flag_won`? |
+| `build_city` | The same after `city_built` |
 
 What a ship or a building reaches: a `fog_lifted` for each hex in ascending order, then a `light_lit` for each lighthouse, then `prize_won`. `award_changed` comes after them.
 

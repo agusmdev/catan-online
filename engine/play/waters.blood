@@ -414,7 +414,8 @@ priv fn Journal.note(mut log: Journal, w: Waters, before: engine.State, after: e
         let count: u64 = 0
         for corner in 0..after.buildings.len().to_u8() {
             if owner_at(after, corner) != .Some(seat) { continue }
-            if ![home.contains(hex) for hex in w.hexes_at[corner]].contains(true) { count += 1 }
+            if [home.contains(hex) for hex in w.hexes_at[corner]].contains(true) { continue }
+            count += if after.buildings[corner] is .Some(building) && building.piece == .City { 2 } else { 1 }
         }
         if count >= 3 { log.prize = .Some(seat) }
     }

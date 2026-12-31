@@ -65,7 +65,7 @@ Ships carry the players from the home islands to the far ones. This expansion is
 
 ## Goals of the scenarios
 
-- **R-MAR-70** `dos_orillas`, *the colony*: the first player with 3 buildings on the far islands gets 2 points.
+- **R-MAR-70** `dos_orillas`, *the colony*: the first player who counts 3 on the far islands, where a settlement counts 1 and a city 2 (R-MAR-32), gets 2 points.
 - **R-MAR-71** `collar`, *the necklace*: the first player with buildings on 4 different islands gets 2 points.
 - **R-MAR-72** `bruma`, *the map*: every third fog hex that a player lifts gives them 1 point.
 - **R-MAR-73** `faros`, *the lights*: some sea hexes have a lighthouse. The first player with a ship on an edge of its hex lights it, and gets 1 point for good.

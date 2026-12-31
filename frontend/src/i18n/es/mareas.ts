@@ -21,7 +21,7 @@ export const mareas = (terms: Terms) => {
       dos_orillas: {
         name: 'Dos orillas',
         about: 'Una isla grande y, enfrente, una franja de tierras sin dueño.',
-        goal: `${flag} Quien primero tenga tres construcciones en la otra orilla gana 2 puntos más.`,
+        goal: `${flag} Quien primero sume 3 en la otra orilla, donde ${settlement.a} cuenta 1 y ${terms.city.a}, 2, gana 2 puntos más.`,
       },
       collar: {
         name: 'El collar',

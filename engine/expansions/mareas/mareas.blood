@@ -80,12 +80,11 @@ pub fn mareas_apply(mut s: Step, move_: MareasMove) {
 pub fn mareas_after_move(mut s: Step, move_: Move) {
     match move_ {
         .EndTurn => mareas_turn_starts(mut s)
-        .BuildSettlement { corner } => {
-            // Fog that the settlement lifts may join it to another island: that comes first.
+        .BuildSettlement { corner } | .BuildCity { corner } => {
+            // Fog that a settlement lifts may join it to another island: that comes first.
             mareas_reach(mut s)
             mareas_flag(mut s, corner)
         }
-        .BuildCity { corner } => mareas_flag(mut s, corner)
         .PlaceSettlement { .. } | .Expansion { .. } => mareas_reach(mut s)
         _ => {}
     }
