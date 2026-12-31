@@ -128,8 +128,6 @@ const lastMove = async (page: Page) => {
 
 const press = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true }).first().click()
-/** Opens the panel for building. */
-const build = (page: Page) => press(page, t.game.screen.actions.build)
 /** Takes a row of that panel. */
 const take = (page: Page, confirm: string, name: string) =>
   press(page, t.hand.buy.offerNamed(confirm, name))
@@ -291,7 +289,7 @@ test.describe('favours', () => {
     const view = owed()
     view.public.supply.wool = 'none'
     await open(page, view)
-    await build(page)
+    await openShop(page)
     await expect(page.getByRole('button', { name: text.shop.empty(['wool']) })).toBeDisabled()
     await press(page, text.shop.veluma.take('ore'))
     await expect.poll(() => lastMove(page)).toEqual({ type: 'ask_veluma', resource: 'ore' })
@@ -299,7 +297,7 @@ test.describe('favours', () => {
 
   test('the Oskani load a crate far from home', async ({ page }) => {
     await open(page, owed())
-    await build(page)
+    await openShop(page)
     await press(page, text.shop.oskani.take('wheat', 1))
     await expect
       .poll(() => lastMove(page))
@@ -308,7 +306,7 @@ test.describe('favours', () => {
 
   test('without room there is no crate, and the panel says why', async ({ page }) => {
     await open(page, owed({ cargo: [{ type: 'settlers' }, { type: 'crew' }] }))
-    await build(page)
+    await openShop(page)
     await expect(page.getByText(text.shop.noRoom)).toBeVisible()
   })
 
@@ -318,7 +316,7 @@ test.describe('favours', () => {
     const view = owed({ sailed: 2 })
     view.public.expansion.game.players[view.seat].favours.nerevi = 2
     await open(page, view)
-    await build(page)
+    await openShop(page)
     await expect(page.getByText(text.piece.needs.fresh)).toBeVisible()
     const { confirm } = text.piece.nerevi
     const row = t.hand.buy.offerNamed(confirm, text.piece.name.nerevi)
@@ -327,7 +325,7 @@ test.describe('favours', () => {
 
   test('the Nerevi make a ship sail anew', async ({ page }) => {
     await open(page, owed({ sailed: 6 }))
-    await build(page)
+    await openShop(page)
     await take(page, text.piece.nerevi.confirm, text.piece.name.nerevi)
     await choose(page, `hex-${COVE}`)
     await place(page, text.piece.nerevi.confirm)
@@ -338,7 +336,7 @@ test.describe('favours', () => {
     const view = owed()
     view.public.board.hexes[50] = { type: 'uncharted' }
     await open(page, view)
-    await build(page)
+    await openShop(page)
     await take(page, text.piece.tirrun.confirm, text.piece.name.tirrun)
     await choose(page, 'hex-50')
     await place(page, text.piece.tirrun.confirm)
@@ -374,7 +372,7 @@ test('the panel for building has what this game has, and says what a piece needs
   page,
 }) => {
   await open(page, holding(sea({}), { wood: 3, brick: 3, wool: 3, wheat: 3, ore: 3 }))
-  await build(page)
+  await openShop(page)
   const { name, needs } = text.piece
   for (const piece of [name.wharf, name.ship, name.settlers, name.crew]) {
     await expect(page.getByText(piece, { exact: true })).toBeVisible()
@@ -390,7 +388,7 @@ test('nobody is offered crews where they are of no use', async ({ page }) => {
   view.public.expansion.game.scenario = 'first_light'
   view.public.expansion.game.raiders = []
   await open(page, view)
-  await build(page)
+  await openShop(page)
   await expect(page.getByText(text.piece.name.settlers, { exact: true })).toBeVisible()
   await expect(page.getByText(text.piece.name.crew, { exact: true })).toHaveCount(0)
 })
@@ -432,7 +430,7 @@ test('the state of the game says how far each mission is and what each ship carr
 
 test('cargo goes overboard only after a second press', async ({ page }) => {
   await open(page, sea({ cargo: [crate('wheat')] }))
-  await build(page)
+  await openShop(page)
   const wheat = page.getByRole('button', {
     name: text.act.overboard(1, { type: 'crate', resource: 'wheat' }),
   })
@@ -485,7 +483,7 @@ test.describe('on the 3D table', () => {
     await open(page, view)
     // Nothing is offered yet, so the flat board makes room as soon as the table is laid.
     await expect(page.locator('canvas')).toBeVisible({ timeout: 90_000 })
-    await build(page)
+    await openShop(page)
     const { ship, name } = text.piece
     await take(page, ship.confirm, name.ship)
     await expect(page.getByText(ship.ask)).toBeVisible()
@@ -515,7 +513,6 @@ test('in a real game a second tap throws nothing more overboard', async ({ api, 
   })
   const page = await loginAs(users[0])
   await page.goto(`/partida/${game}`)
-  // On a wide table the panel can open by itself, and one more press would close it.
   await openShop(page)
   await press(page, text.act.throwAway)
   const wool = page.getByRole('button', {
