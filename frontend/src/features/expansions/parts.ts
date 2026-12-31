@@ -234,6 +234,11 @@ export interface Expansion<Type extends ExpansionType> {
   actor(event: Happening<Type>): Seat | null
   /** The sign beside it in the log. */
   EventIcon: ComponentType<{ event: Happening<Type> }>
+  /**
+   * Whether a player may end the turn in this phase. When the rules engine does not come, that is all
+   * that the screen can still offer there.
+   */
+  mayEndTurn?(phase: Of<ExpansionViewPhase, Type>): boolean
   /** The buttons near the thumb in a phase of the expansion, for who must act. */
   Buttons?: ComponentType<{ play: Play; className?: string }>
   /**

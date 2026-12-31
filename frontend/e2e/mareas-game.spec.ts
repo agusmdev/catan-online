@@ -64,10 +64,12 @@ function adviser(game: string) {
 /** Opens the panel for building, which lies on a wide table by itself while something can be bought. */
 async function openShop(page: Page) {
   const road = button(page, t.hand.buy.actionNamed('road'))
-  await expect(async () => {
-    if (!(await road.isVisible())) await button(page, t.game.screen.actions.build).click()
-    await expect(road).toBeVisible({ timeout: 2000 })
-  }).toPass({ timeout: 30_000 })
+  // Not the "Construir" of a row in the panel. It waits while a piece is on its way.
+  const bar = page.getByRole('group', { name: t.game.screen.actions.label })
+  const opens = bar.getByRole('button', { name: t.game.screen.actions.build, exact: true })
+  await expect(opens).toBeEnabled()
+  if (!(await road.isVisible())) await opens.click()
+  await expect(road).toBeVisible()
 }
 
 const at = (page: Page, key: string) => page.locator(`[data-target="${key}"]`)

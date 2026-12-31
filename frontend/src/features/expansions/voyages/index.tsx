@@ -4,8 +4,12 @@ import { t } from '@/i18n/es'
 import type { IconName } from '@/lib/art'
 import type { Seat, VoyagesEvent } from '@/lib/engine/contract'
 import type { Expansion } from '../parts'
+import { PhaseButtons } from './PhaseButtons'
 import { SCENARIOS } from './rules'
 import { ScenarioChoice } from './ScenarioChoice'
+import { SeatNote } from './SeatNote'
+import { SetSail } from './SetSail'
+import { Shop } from './Shop'
 
 const text = t.voyages
 
@@ -82,4 +86,9 @@ export const voyages: Expansion<'voyages'> = {
   sentence: ({ event }, who) => sentence(event, who),
   actor: ({ event }) => (event.type === 'silver_paid' ? null : event.seat),
   EventIcon: ({ event: { event } }) => <SheetIcon name={ICON[event.type]} />,
+  mayEndTurn: ({ phase }) => phase.type === 'voyage',
+  Buttons: PhaseButtons,
+  MainButtons: SetSail,
+  Shop,
+  SeatNote,
 }

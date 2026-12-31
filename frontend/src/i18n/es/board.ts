@@ -69,6 +69,8 @@ export const board = (terms: Terms) => {
   }
 
   return {
+    /** "al este" */
+    towards: (side: keyof typeof sides) => `al ${sides[side]}`,
     /** By terrain code. */
     terrain: {
       forest: terms.forest.title,
