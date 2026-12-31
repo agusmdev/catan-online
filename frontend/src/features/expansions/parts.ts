@@ -16,7 +16,7 @@ import type {
 } from '@/lib/engine/contract'
 import type { Who } from '@/i18n/es/status'
 import type { RoomSettings } from '@/lib/socket/messages'
-import type { Density, SpriteName } from '@/lib/art'
+import type { ArtExpansion, Density, SpriteName } from '@/lib/art'
 import type { TableCamera } from '@/features/board3d/camera'
 import type { Level } from '@/features/board3d/level'
 import type { Lifts } from '@/features/board3d/lift'
@@ -177,7 +177,7 @@ export interface Expansion<Type extends ExpansionType> {
   /** The sign beside it in the log. */
   EventIcon: ComponentType<{ event: Of<ExpansionEvent, Type> }>
   /** What the expansion is about in this game: its goal, how far everybody is, what it changes. */
-  Guide: ComponentType<{ view: PublicView; names: string[] }>
+  Guide?: ComponentType<{ view: PublicView; names: string[] }>
   /** The buttons near the thumb in a phase of the expansion, for who must act. */
   Buttons?: ComponentType<{ play: Play; className?: string }>
   /** More buttons beside "Terminar turno", for the player whose `main` it is. */
@@ -192,6 +192,8 @@ export interface Expansion<Type extends ExpansionType> {
    * numbers. Everybody sees them, so only what is public. Use `Stat` of features/game/status.
    */
   SeatNote?: ComponentType<{ view: PublicView; seat: Seat }>
+  /** Its sprites and pictures, which load together with the board. No other game asks for them. */
+  art?: ArtExpansion
   /**
    * The page of the flat board, for a frame that the base game does not have. Without it the page of the
    * base game lies under the board.

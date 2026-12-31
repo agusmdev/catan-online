@@ -182,7 +182,7 @@ export function usePlacing(
       setDraft({ moment, piece: first, steps: [...steps, target.next], target: null, sent: null })
     } else setDraft({ moment, piece: first, steps, target, sent: null })
   }
-  const start = (next: WantedPiece) => {
+  const start = (next: WantedPiece | null) => {
     asksFocus.current = true
     setDraft({ moment, piece: next, steps: NO_STEPS, target: null, sent: null })
   }
@@ -192,7 +192,7 @@ export function usePlacing(
           label: isOther
             ? t.placing.swap[asked as keyof typeof t.placing.swap]
             : (textOf(view?.public.expansion, other).swap ?? ''),
-          act: () => start(isOther ? asked : other),
+          act: () => start(isOther ? null : other),
         }
       : null
   const cancel = () => {

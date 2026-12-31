@@ -1,4 +1,4 @@
-import { BOARD_ART, densityFor, sprite, type Density } from '@/lib/art'
+import { BOARD_ART, densityFor, sprite, type Density, type SpriteName } from '@/lib/art'
 import type { Bounds, Point } from './geometry'
 import { findRoom } from './room'
 import { UNIT } from './Sprite'

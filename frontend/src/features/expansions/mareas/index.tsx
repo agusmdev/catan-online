@@ -76,6 +76,7 @@ export const mareas: Expansion<'mareas'> = {
   Buttons: PhaseButtons,
   MainButtons: StrikeButton,
   SeatNote,
+  art: 'mareas',
   page: ({ hexes }) =>
     hexes.length === 58 ? 'board/page-mareas-large' : 'board/page-mareas-small',
   Ground,

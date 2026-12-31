@@ -13,7 +13,7 @@ import { partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import type { Show } from '@/features/board3d/motion/Show'
 import type { View } from '@/lib/engine/contract'
-import { boardPreload, gamePreload, sprite, type Density } from '@/lib/art'
+import { boardPreload, expansionPreload, gamePreload, sprite, type Density } from '@/lib/art'
 import { cn } from '@/lib/utils'
 import { BoardDescription } from './BoardDescription'
 import { Camera, pageBounds, type Insets } from './camera'
@@ -123,7 +123,7 @@ export function Board({
   const { placePoint, robberPoint } = island
   const isLarge = island === LARGE
   const own = view.public.expansion && partsOf(view.public.expansion)
-  const { Layer, Ground } = own ?? {}
+  const { Layer, Ground, art } = own ?? {}
   const pageName = own?.page?.(board) ?? (isLarge ? 'board/page-large' : 'board/page')
   const region = useRef<HTMLElement>(null)
   const frame = useRef<HTMLDivElement>(null)
@@ -175,7 +175,7 @@ export function Board({
   useEffect(() => {
     if (!wanted) return
     let stale = false
-    void Promise.all([...boardPreload(wanted, isLarge), ...extra(wanted)].map(load)).then(() => {
+    void Promise.all([...boardPreload(wanted, isLarge), ...(art ? expansionPreload(art, wanted) : [])].map(load)).then(() => {
       if (stale) return
       setReady(wanted)
       // What the game shows soon after the board, such as cards and dice.
@@ -184,7 +184,7 @@ export function Board({
     return () => {
       stale = true
     }
-  }, [wanted, isLarge])
+  }, [wanted, isLarge, art])
 
   // The choice is made or given up: back to where the player was looking.
   useEffect(() => {

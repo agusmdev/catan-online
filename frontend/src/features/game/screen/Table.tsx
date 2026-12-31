@@ -589,7 +589,7 @@ export function Table({
 
   const expansion = view.public.expansion && partsOf(view.public.expansion)
   const guideButton = (variant: 'ghost' | 'secondary') =>
-    expansion && (
+    expansion?.Guide && (
       <Button
         variant={variant}
         size="icon"
@@ -773,7 +773,7 @@ export function Table({
         bar={guide && isColumn && isSetup && !(isPlacing && isLargeText) ? null : bar}
       />
 
-      {expansion && (
+      {expansion?.Guide && (
         <Sheet open={sheet === 'guide'} onOpenChange={closeSheet}>
           <SheetContent note={newsLine} title={expansion.name}>
             <expansion.Guide view={view.public} names={names} />
