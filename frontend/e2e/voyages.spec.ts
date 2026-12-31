@@ -146,15 +146,23 @@ test('a ship sails to the hex that the player chooses', async ({ page }) => {
 test.describe('on the 3D table', () => {
   test.use({ boardView: 'low', viewport: { width: 390, height: 844 } })
 
-  test('a ship sails to the hex that the player chooses', async ({ page }) => {
+  test('a player builds a ship', async ({ page }) => {
     test.setTimeout(150_000)
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await open(page, viewOf(7))
+    const view = viewOf(2)
+    Object.assign(view.own.resources, { wood: 1, wool: 1 })
+    await open(page, view)
+    // Nothing is offered yet, so the flat board makes room as soon as the table is laid.
     await expect(page.locator('canvas')).toBeVisible({ timeout: 90_000 })
-    await expect(page.getByText(t.board.view.loading)).toHaveCount(0)
-    await choose(page, 'hex-28')
-    await page.getByRole('button', { name: t.placing.here(text.piece.sail.confirm) }).click()
-    await expect.poll(() => lastMove(page)).toEqual({ type: 'sail', ship: 1, hex: 28 })
+    await page.getByRole('button', { name: t.game.screen.actions.build }).click()
+    const { ship, name } = text.piece
+    await page
+      .getByRole('button', { name: t.hand.buy.offerNamed(ship.confirm, name.ship), exact: true })
+      .click()
+    await expect(page.getByText(ship.ask)).toBeVisible()
+    await choose(page, 'hex-7')
+    await page.getByRole('button', { name: t.placing.here(ship.confirm) }).click()
+    await expect.poll(() => lastMove(page)).toEqual({ type: 'build_ship', hex: 7 })
     // This game has no robber, and the table does not speak of one.
     const board = page.getByRole('region', { name: t.board.label })
     await expect(board).not.toContainText(t.board.description.blocked(''))
