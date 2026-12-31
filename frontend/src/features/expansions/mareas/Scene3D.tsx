@@ -2,7 +2,7 @@
  * Mareas on the 3D board. Only its games download this: import nothing of it but through
  * `Layer3D.load` of the expansion. The measures are those of assets/src3d/mareas/README.md.
  */
-import { useEffect, useMemo } from 'react'
+import { memo, useEffect, useMemo } from 'react'
 import { MeshStandardMaterial } from 'three'
 import { Instances, type Item } from '@/features/board3d/Instances'
 import type { Model, Models } from '@/features/board3d/models'
@@ -127,7 +127,8 @@ function useOwn(model: Model | null, file: Model | null) {
 
 type SceneOf<Type> = Extract<MareasScene, { type: Type }>
 
-function Lights({
+/** Kept while the mouse goes from place to place: each new list of items draws all shadows again. */
+const Lights = memo(function Lights({
   view,
   scene,
   models,
@@ -152,7 +153,7 @@ function Lights({
       <Instances model={fire} items={lit.map(({ hex }) => place(hex, null))} isSign />
     </>
   )
-}
+})
 
 function Layer(props: Layer3DProps) {
   const { expansion } = props.view
