@@ -52,7 +52,7 @@ They are invented, and nothing here points to a real culture. Each has one build
 | Family | What it is |
 |---|---|
 | `voyages_sea` | `sea_voyages_small`, `sea_voyages_large` and their rims `frame_voyages_small`, `frame_voyages_large`: `open_sea()` and `frame()` of [`../sea/coast.py`](../sea/coast.py), as those of Mareas |
-| `voyages_shore` | `shore` of [`../mareas/water.py`](../mareas/README.md), in a file of its own. One lies under each hexagon that is neither sea nor uncharted, at Y = 0. It needs no offset where two meet |
+| `voyages_shore` | `shore_voyages`: the `shore` of [`../mareas/water.py`](../mareas/README.md), in a file of its own. One lies under each hexagon that is neither sea nor uncharted, at Y = 0. It needs no offset where two meet |
 
 Any hexagon may turn out to be land, so the water is deep everywhere and the shallows come with each shore. The table and the walls stay as they are. `frontend/src/features/expansions/voyages/stage.ts` has the rest of these numbers:
 

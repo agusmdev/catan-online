@@ -77,7 +77,7 @@ function Shores({ board, models }: { board: Board } & Pick<Layer3DProps, 'models
         : [{ key: `shore-${hex}`, ...hexSpots[hex], turn: (hex % 6) * SIXTH }]
     )
   }, [board])
-  return <Instances model={models.get('shore')} items={shores} />
+  return <Instances model={models.get('shore_voyages')} items={shores} />
 }
 
 // ---- Crews at a den ----

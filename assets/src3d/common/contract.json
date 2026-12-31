@@ -23,6 +23,7 @@
     { "name": "lair(_ruin)?", "triangles": 2500, "radius": 0.42, "height": 0.7, "base": 0 },
     { "name": "flag", "player": true, "triangles": 200, "radius": 0.22, "height": 0.35, "base": 0 },
     { "name": "shore", "triangles": 600, "low": 200, "radius": 1.48, "falls": true },
+    { "name": "shore_voyages", "triangles": 600, "low": 200, "radius": 1.48, "falls": true },
     { "name": "sea_mareas_small", "triangles": 5000, "box": [16.1, 0, 12.45] },
     { "name": "sea_mareas_large", "triangles": 5000, "box": [19.57, 0, 12.45] },
     { "name": "sea_voyages_small", "triangles": 5000, "box": [17.83, 0, 12.45] },

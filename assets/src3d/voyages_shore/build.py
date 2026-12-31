@@ -13,4 +13,4 @@ sys.path[:0] = [str(HERE.parent / "mareas"), str(HERE.parent)]
 import water
 from common import family
 
-family("voyages_shore", {"shore": water.shore, "shore_low": partial(water.shore, low=True)}, size=512, low_apart=True)
+family("voyages_shore", {"shore_voyages": water.shore, "shore_voyages_low": partial(water.shore, low=True)}, size=512, low_apart=True)
