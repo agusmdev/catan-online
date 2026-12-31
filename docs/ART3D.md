@@ -82,7 +82,7 @@ One unit is the side of a hexagon, which is also the distance from its centre to
 | `bridge` | yes | as a road | 0.83 x 0.15, 0.133 high in the middle, 0.10 at its ends | 400, 100 |
 | `mill` | | centre of its bottom, beside a building: see below | 0.26 x 0.25, 0.27 high | 900, 225 |
 | `caravan` | | centre of its bottom. It goes to +X | 0.50 x 0.18, 0.44 high | 2,000, 500 |
-| `fair` | | centre of the tile | keeps the free places of a tile and the robber's, 0.50 high | 2,500, 625 |
+| `fair` | | centre of the tile. A pale one stands where it goes next | keeps the free places of a tile and the robber's, 0.50 high | 2,500, 625 |
 | `coast_raider` | | centre of its bottom, looks at the player | circle of 0.10, 0.34 high | 500, 125 |
 | `beacon` | yes | the same | circle of 0.12, 0.42 high | 600, 150 |
 | `rider` | yes | the same. It rides to +X | circle of 0.14, but only 0.10 wide across X, 0.42 high | 1,200, 300 |
@@ -94,22 +94,22 @@ One unit is the side of a hexagon, which is also the distance from its centre to
 
 The workshops are 1 potter, 2 weaver, 3 bookbinder, 4 cooper, 5 glazier, 6 smith.
 
-**Where the code puts them.** Places are (x, z) from the corner, or from the centre of the tile.
+**Where the code puts them.** `features/expansions/caravanas/places3d.ts`. Places are (x, z) from the corner, or from the centre of the tile.
 
 | Piece | Place |
 |---|---|
 | River | `river` on each river edge. At each river corner inside the island a `river_joint` for each edge without river: one at a bend, two at the spring. At the end on the coast one `river_mouth` and no joint |
-| Mill | X = 0.36 beside a settlement and 0.42 beside a city, or the same with minus X. Z = -0.05 at a corner whose edges leave to the front left and front right, and 0.10 at one whose edges leave to the back. It never turns |
-| Caravan | (0, 0) on an empty corner, (0, 0.28) in front of a building |
-| Wagon beside a building or a workshop | Where edges leave to the front left and front right: (0.44, 0.10) or (-0.44, 0.10). Where one edge leaves to the front: (0, 0.29) on that edge, or two side by side at (0.10, 0.33) and (-0.10, 0.33), turned by 90 degrees. On a road Y is 0.088. There the land hides it least |
+| Mill | X = -0.36 beside a settlement and -0.42 beside a city, or the same with plus X where the sea is on the left: on the right side comes the robber of the next tile. Z = -0.05 at a corner whose edges leave to the front left and front right, and 0.10 at one whose edges leave to the back. It never turns |
+| Caravan | (0, 0) on an empty corner, (0, 0.28) in front of a building. Where a road passes under it Y is 0.088 |
+| Wagon beside a building or a workshop | Where edges leave to the front left and front right: (0.44, 0.10) or (-0.44, 0.10). Where one edge leaves to the front: (0, 0.29) on that edge, or two side by side at (0.10, 0.33) and (-0.10, 0.33), turned by 90 degrees. On a road Y is 0.088. There the land hides it least. Up to six meet: the other places are `SLOTS` in `places3d.ts`, and those on land come first |
 | Load | in the wagon, Y = 0.068, at X = -0.024 for one, and at X = -0.070 and 0.022 for two |
 | Wagon on an empty corner | (0, 0) |
 | Rider | the middle of the edge, 0.13 to the side that looks at the player, turned as the edge. On an edge without a road (0, 0) |
-| Raiders and beacon on a tile | raiders (-0.25, 0.55) and (0.02, 0.62), beacon (0.30, 0.52): the ground is lowest there on all twelve tiles |
+| Raiders and beacon on a tile | raiders (-0.25, 0.55) and (0.02, 0.62), beacon (0.38, 0.52): the ground is lowest there on all twelve tiles. On the far tiles a beacon nearer to the middle touches the number |
 
-The raiders, the mill and the caravan need the pale edge that the code draws around the robber (`rimMaterial`): without it they are lost on a crowded land.
+The raiders, the mill and the caravan have the pale edge that the code draws around the robber (`Rimmed.tsx`): without it they are lost on a crowded land.
 
-**By night** lanterns, torch, embers, windows and the glass of `workshop_5` burn: the material `caravanas` has an emissive picture with strength 0, as that of `pieces`. Set `emissiveIntensity` to the same number.
+**By night** lanterns, torch, embers, windows and the glass of `workshop_5` burn: the material `caravanas` has an emissive picture with strength 0, as that of `pieces`, and `models.ts` gives both the same `emissiveIntensity` (`SHINING`).
 
 ## Files
 
