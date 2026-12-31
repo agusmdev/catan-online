@@ -87,7 +87,7 @@ function adviceText(advice: Advice, whoOf: (seat: number) => Who): string {
   const say = text.advice
   switch (advice.type) {
     case 'save':
-      return say.save(advice.ways, advice.isAll)
+      return say.save(advice.ways, advice.isAll, advice.wins)
     case 'ask_help':
       return say.ask_help(advice.most)
     case 'keep_laurel':
@@ -495,6 +495,7 @@ function Brief({ all, view, names, me, last, advice }: PartProps) {
                 {siege.laurel !== null && (
                   <>
                     <Sign name="laurel" className="size-4" />
+                    {siege.laurel === me && `+${RULES.laurelPoints}`}
                     <Crest colour={view.players[siege.laurel].colour} seal className="h-4" />
                   </>
                 )}

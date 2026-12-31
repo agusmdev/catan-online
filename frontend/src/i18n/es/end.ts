@@ -4,22 +4,34 @@ import type { Terms } from '../terms'
 const points = (value: number) => count(value, { one: 'punto', other: 'puntos' })
 const times = (value: number) => count(value, { one: 'vez', other: 'veces' })
 
+/** What a player had at the end of a game with Murallas, and the points of one laurel, landmark or city. */
+interface Walls {
+  laurels: number
+  landmarks: number
+  thriving: number
+  ruins: number
+  worth: { laurels: number; landmarks: number; thriving: number }
+}
+
 /** After the game: its numbers, and the game again move by move. */
 export const end = (terms: Terms) => {
-  /** "2 laureles, 1 hito y 1 ciudad próspera" */
-  const wallsHad = (had: { laurels: number; landmarks: number; thriving: number }) =>
+  /** "2 laureles (6 puntos)", "1 hito (2 puntos)", "1 ciudad próspera (1 punto)" */
+  const wallsGave = ({ laurels, landmarks, thriving, worth }: Walls) =>
     [
-      ...(had.laurels ? [count(had.laurels, { one: 'laurel', other: 'laureles' })] : []),
-      ...(had.landmarks ? [terms.landmark.count(had.landmarks)] : []),
-      ...(had.thriving
-        ? [
-            count(had.thriving, {
-              one: `${terms.city.one} próspera`,
-              other: `${terms.city.many} prósperas`,
-            }),
-          ]
-        : []),
-    ].join(' + ')
+      { had: laurels, each: worth.laurels, forms: { one: 'laurel', other: 'laureles' } },
+      {
+        had: landmarks,
+        each: worth.landmarks,
+        forms: { one: terms.landmark.one, other: terms.landmark.many },
+      },
+      {
+        had: thriving,
+        each: worth.thriving,
+        forms: { one: `${terms.city.one} próspera`, other: `${terms.city.many} prósperas` },
+      },
+    ].flatMap(({ had, each, forms }) =>
+      had ? [`${count(had, forms)} (${points(had * each)})`] : []
+    )
 
   return {
     /** The link from the end of a game to its page. */
@@ -67,11 +79,10 @@ export const end = (terms: Terms) => {
           expansion: number
         },
         /** Of a game with Murallas. */
-        walls: { laurels: number; landmarks: number; thriving: number; ruins: number } | null = null
+        walls: Walls | null = null
       ) => {
         const ruins = walls?.ruins ?? 0
         const standing = from.cities - ruins
-        const own = walls && wallsHad(walls)
         return listAnd([
           ...(from.settlements
             ? [`${terms.settlement.count(from.settlements)} (${points(from.settlements)})`]
@@ -89,7 +100,11 @@ export const end = (terms: Terms) => {
                 `${count(from.victory_point_cards, { one: 'carta', other: 'cartas' })} de ${terms.victory_point.one}`,
               ]
             : []),
-          ...(from.expansion ? [`${own || 'la expansión'} (${points(from.expansion)})`] : []),
+          ...(walls
+            ? wallsGave(walls)
+            : from.expansion
+              ? [`la expansión (${points(from.expansion)})`]
+              : []),
         ])
       },
     },

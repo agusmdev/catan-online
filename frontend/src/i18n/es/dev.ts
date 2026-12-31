@@ -78,10 +78,10 @@ export const dev = {
       mirar: 'Mirar una partida',
     },
     tables: {
-      walls: `${w.wall.titleMany}: 4`,
-      walls_large: `${w.wall.titleMany}: 6`,
-      walls_full: `${w.wall.titleMany}: 4, con todo`,
-      walls_full_large: `${w.wall.titleMany}: 6, con todo`,
+      walls: `${capitalize(w.wall.many)}: 4`,
+      walls_large: `${capitalize(w.wall.many)}: 6`,
+      walls_full: `${capitalize(w.wall.many)}: 4, con todo`,
+      walls_full_large: `${capitalize(w.wall.many)}: 6, con todo`,
     },
   },
   table3d: {

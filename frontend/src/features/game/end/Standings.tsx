@@ -10,6 +10,12 @@ import type { GameStatistics, SeatStatistics } from '@/types/finished-game'
 import type { EndPlayer } from './players'
 
 const text = t.end.standings
+/** The points of one of each in Murallas. */
+const WORTH = {
+  laurels: RULES.laurelPoints,
+  landmarks: RULES.landmarkPoints,
+  thriving: RULES.thrivingPoints,
+}
 
 interface Tile {
   source: string
@@ -74,21 +80,21 @@ function tilesOf({ points, murallas }: SeatStatistics): Tile[] {
             source: 'laurels',
             icon: <Icon name="murallas/laurel" />,
             count: murallas.laurels,
-            each: RULES.laurelPoints,
+            each: WORTH.laurels,
             fill: forest,
           },
           {
             source: 'landmarks',
             icon: <Icon name="murallas/works" />,
             count: murallas.landmarks,
-            each: RULES.landmarkPoints,
+            each: WORTH.landmarks,
             fill: forest,
           },
           {
             source: 'thriving',
             icon: <Icon name="murallas/improve" />,
             count: murallas.thriving,
-            each: RULES.thrivingPoints,
+            each: WORTH.thriving,
             fill: forest,
           },
         ]
@@ -174,7 +180,9 @@ export function Standings({
               )}
               <div className="basis-full space-y-1.5">
                 <PointTiles seat={seats[seat]} />
-                <p className="text-sm text-muted-foreground">{text.sources(points, murallas)}</p>
+                <p className="text-sm text-muted-foreground">
+                  {text.sources(points, murallas && { ...murallas, worth: WORTH })}
+                </p>
               </div>
             </li>
           )

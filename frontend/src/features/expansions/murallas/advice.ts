@@ -31,8 +31,8 @@ interface Ways {
   isAll: boolean
 }
 export type Advice =
-  /** The own city falls, and this holds it. */
-  | ({ type: 'save'; missing: number } & Ways)
+  /** The own city falls, and this holds it. `wins`: without the help of others, so the laurel is theirs. */
+  | ({ type: 'save'; missing: number; wins: boolean } & Ways)
   /** The own city falls, also with all that the player could add. */
   | { type: 'ask_help'; missing: number; most: number }
   /** Others hold the own city: so much more, and the laurel stays at home. */
@@ -126,7 +126,12 @@ function forOwner(view: PublicView, me: Seat, siege: Siege, hand?: ResourceCount
   const missing = strength - (holds ? alone : defence)
   const { found, banners } = ownWays(view, me, siege, hand)
   const ways = waysTo(missing, found, banners)
-  if (ways) return { type: holds ? 'keep_laurel' : 'save', missing, ...ways }
+  if (ways && holds) return { type: 'keep_laurel', missing, ...ways }
+  if (ways) {
+    const values = ways.ways.map(({ value }) => value)
+    const least = ways.isAll ? valueOf(ways.ways) : Math.min(...values)
+    return { type: 'save', missing, wins: alone + least >= strength, ...ways }
+  }
   if (holds) return null
   const others = found.filter(({ type }) => type !== 'banner' && type !== 'recruit')
   const most = banners + valueOf(others)

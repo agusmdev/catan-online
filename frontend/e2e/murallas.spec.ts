@@ -114,7 +114,7 @@ test.describe('on a phone', () => {
     const sheet = page.getByRole('dialog', { name: text.name })
     await expect(sheet.getByText(siege.goesFor({ name: '', me: true }))).toBeVisible()
     await expect(sheet.getByText(siege.banners({ name: 'Bruno', me: false }))).toBeVisible()
-    await expect(sheet.getByText(siege.goal(12))).toBeVisible()
+    await expect(sheet.getByText(siege.goal(13))).toBeVisible()
     await expect(sheet.getByRole('heading', { name: words.help.title })).toBeVisible()
   })
 
@@ -134,16 +134,16 @@ test.describe('on a phone', () => {
     await expect(strip(page)).toContainText(adviceShort.save(4, ways, true))
     await strip(page).click()
     const sheet = page.getByRole('dialog', { name: text.name })
-    await expect(sheet.getByText(advice.save(ways, true))).toBeVisible()
+    await expect(sheet.getByText(advice.save(ways, true, false))).toBeVisible()
     // The city of a rival, whom nobody else helps enough.
     await open(page, 'turno')
-    await expect(strip(page)).toContainText(adviceShort.take_laurel(4, false))
+    await expect(strip(page)).toContainText(adviceShort.take_laurel(3, false))
     await strip(page).click()
-    await expect(sheet.getByText(advice.take_laurel(4, false))).toBeVisible()
+    await expect(sheet.getByText(advice.take_laurel(3, false))).toBeVisible()
     // Beside the board the strip is narrow: the advice has lines of its own there.
     await page.setViewportSize({ width: 1024, height: 768 })
     await open(page, 'turno')
-    await expect(strip(page).getByText(advice.take_laurel(4, false), { exact: true })).toBeVisible()
+    await expect(strip(page).getByText(advice.take_laurel(3, false), { exact: true })).toBeVisible()
     await page.setViewportSize(PHONE)
     // With six players a round is worth two days.
     await open(page, 'seis')
@@ -167,7 +167,7 @@ test.describe('on a phone', () => {
     await button(page, words.cities.button).click()
     await expect(panel(page, words.cities.title).getByText(words.cities.empty)).toBeVisible()
     await open(page, 'final')
-    await expect(strip(page)).toContainText(words.siege.goal(11))
+    await expect(strip(page)).toContainText(words.siege.goal(12))
   })
 
   test('a banner is recruited and marches in two steps, with a way back', async ({ page }) => {
@@ -297,8 +297,8 @@ test('the board in words names every city and banner', async ({ page }) => {
     board.getByRole('listitem').filter({ hasText: `${t.terms.banner.title} ` })
   ).toHaveCount(await page.locator('[data-banner]').count())
   await expect(board.getByRole('listitem').filter({ hasText: /señalada/ })).toHaveCount(1)
-  // Two ruins with quarters, which are closed there, and one of them with its landmark.
-  await expect(board.getByRole('listitem').filter({ hasText: /barrios cerrados: / })).toHaveCount(2)
+  // A ruin with quarters and a landmark, which are closed there.
+  await expect(board.getByRole('listitem').filter({ hasText: /barrios cerrados: / })).toHaveCount(1)
   await expect(
     board.getByRole('listitem').filter({ hasText: `cerrado: ${words.landmarks.works}` })
   ).toHaveCount(1)
@@ -469,8 +469,6 @@ async function play(
 const endsTheRound = (state: WallsState) => {
   state.phase.turn.first = 1
 }
-/** So many laurels are worth 4 points, whatever one is worth. */
-const fourPoints = async () => 4 / (await ask<{ laurelPoints: number }>('rules')).laurelPoints
 const CITY = { named: 44, plain: 45 }
 const me = { name: '', me: true }
 /** Sends the piece on trial. */
@@ -660,13 +658,13 @@ test.describe('a real game on a wide table', () => {
       owner: me,
       laurel: saviour,
       held: true,
-      strength: 7,
+      strength: 6,
       defence: 7,
     })
     // Over the hand, and beside the board, where no 7 takes it away.
     await expect(page.getByText(told)).toHaveCount(2)
     expect(wallsOf(game)).toMatchObject({ laurels: [0, 0, 2], ruins: [8] })
-    expect(wallsOf(game).raid.attacks).toBe(2)
+    expect(wallsOf(game).raid.attacks).toBe(1)
   })
 
   test('a city falls: why, what is left of it, and what the repair costs', async ({
@@ -681,9 +679,15 @@ test.describe('a real game on a wide table', () => {
       // Too few cards for a 7 to ask for some.
       hold(state, 0, { wood: 1 })
     })
-    await expect(page.getByText(words.siege.fallsShort(5))).toBeVisible()
+    await expect(page.getByText(words.siege.fallsShort(4))).toBeVisible()
+    // Without the help of others, and so with the laurel.
+    const ways = [
+      { type: 'wall' as const, value: 3 },
+      { type: 'recruit' as const, value: 2 },
+    ]
+    await expect(page.getByText(words.siege.advice.save(ways, true, true))).toBeVisible()
     await gamePage(page).end.click()
-    const attack = { owner: me, laurel: null, held: false, strength: 7, defence: 2 }
+    const attack = { owner: me, laurel: null, held: false, strength: 6, defence: 2 }
     await expect(page.getByText(words.news.attack(attack)).first()).toBeVisible()
     await expect(page.getByText(words.news.bannerHome)).toBeVisible()
     await expect(page.locator('[data-sprite="murallas/ruin-blue"]')).toHaveCount(1)
@@ -704,16 +708,15 @@ test.describe('a real game on a wide table', () => {
     expect(wallsOf(game).ruins).toEqual([])
   })
 
-  test('12 points win at once, and the results say what they are made of', async ({
+  test('13 points win at once, and the results say what they are made of', async ({
     api,
     loginAs,
   }) => {
-    const laurels = await fourPoints()
     const { page } = await play({ api, loginAs }, ['main'], state => {
       const { expansion } = state
       expansion.quarters = { works: [44, 45], fair: [44, 45], watch: [44] }
-      expansion.landmarks = { works: 44, fair: null, watch: null }
-      Object.assign(expansion, { laurels: [laurels, 0, 0], ruins: [] })
+      expansion.landmarks = { works: 44, fair: 45, watch: null }
+      Object.assign(expansion, { laurels: [1, 0, 0], ruins: [] })
       Object.assign(expansion.raid, { campaign: 7, attacks: 6 })
       hold(state, 0, { steel: 3 })
     })
@@ -721,8 +724,8 @@ test.describe('a real game on a wide table', () => {
     const plain = panel(page, words.cities.title).locator(`[data-city="${CITY.plain}"]`)
     await plain.getByRole('button', { name: new RegExp(`^${words.cities.open('watch')}`) }).click()
     const results = page.getByRole('dialog', { name: t.game.screen.over.youWon })
-    await expect(results.getByRole('img', { name: t.design.parts.points(12) })).toBeVisible()
-    const had = { laurels, landmarks: 1, thriving: 2, ruins: 0 }
+    await expect(results.getByRole('img', { name: t.design.parts.points(13) })).toBeVisible()
+    const had = { laurels: 1, landmarks: 2, thriving: 2, ruins: 0 }
     await expect(results.getByText(words.seat.result(had))).toBeVisible()
   })
 
@@ -730,17 +733,16 @@ test.describe('a real game on a wide table', () => {
     api,
     loginAs,
   }) => {
-    const laurels = await fourPoints()
     const { page, game } = await play({ api, loginAs }, ['main'], state => {
       endsTheRound(state)
       // The ninth campaign ends with this turn, and seat 1 begins without the lead.
       Object.assign(state.expansion.raid, { campaign: 9, day: 5, attacks: 7, target: 9 })
-      state.expansion.laurels = [laurels, 0, 0]
+      state.expansion.laurels = [1, 0, 0]
       // Without cards nobody has to discard after a 7, or can overtake.
       for (const seat of [0, 1, 2]) hold(state, seat, {})
     })
     await gamePage(page).end.click()
-    await expect(page.getByText(words.siege.homeGoal(11), { exact: true })).toBeVisible()
+    await expect(page.getByText(words.siege.homeGoal(10), { exact: true })).toBeVisible()
     expect(wallsOf(game).raid.campaign).toBe(10)
     await expect(page.getByRole('dialog', { name: t.game.screen.over.youWon })).toBeVisible({
       timeout: 25_000,
@@ -778,11 +780,20 @@ test('a whole game: where each point came from, and its attacks in the replay', 
   const read = async <Answer>(path: string) =>
     (await (await api.get(path, { headers: authHeaders(ana) })).json()) as Answer
   const { seats } = await read<GameStatistics>(`/games/${game}/statistics`)
+  const rules =
+    await ask<Record<'laurelPoints' | 'landmarkPoints' | 'thrivingPoints', number>>('rules')
+  const worth = {
+    laurels: rules.laurelPoints,
+    landmarks: rules.landmarkPoints,
+    thriving: rules.thrivingPoints,
+  }
   const page = await loginAs(ana)
   await page.goto(`/partida/${game}/resumen`)
   const standings = page.getByRole('listitem').filter({ has: page.locator('[data-points]') })
   for (const { points, murallas } of seats) {
-    const own = standings.filter({ hasText: t.end.standings.sources(points, murallas) }).first()
+    const own = standings
+      .filter({ hasText: t.end.standings.sources(points, murallas && { ...murallas, worth }) })
+      .first()
     await expect(own).toBeVisible()
     const tiles = await own
       .locator('[data-points]')

@@ -18,7 +18,7 @@ Json = Any
 
 MURALLAS = {"type": "murallas"}
 # R-MWIN-1. A ruin is worth so much less than a city.
-_POINTS = {"laurels": 1, "landmarks": 2, "thriving": 1}
+_POINTS = {"laurels": 3, "landmarks": 2, "thriving": 1}
 _RUIN_LOSES = 1
 # R-EDICT-1: four of each kind, which its good pays.
 EDICTS = {
@@ -123,7 +123,7 @@ def main() -> Json:
         {"hex": DESERT, "seat": 1, "rank": 1},
         {"hex": _GROUND_OF_THE_TARGET, "seat": 2, "rank": 3},
     ]
-    part["raid"] |= {"day": 2, "attacks": 1, "scouted": False}
+    part["raid"] |= {"day": 2, "attacks": 0, "scouted": False}
     part["turn"] |= {"worked": [], "proclaimed": False, "masons": False}
     hand = cards(wood=3, brick=1, wool=2, wheat=3, ore=2, tile=2, ale=2, steel=2)
     return deal(state, hand)

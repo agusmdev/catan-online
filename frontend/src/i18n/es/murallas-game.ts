@@ -72,6 +72,8 @@ const points = (value: number) => count(value, { one: 'punto', other: 'puntos' }
  */
 export const wallsGame = (terms: Terms, rules: Rules) => {
   const { action_card: edict, banner, city, good, landmark, raid, road, ruin, supply, wall } = terms
+  /** What a laurel is worth, wherever one is won or in reach. */
+  const prize = `+${points(rules.laurelPoints)}`
   const quarters: Record<Quarter, string> = { works: 'Obra', fair: 'Feria', watch: 'Guardia' }
   const landmarks: Record<Quarter, string> = {
     works: 'Torre del Reloj',
@@ -97,6 +99,9 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
   const cityOf = (who: Who) => (who.me ? `tu ${city.one}` : `la ${city.one} de ${who.name}`)
   /** "de Ana" or "tuyo" */
   const of = (who: Who) => (who.me ? 'tuyo' : `de ${who.name}`)
+  /** "2 laureles (6 puntos)" */
+  const laurels = (value: number) =>
+    `${count(value, { one: 'laurel', other: 'laureles' })}${value ? ` (${points(value * rules.laurelPoints)})` : ''}`
   const raidName = capitalize(raid.the)
   /** Each way to help a city, as an order and as a name. */
   const wayNames: Record<Way['type'], { order: string; name: string }> = {
@@ -184,25 +189,27 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
         `Fuerza ${number(strength)} contra defensa ${number(value)}.`,
       holds: 'Resiste',
       falls: 'Cae',
-      laurel: (who: Who) => `Hoy resiste, y el laurel sería ${of(who)}.`,
+      laurel: (who: Who) => `Hoy resiste, y el laurel sería ${of(who)}: ${prize}.`,
       sacked: (value: number) => `Hoy cae y queda en ruinas. ${missing(value)} de defensa.`,
       /** Beside the board, in one line. */
-      holdsShort: (who: Who) => `Resiste · laurel para ${who.me ? 'ti' : who.name}`,
+      holdsShort: (who: Who) =>
+        `Resiste · laurel (+${number(rules.laurelPoints)}) para ${who.me ? 'ti' : who.name}`,
       fallsShort: (value: number) => `Cae · ${missing(value).toLowerCase()} de defensa`,
       /** What the reader can do about it. The panel says beside it how much is missing. */
       advice: {
         /** "Levanta una muralla (+3) o recluta un estandarte (+1)." */
-        save: (ways: Way[], isAll: boolean) => `${capitalize(waysList(ways, isAll, 'order'))}.`,
+        save: (ways: Way[], isAll: boolean, wins: boolean) =>
+          `${capitalize(waysList(ways, isAll, 'order'))}${wins ? ` y ganas el laurel: ${prize}` : ''}.`,
         ask_help: (most: number) =>
           most > 0
             ? `Con todo lo tuyo sumas ${number(most)}: busca quien te ayude.`
             : 'No puedes sumar más: busca quien te ayude.',
         keep_laurel: (value: number, ways: Way[], isAll: boolean) =>
-          `Suma ${number(value)} y el laurel es tuyo: ${waysList(ways, isAll, 'order')}.`,
+          `Suma ${number(value)} y el laurel es tuyo (${prize}): ${waysList(ways, isAll, 'order')}.`,
         take_laurel: (value: number, hasSome: boolean) =>
-          `Si llevas ${ranks(value)}${hasSome ? ' más' : ''}, el laurel es tuyo.`,
+          `Si llevas ${ranks(value)}${hasSome ? ' más' : ''}, el laurel es tuyo: ${prize}.`,
         too_far: (value: number, most: number) =>
-          `Para el laurel te faltan ${ranks(value)}, y puedes llevar ${number(most)}.`,
+          `Para el laurel (${prize}) te faltan ${ranks(value)}, y puedes llevar ${number(most)}.`,
         no_need: (owner: Who) => `${owner.name} no necesita ayuda: ahí no ganas el laurel.`,
       },
       /** The same in the strip of a small phone, which has room for five words. */
@@ -214,9 +221,10 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
               : waysList(ways.slice(0, 1), true, 'name')
           }`,
         ask_help: (value: number) => `${missing(value)}: pide ayuda`,
-        keep_laurel: (value: number) => `Con ${number(value)} más, laurel tuyo`,
+        keep_laurel: (value: number) =>
+          `Con ${number(value)} más, laurel (+${number(rules.laurelPoints)})`,
         take_laurel: (value: number, hasSome: boolean) =>
-          `Con ${ranks(value)}${hasSome ? ' más' : ''}, laurel tuyo`,
+          `Con ${ranks(value)}${hasSome ? ' más' : ''}, laurel (+${number(rules.laurelPoints)})`,
       },
       missing: (value: number) => `${missing(value)}.`,
       /** Where the defence comes from. */
@@ -253,7 +261,7 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
         if (!laurel) return `Resistió ${cityOf(owner)}: ${sum}.`
         const isOwn = laurel.me === owner.me && laurel.name === owner.name
         const saved = isOwn ? '' : did(laurel, 'La salvaste tú y ', 'la salvó y ')
-        const wins = `${laurel.me ? 'ganas' : 'gana'} el laurel${laurel.me ? `: +${points(rules.laurelPoints)}` : ''}.`
+        const wins = `${laurel.me ? 'ganas' : 'gana'} el laurel: ${prize}.`
         const who = isOwn && !laurel.me ? `${laurel.name} ` : ''
         return `Resistió ${cityOf(owner)}: ${sum}. ${capitalize(`${who}${saved}${wins}`)}`
       },
@@ -401,12 +409,12 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
     /** The numbers of a player. */
     seat: {
       title: 'Jugadores',
-      laurels: (value: number) => count(value, { one: 'laurel', other: 'laureles' }),
+      laurels,
       banners: (value: number) => `${banner.count(value)} en el tablero`,
-      /** For the results: "1 laurel, 1 ciudad próspera y 1 ciudad en ruinas". */
+      /** For the results: "1 laurel (3 puntos), 1 ciudad próspera y 1 ciudad en ruinas". */
       result: (had: { laurels: number; landmarks: number; thriving: number; ruins: number }) =>
         listAnd([
-          ...(had.laurels ? [count(had.laurels, { one: 'laurel', other: 'laureles' })] : []),
+          ...(had.laurels ? [laurels(had.laurels)] : []),
           ...(had.landmarks ? [landmark.count(had.landmarks)] : []),
           ...(had.thriving
             ? [
@@ -478,7 +486,7 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
       raid_attacked: (who: Who, strength: number, value: number, held: boolean) =>
         `${raidName} atacó ${cityOf(who)}: fuerza ${number(strength)} contra defensa ${number(value)}. ${held ? 'Resistió' : 'Cayó'}.`,
       laurel_won: (who: Who) =>
-        `${did(who, 'Ganaste', 'ganó')} un laurel por la defensa: ${points(rules.laurelPoints)}.`,
+        `${did(who, 'Ganaste', 'ganó')} un laurel por la defensa: ${prize}.`,
       city_ruined: (who: Who) =>
         `${who.me ? `Tu ${city.one}` : `La ${city.one} de ${who.name}`} quedó en ruinas.`,
       campaign_started: (campaign: number, target: Who | null) =>
@@ -521,7 +529,7 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
         },
         quarters: {
           title: `Con ellas abre barrios y ${landmark.many}`,
-          text: `${quarters.works} se paga con ${terms.tile.one}, ${quarters.fair} con ${terms.ale.one} y ${quarters.watch} con ${terms.steel.one}: ${listAnd(rules.quarterCost.map(number))} cartas. En cada barrio cabe su ${landmark.one}, único en la partida: ${number(rules.landmarkCost)} de cada ${good.one}.`,
+          text: `${quarters.works} (${terms.tile.one}), ${quarters.fair} (${terms.ale.one}) y ${quarters.watch} (${terms.steel.one}) cuestan ${listAnd(rules.quarterCost.map(number))} cartas. Qué da cada uno, en ${city.titleMany}. En cada barrio cabe su ${landmark.one}, único en la partida: ${number(rules.landmarkCost)} de cada ${good.one}.`,
         },
         edicts: {
           title: `Proclama un ${edict.one} por turno`,

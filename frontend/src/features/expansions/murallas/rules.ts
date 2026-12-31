@@ -4,10 +4,10 @@
  */
 export const RULES = {
   /** R-MWIN-1, R-MWIN-2 */
-  pointsToWin: 12,
+  pointsToWin: 13,
   thrivingPoints: 1,
   landmarkPoints: 2,
-  laurelPoints: 1,
+  laurelPoints: 3,
   /** R-RUIN-1 */
   ruinPoints: 1,
   /** R-QUART-2: goods for the first, the second and the third quarter of a city. */
@@ -31,7 +31,7 @@ export const RULES = {
   /** R-RAID-1, R-RAID-3, R-RAID-4, R-RAID-8 */
   campaigns: 9,
   attackDay: 6,
-  firstStrength: 5,
+  firstStrength: 6,
   /** What each attack adds to the next one. */
   strengthStep: 2,
   topStrength: 9,

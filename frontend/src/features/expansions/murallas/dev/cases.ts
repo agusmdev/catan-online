@@ -47,7 +47,7 @@ export function stepsFor(view: PublicView): GameEvent[][] {
     campaign: 4,
     target: corner < 0 ? null : corner,
   })
-  const attack = { type: 'raid_attacked', seat, corner: Math.max(0, corner), strength: 7 } as const
+  const attack = { type: 'raid_attacked', seat, corner: Math.max(0, corner), strength: 8 } as const
   return [
     [told({ type: 'good_made', seat, corner: Math.max(0, corner), good: 'tile' })],
     [told({ type: 'quarter_opened', seat, corner: Math.max(0, corner), quarter: 'fair' })],
@@ -73,7 +73,7 @@ export function stepsFor(view: PublicView): GameEvent[][] {
     [
       turn,
       last,
-      told({ ...attack, defence: 8, held: true }),
+      told({ ...attack, defence: 9, held: true }),
       told({ type: 'laurel_won', seat: 0 }),
       told({ type: 'banner_rose', seat: 1, hex, rank: 2 }),
       ...opened,
