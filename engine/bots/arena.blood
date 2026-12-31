@@ -41,9 +41,12 @@ struct Tally {
     sea: u64 = 0
     sea_won: u64 = 0
     walls: Walls = Walls {}
-    /// The longest answer of engine_legal, in bytes, and its moves.
-    legal_bytes: u64 = 0
-    legal_moves: u64 = 0
+    /// The longest answer of engine_legal, in bytes, and its moves. Of Murallas also with the richest hand in the same
+    /// places, how many of those there were, and how many of them were longer than 64 KB.
+    legal: (u64, u64) = (0, 0)
+    legal_rich: (u64, u64) = (0, 0)
+    legal_seen: u64 = 0
+    legal_over: u64 = 0
 }
 
 /// What games of Murallas came to.
@@ -58,6 +61,27 @@ struct Walls {
     /// landmarks, laurels and the longest road (R-MWIN-1).
     points: [u64; 6] = [0; 6]
     winners: [u64; 6] = [0; 6]
+}
+
+fn answer_size(view: engine.SeatView) -> (u64, u64) {
+    let legal = engine.legal_moves(view)
+    let count = legal.moves.len()
+    let w = std.bytes.Bytes.with_capacity(65536)
+    engine.LegalOutput.Ok(legal).write(mut w)
+    (w.len(), count)
+}
+
+/// The same place with the action cards that have the most targets, all to play, and 5 cards of each kind.
+fn walls_rich(view: engine.SeatView, mine: engine.MurallasView) -> engine.SeatView {
+    let rich = view.clone()
+    let actions = engine.MURALLAS_NO_ACTIONS
+    for card in [engine.MurallasActionCard.NewRoute, .ForcedBarter, .Levy, .Masons] { actions.by[card.index()] = 1 }
+    rich.own.expansion = .Some(.Murallas(actions))
+    rich.own.resources = engine.ResourceCounts { by: [5; 8] }
+    let part = mine.clone()
+    part.turn = engine.MURALLAS_NEW_TURN
+    rich.public.expansion = .Some(.Murallas(part))
+    rich
 }
 
 const SOURCES: [str; 6] = ["settlements", "cities", "ruins", "landmarks", "laurels", "road"]
@@ -194,13 +218,13 @@ fn play(letters: [u8], choice: Option<engine.ExpansionChoice>, trial: engine.Bot
                 let view = engine.views_seat(state, seat)
                 let bytes = dice.bytes(8)
                 if sizes && round == 1 {
-                    let legal = engine.legal_moves(view)
-                    let count = legal.moves.len()
-                    let w = std.bytes.Bytes.with_capacity(65536)
-                    engine.LegalOutput.Ok(legal).write(mut w)
-                    if w.len() > tally.legal_bytes {
-                        tally.legal_bytes = w.len()
-                        tally.legal_moves = count
+                    let seen = answer_size(view)
+                    if seen.0 > tally.legal.0 { tally.legal = seen }
+                    if view.public.murallas() is .Some(mine) && view.public.phase is .Main { .. } {
+                        let rich = answer_size(walls_rich(view, mine))
+                        if rich.0 > tally.legal_rich.0 { tally.legal_rich = rich }
+                        if rich.0 > 65536 { tally.legal_over += 1 }
+                        tally.legal_seen += 1
                     }
                 }
                 let from = std.perf.now_ns()
@@ -418,7 +442,7 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
             for card in engine.MURALLAS_ACTION_CARD_ALL { text.push(" ${card.code()} ${walls.cards[card.index()] * 10 / all}") }
             std.sys.Stdio.write_out("$text\n")?
         }
-        if sizes { std.sys.Stdio.write_out("longest answer of engine_legal ${tally.legal_bytes} bytes, ${tally.legal_moves} moves\n")? }
+        if sizes { std.sys.Stdio.write_out("longest answer of engine_legal ${tally.legal.0} bytes, ${tally.legal.1} moves | richest hands ${tally.legal_rich.0} bytes, ${tally.legal_rich.1} moves, ${tally.legal_over} of ${tally.legal_seen} over 64 KB\n")? }
         if voyage is .Some(_) {
             let each = std.num.max(tally.games * letters.len(), 1)
             std.sys.Stdio.write_out("each player x10: charts ${tally.steps[0] * 10 / each} dens ${tally.steps[1] * 10 / each} blooms ${tally.steps[2] * 10 / each} trust ${tally.steps[3] * 10 / each} ships ${tally.ships * 10 / each} | winners' mission points x10 ${tally.mission_points * 10 / std.num.max(tally.games, 1)}\n")?

@@ -1,0 +1,63 @@
+/// The bot of Murallas: whole games, and the choices that only this expansion asks for.
+namespace engine
+
+test "O-BOT-1, O-TIME-4 and R-MWIN-2: bots of every level finish games of 3 to 6 with legal moves alone" {
+    let tables: Vec<Vec<BotLevel>> = [[.Easy, .Medium, .Hard], [.Hard, .Easy, .Medium, .Easy], [.Medium, .Hard, .Easy, .Medium, .Easy], [.Easy, .Hard, .Medium, .Easy, .Hard, .Medium]]
+    for levels in tables {
+        let done = bot_test_game(levels, .Variable, levels.len(), .Some(.Murallas))
+        assert done.0 > 100 && done.1.phase is .Finished { turn } && done.1.points(turn.active) >= 14 && state_is_sound(done.1)
+    }
+}
+
+priv fn murallas_test_choice(state: State, seat: u8) -> Option<Move> { bot_choose(views_seat(state, seat), bot_style(.Medium), [0, 0, 0, 0, 0, 0, 0, 0]) }
+
+priv fn murallas_test_chosen(state: State, seat: u8, move_: MurallasMove) -> bool { murallas_test_choice(state, seat) == .Some(.Expansion(.Murallas(move_))) }
+
+test "O-BOT-1 and R-MARK-3: a bot takes a landmark before anything else, and puts it behind a wall" {
+    let state = murallas_test_main()
+    state.receive(0, ResourceCounts { by: [2, 2, 2, 2, 2, 3, 1, 0] })
+    murallas_test_levels(mut state, 0, [2, 0, 0])
+    murallas_test_change(mut state, |mut mine| mine.walls = [40])
+    assert murallas_test_chosen(state, 0, .Improve { branch: .Works, site: .Some(40) })
+}
+
+test "O-BOT-1 and R-RAID-8: a bot gives up a wall, or else the city without a landmark" {
+    let state = murallas_test_main()
+    murallas_test_levels(mut state, 0, [3, 0, 0])
+    let poor: u8 = if corner_pips(state.board, 31) < corner_pips(state.board, 40) { 31 } else { 40 }
+    let rich: u8 = 71 - poor
+    murallas_test_change(mut state, |mut mine| mine.landmarks.by[0] = .Some(MurallasLandmark { seat: 0, corner: poor }))
+    state.phase = .Expansion { turn: fixture_turn(), phase: .Murallas(.Sack { dice: [2, 3], pending: [0] }) }
+    assert murallas_test_chosen(state, 0, .YieldCity(rich))
+    murallas_test_change(mut state, |mut mine| mine.walls = [poor])
+    assert murallas_test_chosen(state, 0, .YieldCity(poor))
+}
+
+test "O-BOT-1 and R-BAN-7: a bot withdraws its banner to where nobody can settle" {
+    let state = murallas_test_main()
+    murallas_test_roads(mut state, 3, [36, 28, 20])
+    murallas_test_banner(mut state, 30, 0, 2, false)
+    state.phase = .Expansion { turn: fixture_turn(), phase: .Murallas(.Retreat { dice: [2, 3], seat: 3, rank: 1, origin: 30 }) }
+    // 18 is next to nobody. 13 is next to the settlement on 9, and comes first anyway; 24 is next to 19.
+    assert murallas_test_chosen(state, 3, .Retreat(13))
+}
+
+test "O-BOT-1 and R-GOOD-3: a bot puts back the goods that it cannot use first, and keeps those of the next level" {
+    let state = murallas_test_main()
+    state.receive(0, ResourceCounts { by: [0, 0, 0, 2, 2, 5, 0, 1] })
+    murallas_test_levels(mut state, 0, [4, 0, 0])
+    state.phase = .Discard { turn: fixture_turn(), dice: [3, 4], pending: [0] }
+    assert murallas_test_choice(state, 0) == .Some(.Discard(cards_of(.Tile, 5)))
+    // The good that pays for its next level is worth more than a wood.
+    let offer = murallas_test_main()
+    offer.receive(1, cards_of(.Steel, 1))
+    let asked = fixture_play(offer, 0, .OfferTrade { give: cards_of(.Wood, 1), get: cards_of(.Steel, 1) }, MURALLAS_TEST_QUIET.to_vec())?.state
+    assert murallas_test_choice(asked, 1) is .Some(answer) && answer is .DeclineTrade { .. }
+}
+
+test "O-BOT-1 and R-BAN-8: a bot chases a robber who costs it much" {
+    let state = murallas_test_main()
+    murallas_test_banner(mut state, 36, 0, 1, true)
+    state.robber = 15
+    assert murallas_test_chosen(state, 0, .ChaseRobber(36))
+}
