@@ -56,7 +56,10 @@ print_env() {
 # ---- Checks: each prints the version it found, or fails ----
 
 major() { sed -nE 's/.*[Vv]ersion ([0-9]+)\..*|^v([0-9]+)\..*|.*LLD ([0-9]+)\..*/\1\2\3/p' | head -1; }
-missing_libs() { LD_LIBRARY_PATH="$1" ldd "$2" 2>/dev/null | awk '/not found/ { print $1 }' | sort -u; }
+missing_libs() { # ldd knows only the programs of this processor, and the loader any of its own
+  { LD_LIBRARY_PATH="$1" ldd "$2" || LD_LIBRARY_PATH="$1" LD_TRACE_LOADED_OBJECTS=1 /lib64/ld-linux-x86-64.so.2 "$2"; } 2>/dev/null |
+    awk '/not found/ { print $1 }' | sort -u
+}
 
 check_bun() { [ "$("$BIN/bun" --version)" = "$BUN" ] && [ -x "$BIN/bunx" ] && echo "$BUN"; }
 check_uv() { [[ "$("$BIN/uv" --version)" = "uv $UV"* ]] && [ -x "$BIN/uvx" ] && echo "$UV"; }
