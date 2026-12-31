@@ -27,7 +27,7 @@ pub fn bot_robber_hex(b: BotSight, view: SeatView, mut luck: BotLuck) -> u8 {
     let best: i64 = 0 - 1_000_000_000
     let pick: u8 = 0
     for hex in 0..hexes_on(b.frame) {
-        if hex == view.public.robber { continue }
+        if hex == view.public.robber || !view.public.board.hexes[hex].is_land() { continue }
         let score = bot_robber_score(b, view, hex)
         // A beginner knows what hurts, not whom.
         if b.style.beginner { score = score * (40 + luck.below(60)) / 100 }
@@ -37,6 +37,15 @@ pub fn bot_robber_hex(b: BotSight, view: SeatView, mut luck: BotLuck) -> u8 {
         }
     }
     pick
+}
+
+/// What the best place for the robber is worth.
+pub fn bot_robber_best(b: BotSight, view: SeatView) -> i64 {
+    let best: i64 = 0 - 1_000_000_000
+    for hex in 0..hexes_on(b.frame) {
+        if hex != view.public.robber && view.public.board.hexes[hex].is_land() { best = std.num.max(best, bot_robber_score(b, view, hex)) }
+    }
+    best
 }
 
 priv fn bot_robber_score(b: BotSight, view: SeatView, hex: u8) -> i64 {

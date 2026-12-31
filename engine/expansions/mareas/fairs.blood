@@ -25,23 +25,11 @@ pub fn mareas_fairs(mut s: Step, turn: Turn, dice: [u8; 2]) -> bool {
     true
 }
 
-/// How many cards this seat still chooses.
-pub fn mareas_owed_to(phase: MareasPhase, seat: u8) -> u8 {
-    match phase {
-        .ChooseGood { owed, .. } => {
-            for one in owed {
-                if one.seat == seat { return one.count }
-            }
-            0
-        }
-    }
-}
-
 /// One card. `main` starts after the last, or when the supply runs out (R-MAR-22).
 pub fn mareas_choose(mut s: Step, resource: Resource) {
     let .Expansion { turn, phase } = s.state.phase else { return }
     let .Mareas { phase: one } = phase else { return }
-    let .ChooseGood { dice, owed } = one
+    let .ChooseGood { dice, owed } = one else { return }
     s.state.receive(s.seat, cards_of(resource, 1))
     s.log.tell(.Expansion(.Mareas(.GoodChosen { seat: s.seat, resource })))
     let left: Vec<GoodsOwed> = []

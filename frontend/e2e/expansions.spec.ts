@@ -43,7 +43,7 @@ test('the screen shows a board with sea, and says what lies where', async ({ api
   await page.goto(`/partida/${game_id}`)
   const board = page.getByRole('region', { name: t.board.label })
   await expect(board.getByRole('listitem').filter({ hasText: /^Fila 4:.*mar/ })).toHaveCount(1)
-  await expect(board.getByText(/feria/).first()).toBeAttached()
+  await expect(board.getByText(new RegExp(t.terms.fair.one)).first()).toBeAttached()
 })
 
 test('a room for a duel has two places, and the open road needs a variant', async ({

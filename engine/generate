@@ -52,6 +52,7 @@ PATTERNS = {
 # Enums written inside an event, which need a name in Blood.
 INLINE_ENUMS = {
     ("EventRoadBuilt", "source"): "RoadSource",
+    ("MareasEventShipBuilt", "source"): "RoadSource",
     ("EventSettlementBuilt", "source"): "SettlementSource",
     ("PhaseMoveRobber", "cause"): "RobberCause",
     ("ViewPhaseMoveRobber", "cause"): "RobberCause",
@@ -600,6 +601,11 @@ def board():
         f"/// Pips of each number, 0 to 12 (O-TIME-2).\npub const PIPS: [u8; 13] = {BOARD['pips']}",
         *(f"/// What a {k.replace('_', ' ')} costs (R-BLD-1).\npub const COST_{k.upper()}: ResourceCounts = {counts(v)}" for k, v in BOARD["costs"].items()),
     ]
+    mareas = BOARD["mareas"]
+    parts += [f"/// What a {k} costs (contracts/mareas.md).\npub const MAREAS_COST_{k.upper()}: ResourceCounts = {counts(mareas[k])}" for k in ("ship", "strike")]
+    arms = [f"        .{camel(k)} => {v}" for k, v in mareas["points_to_win"].items()]
+    parts.append("\n".join(["/// R-MAR-1.", "pub fn mareas_points_to_win(scenario: MareasScenario) -> u32 {", "    match scenario {", *arms, "    }", "}"]))
+    parts.append(f"/// Ships of each player (R-MAR-10).\npub const MAREAS_SHIPS: u8 = {mareas['ships']}")
     arms = [f"        .{camel(t)} => .{camel(r)}" for t, r in BOARD["terrain_resources"].items()]
     totals = BOARD["pieces"]
     parts.append("/// How many pieces a player has of each kind, on the board or left.\n@derive(Copy, Eq)\npub struct Pieces { pub roads: u8, pub settlements: u8, pub cities: u8 }")

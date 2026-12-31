@@ -2,12 +2,15 @@ import { useId } from 'react'
 import { Select } from '@/components/ui/select'
 import { t } from '@/i18n/es'
 import {
+  BOARD,
   MAREAS_SCENARIO_VALUES,
   type MareasChoice,
   type MareasScenario,
 } from '@/lib/engine/contract'
 
 const text = t.mareas
+/** R-MAR-1. The view of a game brings its own; a room has none yet. */
+const MAREAS_POINTS = BOARD.mareas.points_to_win
 
 /** The scenario of the room, with what it is about. */
 export function ScenarioChoice({
@@ -39,7 +42,8 @@ export function ScenarioChoice({
         ))}
       </Select>
       <p id={`${id}-note`} className="mt-1 text-sm text-muted-foreground">
-        {text.scenarios[choice.scenario].about}
+        {text.scenarios[choice.scenario].about} {text.scenarios[choice.scenario].goal}{' '}
+        {text.toWin(MAREAS_POINTS[choice.scenario])}
       </p>
     </div>
   )
