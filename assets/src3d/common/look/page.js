@@ -305,7 +305,7 @@ const VOYAGES = [
   ['tile_uncharted', 'tile_uncharted', '', 'tile_village_veluma', 'terrain_forest_a'],
   ['tile_village_nerevi', '', 'terrain_pasture_a', '', 'tile_grove', 'tile_uncharted'],
   ['terrain_fields_a', 'terrain_hills_a', '', 'tile_village_oskani', 'terrain_desert_a'],
-  ['terrain_forest_b', 'tile_infirmary', '', 'terrain_fields_b'],
+  ['terrain_forest_b', 'terrain_mountains_b', '', 'terrain_fields_b'],
 ]
 function voyages() {
   const scene = new THREE.Scene()
@@ -348,6 +348,8 @@ function voyages() {
   for (const [k, colour] of ['blue', 'red', 'orange', 'white', 'blue', 'red'].entries()) ship(3, 2, (k % 2) * 0.56 - 0.28, Math.floor(k / 2) * 0.42 - 0.42, 0, colour, k % 2 ? crew.slice(0, 2) : [['cargo_settlers', 1]])
   put(scene, 'raider', at(1, 2)[0], at(1, 2)[1] + 0.05, { y: -0.1, turn: 0.2 })
   ship(4, 2, 0.1, 0.25, 0.1, 'white', crew.slice(1))
+  // The fever on each of the five terrains, in the place of the robber.
+  if (nodes.has('fever')) for (const [row, i] of [[0, 2], [2, 2], [3, 0], [3, 1], [4, 0]]) put(scene, 'fever', at(row, i)[0] - 0.42, at(row, i)[1])
   const [dx, dz] = at(0, 3)
   for (const [k, colour] of ['blue', 'red', 'white'].entries()) put(scene, 'crew_marker', dx - 0.5 + k * 0.1, dz + (k % 2) * 0.09 - 0.03, { colour })
   return scene

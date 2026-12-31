@@ -1,4 +1,4 @@
-"""Pieces of the players, the cargo on deck, and the raider. Each function gives one Part that stands on Z = 0.
+"""Pieces of the players, the cargo on deck, the raider and the fever. Each function gives one Part that stands on Z = 0.
 
 The deck of `voyager` has three holds in a row. A thing of the cargo stands with its origin at a hold:
 
@@ -8,14 +8,14 @@ The deck of `voyager` has three holds in a row. A thing of the cargo stands with
     3      (-0.140, -0.018, 0.066)  (-0.140, 0.066, 0.018)     at the stern
 
 `cargo_settlers` takes two holds: it stands in the middle between them, at x = -0.0125 (1 and 2) or -0.0975 (2 and 3).
-A ship has two holds, and three for a friend of the Oskani: fill them from 1 to 3.
+Fill them from 1 to 3.
 
 Each is also built for the low level, with fewer sides and the same outline: `few` says how many. The pieces of a player also have the plain blocks that the outline in the game goes around: `m.solid`, as in ../pieces.
 """
 import math
 
 import mesh
-from mesh import LEVEL, Part, box
+from mesh import LEVEL, Part, box, crown
 from shapes import TAU, Piece, beam, extrude, hull, sheet, shell
 
 DECK = 0.066
@@ -294,5 +294,26 @@ def raider():
     return part
 
 
+# ---------------------------------------------------------------- the fever
+
+def fever():
+    """A brazier on three legs. Its smoke has the colour of sickness, arches to the left, away from the number, and sinks
+    to the field. It has to come down again: smoke that stays up over the bowl looks like a tree in bloom from far away,
+    and an upright column like somebody in a cloak."""
+    part, low = Part(), LEVEL["low"]
+    for i in range(3):
+        a = TAU * (i + 0.25) / 3
+        c, s = math.cos(a), math.sin(a)
+        part.put(tube([(c * 0.108, s * 0.108, 0), (c * 0.060, s * 0.060, 0.090)], [0.0125, 0.0105], 5, "iron"))
+    bowl = [(0.030, 0.056), (0.082, 0.082), (0.108, 0.128), (0.108, 0.148), (0, 0.136)] if low else [(0.030, 0.056), (0.082, 0.082), (0.096, 0.122), (0.110, 0.126), (0.110, 0.146), (0.088, 0.146), (0, 0.136)]
+    part.put(lathe(bowl, 11, ["brass"] * (len(bowl) - 2) + ["ember"]))
+    plume = [(0.012, 0.0, 0.172, 0.060), (0.030, 0.0, 0.236, 0.062), (-0.004, 0.010, 0.300, 0.070), (-0.074, -0.008, 0.326, 0.062), (-0.136, 0.010, 0.290, 0.066), (-0.178, -0.010, 0.226, 0.052),
+             (-0.196, 0.0, 0.160, 0.050), (-0.200, -0.010, 0.098, 0.042), (-0.176, -0.030, 0.050, 0.046), (-0.120, -0.062, 0.034, 0.034)]
+    smoke = crown(plume, "fever_smoke", 96 if low else 240, voxel=0.013, lump=0.011, seed=3)
+    smoke.v = [(x, y, max(z, 0.0)) for x, y, z in smoke.v]
+    part.put(smoke)
+    return part
+
+
 PIECES = {"wharf": wharf, "voyager": voyager, "crew_marker": crew_marker, "cargo_settlers": cargo_settlers, "cargo_crew": cargo_crew,
-          "cargo_crate": cargo_crate, "cargo_bloom": cargo_bloom, "raider": raider}
+          "cargo_crate": cargo_crate, "cargo_bloom": cargo_bloom, "raider": raider, "fever": fever}
