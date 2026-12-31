@@ -86,11 +86,9 @@ priv fn caravan_best_card(b: BotSight, view: SeatView) -> (Resource, i64) {
 /// than that loses to the ones who keep their cards.
 priv fn caravan_lantern(b: BotSight) -> i64 { 500 / lanterns_a_point(b.seats.to_u64()).to_i64() }
 
-/// What a camp on this corner is worth to the seat: its lanterns, and the cards that the hexes around will give until
-/// the caravan goes on.
+/// What a camp on this corner is worth to the seat: the cards that the hexes around will give until the caravan goes on.
 priv fn caravan_camp_worth(b: BotSight, corner: u8) -> i64 {
     let worth: i64 = 0
-    if b.buildings[corner] is .Some(building) { worth += caravan_side(b, building.seat, lanterns_wanted(building).to_i64() * caravan_lantern(b)) }
     for hex in corner_hexes(b.frame, corner) {
         for spot in hex_corners(b.frame, hex) {
             if b.buildings[spot] is .Some(building) { worth += caravan_side(b, building.seat, 40) }

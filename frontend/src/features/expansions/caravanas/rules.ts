@@ -75,7 +75,7 @@ export const PRICE = { cardCoins: 6, pavingCoins: 4, cardFavours: 2, settlersFav
 export const SETTLERS = 2
 
 /** CF-LAN-8. */
-export const lanternsForPoint = ({ players }: PublicView) => (players.length > 4 ? 2 : 4)
+export const lanternsForPoint = ({ players }: PublicView) => (players.length > 4 ? 2 : 3)
 
 /** The part of Caravanas in a view, or null in any other game. */
 export const caravanasOf = ({ expansion }: PublicView): CaravanasView | null =>

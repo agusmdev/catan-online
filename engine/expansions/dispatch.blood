@@ -455,7 +455,7 @@ pub fn PublicView.spares(all: PublicView, seat: u8) -> bool {
 pub fn expansion_has_three(state: State, seat: u8) -> bool {
     let .Some(own) = state.caravanas() else { return false }
     let active: Option<u8> = if state.phase.turn() is .Some(turn) { .Some(turn.active) } else { .None }
-    caravanas_has_three(own, state.buildings, seat, active)
+    caravanas_has_three(own, state.buildings, state.roads, seat, active)
 }
 
 /// A part of a turn started. The phase is set, and the expansion may set another one.

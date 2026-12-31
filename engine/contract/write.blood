@@ -2667,15 +2667,10 @@ pub fn CaravanasEvent.write(v: CaravanasEvent, mut w: std.bytes.Bytes) {
             w.push_u64(lanterns.to_u64())
             w.push_str("}")
         }
-        .CaravanCamped { corner, lanterns } => {
+        .CaravanCamped { corner } => {
             w.push_str("{\"type\":\"caravan_camped\",\"corner\":")
             w.push_u64(corner.to_u64())
-            w.push_str(",\"lanterns\":[")
-            for i_0 in 0..lanterns.len() {
-                if i_0 > 0 { w.push_byte(',') }
-                lanterns[i_0].write(mut w)
-            }
-            w.push_str("]}")
+            w.push_str("}")
         }
         .ShipCame { hex, bundles, wrecked, beacon, gains } => {
             w.push_str("{\"type\":\"ship_came\",\"hex\":")

@@ -124,6 +124,14 @@ pub fn duel_can_grow(buildings: [Option<Building>], roads: [Option<u8>]) -> bool
     false
 }
 
+/// Whether a road of the seat touches a settlement of the settlers, who then barter with it (CF-DUEL-6).
+pub fn duel_barters(buildings: [Option<Building>], roads: [Option<u8>], seat: u8) -> bool {
+    for corner in 0..buildings.len().to_u8() {
+        if buildings[corner] is .Some(building) && building.seat == DUEL_SETTLERS && corner_on_own_road(roads, seat, corner) { return true }
+    }
+    false
+}
+
 priv fn duel_grown(mut s: Step) {
     let .Expansion { turn, phase: outer } = s.state.phase else { return }
     let .Caravanas { phase } = outer else { return }

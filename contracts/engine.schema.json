@@ -1547,16 +1547,9 @@
       "type": "object",
       "properties": {
         "type": {"const": "caravan_camped"},
-        "corner": {"$ref": "#/$defs/Corner", "description": "Where."},
-        "lanterns": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/CaravanasSeatCount"},
-          "minItems": 0,
-          "maxItems": 6,
-          "description": "Lanterns received. In ascending order of seat, without those with none."
-        }
+        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
       },
-      "required": ["type", "corner", "lanterns"],
+      "required": ["type", "corner"],
       "additionalProperties": false
     },
     "CaravanasEventShipCame": {

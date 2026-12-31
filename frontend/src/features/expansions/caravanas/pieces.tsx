@@ -137,6 +137,7 @@ function offers({
           icon: ICON.bridge,
           cost: COST.bridge,
           left: view.players[seat].roads_left,
+          needs: act.needs.bridge,
         },
         {
           piece: 'mill',
@@ -144,6 +145,7 @@ function offers({
           icon: ICON.mill,
           cost: COST.mill,
           left: MOST.mills - own(things.mills),
+          needs: act.needs.mill,
         },
       ]
     case 'coast_fires': {
@@ -155,9 +157,18 @@ function offers({
           icon: ICON.rider,
           cost: COST.rider,
           left: MOST.riders - riders,
+          needs: act.needs.recruit,
         },
         ...(riders > 0
-          ? [{ piece: 'ride', name: act.ride, icon: ICON.rider, cost: text.free }]
+          ? [
+              {
+                piece: 'ride',
+                name: act.ride,
+                icon: ICON.rider,
+                cost: text.free,
+                needs: act.needs.ride,
+              },
+            ]
           : []),
       ]
     }
@@ -168,8 +179,18 @@ function offers({
           name: act.drive,
           icon: ICON.wagon,
           cost: text.strength(table.wagons[seat].strength),
+          needs: act.needs.drive,
         },
-        { piece: 'pave', name: act.pave, icon: ICON.wagon, cost: text.coins(PRICE.pavingCoins) },
+        {
+          piece: 'pave',
+          name: act.pave,
+          icon: ICON.wagon,
+          cost: text.coins(PRICE.pavingCoins),
+          needs:
+            table.coins[seat] < PRICE.pavingCoins
+              ? act.missingCoins(PRICE.pavingCoins - table.coins[seat])
+              : act.needs.pave,
+        },
       ]
     default:
       return []

@@ -168,7 +168,7 @@ test "CF-GEN-1 to CF-GEN-3: who trails is spared, and still gets a card" {
     assert after.players[0].resources.of(.Ore) == 0
 }
 
-test "CF-GUILD-1: points for 2:1 ports of two and of three resources" {
+test "CF-GUILD-1: points for 2:1 ports of two and of four resources" {
     let state = laid(.OpenRoad, CaravanasVariants { harbour_guild: true, ..plain() })
     let any: u8 = 0
     let ports: Vec<[u8; 2]> = []
@@ -186,7 +186,7 @@ test "CF-GUILD-1: points for 2:1 ports of two and of three resources" {
     state.buildings[ports[1][0]] = .Some(mine)
     assert state.public_points(0) == 6 + 1
     state.buildings[ports[2][0]] = .Some(mine)
-    assert state.public_points(0) == 7 + 2
+    assert state.public_points(0) == 7 + 1
     state.buildings[ports[3][0]] = .Some(mine)
     assert state.public_points(0) == 8 + 2
 }
@@ -338,39 +338,38 @@ test "CF-LAN-4: the way of a march" {
     assert answer(near, 0, .LeadCaravan(first)) == "illegal_target CF-LAN-4"
 }
 
-test "CF-LAN-5, CF-LAN-6: the guide sells to the others, and the camp pays whose village it is" {
+test "CF-LAN-5, CF-LAN-6: the guide sells to the others, and a camp gives no lanterns" {
     let state = leading(2)?
     let there = own(.LeadCaravan(edge_between(.Small, 29, 35) ?? 0))
     let sold = play(state, 0, there, [])?
     assert table(sold) is .Lanterns { lanterns, .. } && lanterns == [1, 0, 0, 0]
     let camp = play(sold, 0, own(.Camp), [])?
-    assert camp.phase is .Roll { .. } && table(camp) is .Lanterns { lanterns, caravan, .. } && caravan == 29 && lanterns == [1, 0, 0, 1]
+    assert camp.phase is .Roll { .. } && table(camp) is .Lanterns { lanterns, caravan, .. } && caravan == 29 && lanterns == [1, 0, 0, 0]
     state.buildings[29] = .Some(Building { seat: 3, piece: .City })
     let city = play(play(state, 0, there, [])?, 0, own(.Camp), [])?
-    assert table(city) is .Lanterns { lanterns, .. } && lanterns == [2, 0, 0, 2]
-    // The own village buys nothing, but a camp there pays. The own road 40-44 gives nothing.
+    assert table(city) is .Lanterns { lanterns, .. } && lanterns == [2, 0, 0, 0]
+    // The own village buys nothing, and the own road 40-44 gives nothing.
     let home = play(state, 0, own(.LeadCaravan(edge_between(.Small, 35, 40) ?? 0)), [])?
     assert table(home) is .Lanterns { lanterns, .. } && lanterns == [0, 0, 0, 0]
     let rest = play(home, 0, own(.Camp), [])?
-    assert table(rest) is .Lanterns { lanterns, .. } && lanterns == [1, 0, 0, 0]
-    // Nor does a village next to the camp: 39 of seat 1 and 40 are both one edge from 44.
+    assert table(rest) is .Lanterns { lanterns, .. } && lanterns == [0, 0, 0, 0]
     let far = play(home, 0, own(.LeadCaravan(edge_between(.Small, 40, 44) ?? 0)), [])?
     assert far.phase is .Roll { .. } && table(far) is .Lanterns { lanterns, .. } && lanterns == [0, 0, 0, 0]
 }
 
-test "CF-LAN-8: four lanterns are a point, and two at a large table" {
-    let state = laid(.Lanterns { caravan: 24, lanterns: [3, 4, 9, 0], guide: .None }, plain())
+test "CF-LAN-8: three lanterns are a point, and two at a large table" {
+    let state = laid(.Lanterns { caravan: 24, lanterns: [2, 3, 7, 0], guide: .None }, plain())
     assert [state.public_points(seat) for seat in 0..4u8] == [2, 3, 4, 2]
-    assert lanterns_a_point(4) == 4 && lanterns_a_point(5) == 2
+    assert lanterns_a_point(4) == 3 && lanterns_a_point(5) == 2
 }
 
 test "R-WIN-3: the guide who wins with a lantern does not camp" {
     let state = leading(1)?
     nearly(mut state, 11)
     assert state.public_points(0) == 11
-    state.set_table(.Lanterns { caravan: 35, lanterns: [3, 0, 0, 0], guide: .Some(0) })
+    state.set_table(.Lanterns { caravan: 35, lanterns: [2, 0, 0, 0], guide: .Some(0) })
     let after = play(state, 0, own(.LeadCaravan(edge_between(.Small, 29, 35) ?? 0)), [])?
-    assert after.phase is .Finished { .. } && table(after) is .Lanterns { lanterns, .. } && lanterns == [4, 0, 0, 0]
+    assert after.phase is .Finished { .. } && table(after) is .Lanterns { lanterns, .. } && lanterns == [3, 0, 0, 0]
 }
 
 test "CF-LAN-7: the hexes at the camp give one more card" {
@@ -587,6 +586,14 @@ test "CF-DUEL-4, CF-DUEL-5: favours for who is behind" {
     assert table(after) is .Duel { favours } && favours == [4, 2]
     let asked = play(state, 0, own(.AskFavour(.Ore)), [])?
     assert table(asked) is .Duel { favours } && favours == [2, 1] && asked.players[0].resources.of(.Ore) == 1
+}
+
+test "CF-DUEL-6: a road to a village of the settlers trades at 3:1" {
+    let state = duelling([0, 0])
+    assert !views_public(state).players[0].rates.by[4].contains(3)
+    let way = [edge for edge in corner_edges(.Small, 17) if state.roads[edge].is_none()]
+    state.roads[way[0]] = .Some(0)
+    assert views_public(state).players[0].rates.by[4].contains(3) && !views_public(state).players[1].rates.by[4].contains(3)
 }
 
 test "CF-DUEL-5: a favour calls the settlers, and then the action phase goes on" {

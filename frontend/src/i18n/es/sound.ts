@@ -119,7 +119,7 @@ export const sound = (terms: Terms) => ({
         rider: 'Un jinete llega o cabalga.',
         beacon: 'Alguien enciende una fogata en la costa.',
         wagon: 'Un carro avanza un tramo.',
-        workshop: 'Un carro carga o entrega un encargo, o un camino empedrado llega a un taller.',
+        workshop: 'Un carro carga o entrega un encargo, o empiedra hasta un taller.',
         chronicle: 'Se descubre la crónica del turno.',
         favour: 'Alguien recibe o gasta un favor.',
         settlers: 'Los colonos libres construyen.',

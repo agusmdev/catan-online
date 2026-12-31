@@ -27,7 +27,7 @@ export const ICON: Record<CaravanasEvent['type'], SignName> = {
   bid_placed: 'caravan',
   bids_opened: 'caravan',
   caravan_led: 'caravan',
-  caravan_camped: 'lantern',
+  caravan_camped: 'caravan',
   ship_came: 'bundle',
   rider_recruited: 'rider',
   rider_rode: 'rider',
@@ -66,9 +66,7 @@ export function soundOf(event: CaravanasEvent): CaravanasSound | null {
     case 'bid_placed':
       return 'bid'
     case 'caravan_led':
-      return 'caravan'
-    case 'caravan_camped':
-      return event.lanterns.length > 0 ? 'lantern' : null
+      return event.lanterns > 0 ? 'lantern' : 'caravan'
     case 'ship_came':
       return 'ship'
     case 'rider_recruited':

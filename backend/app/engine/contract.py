@@ -1087,8 +1087,6 @@ class CaravanasEventCaravanCamped(TypedDict):
     type: Literal["caravan_camped"]
     # Where.
     corner: Corner
-    # Lanterns received. In ascending order of seat, without those with none.
-    lanterns: Annotated[list[CaravanasSeatCount], Field(min_length=0, max_length=6)]
 
 
 # A merchant ship came to the coast (CF-FIRE-1, CF-FIRE-2). Audience: `everyone`.
