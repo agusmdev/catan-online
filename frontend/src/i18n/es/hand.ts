@@ -1,8 +1,8 @@
 import { capitalize, count, listOr, number, plural } from '../format'
-import type { ResourceCode, Terms } from '../terms'
+import type { CardCode, ResourceCode, Terms } from '../terms'
 import { resourceList } from './game'
 
-type Amounts = Partial<Record<ResourceCode, number>>
+type Amounts = Partial<Record<CardCode, number>>
 type Buildable = 'road' | 'settlement' | 'city' | 'development'
 type Playable = 'knight' | 'road_building' | 'year_of_plenty' | 'monopoly'
 

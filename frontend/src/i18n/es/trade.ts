@@ -1,8 +1,8 @@
 import { capitalize, listAnd, listOr, number, plural } from '../format'
-import type { ResourceCode, Terms } from '../terms'
+import type { CardCode, ResourceCode, Terms } from '../terms'
 import { resourceList } from './game'
 
-type Amounts = Partial<Record<ResourceCode, number>>
+type Amounts = Partial<Record<CardCode, number>>
 
 /** Trades with other players and with the supply. */
 export const trade = (terms: Terms) => {

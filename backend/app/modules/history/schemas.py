@@ -5,6 +5,7 @@ Everything here is public once a game ended, except ``ReplayStep``: it is for on
 
 import uuid
 from datetime import datetime
+from typing import NotRequired, TypedDict
 
 from pydantic import BaseModel
 
@@ -43,14 +44,18 @@ class MatchResponse(BaseModel):
     rating_change: MatchRatingChange | None  # Null in a private game.
 
 
-class ResourceTotals(BaseModel):
-    """Cards over a whole game: more than the 19 that ``ResourceCounts`` allows."""
+class ResourceTotals(TypedDict):
+    """Cards over a whole game: more than the 19 that ``ResourceCounts`` allows. Like
+    there, a good without cards has no key."""
 
     wood: int
     brick: int
     wool: int
     wheat: int
     ore: int
+    tile: NotRequired[int]
+    ale: NotRequired[int]
+    steel: NotRequired[int]
 
 
 class DiceCount(BaseModel):

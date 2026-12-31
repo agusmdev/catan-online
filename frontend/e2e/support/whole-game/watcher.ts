@@ -61,6 +61,7 @@ const EVENT: Record<GameEvent['type'], string[]> = {
   trade_completed: ['seat', 'partner', 'give', 'get'],
   award_changed: ['award', 'previous', 'holder'],
   expansion: ['event'],
+  expansion_secret: ['event'],
   game_finished: ['winner', 'results'],
 }
 const PUBLIC = [
