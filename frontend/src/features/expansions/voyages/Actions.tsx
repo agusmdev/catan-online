@@ -8,7 +8,7 @@ import { t } from '@/i18n/es'
 import type { IconName } from '@/lib/art'
 import type { Hex, PublicView, VoyagesGame, VoyagesMove } from '@/lib/engine/contract'
 import { movesIn, send } from './moves'
-import { sailStep, scoutStep } from './pieces'
+import { landStep, sailStep, scoutStep } from './pieces'
 
 const text = t.voyages.act
 
@@ -36,6 +36,9 @@ function labelOf(move: Action, all: Action[], view: PublicView, game: VoyagesGam
   if (move.type === 'storm') {
     const place = hexName(view.board, move.hex)
     return same.length > 1 ? text.of(label, place) : label
+  }
+  if (move.type === 'chase' && game.raiders.length > 1) {
+    return text.byShip(move.ship + 1, text.chaseNumber(move.raider + 1))
   }
   const { ships } = game.players[seat]
   const target = targetOf(move, game)
@@ -68,33 +71,34 @@ export function Actions({
   const own = (play.moves?.moves ?? []).flatMap(move =>
     move.type === 'expansion' && move.move.type === 'voyages' ? [{ ...move, move: move.move }] : []
   )
-  const [sail, scout] = [sailStep(own), scoutStep(own)]
+  const steps = [
+    ['sail', 'voyages/sail', sailStep(own)],
+    ['scout', 'voyages/mission-charts', scoutStep(own)],
+    ['found', 'voyages/settlers', landStep(own)],
+  ] as const
   const actions = movesIn(play.moves?.moves ?? []).filter(isAction)
   return (
     <>
-      <Button
-        variant="secondary"
-        className={className}
-        disabled={sail === null || play.busy}
-        onClick={() => sail && onPlace(sail)}
-      >
-        <SheetIcon name="voyages/sail" className="size-6 shrink-0" />
-        {text.sail}
-      </Button>
-      {scout && (
-        <Button
-          variant="secondary"
-          className={className}
-          disabled={play.busy}
-          onClick={() => onPlace(scout)}
-        >
-          <SheetIcon name="voyages/mission-charts" className="size-6 shrink-0" />
-          {text.scout}
-        </Button>
+      {steps.map(
+        ([name, icon, step]) =>
+          // To sail is what ships are for: its button stays, and waits.
+          (step || name === 'sail') && (
+            <Button
+              key={name}
+              variant="secondary"
+              className={className}
+              disabled={step === null || play.busy}
+              onClick={() => step && onPlace(step)}
+            >
+              <SheetIcon name={icon} className="size-6 shrink-0" />
+              {text[name]}
+            </Button>
+          )
       )}
-      {actions.map(move => (
+      {actions.map((move, place) => (
         <MoveButton
-          key={JSON.stringify(move)}
+          // By its place: what slides under a finger is another button, which takes no press at first.
+          key={place}
           variant="secondary"
           className={className}
           move={send(move)}

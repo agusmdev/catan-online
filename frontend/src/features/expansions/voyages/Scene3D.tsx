@@ -90,9 +90,8 @@ function Shores({ board, models }: { board: Board } & Pick<Layer3DProps, 'models
 /** Around the low place of a tile, beside its number: one for each crew that a den can have. */
 const CAMP = { x: -0.45, z: 0 }
 const CREWS: readonly Spot[] = [
-  { x: 0, z: -0.11 },
-  { x: -0.09, z: 0.07 },
-  { x: 0.09, z: 0.07 },
+  { x: -0.09, z: 0 },
+  { x: 0.09, z: 0 },
 ]
 /** Room for one more crew. */
 const WAITING: Model = {

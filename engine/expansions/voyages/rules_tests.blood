@@ -276,6 +276,7 @@ test "R-VOY-135, R-VOY-136: cargo needs room, an own building and its price" {
     assert sea_ask(sea_raider_at(state, 8), .Load { ship: 0, cargo: .Crew }) == "illegal_target R-VOY-135"
     // Nobody hires crews where they are of no use.
     assert sea_ask(sea_main(.FirstLight), .Load { ship: 0, cargo: .Crew }) == "illegal_target R-VOY-135"
+    assert sea_ask(sea_main(.Watchfires), .Load { ship: 0, cargo: .Crate(.Wool) }) == "illegal_target R-VOY-135"
     let crate = sea_do(state, .Load { ship: 0, cargo: .Crate(.Wool) })?.state
     assert crate.players[0].resources.of(.Wool) == 2
     let two = sea_do(crate, .Load { ship: 0, cargo: .Crate(.Wool) })?.state
@@ -383,8 +384,7 @@ test "R-VOY-152 to R-VOY-155: a den goes to who brings more crews than it has, a
     assert sea_ask(sea_with(taken.state, [.Crew, .Crew]), .Storm(1)) == "illegal_target R-VOY-153"
     let two = sea_do(sea_with(taken.state, [.Crew]), .LandCrew { ship: 0, hex: 1 })?.state
     assert two.board.hexes[1] is .Den { crews: 2, .. }
-    let full = sea_do(sea_with(two, [.Crew]), .LandCrew { ship: 0, hex: 1 })?.state
-    assert sea_ask(sea_with(full, [.Crew]), .LandCrew { ship: 0, hex: 1 }) == "illegal_target R-VOY-154"
+    assert sea_ask(sea_with(two, [.Crew]), .LandCrew { ship: 0, hex: 1 }) == "illegal_target R-VOY-154"
     // Two ships storm together. What does not fit ashore stays on board of the last one.
     let part = voyages_test_part(state)
     part.game.players[0].ships.push(VoyagesShip { hex: 7, cargo: [.Crew, .Crew, .Crew], sailed: 0 })
@@ -392,8 +392,14 @@ test "R-VOY-152 to R-VOY-155: a den goes to who brings more crews than it has, a
     state.board.hexes[1] = .Den { terrain: .Hills, number: 5, holder: .Some(1), crews: 1 }
     assert state.public_points(1) == 1
     let both = sea_do(state, .Storm(1))?.state
-    assert both.board.hexes[1] is .Den { holder: .Some(0), crews: 3, .. } && both.public_points(1) == 0
-    assert sea_ship(both).cargo.is_empty() && voyages_test_part(both).game.players[0].ships[1].cargo == [.Crew, .Crew]
+    assert both.board.hexes[1] is .Den { holder: .Some(0), crews: 2, .. } && both.public_points(1) == 0
+    assert sea_ship(both).cargo.is_empty() && voyages_test_part(both).game.players[0].ships[1].cargo == [.Crew, .Crew, .Crew]
+}
+
+test "R-VOY-155: one ship is enough to take a full den" {
+    let state = sea_with(sea_open(), [.Crew, .Crew, .Crew])
+    state.board.hexes[1] = .Den { terrain: .Hills, number: 5, holder: .Some(1), crews: VOYAGES_GARRISON_MOST }
+    assert sea_ask(state, .Storm(1)) == "ok"
 }
 
 test "R-VOY-157, R-VOY-158: a crate earns a favour, and the wish changes" {
@@ -404,7 +410,13 @@ test "R-VOY-157, R-VOY-158: a crate earns a favour, and the wish changes" {
     assert one.state.board.hexes[1] == .Village { people: .Nerevi, wants: .Wood } && one.state.public_points(0) == 2
     // They still owe one.
     assert sea_ask(one.state, .GiveCrate { ship: 0, hex: 1 }) == "illegal_target R-VOY-158"
-    let used = sea_do(sea_do(one.state, .Sail { ship: 0, hex: 7 })?.state, .AskNerevi(0))?.state
+    // It is of no use before the next part of a turn (R-VOY-159).
+    let sailed = sea_do(one.state, .Sail { ship: 0, hex: 7 })?.state
+    assert sea_ask(sailed, .AskNerevi(0)) == "illegal_target R-VOY-159"
+    let later = fixture_play(sailed, 0, .EndTurn, [0u8; 8].to_vec())?.state
+    assert voyages_test_part(later).game.players[0].favours.by == [1, 0, 0, 0]
+    later.phase = sailed.phase.clone()
+    let used = sea_do(sea_do(later, .Sail { ship: 0, hex: 8 })?.state, .AskNerevi(0))?.state
     let two = sea_do(used, .GiveCrate { ship: 0, hex: 1 })?
     assert sea_says(two, .CrateGiven { seat: 0, ship: 0, hex: 1, people: .Nerevi, is_first: false, wants: .Brick })
     assert two.state.public_points(0) == 2
@@ -493,4 +505,23 @@ test "R-VOY-121, R-VOY-122: the partner of a paired turn sails too, with full ra
     assert second.phase is .Main { turn, .. } && turn.active == 3 && turn.number == 2
     assert voyages_test_part(second).game.players[3].ships[0].sailed == 0
     assert fixture_answer(second, 3, .Good(.Expansion(.Voyages(.Sail { ship: 0, hex: 10 })))) == "ok"
+}
+
+test "R-VOY-159: two peoples cannot pay for each other without end" {
+    let state = sea_open(.FirstLight)
+    state.board.hexes[1] = .Village { people: .Oskani, wants: .Wool }
+    state.board.hexes[2] = .Village { people: .Veluma, wants: .Ore }
+    let ready = sea_change(state) { one => VoyagesPlayer { favours: VoyagesFavours { by: [0, 1, 0, 0] }, ..one.clone() } }
+    // The Oskani bring what the Veluma wish for. What these owe for it would pay for the next crate of the Oskani.
+    let crate = sea_do(ready, .AskOskani { ship: 0, resource: .Ore })?.state
+    let given = sea_do(crate, .GiveCrate { ship: 0, hex: 2 })?.state
+    assert sea_ask(given, .AskVeluma(.Wool)) == "illegal_target R-VOY-159"
+}
+
+test "a raid by a raider that is not there is no sound state" {
+    let state = sea_main()
+    state.phase = voyages_phase(fixture_turn(), .Raid { dice: [1, 6], raider: 0, targets: [1, 2] })
+    assert state_is_sound(state)
+    state.phase = voyages_phase(fixture_turn(), .Raid { dice: [1, 6], raider: 1, targets: [1, 2] })
+    assert !state_is_sound(state)
 }

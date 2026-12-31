@@ -53,7 +53,7 @@ pub fn sea_worlds(large: bool) -> Vec<Sea> {
     let raided = game.clone()
     raided.fevers = []
     let sailing = raided.clone()
-    sailing.players[0].ships = [engine.VoyagesShip { hex: 9, cargo: [.Crew], sailed: 0 }]
+    sailing.players[0].ships = [engine.VoyagesShip { hex: 9, cargo: [.Crew, .Crate(.Wool)], sailed: 0 }]
     sailing.raiders[0] = engine.VoyagesRaider { hex: .Some(10), hoard: cards(0, 0, 0, 0, 1) }
     sailing.fevers = [SICK]
     let robbing = state.clone()

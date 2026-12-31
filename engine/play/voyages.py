@@ -55,7 +55,9 @@ PRICE = {
     "crew": {"wheat": 1, "ore": 1},
 }
 CHARTS_AT, CURES_AT = [2, 4, 7], [2, 4, 6, 9]
-RANGE, CHARTING, HOLDS, GARRISON, BLOOMS = 6, 4, 3, 3, 3
+RANGE, CHARTING, HOLDS, GARRISON, BLOOMS = 6, 4, 3, 2, 3
+READY, EARNED = 1, 2  # a favour that can be used, and one of this part of the turn (R-VOY-159)
+COUNTED = 99  # the most steps and crates that are counted
 HOARD_FULL = 8  # so many cards are buried (R-VOY-127)
 SETTLERS, CREW, BLOOM = {"type": "settlers"}, {"type": "crew"}, {"type": "bloom"}
 RARE = {"build_ship", "storm", "land_crew", "chase", "ask_tirrun", "cancel_offer"}  # chance plays them more often
@@ -525,6 +527,8 @@ class Referee:
         return {cargo["resource"]: 2} if cargo["type"] == "crate" else PRICE[cargo["type"]]
 
     def check_load(self, seat, move):
+        goods = move["cargo"]["type"]
+        need(goods != "crate" or "trust" in self.map.missions, "illegal_target", "R-VOY-135", "a crate that nobody wants")
         ship = self.ship(seat, move, "R-VOY-135")
         need(seat in self.owners(ship["hex"]), "illegal_target", "R-VOY-135", "no own building")
         need(self.load_of([*ship["cargo"], move["cargo"]]) <= HOLDS, "illegal_target", "R-VOY-135", "no room")
@@ -603,7 +607,7 @@ class Referee:
         need(ship["hex"] in there or set(self.map.beside[ship["hex"]]) & set(there), "illegal_target", "R-VOY-145", "no raider beside the ship")
 
     def favour(self, seat, people):
-        need(self.game["players"][seat]["favours"][people], "illegal_target", "R-VOY-159", "no favour")
+        need(self.game["players"][seat]["favours"][people] == READY, "illegal_target", "R-VOY-159", "no favour")
 
     def check_ask_nerevi(self, seat, move):
         self.favour(seat, "nerevi")
@@ -688,6 +692,8 @@ class Referee:
         for player in self.game["players"]:  # R-VOY-122
             for ship in player["ships"]:
                 ship["sailed"] = 0
+            for people, owed in player["favours"].items():
+                player["favours"][people] = min(owed, READY)
         if dice:
             self.to_main(turn, dice)
         else:
@@ -936,7 +942,7 @@ class Referee:
         hidden = self.state["expansion"]["hidden"]
         self.hexes[hex_], hidden[hex_] = hidden[hex_], None
         self.tell("hex_charted", seat=seat, hex=hex_, content=copy.deepcopy(self.hexes[hex_]))
-        self.game["players"][seat]["charts"] += 1
+        self.game["players"][seat]["charts"] = min(self.game["players"][seat]["charts"] + 1, COUNTED)
 
     def do_sail(self, seat, move, _chance):
         ship, end = self.ships(seat)[move["ship"]], move["hex"]
@@ -984,10 +990,11 @@ class Referee:
         village, mine = self.hexes[move["hex"]], self.game["players"][seat]
         people, wanted = village["people"], village["wants"]
         self.off(seat, move, {"type": "crate", "resource": wanted})
-        mine["crates"][people] += 1
-        mine["favours"][people] = 1
+        is_first = mine["crates"][people] == 0
+        mine["crates"][people] = min(mine["crates"][people] + 1, COUNTED)
+        mine["favours"][people] = EARNED
         village["wants"] = CARDS[(CARDS.index(wanted) + 1) % 5]
-        facts = {"people": people, "is_first": mine["crates"][people] == 1, "wants": village["wants"]}
+        facts = {"people": people, "is_first": is_first, "wants": village["wants"]}
         self.tell("crate_given", seat=seat, ship=move["ship"], hex=move["hex"], **facts)
 
     def do_pick_bloom(self, seat, move, _chance):
@@ -999,7 +1006,7 @@ class Referee:
         self.off(seat, move, BLOOM)
         self.game["fevers"].remove(move["hex"])
         steps = max(1, len(self.owners(move["hex"])))
-        self.game["players"][seat]["cures"] += steps
+        self.game["players"][seat]["cures"] = min(self.game["players"][seat]["cures"] + steps, COUNTED)
         self.tell("cured", seat=seat, ship=move["ship"], hex=move["hex"], steps=steps)
 
     def use_favour(self, seat, people, ship=None, **cards):

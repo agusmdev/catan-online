@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { t } from '../src/i18n/es'
 import { createGuest, expect, startGame, test, type Page } from './fixtures'
+import { openShop } from './support/by-hand'
 import { frameOf } from './support/frame'
 import { deal, readState } from './support/game-state'
 
@@ -192,13 +193,37 @@ test('a ship that has used up its range cannot sail', async ({ page }) => {
 test('of two ships that can found on one corner, the player says which', async ({ page }) => {
   const settlers: Cargo[] = [{ type: 'settlers' }]
   await open(page, sea({ hex: 7, cargo: settlers }, { hex: COVE, cargo: settlers }))
-  await press(page, text.act.sail)
+  await press(page, text.act.found)
   // Both ships touch this one, so the page asks which goes ashore.
   await choose(page, `corner-${SHARED_CORNER}`)
   await expect(page.getByText(text.piece.founder.ask)).toBeVisible()
   await choose(page, 'hex-7')
   await place(page, text.piece.founder.confirm)
   await expect.poll(() => lastMove(page)).toMatchObject({ type: 'found', ship: 0 })
+})
+
+test('settlers go ashore with a button of their own, also from a ship without range', async ({
+  page,
+}) => {
+  await open(page, sea({ cargo: [{ type: 'settlers' }], sailed: 4 }))
+  await expect(page.getByRole('button', { name: text.act.sail, exact: true })).toBeDisabled()
+  await press(page, text.act.found)
+  await expect(page.getByText(text.piece.landing.ask)).toBeVisible()
+  await choose(page, `corner-${COVE_CORNER}`)
+  await place(page, text.piece.landing.confirm)
+  await expect.poll(() => lastMove(page)).toEqual({ type: 'found', ship: 0, corner: COVE_CORNER })
+})
+
+test('two raiders have numbers, and their hoards say where they are', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const view: View = load('frontend/src/features/expansions/voyages/dev/large.json')
+  view.public.expansion.game.raiders = [
+    { hex: null, hoard: { ...NONE, wood: 1 } },
+    { hex: null, hoard: { ...NONE, ore: 2 } },
+  ]
+  await open(page, view)
+  for (const number of [1, 2])
+    await expect(page.getByText(text.piece.raiderNamed(number), { exact: true })).toBeVisible()
 })
 
 test('two villages beside one ship have a button each, with where they lie', async ({ page }) => {
@@ -285,6 +310,19 @@ test.describe('favours', () => {
     await open(page, owed({ cargo: [{ type: 'settlers' }, { type: 'crew' }] }))
     await build(page)
     await expect(page.getByText(text.shop.noRoom)).toBeVisible()
+  })
+
+  test('a favour that was just earned waits for the next turn, and the panel says so', async ({
+    page,
+  }) => {
+    const view = owed({ sailed: 2 })
+    view.public.expansion.game.players[view.seat].favours.nerevi = 2
+    await open(page, view)
+    await build(page)
+    await expect(page.getByText(text.piece.needs.fresh)).toBeVisible()
+    const { confirm } = text.piece.nerevi
+    const row = t.hand.buy.offerNamed(confirm, text.piece.name.nerevi)
+    await expect(page.getByRole('button', { name: row })).toBeDisabled()
   })
 
   test('the Nerevi make a ship sail anew', async ({ page }) => {
@@ -412,7 +450,7 @@ test('who does not see the board reads where ships, garrisons, fevers and raider
   page,
 }) => {
   const view = sea({ cargo: [{ type: 'crew' }, { type: 'crew' }] })
-  view.public.board.hexes[0] = { type: 'den', terrain: 'hills', number: 8, holder: 2, crews: 3 }
+  view.public.board.hexes[0] = { type: 'den', terrain: 'hills', number: 8, holder: 2, crews: 2 }
   view.public.expansion.game.fevers = [HOME]
   view.public.expansion.game.raiders = [{ hex: 47, hoard: { ...NONE, ore: 1 } }]
   await open(page, view)
@@ -422,9 +460,9 @@ test('who does not see the board reads where ships, garrisons, fevers and raider
   const where = text.board.ship(colour.blue, 1, 'PLACE', [...crews]).split('PLACE')
   await expect(board.getByText(where[0])).toContainText(where[1])
   // Hex 0 begins the first row.
-  const row = t.board.description.row(1, [text.hex.den(8, 3, true)]).slice(0, -1)
+  const row = t.board.description.row(1, [text.hex.den(8, 'hills', 2, true)]).slice(0, -1)
   await expect(board.getByText(row)).toHaveCount(1)
-  const garrison = text.board.garrison('', colour.orange, 3)
+  const garrison = text.board.garrison('', colour.orange, 2)
   await expect(board.getByText(garrison)).toHaveCount(1)
   await expect(board.getByText(new RegExp(`^${t.terms.fever.title} en `))).toHaveCount(1)
   const raider = board.getByText(new RegExp(`^${t.terms.raider.title}: `))
@@ -477,7 +515,8 @@ test('in a real game a second tap throws nothing more overboard', async ({ api, 
   })
   const page = await loginAs(users[0])
   await page.goto(`/partida/${game}`)
-  await build(page)
+  // On a wide table the panel can open by itself, and one more press would close it.
+  await openShop(page)
   await press(page, text.act.throwAway)
   const wool = page.getByRole('button', {
     name: text.act.overboard(1, { type: 'crate', resource: 'wool' }),

@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { Fragment, useCallback, useMemo } from 'react'
 import { box, merge, shape } from '@/features/board3d/build'
 import type { TableCamera } from '@/features/board3d/camera'
 import { Faces, type Face } from '@/features/board3d/Faces'
@@ -9,13 +9,14 @@ import { THING } from '@/features/board3d/palette'
 import { drawing, font, picture, sheet, whenReady } from '@/features/board3d/pictures'
 import { shared } from '@/features/board3d/shared'
 import { tokenStance, usePicture } from '@/features/board3d/Tokens'
-import { worldOf } from '@/features/board3d/world'
+import { worldOf, type Spot } from '@/features/board3d/world'
 import { pictureUrl } from '@/lib/art'
 import { RESOURCE_VALUES, type Board, type Resource } from '@/lib/engine/contract'
+import { RESOURCE_OF } from './terrain'
 
-/** What a village wants, or how many blooms a grove has left: as many as there are players. */
-type Sign = Resource | 0 | 1 | 2 | 3 | 4 | 5 | 6
-const COUNTS = [0, 1, 2, 3, 4, 5, 6] as const
+/** What a village wants or a den gives, or how many blooms a grove has: 3 at most. */
+type Sign = Resource | 0 | 1 | 2 | 3
+const COUNTS = [0, 1, 2, 3] as const
 const SIGNS = sheet<Sign>([...RESOURCE_VALUES, ...COUNTS], 4, 256, 256)
 
 const HEIGHT = 0.06
@@ -88,32 +89,53 @@ function signs(changed: () => void) {
   return texture
 }
 
-/** On the free middle of a village what it wants, and on that of a grove its blooms. */
+/** So much smaller is the sign of a den, which lies beside its number. */
+const SMALL = 0.52
+const BESIDE = { x: 0.47, z: -0.12 }
+
+interface SignsOf {
+  plaques: Item[]
+  faces: Face[]
+}
+
+function signsOf(board: Board): Record<'middle' | 'dens', SignsOf> {
+  const { hexSpots } = worldOf(board)
+  const all = { middle: { plaques: [], faces: [] }, dens: { plaques: [], faces: [] } } as Record<
+    'middle' | 'dens',
+    SignsOf
+  >
+  const add = (group: SignsOf, hex: number, sign: Sign, spot: Spot, scale = 1) => {
+    group.plaques.push({ key: `sign-${hex}`, ...spot, scale })
+    group.faces.push({ ...spot, cell: SIGNS.cellOf(sign) })
+  }
+  board.hexes.forEach((content, hex) => {
+    const { x, z } = hexSpots[hex]
+    if (content.type === 'village') add(all.middle, hex, content.wants, { x, z })
+    if (content.type === 'grove') add(all.middle, hex, content.blooms as Sign, { x, z })
+    if (content.type === 'den') {
+      const spot = { x: x + BESIDE.x, z: z + BESIDE.z }
+      add(all.dens, hex, RESOURCE_OF[content.terrain], spot, SMALL)
+    }
+  })
+  return all
+}
+
+/** In the middle of a village what it wants, and of a grove its blooms. Beside the number of a den what it gives. */
 export function Signs({ board, camera }: { board: Board; camera: TableCamera }) {
   const texture = usePicture(signs)
-  const { plaques, faces } = useMemo(() => {
-    const { hexSpots } = worldOf(board)
-    const plaques: Item[] = []
-    const faces: Face[] = []
-    board.hexes.forEach((content, hex) => {
-      const sign =
-        content.type === 'village'
-          ? content.wants
-          : content.type === 'grove'
-            ? (content.blooms as Sign)
-            : null
-      if (sign === null) return
-      plaques.push({ key: `sign-${hex}`, ...hexSpots[hex] })
-      faces.push({ ...hexSpots[hex], cell: SIGNS.cellOf(sign) })
-    })
-    return { plaques, faces }
-  }, [board])
+  const { middle, dens } = useMemo(() => signsOf(board), [board])
   const stance = useCallback(() => tokenStance(camera), [camera])
-  if (faces.length === 0) return null
-  return (
-    <>
-      <Instances model={PLAQUE} items={plaques} stance={stance} />
-      <Faces {...{ faces, texture, stance }} size={[0.4, 0.4]} height={HEIGHT + 0.002} />
-    </>
+  return [middle, dens].map(
+    ({ plaques, faces }, group) =>
+      faces.length > 0 && (
+        <Fragment key={group}>
+          <Instances model={PLAQUE} items={plaques} stance={stance} />
+          <Faces
+            {...{ faces, texture, stance }}
+            size={group === 0 ? [0.4, 0.4] : [0.4 * SMALL, 0.4 * SMALL]}
+            height={(HEIGHT + 0.002) * (group === 0 ? 1 : SMALL)}
+          />
+        </Fragment>
+      )
   )
 }

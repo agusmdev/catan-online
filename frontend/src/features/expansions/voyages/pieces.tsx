@@ -22,7 +22,7 @@ import type {
   SeatViewOf,
 } from '../parts'
 import { holdsFor, loadOf } from './fleet'
-import { COSTS, hasCrews, hasMission, NUMBERS } from './rules'
+import { COSTS, FRESH, hasCrews, hasMission, NUMBERS } from './rules'
 
 const text = t.voyages.piece
 
@@ -52,7 +52,7 @@ const isGoods = (goods: VoyagesGoods, name: string, of: string) =>
 /** The ships with an uncharted hex beside them that they have the range for. */
 const scouts = (moves: Moves) => [...new Set(find(moves, 'chart').map(({ own }) => own.ship))]
 
-/** Which ships can go on or found a settlement. */
+/** Which ships can go on. */
 const movingShips = (moves: Moves) => [...new Set(find(moves, 'sail').map(({ own }) => own.ship))]
 
 /** A ship of the player as a place, with what tells it from their other ones. */
@@ -70,16 +70,16 @@ function founders(moves: Moves) {
   }))
 }
 
-/**
- * What the player does first when they want to sail: they choose a ship, or if only one can go, where
- * it goes. Null when none can sail or found anything.
- */
+/** What the player does first when they want to sail: they choose a ship, or if only one can go, where it goes. */
 export function sailStep(moves: Moves): string | null {
   const ships = movingShips(moves)
-  const canFound = find(moves, 'found').length > 0
-  if (ships.length === 0) return canFound ? 'landing' : null
-  return ships.length === 1 && !canFound ? `sail:${ships[0]}` : 'fleet'
+  if (ships.length === 0) return null
+  return ships.length === 1 ? `sail:${ships[0]}` : 'fleet'
 }
+
+/** Settlers go ashore where they are: that needs a corner and no range. */
+export const landStep = (moves: Moves): string | null =>
+  find(moves, 'found').length > 0 ? 'landing' : null
 
 /** The same to chart a hex: two ships beside one unknown coast do not scout it alike. */
 export function scoutStep(moves: Moves): string | null {
@@ -138,22 +138,14 @@ function places(piece: string, moves: Moves, view: View): PiecePlace[] {
         isGoods(own.cargo, name, of) ? [{ ...shipPlace(view, own.ship), move }] : []
       )
     case 'fleet':
+      return movingShips(moves).map(ship => ({ ...shipPlace(view, ship), next: `sail:${ship}` }))
     case 'landing':
-      return [
-        ...movingShips(moves).map(
-          (ship): PiecePlace => ({
-            ...shipPlace(view, ship),
-            next: `sail:${ship}`,
-          })
-        ),
-        ...founders(moves).map(
-          ({ corner, by }): PiecePlace =>
-            // Whose settlers go matters for where the others can land later.
-            by.length > 1
-              ? { at: 'corner', id: corner, next: `founder:${corner}` }
-              : { at: 'corner', id: corner, move: by[0].move }
-        ),
-      ]
+      return founders(moves).map(({ corner, by }) =>
+        // Whose settlers go matters for where the others can land later.
+        by.length > 1
+          ? { at: 'corner', id: corner, next: `founder:${corner}` }
+          : { at: 'corner', id: corner, move: by[0].move }
+      )
     case 'founder':
       return find(moves, 'found').flatMap(({ own, move }) =>
         own.corner === Number(of) ? [{ ...shipPlace(view, own.ship), move }] : []
@@ -261,7 +253,7 @@ function offers(view: View): PieceOffer[] {
             name: text.name[piece],
             icon: ICON[piece],
             cost: text.favour,
-            needs: text.needs[piece],
+            needs: favours[piece] === FRESH ? text.needs.fresh : text.needs[piece],
           },
         ]
       : []
@@ -299,7 +291,7 @@ export const sickbed = ({ x, y }: Point): Point => ({
 export function ghostPiece({ at, id, piece }: PieceSpot, { board }: PublicView) {
   const [name] = split(piece)
   if (name === 'fever' || (name === 'trouble' && board.hexes[id].type === 'land')) return 'fever'
-  if (at === 'corner') return name === 'fleet' || name === 'landing' ? 'settlement' : 'wharf'
+  if (at === 'corner') return name === 'wharf' || name === 'first-wharf' ? 'wharf' : 'settlement'
   if (name === 'raider' || name === 'raider-or-hiding' || name === 'trouble') return 'raider'
   return name === 'ship' || name === 'first-ship' || name === 'sail' ? 'voyager' : null
 }
@@ -362,10 +354,11 @@ export const pieces: ExpansionPieces<'voyages'> = {
     return onMap === raiders.length ? 'raider' : 'raider-or-hiding'
   },
   askedInstead({ public: { phase } }) {
-    if (phase.type === 'setup_settlement' && phase.round === 1) return 'first-wharf'
+    if (phase.type === 'setup_settlement') return phase.round === 1 ? 'first-wharf' : 'home'
     return phase.type === 'setup_road' && phase.round === 2 ? 'first-ship' : null
   },
-  asSettlement: ['first-wharf'],
+  asSettlement: ['first-wharf', 'home'],
+  setupRoad: text.firstRoad,
   places,
   text(piece) {
     const [name, of] = split(piece)
@@ -382,6 +375,7 @@ export const pieces: ExpansionPieces<'voyages'> = {
     if (name === 'scouts') return text.scouts
     if (name === 'fleet') return text.fleet
     if (name === 'first-wharf') return text.firstWharf
+    if (name === 'home') return text.home
     return name === 'wharf' ? text.wharf : text.ship
   },
   Ghost,

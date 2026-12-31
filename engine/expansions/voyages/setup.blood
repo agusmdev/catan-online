@@ -193,13 +193,14 @@ pub fn voyages_replaces(mut s: Step, move_: Move) -> bool {
     true
 }
 
-/// Every ship can sail its whole range again (R-VOY-122).
+/// Every ship can sail its whole range again (R-VOY-122), and what was earned before can be used (R-VOY-159).
 pub fn voyages_turn_starts(mut s: Step) {
     let .Some(kept) = s.state.expansion else { return }
     let .Voyages { game, hidden } = kept else { return }
     let after = game.clone()
     for seat in 0..after.players.len() {
         for ship in 0..after.players[seat].ships.len() { after.players[seat].ships[ship].sailed = 0 }
+        for people in 0..4u64 { after.players[seat].favours.by[people] = std.num.min(after.players[seat].favours.by[people], VOYAGES_FAVOUR_READY) }
     }
     s.state.expansion = .Some(.Voyages { game: after, hidden: hidden.clone() })
 }

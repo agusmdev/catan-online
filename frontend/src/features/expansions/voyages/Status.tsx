@@ -1,4 +1,5 @@
 import { Crest } from '@/components/Crest'
+import { placeName } from '@/features/board/names'
 import { SheetIcon } from '@/features/game/hand/art'
 import { ResourceSign } from '@/features/game/trade/ResourceTiles'
 import { t } from '@/i18n/es'
@@ -6,6 +7,7 @@ import type { IconName } from '@/lib/art'
 import {
   RESOURCE_VALUES,
   VOYAGES_PEOPLE_VALUES,
+  type Board,
   type PublicView,
   type Seat,
   type VoyagesCargo,
@@ -58,7 +60,7 @@ export function Status({ view, names, me, brief }: StatusProps) {
           ))}
         </ul>
       </section>
-      {game.raiders.length > 0 && <Raiders raiders={game.raiders} />}
+      {game.raiders.length > 0 && <Raiders board={view.board} raiders={game.raiders} />}
       {me !== null && <Fleet view={view} game={game} me={me} />}
     </div>
   )
@@ -123,14 +125,15 @@ function Mission({
 }
 
 /** Where the raiders are and what lies in their hoards, for who drives them off (R-VOY-127). */
-const Raiders = ({ raiders }: { raiders: VoyagesRaider[] }) => (
+const Raiders = ({ board, raiders }: { board: Board; raiders: VoyagesRaider[] }) => (
   <section>
     <h3 className="font-bold">{text.raiders}</h3>
     <ul className="divide-y divide-line">
       {raiders.map(({ hex, hoard }, number) => (
         <li key={number} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-sm">
           <SheetIcon name="voyages/raider" className="size-5 shrink-0" />
-          <span>{hex === null ? text.hidden : text.atSea}</span>
+          {raiders.length > 1 && <b>{t.voyages.piece.raiderNamed(number + 1)}</b>}
+          <span>{hex === null ? text.hidden : placeName(board, { at: 'hex', id: hex })}</span>
           <span className="inline-flex items-center gap-1.5">
             {RESOURCE_VALUES.map(
               resource =>

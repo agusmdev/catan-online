@@ -22,7 +22,7 @@ export function fullest(view: SeatView): SeatView {
   const hexes = board.hexes.map((content, hex): HexContent => {
     if (content.type === 'uncharted')
       return { type: 'land', terrain: TERRAINS[hex % TERRAINS.length], number: 8 }
-    return content.type === 'den' ? { ...content, holder: hex % players.length, crews: 3 } : content
+    return content.type === 'den' ? { ...content, holder: hex % players.length, crews: 2 } : content
   })
   const isLand = (hex: number) => hexes[hex].type === 'land'
   const seas = hexes.flatMap(({ type }, hex) => (type === 'sea' ? hex : []))

@@ -69,7 +69,7 @@ pub fn voyages_land_crew(mut s: Step, mut part: VoyagesPart, ship: u8, hex: u8) 
 pub fn voyages_give_crate_check(view: SeatView, game: VoyagesGame, ship: u8, hex: u8) -> Checks {
     if voyages_off_board(view, hex) { return Checks { malformed_move: .Some("O-MOVE-1") } }
     let .Village { people, wants } = view.public.board.hexes[hex] else { return Checks { illegal_target: .Some("R-VOY-158") } }
-    let fits = voyages_next_to(view, game, ship, hex) && voyages_has(view, game, ship, .Crate(wants)) && !voyages_is_owed(view, game, people)
+    let fits = voyages_next_to(view, game, ship, hex) && voyages_has(view, game, ship, .Crate(wants)) && game.players[view.seat].favours.by[people.index()] == 0
     Checks { illegal_target: broken(!fits, "R-VOY-158") }
 }
 
@@ -78,7 +78,7 @@ pub fn voyages_give_crate(mut s: Step, mut part: VoyagesPart, ship: u8, hex: u8)
     voyages_unload(mut part, s.seat, ship, .Crate(wants))
     let given = part.game.players[s.seat].crates.by[people.index()]
     part.game.players[s.seat].crates.by[people.index()] = voyages_counted(given, 1)
-    part.game.players[s.seat].favours.by[people.index()] = 1
+    part.game.players[s.seat].favours.by[people.index()] = VOYAGES_FAVOUR_NEW
     let next = RESOURCE_ALL[(wants.index() + 1) % 5]
     s.state.board.hexes[hex] = .Village { people, wants: next }
     voyages_tell(mut s, .CrateGiven { seat: s.seat, ship, hex, people, is_first: given == 0, wants: next })
@@ -86,7 +86,11 @@ pub fn voyages_give_crate(mut s: Step, mut part: VoyagesPart, ship: u8, hex: u8)
 
 // ---- Favours (R-VOY-159) ----
 
-priv fn voyages_is_owed(view: SeatView, game: VoyagesGame, people: VoyagesPeople) -> bool { game.players[view.seat].favours.by[people.index()] > 0 }
+/// A favour that can be used, and one that was earned in this part of the turn.
+pub const VOYAGES_FAVOUR_READY: u8 = 1
+pub const VOYAGES_FAVOUR_NEW: u8 = 2
+
+priv fn voyages_may_ask(view: SeatView, game: VoyagesGame, people: VoyagesPeople) -> bool { game.players[view.seat].favours.by[people.index()] == VOYAGES_FAVOUR_READY }
 
 priv fn voyages_use_favour(mut s: Step, mut part: VoyagesPart, people: VoyagesPeople, ship: Option<u8>, cards: ResourceCounts) {
     part.game.players[s.seat].favours.by[people.index()] = 0
@@ -94,7 +98,7 @@ priv fn voyages_use_favour(mut s: Step, mut part: VoyagesPart, people: VoyagesPe
 }
 
 pub fn voyages_ask_nerevi_check(view: SeatView, game: VoyagesGame, ship: u8) -> Checks {
-    let fits = voyages_is_owed(view, game, .Nerevi) && !voyages_no_ship(view, game, ship) && game.players[view.seat].ships[ship].sailed > 0
+    let fits = voyages_may_ask(view, game, .Nerevi) && !voyages_no_ship(view, game, ship) && game.players[view.seat].ships[ship].sailed > 0
     Checks { illegal_target: broken(!fits, "R-VOY-159") }
 }
 
@@ -104,7 +108,7 @@ pub fn voyages_ask_nerevi(mut s: Step, mut part: VoyagesPart, ship: u8) {
 }
 
 pub fn voyages_ask_oskani_check(view: SeatView, game: VoyagesGame, ship: u8) -> Checks {
-    let fits = voyages_is_owed(view, game, .Oskani) && !voyages_no_ship(view, game, ship) && voyages_has_room(view, game, ship)
+    let fits = voyages_may_ask(view, game, .Oskani) && !voyages_no_ship(view, game, ship) && voyages_has_room(view, game, ship)
     Checks { illegal_target: broken(!fits, "R-VOY-159") }
 }
 
@@ -115,7 +119,7 @@ pub fn voyages_ask_oskani(mut s: Step, mut part: VoyagesPart, ship: u8, resource
 
 pub fn voyages_ask_veluma_check(view: SeatView, game: VoyagesGame, resource: Resource) -> Checks {
     Checks {
-        illegal_target: broken(!voyages_is_owed(view, game, .Veluma), "R-VOY-159")
+        illegal_target: broken(!voyages_may_ask(view, game, .Veluma), "R-VOY-159")
         supply_empty: broken(view.public.supply.by[resource.index()] == .None, "R-VOY-159")
     }
 }
@@ -128,7 +132,7 @@ pub fn voyages_ask_veluma(mut s: Step, mut part: VoyagesPart, resource: Resource
 
 pub fn voyages_ask_tirrun_check(view: SeatView, game: VoyagesGame, hex: u8) -> Checks {
     if voyages_off_board(view, hex) { return Checks { malformed_move: .Some("O-MOVE-1") } }
-    let fits = voyages_is_owed(view, game, .Tirrun) && view.public.board.hexes[hex] == .Uncharted
+    let fits = voyages_may_ask(view, game, .Tirrun) && view.public.board.hexes[hex] == .Uncharted
     Checks { illegal_target: broken(!fits, "R-VOY-159") }
 }
 

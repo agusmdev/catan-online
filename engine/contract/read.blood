@@ -285,7 +285,7 @@ pub fn HexContent.read(mut r: Reader) -> HexContent fails { Bad } {
             v_holder = .Some(v_holder_some)
         }
         r.field(mut o, "crews")?
-        let v_crews = r.count(1, 3)?.to_u8()
+        let v_crews = r.count(1, 2)?.to_u8()
         r.close(o)?
         return .Den { terrain: v_terrain, number: v_number, holder: v_holder, crews: v_crews }
     }
@@ -1601,13 +1601,13 @@ pub fn VoyagesCrates.read(mut r: Reader) -> VoyagesCrates fails { Bad } {
 pub fn VoyagesFavours.read(mut r: Reader) -> VoyagesFavours fails { Bad } {
     let o = r.open()?
     r.field(mut o, "nerevi")?
-    let v_nerevi = r.count(0, 1)?.to_u8()
+    let v_nerevi = r.count(0, 2)?.to_u8()
     r.field(mut o, "oskani")?
-    let v_oskani = r.count(0, 1)?.to_u8()
+    let v_oskani = r.count(0, 2)?.to_u8()
     r.field(mut o, "veluma")?
-    let v_veluma = r.count(0, 1)?.to_u8()
+    let v_veluma = r.count(0, 2)?.to_u8()
     r.field(mut o, "tirrun")?
-    let v_tirrun = r.count(0, 1)?.to_u8()
+    let v_tirrun = r.count(0, 2)?.to_u8()
     r.close(o)?
     VoyagesFavours { by: [v_nerevi, v_oskani, v_veluma, v_tirrun] }
 }
@@ -3405,9 +3405,9 @@ pub fn VoyagesEvent.read(mut r: Reader) -> VoyagesEvent fails { Bad } {
             v_loser = .Some(v_loser_some)
         }
         r.field(mut o, "spent")?
-        let v_spent = r.count(1, 3)?.to_u8()
+        let v_spent = r.count(1, 2)?.to_u8()
         r.field(mut o, "crews")?
-        let v_crews = r.count(1, 3)?.to_u8()
+        let v_crews = r.count(1, 2)?.to_u8()
         r.close(o)?
         return .DenStormed { seat: v_seat, hex: v_hex, loser: v_loser, spent: v_spent, crews: v_crews }
     }

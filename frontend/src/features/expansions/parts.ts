@@ -158,6 +158,8 @@ export interface ExpansionPieces<Type extends ExpansionType> {
    * a picture of their own. They need nothing in `places`.
    */
   asSettlement?: readonly string[]
+  /** What the bar says for the road of the placement rounds, where it does not go to a settlement. */
+  setupRoad?: string
   /**
    * The piece that may go in place of the one that a phase of the base game asks for, such as a ship for
    * a free road. The bar then has a button to change between the two. Null: there is none.

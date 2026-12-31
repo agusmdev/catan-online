@@ -1,4 +1,4 @@
 {
   "type": "expansion",
-  "event": {"type": "voyages", "event": {"type": "founded", "seat": 1, "ship": 0, "corner": 101}}
+  "event": {"type": "voyages", "event": {"type": "founded", "seat": 3, "ship": 0, "corner": 101}}
 }

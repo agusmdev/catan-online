@@ -6,74 +6,60 @@
     "board": {
       "hexes": [
         {"type": "uncharted"},
-        {"type": "uncharted"},
-        {"type": "uncharted"},
-        {"type": "uncharted"},
-        {"type": "uncharted"},
-        {"type": "uncharted"},
-        {"type": "uncharted"},
-        {"type": "uncharted"},
-        {"type": "uncharted"},
-        {"type": "sea"},
-        {"type": "sea"},
-        {"type": "sea"},
-        {"type": "sea"},
-        {"type": "sea"},
         {"type": "sea"},
         {"type": "sea"},
         {"type": "uncharted"},
-        {"type": "uncharted"},
+        {"type": "land", "terrain": "mountains", "number": 10},
+        {"type": "land", "terrain": "forest", "number": 8},
         {"type": "sea"},
         {"type": "uncharted"},
         {"type": "sea"},
-        {"type": "sea"},
-        {"type": "sea"},
-        {"type": "sea"},
-        {"type": "uncharted"},
-        {"type": "sea"},
-        {"type": "uncharted"},
-        {"type": "uncharted"},
-        {"type": "sea"},
-        {"type": "sea"},
-        {"type": "land", "terrain": "hills", "number": 11},
-        {"type": "land", "terrain": "forest", "number": 3},
-        {"type": "land", "terrain": "mountains", "number": 3},
-        {"type": "land", "terrain": "pasture", "number": 11},
-        {"type": "land", "terrain": "mountains", "number": 9},
-        {"type": "sea"},
-        {"type": "sea"},
-        {"type": "uncharted"},
-        {"type": "uncharted"},
-        {"type": "sea"},
-        {"type": "land", "terrain": "fields", "number": 5},
-        {"type": "land", "terrain": "pasture", "number": 10},
+        {"type": "land", "terrain": "pasture", "number": 3},
         {"type": "land", "terrain": "hills", "number": 8},
-        {"type": "land", "terrain": "fields", "number": 10},
-        {"type": "land", "terrain": "mountains", "number": 6},
-        {"type": "land", "terrain": "hills", "number": 4},
+        {"type": "land", "terrain": "hills", "number": 6},
         {"type": "sea"},
         {"type": "uncharted"},
-        {"type": "uncharted"},
+        {"type": "sea"},
+        {"type": "sea"},
         {"type": "sea"},
         {"type": "land", "terrain": "pasture", "number": 9},
-        {"type": "land", "terrain": "mountains", "number": 6},
+        {"type": "land", "terrain": "mountains", "number": 10},
+        {"type": "sea"},
+        {"type": "uncharted"},
+        {"type": "uncharted"},
+        {"type": "sea"},
+        {"type": "uncharted"},
+        {"type": "sea"},
+        {"type": "sea"},
+        {"type": "sea"},
+        {"type": "uncharted"},
+        {"type": "sea"},
+        {"type": "uncharted"},
+        {"type": "uncharted"},
+        {"type": "sea"},
         {"type": "land", "terrain": "forest", "number": 4},
-        {"type": "land", "terrain": "fields", "number": 8},
-        {"type": "land", "terrain": "forest", "number": 5},
+        {"type": "land", "terrain": "pasture", "number": 6},
+        {"type": "sea"},
+        {"type": "sea"},
         {"type": "sea"},
         {"type": "uncharted"},
+        {"type": "sea"},
+        {"type": "land", "terrain": "fields", "number": 9},
+        {"type": "land", "terrain": "hills", "number": 5},
+        {"type": "land", "terrain": "mountains", "number": 5},
+        {"type": "sea"},
         {"type": "uncharted"},
         {"type": "sea"},
-        {"type": "sea"},
-        {"type": "sea"},
-        {"type": "sea"},
+        {"type": "land", "terrain": "fields", "number": 11},
+        {"type": "land", "terrain": "forest", "number": 4},
+        {"type": "uncharted"},
         {"type": "sea"},
         {"type": "sea"},
         {"type": "uncharted"}
       ],
       "ports": []
     },
-    "robber": 9,
+    "robber": 1,
     "buildings": [
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
@@ -82,9 +68,7 @@
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-      null, null, null, null, null, null, null
+      null, null, null, null, null, null, null, null, null
     ],
     "roads": [
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
@@ -97,10 +81,7 @@
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-      null, null, null
+      null, null, null, null, null, null, null, null
     ],
     "players": [
       {
@@ -154,32 +135,6 @@
         "route_length": 0,
         "public_points": 0,
         "rates": {"wood": [4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
-      },
-      {
-        "seat": 4,
-        "colour": "green",
-        "resource_cards": 0,
-        "development_cards": 0,
-        "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
-        "roads_left": 15,
-        "settlements_left": 5,
-        "cities_left": 4,
-        "route_length": 0,
-        "public_points": 0,
-        "rates": {"wood": [4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
-      },
-      {
-        "seat": 5,
-        "colour": "brown",
-        "resource_cards": 0,
-        "development_cards": 0,
-        "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
-        "roads_left": 15,
-        "settlements_left": 5,
-        "cities_left": 4,
-        "route_length": 0,
-        "public_points": 0,
-        "rates": {"wood": [4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
       }
     ],
     "supply": {
@@ -196,29 +151,15 @@
       "type": "first_player",
       "round": [
         {"seat": 0, "dice": null}, {"seat": 1, "dice": null}, {"seat": 2, "dice": null},
-        {"seat": 3, "dice": null}, {"seat": 4, "dice": null}, {"seat": 5, "dice": null}
+        {"seat": 3, "dice": null}
       ]
     },
-    "must_act": [0, 1, 2, 3, 4, 5],
+    "must_act": [0, 1, 2, 3],
     "expansion": {
       "type": "voyages",
       "game": {
-        "scenario": "whole_horizon",
+        "scenario": "watchfires",
         "players": [
-          {
-            "ships": [],
-            "charts": 0,
-            "cures": 0,
-            "crates": {"nerevi": 0, "oskani": 0, "veluma": 0, "tirrun": 0},
-            "favours": {"nerevi": 0, "oskani": 0, "veluma": 0, "tirrun": 0}
-          },
-          {
-            "ships": [],
-            "charts": 0,
-            "cures": 0,
-            "crates": {"nerevi": 0, "oskani": 0, "veluma": 0, "tirrun": 0},
-            "favours": {"nerevi": 0, "oskani": 0, "veluma": 0, "tirrun": 0}
-          },
           {
             "ships": [],
             "charts": 0,
@@ -248,11 +189,8 @@
             "favours": {"nerevi": 0, "oskani": 0, "veluma": 0, "tirrun": 0}
           }
         ],
-        "raiders": [
-          {"hex": null, "hoard": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}},
-          {"hex": null, "hoard": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}}
-        ],
-        "fevers": [34, 31, 54, 53, 33]
+        "raiders": [{"hex": null, "hoard": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}}],
+        "fevers": [9, 18, 17]
       }
     }
   }

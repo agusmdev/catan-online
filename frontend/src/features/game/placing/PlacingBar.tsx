@@ -4,6 +4,7 @@ import { RESOURCE_FILL, ResourceChip } from '@/components/ResourceChip'
 import { GameIcon } from '@/components/GameIcon'
 import { isExpansionPiece, type BoardTarget } from '@/features/board/aim'
 import { targetName } from '@/features/board/names'
+import { partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import {
   BOARD,
@@ -124,7 +125,10 @@ function wordsOf(view: SeatView, piece: Piece) {
 function ask(view: SeatView, piece: keyof typeof text.ask & Piece): string {
   const { phase } = view.public
   if (phase.type === 'setup_settlement') return text.ask.setupSettlement(phase.round)
-  if (phase.type === 'setup_road') return text.ask.setupRoad
+  if (phase.type === 'setup_road') {
+    const { expansion } = view.public
+    return (expansion && partsOf(expansion).pieces?.setupRoad) ?? text.ask.setupRoad
+  }
   if (phase.type === 'road_building') return text.ask.freeRoads(freeRoads(view, phase))
   if (phase.type === 'move_robber') return t.robber.move.ask(phase.cause)
   return text.ask[piece]
@@ -132,7 +136,11 @@ function ask(view: SeatView, piece: keyof typeof text.ask & Piece): string {
 
 function hintFor(view: SeatView, piece: Piece): string | undefined {
   const { phase } = view.public
-  if (phase.type === 'setup_settlement') return text.hint.setupSettlement(phase.round)
+  if (phase.type === 'setup_settlement') {
+    // What the second one brings can be another thing in an expansion, whose piece says it.
+    if (isExpansionPiece(piece) && phase.round === 2) return
+    return text.hint.setupSettlement(phase.round)
+  }
   if (phase.type === 'setup_road' && piece === 'road') return text.hint.setupRoad
   if (phase.type === 'road_building') return text.hint.freeRoads(freeRoads(view, phase))
 }
