@@ -1,12 +1,12 @@
-"""What travels: the caravan, the wagon and its load, the rider, the raider, and the fair.
+"""What travels: the caravan, the wagon and its load, the rider, the cargo of a wreck, and the fair.
 
-Whoever has a direction looks to +X. The raider and the fair look at the player.
+Whoever has a direction looks to +X. The cargo and the fair look at the player.
 """
 import math
 
 from kit import TAU, Model, at, ball, box, chip, hewn, lathe, limb, sheet, slab, solid, spar
 from paints import (CREAM, DARK, EMBER, FLAME, GOLD, GREYS, INK, IRON, LAMP, OAK, OAKS, PINE, ROCKS, STRAW, TIP)
-from shapes import PLAIN, barrel, figure_limb, lantern, moved, pennant, placed, sack, striped, tent, wheel
+from shapes import PLAIN, barrel, crate, figure_limb, lantern, moved, pennant, placed, sack, striped, tent, wheel
 
 WHITE, SHADE = "#ffffff", "#e4e4e4"
 CLOTH = dict(rough=0.96, player=True)
@@ -98,15 +98,7 @@ def wagon_load():
     """A crate under a cloth, tied up and sealed. Two of them fit into the bed of a wagon."""
     m = Model("wagon_load", 112)
     w, d, h = 0.078, 0.080, 0.074
-    m.add("ml", box(w, d, h), colour=PINE)
-    m.add("h", box(w - 0.006, d - 0.006, h), colour=DARK)
-    for side in range(4):
-        with placed(m, at(rz=90 * side)):
-            half, wide = (d / 2, w) if side % 2 == 0 else (w / 2, d)
-            for k in range(3):
-                m.add("h", hewn(m.rng, wide * 0.97, 0.006, h / 3 * 0.92, 0.0015, 0.0006), at(0, -half + 0.003, h * (k + 0.5) / 3), m.one_of((PINE, "#9c7044")))
-            for x in (-0.42, 0.42):
-                m.add("h", chip(0.010, 0.007, h * 0.98, 0.0015), at(x * wide, -half + 0.0015, h / 2), OAK)
+    crate(m, w, d, h)
     cover = lambda n, k: sheet(lambda u, v: ((u - 0.5) * (w + 0.008), (v - 0.5) * (d + 0.008), h + 0.004 + 0.006 * math.sin(math.pi * u) * math.sin(math.pi * v)), n, k)
     both(m, cover, (2, 1), (2, 1), None, CREAM, 12, rough=0.96)
     for side in range(4):
@@ -270,81 +262,45 @@ def rider():
     return m
 
 
-# ---- the raider ----
+# ---- the cargo ----
 
-def raider():
-    """Short and broad, his torch held high. The robber is tall, dark and bent: nobody takes one for the other.
-    Charcoal with a white pelt and a red shield, so that he shows on wheat, grass, clay and rock alike."""
-    m = Model("coast_raider", 115)
-    m.place = at(0.006, 0.004, 0)
-    coal, bone, skin, beard, red = "#2f2d38", "#f3ead6", "#cf9468", "#c0561f", "#d8391c"
-    for s in (-1, 1):
-        m.add("m", box(0.028, 0.034, 0.046, 0.9), at(s * 0.025, -0.006), "#6a4a34")
-        m.add("h", limb([((s * 0.025, -0.002, 0.004), 0.0155), ((s * 0.025, 0, 0.052), 0.0145)], 16), colour="#6a4a34", rough=0.96)
-        m.add("h", ball(0.015, 0.024, 0.012, 16, 8), at(s * 0.025, -0.012, 0.009), "#3d2a1f")
-    m.add("l", box(0.074, 0.036, 0.040), at(0, -0.006), "#6a4a34")
-    def tunic(u, v):
-        a = TAU * u - math.pi / 2
-        r = 0.060 - 0.016 * v + 0.003 * (1 - v) * math.sin(TAU * u * 8)
-        return (r * math.cos(a), r * 0.78 * math.sin(a), 0.034 + 0.132 * v)
-    for level, n in (("m", 10), ("l", 6)):
-        m.add(level, sheet(tunic, n, 1, closed=True), colour=coal, rough=0.96)
-    m.add("h", sheet(tunic, 120, 30, closed=True), colour=coal, rough=0.96)
-    for v0, v1, colour, out in ((0.0, 0.13, bone, 1.015), (0.20, 0.26, bone, 1.01), (0.44, 0.56, "#6a4527", 1.03)):  # hem, stripe, belt
-        m.add("h", sheet(lambda u, v, a=v0, b=v1, k=out: tuple(c * (k if i < 2 else 1) for i, c in enumerate(tunic(u, a + (b - a) * v))), 120, 3, closed=True), colour=colour, rough=0.96)
-    m.add("h", ball(0.012, 0.005, 0.010, 14, 8), at(0, -0.043, 0.100), GOLD, metal=1, rough=0.4)
-    # A white pelt over the shoulders, short, so that nobody takes him for a sheep.
-    def pelt(u, v, wild=0.0):
-        a = TAU * u - math.pi / 2
-        tuft = wild * (0.5 + 0.5 * math.sin(TAU * u * 15)) * (1 - v)
-        r = 0.064 - 0.035 * v**1.5 + 0.004 * tuft
-        return (r * math.cos(a), r * 0.82 * math.sin(a), 0.152 + 0.038 * v - 0.012 * tuft)
-    for level, n, k in (("m", 10, 2), ("l", 6, 1)):
-        m.add(level, sheet(pelt, n, k, closed=True), colour=bone, rough=0.96)
-    m.add("h", sheet(lambda u, v: pelt(u, v, 1.0), 170, 10, closed=True), colour=bone, rough=1)
-    head = at(0, -0.008, 0.212)
-    m.add("m", ball(0.030, 0.029, 0.031, 8, 5), head, skin)
-    m.add("l", ball(0.032, 0.030, 0.034, 5, 3), head, beard)
-    m.add("h", ball(0.029, 0.028, 0.031, 40, 24), head, skin)
-    # His beard is the most of his face.
-    m.add("hm", ([(-0.028, -0.016, 0.214), (0, -0.041, 0.208), (0.028, -0.016, 0.214), (0.016, -0.037, 0.172), (-0.016, -0.037, 0.172), (0, -0.036, 0.152)], [(0, 4, 1), (1, 4, 3), (1, 3, 2), (4, 5, 3)]), colour=beard, rough=1)
-    m.add("h", ball(0.006, 0.007, 0.006, 10, 6), at(0, -0.037, 0.217), skin)
-    for s in (-1, 1):
-        m.add("h", ball(0.0040, 0.0025, 0.0040, 10, 6), at(s * 0.011, -0.0340, 0.221), INK, rough=0.3)
-    cap = [(0.035, 0), (0.033, 0.014), (0.020, 0.032), (0, 0.042)]
-    both(m, lambda n, k: lathe(cap, n), (9, 5), (0, 0), at(0, -0.006, 0.224), "#c08a3e", 5, metal=0.6, rough=0.45)  # bronze: the robber has none
-    m.add("h", lathe([(0.0355, -0.002), (0.0375, 0.003), (0.0355, 0.008)], 40, cap=False), at(0, -0.006, 0.224), IRON, metal=0.7, rough=0.4)
-    for turn in (0, 90):
-        m.add("h", limb([((0.0345 * math.cos(math.pi * k / 10), 0, 0.0015 + 0.0415 * math.sin(math.pi * k / 10)), 0.003) for k in range(11)], 8), at(0, -0.006, 0.224, rz=turn), IRON, metal=0.7, rough=0.4)
-    m.add("h", box(0.008, 0.010, 0.020), at(0, -0.037, 0.207), IRON, metal=0.7, rough=0.45)
-    # The torch in his right hand, on the left of the picture, higher than his head.
-    arm = [((-0.046, 0.000, 0.168), 0.0175), ((-0.071, -0.008, 0.170), 0.0145), ((-0.070, -0.018, 0.208), 0.0120)]
-    for level, n, points in (("m", 6, arm), ("l", 3, [arm[0], arm[2]]), ("h", 20, arm)):
-        m.add(level, limb(points, n), colour=coal, rough=0.96)
-    m.add("h", ball(0.0125, 0.0125, 0.0125, 14, 8), at(-0.070, -0.019, 0.216), skin)
-    for level, n in (("m", 4), ("l", 3), ("h", 12)):
-        m.add(level, limb([((-0.069, -0.017, 0.178), 0.0060), ((-0.072, -0.022, 0.262), 0.0085)], n), colour=OAK)
-    m.add("hm", lathe([(0.010, 0), (0.0175, 0.012), (0.0165, 0.020)], 7), at(-0.072, -0.022, 0.246), IRON, metal=0.6)
-    fire = [(0.013, 0), (0.0255, 0.020), (0.0180, 0.046), (0, 0.078)]
-    for level, n, shape in (("m", 7, fire), ("l", 4, [fire[1], fire[3]])):
-        m.add(level, lathe(shape, n), at(-0.072, -0.022, 0.260 if level == "m" else 0.256), FLAME)
-    def flame(u, v):
-        a = TAU * u
-        r = 0.0255 * math.sin(math.pi * min(1, 0.20 + v * 0.80)) ** 1.1 * (1 + 0.14 * math.sin(3 * a + 5 * v))
-        return (-0.072 + r * math.cos(a) + 0.002 * v, -0.022 + r * math.sin(a), 0.260 + 0.078 * v)
-    m.add("h", sheet(lambda u, v: flame(u, v * 0.58), 40, 14, closed=True), colour=FLAME)
-    m.add("h", sheet(lambda u, v: flame(u, 0.58 + v * 0.42), 40, 12, closed=True), colour=TIP)
-    # The round shield on the other arm, turned up to who looks from above.
-    shield, R = at(0.042, -0.046, 0.098, rx=58, rz=20), 0.046
-    for level, n in (("m", 12), ("l", 6)):
-        m.add(level, lathe([(R, 0), (R, 0.006), (0, 0.014)], n), shield, red)
-    for k in range(4):
-        wedge = lambda u, v, k=k: (R * (1 - v) * math.cos(TAU * (k + u) / 4 + 0.3), R * (1 - v) * math.sin(TAU * (k + u) / 4 + 0.3), 0.006 + 0.008 * v)
-        m.add("h", sheet(wedge, 10, 6), shield, bone if k % 2 else red, rough=0.7)
-    m.add("h", lathe([(R + 0.001, -0.001), (R + 0.001, 0.008), (R - 0.004, 0.0088)], 40, cap=False), shield, IRON, metal=0.6, rough=0.5)
-    m.add("h", ball(0.012, 0.012, 0.008, 18, 10), shield @ at(0, 0, 0.012), IRON, metal=0.6, rough=0.4)
-    other = limb([((0.048, 0.002, 0.164), 0.0165), ((0.060, -0.022, 0.118), 0.0135)], 5)
-    m.add("hm", other, colour=coal, rough=0.96)
+def cargo():
+    """What a merchant ship left on the beach: a roped crate, a barrel on its side, a sack and a broken plank,
+    on a patch of pale sand, so that it shows on every land. One bundle: the game sets it down once or twice."""
+    m = Model("cargo", 115)
+    m.place = at(s=1.15)
+    sand, foam, rope, sea = "#ecd9a6", "#dff0ea", "#f0e3c4", "#2f7486"  # sea: the paint of the ship, the one cold colour on wheat and clay
+    edge = lambda u: 1 + 0.05 * math.sin(TAU * u * 3 + 1) + 0.03 * math.sin(TAU * u * 5)
+    def patch(u, v, grow=1.0, up=0.0):
+        r = 0.114 * grow * (1 - v) * edge(u)
+        return (r * math.cos(TAU * u), r * math.sin(TAU * u), 0.012 * math.sin(math.pi / 2 * min(1, v * 2.2)) + up)
+    for level, n in (("m", 14), ("l", 8)):
+        m.add(level, sheet(lambda u, v: patch(u, v * 0.45), n, 1, closed=True), colour=sand, rough=0.95)
+        m.add(level, ([patch(k / n, 0.45) for k in range(n)], [tuple(range(n))]), colour=sand, rough=0.95)
+    m.add("h", sheet(patch, 90, 24, closed=True), colour=sand, rough=0.9)
+    m.add("h", sheet(lambda u, v: patch(u, 0.02 + 0.13 * v + 0.03 * math.sin(TAU * u * 9) * v, 1.0, 0.0015), 120, 4, closed=True), colour=foam, rough=0.6)
+    # The crate stands askew, with a rope both ways and its knot on the lid.
+    w, d, h = 0.108, 0.096, 0.098
+    with placed(m, at(-0.024, 0.030, 0.006, rz=14)):
+        crate(m, w, d, h)
+        for k in range(4):
+            m.add("h", hewn(m.rng, w * 0.98, d / 4 * 0.92, 0.008, 0.0015, 0.0006), at(0, d * ((k + 0.5) / 4 - 0.5), h), m.one_of((PINE, "#d6ab72")))
+        for turn, half in ((0, w / 2), (90, d / 2)):
+            line = [(-half - 0.002, 0.0), (-half - 0.002, h + 0.004), (half + 0.002, h + 0.004), (half + 0.002, 0.0)]
+            for level, n in (("m", 4), ("h", 12)):
+                m.add(level, limb([((x, 0, z), 0.0062) for x, z in line], n), at(rz=turn), rope, rough=0.97)
+        m.add("hm", ball(0.015, 0.012, 0.010, 6, 3), at(0, 0, h + 0.010), rope, rough=0.97)
+    # The barrel has rolled in front of it: we see its lid.
+    barrel(m, at(0.010, 0.012, 0.041, rz=48, rx=90), 0.037, 0.096, (10, 6))
+    sack(m, at(-0.070, -0.052, 0.006, rz=20), 1.15, sea, "ml")
+    # A plank of the ship, torn at its upper end.
+    torn = [(-0.016, 0), (0.016, 0), (0.016, 0.176), (0.008, 0.160), (0.002, 0.204), (-0.007, 0.170), (-0.016, 0.186)]
+    lean = at(0.050, 0.062, 0.004, ry=7, rx=-3)
+    m.add("m", solid(torn, 0.010), lean, sea)
+    m.add("l", box(0.032, 0.010, 0.185), lean, sea)
+    m.add("h", solid(torn, 0.010), lean, sea)
+    for z in (0.050, 0.120):
+        m.add("h", ball(0.0036, 0.002, 0.0036, 10, 6), lean @ at(0, -0.0005, z), IRON, metal=0.7, rough=0.5)
     return m
 
 
@@ -457,4 +413,4 @@ def fair():
     return m
 
 
-MODELS = {"wagon": wagon, "wagon_load": wagon_load, "caravan": caravan, "rider": rider, "coast_raider": raider, "beacon": beacon, "fair": fair}
+MODELS = {"wagon": wagon, "wagon_load": wagon_load, "caravan": caravan, "rider": rider, "cargo": cargo, "beacon": beacon, "fair": fair}
