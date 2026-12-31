@@ -33,10 +33,26 @@ pub fn murallas_bot(view: SeatView, all: MurallasView, style: BotStyle) -> Optio
 
 /// What goods are worth, and an income where a standing city yields a good for its second card and a ruin nothing.
 pub fn murallas_bot_sight(all: MurallasView, mut b: BotSight) {
+    // It saves for one level at a time: the one of which it has the largest part.
+    let first: Option<u8> = .None
+    let part: i64 = 0 - 1
     for branch in MURALLAS_BRANCH_ALL {
+        let at = branch.index()
         let level = murallas_level(all.levels, b.seat, branch)
-        b.goods[branch.index()] = if level >= MURALLAS_TOP_LEVEL { 30 } else { murallas_bot_level(all, b.seat, branch) / MURALLAS_LEVEL_COST[level].to_i64() }
+        b.goods_most[at] = 5
+        // Nothing to pay for any more: only a trade.
+        b.goods[at] = 6
+        if level >= MURALLAS_TOP_LEVEL { continue }
+        let cost = MURALLAS_LEVEL_COST[level]
+        b.goods_most[at] = cost
+        b.goods[at] = murallas_bot_level(all, b.seat, branch) / cost.to_i64()
+        let have = b.hand.of(murallas_good(branch)).to_i64() * 1000 / cost.to_i64() + b.goods[at]
+        if have > part {
+            part = have
+            first = .Some(at)
+        }
     }
+    for at in 0..3u8 { if first is .Some(one) && one != at { b.goods[at] = b.goods[at] / 3 } }
     for corner in 0..b.buildings.len().to_u8() {
         let .Some(building) = b.buildings[corner] else { continue }
         if building.piece != .City { continue }
@@ -56,14 +72,15 @@ priv fn murallas_bot_level(all: MurallasView, seat: u8, branch: MurallasBranch) 
 
 // ---- The raid ----
 
-/// What the seat would get from an attack now with so much more in its share, in thousandths of a point.
-priv fn murallas_bot_attack(view: SeatView, all: MurallasView, more: u8) -> i64 {
+/// What the seat would get from an attack now with so much more in its share, in thousandths of a point. `less`: a ready
+/// banner that would not be there.
+priv fn murallas_bot_attack(view: SeatView, all: MurallasView, more: u8, less: Option<MurallasBanner> = .None) -> i64 {
     let own = all.raid.shares[view.seat] + more
     let defence = more
     let best: u8 = 0
     let least = own
     for seat in 0..all.raid.shares.len().to_u8() {
-        let share = all.raid.shares[seat]
+        let share = all.raid.shares[seat] - if less is .Some(one) && one.seat == seat && one.ready { one.rank } else { 0 }
         defence += share
         if seat == view.seat { continue }
         best = std.num.max(best, share)
@@ -135,18 +152,13 @@ priv fn murallas_bot_wall(view: SeatView, all: MurallasView) -> Option<u8> {
     pick
 }
 
-/// The corner for a new banner: first one where nobody can settle, so that it stands in no way of its owner, and then
-/// one where it is in the way of an opponent.
+/// The corner for a new banner: first one where nobody can settle, because a banner keeps the place (R-BAN-10).
 priv fn murallas_bot_place(view: SeatView, all: MurallasView) -> Option<u8> {
     let best: u32 = 0
     let pick: Option<u8> = .None
     for corner in 0..view.public.buildings.len().to_u8() {
         if murallas_recruit_place(view, all, corner).first().is_some() { continue }
-        let worth: u32 = 1
-        if !corner_keeps_distance(view.public.buildings, corner) { worth += 10 }
-        for edge in corner_edges(frame_of(view.public.roads.len()), corner) {
-            if view.public.roads[edge] is .Some(seat) && seat != view.seat { worth += 3 }
-        }
+        let worth: u32 = if corner_keeps_distance(view.public.buildings, corner) { 1 } else { 2 }
         if worth > best {
             best = worth
             pick = .Some(corner)
@@ -225,7 +237,7 @@ priv fn murallas_bot_improve(b: BotSight, view: SeatView, all: MurallasView) -> 
 }
 
 /// What banners do for nothing: the free rally, the chase of a robber who hurts, and a march against a banner that is in
-/// the way.
+/// the way, or away from a corner where the bot could settle.
 priv fn murallas_bot_soldiers(b: BotSight, view: SeatView, all: MurallasView) -> Option<MurallasMove> {
     if murallas_bot_sleeper(view, all) is .Some(one) && murallas_rally_cost(all.levels, all.turn, b.seat).is_empty() { return .Some(.Rally(one.corner)) }
     if bot_robber_costs(b, view) >= 3 {
@@ -240,6 +252,14 @@ priv fn murallas_bot_soldiers(b: BotSight, view: SeatView, all: MurallasView) ->
         for one in all.banners {
             let move_: MurallasMove = .March { origin: one.corner, to: there.corner }
             if one.seat == b.seat && murallas_bot_is_legal(view, move_) { return .Some(move_) }
+        }
+    }
+    if view.public.players[b.seat].settlements_left == 0 { return .None }
+    for one in all.banners {
+        if one.seat != b.seat || !corner_keeps_distance(b.buildings, one.corner) { continue }
+        for to in 0..b.buildings.len().to_u8() {
+            let move_: MurallasMove = .March { origin: one.corner, to }
+            if !corner_keeps_distance(b.buildings, to) && murallas_bot_is_legal(view, move_) { return .Some(move_) }
         }
     }
     .None
@@ -355,13 +375,14 @@ priv fn murallas_bot_target(b: BotSight, view: SeatView, all: MurallasView, goal
             if murallas_bot_place(view, all) is .Some(corner) { .Some(.Levy(corner)) } else { .None }
         }
         .Ambush => {
-            // Not on the eve of an attack that would then get through.
-            if all.raid.day > 2 { return .None }
+            // Against the most dangerous player, but late only if the bot gains by it: the attack could get through.
             let best: i64 = 0
             let pick: Option<MurallasAction> = .None
             for one in all.banners {
-                let worth = b.threat[one.seat] * one.rank.to_i64()
-                if one.seat != b.seat && one.rank > 1 && worth > best {
+                if one.seat == b.seat || one.rank == 1 { continue }
+                let gain = murallas_bot_attack(view, all, 0, .Some(one)) - raid
+                let worth = b.threat[one.seat] * one.rank.to_i64() + gain
+                if (if all.raid.day > 2 { gain > 0 } else { gain >= 0 }) && worth > best {
                     best = worth
                     pick = .Some(.Ambush(one.corner))
                 }

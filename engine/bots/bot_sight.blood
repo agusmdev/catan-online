@@ -65,8 +65,9 @@ pub struct BotSight {
     /// The rates that a building on each corner gives.
     pub ports: [[i64; 5]; 254]
     pub hand: ResourceCounts
-    /// What one good of each kind in the hand is worth, in a game that has them.
+    /// What one good of each kind in the hand is worth, in a game that has them, and how many are worth that.
     pub goods: [i64; 3] = [0; 3]
+    pub goods_most: [u8; 3] = [0; 3]
     /// One for each seat. `cards` is only known for the own one.
     pub sides: [BotSide; 6]
     /// Resource cards in each hand.
