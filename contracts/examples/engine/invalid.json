@@ -473,10 +473,10 @@
     "set": null
   },
   {
-    "why": "a fair that produces a resource of its own (R-MAR-20)",
-    "from": "GameEvent/mareas_good_chosen.json",
-    "at": "/event/event/resource",
-    "set": "gold"
+    "why": "a ship captured from nobody (R-MAR-45)",
+    "from": "GameEvent/mareas_ship_captured.json",
+    "at": "/event/event/victim",
+    "set": null
   },
   {
     "why": "two players in an expansion for more (R-COMP-1)",

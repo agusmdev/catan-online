@@ -5,15 +5,15 @@
  */
 import { t } from '../src/i18n/es'
 import { expect, test, type Page } from './fixtures'
-import { difference, type Rgb } from './support/colour'
 import {
   atRest,
+  boxAt,
+  changed,
   groundOf,
   isLaid,
   ISLAND,
   keepsBudget,
   measured,
-  type Picture,
   type Spot,
 } from './support/table3d'
 
@@ -77,24 +77,6 @@ const SCENARIOS: Record<string, Seen[]> = {
   ],
 }
 
-/** Which share of the pixels in the oval of a box is another one in the second picture. */
-function changed(one: Picture, other: Picture, [left, top, right, bottom]: number[]): number {
-  let [count, all] = [0, 0]
-  for (let y = Math.round(top); y <= bottom; y++) {
-    for (let x = Math.round(left); x <= right; x++) {
-      const [dx, dy] = [
-        (2 * x - left - right) / (right - left),
-        (2 * y - top - bottom) / (bottom - top),
-      ]
-      if (Math.hypot(dx, dy) > 1) continue
-      const [a, b]: Rgb[] = [one(x, y), other(x, y)]
-      all++
-      if (difference(a, b) > 5) count++
-    }
-  }
-  return count / all
-}
-
 async function table(page: Page, search: string) {
   await page.goto(`/dev/tablero3d?level=low&bare=true&${search}`)
   await isLaid(page)
@@ -109,13 +91,7 @@ for (const [name, pieces] of Object.entries(SCENARIOS)) {
     const full = await table(page, `position=${name}`)
     const onScreen = await groundOf(page)
     const plain = await table(page, `position=${name}&plain=true`)
-    const box = (spot: Spot, [right, up, near]: Seen['at'], reach: number) => {
-      const { x, y, wide, deep } = onScreen(spot.x + right, spot.z + near)
-      // What the ground loses of its depth is the height.
-      const top = y - up * Math.sqrt(Math.max(0, wide ** 2 - deep ** 2))
-      const [dx, dy] = [reach * wide, reach * deep]
-      return [x - dx, top - dy, x + dx, top + dy]
-    }
+    const box = (spot: Spot, at: Seen['at'], reach: number) => boxAt(onScreen, spot, at, reach)
     for (const { what, corner, hex, at, share = 0.5 } of pieces) {
       const spot = corner === undefined ? ISLAND.hexes[hex!] : ISLAND.corners[corner]
       expect.soft(changed(full, plain, box(spot, at, 0.08)), what).toBeGreaterThan(share)

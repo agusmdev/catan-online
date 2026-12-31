@@ -546,7 +546,7 @@ test "impossible states of Murallas are refused, not trusted (INV-M2 to INV-M4, 
     let cards = murallas_test_main()
     cards.deck = [.Knight]
     assert !state_is_sound(cards)
-    state.phase = .Expansion { turn: fixture_turn(), phase: .Mareas(.ChooseGood { dice: [1, 1], owed: [GoodsOwed { seat: 0, count: 1 }] }) }
+    state.phase = .Expansion { turn: fixture_turn(), phase: .Mareas(.CaptureShip { resume: .Roll, edges: [0, 1] }) }
     assert !state_is_sound(state)
 }
 

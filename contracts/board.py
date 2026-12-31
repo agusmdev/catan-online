@@ -110,7 +110,7 @@ def build(rules: str) -> dict:
         "points_to_win": constant(rules, "Points to win")[0],
         "large": large,
         "frames": FRAMES,
-        "mareas": {"ship": cards(wood=1, wool=1), "strike": cards(wood=1, ore=1), "ships": 15, "points_to_win": mareas_targets()},
+        "mareas": {"ship": cards(wood=2), "ram": cards(ore=1), "ships": 12, "points_to_win": mareas_targets()},
     }  # fmt: skip
 
 
