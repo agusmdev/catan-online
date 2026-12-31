@@ -26,13 +26,15 @@ export function fullest(view: SeatView): SeatView {
       : content
   })
   const isLand = (hex: number) => hexes[hex].type === 'land'
-  const isSea = (hex: number) => hexes[hex].type === 'sea'
+  const seas = hexes.flatMap(({ type }, hex) => (type === 'sea' ? hex : []))
+  // The corners of the map name only the land around them.
+  const coast = new Set(seas.flatMap(hex => map.hexes[hex].corners))
 
   const buildings: SeatView['public']['buildings'] = map.corners.map(() => null)
   const left = players.map(() => ({ wharf: NUMBERS.wharves, settlement: NUMBERS.settlements }))
   for (const { corner, hexes: around, neighbours } of map.corners) {
     if (!around.some(isLand) || neighbours.some(other => buildings[other])) continue
-    const piece = around.some(isSea) ? 'wharf' : 'settlement'
+    const piece = coast.has(corner) ? 'wharf' : 'settlement'
     const seat = left.findIndex(own => own[piece] > 0)
     if (seat < 0) continue
     left[seat][piece]--
@@ -42,7 +44,6 @@ export function fullest(view: SeatView): SeatView {
   const roads = map.edges.map(({ hexes: around }) =>
     around.some(isLand) && paved < NUMBERS.roads * players.length ? paved++ % players.length : null
   )
-  const seas = hexes.flatMap((_, hex) => (isSea(hex) ? hex : []))
   const middle = Math.floor(seas.length / 2)
   return {
     ...view,

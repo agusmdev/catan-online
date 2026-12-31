@@ -87,8 +87,11 @@ def tile(which, low=False):
         place(part, getattr(part, "name", "piece"), where, tint)
 
 
-def piece(which):
-    place(PIECES[which](), which)
+def piece(which, low=False):
+    LEVEL["low"] = low
+    made = PIECES[which]()
+    LEVEL["low"] = False
+    place(made, which)
 
 
 def outlines():
@@ -100,7 +103,7 @@ def outlines():
 
 if "--only" not in sys.argv:
     OUTLINES.write_text(json.dumps(outlines(), separators=(",", ":")) + "\n")
-models = {name: partial(piece, name) for name in PIECES}
+models = {name + tail: partial(piece, name, bool(tail)) for name in PIECES for tail in ("", "_low")}
 for name in tiles.TILES:
     models[name] = partial(tile, name)
     models[name + "_low"] = partial(tile, name, True)
