@@ -15,6 +15,7 @@ import {
   startGame,
   test,
   type APIRequestContext,
+  type Locator,
   type Page,
   type TestUser,
 } from './fixtures'
@@ -168,6 +169,16 @@ const openSea = ({ board, expansion }: Prepared) =>
       ? [hex]
       : []
   )
+/**
+ * Presses until the page shows what it leads to. A button that has just taken the place of another
+ * lets no press through for half a second (features/game/settle.ts), and then a person presses again.
+ */
+const press = (target: Locator, leadsTo: Locator) =>
+  expect(async () => {
+    if (!(await leadsTo.isVisible())) await target.click({ timeout: 2000 })
+    await expect(leadsTo).toBeVisible({ timeout: 2000 })
+  }).toPass({ timeout: 20_000 })
+
 /** A place of the board that is offered now: `edge-12`. */
 const place = (page: Page, key: string) => page.locator(`[data-target="${key}"]`)
 
@@ -187,8 +198,9 @@ test.describe('a person at a table of three, on a phone', () => {
       giveCards(prepared, 0, 0)
     })
     const move = text.pieces['ship-from']
-    await button(page, t.game.screen.actions.build).click()
-    await button(page, t.hand.buy.offerNamed(move.confirm, move.name)).click()
+    const start = button(page, t.hand.buy.offerNamed(move.confirm, move.name))
+    await press(button(page, t.game.screen.actions.build), start)
+    await start.click()
     await expect(gamePage(page).asks(move.ask)).toBeVisible()
     // Choosing the ship needs no confirmation: its new places come at once, and Escape goes back.
     await place(page, `edge-${origin}`).press('Enter')
@@ -223,8 +235,10 @@ test.describe('a person at a table of three, on a phone', () => {
         resume: { type: 'main', dice: [3, 4] },
       } as State['phase']
     })
-    await button(page, text.pieces.corsair.swap).click()
-    await expect(gamePage(page).asks(text.pieces.corsair.ask)).toBeVisible()
+    await press(
+      button(page, text.pieces.corsair.swap),
+      gamePage(page).asks(text.pieces.corsair.ask)
+    )
     // Every hex of the sea has a name of its own.
     const names = await gamePage(page).places.evaluateAll(all =>
       all.map(one => one.getAttribute('aria-label'))
@@ -294,8 +308,8 @@ test.describe('a person at a table of three, on a phone', () => {
       prepared.players[0].development.road_building = 1
       giveCards(prepared, 0, 0)
     })
-    await button(page, t.game.screen.actions.cards(1)).click()
     const card = t.hand.development.playNamed('road_building')
+    await press(button(page, t.game.screen.actions.cards(1)), button(page, card))
     await button(page, card).click()
     await page
       .getByRole('dialog', { name: t.hand.play.title('road_building') })
@@ -342,8 +356,9 @@ test.describe('a person at a table of three, on a phone', () => {
       settle(prepared, FRAME.hexes[land[0]].corners[0], 0)
       giveCards(prepared, 0, 1)
     })
-    await button(page, t.game.screen.actions.build).click()
-    await button(page, t.hand.buy.actionNamed('settlement')).click()
+    const start = button(page, t.hand.buy.actionNamed('settlement'))
+    await press(button(page, t.game.screen.actions.build), start)
+    await start.click()
     await place(page, `corner-${there}`).press('Enter')
     await button(page, t.placing.confirmHere.settlement).click()
     await expect(thing(page, `flag-${there}`)).toHaveCount(1)
