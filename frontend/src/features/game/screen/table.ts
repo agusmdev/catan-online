@@ -1,5 +1,6 @@
 /** What the parts of the game screen share. Nothing here decides a rule. */
 import type { Dice, LegalMoves, Move, SeatView, View } from '@/lib/engine/contract'
+import { partsOf } from '@/features/expansions/registry'
 import type { LegalLookup } from '@/lib/engine/legal-lookup'
 
 /** What a part of the screen needs to let the player act. */
@@ -62,7 +63,8 @@ export function movesWithoutRules({ seat, public: { phase, must_act } }: SeatVie
       ? 'roll_first'
       : phase.type === 'roll'
         ? 'roll_dice'
-        : phase.type === 'main'
+        : phase.type === 'main' ||
+            (phase.type === 'expansion' && partsOf(phase.phase).mayEndTurn?.(phase.phase))
           ? 'end_turn'
           : null
   return {
