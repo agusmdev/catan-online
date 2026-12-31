@@ -187,11 +187,11 @@ export function usePlacing(
     setDraft({ moment, piece: next, steps: NO_STEPS, target: null, sent: null })
   }
   const swap =
-    other && hasBase && asked && isStill
+    view && other && hasBase && asked && isStill
       ? {
           label: isOther
             ? t.placing.swap[asked as keyof typeof t.placing.swap]
-            : (textOf(view?.public.expansion, other).swap ?? ''),
+            : (textOf(view.public, other).swap ?? ''),
           act: () => start(isOther ? null : other),
         }
       : null
