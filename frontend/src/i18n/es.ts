@@ -28,6 +28,7 @@ import { game } from './es/game'
 import { hand } from './es/hand'
 import { history } from './es/history'
 import { home } from './es/home'
+import { mareas } from './es/mareas'
 import { matchmaking } from './es/matchmaking'
 import { moderation } from './es/moderation'
 import { phrases } from './es/phrases'
@@ -63,6 +64,7 @@ export function createCatalogue(words: TermWords) {
     hand: hand(terms),
     history: history(terms),
     home: home(terms),
+    mareas: mareas(terms),
     matchmaking: matchmaking(terms),
     moderation: moderation(terms),
     phrases: phrases(terms),

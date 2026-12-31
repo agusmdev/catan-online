@@ -8,9 +8,8 @@ const CORNER_SIDES = ['n', 'ne', 'se', 's', 'sw', 'nw'] as const
 
 function hexName(board: Board, hex: Hex): string {
   const content = board.hexes[hex]
-  return content.type === 'desert'
-    ? t.board.hex('desert')
-    : t.board.hex(content.terrain, content.number)
+  if (content.type === 'land') return t.board.hex(content.terrain, content.number)
+  return t.board.hex(content.type, content.type === 'fair' ? content.number : undefined)
 }
 
 function portName(board: Board, edges: Edge[]): string | undefined {

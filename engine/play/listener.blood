@@ -184,6 +184,8 @@ priv fn Listener.hear(mut l: Listener, event: engine.PublicEvent) {
         .AwardChanged { award, holder, .. } => {
             if award == .LongestRoad { l.longest_road = holder } else { l.largest_army = holder }
         }
+        // The book tells none, and every event is compared with the book.
+        .Expansion { .. } => {}
         .GameFinished { winner, .. } => {
             l.close()
             l.winner = .Some(winner)
@@ -234,6 +236,7 @@ priv fn Listener.agrees_public(l: Listener, view: engine.PublicView) fails { Bro
         .Steal { turn, .. } => .Some(turn)
         .Main { turn, .. } => .Some(turn)
         .RoadBuilding { turn, .. } => .Some(turn)
+        .Expansion { turn, .. } => .Some(turn)
         .Finished { turn, .. } => .Some(turn)
     }
     if turn is .Some(t) { must(t.active == l.active && t.number == l.number, "EVENTS", "turn")? } else { must(l.number == 0, "EVENTS", "turn before the first")? }

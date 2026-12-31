@@ -70,6 +70,7 @@ def room_invitation(
         "player": _person(inviter),
         "settings": {
             "board": room.board,
+            "expansion": room.expansion,
             "players": cast("Literal[3, 4, 5, 6]", room.players),
             "turn_seconds": room.turn_seconds,
             "bots": room.bots.value if room.bots else None,

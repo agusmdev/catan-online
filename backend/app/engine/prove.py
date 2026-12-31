@@ -91,7 +91,7 @@ def calls() -> list[tuple[str, Callable[[], Any]]]:
     config = example("Config/variable_3_players.json")
     seed = Secret(bytes(range(192)))
     made: list[tuple[str, Callable[[], Any]]] = [
-        ("new", lambda: client.first_state(1, config, seed)),
+        ("new", lambda: client.first_state(1, config, None, seed)),
     ]
     for state in states.values():
         made += [

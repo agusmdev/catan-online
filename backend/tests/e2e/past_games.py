@@ -41,6 +41,7 @@ class PastGame:
     states: list[Json]
     moves: list[tuple[int, Json, bytes]] = field(default_factory=list)
     deliveries: list[Json] = field(default_factory=list)
+    expansion: Json = None
 
     def events(self, seq: int, seat: int | None) -> Json:
         """What this viewer was told of a move."""
@@ -53,11 +54,18 @@ class PastGame:
         )
 
 
-def play_a_game(seed: int, players: int = 4, mode: str = "variable") -> PastGame:
+def play_a_game(
+    seed: int, players: int = 4, mode: str = "variable", expansion: Json = None
+) -> PastGame:
     rng = random.Random(seed)
     config = {"mode": mode, "colours": list(COLOURS[:players])}
-    entropy = rng.randbytes(192)
-    game = PastGame(config, entropy, [engine.new_game(config, entropy)])
+    entropy = rng.randbytes(1024 if expansion else 192)
+    game = PastGame(
+        config,
+        entropy,
+        [engine.new_game(config, entropy, expansion)],
+        expansion=expansion,
+    )
     while game.states[-1]["phase"]["type"] != "finished":
         state = game.states[-1]
         waiting = engine.view(state, None)["public"]["must_act"]
@@ -111,6 +119,7 @@ def store(
             "players": len(user_ids),
             "board": game.config["mode"],
             "config": json.dumps(game.config),
+            "expansion": json.dumps(game.expansion) if game.expansion else None,
             "initial_entropy": game.entropy,
             "state": json.dumps(last),
             "seq": len(game.moves),
@@ -179,6 +188,8 @@ def count_from_states(states: list[Json], moves: list[tuple[int, Json, bytes]]) 
         elif kind == "roll_dice":
             for other in seats:
                 add("produced", other, gains[other])
+        elif kind == "expansion" and move["move"]["move"]["type"] == "choose_good":
+            add("produced", seat, gains[seat])
         elif kind == "play_year_of_plenty":
             add("year_of_plenty", seat, gains[seat])
         elif kind == "play_monopoly":

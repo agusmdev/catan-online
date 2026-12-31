@@ -8,6 +8,15 @@ from itertools import pairwise
 CORNER_OFFSETS = [(0, -2), (1, -1), (1, 1), (0, 2), (-1, 1), (-1, -1)]
 ROWS = [3, 4, 5, 4, 3]
 LARGE_ROWS = [3, 4, 5, 6, 5, 4, 3]  # 5 and 6 players (R-BIG-1)
+# Every frame that a board can have: hexes in each row, from the top. Rows next to each other differ by one.
+# An expansion adds its own here. Numbers are bytes, so a frame has at most 254 corners and 254 edges, which
+# is some 72 hexes. The number of hexes, corners or edges tells which frame a game has, so all of them differ.
+FRAMES = {
+    "small": ROWS,
+    "large": LARGE_ROWS,
+    "mareas_small": [5, 6, 7, 8, 7, 6, 5],
+    "mareas_large": [7, 8, 9, 10, 9, 8, 7],
+}
 # Coast edges from each port of the large board to the next, clockwise from position 0 (R-BIG-4). The
 # arrangement is ours: as even as 11 ports on 38 edges can be, and no two ports share a corner.
 LARGE_PORT_STEPS = [3, 4, 3, 4, 3, 4, 3, 4, 3, 4, 3]
@@ -34,8 +43,9 @@ def geometry(rows: list[int]) -> dict:
     following = dict(
         side for h in range(len(hexes)) for side, e in zip(sides[h], hex_edges[h], strict=True) if len(edge_hexes[e]) == 1
     )
-    coast = [3]
-    while (corner := following[coast[-1]]) != 3:
+    start = hexes[0][5]  # corner 3 on both boards of the base game
+    coast = [start]
+    while (corner := following[coast[-1]]) != start:
         coast.append(corner)
 
     corner_edges = [[e for e, edge in enumerate(edges) if c in edge] for c in range(len(points))]
@@ -82,6 +92,9 @@ def build(rules: str) -> dict:
         item.split()[0]: {r: int(n[0]) if (n := re.findall(rf"(\d) {r}", cost)) else 0 for r in RESOURCES}
         for item, cost in re.findall(r"^\| (road|settlement|city|development card) \| (\d .*?) \|$", rules, re.M)
     }
+    counts = [size for rows in FRAMES.values() for size in sizes(geometry(rows))[:3]]
+    assert len(set(counts)) == len(counts) and max(counts) <= 254, f"frames cannot be told apart, or are too large: {counts}"
+    assert all(abs(a - b) == 1 for rows in FRAMES.values() for a, b in pairwise(rows)), "rows of a frame that do not fit together"
     positions = [sum(LARGE_PORT_STEPS[:i]) for i in range(len(LARGE_PORT_STEPS))]
     assert sum(LARGE_PORT_STEPS) == len(large["coast_edges"]), "the ports do not go once around the coast"
     large["port_edges"] = [large["coast_edges"][position] for position in positions]
@@ -93,6 +106,7 @@ def build(rules: str) -> dict:
         "pieces": dict(zip(["road", "settlement", "city"], constant(rules, "Roads, settlements, cities per player"), strict=True)),
         "points_to_win": constant(rules, "Points to win")[0],
         "large": large,
+        "frames": FRAMES,
     }  # fmt: skip
 
 

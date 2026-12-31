@@ -1,4 +1,5 @@
 import type { Board, GameEvent, Hex, Seat } from '@/lib/engine/contract'
+import { partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import { whoIs } from './names'
 
@@ -13,10 +14,12 @@ export interface SentenceContext {
 
 const placeOf = (board: Board | undefined, hex: Hex) => {
   const content = board?.hexes[hex]
-  if (!content) return null
-  return content.type === 'desert'
-    ? { terrain: 'desert' as const, disc: null }
-    : { terrain: content.terrain, disc: content.number }
+  // The robber does not go to sea (O-EXP-6).
+  if (!content || content.type === 'sea') return null
+  return {
+    terrain: content.type === 'land' ? content.terrain : content.type,
+    disc: 'number' in content ? content.number : null,
+  }
 }
 
 /** What happened, in one short Spanish text. For the log and for screen readers. */
@@ -79,6 +82,8 @@ export function eventSentence(event: GameEvent, { names, me, board }: SentenceCo
         who(event.winner),
         event.results.find(({ seat }) => seat === event.winner)?.points ?? 0
       )
+    case 'expansion':
+      return partsOf(event.event).sentence(event.event, who)
     case 'first_player_chosen':
     case 'city_built':
     case 'development_bought_hidden':
@@ -105,6 +110,8 @@ export function eventActor(event: GameEvent): Seat | null {
       return event.holder
     case 'game_finished':
       return event.winner
+    case 'expansion':
+      return partsOf(event.event).actor(event.event)
     default:
       return event.seat
   }

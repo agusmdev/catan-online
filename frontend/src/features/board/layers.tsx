@@ -19,11 +19,13 @@ import { boardStyle, Sprite, UNIT } from './Sprite'
  */
 
 /** The first forest gets variant a, the next b, then c, then a again. The desert has only one. */
-function tileSprites({ hexes }: Board): SpriteName[] {
+function tileSprites({ hexes }: Board): (SpriteName | null)[] {
   const { variants } = BOARD_ART
   const seen: Partial<Record<ResourceTerrain, number>> = {}
-  return hexes.map((content): SpriteName => {
+  return hexes.map((content): SpriteName | null => {
     if (content.type === 'desert') return 'tiles/desert-a'
+    // The sea is part of the page, and an expansion paints its own hexes in its layer.
+    if (content.type !== 'land') return null
     const before = seen[content.terrain] ?? 0
     seen[content.terrain] = before + 1
     return `tiles/${content.terrain}-${variants[before % variants.length]}`
@@ -37,9 +39,9 @@ interface LayerProps {
 
 export const Tiles = memo(function Tiles({ board, density }: LayerProps) {
   const { hexCentres } = layoutOf(board)
-  return tileSprites(board).map((name, hex) => (
-    <Sprite key={hex} name={name} {...hexCentres[hex]} density={density} />
-  ))
+  return tileSprites(board).map(
+    (name, hex) => name && <Sprite key={hex} name={name} {...hexCentres[hex]} density={density} />
+  )
 })
 
 export const Piers = memo(function Piers({ board, density }: LayerProps) {
@@ -64,7 +66,7 @@ export const Ships = memo(function Ships({ board, density }: LayerProps) {
 export const Shields = memo(function Shields({ board, density }: LayerProps) {
   const { hexCentres } = layoutOf(board)
   return board.hexes.map((content, hex) =>
-    content.type === 'desert' ? null : (
+    !('number' in content) ? null : (
       <Sprite
         key={hex}
         name={`tokens/shield-${content.number}`}

@@ -73,7 +73,9 @@ async def play_for_user(
             seat = seat_of(locked.game, user_id)
             if seat is None:
                 return _by_server("not_a_player")
-            new_move = NewMove(seat, move, draw_entropy("move"), by)
+            new_move = NewMove(
+                seat, move, draw_entropy("move", locked.game.expansion), by
+            )
             result = await play(locked, new_move, tell)
             if isinstance(result, MoveAppended | MoveRepeated):
                 return result.seq

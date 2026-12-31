@@ -132,7 +132,7 @@
   {"why": "a die that shows 7", "from": "GameEvent/dice_rolled.json", "at": "/dice/0", "set": 7},
   {"why": "an unknown move", "from": "Move/end_turn.json", "at": "/type", "set": "pass"},
   {"why": "a move with a key it does not have", "from": "Move/end_turn.json", "at": "/seat", "set": 0},
-  {"why": "a corner off the board", "from": "Move/build_city.json", "at": "/corner", "set": 80},
+  {"why": "a corner that no board has", "from": "Move/build_city.json", "at": "/corner", "set": 254},
   {"why": "a corner as text", "from": "Move/build_city.json", "at": "/corner", "set": "31"},
   {
     "why": "a trade proposal that asks for nothing (R-TRADE-4)",
@@ -447,5 +447,35 @@
     "from": "Config/variable_3_players.json",
     "at": "/colours/0",
     "set": "green"
+  },
+  {
+    "why": "a move of an expansion that does not exist",
+    "from": "Move/mareas_build_ship.json",
+    "at": "/move/type",
+    "set": "atlantis"
+  },
+  {
+    "why": "a scenario that does not exist (R-MAR-1)",
+    "from": "NewInput/mareas.json",
+    "at": "/expansion/scenario",
+    "set": "atlantis"
+  },
+  {
+    "why": "an expansion without its scenario (O-EXP-1)",
+    "from": "NewInput/mareas.json",
+    "at": "/expansion/scenario",
+    "remove": true
+  },
+  {
+    "why": "no expansion written as null: the key is left out (O-EXP-2)",
+    "from": "NewInput/mareas.json",
+    "at": "/expansion",
+    "set": null
+  },
+  {
+    "why": "a fair that produces a resource of its own (R-MAR-20)",
+    "from": "GameEvent/mareas_good_chosen.json",
+    "at": "/event/event/resource",
+    "set": "gold"
   }
 ]

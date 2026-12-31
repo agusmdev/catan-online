@@ -141,9 +141,9 @@ function sentence(event: GameEvent, names: string[], me: Seat, game: PublicView)
     case 'robber_moved': {
       const hex = game.board.hexes[event.hex]
       const place =
-        hex.type === 'desert'
-          ? { terrain: 'desert' as const, disc: null }
-          : { terrain: hex.terrain, disc: hex.number }
+        hex.type === 'land'
+          ? { terrain: hex.terrain, disc: hex.number }
+          : { terrain: 'desert' as const, disc: null }
       return say.robber_moved(who(event.seat), place)
     }
     case 'theft_empty':
@@ -179,6 +179,8 @@ function sentence(event: GameEvent, names: string[], me: Seat, game: PublicView)
       const points = event.results.find(({ seat }) => seat === event.winner)!.points
       return say.game_finished(who(event.winner), points)
     }
+    case 'expansion':
+      throw new Error('These are games without an expansion')
     default:
       return say[event.type](who(event.seat))
   }
@@ -199,6 +201,8 @@ function actorOf(event: GameEvent): Seat | null {
       return event.holder
     case 'game_finished':
       return event.winner
+    case 'expansion':
+      return null
     default:
       return event.seat
   }
@@ -236,6 +240,8 @@ function prompts({ seat, own, public: game }: SeatView, names: string[]): string
       const count = phase.owed.find(owed => owed.seat === seat)?.count ?? 0
       return either(mine.discard(count), theirs.discard(waiting))
     }
+    case 'expansion':
+      throw new Error('These are games without an expansion')
     case 'move_robber':
       return either(mine.move_robber, theirs.move_robber(active))
     case 'steal':
@@ -315,7 +321,7 @@ export async function compareScreen(
   const rows = ROWS.map(([from, to], row) => {
     const texts = game.board.hexes.slice(from, to).map((content, index) => {
       const name =
-        content.type === 'desert' ? hexName('desert') : hexName(content.terrain, content.number)
+        content.type === 'land' ? hexName(content.terrain, content.number) : hexName('desert')
       return from + index === game.robber ? description.blocked(name) : name
     })
     return description.row(row + 1, texts)

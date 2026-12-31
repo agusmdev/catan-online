@@ -2,9 +2,15 @@
 namespace engine
 
 /// The first state, in phase `first_player`. Chance is used in the order of O-RAND-3.
-pub fn generation_new(config: Config, mut chance: Chance) -> State {
+pub fn generation_new(config: Config, mut chance: Chance) -> State { generation_with(config, .None, mut chance) }
+
+/// The same with an expansion, which lays out its own board (O-EXP-5).
+pub fn generation_with(config: Config, choice: Option<ExpansionChoice>, mut chance: Chance) -> State {
     let large = seats_need_large(config.colours.len())
-    let board = if large {
+    let setup: Option<ExpansionSetup> = if choice is .Some(one) { .Some(expansion_setup(one, config, mut chance)) } else { .None }
+    let board = if setup is .Some(ready) {
+        ready.board.clone()
+    } else if large {
         generation_large_board(mut chance)
     } else {
         match config.mode {
@@ -14,11 +20,14 @@ pub fn generation_new(config: Config, mut chance: Chance) -> State {
     }
     // The first desert: the large board has two (R-BIG-6).
     let robber: u8 = 0
-    while !(board.hexes[robber] is .Desert) { robber += 1 }
+    if setup is .Some(ready) { robber = ready.robber } else {
+        while !(board.hexes[robber] is .Desert) { robber += 1 }
+    }
+    let frame = expansion_frame(choice, config.colours.len())
     let buildings: Vec<Option<Building>> = []
-    for _corner in 0..corners_on(large) { buildings.push(.None) }
+    for _corner in 0..corners_on(frame) { buildings.push(.None) }
     let roads: Vec<Option<u8>> = []
-    for _edge in 0..edges_on(large) { roads.push(.None) }
+    for _edge in 0..edges_on(frame) { roads.push(.None) }
     let players: Vec<PlayerState> = []
     let round: Vec<FirstPlayerRoll> = []
     for seat in 0..config.colours.len().to_u8() {
@@ -37,6 +46,7 @@ pub fn generation_new(config: Config, mut chance: Chance) -> State {
         longest_road: .None
         largest_army: .None
         phase: .FirstPlayer(round)
+        expansion: if setup is .Some(ready) { .Some(ready.part.clone()) } else { .None }
     }
     if config.mode == .Fixed { generation_fixed_pieces(mut state) }
     state
@@ -45,7 +55,7 @@ pub fn generation_new(config: Config, mut chance: Chance) -> State {
 /// The cards for a second settlement on this corner: one for each hex that touches it (R-FIX-7, R-SET-6).
 pub fn generation_starting_cards(board: Board, corner: u8) -> ResourceCounts {
     let cards = NO_CARDS
-    for hex in corner_hexes(is_large(board.hexes.len()), corner) {
+    for hex in corner_hexes(frame_of(board.hexes.len()), corner) {
         if board.hexes[hex] is .Land { terrain, .. } { cards = cards.plus(cards_of(terrain.resource(), 1)) }
     }
     cards
@@ -102,7 +112,7 @@ priv fn generation_fixed_pieces(mut state: State) {
         let start = generation_fixed_start(state.config.colours[seat])
         for spot in [start.first, start.second] {
             state.buildings[spot[0]] = .Some(Building { seat, piece: .Settlement })
-            if edge_between(false, spot[0], spot[1]) is .Some(edge) { state.roads[edge] = .Some(seat) }
+            if edge_between(.Small, spot[0], spot[1]) is .Some(edge) { state.roads[edge] = .Some(seat) }
         }
         state.receive(seat, generation_starting_cards(state.board, start.second[0]))
     }

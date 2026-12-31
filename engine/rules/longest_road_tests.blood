@@ -3,7 +3,7 @@ namespace engine
 priv fn route(paths: Vec<Vec<u8>>) -> [Option<u8>; 72] {
     let roads: [Option<u8>; 72] = [.None; 72]
     for path in paths {
-        for i in 1..path.len() { roads[edge_between(false, path[i - 1], path[i]) ?? 99] = .Some(0) }
+        for i in 1..path.len() { roads[edge_between(.Small, path[i - 1], path[i]) ?? 99] = .Some(0) }
     }
     roads
 }
@@ -81,9 +81,9 @@ test "R-LONG-1 only connected roads of the same player count" {
 test "R-LONG-2 a ring of six with a tail of eight counts 14: a corner may repeat" {
     let state = longest_road_example()
     assert longest_road_of(state, 0) == 14
-    state.roads[edge_between(false, 18, 24) ?? 99] = .None
+    state.roads[edge_between(.Small, 18, 24) ?? 99] = .None
     assert longest_road_of(state, 0) == 7
-    state.roads[edge_between(false, 24, 30) ?? 99] = .None
+    state.roads[edge_between(.Small, 24, 30) ?? 99] = .None
     assert longest_road_of(state, 0) == 6
 }
 
@@ -202,7 +202,7 @@ test "R-LONG-5 R-LONG-6 a tie between two others sets it aside until one of them
     let aside = building_play(state, 1, .BuildSettlement(5))?
     assert aside.state.longest_road == .None && aside.log.told[1] == longest_road_event(.Some(0), .None)
     // A road that leaves the tie changes nothing.
-    let still = building_play(aside.state, 1, .BuildRoad(edge_between(false, 9, 13) ?? 99))?
+    let still = building_play(aside.state, 1, .BuildRoad(edge_between(.Small, 9, 13) ?? 99))?
     assert still.state.longest_road == .None && still.log.told.len() == 1
     let broken_tie = building_play(still.state, 1, .BuildRoad(COAST_EDGES[17]))?
     assert broken_tie.state.longest_road == .Some(1) && broken_tie.log.told[1] == longest_road_event(.None, .Some(1))

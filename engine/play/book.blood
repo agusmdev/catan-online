@@ -202,6 +202,8 @@ pub fn Book.play(mut b: Book, map: Island, seat: u8, move_: engine.Move, entropy
             b.say(.TurnStarted { seat: next, number })
         }
         .OfferTrade { .. } | .CancelOffer | .AcceptTrade { .. } | .DeclineTrade { .. } | .ProposeTrade { .. } | .WithdrawProposal => b.talk(seat, move_)
+        // The referee allows none: these are games without an expansion.
+        .Expansion { .. } => {}
     }
     // O-TRADE-7. What only talks changed `trade` itself.
     if !is_answer(move_) && !(move_ is .OfferTrade { .. } | .CancelOffer) && b.state.phase is .Main { turn, dice: rolled, .. } { b.state.phase = .Main { turn, dice: rolled, trade: no_trade() } }

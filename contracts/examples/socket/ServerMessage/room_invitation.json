@@ -7,7 +7,7 @@
     "avatar": "ship",
     "is_guest": false
   },
-  "settings": {"board": "variable", "players": 4, "turn_seconds": 90, "bots": null},
+  "settings": {"board": "variable", "expansion": null, "players": 4, "turn_seconds": 90, "bots": null},
   "people": 2,
   "sent_at": 1767225700000,
   "expires_at": 1767229300000

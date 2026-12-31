@@ -489,6 +489,18 @@ Everything above holds for 5 and 6 players too, except what this section changes
 | B-3 | Which desert has the robber | Either would do. The lowest number needs no choice from anybody |
 | B-4 | One development card per turn, or per part | Each part is a turn of its own for the player who has it, and nobody has both parts of one turn |
 
+## 18. Expansions
+
+A game may use one expansion. It adds pieces, phases and moves of its own and may change rules above, and its own file says where: `mareas.md`, `murallas.md`. Without one, nothing in this section or in those files applies. How the parts fit into the code: `docs/ARCHITECTURE.md`.
+
+- **O-EXP-1** A game has one expansion or none. Two are never combined. The choice names the expansion and carries its options, and it is fixed when the game starts.
+- **O-EXP-2** A state, a view and the input of `engine_new` have the key `expansion` only in a game that uses one. So every state, view and recorded game of the base game stays byte for byte what it was before there were expansions.
+- **O-EXP-3** Phases, moves and events of an expansion have the type `expansion`, and inside it the name of the expansion. In a game without that expansion such a move is malformed (check 4 of O-MOVE-1) in every phase, except that a finished game says so first.
+- **O-EXP-4** Each expansion says which board setups and how many players it takes, how many points win, and what `engine_new` and `engine_apply` need in entropy. Unless its file says otherwise: `variable`, 3 to 6 players with the seats, colours, pieces, supply, deck and paired turns of sections 3 and 17, and 8 bytes for a move.
+- **O-EXP-5** With an expansion, `engine_new` uses its bytes first for what the expansion lays out, in the order its file gives, and then shuffles the deck. Too few bytes is the error of O-RAND-6.
+- **O-EXP-6** A board of an expansion may have sea hexes. The sea goes on around the frame. A corner or an edge with sea on every side takes no settlement and no road, the robber does not go to sea, and a port lies where land meets the sea.
+- **O-EXP-7** Ranked games use no expansion.
+
 ## Appendix: unclear or conflicting sources, and online limits
 
 | # | Question | Where the sources stand | Reading, and why |

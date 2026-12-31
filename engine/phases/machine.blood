@@ -76,6 +76,8 @@ priv fn hash_phase(phase: engine.Phase) -> u64 {
             }
         }
         .RoadBuilding { remaining, resume, .. } => h = h * 11 + 8 + remaining.to_u64() * 50 + if resume is .Roll { 25u64 } else { 0 }
+        // No reduced game has an expansion.
+        .Expansion { .. } => h = h * 11 + 9
         .Finished { .. } => h = h * 11 + 10
     }
     std.hash.mix64(h)
@@ -315,6 +317,7 @@ pub fn phase_name(phase: engine.Phase) -> str {
         .Steal { .. } => "steal"
         .Main { .. } => "main"
         .RoadBuilding { .. } => "road_building"
+        .Expansion { .. } => "expansion"
         .Finished { .. } => "finished"
     }
 }

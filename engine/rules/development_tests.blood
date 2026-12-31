@@ -33,7 +33,7 @@ priv fn development_plays() -> [Move; 4] {
     [.PlayKnight, .PlayRoadBuilding, .PlayYearOfPlenty(ResourceCounts { by: [2, 0, 0, 0, 0] }), .PlayMonopoly(.Ore)]
 }
 
-priv fn development_edge(a: u8, b: u8) -> u8 { edge_between(false, a, b) ?? 99 }
+priv fn development_edge(a: u8, b: u8) -> u8 { edge_between(.Small, a, b) ?? 99 }
 
 /// Seat 0 has corners 0 and 2, each with one road along the coast. Everything else around it is closed: seat 1
 /// has the other edge of both corners, and seats 2 and 3 have buildings at the far end of the coast roads.
@@ -247,7 +247,7 @@ test "R-DEV-9: with one piece left the player builds one road" {
 
 test "R-DEV-9: with no legal edge the card is legal, spent and without effect" {
     let state = development_closed(2)
-    assert !road_possible(state.buildings, state.roads, 0)
+    assert !road_possible(state, 0)
     let s = fixture_play(state, 0, .PlayRoadBuilding, b"")?
     assert production_told(s) == [.DevelopmentPlayed { seat: 0, card: .RoadBuilding }]
     assert s.state.phase == development_main_done() && s.state.roads == state.roads

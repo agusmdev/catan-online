@@ -79,6 +79,11 @@ def layout(value, indent: str = "", prefix: int = 0) -> str:
 # ---- The schema
 
 
+def optional(node: dict) -> list[str]:
+    """Keys that can be missing. Only what belongs to an expansion is, so that the base game stays as it was (O-EXP-2)."""
+    return list(node["properties"])[len(node["required"]) :]
+
+
 class Schema:
     loaded: dict[str, "Schema"] = {}
 
@@ -137,7 +142,9 @@ class Schema:
             self.check_node(node["anyOf"][0], at)
         elif node.get("type") == "object":
             properties = list(node["properties"])
-            need(node.get("required") == properties, f"{at}: `required` must list every key, in the same order")
+            required = node.get("required")
+            need(required == properties[: len(required)], f"{at}: `required` must list the keys in the same order, and those left out come last")
+            need(all("$ref" in node["properties"][key] for key in optional(node)), f"{at}: a key that can be missing must be a $ref")
             need(node.get("additionalProperties") is False, f"{at}: needs additionalProperties: false")
             for key, child in node["properties"].items():
                 need(re.fullmatch(r"[a-z][a-z0-9_]*", key) and not keyword.iskeyword(key), f"{at}.{key}: bad key")
@@ -173,7 +180,8 @@ class Schema:
             if "oneOf" in node:
                 node["oneOf"].append(case["add"])
             else:
-                node["properties"]["leak"] = case["add"]
+                last = {key: node["properties"].pop(key) for key in optional(node)}
+                node["properties"] |= {"leak": case["add"], **last}
                 node["required"].append("leak")
             try:
                 broken.check()
@@ -225,6 +233,8 @@ def python_type(node: dict) -> str:
             return f"Literal[{', '.join(map(python_value, values))}]"
         case {"anyOf": [inner, _]}:
             return f"{python_type(inner)} | None"
+        case {"oneOf": [member]}:  # pydantic takes no discriminator for a union of one
+            return python_type(member)
         case {"oneOf": members}:
             return f'Annotated[{" | ".join(map(python_type, members))}, Field(discriminator="type")]'
         case {"type": "boolean"}:
@@ -268,13 +278,16 @@ def python(schema: Schema) -> str:
             lines += ["", "", *notes, "@with_config(_STRICT)", f"class {name}(TypedDict):"]
             for key, child in node["properties"].items():
                 lines += comment(child.get("description", ""), "    ", "# ")
+                if key in optional(node):
+                    lines.append(f"    {key}: NotRequired[{python_type(child)}]")
+                    continue
                 lines += python_statement(f"{key}: ", child, "    ")
         else:
             lines += ["", ""] if after_class else [""]
             lines += notes + python_statement(f"{name} = ", node, "")
         after_class = node.get("type") == "object"
     body = "\n".join(lines[start:])
-    typing = [name for name in ("Annotated", "Literal", "TypedDict") if re.search(rf"\b{name}\b", body)]
+    typing = [name for name in ("Annotated", "Literal", "NotRequired", "TypedDict") if re.search(rf"\b{name}\b", body)]
     pydantic = [name for name in ("ConfigDict", "Field", "with_config") if re.search(rf"\b{name}\(", body)]
     imports = [f"from typing import {', '.join(typing)}", "", f"from pydantic import {', '.join(pydantic)}", ""]
     for file, names in schema.imports().items():
@@ -289,7 +302,7 @@ def python_statement(start: str, node: dict, indent: str) -> list[str]:
     text = python_type(node)
     if len(indent + start + text) <= 88:
         return [indent + start + text]
-    if "oneOf" in node:
+    if len(node.get("oneOf", [])) > 1:
         members = [python_type(member) for member in node["oneOf"]]
         union = " | ".join(members)
         if len(indent) + 5 + len(union) > 88:
@@ -348,7 +361,7 @@ def constant_name(name: str) -> str:
 
 def typescript(schema: Schema) -> str:
     lines = [f"// {HEADER.format(schema.path.name)}"]
-    lines += ["// Keys are in the order of the schema. Every key is always present; empty is null."]
+    lines += ["// Keys are in the order of the schema. Every key is always present; empty is null. Only a key with `?` can be missing."]
     for file, names in schema.imports().items():
         module = Schema.loaded[file].out["typescript"].removeprefix("frontend/src/").removesuffix(".ts")
         flat = f"import type {{ {', '.join(names)} }} from '@/{module}'"
@@ -364,7 +377,7 @@ def typescript(schema: Schema) -> str:
                 if text := child.get("description"):
                     notes = textwrap.wrap(text, 92, break_on_hyphens=False)
                     lines += [f"  /** {notes[0]} */"] if len(notes) == 1 else ["  /**", *(f"   * {n}" for n in notes), "   */"]
-                lines += ts_statement(f"{key}: ", child, "  ")
+                lines += ts_statement(f"{key}{'?' if key in optional(node) else ''}: ", child, "  ")
             lines.append("}")
         elif "enum" in node:
             start, values = f"export const {constant_name(name)} = [", [ts_value(value) for value in node["enum"]]
@@ -421,8 +434,9 @@ class Examples:
         elif "enum" in node and names:
             self.used.add((names[-1], value))
         elif node.get("type") == "object":
-            need(list(value) == list(node["properties"]), f"{at}: keys are not in the order of the schema")
-            for key, child in node["properties"].items():
+            present = [key for key in node["properties"] if key in value]
+            need(list(value) == present, f"{at}: keys are not in the order of the schema")
+            for key, child in ((key, node["properties"][key]) for key in present):
                 self.walk(schema, child, value[key], f"{at}.{key}")
         elif node.get("type") == "array":
             for i, item in enumerate(value):

@@ -9,6 +9,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react'
+import { partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import type { Show } from '@/features/board3d/motion/Show'
 import type { View } from '@/lib/engine/contract'
@@ -19,7 +20,7 @@ import { Camera, pageBounds, type Insets } from './camera'
 import {
   islandBounds,
   islandParts,
-  LARGE,
+  SMALL,
   layoutOf,
   placeKey,
   type Bounds,
@@ -120,7 +121,8 @@ export function Board({
   const { board, robber, buildings, roads, players, longest_road: longestRoad } = view.public
   const island = layoutOf(board)
   const { placePoint, robberPoint } = island
-  const isLarge = island === LARGE
+  const isLarge = island !== SMALL
+  const Layer = view.public.expansion && partsOf(view.public.expansion).Layer
   const pageName = isLarge ? 'board/page-large' : 'board/page'
   const region = useRef<HTMLElement>(null)
   const frame = useRef<HTMLDivElement>(null)
@@ -304,6 +306,7 @@ export function Board({
                 <HexMarks board={board} targets={targets} />
                 <Piers board={board} density={density} />
                 <Roads board={board} roads={roads} players={players} density={density} />
+                {Layer && <Layer view={view.public} density={density} />}
                 <Ships board={board} density={density} />
                 <Shields board={board} density={density} />
                 <Buildings

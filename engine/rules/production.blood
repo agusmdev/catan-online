@@ -9,6 +9,7 @@ pub fn production_roll(mut s: Step) {
     let total = dice[0] + dice[1]
     if total == 7 { return robber_seven(mut s, dice) }
     production_pay(mut s, total)
+    if expansion_after_production(mut s, turn, dice) { return }
     s.state.phase = .Main { turn, dice, trade: Trade.none() }
 }
 
@@ -59,7 +60,7 @@ priv fn production_due(state: State, hexes: Vec<u8>) -> [ResourceCounts; 6] {
     let due: [ResourceCounts; 6] = [NO_CARDS; 6]
     for hex in hexes {
         let .Land { terrain, .. } = state.board.hexes[hex] else { continue }
-        for corner in hex_corners(is_large(state.board.hexes.len()), hex) {
+        for corner in hex_corners(frame_of(state.board.hexes.len()), hex) {
             let .Some(building) = state.buildings[corner] else { continue }
             let cards: u8 = match building.piece {
                 .Settlement => 1

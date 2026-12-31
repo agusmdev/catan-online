@@ -30,7 +30,13 @@ const base: Omit<Room, 'host' | 'seats'> = {
   room_id: 'sample',
   version: 1,
   code: 'K7M2QX4R',
-  settings: { board: 'variable', players: 4, turn_seconds: 120, bots: 'medium' },
+  settings: {
+    board: 'variable',
+    expansion: null,
+    players: 4,
+    turn_seconds: 120,
+    bots: 'medium',
+  },
   game_id: null,
 }
 

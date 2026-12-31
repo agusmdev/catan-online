@@ -1,0 +1,240 @@
+/// The boards of Mareas (R-MAR-2 to R-MAR-6): what each scenario fixes, and what chance fills in.
+///
+/// A chart has one letter for each hex, in rows as on the frame. `~` is sea. F forest, H hills, P pasture, W fields,
+/// M mountains, D desert and G fair are the home islands, where everybody starts; the same letters in lower case are
+/// the far islands. Chance moves the terrains and the discs around within the home islands, and within the far ones.
+namespace engine
+
+/// Shuffles of 58 terrains, 58 discs, 11 ports and 34 cards, and the start of the ports take less.
+pub const MAREAS_ENTROPY: u64 = 1024
+
+pub struct MareasChart {
+    pub hexes: str
+    /// The discs of the home islands and of the far ones.
+    pub home: Vec<u8>
+    pub far: Vec<u8>
+}
+
+pub fn mareas_points_to_win(scenario: MareasScenario) -> u32 {
+    match scenario {
+        .DosOrillas => 13
+    }
+}
+
+pub fn mareas_chart(scenario: MareasScenario, seats: u64) -> MareasChart {
+    let large = seats_need_large(seats)
+    match scenario {
+        .DosOrillas => if large {
+            MareasChart {
+                hexes: "~PFW~~h HWMPF~~w FPWHM~~~f ~MFDPHF~~g WHPFM~~~h MWHPW~~p ~~~~~mw"
+                home: [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12]
+                far: [3, 4, 5, 6, 8, 9, 10, 11]
+            }
+        } else {
+            MareasChart {
+                hexes: "~PF~~ HWM~~f FPWH~~g ~MFDP~~h WHPF~~p MW~~~m ~~~~w"
+                home: [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12]
+                far: [4, 5, 8, 9, 10, 3]
+            }
+        }
+    }
+}
+
+/// The letters without the spaces between the rows.
+pub fn mareas_letters(chart: str) -> Vec<u8> {
+    let letters: Vec<u8> = []
+    for i in 0..chart.len() {
+        if chart.byte(i) != ' ' { letters.push(chart.byte(i)) }
+    }
+    letters
+}
+
+priv fn mareas_is_home(letter: u8) -> bool { letter >= 'A' && letter <= 'Z' }
+
+priv fn mareas_content(letter: u8, number: u8) -> HexContent {
+    let home = if mareas_is_home(letter) { letter } else { letter - 'a' + 'A' }
+    if home == 'F' { return .Land { terrain: .Forest, number } }
+    if home == 'H' { return .Land { terrain: .Hills, number } }
+    if home == 'P' { return .Land { terrain: .Pasture, number } }
+    if home == 'W' { return .Land { terrain: .Fields, number } }
+    if home == 'M' { return .Land { terrain: .Mountains, number } }
+    if home == 'G' { return .Fair(number) }
+    .Desert
+}
+
+/// Shuffles the letters of the hexes `at` among themselves, then lays the discs. Hexes whose letter is a desert get
+/// none (R-MAR-4).
+priv fn mareas_fill(mut letters: Vec<u8>, at: Vec<u8>, move discs: Vec<u8>, frame: Frame, mut hexes: Vec<HexContent>, mut chance: Chance) {
+    let drawn: Vec<u8> = [letters[hex] for hex in at]
+    chance.shuffle(mut drawn)
+    chance.shuffle(mut discs)
+    let laid: u64 = 0
+    for i in 0..at.len() {
+        letters[at[i]] = drawn[i]
+        let bare = drawn[i] == 'D' || drawn[i] == 'd'
+        hexes[at[i]] = mareas_content(drawn[i], if bare { 0 } else { discs[laid] })
+        if !bare { laid += 1 }
+    }
+    // Red numbers do not touch (R-MAR-5): each that does changes places with the first disc that ends it.
+    for hex in at {
+        if !mareas_reds_touch(hexes, frame, hex) { continue }
+        for other in at {
+            if mareas_disc(hexes[other]) == 0 || mareas_is_red(hexes[other]) { continue }
+            mareas_swap_discs(mut hexes, hex, other)
+            if !mareas_reds_touch(hexes, frame, other) { break }
+            mareas_swap_discs(mut hexes, hex, other)
+        }
+    }
+}
+
+pub fn mareas_disc(content: HexContent) -> u8 {
+    match content {
+        .Land { number, .. } => number
+        .Fair { number } => number
+        _ => 0
+    }
+}
+
+priv fn mareas_is_red(content: HexContent) -> bool { mareas_disc(content) == 6 || mareas_disc(content) == 8 }
+
+priv fn mareas_reds_touch(hexes: Vec<HexContent>, frame: Frame, hex: u8) -> bool {
+    if !mareas_is_red(hexes[hex]) { return false }
+    for near in hex_neighbours(frame, hex) {
+        if mareas_is_red(hexes[near]) { return true }
+    }
+    false
+}
+
+priv fn mareas_with_disc(content: HexContent, number: u8) -> HexContent {
+    match content {
+        .Land { terrain, .. } => .Land { terrain, number }
+        .Fair { .. } => .Fair(number)
+        _ => content
+    }
+}
+
+priv fn mareas_swap_discs(mut hexes: Vec<HexContent>, one: u8, two: u8) {
+    let first = mareas_disc(hexes[one])
+    let second = mareas_disc(hexes[two])
+    hexes[one] = mareas_with_disc(hexes[one], second)
+    hexes[two] = mareas_with_disc(hexes[two], first)
+}
+
+/// The coasts of the home islands, each walked around from its lowest edge.
+priv fn mareas_home_coasts(letters: Vec<u8>, board: Board, frame: Frame) -> Vec<Vec<u8>> {
+    let seen: [bool; 254] = [false; 254]
+    let coasts: Vec<Vec<u8>> = []
+    for start in 0..edges_on(frame) {
+        if seen[start] || !edge_on_coast(board, start) { continue }
+        let home = false
+        for hex in edge_hexes(frame, start) {
+            if board.hexes[hex] != .Sea && mareas_is_home(letters[hex]) { home = true }
+        }
+        let coast: Vec<u8> = []
+        let edge = start
+        let corner = edge_corners(frame, start)[1]
+        // Where three hexes meet, a coast that arrives also leaves, and only one way.
+        while !seen[edge] {
+            seen[edge] = true
+            coast.push(edge)
+            let next = edge
+            for one in corner_edges(frame, corner) {
+                if one != edge && edge_on_coast(board, one) { next = one }
+            }
+            edge = next
+            corner = edge_far_end(frame, edge, corner)
+        }
+        if home { coasts.push(coast) }
+    }
+    coasts
+}
+
+/// The ports: the kinds of the base game, spread evenly over the coast of the home islands from a start that chance
+/// chooses (R-MAR-6). No two share a corner.
+priv fn mareas_ports(letters: Vec<u8>, board: Board, frame: Frame, seats: u64, mut chance: Chance) -> Vec<Port> {
+    let kinds: Vec<Option<Resource>> = [.None, .None, .None, .None, .Some(.Wood), .Some(.Brick), .Some(.Wool), .Some(.Wheat), .Some(.Ore)]
+    if seats_need_large(seats) {
+        kinds.push(.None)
+        kinds.push(.Some(.Wool))
+    }
+    chance.shuffle(mut kinds)
+    let line: Vec<u8> = []
+    for coast in mareas_home_coasts(letters, board, frame) {
+        for edge in coast { line.push(edge) }
+    }
+    let start = chance.draw(line.len().to_u32()).to_u64()
+    let ports: Vec<Port> = []
+    let taken: Vec<u8> = []
+    for i in 0..line.len() {
+        if ports.len() == kinds.len() { break }
+        // The next port is due after its share of the coast.
+        if i * kinds.len() < ports.len() * line.len() { continue }
+        let edge = line[(start + i) % line.len()]
+        let ends = edge_corners(frame, edge)
+        if taken.contains(ends[0]) || taken.contains(ends[1]) { continue }
+        taken.push(ends[0])
+        taken.push(ends[1])
+        ports.push(if kinds[ports.len()] is .Some(resource) { .Resource { edge, resource } } else { .Any(edge) })
+    }
+    ports.sort_by_key(|p| p.edge())
+    ports
+}
+
+/// The board, the robber on the first desert, and no ships (R-MAR-2 to R-MAR-7). Chance is used in this order: home
+/// terrains, home discs, far terrains, far discs, kinds of the ports, their start.
+pub fn mareas_setup(scenario: MareasScenario, config: Config, mut chance: Chance) -> ExpansionSetup {
+    let seats = config.colours.len()
+    let frame = expansion_frame(.Some(.Mareas(scenario)), seats)
+    let chart = mareas_chart(scenario, seats)
+    let letters = mareas_letters(chart.hexes)
+    let hexes: Vec<HexContent> = [.Sea for _letter in letters]
+    let home: Vec<u8> = []
+    let far: Vec<u8> = []
+    for hex in 0..letters.len().to_u8() {
+        if letters[hex] == '~' { continue }
+        if mareas_is_home(letters[hex]) { home.push(hex) } else { far.push(hex) }
+    }
+    mareas_fill(mut letters, home, chart.home.clone(), frame, mut hexes, mut chance)
+    mareas_fill(mut letters, far, chart.far.clone(), frame, mut hexes, mut chance)
+    let board = Board { hexes, ports: [] }
+    board.ports = mareas_ports(letters, board, frame, seats, mut chance)
+    let robber: u8 = 0
+    while board.hexes[robber] != .Desert { robber += 1 }
+    let ships: Vec<Option<u8>> = [.None for _edge in 0..edges_on(frame)]
+    ExpansionSetup { board, robber, part: .Mareas { scenario, ships } }
+}
+
+/// The terrains and discs that the chart has where the chart has them: sea, home islands and far ones.
+pub fn mareas_board_is_sound(scenario: MareasScenario, board: Board, seats: u64) -> bool {
+    let chart = mareas_chart(scenario, seats)
+    let letters = mareas_letters(chart.hexes)
+    if board.hexes.len() != letters.len() || board.ports.len() != if seats_need_large(seats) { 11u64 } else { 9 } { return false }
+    for hex in 0..letters.len() {
+        if (letters[hex] == '~') != (board.hexes[hex] == .Sea) { return false }
+    }
+    mareas_zone_is_sound(letters, board, chart.home, true) && mareas_zone_is_sound(letters, board, chart.far, false)
+}
+
+/// Whether the home islands, or the far ones, have the terrains and the discs of the chart in some order.
+priv fn mareas_zone_is_sound(letters: Vec<u8>, board: Board, discs: Vec<u8>, home: bool) -> bool {
+    let left: [i32; 7] = [0; 7]
+    let numbers: [i32; 13] = [0; 13]
+    for number in discs { numbers[number] += 1 }
+    for hex in 0..letters.len() {
+        if letters[hex] == '~' || mareas_is_home(letters[hex]) != home { continue }
+        left[mareas_kind(mareas_content(letters[hex], 2))] += 1
+        left[mareas_kind(board.hexes[hex])] -= 1
+        let number = mareas_disc(board.hexes[hex])
+        if number > 0 { numbers[number] -= 1 }
+    }
+    left == [0; 7] && numbers == [0; 13]
+}
+
+/// A number for each kind of hex.
+priv fn mareas_kind(content: HexContent) -> u8 {
+    match content {
+        .Land { terrain, .. } => terrain.index()
+        .Fair { .. } => 5
+        _ => 6
+    }
+}

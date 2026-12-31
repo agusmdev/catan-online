@@ -72,6 +72,7 @@ from app.modules.rooms.exceptions import (
     TooManySpectatorsError,
     TooManyWrongCodesError,
 )
+from app.modules.rooms.expansions import check_available
 from app.modules.rooms.live import (
     GoneReason,
     RoomChange,
@@ -161,6 +162,7 @@ class RoomService(BaseService[Game]):
     async def create_room(
         self, user_id: uuid.UUID, settings: RoomSettings, client_address: str
     ) -> Room:
+        check_available(settings.expansion)
         await self._count_new_room(user_id, client_address)
         await self.repo.commit()
 
@@ -444,6 +446,7 @@ class RoomService(BaseService[Game]):
     async def change_settings(
         self, room_id: uuid.UUID, user_id: uuid.UUID, settings: RoomSettings
     ) -> Room:
+        check_available(settings.expansion)
         return await self._change(
             room_id,
             user_id,

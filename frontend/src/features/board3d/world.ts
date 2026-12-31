@@ -5,14 +5,7 @@
  */
 import type { Board, Edge, Hex, Port } from '@/lib/engine/contract'
 import { BOARD_ART } from '@/lib/art'
-import {
-  LARGE,
-  layoutOf,
-  SMALL,
-  type Layout,
-  type Place,
-  type Point,
-} from '@/features/board/geometry'
+import { layoutOf, type Layout, type Place, type Point } from '@/features/board/geometry'
 
 export interface Spot {
   x: number
@@ -92,9 +85,14 @@ function world(island: Layout) {
 }
 export type World = ReturnType<typeof world>
 
-const WORLDS = new Map([SMALL, LARGE].map(island => [island, world(island)]))
+const WORLDS = new WeakMap<Layout, World>()
 /** The places of the island of a game. */
-export const worldOf = (board: Pick<Board, 'hexes'>): World => WORLDS.get(layoutOf(board))!
+export function worldOf(board: Pick<Board, 'hexes'>): World {
+  const island = layoutOf(board)
+  const known = WORLDS.get(island) ?? world(island)
+  WORLDS.set(island, known)
+  return known
+}
 
 /**
  * The sail of a harbour's ship (`port_sign`), which says what the harbour takes. It hangs on the mast,

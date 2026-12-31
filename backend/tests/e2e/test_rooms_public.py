@@ -72,6 +72,7 @@ def test_from_the_list_to_a_seat_and_to_the_game(new_guest: NewGuest) -> None:
         "others": [],
         "bots": 2,
         "board": "variable",
+        "expansion": None,
         "players": 3,
         "turn_seconds": 90,
     }

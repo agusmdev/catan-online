@@ -7,8 +7,13 @@ pub fn NewInput.read(mut r: Reader) -> NewInput fails { Bad } {
     let v_config = Config.read(mut r)?
     r.field(mut o, "entropy")?
     let v_entropy = r.entropy(192)?
+    let v_expansion: Option<ExpansionChoice> = .None
+    if r.has_field(mut o, "expansion")? {
+        let some_expansion = ExpansionChoice.read(mut r)?
+        v_expansion = .Some(some_expansion)
+    }
     r.close(o)?
-    NewInput { config: v_config, entropy: v_entropy }
+    NewInput { config: v_config, entropy: v_entropy, expansion: v_expansion }
 }
 
 pub fn Config.read(mut r: Reader) -> Config fails { Bad } {
@@ -45,6 +50,23 @@ pub fn Colour.read(mut r: Reader) -> Colour fails { Bad } {
     fail Bad {}
 }
 
+pub fn ExpansionChoice.read(mut r: Reader) -> ExpansionChoice fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "type")?
+    if r.word("mareas") {
+        r.field(mut o, "scenario")?
+        let v_scenario = MareasScenario.read(mut r)?
+        r.close(o)?
+        return .Mareas { scenario: v_scenario }
+    }
+    fail Bad {}
+}
+
+pub fn MareasScenario.read(mut r: Reader) -> MareasScenario fails { Bad } {
+    if r.word("dos_orillas") { return .DosOrillas }
+    fail Bad {}
+}
+
 pub fn NewOutput.read(mut r: Reader) -> NewOutput fails { Bad } {
     let o = r.open()?
     r.field(mut o, "type")?
@@ -72,11 +94,11 @@ pub fn State.read(mut r: Reader) -> State fails { Bad } {
     r.field(mut o, "board")?
     let v_board = Board.read(mut r)?
     r.field(mut o, "robber")?
-    let v_robber = r.count(0, 29)?.to_u8()
+    let v_robber = r.count(0, 99)?.to_u8()
     r.field(mut o, "buildings")?
     let v_buildings: Vec<Option<Building>> = []
     r.byte('[')?
-    while r.item(v_buildings.len(), 80)? {
+    while r.item(v_buildings.len(), 254)? {
         let v_buildings_item: Option<Building> = .None
         if !r.null() {
             let v_buildings_item_some = Building.read(mut r)?
@@ -88,7 +110,7 @@ pub fn State.read(mut r: Reader) -> State fails { Bad } {
     r.field(mut o, "roads")?
     let v_roads: Vec<Option<u8>> = []
     r.byte('[')?
-    while r.item(v_roads.len(), 109)? {
+    while r.item(v_roads.len(), 254)? {
         let v_roads_item: Option<u8> = .None
         if !r.null() {
             let v_roads_item_some = r.count(0, 5)?.to_u8()
@@ -128,8 +150,13 @@ pub fn State.read(mut r: Reader) -> State fails { Bad } {
     }
     r.field(mut o, "phase")?
     let v_phase = Phase.read(mut r)?
+    let v_expansion: Option<ExpansionState> = .None
+    if r.has_field(mut o, "expansion")? {
+        let some_expansion = ExpansionState.read(mut r)?
+        v_expansion = .Some(some_expansion)
+    }
     r.close(o)?
-    State { config: v_config, board: v_board, robber: v_robber, buildings: v_buildings, roads: v_roads, players: v_players, supply: v_supply, deck: v_deck, longest_road: v_longest_road, largest_army: v_largest_army, phase: v_phase }
+    State { config: v_config, board: v_board, robber: v_robber, buildings: v_buildings, roads: v_roads, players: v_players, supply: v_supply, deck: v_deck, longest_road: v_longest_road, largest_army: v_largest_army, phase: v_phase, expansion: v_expansion }
 }
 
 pub fn Board.read(mut r: Reader) -> Board fails { Bad } {
@@ -137,7 +164,7 @@ pub fn Board.read(mut r: Reader) -> Board fails { Bad } {
     r.field(mut o, "hexes")?
     let v_hexes: Vec<HexContent> = []
     r.byte('[')?
-    while r.item(v_hexes.len(), 30)? {
+    while r.item(v_hexes.len(), 100)? {
         let v_hexes_item = HexContent.read(mut r)?
         v_hexes.push(v_hexes_item)
     }
@@ -145,11 +172,10 @@ pub fn Board.read(mut r: Reader) -> Board fails { Bad } {
     r.field(mut o, "ports")?
     let v_ports: Vec<Port> = []
     r.byte('[')?
-    while r.item(v_ports.len(), 11)? {
+    while r.item(v_ports.len(), 20)? {
         let v_ports_item = Port.read(mut r)?
         v_ports.push(v_ports_item)
     }
-    if v_ports.len() < 9 { fail Bad {} }
     r.close(o)?
     Board { hexes: v_hexes, ports: v_ports }
 }
@@ -170,6 +196,17 @@ pub fn HexContent.read(mut r: Reader) -> HexContent fails { Bad } {
         r.close(o)?
         return .Desert
     }
+    if r.word("sea") {
+        r.close(o)?
+        return .Sea
+    }
+    if r.word("fair") {
+        r.field(mut o, "number")?
+        let v_number = r.count(2, 12)?.to_u8()
+        if v_number != 2 && v_number != 3 && v_number != 4 && v_number != 5 && v_number != 6 && v_number != 8 && v_number != 9 && v_number != 10 && v_number != 11 && v_number != 12 { fail Bad {} }
+        r.close(o)?
+        return .Fair { number: v_number }
+    }
     fail Bad {}
 }
 
@@ -187,13 +224,13 @@ pub fn Port.read(mut r: Reader) -> Port fails { Bad } {
     r.field(mut o, "type")?
     if r.word("any") {
         r.field(mut o, "edge")?
-        let v_edge = r.count(0, 108)?.to_u8()
+        let v_edge = r.count(0, 253)?.to_u8()
         r.close(o)?
         return .Any { edge: v_edge }
     }
     if r.word("resource") {
         r.field(mut o, "edge")?
-        let v_edge = r.count(0, 108)?.to_u8()
+        let v_edge = r.count(0, 253)?.to_u8()
         r.field(mut o, "resource")?
         let v_resource = Resource.read(mut r)?
         r.close(o)?
@@ -327,7 +364,7 @@ pub fn Phase.read(mut r: Reader) -> Phase fails { Bad } {
         r.field(mut o, "active")?
         let v_active = r.count(0, 5)?.to_u8()
         r.field(mut o, "settlement")?
-        let v_settlement = r.count(0, 79)?.to_u8()
+        let v_settlement = r.count(0, 253)?.to_u8()
         r.close(o)?
         return .SetupRoad { first: v_first, round: v_round, active: v_active, settlement: v_settlement }
     }
@@ -407,6 +444,14 @@ pub fn Phase.read(mut r: Reader) -> Phase fails { Bad } {
         let v_resume = Resume.read(mut r)?
         r.close(o)?
         return .RoadBuilding { turn: v_turn, remaining: v_remaining, resume: v_resume }
+    }
+    if r.word("expansion") {
+        r.field(mut o, "turn")?
+        let v_turn = Turn.read(mut r)?
+        r.field(mut o, "phase")?
+        let v_phase = ExpansionPhase.read(mut r)?
+        r.close(o)?
+        return .Expansion { turn: v_turn, phase: v_phase }
     }
     if r.word("finished") {
         r.field(mut o, "turn")?
@@ -564,6 +609,80 @@ pub fn TradeProposal.read(mut r: Reader) -> TradeProposal fails { Bad } {
     TradeProposal { seat: v_seat, give: v_give, get: v_get }
 }
 
+pub fn ExpansionPhase.read(mut r: Reader) -> ExpansionPhase fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "type")?
+    if r.word("mareas") {
+        r.field(mut o, "phase")?
+        let v_phase = MareasPhase.read(mut r)?
+        r.close(o)?
+        return .Mareas { phase: v_phase }
+    }
+    fail Bad {}
+}
+
+pub fn MareasPhase.read(mut r: Reader) -> MareasPhase fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "type")?
+    if r.word("choose_good") {
+        r.field(mut o, "dice")?
+        r.byte('[')?
+        let v_dice_item = r.count(1, 6)?.to_u8()
+        let v_dice = [v_dice_item; 2]
+        for v_dice_i in 1..2u64 {
+            r.byte(',')?
+            let v_dice_item = r.count(1, 6)?.to_u8()
+            v_dice[v_dice_i] = v_dice_item
+        }
+        r.byte(']')?
+        r.field(mut o, "owed")?
+        let v_owed: Vec<GoodsOwed> = []
+        r.byte('[')?
+        while r.item(v_owed.len(), 6)? {
+            let v_owed_item = GoodsOwed.read(mut r)?
+            v_owed.push(v_owed_item)
+        }
+        if v_owed.len() < 1 { fail Bad {} }
+        r.close(o)?
+        return .ChooseGood { dice: v_dice, owed: v_owed }
+    }
+    fail Bad {}
+}
+
+pub fn GoodsOwed.read(mut r: Reader) -> GoodsOwed fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "seat")?
+    let v_seat = r.count(0, 5)?.to_u8()
+    r.field(mut o, "count")?
+    let v_count = r.count(1, 60)?.to_u8()
+    r.close(o)?
+    GoodsOwed { seat: v_seat, count: v_count }
+}
+
+pub fn ExpansionState.read(mut r: Reader) -> ExpansionState fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "type")?
+    if r.word("mareas") {
+        r.field(mut o, "scenario")?
+        let v_scenario = MareasScenario.read(mut r)?
+        r.field(mut o, "ships")?
+        let v_ships: Vec<Option<u8>> = []
+        r.byte('[')?
+        while r.item(v_ships.len(), 254)? {
+            let v_ships_item: Option<u8> = .None
+            if !r.null() {
+                let v_ships_item_some = r.count(0, 5)?.to_u8()
+                v_ships_item = .Some(v_ships_item_some)
+            }
+            v_ships.push(v_ships_item)
+        }
+        if v_ships.len() < 72 { fail Bad {} }
+        r.close(o)?
+        return .Mareas { scenario: v_scenario, ships: v_ships }
+    }
+    fail Bad {}
+}
+
 pub fn EngineError.read(mut r: Reader) -> EngineError fails { Bad } {
     let o = r.open()?
     r.field(mut o, "code")?
@@ -617,13 +736,13 @@ pub fn Move.read(mut r: Reader) -> Move fails { Bad } {
     }
     if r.word("place_settlement") {
         r.field(mut o, "corner")?
-        let v_corner = r.count(0, 79)?.to_u8()
+        let v_corner = r.count(0, 253)?.to_u8()
         r.close(o)?
         return .PlaceSettlement { corner: v_corner }
     }
     if r.word("place_road") {
         r.field(mut o, "edge")?
-        let v_edge = r.count(0, 108)?.to_u8()
+        let v_edge = r.count(0, 253)?.to_u8()
         r.close(o)?
         return .PlaceRoad { edge: v_edge }
     }
@@ -659,7 +778,7 @@ pub fn Move.read(mut r: Reader) -> Move fails { Bad } {
     }
     if r.word("move_robber") {
         r.field(mut o, "hex")?
-        let v_hex = r.count(0, 29)?.to_u8()
+        let v_hex = r.count(0, 99)?.to_u8()
         r.close(o)?
         return .MoveRobber { hex: v_hex }
     }
@@ -671,19 +790,19 @@ pub fn Move.read(mut r: Reader) -> Move fails { Bad } {
     }
     if r.word("build_road") {
         r.field(mut o, "edge")?
-        let v_edge = r.count(0, 108)?.to_u8()
+        let v_edge = r.count(0, 253)?.to_u8()
         r.close(o)?
         return .BuildRoad { edge: v_edge }
     }
     if r.word("build_settlement") {
         r.field(mut o, "corner")?
-        let v_corner = r.count(0, 79)?.to_u8()
+        let v_corner = r.count(0, 253)?.to_u8()
         r.close(o)?
         return .BuildSettlement { corner: v_corner }
     }
     if r.word("build_city") {
         r.field(mut o, "corner")?
-        let v_corner = r.count(0, 79)?.to_u8()
+        let v_corner = r.count(0, 253)?.to_u8()
         r.close(o)?
         return .BuildCity { corner: v_corner }
     }
@@ -767,6 +886,12 @@ pub fn Move.read(mut r: Reader) -> Move fails { Bad } {
         r.close(o)?
         return .WithdrawProposal
     }
+    if r.word("expansion") {
+        r.field(mut o, "move")?
+        let v_move = ExpansionMove.read(mut r)?
+        r.close(o)?
+        return .Expansion { move_: v_move }
+    }
     fail Bad {}
 }
 
@@ -784,6 +909,36 @@ pub fn year_of_plenty_cards_read(mut r: Reader) -> ResourceCounts fails { Bad } 
     let v_ore = r.count(0, 2)?.to_u8()
     r.close(o)?
     ResourceCounts { by: [v_wood, v_brick, v_wool, v_wheat, v_ore] }
+}
+
+pub fn ExpansionMove.read(mut r: Reader) -> ExpansionMove fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "type")?
+    if r.word("mareas") {
+        r.field(mut o, "move")?
+        let v_move = MareasMove.read(mut r)?
+        r.close(o)?
+        return .Mareas { move_: v_move }
+    }
+    fail Bad {}
+}
+
+pub fn MareasMove.read(mut r: Reader) -> MareasMove fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "type")?
+    if r.word("build_ship") {
+        r.field(mut o, "edge")?
+        let v_edge = r.count(0, 253)?.to_u8()
+        r.close(o)?
+        return .BuildShip { edge: v_edge }
+    }
+    if r.word("choose_good") {
+        r.field(mut o, "resource")?
+        let v_resource = Resource.read(mut r)?
+        r.close(o)?
+        return .ChooseGood { resource: v_resource }
+    }
+    fail Bad {}
 }
 
 pub fn ApplyOutput.read(mut r: Reader) -> ApplyOutput fails { Bad } {
@@ -940,6 +1095,40 @@ pub fn Award.read(mut r: Reader) -> Award fails { Bad } {
     fail Bad {}
 }
 
+pub fn ExpansionEvent.read(mut r: Reader) -> ExpansionEvent fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "type")?
+    if r.word("mareas") {
+        r.field(mut o, "event")?
+        let v_event = MareasEvent.read(mut r)?
+        r.close(o)?
+        return .Mareas { event: v_event }
+    }
+    fail Bad {}
+}
+
+pub fn MareasEvent.read(mut r: Reader) -> MareasEvent fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "type")?
+    if r.word("ship_built") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "edge")?
+        let v_edge = r.count(0, 253)?.to_u8()
+        r.close(o)?
+        return .ShipBuilt { seat: v_seat, edge: v_edge }
+    }
+    if r.word("good_chosen") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "resource")?
+        let v_resource = Resource.read(mut r)?
+        r.close(o)?
+        return .GoodChosen { seat: v_seat, resource: v_resource }
+    }
+    fail Bad {}
+}
+
 pub fn PlayerResult.read(mut r: Reader) -> PlayerResult fails { Bad } {
     let o = r.open()?
     r.field(mut o, "seat")?
@@ -1019,7 +1208,7 @@ pub fn PublicEvent.read(mut r: Reader) -> PublicEvent fails { Bad } {
         let v_hexes: Vec<u8> = []
         r.byte('[')?
         while r.item(v_hexes.len(), 3)? {
-            let v_hexes_item = r.count(0, 29)?.to_u8()
+            let v_hexes_item = r.count(0, 99)?.to_u8()
             v_hexes.push(v_hexes_item)
         }
         pattern_unique(v_hexes, mut r)
@@ -1060,9 +1249,9 @@ pub fn PublicEvent.read(mut r: Reader) -> PublicEvent fails { Bad } {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "origin")?
-        let v_origin = r.count(0, 29)?.to_u8()
+        let v_origin = r.count(0, 99)?.to_u8()
         r.field(mut o, "hex")?
-        let v_hex = r.count(0, 29)?.to_u8()
+        let v_hex = r.count(0, 99)?.to_u8()
         r.close(o)?
         return .RobberMoved { seat: v_seat, origin: v_origin, hex: v_hex }
     }
@@ -1086,7 +1275,7 @@ pub fn PublicEvent.read(mut r: Reader) -> PublicEvent fails { Bad } {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "edge")?
-        let v_edge = r.count(0, 108)?.to_u8()
+        let v_edge = r.count(0, 253)?.to_u8()
         r.field(mut o, "source")?
         let v_source = RoadSource.read(mut r)?
         r.close(o)?
@@ -1096,7 +1285,7 @@ pub fn PublicEvent.read(mut r: Reader) -> PublicEvent fails { Bad } {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "corner")?
-        let v_corner = r.count(0, 79)?.to_u8()
+        let v_corner = r.count(0, 253)?.to_u8()
         r.field(mut o, "source")?
         let v_source = SettlementSource.read(mut r)?
         r.close(o)?
@@ -1106,7 +1295,7 @@ pub fn PublicEvent.read(mut r: Reader) -> PublicEvent fails { Bad } {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "corner")?
-        let v_corner = r.count(0, 79)?.to_u8()
+        let v_corner = r.count(0, 253)?.to_u8()
         r.close(o)?
         return .CityBuilt { seat: v_seat, corner: v_corner }
     }
@@ -1237,6 +1426,12 @@ pub fn PublicEvent.read(mut r: Reader) -> PublicEvent fails { Bad } {
         r.close(o)?
         return .AwardChanged { award: v_award, previous: v_previous, holder: v_holder }
     }
+    if r.word("expansion") {
+        r.field(mut o, "event")?
+        let v_event = ExpansionEvent.read(mut r)?
+        r.close(o)?
+        return .Expansion { event: v_event }
+    }
     if r.word("game_finished") {
         r.field(mut o, "winner")?
         let v_winner = r.count(0, 5)?.to_u8()
@@ -1354,11 +1549,11 @@ pub fn PublicView.read(mut r: Reader) -> PublicView fails { Bad } {
     r.field(mut o, "board")?
     let v_board = Board.read(mut r)?
     r.field(mut o, "robber")?
-    let v_robber = r.count(0, 29)?.to_u8()
+    let v_robber = r.count(0, 99)?.to_u8()
     r.field(mut o, "buildings")?
     let v_buildings: Vec<Option<Building>> = []
     r.byte('[')?
-    while r.item(v_buildings.len(), 80)? {
+    while r.item(v_buildings.len(), 254)? {
         let v_buildings_item: Option<Building> = .None
         if !r.null() {
             let v_buildings_item_some = Building.read(mut r)?
@@ -1370,7 +1565,7 @@ pub fn PublicView.read(mut r: Reader) -> PublicView fails { Bad } {
     r.field(mut o, "roads")?
     let v_roads: Vec<Option<u8>> = []
     r.byte('[')?
-    while r.item(v_roads.len(), 109)? {
+    while r.item(v_roads.len(), 254)? {
         let v_roads_item: Option<u8> = .None
         if !r.null() {
             let v_roads_item_some = r.count(0, 5)?.to_u8()
@@ -1413,8 +1608,13 @@ pub fn PublicView.read(mut r: Reader) -> PublicView fails { Bad } {
         v_must_act.push(v_must_act_item)
     }
     pattern_unique(v_must_act, mut r)
+    let v_expansion: Option<ExpansionView> = .None
+    if r.has_field(mut o, "expansion")? {
+        let some_expansion = ExpansionView.read(mut r)?
+        v_expansion = .Some(some_expansion)
+    }
     r.close(o)?
-    PublicView { mode: v_mode, board: v_board, robber: v_robber, buildings: v_buildings, roads: v_roads, players: v_players, supply: v_supply, deck_cards: v_deck_cards, longest_road: v_longest_road, largest_army: v_largest_army, phase: v_phase, must_act: v_must_act }
+    PublicView { mode: v_mode, board: v_board, robber: v_robber, buildings: v_buildings, roads: v_roads, players: v_players, supply: v_supply, deck_cards: v_deck_cards, longest_road: v_longest_road, largest_army: v_largest_army, phase: v_phase, must_act: v_must_act, expansion: v_expansion }
 }
 
 pub fn PublicPlayer.read(mut r: Reader) -> PublicPlayer fails { Bad } {
@@ -1552,7 +1752,7 @@ pub fn ViewPhase.read(mut r: Reader) -> ViewPhase fails { Bad } {
         r.field(mut o, "active")?
         let v_active = r.count(0, 5)?.to_u8()
         r.field(mut o, "settlement")?
-        let v_settlement = r.count(0, 79)?.to_u8()
+        let v_settlement = r.count(0, 253)?.to_u8()
         r.close(o)?
         return .SetupRoad { first: v_first, round: v_round, active: v_active, settlement: v_settlement }
     }
@@ -1641,6 +1841,14 @@ pub fn ViewPhase.read(mut r: Reader) -> ViewPhase fails { Bad } {
         r.close(o)?
         return .RoadBuilding { turn: v_turn, remaining: v_remaining, resume: v_resume }
     }
+    if r.word("expansion") {
+        r.field(mut o, "turn")?
+        let v_turn = PublicTurn.read(mut r)?
+        r.field(mut o, "phase")?
+        let v_phase = ExpansionViewPhase.read(mut r)?
+        r.close(o)?
+        return .Expansion { turn: v_turn, phase: v_phase }
+    }
     if r.word("finished") {
         r.field(mut o, "turn")?
         let v_turn = PublicTurn.read(mut r)?
@@ -1682,6 +1890,42 @@ pub fn DiscardOwed.read(mut r: Reader) -> DiscardOwed fails { Bad } {
     let v_count = r.count(4, 60)?.to_u8()
     r.close(o)?
     DiscardOwed { seat: v_seat, count: v_count }
+}
+
+pub fn ExpansionViewPhase.read(mut r: Reader) -> ExpansionViewPhase fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "type")?
+    if r.word("mareas") {
+        r.field(mut o, "phase")?
+        let v_phase = MareasPhase.read(mut r)?
+        r.close(o)?
+        return .Mareas { phase: v_phase }
+    }
+    fail Bad {}
+}
+
+pub fn ExpansionView.read(mut r: Reader) -> ExpansionView fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "type")?
+    if r.word("mareas") {
+        r.field(mut o, "scenario")?
+        let v_scenario = MareasScenario.read(mut r)?
+        r.field(mut o, "ships")?
+        let v_ships: Vec<Option<u8>> = []
+        r.byte('[')?
+        while r.item(v_ships.len(), 254)? {
+            let v_ships_item: Option<u8> = .None
+            if !r.null() {
+                let v_ships_item_some = r.count(0, 5)?.to_u8()
+                v_ships_item = .Some(v_ships_item_some)
+            }
+            v_ships.push(v_ships_item)
+        }
+        if v_ships.len() < 72 { fail Bad {} }
+        r.close(o)?
+        return .Mareas { scenario: v_scenario, ships: v_ships }
+    }
+    fail Bad {}
 }
 
 pub fn LegalInput.read(mut r: Reader) -> LegalInput fails { Bad } {
@@ -1834,5 +2078,6 @@ pub fn MoveKind.read(mut r: Reader) -> Option<MoveKind> {
     if r.word("decline_trade") { return .Some(.DeclineTrade) }
     if r.word("propose_trade") { return .Some(.ProposeTrade) }
     if r.word("withdraw_proposal") { return .Some(.WithdrawProposal) }
+    if r.word("expansion") { return .Some(.Expansion) }
     .None
 }

@@ -2,6 +2,7 @@ import { ArrowDownIcon, FlagIcon } from 'lucide-react'
 import { Crest } from '@/components/Crest'
 import { GameIcon } from '@/components/GameIcon'
 import { Button } from '@/components/ui/button'
+import { partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import { cn } from '@/lib/utils'
 import type { GameEvent, PublicView, Seat } from '@/lib/engine/contract'
@@ -18,7 +19,8 @@ const DEVELOPMENT = <GameIcon name="development" />
 const TRADE = <SheetIcon name="trade" />
 const CROWN = <SheetIcon name="host" />
 
-const ICON: Record<GameEvent['type'], React.ReactNode> = {
+/** By event of the base game. An expansion has its own signs. */
+const ICON: Record<Exclude<GameEvent['type'], 'expansion'>, React.ReactNode> = {
   first_player_rolled: DICE,
   first_player_tied: DICE,
   first_player_chosen: FLAG,
@@ -49,6 +51,12 @@ const ICON: Record<GameEvent['type'], React.ReactNode> = {
   trade_completed: TRADE,
   award_changed: CROWN,
   game_finished: CROWN,
+}
+
+function EventSign({ event }: { event: GameEvent }) {
+  if (event.type !== 'expansion') return ICON[event.type]
+  const { EventIcon } = partsOf(event.event)
+  return <EventIcon event={event.event} />
 }
 
 interface EventLogProps {
@@ -110,7 +118,9 @@ export function EventLog({ moves, view, names, players, me, className }: EventLo
                     isTurn && 'mt-3 border-t border-line pt-3 font-bold first:mt-0 first:border-0'
                   )}
                 >
-                  <span className="text-muted-foreground">{ICON[event.type]}</span>
+                  <span className="text-muted-foreground">
+                    <EventSign event={event} />
+                  </span>
                   <span className="grid w-5 shrink-0 justify-items-center">
                     {actor !== null && (
                       <Crest colour={view.players[actor].colour} className="h-5" />

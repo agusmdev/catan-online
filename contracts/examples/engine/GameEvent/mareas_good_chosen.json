@@ -1,0 +1,4 @@
+{
+  "type": "expansion",
+  "event": {"type": "mareas", "event": {"type": "good_chosen", "seat": 2, "resource": "wheat"}}
+}

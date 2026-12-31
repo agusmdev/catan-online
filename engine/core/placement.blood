@@ -3,15 +3,48 @@ namespace engine
 
 /// The distance rule (R-BLD-6): no building one edge away. It does not look at the corner itself.
 pub fn corner_keeps_distance(buildings: [Option<Building>], corner: u8) -> bool {
-    for near in corner_neighbours(is_large(buildings.len()), corner) {
+    for near in corner_neighbours(frame_of(buildings.len()), corner) {
         if buildings[near].is_some() { return false }
     }
     true
 }
 
+/// Whether there is land on at least one side. Only boards of expansions have sea (O-EXP-6).
+pub fn edge_on_land(board: Board, edge: u8) -> bool {
+    for hex in edge_hexes(frame_of(board.hexes.len()), edge) {
+        if board.hexes[hex] != .Sea { return true }
+    }
+    false
+}
+
+/// Whether land ends at the edge: at the sea, or at the end of the frame, where there is always sea.
+pub fn edge_on_coast(board: Board, edge: u8) -> bool {
+    let land: u8 = 0
+    for hex in edge_hexes(frame_of(board.hexes.len()), edge) {
+        if board.hexes[hex] != .Sea { land += 1 }
+    }
+    land == 1
+}
+
+pub fn corner_on_land(board: Board, corner: u8) -> bool {
+    for hex in corner_hexes(frame_of(board.hexes.len()), corner) {
+        if board.hexes[hex] != .Sea { return true }
+    }
+    false
+}
+
+/// Whether the edge has room for a road (R-BLD-3): nothing lies on it, and it is on land.
+pub fn State.takes_road(state: State, edge: u8) -> bool {
+    state.roads[edge].is_none() && edge_on_land(state.board, edge) && !(state.expansion is .Some(part) && part.takes_edge(edge))
+}
+
+pub fn PublicView.takes_road(all: PublicView, edge: u8) -> bool {
+    all.roads[edge].is_none() && edge_on_land(all.board, edge) && !(all.expansion is .Some(part) && part.takes_edge(edge))
+}
+
 /// Whether one of the player's roads touches the corner (R-BLD-5).
 pub fn corner_on_own_road(roads: [Option<u8>], seat: u8, corner: u8) -> bool {
-    for edge in corner_edges(is_large(roads.len()), corner) {
+    for edge in corner_edges(frame_of(roads.len()), corner) {
         if roads[edge] == .Some(seat) { return true }
     }
     false
@@ -19,7 +52,7 @@ pub fn corner_on_own_road(roads: [Option<u8>], seat: u8, corner: u8) -> bool {
 
 /// Whether a road on the edge would join the player's own network (R-BLD-4). It does not look at the edge itself.
 pub fn edge_joins_network(buildings: [Option<Building>], roads: [Option<u8>], seat: u8, edge: u8) -> bool {
-    for end in edge_corners(is_large(roads.len()), edge) {
+    for end in edge_corners(frame_of(roads.len()), edge) {
         let open = match buildings[end] {
             .Some(building) => {
                 if building.seat == seat { return true }
@@ -33,10 +66,10 @@ pub fn edge_joins_network(buildings: [Option<Building>], roads: [Option<u8>], se
 }
 
 /// Whether the player has a road left and an edge for it (R-DEV-9).
-pub fn road_possible(buildings: [Option<Building>], roads: [Option<u8>], seat: u8) -> bool {
-    if pieces_on_board(buildings, roads, seat).roads >= PIECES.roads { return false }
-    for edge in 0..roads.len().to_u8() {
-        if roads[edge].is_none() && edge_joins_network(buildings, roads, seat, edge) { return true }
+pub fn road_possible(state: State, seat: u8) -> bool {
+    if pieces_on_board(state.buildings, state.roads, seat).roads >= PIECES.roads { return false }
+    for edge in 0..state.roads.len().to_u8() {
+        if state.takes_road(edge) && edge_joins_network(state.buildings, state.roads, seat, edge) { return true }
     }
     false
 }

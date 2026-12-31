@@ -35,7 +35,7 @@ from app.engine import (
     knows_rules,
     view,
 )
-from app.engine.contract import Config, Move, PublicEvent, State, View
+from app.engine.contract import Config, ExpansionChoice, Move, PublicEvent, State, View
 from app.modules.games.models import MoveOrigin
 from app.modules.history.exceptions import ReplayNotAvailableError
 from app.modules.history.shared import SharedStatistics
@@ -65,6 +65,7 @@ class StoredGame:
 
     rules_version: int
     config: Config
+    expansion: ExpansionChoice | None
     entropy: Secret[bytes]
     final_state: Secret[State]
     moves: Sequence[StoredMove]
@@ -110,7 +111,9 @@ class Replay:
     @classmethod
     def of(cls, game: StoredGame) -> "Replay | None":
         """Play the game again. None: it does not end as the stored one did."""
-        start = first_state(game.rules_version, game.config, game.entropy)
+        start = first_state(
+            game.rules_version, game.config, game.expansion, game.entropy
+        )
         if isinstance(start, EngineFault):
             raise ReplayNotAvailableError()  # The engine has raised the alert.
         state = start.state

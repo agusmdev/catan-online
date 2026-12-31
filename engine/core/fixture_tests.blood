@@ -23,7 +23,7 @@ pub fn fixture_state(phase: Phase) -> State {
     ]
     for one in corners {
         buildings[one[1]] = .Some(Building { seat: one[0], piece: .Settlement })
-        roads[edge_between(false, one[2], one[3]) ?? 99] = .Some(one[0])
+        roads[edge_between(.Small, one[2], one[3]) ?? 99] = .Some(one[0])
     }
     let deck: Vec<DevelopmentCard> = []
     for card in DEVELOPMENT_CARD_ALL {

@@ -11,7 +11,7 @@ export BLOOD_CPU=generic
 at=dist/.phases
 rm -rf "$at/engine" "$at/phases"
 mkdir -p "$at/engine"
-cp -r engine.blood package.blood contract core rules bots "$at/engine/"
+cp -r engine.blood package.blood contract core rules bots expansions "$at/engine/"
 cp -r phases "$at/"
 mv "$at/phases/package.lock" "$at/"
 echo 'Workspace { members: ["engine", "phases"] }' >"$at/workspace.blood"

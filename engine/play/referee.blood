@@ -22,6 +22,8 @@ pub fn is_partner(state: engine.State, number: u32) -> bool { many(state) && num
 /// The error for this move, or none if it is legal.
 pub fn judge(map: Island, state: engine.State, seat: u8, move_: engine.Move) -> Option<Refused> {
     if state.phase is .Finished { .. } { return no(.GameFinished, "O-MOVE-1", "finished") }
+    // These are games without an expansion (O-EXP-3).
+    if move_ is .Expansion { .. } { return no(.MalformedMove, "O-MOVE-1", "a move of an expansion") }
     if wrong_phase(state.phase, move_) is .Some(refused) { return .Some(refused) }
     if wrong_seat(state, seat, move_) is .Some(refused) { return .Some(refused) }
     if malformed(move_) is .Some(refused) { return .Some(refused) }
@@ -122,6 +124,7 @@ pub fn judge(map: Island, state: engine.State, seat: u8, move_: engine.Move) -> 
             if !covers(hand, give.by) { return no(.NotEnoughCards, "O-TRADE-4", "propose_trade") }
             .None
         }
+        .Expansion { .. } => no(.MalformedMove, "O-MOVE-1", "a move of an expansion")
     }
 }
 
@@ -140,7 +143,7 @@ priv fn wrong_phase(phase: engine.Phase, m: engine.Move) -> Option<Refused> {
         .Steal { .. } => m is .Steal { .. }
         .Main { .. } => card || builds || trades || m is .EndTurn
         .RoadBuilding { .. } => m is .PlaceRoad { .. }
-        .Finished { .. } => false
+        .Expansion { .. } | .Finished { .. } => false
     }
     if fits { return .None }
     let before_action = phase is .Roll { .. } | .Discard { .. } | .MoveRobber { .. } | .Steal { .. }
@@ -323,6 +326,7 @@ pub fn turn_of(phase: engine.Phase) -> Option<engine.Turn> {
         .Steal { turn, .. } => .Some(turn)
         .Main { turn, .. } => .Some(turn)
         .RoadBuilding { turn, .. } => .Some(turn)
+        .Expansion { turn, .. } => .Some(turn)
         .Finished { turn } => .Some(turn)
     }
 }

@@ -12,6 +12,7 @@ pub fn phase_name(phase: engine.Phase) -> str {
         .Steal { .. } => "steal"
         .Main { .. } => "main"
         .RoadBuilding { .. } => "road_building"
+        .Expansion { .. } => "expansion"
         .Finished { .. } => "finished"
     }
 }
@@ -42,6 +43,7 @@ pub fn move_name(m: engine.Move) -> str {
         .DeclineTrade { .. } => "decline_trade"
         .ProposeTrade { .. } => "propose_trade"
         .WithdrawProposal => "withdraw_proposal"
+        .Expansion { .. } => "expansion"
     }
 }
 

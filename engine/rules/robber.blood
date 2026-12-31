@@ -4,7 +4,7 @@ namespace engine
 /// Opponents of `active` with a building on the hex, ascending (R-ROB-4).
 pub fn robber_targets(buildings: [Option<Building>], hex: u8, active: u8) -> Vec<u8> {
     let targets: Vec<u8> = []
-    for corner in hex_corners(is_large(buildings.len()), hex) {
+    for corner in hex_corners(frame_of(buildings.len()), hex) {
         if buildings[corner] is .Some(building) && building.seat != active && !targets.contains(building.seat) { targets.push(building.seat) }
     }
     targets.sort()
@@ -51,7 +51,7 @@ pub fn robber_discard(mut s: Step, cards: ResourceCounts) {
 
 /// The hex.
 pub fn robber_move_check(view: SeatView, hex: u8) -> Checks {
-    Checks { illegal_target: broken(hex == view.public.robber, "R-ROB-2") }
+    Checks { illegal_target: broken(hex == view.public.robber || view.public.board.hexes[hex] == .Sea, "R-ROB-2") }
 }
 
 /// Moves it. With one target it also steals (O-MOVE-4), with more it enters `steal`.

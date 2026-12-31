@@ -63,6 +63,10 @@
       "type": "object",
       "properties": {
         "board": {"$ref": "engine.schema.json#/$defs/BoardMode", "description": "The board setup."},
+        "expansion": {
+          "anyOf": [{"$ref": "engine.schema.json#/$defs/ExpansionChoice"}, {"type": "null"}],
+          "description": "The expansion with its options, or null for the base game (O-EXP-1)."
+        },
         "players": {
           "type": "integer",
           "enum": [3, 4, 5, 6],
@@ -77,7 +81,7 @@
           "description": "Null: the game needs a person in every seat. Otherwise the host may put bots in empty seats, of this level unless they choose another."
         }
       },
-      "required": ["board", "players", "turn_seconds", "bots"],
+      "required": ["board", "expansion", "players", "turn_seconds", "bots"],
       "additionalProperties": false
     },
     "SeatPerson": {

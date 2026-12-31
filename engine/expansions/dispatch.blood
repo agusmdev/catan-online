@@ -1,0 +1,228 @@
+/// The only place where the base rules meet the expansions. Each question has one function, with one arm for each
+/// expansion, and the answer for the base game is what the base game does. How to add one: docs/ARCHITECTURE.md.
+///
+/// A game has one expansion or none (O-EXP-1): `ExpansionChoice` names it and carries its options. State and view
+/// have a part of their own for it, and `choice()` of either gives the choice back.
+namespace engine
+
+pub fn State.choice(state: State) -> Option<ExpansionChoice> {
+    let .Some(part) = state.expansion else { return .None }
+    match part {
+        .Mareas { scenario, .. } => .Some(.Mareas(scenario))
+    }
+}
+
+pub fn PublicView.choice(all: PublicView) -> Option<ExpansionChoice> {
+    let .Some(part) = all.expansion else { return .None }
+    match part {
+        .Mareas { scenario, .. } => .Some(.Mareas(scenario))
+    }
+}
+
+// ---- What follows from the choice alone ----
+
+/// The frame of the board. Those of the expansions are in `FRAMES` of contracts/board.py.
+pub fn expansion_frame(choice: Option<ExpansionChoice>, seats: u64) -> Frame {
+    let large = seats_need_large(seats)
+    let .Some(one) = choice else { return if large { .Large } else { .Small } }
+    match one {
+        .Mareas { .. } => if large { .MareasLarge } else { .MareasSmall }
+    }
+}
+
+/// Whether the expansion can be played with this setup and these seats (O-EXP-4).
+pub fn expansion_takes(choice: Option<ExpansionChoice>, config: Config) -> bool {
+    let .Some(one) = choice else { return true }
+    match one {
+        .Mareas { .. } => config.mode == .Variable
+    }
+}
+
+/// The bytes that engine_new needs (O-RAND-3, O-BIG-3, O-EXP-5).
+pub fn expansion_entropy_new(choice: Option<ExpansionChoice>, seats: u64) -> u64 {
+    let .Some(one) = choice else { return if seats_need_large(seats) { 416 } else { 192 } }
+    match one {
+        .Mareas { .. } => MAREAS_ENTROPY
+    }
+}
+
+/// The bytes that engine_apply needs (O-RAND-5, O-EXP-5).
+pub fn expansion_entropy_move(choice: Option<ExpansionChoice>) -> u64 {
+    let .Some(one) = choice else { return 8 }
+    match one {
+        .Mareas { .. } => 8
+    }
+}
+
+/// The points that win (R-WIN-2).
+pub fn expansion_points_to_win(choice: Option<ExpansionChoice>) -> u32 {
+    let .Some(one) = choice else { return POINTS_TO_WIN }
+    match one {
+        .Mareas { scenario } => mareas_points_to_win(scenario)
+    }
+}
+
+/// The most points that pieces, awards and the expansion can give a player, without hidden cards. In the base game
+/// they are 5 settlements, 4 cities and both awards (R-COMP-7).
+pub fn expansion_most_points(choice: Option<ExpansionChoice>) -> u32 {
+    let .Some(one) = choice else { return 17 }
+    match one {
+        .Mareas { .. } => 17
+    }
+}
+
+// ---- Setup ----
+
+/// What an expansion lays out before the first roll. The base game does the rest.
+pub struct ExpansionSetup {
+    pub board: Board
+    pub robber: u8
+    pub part: ExpansionState
+}
+
+pub fn expansion_setup(choice: ExpansionChoice, config: Config, mut chance: Chance) -> ExpansionSetup {
+    match choice {
+        .Mareas { scenario } => mareas_setup(scenario, config, mut chance)
+    }
+}
+
+// ---- Moves ----
+
+/// All checks of a move of the expansion: phase, seat, and the rest in the order of O-MOVE-1. The caller knows that
+/// the game is not finished. A move of another expansion than the game's is malformed (O-EXP-3).
+pub fn expansion_check(view: SeatView, move_: ExpansionMove) fails { Refusal } {
+    let .Some(part) = view.public.expansion else { fail Refusal { code: .MalformedMove, rule: "O-MOVE-1" } }
+    match move_ {
+        .Mareas { move_: one } => {
+            if !(part is .Mareas { .. }) { fail Refusal { code: .MalformedMove, rule: "O-MOVE-1" } }
+            mareas_check(view, one)?
+        }
+    }
+}
+
+/// Carries out a move that expansion_check has accepted.
+pub fn expansion_apply(mut s: Step, move_: ExpansionMove) {
+    match move_ {
+        .Mareas { move_: one } => mareas_apply(mut s, one)
+    }
+}
+
+/// Every move of the expansion that might be legal, in a fixed order. order_check chooses among them.
+pub fn expansion_candidates(view: SeatView) -> Vec<Move> {
+    let .Some(part) = view.public.expansion else { return [] }
+    match part {
+        .Mareas { .. } => [.Expansion(.Mareas(one)) for one in mareas_candidates(view)]
+    }
+}
+
+/// How much a move of the expansion is wanted as the default (O-TIME-2): 0 for never. Every phase of an expansion
+/// needs a move above 0 for each seat that must act (O-TIME-4).
+pub fn expansion_worth(view: SeatView, move_: ExpansionMove) -> u32 {
+    match move_ {
+        .Mareas { move_: one } => mareas_worth(view, one)
+    }
+}
+
+// ---- Views ----
+
+/// What everyone sees of the expansion's part of the state.
+pub fn expansion_view(state: State) -> Option<ExpansionView> {
+    let .Some(part) = state.expansion else { return .None }
+    match part {
+        .Mareas { scenario, ships } => .Some(.Mareas { scenario, ships: ships.clone() })
+    }
+}
+
+pub fn expansion_view_phase(phase: ExpansionPhase) -> ExpansionViewPhase {
+    match phase {
+        .Mareas { phase: one } => .Mareas(one.clone())
+    }
+}
+
+/// Whom a phase of the expansion waits for, ascending.
+pub fn expansion_must_act(phase: ExpansionPhase) -> Vec<u8> {
+    match phase {
+        .Mareas { phase: one } => mareas_must_act(one)
+    }
+}
+
+/// Points of the expansion that everyone can count.
+pub fn expansion_points(state: State, _seat: u8) -> u32 {
+    let .Some(part) = state.expansion else { return 0 }
+    match part {
+        .Mareas { .. } => 0
+    }
+}
+
+// ---- Places in the base rules where an expansion has a say ----
+
+/// Whether something of the expansion lies on the edge, so that no road can.
+pub fn ExpansionState.takes_edge(part: ExpansionState, edge: u8) -> bool {
+    match part {
+        .Mareas { ships, .. } => ships[edge].is_some()
+    }
+}
+
+pub fn ExpansionView.takes_edge(part: ExpansionView, edge: u8) -> bool {
+    match part {
+        .Mareas { ships, .. } => ships[edge].is_some()
+    }
+}
+
+/// Whether something of the expansion leads the seat to this corner, as a road does (R-BLD-5).
+pub fn ExpansionView.leads_to(part: ExpansionView, seat: u8, corner: u8) -> bool {
+    match part {
+        .Mareas { ships, .. } => corner_on_own_road(ships, seat, corner)
+    }
+}
+
+/// After the hexes with this number paid. An expansion that has more to do before `main` sets its own phase and
+/// answers true.
+pub fn expansion_after_production(mut s: Step, turn: Turn, dice: [u8; 2]) -> bool {
+    let .Some(part) = s.state.expansion else { return false }
+    match part {
+        .Mareas { .. } => mareas_fairs(mut s, turn, dice)
+    }
+}
+
+// ---- Bots ----
+
+/// The move of a bot, if the expansion has one for it. Otherwise the bot of the base game chooses.
+pub fn expansion_bot(view: SeatView) -> Option<Move> {
+    let .Some(part) = view.public.expansion else { return .None }
+    match part {
+        .Mareas { .. } => mareas_bot(view)
+    }
+}
+
+// ---- Soundness (core/soundness.blood) ----
+
+/// Terrains, discs and ports. The caller has checked the frame and that every port lies on a coast.
+pub fn expansion_board_is_sound(choice: ExpansionChoice, board: Board, seats: u64) -> bool {
+    match choice {
+        .Mareas { scenario } => mareas_board_is_sound(scenario, board, seats)
+    }
+}
+
+pub fn expansion_state_is_sound(state: State) -> bool {
+    let .Some(part) = state.expansion else { return !(state.phase is .Expansion { .. }) }
+    match part {
+        .Mareas { ships, .. } => {
+            if !mareas_ships_are_sound(ships, state.board, state.roads, state.players.len()) { return false }
+            let .Expansion { phase, .. } = state.phase else { return true }
+            // A phase of another expansion is no phase of this game.
+            phase is .Mareas { phase: one } && mareas_phase_is_sound(one, state.players.len())
+        }
+    }
+}
+
+pub fn expansion_view_is_sound(all: PublicView) -> bool {
+    let .Some(part) = all.expansion else { return !(all.phase is .Expansion { .. }) }
+    match part {
+        .Mareas { ships, .. } => {
+            if !mareas_ships_are_sound(ships, all.board, all.roads, all.players.len()) { return false }
+            let .Expansion { phase, .. } = all.phase else { return true }
+            phase is .Mareas { phase: one } && mareas_phase_is_sound(one, all.players.len())
+        }
+    }
+}

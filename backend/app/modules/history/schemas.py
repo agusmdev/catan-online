@@ -9,7 +9,7 @@ from datetime import datetime
 from pydantic import BaseModel
 
 from app.database.mixins import OrmBaseModel
-from app.engine.contract import BoardMode, GameEvent, View
+from app.engine.contract import BoardMode, ExpansionChoice, GameEvent, View
 from app.modules.games.models import GameKind, MoveOrigin
 from app.modules.games.schemas import GameSeatResponse
 
@@ -20,6 +20,7 @@ class FinishedGameResponse(OrmBaseModel):
     id: uuid.UUID
     kind: GameKind
     board: BoardMode
+    expansion: ExpansionChoice | None
     started_at: datetime
     finished_at: datetime
     winner_seat: int

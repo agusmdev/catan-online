@@ -1,0 +1,272 @@
+/// Mareas, from the first state to the last. Each test cites the rules it is about (rules.md section 18, contracts/mareas.md).
+namespace engine
+
+priv fn mareas_test_new(seats: u64, seed: u8) -> State {
+    let colours: Vec<Colour> = []
+    for i in 0..seats { colours.push(COLOUR_ALL[i]) }
+    let at: u64 = seed.to_u64() + 1
+    let bytes: Vec<u8> = []
+    for _i in 0..MAREAS_ENTROPY {
+        at = at * 48271 % 2147483647
+        bytes.push((at / 128 % 256).to_u8())
+    }
+    let chance = Chance.new(move bytes)
+    generation_with(Config { mode: .Variable, colours }, .Some(.Mareas(.DosOrillas)), mut chance)
+}
+
+/// The turn of seat 0, with a settlement of its own on a corner of the coast, the hand of a rich player, and no other
+/// piece on the board.
+priv fn mareas_test_main(seats: u64) -> (State, u8) {
+    let state = mareas_test_new(seats, 3)
+    let coast: u8 = 0
+    while !(corner_on_land(state.board, coast) && mareas_test_wet_edge(state, coast).is_some()) { coast += 1 }
+    state.buildings[coast] = .Some(Building { seat: 0, piece: .Settlement })
+    state.receive(0, ResourceCounts { by: [5; 5] })
+    state.phase = .Main { turn: fixture_turn(), dice: [3, 5], trade: Trade.none() }
+    (state, coast)
+}
+
+/// An edge at this corner with sea on both sides.
+priv fn mareas_test_wet_edge(state: State, corner: u8) -> Option<u8> {
+    for edge in corner_edges(frame_of(state.roads.len()), corner) {
+        if !edge_on_land(state.board, edge) { return .Some(edge) }
+    }
+    .None
+}
+
+priv fn mareas_test_ship(edge: u8) -> SentMove { .Good(.Expansion(.Mareas(.BuildShip(edge)))) }
+
+priv fn mareas_test_ships(state: State) -> Vec<Option<u8>> {
+    let .Some(part) = state.expansion else { return [] }
+    let .Mareas { ships, .. } = part else { return [] }
+    ships.clone()
+}
+
+test "R-MAR-2 to R-MAR-7: every board is sound, for every number of players" {
+    for seats in 3..7u64 {
+        for seed in 0..20u8 {
+            let state = mareas_test_new(seats, seed)
+            assert state_is_sound(state)
+            assert state.board.hexes.len() == if seats > 4 { 58u64 } else { 44 }
+            assert state.board.hexes[state.robber] == .Desert
+            let taken: Vec<u8> = []
+            for port in state.board.ports {
+                assert edge_on_coast(state.board, port.edge())
+                for corner in edge_corners(frame_of(state.roads.len()), port.edge()) {
+                    assert !taken.contains(corner)
+                    taken.push(corner)
+                }
+            }
+        }
+    }
+}
+
+test "R-MAR-2 to R-MAR-11: a board or a ship that no game can have is refused" {
+    let state = mareas_test_new(4, 1)
+    for hex in 0..state.board.hexes.len() {
+        if state.board.hexes[hex] is .Fair { number } {
+            let other = state.clone()
+            other.board.hexes[hex] = .Land { terrain: .Forest, number }
+            assert !state_is_sound(other)
+        }
+    }
+    for edge in 0..state.roads.len().to_u8() {
+        let ships = mareas_test_ships(state)
+        ships[edge] = .Some(1)
+        let other = state.clone()
+        other.expansion = .Some(.Mareas { scenario: .DosOrillas, ships })
+        assert state_is_sound(other) == mareas_edge_at_sea(state.board.hexes, edge)
+        other.roads[edge] = .Some(2)
+        assert !state_is_sound(other)
+    }
+}
+
+test "R-MAR-5: red numbers do not touch" {
+    for seed in 0..60u8 {
+        let state = mareas_test_new(4, seed)
+        let frame = frame_of(state.board.hexes.len())
+        for hex in 0..state.board.hexes.len().to_u8() {
+            let number = mareas_disc(state.board.hexes[hex])
+            if number != 6 && number != 8 { continue }
+            for near in hex_neighbours(frame, hex) {
+                let other = mareas_disc(state.board.hexes[near])
+                assert other != 6 && other != 8
+            }
+        }
+    }
+}
+
+test "O-EXP-6: nothing of the land goes to sea" {
+    let made = mareas_test_main(4)
+    let state = made.0
+    let wet = mareas_test_wet_edge(state, made.1) ?? 0
+    assert fixture_answer(state, 0, .Good(.BuildRoad(wet))) == "illegal_target R-BLD-3"
+    state.phase = .MoveRobber { turn: fixture_turn(), cause: .Seven, resume: .Main([3, 4]) }
+    let sea: u8 = 0
+    while state.board.hexes[sea] != .Sea { sea += 1 }
+    assert fixture_answer(state, 0, .Good(.MoveRobber(sea))) == "illegal_target R-ROB-2"
+    state.phase = .SetupSettlement { first: 0, round: 1, active: 0 }
+    let far: u8 = 0
+    while corner_on_land(state.board, far) { far += 1 }
+    assert fixture_answer(state, 0, .Good(.PlaceSettlement(far))) == "illegal_target R-SET-3"
+}
+
+test "R-MAR-10 to R-MAR-12: a ship leaves from a building, costs wood and wool, and the next one goes on from it" {
+    let made = mareas_test_main(4)
+    let state = made.0
+    let edge = mareas_test_wet_edge(state, made.1) ?? 0
+    assert fixture_answer(state, 0, mareas_test_ship(edge)) == "ok"
+    let after = fixture_play(state, 0, .Expansion(.Mareas(.BuildShip(edge))), [0u8 for _i in 0..8u64])?
+    assert after.state.players[0].resources == ResourceCounts { by: [4, 5, 4, 5, 5] }
+    assert mareas_test_ships(after.state)[edge] == .Some(0)
+    assert state_is_sound(after.state)
+    assert fixture_answer(after.state, 0, mareas_test_ship(edge)) == "illegal_target R-MAR-11"
+    let frame = frame_of(state.roads.len())
+    let end = edge_far_end(frame, edge, made.1)
+    let on = false
+    for next in corner_edges(frame, end) {
+        if next != edge { on = on || fixture_answer(after.state, 0, mareas_test_ship(next)) == "ok" }
+    }
+    assert on
+    // An opponent's building at the end stops it.
+    after.state.buildings[end] = .Some(Building { seat: 1, piece: .Settlement })
+    for next in corner_edges(frame, end) {
+        if next != edge { assert fixture_answer(after.state, 0, mareas_test_ship(next)) != "ok" }
+    }
+}
+
+test "R-MAR-13: a ship leads to a new settlement" {
+    let made = mareas_test_main(4)
+    let state = made.0
+    let frame = frame_of(state.roads.len())
+    // Any coast far from the first settlement, with a ship that touches it.
+    for corner in 0..corners_on(frame) {
+        let wet = mareas_test_wet_edge(state, corner)
+        if !corner_on_land(state.board, corner) || wet.is_none() || corner == made.1 || !corner_keeps_distance(state.buildings, corner) { continue }
+        assert fixture_answer(state, 0, .Good(.BuildSettlement(corner))) == "illegal_target R-BLD-5"
+        let ships = mareas_test_ships(state)
+        ships[wet ?? 0] = .Some(0)
+        state.expansion = .Some(.Mareas { scenario: .DosOrillas, ships })
+        assert fixture_answer(state, 0, .Good(.BuildSettlement(corner))) == "ok"
+        return
+    }
+    assert false
+}
+
+test "R-MAR-10 to R-MAR-12: the errors of build_ship come in the order of O-MOVE-1" {
+    let made = mareas_test_main(4)
+    let state = made.0
+    let edge = mareas_test_wet_edge(state, made.1) ?? 0
+    assert fixture_answer(state, 1, mareas_test_ship(edge)) == "seat_may_not_act R-TURN-6"
+    assert fixture_answer(state, 0, mareas_test_ship(200)) == "malformed_move O-MOVE-1"
+    let poor = state.clone()
+    poor.pay(0, ResourceCounts { by: [5; 5] })
+    assert fixture_answer(poor, 0, mareas_test_ship(edge)) == "not_enough_cards R-MAR-10"
+    let early = state.clone()
+    early.phase = .Roll(fixture_turn())
+    assert fixture_answer(early, 0, mareas_test_ship(edge)) == "wrong_phase R-TURN-3"
+    let full = state.clone()
+    let ships = mareas_test_ships(state)
+    let left = MAREAS_SHIPS
+    for other in 0..ships.len().to_u8() {
+        if left > 0 && other != edge && !edge_on_land(state.board, other) {
+            ships[other] = .Some(0)
+            left -= 1
+        }
+    }
+    full.expansion = .Some(.Mareas { scenario: .DosOrillas, ships })
+    assert fixture_answer(full, 0, mareas_test_ship(edge)) == "nothing_left R-MAR-10"
+}
+
+test "O-EXP-3: a move of the expansion is malformed in a game without it" {
+    assert fixture_answer(fixture_main(), 0, mareas_test_ship(3)) == "malformed_move O-MOVE-1"
+    assert fixture_answer(fixture_state(.Roll(fixture_turn())), 2, mareas_test_ship(3)) == "malformed_move O-MOVE-1"
+    assert fixture_answer(fixture_state(.Finished(fixture_turn())), 2, mareas_test_ship(3)) == "game_finished O-MOVE-1"
+}
+
+/// Seat 0 has a city and seat 2 a settlement on the fair, and seat 0 is about to roll. With the entropy that rolls the
+/// number of the fair.
+priv fn mareas_test_fair() -> (State, Vec<u8>) {
+    let state = mareas_test_new(4, 3)
+    let frame = frame_of(state.board.hexes.len())
+    let total: u8 = 0
+    for hex in 0..state.board.hexes.len().to_u8() {
+        if state.board.hexes[hex] is .Fair { number } {
+            total = number
+            let corners: Vec<u8> = []
+            for corner in hex_corners(frame, hex) { corners.push(corner) }
+            state.buildings[corners[0]] = .Some(Building { seat: 0, piece: .City })
+            state.buildings[corners[3]] = .Some(Building { seat: 2, piece: .Settlement })
+        }
+    }
+    state.phase = .Roll(fixture_turn())
+    let first = if total > 7 { total - 6 } else { 1u8 }
+    (state, [0, 0, 0, first - 1, 0, 0, 0, total - first - 1])
+}
+
+test "R-MAR-20 and R-MAR-21: a fair waits until each player has chosen, in any order" {
+    let made = mareas_test_fair()
+    let state = fixture_play(made.0, 0, .RollDice, made.1.clone())?.state
+    assert views_public(state).must_act == [0, 2]
+    let take = Move.Expansion(.Mareas(.ChooseGood(.Ore)))
+    assert fixture_answer(state, 1, .Good(take)) == "seat_may_not_act R-MAR-21"
+    assert fixture_answer(state, 0, .Good(.EndTurn)) == "wrong_phase O-MOVE-1"
+    let before = state.players[0].resources.of(.Ore)
+    let zero = [0u8 for _i in 0..8u64]
+    state = fixture_play(state, 0, take, zero.clone())?.state
+    assert views_public(state).must_act == [0, 2]
+    state = fixture_play(state, 2, take, zero.clone())?.state
+    assert views_public(state).must_act == [0]
+    state = fixture_play(state, 0, take, zero.clone())?.state
+    assert state.players[0].resources.of(.Ore) == before + 2
+    assert state.phase is .Main { .. } && state_is_sound(state)
+}
+
+test "R-MAR-22: a fair gives what the supply has, and no more" {
+    let made = mareas_test_fair()
+    let state = made.0
+    // Two ores are left; seat 3 holds the rest of the cards.
+    state.supply = ResourceCounts { by: [0, 0, 0, 0, 2] }
+    state.players[3].resources = ResourceCounts { by: [19, 19, 19, 19, 17] }
+    state = fixture_play(state, 0, .RollDice, made.1.clone())?.state
+    assert fixture_answer(state, 0, .Good(.Expansion(.Mareas(.ChooseGood(.Wood))))) == "supply_empty R-MAR-22"
+    let take = Move.Expansion(.Mareas(.ChooseGood(.Ore)))
+    state = fixture_play(state, 0, take, [0u8 for _i in 0..8u64])?.state
+    state = fixture_play(state, 2, take, [0u8 for _i in 0..8u64])?.state
+    assert state.phase is .Main { .. }
+}
+
+test "R-MAR-23: the default takes what the seat has least of" {
+    let made = mareas_test_fair()
+    let state = made.0
+    state.receive(0, ResourceCounts { by: [2, 2, 1, 2, 2] })
+    state = fixture_play(state, 0, .RollDice, made.1.clone())?.state
+    let least = legal_moves(views_seat(state, 0))
+    assert least.moves.len() == 5 && least.default.is_some()
+}
+
+test "R-MAR-1: 10 points do not win a game to 13" {
+    let made = mareas_test_main(3)
+    let state = made.0
+    assert expansion_points_to_win(state.choice()) == 13
+    assert expansion_points_to_win(fixture_main().choice()) == 10
+}
+
+test "O-TIME-4: with default moves and bots every phase goes on" {
+    let state = mareas_test_new(4, 9)
+    let at: u64 = 77
+    for _step in 0..400u64 {
+        let must = views_public(state).must_act.clone()
+        if must.is_empty() { break }
+        let view = views_seat(state, must[0])
+        let bytes: Vec<u8> = []
+        for _i in 0..8u64 {
+            at = at * 48271 % 2147483647
+            bytes.push((at / 128 % 256).to_u8())
+        }
+        let chosen = bot_choose(view, bot_style(.Medium), bytes)
+        let .Some(move_) = chosen else { return assert false }
+        state = fixture_play(state, must[0], move_, move bytes)?.state
+        assert state_is_sound(state) && view_is_sound(views_seat(state, must[0]))
+    }
+}

@@ -142,7 +142,7 @@ priv fn default_of(map: Island, state: engine.State, seat: u8) -> Option<engine.
             if best is .Some(other) { .Some(.Steal(other)) } else { .None }
         }
         .Main { .. } => .Some(.EndTurn)
-        .Finished { .. } => .None
+        .Expansion { .. } | .Finished { .. } => .None
     }
 }
 

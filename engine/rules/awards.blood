@@ -17,7 +17,7 @@ pub fn awards_army_update(mut s: Step) {
 /// is the next player, before they roll (R-WIN-5). What the old phase still had to resolve is dropped (R-WIN-3).
 pub fn awards_victory_update(mut s: Step) {
     let .Some(turn) = s.state.phase.turn() else { return }
-    if s.state.points(turn.active) < POINTS_TO_WIN { return }
+    if s.state.points(turn.active) < expansion_points_to_win(s.state.choice()) { return }
     s.state.phase = .Finished(turn)
     s.log.tell(.GameFinished { winner: turn.active, results: s.state.results() })
 }

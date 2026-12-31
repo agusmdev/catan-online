@@ -73,13 +73,13 @@ priv fn paired_with_players(state: State, seats: u64) -> State {
 
 test "every lookup of the large board agrees with the others" {
     for hex in 0..30u8 {
-        assert hex_corners(true, hex).len() == 6
-        for corner in hex_corners(true, hex) { assert corner_hexes(true, corner).has(hex) }
+        assert hex_corners(.Large, hex).len() == 6
+        for corner in hex_corners(.Large, hex) { assert corner_hexes(.Large, corner).has(hex) }
     }
     for edge in 0..109u8 {
-        let ends = edge_corners(true, edge)
-        assert ends[0] < ends[1] && edge_between(true, ends[0], ends[1]) == .Some(edge) && edge_far_end(true, edge, ends[0]) == ends[1]
-        assert corner_neighbours(true, ends[0]).has(ends[1]) && corner_neighbours(true, ends[1]).has(ends[0])
+        let ends = edge_corners(.Large, edge)
+        assert ends[0] < ends[1] && edge_between(.Large, ends[0], ends[1]) == .Some(edge) && edge_far_end(.Large, edge, ends[0]) == ends[1]
+        assert corner_neighbours(.Large, ends[0]).has(ends[1]) && corner_neighbours(.Large, ends[1]).has(ends[0])
     }
 }
 

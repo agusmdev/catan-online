@@ -6,6 +6,7 @@ namespace engine
 pub struct NewInput {
     pub config: Config
     pub entropy: Vec<u8>
+    pub expansion: Option<ExpansionChoice> = .None
 }
 
 /// What is settled before the game starts.
@@ -57,6 +58,27 @@ pub fn Colour.index(v: Colour) -> u8 {
     }
 }
 
+/// Which expansion a game uses, with the options of that expansion.
+@derive(Copy, Eq)
+pub enum ExpansionChoice {
+    Mareas { scenario: MareasScenario }
+}
+
+/// The board and the goal of a game of Mareas (R-MAR-1).
+@derive(Copy, Eq)
+pub enum MareasScenario {
+    DosOrillas
+}
+
+/// Every MareasScenario, in the order of the contract.
+pub const MAREAS_SCENARIO_ALL: [MareasScenario; 1] = [.DosOrillas]
+
+pub fn MareasScenario.index(v: MareasScenario) -> u8 {
+    match v {
+        .DosOrillas => 0
+    }
+}
+
 /// Output of engine_new.
 @derive(Eq)
 pub enum NewOutput {
@@ -78,6 +100,7 @@ pub struct State {
     pub longest_road: Option<u8>
     pub largest_army: Option<u8>
     pub phase: Phase
+    pub expansion: Option<ExpansionState> = .None
 }
 
 /// The part of the board that never changes during a game.
@@ -92,6 +115,8 @@ pub struct Board {
 pub enum HexContent {
     Land { terrain: ResourceTerrain, number: u8 }
     Desert
+    Sea
+    Fair { number: u8 }
 }
 
 /// A terrain that produces (R-COMP-3).
@@ -226,6 +251,7 @@ pub enum Phase {
     Steal { turn: Turn, resume: Resume }
     Main { turn: Turn, dice: [u8; 2], trade: Trade }
     RoadBuilding { turn: Turn, remaining: u8, resume: Resume }
+    Expansion { turn: Turn, phase: ExpansionPhase }
     Finished { turn: Turn }
 }
 
@@ -297,6 +323,31 @@ pub struct TradeProposal {
     pub seat: u8
     pub give: ResourceCounts
     pub get: ResourceCounts
+}
+
+/// A phase that belongs to an expansion, in the state.
+@derive(Eq)
+pub enum ExpansionPhase {
+    Mareas { phase: MareasPhase }
+}
+
+/// What a game of Mareas waits for, beyond the phases of the base game.
+@derive(Eq)
+pub enum MareasPhase {
+    ChooseGood { dice: [u8; 2], owed: Vec<GoodsOwed> }
+}
+
+/// Cards that a seat still has to choose at a fair.
+@derive(Copy, Eq)
+pub struct GoodsOwed {
+    pub seat: u8
+    pub count: u8
+}
+
+/// The part of the state that belongs to the expansion.
+@derive(Eq)
+pub enum ExpansionState {
+    Mareas { scenario: MareasScenario, ships: Vec<Option<u8>> }
 }
 
 /// A typed error, only for the seat that made the move.
@@ -379,6 +430,20 @@ pub enum Move {
     DeclineTrade { turn: u32, give: ResourceCounts, get: ResourceCounts }
     ProposeTrade { turn: u32, give: ResourceCounts, get: ResourceCounts }
     WithdrawProposal
+    Expansion { move_: ExpansionMove }
+}
+
+/// A move that belongs to an expansion.
+@derive(Copy, Eq)
+pub enum ExpansionMove {
+    Mareas { move_: MareasMove }
+}
+
+/// Every move that Mareas adds.
+@derive(Copy, Eq)
+pub enum MareasMove {
+    BuildShip { edge: u8 }
+    ChooseGood { resource: Resource }
 }
 
 /// Output of engine_apply.
@@ -505,6 +570,19 @@ pub fn Award.index(v: Award) -> u8 {
     }
 }
 
+/// An event that belongs to an expansion, for everyone.
+@derive(Copy, Eq)
+pub enum ExpansionEvent {
+    Mareas { event: MareasEvent }
+}
+
+/// Every event that Mareas adds.
+@derive(Copy, Eq)
+pub enum MareasEvent {
+    ShipBuilt { seat: u8, edge: u8 }
+    GoodChosen { seat: u8, resource: Resource }
+}
+
 /// Final score of one player (R-WIN-6, O-VIEW-7).
 @derive(Copy, Eq)
 pub struct PlayerResult {
@@ -543,6 +621,7 @@ pub enum PublicEvent {
     ProposalWithdrawn { seat: u8 }
     TradeCompleted { seat: u8, partner: u8, give: ResourceCounts, get: ResourceCounts }
     AwardChanged { award: Award, previous: Option<u8>, holder: Option<u8> }
+    Expansion { event: ExpansionEvent }
     GameFinished { winner: u8, results: Vec<PlayerResult> }
 }
 
@@ -606,6 +685,7 @@ pub struct PublicView {
     pub largest_army: Option<u8>
     pub phase: ViewPhase
     pub must_act: Vec<u8>
+    pub expansion: Option<ExpansionView> = .None
 }
 
 /// What everyone sees of one player (O-VIEW-2).
@@ -663,6 +743,7 @@ pub enum ViewPhase {
     Steal { turn: PublicTurn, resume: Resume, targets: Vec<u8> }
     Main { turn: PublicTurn, dice: [u8; 2], trade: Trade }
     RoadBuilding { turn: PublicTurn, remaining: u8, resume: Resume }
+    Expansion { turn: PublicTurn, phase: ExpansionViewPhase }
     Finished { turn: PublicTurn, winner: u8, results: Vec<PlayerResult> }
 }
 
@@ -680,6 +761,18 @@ pub struct PublicTurn {
 pub struct DiscardOwed {
     pub seat: u8
     pub count: u8
+}
+
+/// A phase that belongs to an expansion, in a view.
+@derive(Eq)
+pub enum ExpansionViewPhase {
+    Mareas { phase: MareasPhase }
+}
+
+/// The part of the view that belongs to the expansion.
+@derive(Eq)
+pub enum ExpansionView {
+    Mareas { scenario: MareasScenario, ships: Vec<Option<u8>> }
 }
 
 /// Input of engine_legal.
@@ -773,6 +866,7 @@ pub enum MoveKind {
     DeclineTrade
     ProposeTrade
     WithdrawProposal
+    Expansion
 }
 
 pub fn Move.kind(v: Move) -> MoveKind {
@@ -801,5 +895,6 @@ pub fn Move.kind(v: Move) -> MoveKind {
         .DeclineTrade { .. } => .DeclineTrade
         .ProposeTrade { .. } => .ProposeTrade
         .WithdrawProposal => .WithdrawProposal
+        .Expansion { .. } => .Expansion
     }
 }
