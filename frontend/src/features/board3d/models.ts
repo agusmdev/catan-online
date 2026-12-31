@@ -41,8 +41,8 @@ export interface Model {
 
 /** The name of the material on the parts that carry the player, and the largest low texture. */
 const PLAYER = 'player'
-/** The material of the family of the pieces, with a picture of what shines. Above 2 it turns white. */
-const PIECES = 'pieces'
+/** The materials with a picture of what shines, by their family. Above 2 it turns white. */
+const SHINING = new Set(['pieces', 'caravanas'])
 const LANTERN_LIGHT = 1.5
 const LOW_TEXTURE = 1024
 
@@ -289,13 +289,13 @@ export class Models {
     this.listeners.forEach(listener => listener())
   }
 
-  /** The lantern of the robber burns by night. True when that changed something. */
+  /** The lantern of the robber and the fires of an expansion burn by night. True when something changed. */
   lightLantern(isNight: boolean): boolean {
     const light = isNight ? LANTERN_LIGHT : 0
     let hasChanged = false
     for (const { parts } of this.made.values()) {
       for (const { material } of parts) {
-        if (material.name !== PIECES || !(material instanceof MeshStandardMaterial)) continue
+        if (!SHINING.has(material.name) || !(material instanceof MeshStandardMaterial)) continue
         hasChanged ||= material.emissiveIntensity !== light
         material.emissiveIntensity = light
       }

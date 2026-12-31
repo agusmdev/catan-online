@@ -17,15 +17,9 @@ The shapes (`kit.py`) and the way from the carved original to the game mesh (`ca
 
 ## The outlines of a second family
 
-`assets/src3d/pieces` writes `frontend/src/features/board3d/outlines.json`. This family never touches that file. It writes `outlines.caravanas.json` next to it, in the same form, from the same `m.solid(...)`. So each file has one writer, and a build of one family cannot undo the other. The game puts them together in `outline.ts`:
+`assets/src3d/pieces` writes `frontend/src/features/board3d/outlines.json`. This family never touches that file. It writes `outlines.caravanas.json` next to it, in the same form, from the same `m.solid(...)`. So each file has one writer, and a build of one family cannot undo the other. The game puts them together in `outline.ts`: the scene of the expansion (`features/expansions/caravanas/Scene3D.tsx`) brings this file and gives it to `addOutlines`, so no other game downloads it.
 
-```ts
-import base from './outlines.json'
-import caravanas from './outlines.caravanas.json'
-const outlines = { ...base, ...caravanas }
-```
-
-Each new name then needs its bit in `BITS`: `bridge` and `settler_road` that of `road`, `settler_settlement` that of `settlement`, and `rider` and `wagon` a new one, 4, so that their line shows on the road and the house beside them. `proof.page.js` draws them that way.
+Each new name needs its bit there: `bridge` and `settler_road` that of `road`, `settler_settlement` that of `settlement`, and `rider`, `wagon` and `beacon` one of their own, 4, so that their line shows on the road and the house beside them. `proof.page.js` draws them that way.
 
 ## The river
 

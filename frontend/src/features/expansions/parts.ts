@@ -14,6 +14,7 @@ import type {
   Corner,
   Edge,
   GameEvent,
+  Hex,
   Move,
   MoveExpansion,
   PublicView,
@@ -179,10 +180,20 @@ export interface ExpansionPieces<Type extends ExpansionType> {
 export interface Scene3D {
   /** What lies on it. */
   Layer: ComponentType<Layer3DProps>
-  /** For a frame that the base game does not have: its sea, its rim, and how the room makes way for them. */
-  stage?(board: Board): Stage3D
   /** Like `Ghost`, for all places at once. The marks on the ground are there already. */
   Ghost: ComponentType<Ghost3DProps>
+
+  // What takes the place of a part of the base game. Without it, that part stays as it is.
+
+  /** For a frame that the base game does not have: its sea, its rim, and how the room makes way for them. */
+  stage?(board: Board): Stage3D
+  /**
+   * The model in place of the land, or of the road or building of a seat, or null for the usual one. As
+   * in `flat`, the pieces of a seat that is no player need one, or they are not drawn.
+   */
+  land?(view: PublicView, hex: Hex): string | null
+  road?(view: PublicView, edge: Edge): string | null
+  building?(view: PublicView, corner: Corner): string | null
 }
 export interface Stage3D {
   /** The models of the water and of the rim. The shore is up to the `Layer`. */
