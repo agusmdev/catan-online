@@ -12,15 +12,23 @@ test('a room offers no expansion that is not complete, and everybody reads the o
   const [ana, luis] = [await registerUser(api), await registerUser(api)]
   const plain = await createRoom(api, ana)
   const host = await loginAs(ana)
+  /** The scripts of expansions that the page asked for. */
+  const scripts = new Set<string>()
+  host.on('request', request => {
+    const name = /\/(mareas|caravanas|voyages)-[^/]*\.js$/.exec(request.url())?.[1]
+    if (name) scripts.add(name)
+  })
   await host.goto(`/sala/${plain.room_id}`)
   await expect(host.getByRole('heading', { name: t.room.settings.title })).toBeVisible()
   await expect(host.getByText(text.label, { exact: true })).toBeHidden()
+  expect([...scripts]).toEqual([])
 
   const room = await createRoom(api, ana, { expansion: MAREAS })
   await joinRoom(api, luis, room.code)
   await host.goto(`/sala/${room.room_id}`)
   await expect(host.getByRole('radio', { name: t.mareas.name })).toBeChecked()
   await expect(host.getByLabel(t.mareas.scenario)).toHaveValue(MAREAS.scenario)
+  expect([...scripts]).toEqual(['mareas'])
   await expect(host.getByRole('radio', { name: t.room.settings.board.fixed })).toBeDisabled()
   const friend = await loginAs(luis)
   await friend.goto(`/sala/${room.room_id}`)

@@ -16,7 +16,7 @@ import {
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { files } from 'virtual:assets3d'
 import type { Expansion, ExpansionType, Scene3D } from '@/features/expansions/parts'
-import { OWN_FILES } from '@/features/expansions/registry'
+import { isOwnFile } from '@/features/expansions/registry'
 import { LOOKS, type Level } from './level'
 import type { ModelFile } from './model-files'
 import { playerMaterial, simpleMaterial } from './materials'
@@ -86,7 +86,7 @@ export const filesFor = (level: Level, isLarge = false) =>
     files.filter(
       file =>
         stageOf(file) >= 0 &&
-        !OWN_FILES.has(familyOf(file)) &&
+        !isOwnFile(familyOf(file)) &&
         (isLarge || !file.nodes.includes(LARGE))
     ),
     level

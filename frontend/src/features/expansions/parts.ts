@@ -159,10 +159,11 @@ export interface Ghost3DProps {
   whole: readonly PieceSpot[]
 }
 
-/** Everything the pages ask of an expansion. Each lives in a folder of its own beside this file. */
+/**
+ * Everything the pages ask of an expansion. Each lives in a folder of its own beside this file, which
+ * only its games and rooms download.
+ */
 export interface Expansion<Type extends ExpansionType> {
-  /** Whether a room may choose it: see backend/app/modules/rooms/expansions.py. */
-  isComplete: boolean
   name: string
   /** One or two sentences for who does not know it. */
   about: string
