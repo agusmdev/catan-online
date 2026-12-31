@@ -31,6 +31,26 @@ A pack is what is downloaded together. The base game is one, and each expansion 
 The JSON says where each sound begins and what was measured in the files as a browser decodes them. Commit the program and its files together. A pack knows when its own recipes or the shared program changed, so a change to one pack leaves the others as they are. After a change to `build.py`, `check.py`, `measure.py` or `synth.py`, make them all.
 
 The game does not play `murallas` or `voyages` yet: nothing imports their files. Those of `caravanas` are fetched only in its games: `sound` in `frontend/src/features/expansions/parts.ts`. Its texts are in `sound.dev.caravanas`, apart from `sound.dev.names`, because `/dev/sonidos` shows only the base game and its test presses every name of that list.
+| `mareas` | `mareas.mp3`, `mareas.json` | 120,000 bytes |
+
+The JSON says where each sound begins and what was measured in the files as a browser decodes them. Commit the program and its files together. A pack knows when its own recipes or the shared program changed, so a change to one pack leaves the others as they are. After a change to `build.py`, `check.py`, `measure.py` or `synth.py`, make them all.
+
+The game does not play `murallas` or `mareas` yet: nothing imports their files.
+
+### Mareas
+
+| Sound | When |
+|---|---|
+| `ship-build` | A ship is built or placed: `ship_built` |
+| `ship-move` | `ship_moved` |
+| `corsair` | The corsair moves |
+| `good-chosen` | Somebody takes a card at a fair: `good_chosen` |
+| `flag` | A flag is won |
+| `fog-lifts` | Fog lifts from a hex |
+| `lighthouse` | Somebody lights a lighthouse |
+| `lair-strike` | A strike at the lair |
+| `lair-falls` | The last strike. Play it in place of `lair-strike` |
+| `prize` | The goal of a scenario is won |
 
 ## Limits
 
