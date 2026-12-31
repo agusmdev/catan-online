@@ -55,7 +55,7 @@ A **land hex** has a terrain and a disc. A **site** is a den, a village or a gro
 | Range of an empty ship | 6 |
 | Range that charting a hex takes | 4 |
 | Rate of the supply with one wharf, and the best rate | 4, 2 |
-| Most crews in a den | 3 |
+| Most crews in a den | 2 |
 | Cards for the favour of the Veluma | 2 |
 | Blooms in a grove when it is charted, and at most | 2, 3 |
 | Fevers at the start with 3 or 4 players, and with 5 or 6 | 3, 5 |
@@ -124,6 +124,8 @@ A **land hex** has a terrain and a disc. A **site** is a den, a village or a gro
 | `dens` | 1 for each den that the player holds now |
 | `cures` | 1 each at 2, 4, 6 and 9 steps |
 
+Steps and crates are counted up to 99, and more of them change nothing.
+
 ### Charts: the great map
 
 - **R-VOY-151** Every hex that a player charts is one step.
@@ -133,14 +135,14 @@ A **land hex** has a terrain and a disc. A **site** is a den, a village or a gro
 - **R-VOY-152** A den has a terrain, a disc and a garrison. At first the garrison is of nobody. Later it is of the player who holds the den.
 - **R-VOY-153** **Storm.** A player storms a den that is not theirs with all their ships next to it at once. Together they need more crews on board than the garrison has. The attack uses up as many crews as the garrison had, and the garrison is gone. The other crews go ashore as the new garrison, up to the most of R-VOY-103, and only what is above that stays on board: an attacker cannot hold crews back. Crews leave the ships in the order of their numbers.
 - **R-VOY-154** The holder can land more crews from a ship next to the den, one at a time, up to the most of R-VOY-103.
-- **R-VOY-155** A den stays a site for the whole game. It changes hands as often as somebody storms it. Crews of several players never add up.
+- **R-VOY-155** A den stays a site for the whole game. It changes hands as often as somebody storms it: one ship full of crews is always enough for that, because a den may have a single way in. Crews of several players never add up.
 
 ### Trust: favours
 
 - **R-VOY-156** Four peoples live beyond the known sea: the Nerevi, the Oskani, the Veluma and the Tirrun. They are invented. Each has one village, where they have always lived. Nobody builds in it, takes it or moves them.
 - **R-VOY-157** Every village wishes for crates of one resource. It shows which once it is charted. After each crate that it gets from anybody, it wishes for the next one of wood, brick, wool, wheat and ore, and then wood again.
 - **R-VOY-158** A ship next to a village can give it a crate of the resource it wishes for. The people then owes the player a favour. Who still has a favour of that people cannot give them another crate.
-- **R-VOY-159** A favour is used once, in the action phase of its player, and is gone:
+- **R-VOY-159** A favour is used once, in the action phase of its player, and is gone. It cannot be used in the part of a turn in which it was earned: word has to reach the people first, and no two peoples can pay for each other without end.
 
 | People | Favour |
 |---|---|
@@ -395,7 +397,7 @@ The moves of Voyages go through the same codes in the same order. A base move th
 | | Any other move outside its phase | O-MOVE-1 |
 | `seat_may_not_act` | `place_ship`: another seat places | R-SET-1 |
 | | Any other move, by an opponent | R-TURN-6 |
-| `malformed_move` | A hex or a corner that this map does not have, or a raider that no game has. One that only this scenario does not have is no target | O-MOVE-1 |
+| `malformed_move` | A hex or a corner that this map does not have, or a raider that no game has. One that only this scenario does not have is no target. A number that no board or game can have is a wrong shape of the schema, and comes before the rows of phase and seat | O-MOVE-1 |
 | `nothing_left` | `build_city` | R-VOY-101 |
 | | `build_wharf`, `build_ship`, `found`: no piece left | R-BLD-2 |
 | `illegal_target` | `place_settlement` in round 1: no charted sea there | R-VOY-113 |
@@ -415,7 +417,7 @@ The moves of Voyages go through the same codes in the same order. A base move th
 | | `storm`: no den that is somebody else's, or not enough crews beside it | R-VOY-153 |
 | | `land_crew`: no own den beside the ship, it is full, or no crew on board | R-VOY-154 |
 | | `give_crate`: no village beside the ship, not the crate it wishes for, or its favour is not used yet | R-VOY-158 |
-| | `ask_nerevi`: no favour, or no such ship that has sailed. `ask_oskani`: no favour, or no such ship with room. `ask_veluma`: no favour. `ask_tirrun`: no favour, or the hex is charted | R-VOY-159 |
+| | `ask_...`: no favour of that people, or one earned in this part of the turn. `ask_nerevi`: no such ship that has sailed. `ask_oskani`: no such ship with room. `ask_tirrun`: the hex is charted | R-VOY-159 |
 | | `pick_bloom`: no grove with blooms beside the ship, or no room | R-VOY-160 |
 | | `cure`: no bloom, or no fever beside the ship | R-VOY-161 |
 | | `move_raider`: no such raider in this scenario, not charted sea, or a raider is there | R-VOY-126 |

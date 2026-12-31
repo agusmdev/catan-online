@@ -4,7 +4,7 @@
     "type": "voyages",
     "event": {
       "type": "favour_used",
-      "seat": 2,
+      "seat": 1,
       "people": "nerevi",
       "ship": 0,
       "cards": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}

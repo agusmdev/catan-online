@@ -1724,7 +1724,10 @@ export interface VoyagesCrates {
   tirrun: number
 }
 
-/** Which peoples owe the player a favour (R-VOY-158): 1 if they do. */
+/**
+ * Which peoples owe the player a favour (R-VOY-158): 0 for none, 1 for one that can be used, and
+ * 2 for one earned in this part of the turn (R-VOY-159).
+ */
 export interface VoyagesFavours {
   /** Of the Nerevi. */
   nerevi: number

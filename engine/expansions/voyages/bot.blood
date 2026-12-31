@@ -279,7 +279,7 @@ pub fn voyages_costs() -> Vec<ResourceCounts> {
 
 /// The card of the Veluma that the plan lacks most, if they bring all that is missing.
 priv fn voyages_harvest(b: BotSight, view: SeatView, game: VoyagesGame) -> Option<VoyagesMove> {
-    if game.players[b.seat].favours.by[VoyagesPeople.Veluma.index()] == 0 { return .None }
+    if game.players[b.seat].favours.by[VoyagesPeople.Veluma.index()] != VOYAGES_FAVOUR_READY { return .None }
     let goals = bot_goals(b, view)
     let .Some(n) = bot_plan(b, goals).first else { return .None }
     let cost = bot_step(goals[n]).1
@@ -296,7 +296,7 @@ priv fn voyages_harvest(b: BotSight, view: SeatView, game: VoyagesGame) -> Optio
 
 /// What the Tirrun can show: the uncharted hex beside most of what is charted, which is the soonest to be of use.
 priv fn voyages_lookout(view: SeatView, game: VoyagesGame) -> Option<VoyagesMove> {
-    if game.players[view.seat].favours.by[VoyagesPeople.Tirrun.index()] == 0 { return .None }
+    if game.players[view.seat].favours.by[VoyagesPeople.Tirrun.index()] != VOYAGES_FAVOUR_READY { return .None }
     let hexes = view.public.board.hexes
     let pick: Option<u8> = .None
     let most: u8 = 0
@@ -356,14 +356,14 @@ priv fn voyages_pilot(b: BotSight, view: SeatView, game: VoyagesGame) -> Option<
         let here = own.ships[ship].hex
         let left = voyages_range_left(own.ships[ship])
         // The Oskani bring the crate that another village within reach wishes for.
-        if b.style.captain && own.favours.by[VoyagesPeople.Oskani.index()] > 0 && voyages_load_of(own.ships[ship]) < VOYAGES_HOLDS && voyages_next_crate(b, view, game, ship, speed) is .Some(resource) { return .Some(.AskOskani { ship, resource }) }
+        if b.style.captain && own.favours.by[VoyagesPeople.Oskani.index()] == VOYAGES_FAVOUR_READY && voyages_load_of(own.ships[ship]) < VOYAGES_HOLDS && voyages_next_crate(b, view, game, ship, speed) is .Some(resource) { return .Some(.AskOskani { ship, resource }) }
         let .Some(to) = voyages_bound(b, view, game, ship, taken, speed) else { continue }
         let too_late = to.steps == 0 && to.act is .Some(act) && act is .Chart { .. } && left < VOYAGES_CHART_RANGE
         if to.steps == 0 && to.act.is_some() && !too_late { return to.act }
         taken.push(to.hex)
         if to.steps == 0 && !too_late { continue }
         if left == 0 || too_late {
-            if own.favours.by[VoyagesPeople.Nerevi.index()] > 0 && own.ships[ship].sailed > 0 { return .Some(.AskNerevi(ship)) }
+            if own.favours.by[VoyagesPeople.Nerevi.index()] == VOYAGES_FAVOUR_READY && own.ships[ship].sailed > 0 { return .Some(.AskNerevi(ship)) }
             continue
         }
         // As far along the way as it can stop.

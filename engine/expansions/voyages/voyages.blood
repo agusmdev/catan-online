@@ -278,7 +278,7 @@ pub fn voyages_game_is_sound(game: VoyagesGame, hexes: [HexContent], seats: u64)
 pub fn voyages_phase_is_sound(phase: VoyagesPhase, game: VoyagesGame, active: u8) -> bool {
     match phase {
         .Trouble { .. } => voyages_has_trouble(game)
-        .Raid { targets, .. } => !targets.contains(active) && seats_ascend(targets, game.players.len())
+        .Raid { raider, targets, .. } => raider < game.raiders.len() && !targets.contains(active) && seats_ascend(targets, game.players.len())
     }
 }
 

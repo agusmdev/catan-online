@@ -74,7 +74,7 @@ export function Ground({ view, density }: { view: PublicView; density: Density }
                     />
                   </span>
                 </SignOnHex>
-                {ART.crews[3].map((spot, place) => (
+                {ART.crews[2].map((spot, place) => (
                   <At key={place} centre={centre} spot={spot}>
                     {place >= crews ? (
                       // Room for one more crew.

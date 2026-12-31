@@ -1876,7 +1876,7 @@
           "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
           "description": "Whose crews are there, or null while they are of nobody."
         },
-        "crews": {"type": "integer", "minimum": 1, "maximum": 3, "description": "The garrison."}
+        "crews": {"type": "integer", "minimum": 1, "maximum": 2, "description": "The garrison."}
       },
       "required": ["type", "terrain", "number", "holder", "crews"],
       "additionalProperties": false
@@ -2375,13 +2375,13 @@
       "additionalProperties": false
     },
     "VoyagesFavours": {
-      "description": "Which peoples owe the player a favour (R-VOY-158): 1 if they do.",
+      "description": "Which peoples owe the player a favour (R-VOY-158): 0 for none, 1 for one that can be used, and 2 for one earned in this part of the turn (R-VOY-159).",
       "type": "object",
       "properties": {
-        "nerevi": {"type": "integer", "minimum": 0, "maximum": 1, "description": "Of the Nerevi."},
-        "oskani": {"type": "integer", "minimum": 0, "maximum": 1, "description": "Of the Oskani."},
-        "veluma": {"type": "integer", "minimum": 0, "maximum": 1, "description": "Of the Veluma."},
-        "tirrun": {"type": "integer", "minimum": 0, "maximum": 1, "description": "Of the Tirrun."}
+        "nerevi": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Of the Nerevi."},
+        "oskani": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Of the Oskani."},
+        "veluma": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Of the Veluma."},
+        "tirrun": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Of the Tirrun."}
       },
       "required": ["nerevi", "oskani", "veluma", "tirrun"],
       "additionalProperties": false
@@ -5790,10 +5790,10 @@
         "spent": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 3,
+          "maximum": 2,
           "description": "Crews that the attack used up."
         },
-        "crews": {"type": "integer", "minimum": 1, "maximum": 3, "description": "The new garrison."}
+        "crews": {"type": "integer", "minimum": 1, "maximum": 2, "description": "The new garrison."}
       },
       "required": ["type", "seat", "hex", "loser", "spent", "crews"],
       "additionalProperties": false

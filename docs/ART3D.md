@@ -120,7 +120,7 @@ The raiders, the mill and the caravan have the pale edge that the code draws aro
 |---|---|
 | Uncharted hexagon | turned by its number, in sixths: never by what lies there |
 | Ships and raiders | `afloat.ts`, on the water at Y = -0.10. Each has room of its own, up to six ships and a raider on one hexagon, where four ships or more are smaller. The raider lies behind, with the pale edge of the robber |
-| Crews at a den | around (-0.45, 0), three places. The garrison has the colour of its holder, and is dark while it is of nobody. A pale ring is room for one more |
+| Crews at a den | around (-0.45, 0), two places. The garrison has the colour of its holder, and is dark while it is of nobody. A pale ring is room for one more |
 | Fever | (-0.42, 0) on the land that is sick, as the robber, never turned. The land lies in the shade too (`isDim`) |
 | Signs | square plaques on the middle of a village (what it wants) and of a grove (its blooms), which lean as the numbers do. A den has its number as every land |
 

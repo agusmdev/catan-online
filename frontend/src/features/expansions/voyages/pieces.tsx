@@ -22,7 +22,7 @@ import type {
   SeatViewOf,
 } from '../parts'
 import { holdsFor, loadOf } from './fleet'
-import { COSTS, hasCrews, hasMission, NUMBERS } from './rules'
+import { COSTS, FRESH, hasCrews, hasMission, NUMBERS } from './rules'
 
 const text = t.voyages.piece
 
@@ -253,7 +253,7 @@ function offers(view: View): PieceOffer[] {
             name: text.name[piece],
             icon: ICON[piece],
             cost: text.favour,
-            needs: text.needs[piece],
+            needs: favours[piece] === FRESH ? text.needs.fresh : text.needs[piece],
           },
         ]
       : []

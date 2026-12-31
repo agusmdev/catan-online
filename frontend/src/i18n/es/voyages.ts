@@ -74,7 +74,7 @@ export const voyages = (terms: Terms) => {
     },
     trust: {
       name: 'Manos amigas',
-      about: `Lleva a ${terms.village.a} ${terms.crate.the} que pide. Vale 1 punto por cada pueblo distinto, y ese pueblo te debe ${favour.a}.`,
+      about: `Lleva a ${terms.village.a} ${terms.crate.the} que pide. Vale 1 punto por cada pueblo distinto, y ese pueblo te debe ${favour.a}, que sirve desde tu próximo turno.`,
     },
     dens: {
       name: 'Costas en disputa',
@@ -146,6 +146,7 @@ export const voyages = (terms: Terms) => {
         free: `Hay ${terms.raider.a} sobre tu ${terms.voyager.one}: ahí no se puede cargar.`,
         nerevi: `Úsalo cuando un ${terms.voyager.one} ya haya navegado en este turno.`,
         tirrun: 'Ya no queda nada sin explorar.',
+        fresh: 'Podrás usarlo desde tu próximo turno.',
         crate: (cards: number) => `Necesitas ${cards} cartas iguales.`,
       },
       anyCrate: terms.crate.title,
@@ -381,7 +382,7 @@ export const voyages = (terms: Terms) => {
     },
     shop: {
       price: `1 ${favour.one}`,
-      notNow: 'Podrás usarlo en tu turno, después de tirar los dados.',
+      notNow: 'Podrás usarlo desde tu próximo turno, después de tirar los dados.',
       noRoom: `Necesitas ${terms.voyager.a} con espacio.`,
       empty: (resources: ResourceCode[]) =>
         `En ${terms.supply.the} no queda ${listOr(resources.map(resource => terms[resource].one))}.`,

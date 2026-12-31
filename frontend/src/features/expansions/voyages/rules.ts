@@ -15,6 +15,9 @@ export const SCENARIOS = data.scenarios as unknown as Record<
 export const hasMission = (scenario: VoyagesScenario, mission: Mission) =>
   SCENARIOS[scenario].missions.includes(mission)
 
+/** A favour that was earned in this part of the turn, and can be used from the next one on (R-VOY-159). */
+export const FRESH = 2
+
 /** Whether crews are of any use (R-VOY-135). */
 export const hasCrews = (scenario: VoyagesScenario) =>
   SCENARIOS[scenario].raiders || hasMission(scenario, 'dens')

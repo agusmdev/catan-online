@@ -1352,7 +1352,7 @@ class DenHex(TypedDict):
     # Whose crews are there, or null while they are of nobody.
     holder: Seat | None
     # The garrison.
-    crews: Annotated[int, Field(ge=1, le=3)]
+    crews: Annotated[int, Field(ge=1, le=2)]
 
 
 # A village of one of the peoples (R-VOY-156). Only Voyages has it.
@@ -1780,17 +1780,18 @@ class VoyagesCrates(TypedDict):
     tirrun: Annotated[int, Field(ge=0, le=99)]
 
 
-# Which peoples owe the player a favour (R-VOY-158): 1 if they do.
+# Which peoples owe the player a favour (R-VOY-158): 0 for none, 1 for one that can be used, and
+# 2 for one earned in this part of the turn (R-VOY-159).
 @with_config(_STRICT)
 class VoyagesFavours(TypedDict):
     # Of the Nerevi.
-    nerevi: Annotated[int, Field(ge=0, le=1)]
+    nerevi: Annotated[int, Field(ge=0, le=2)]
     # Of the Oskani.
-    oskani: Annotated[int, Field(ge=0, le=1)]
+    oskani: Annotated[int, Field(ge=0, le=2)]
     # Of the Veluma.
-    veluma: Annotated[int, Field(ge=0, le=1)]
+    veluma: Annotated[int, Field(ge=0, le=2)]
     # Of the Tirrun.
-    tirrun: Annotated[int, Field(ge=0, le=1)]
+    tirrun: Annotated[int, Field(ge=0, le=2)]
 
 
 # What a player has in Voyages. All of it is public (O-VOY-102).
@@ -4307,9 +4308,9 @@ class VoyagesEventDenStormed(TypedDict):
     # Who held it, or null for nobody.
     loser: Seat | None
     # Crews that the attack used up.
-    spent: Annotated[int, Field(ge=1, le=3)]
+    spent: Annotated[int, Field(ge=1, le=2)]
     # The new garrison.
-    crews: Annotated[int, Field(ge=1, le=3)]
+    crews: Annotated[int, Field(ge=1, le=2)]
 
 
 # A crew joined a garrison. Audience: `everyone`.

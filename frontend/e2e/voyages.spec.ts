@@ -312,6 +312,19 @@ test.describe('favours', () => {
     await expect(page.getByText(text.shop.noRoom)).toBeVisible()
   })
 
+  test('a favour that was just earned waits for the next turn, and the panel says so', async ({
+    page,
+  }) => {
+    const view = owed({ sailed: 2 })
+    view.public.expansion.game.players[view.seat].favours.nerevi = 2
+    await open(page, view)
+    await build(page)
+    await expect(page.getByText(text.piece.needs.fresh)).toBeVisible()
+    const { confirm } = text.piece.nerevi
+    const row = t.hand.buy.offerNamed(confirm, text.piece.name.nerevi)
+    await expect(page.getByRole('button', { name: row })).toBeDisabled()
+  })
+
   test('the Nerevi make a ship sail anew', async ({ page }) => {
     await open(page, owed({ sailed: 6 }))
     await build(page)
@@ -437,7 +450,7 @@ test('who does not see the board reads where ships, garrisons, fevers and raider
   page,
 }) => {
   const view = sea({ cargo: [{ type: 'crew' }, { type: 'crew' }] })
-  view.public.board.hexes[0] = { type: 'den', terrain: 'hills', number: 8, holder: 2, crews: 3 }
+  view.public.board.hexes[0] = { type: 'den', terrain: 'hills', number: 8, holder: 2, crews: 2 }
   view.public.expansion.game.fevers = [HOME]
   view.public.expansion.game.raiders = [{ hex: 47, hoard: { ...NONE, ore: 1 } }]
   await open(page, view)
@@ -447,9 +460,9 @@ test('who does not see the board reads where ships, garrisons, fevers and raider
   const where = text.board.ship(colour.blue, 1, 'PLACE', [...crews]).split('PLACE')
   await expect(board.getByText(where[0])).toContainText(where[1])
   // Hex 0 begins the first row.
-  const row = t.board.description.row(1, [text.hex.den(8, 'hills', 3, true)]).slice(0, -1)
+  const row = t.board.description.row(1, [text.hex.den(8, 'hills', 2, true)]).slice(0, -1)
   await expect(board.getByText(row)).toHaveCount(1)
-  const garrison = text.board.garrison('', colour.orange, 3)
+  const garrison = text.board.garrison('', colour.orange, 2)
   await expect(board.getByText(garrison)).toHaveCount(1)
   await expect(board.getByText(new RegExp(`^${t.terms.fever.title} en `))).toHaveCount(1)
   const raider = board.getByText(new RegExp(`^${t.terms.raider.title}: `))
