@@ -98,7 +98,7 @@ AREAS = {
     "server: friends": Area("backend/app/modules/friends/", "friends", "friends friends_invitations friends_news friends_rematch blocks"),
     "server: rooms": Area("backend/app/modules/rooms/", "room public-rooms", "rooms rooms_public rooms_races rooms_vanished friends_invitations"),
     "server: games": Area("backend/app/modules/games/", "finished-game", "games_database history replay play"),
-    "server: history": Area("backend/app/modules/history/", "finished-game", "history replay caravanas mareas voyages"),
+    "server: history": Area("backend/app/modules/history/", "finished-game", "history replay expansions caravanas mareas voyages"),
     "server: play": Area(
         "backend/app/modules/play/",
         "placing-live whole-game",

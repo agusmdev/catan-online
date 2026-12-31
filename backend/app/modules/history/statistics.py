@@ -192,17 +192,12 @@ def _count_caravanas_cards(seats: list[_Seat], event: CaravanasEvent) -> None:
 
 
 def _count_murallas_cards(seats: list[_Seat], event: MurallasEvent) -> None:
+    """What a workshop makes is produced. A toll has the events of a theft."""
     match event["type"]:
+        case "good_made":
+            seats[event["seat"]].add("produced", {event["good"]: 1})
         case "cards_taken":
             seats[event["seat"]].add("produced", event["cards"])
-        case "bartered":
-            got, gave = {event["get"]: event["count"]}, {event["give"]: event["count"]}
-            for number, given, received in (
-                (event["seat"], gave, got),
-                (event["victim"], got, gave),
-            ):
-                seats[number].add("given_to_players", given)
-                seats[number].add("got_from_players", received)
 
 
 def _count_points(points: list[int], event: PublicEvent) -> None:

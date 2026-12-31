@@ -156,7 +156,9 @@ def test_a_whole_game_of_murallas_has_a_winner_and_its_points_over_time(
     guest = new_guest()
     past = play_a_game(seed=8, expansion=MURALLAS)
     winner = past.states[-1]["phase"]["turn"]["active"]
-    assert engine.view(past.states[-1], winner)["own"]["points"] >= 14
+    view = engine.view(past.states[-1], winner)
+    target = view["public"]["expansion"]["points_to_win"]
+    assert view["own"]["points"] >= target
     game_id = store(db, past, [guest.id, None, None, None])
 
     counted = guest.client.get(f"/games/{game_id}/statistics")
