@@ -100,7 +100,7 @@ export const board = (terms: Terms) => {
     /** "mar, fila 3, hexágono 5, al noreste de bosque 11". Takes the name of the hex. */
     hexAtSea: (name: string, { land, side, where }: AtSea) =>
       `${name}, ${inRow(where)}, al ${sides[side]} de ${land}`,
-    /** With no land beside it: "Camino en el mar, al este de la fila 3, hexágono 5; al sur de bosque 11" */
+    /** With no land beside it: "Camino en el mar, lado este de fila 3, hexágono 5, al sur de bosque 11" */
     cornerAtSea: (place: AtSea & { at: keyof typeof sides }) => outAtSea(terms.corner.title, place),
     edgeAtSea: (place: AtSea & { at: keyof typeof sides }) => outAtSea(terms.edge.title, place),
     /** The name of a group of places the player may choose. */
