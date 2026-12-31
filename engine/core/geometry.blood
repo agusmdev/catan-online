@@ -1,9 +1,10 @@
-/// Board geometry (rules.md section 3). The tables are in contract/board.blood.
+/// Board geometry (rules.md section 3). The tables are in contract/board.blood, with the functions that read them.
 ///
-/// There are two boards: the small one, and the large one for 5 and 6 players (R-BIG-1). The number of corners,
-/// edges or hexes of a state tells which it is, so nothing has to carry it.
+/// A board has a frame: the small one, the large one for 5 and 6 players (R-BIG-1), or one of an expansion
+/// (`FRAMES` in contracts/board.py). The number of corners, edges or hexes of a state tells which it is, so nothing
+/// has to carry it.
 ///
-///     for hex in corner_hexes(is_large(buildings.len()), corner) { .. }
+///     for hex in corner_hexes(frame_of(buildings.len()), corner) { .. }
 namespace engine
 
 /// Up to six hex, corner or edge numbers. A `for` loop walks them.
@@ -31,33 +32,19 @@ pub fn Ids.has(list: Ids, id: u8) -> bool {
     false
 }
 
-/// Whether a list with one item for each hex, corner or edge belongs to the large board.
-pub fn is_large(items: u64) -> bool { items == 30 || items == 80 || items == 109 }
-
-/// Whether this many players use the large board (R-BIG-1).
+/// Whether this many players use the large board (R-BIG-1), with its supply and deck.
 pub fn seats_need_large(seats: u64) -> bool { seats > 4 }
 
-pub fn hexes_on(large: bool) -> u8 { if large { 30 } else { 19 } }
-pub fn corners_on(large: bool) -> u8 { if large { 80 } else { 54 } }
-pub fn edges_on(large: bool) -> u8 { if large { 109 } else { 72 } }
-
-pub fn hex_corners(large: bool, hex: u8) -> Ids { if large { LARGE_HEX_CORNERS[hex] } else { HEX_CORNERS[hex] } }
-pub fn corner_hexes(large: bool, corner: u8) -> Ids { if large { LARGE_CORNER_HEXES[corner] } else { CORNER_HEXES[corner] } }
-pub fn corner_edges(large: bool, corner: u8) -> Ids { if large { LARGE_CORNER_EDGES[corner] } else { CORNER_EDGES[corner] } }
-pub fn corner_neighbours(large: bool, corner: u8) -> Ids { if large { LARGE_CORNER_NEIGHBOURS[corner] } else { CORNER_NEIGHBOURS[corner] } }
-pub fn edge_hexes(large: bool, edge: u8) -> Ids { if large { LARGE_EDGE_HEXES[edge] } else { EDGE_HEXES[edge] } }
-pub fn edge_corners(large: bool, edge: u8) -> [u8; 2] { if large { LARGE_EDGE_CORNERS[edge] } else { EDGE_CORNERS[edge] } }
-
 /// The corner at the other end of an edge.
-pub fn edge_far_end(large: bool, edge: u8, corner: u8) -> u8 {
-    let ends = edge_corners(large, edge)
+pub fn edge_far_end(frame: Frame, edge: u8, corner: u8) -> u8 {
+    let ends = edge_corners(frame, edge)
     if ends[0] == corner { ends[1] } else { ends[0] }
 }
 
 /// The edge between two corners, if they are neighbours.
-pub fn edge_between(large: bool, a: u8, b: u8) -> Option<u8> {
-    for edge in corner_edges(large, a) {
-        if edge_far_end(large, edge, a) == b { return .Some(edge) }
+pub fn edge_between(frame: Frame, a: u8, b: u8) -> Option<u8> {
+    for edge in corner_edges(frame, a) {
+        if edge_far_end(frame, edge, a) == b { return .Some(edge) }
     }
     .None
 }

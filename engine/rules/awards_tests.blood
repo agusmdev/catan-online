@@ -175,7 +175,7 @@ test "R-WIN-5 10 points lost before the own turn do not win" {
     // Seat 0 takes the longest road back with a sixth road of its own.
     building_line(mut state, 0, [30, 35, 40, 45, 41, 36])
     state.receive(0, COST_ROAD)
-    let lost = building_play(state, 0, .BuildRoad(edge_between(false, 36, 30) ?? 99))?
+    let lost = building_play(state, 0, .BuildRoad(edge_between(.Small, 36, 30) ?? 99))?
     assert lost.state.longest_road == .Some(0) && lost.state.points(1) == 8
     let after = building_play(lost.state, 0, .EndTurn)?
     assert after.state.phase is .Roll { .. } && after.log.told.len() == 1

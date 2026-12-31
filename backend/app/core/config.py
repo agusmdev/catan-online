@@ -69,6 +69,9 @@ class EngineSettings(BaseSettings):
     # Holds <rules version>/libengine.so, one folder per version. The Docker image
     # sets it. Empty: build the library of this checkout (app/engine/build.py).
     ENGINE_LIBRARY_DIR: str = Field(default="")
+    # Rooms may also choose expansions that are not complete yet
+    # (app/modules/rooms/expansions.py). For the test suites and for development.
+    UNFINISHED_EXPANSIONS: bool = Field(default=False)
 
 
 class MetricsSettings(BaseSettings):

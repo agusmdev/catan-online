@@ -100,6 +100,8 @@ export function backendEnv(frontendUrl: string, more: Record<string, string>) {
     GUEST_LIMIT_PER_HOUR: '1000',
     REGISTRATION_LIMIT_PER_HOUR: '1000',
     EMAIL_SIGN_UP: 'true', // `registerUser`. No page offers it
+    // Each part of an expansion is tested before all of it is there.
+    UNFINISHED_EXPANSIONS: 'true',
     // Short, so that a spec can wait for what a spectator sees.
     SPECTATOR_DELAY_SECONDS: '2',
     // A full machine makes a server late, and then it refuses what is new. The tests about that

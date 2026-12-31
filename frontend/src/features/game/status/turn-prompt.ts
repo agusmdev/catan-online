@@ -1,4 +1,5 @@
 import type { LegalMoves, Move, PublicView, Seat } from '@/lib/engine/contract'
+import { partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import { isPartnerPart } from './partner'
 
@@ -69,6 +70,10 @@ export function turnPrompt({ view, names, me, legal }: PromptInput): TurnPrompt 
       return prompt(mine.steal(phase.targets.map(seat => names[seat])), theirs.steal(active))
     case 'road_building':
       return prompt(mine.road_building[phase.remaining], theirs.road_building(active))
+    case 'expansion': {
+      const { own, other } = partsOf(phase.phase).prompt(phase.phase, { view, names, me })
+      return prompt(own, other)
+    }
     case 'main': {
       const { offer } = phase.trade
       const hasAnswered = offer?.type === 'offer' && offer.answers.some(({ seat }) => seat === me)

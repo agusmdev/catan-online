@@ -4,7 +4,7 @@ What `engine.schema.json` cannot say. It is as binding as the schema. Rules are 
 
 ## Errors
 
-The first row that applies, from the top, gives `code` and `rule`. The codes are in the order of O-MOVE-1, so all rows of a code come before the next code. "Shape" means the JSON type, the range and the keys. An unknown `type` skips the rows of phase and seat.
+The first row that applies, from the top, gives `code` and `rule`. The codes are in the order of O-MOVE-1, so all rows of a code come before the next code. "Shape" means the JSON type, the range and the keys. An unknown `type` skips the rows of phase and seat. So does a move of an expansion that this game does not use, or one with a wrong shape (O-EXP-3). The rows for the moves of an expansion are in the last table.
 
 | Code | Case | Rule |
 |---|---|---|
@@ -59,6 +59,21 @@ The first row that applies, from the top, gives `code` and `rule`. The codes are
 | `supply_empty` | `trade_supply` | R-TRADE-12 |
 | | `play_year_of_plenty` | R-DEV-11 |
 
+The moves of Mareas go through the same codes in the same order:
+
+| Code | Case | Rule |
+|---|---|---|
+| `wrong_phase` | `build_ship` in `roll`, `discard`, `move_robber`, `steal` or a phase of the expansion | R-TURN-3 |
+| | Any other move outside its phase | O-MOVE-1 |
+| `seat_may_not_act` | `build_ship`: an opponent | R-TURN-6 |
+| | `choose_good`: no fair owes this seat a card | R-MAR-21 |
+| `malformed_move` | An edge that the board of this game does not have | O-MOVE-1 |
+| `nothing_left` | No ship left | R-MAR-10 |
+| `illegal_target` | `build_ship`: the edge is taken or has no sea | R-MAR-11 |
+| | `build_ship`: not connected | R-MAR-12 |
+| `not_enough_cards` | `build_ship` | R-MAR-10 |
+| `supply_empty` | `choose_good` | R-MAR-22 |
+
 ## Events
 
 Each accepted move gives these events, in this order. "?" means only if it happened. After any of them, `game_finished` comes last if R-WIN-2 holds. No event tells that offers closed by O-TRADE-7: the view shows it.
@@ -86,18 +101,21 @@ Each accepted move gives these events, in this order. "?" means only if it happe
 | `propose_trade`, `withdraw_proposal` | `proposal_made`, `proposal_withdrawn` |
 | `end_turn` | `turn_started` with the new number, also for the second part of a paired turn (R-BIG-8); `game_finished` follows it when R-WIN-5 applies |
 
+Mareas: `build_ship` gives `ship_built`, and `choose_good` gives `good_chosen`. Both are of the type `expansion`. After `resources_produced` no event tells that a fair owes cards: the phase in the view shows it.
+
 ## Impossible states
 
 The schema allows these, but the engine never writes them.
 
 **Checked: `invalid_input`.** Anything that could make the engine read outside a list or calculate past the end of a number:
 
-- `players` and `config.colours` of different lengths, or a board, `buildings` or `roads` of another size than that many players use (R-BIG-1).
+- `players` and `config.colours` of different lengths, or a board, `buildings` or `roads` of another size than that many players use (R-BIG-1, or the expansion).
 - A robber or a `settlement` of `setup_road` off the board.
 - In the second part of a paired turn, `roll`, `discard` or an open trade.
 - A seat that is not in the game, anywhere outside `move`: `ApplyInput.seat`, the viewer, the seat of a view, owners of pieces, awards, and every seat inside `phase`.
 - The same seat twice in `round`, `pending`, `answers` or `proposals`.
-- A view with more than 17 `public_points`, or more than 22 `points` of its own: no pieces, awards and cards give more, and a bot calculates with them.
+- With an expansion: a setup or number of players that it does not take, a board that is not one of its own, or a part of it with a list of the wrong length or a seat that is not in the game. Without one: a phase, sea or fair of an expansion.
+- A view with more than 17 `public_points`, or more than 22 `points` of its own (an expansion may raise both): no pieces, awards and cards give more, and a bot calculates with them.
 
 **Trusted: no check, and any result.** Only the engine writes `State`, and the server stores it unchanged:
 

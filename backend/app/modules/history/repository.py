@@ -88,7 +88,11 @@ class HistoryRepository(SQLAlchemyRepository[Game]):
         """Read a finished game with its secrets. Ask ``get_visible`` first."""
         game = await self._session.execute(
             select(
-                Game.rules_version, Game.config, Game.initial_entropy, Game.state
+                Game.rules_version,
+                Game.config,
+                Game.expansion,
+                Game.initial_entropy,
+                Game.state,
             ).where(Game.id == game_id, Game.status == GameStatus.FINISHED)
         )
         # Columns, not objects: they take a third of the time.

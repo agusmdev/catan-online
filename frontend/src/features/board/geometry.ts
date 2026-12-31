@@ -4,7 +4,8 @@
  * Which corner, edge and hex touch each other comes from BOARD: nothing here decides a rule.
  *
  * There are two islands, with numbers of their own: the small one, and the large one for 5 and 6
- * players (R-BIG-1). `layoutOf(board)` gives the one of a game.
+ * players (R-BIG-1). An expansion may have other frames, with sea in them. `layoutOf(board)` gives
+ * the one of a game.
  */
 import {
   BOARD,
@@ -15,6 +16,7 @@ import {
   type Port,
 } from '@/lib/engine/contract'
 import { BOARD_ART, sprite } from '@/lib/art'
+import { geometryOf, withSea } from './frames'
 
 export interface Point {
   x: number
@@ -92,9 +94,26 @@ export type Layout = ReturnType<typeof layout>
 export const SMALL = layout(BOARD, origin)
 export const LARGE = layout(BOARD.large, [6, 11])
 
-/** The island of a game, by the number of its hexes. */
-export const layoutOf = ({ hexes }: Pick<Board, 'hexes'>): Layout =>
-  hexes.length > BOARD.hexes.length ? LARGE : SMALL
+/** By where the sea is, so that a new view of the same board has the same layout. */
+const OTHERS = new Map<string, Layout>()
+
+/** The island of a game, or its islands: they follow from the hexes. */
+export function layoutOf({ hexes }: Pick<Board, 'hexes'>): Layout {
+  if (hexes.length === BOARD.hexes.length) return SMALL
+  if (hexes.length === BOARD.large.hexes.length) return LARGE
+  const chart = hexes.map(({ type }) => (type === 'sea' ? '~' : '#')).join('')
+  let found = OTHERS.get(chart)
+  if (!found) {
+    const rows = Object.values<number[]>({ ...BOARD.frames }).find(
+      frame => frame.reduce((sum, count) => sum + count, 0) === hexes.length
+    )
+    if (!rows) throw new Error(`No frame has ${hexes.length} hexes`)
+    const middle = [Math.max(...rows), 2 + (3 * (rows.length - 1)) / 2]
+    found = layout(withSea(geometryOf(rows), hexes), middle)
+    OTHERS.set(chart, found)
+  }
+  return found
+}
 
 /** Corners of a hex around its centre, clockwise from the top. The same on both islands. */
 export const HEX_OUTLINE: Point[] = BOARD.hexes[0].corners.map(id => ({

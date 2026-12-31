@@ -7,7 +7,7 @@ from typing import Literal, cast
 from pydantic import BaseModel, Field
 
 from app.database.mixins import OrmBaseModel
-from app.engine.contract import BoardMode, Colour
+from app.engine.contract import BoardMode, Colour, ExpansionChoice
 from app.modules.games import BotLevel, Game, GameSeat, GameStatus
 from app.modules.play.messages import Occupant, Room
 from app.user.profile import Avatar
@@ -47,6 +47,7 @@ class PublicRoomResponse(BaseModel):
     others: list[InvitingPlayer]
     bots: int
     board: BoardMode
+    expansion: ExpansionChoice | None
     players: int
     turn_seconds: int | None
 
@@ -147,6 +148,7 @@ def to_public_room(game: Game) -> PublicRoomResponse:
         others=others,
         bots=sum(seat.bot_level is not None for seat in game.seats),
         board=game.board,
+        expansion=game.expansion,
         players=game.players,
         turn_seconds=game.turn_seconds,
     )
@@ -182,6 +184,7 @@ def to_room(game: Game, connected: AbstractSet[uuid.UUID]) -> Room:
         "host": str(host_id),
         "settings": {
             "board": game.board,
+            "expansion": game.expansion,
             "players": cast("Literal[3, 4, 5, 6]", game.players),
             "turn_seconds": game.turn_seconds,
             "bots": game.bots.value if game.bots else None,

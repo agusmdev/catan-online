@@ -2,6 +2,8 @@ import { useId } from 'react'
 import { Card } from '@/components/ui/card'
 import { Switch } from '@/components/ui/checkbox'
 import { Select } from '@/components/ui/select'
+import { OFFERED, partsOf, startOf } from '@/features/expansions/registry'
+import type { ExpansionType } from '@/features/expansions/parts'
 import { DEFAULT_BOT_LEVEL, type RoomControls } from '@/hooks/useRooms'
 import { t } from '@/i18n/es'
 import {
@@ -64,8 +66,34 @@ function Fields({
     settings.turn_seconds === null || TIMES.includes(settings.turn_seconds)
       ? TIMES
       : [...TIMES, settings.turn_seconds].sort((a, b) => a - b)
+  const { expansion } = settings
+  // Also the one that a room has, though it is not offered.
+  const expansions = expansion ? [...new Set([...OFFERED, expansion.type])] : OFFERED
+  const Options = expansion && partsOf(expansion).RoomOptions
   return (
     <>
+      {expansions.length > 0 && (
+        <Choice<ExpansionType | 'none'>
+          label={text.expansion.label}
+          note={expansion ? partsOf(expansion).about : text.expansion.noneText}
+          value={expansion?.type ?? 'none'}
+          options={[
+            { value: 'none', label: text.expansion.none },
+            ...expansions.map(type => ({ value: type, label: partsOf({ type }).name })),
+          ]}
+          // An expansion has a board of its own.
+          onChange={type =>
+            onChange(
+              type === 'none'
+                ? { expansion: null }
+                : { expansion: startOf(type), board: 'variable' }
+            )
+          }
+        />
+      )}
+      {Options && (
+        <Options choice={expansion} onChange={choice => onChange({ expansion: choice })} />
+      )}
       <Choice
         label={text.board.label}
         note={
@@ -78,7 +106,11 @@ function Fields({
         value={settings.board}
         options={[
           { value: 'variable', label: text.board.variable },
-          { value: 'fixed', label: text.board.fixed, disabled: settings.players > 4 },
+          {
+            value: 'fixed',
+            label: text.board.fixed,
+            disabled: settings.players > 4 || !!expansion,
+          },
         ]}
         onChange={board => onChange({ board })}
       />
@@ -205,8 +237,17 @@ function Choice<Value extends string | number>({
 }
 
 function Summary({ settings }: { settings: RoomSettings }) {
-  const { board, players, turn_seconds, bots } = settings
+  const { board, expansion, players, turn_seconds, bots } = settings
   const rows = [
+    ...(expansion
+      ? [
+          {
+            label: text.expansion.label,
+            value: `${partsOf(expansion).name}: ${partsOf(expansion).summary(expansion)}`,
+            note: partsOf(expansion).about,
+          },
+        ]
+      : []),
     {
       label: text.board.label,
       value: text.board[board],

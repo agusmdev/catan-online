@@ -5,7 +5,13 @@
     "version": 5,
     "code": "K7WQ2MZX",
     "host": "00000000-0000-4000-8000-000000000001",
-    "settings": {"board": "fixed", "players": 3, "turn_seconds": null, "bots": "easy"},
+    "settings": {
+      "board": "variable",
+      "expansion": {"type": "mareas", "scenario": "dos_orillas"},
+      "players": 3,
+      "turn_seconds": null,
+      "bots": "easy"
+    },
     "seats": [
       {
         "seat": 0,

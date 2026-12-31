@@ -12,6 +12,7 @@ How the schema becomes Blood:
                                { Public(PublicEvent), Secret(SecretEvent) }: a secret variant does not fit in
                                the public type
   anyOf X or null              Option<X>
+  a key that is not `required` Option<X> that is .None unless it is given, and is not written then
   array of fixed length        [T; N], else Vec<T>
   integer                      u8 when the maximum fits, else u32
 Each type gets `T.read(mut r) fails { Bad }` and `T.write(v, mut w)`.
@@ -22,6 +23,10 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 CONTRACTS = HERE.parent / "contracts"
+sys.path.insert(0, str(CONTRACTS))
+sys.dont_write_bytecode = True
+import board as contract_board  # noqa: E402
+
 SCHEMA = json.loads((CONTRACTS / "engine.schema.json").read_text())
 BOARD = json.loads((CONTRACTS / "board.json").read_text())
 DEFS = SCHEMA["$defs"]
@@ -184,6 +189,10 @@ for big, small in SPLIT.items():
         reachable.append(small)
 
 
+def optional(schema, key):
+    return key not in schema["required"]
+
+
 def fields(schema):
     """(key, field name, schema) of each property that varies."""
     out = []
@@ -273,6 +282,10 @@ def read_fields(schema, pad, owner=None, tagged=False):
     for key, prop in schema["properties"].items():
         if tagged and key == "type":
             continue
+        if optional(schema, key):
+            lines += [f"{pad}let v_{key}: Option<{blood_type(prop)}> = .None", f'{pad}if r.has_field(mut o, "{key}")? {{']
+            lines += [*read_value(prop, f"some_{key}", pad + "    "), f"{pad}    v_{key} = .Some(some_{key})", f"{pad}}}"]
+            continue
         lines.append(f'{pad}r.field(mut o, "{key}")?')
         if (owner, key) == MOVE_IN_APPLY:
             lines.append(f"{pad}let v_{key} = r.sent_move()?")
@@ -356,6 +369,12 @@ def write_fields(schema, access, pad):
     out = Out()
     lead = "{"
     for key, prop in schema["properties"].items():
+        if optional(schema, key):  # never the first key
+            out.code(pad, f"if {access(ident(key))} is .Some(some_{key}) {{")
+            out.lit(f'{lead}"{key}":')
+            write_value(out, prop, f"some_{key}", pad + "    ")
+            out.code(pad, "}")
+            continue
         out.lit(f'{lead}"{key}":')
         write_value(out, prop, access(ident(key)), pad)
         lead = ","
@@ -378,7 +397,7 @@ def derive(name):
 
 
 def struct_fields(name, schema):
-    types = {field: blood_type(prop) for _, field, prop in fields(schema)}
+    types = {field: f"Option<{blood_type(prop)}> = .None" if optional(schema, key) else blood_type(prop) for key, field, prop in fields(schema)}
     if name == MOVE_IN_APPLY[0]:
         types[ident(MOVE_IN_APPLY[1])] = "SentMove"
     return [f"    pub {field}: {of}" for field, of in types.items()]
@@ -536,8 +555,32 @@ TABLES = [
 ]
 
 
+# The names of the small tables have no prefix.
+FRAMES = {name: ("" if name == "small" else name.upper() + "_", contract_board.geometry(rows)) for name, rows in BOARD["frames"].items()}
+
+
+def frames():
+    """The frame of a board, and the functions that choose between the tables."""
+    names = [camel(name) for name in FRAMES]
+    sizes = {name: contract_board.sizes(of)[:3] for name, (_, of) in FRAMES.items()}
+    parts = ["\n".join(["/// The outline of a board, which gives every hex, corner and edge its number (`frames` in board.json).", "@derive(Copy, Eq)", "pub enum Frame {", *(f"    {n}" for n in names), "}"])]
+    parts.append(f"pub const FRAME_ALL: [Frame; {len(names)}] = [{', '.join('.' + n for n in names)}]")
+    tests = [f"    if {' || '.join(f'items == {n}' for n in of)} {{ return .{camel(name)} }}" for name, of in sizes.items()]
+    parts.append("\n".join(["/// The frame of a list with one item for each hex, corner or edge. All these numbers differ, so no state has to carry it.", "pub fn frame_of(items: u64) -> Frame {", *tests[1:], "    .Small", "}"]))
+    for at, thing in enumerate(["hexes", "corners", "edges"]):
+        arms = [f"        .{camel(name)} => {of[at]}" for name, of in sizes.items()]
+        parts.append("\n".join([f"pub fn {thing}_on(frame: Frame) -> u8 {{", "    match frame {", *arms, "    }", "}"]))
+    for name, part, text in TABLES:
+        one = part[:-1].replace("hexe", "hex")
+        arms = [f"        .{camel(frame)} => {prefix}{name}[{one}]" for frame, (prefix, _) in FRAMES.items()]
+        parts.append("\n".join([f"pub fn {name.lower()}(frame: Frame, {one}: u8) -> Ids {{", "    match frame {", *arms, "    }", "}"]))
+    arms = [f"        .{camel(frame)} => {prefix}EDGE_CORNERS[edge]" for frame, (prefix, _) in FRAMES.items()]
+    parts.append("\n".join(["pub fn edge_corners(frame: Frame, edge: u8) -> [u8; 2] {", "    match frame {", *arms, "    }", "}"]))
+    return parts
+
+
 def geometry(of, prefix, where):
-    """The tables of one board. core/geometry.blood chooses between the two."""
+    """The tables of one frame."""
     rows = lambda part, key: [ids([v for v in item[key] if v is not None], 6) for item in of[part]]
     parts = [table(prefix + name, f"{text[:-1]}{where}.", "Ids", rows(part, name.split("_")[1].lower())) for name, part, text in TABLES]
     parts.append(table(prefix + "EDGE_CORNERS", f"The two corners of each edge, ascending{where}.", "[u8; 2]", [str(e["corners"]) for e in of["edges"]]))
@@ -550,8 +593,8 @@ def board():
     counts = lambda cards: f"ResourceCounts {{ by: [{', '.join(str(cards[r]) for r in ENUMS['Resource'])}] }}"
     large = BOARD["large"]
     parts = [
-        *geometry(BOARD, "", ""),
-        *geometry(large, "LARGE_", " on the large board"),
+        *frames(),
+        *(part for name, (prefix, of) in FRAMES.items() for part in geometry(of, prefix, "" if name == "small" else f" in the frame `{name}`")),
         f"/// The edges with a port on the large board, clockwise (R-BIG-4).\npub const LARGE_PORT_EDGES: [u8; {len(large['port_edges'])}] = {large['port_edges']}",
         f"/// Pips of each number, 0 to 12 (O-TIME-2).\npub const PIPS: [u8; 13] = {BOARD['pips']}",
         *(f"/// What a {k.replace('_', ' ')} costs (R-BLD-1).\npub const COST_{k.upper()}: ResourceCounts = {counts(v)}" for k, v in BOARD["costs"].items()),

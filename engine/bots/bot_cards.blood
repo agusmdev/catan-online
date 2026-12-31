@@ -63,7 +63,7 @@ priv fn bot_monopoly(b: BotSight, goals: [BotGoal], now: i64) -> Option<Move> {
             let y = b.sides[seat].income
             tenths += b.held[seat] * 10 * (y[i] + 1) / (y[0] + y[1] + y[2] + y[3] + y[4] + 5)
         }
-        let count = std.num.min(tenths / 10, cards_of_each(b.large).to_i64() - b.hand.by[i].to_i64())
+        let count = std.num.min(tenths / 10, cards_of_each(seats_need_large(b.seats.to_u64())).to_i64() - b.hand.by[i].to_i64())
         if count < 2 { continue }
         let worth = bot_worth(b, goals, b.hand.plus(cards_of(resource, count.to_u8())))
         if worth > best {
@@ -98,7 +98,7 @@ pub fn bot_free_road(b: BotSight, view: SeatView) -> u8 {
     }
     if pick is .Some(edge) { return edge }
     // Nowhere to go. A road that can be built must be built (R-DEV-9).
-    for edge in 0..edges_on(b.large) {
+    for edge in 0..edges_on(b.frame) {
         if b.roads[edge].is_none() && edge_joins_network(b.buildings, b.roads, b.seat, edge) { return edge }
     }
     0

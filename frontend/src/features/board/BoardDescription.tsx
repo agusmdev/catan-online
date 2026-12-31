@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { t } from '@/i18n/es'
 import type { PublicView } from '@/lib/engine/contract'
-import { LARGE, layoutOf, SMALL, type Layout } from './geometry'
+import { layoutOf, type Layout } from './geometry'
 import { placeName } from './names'
 import { stretchesOf } from './stretches'
 
@@ -12,7 +12,6 @@ type Described = Pick<
 
 const rowsOf = ({ map: { hexes } }: Layout) =>
   [...new Set(hexes.map(({ y }) => y))].map(y => hexes.filter(hex => hex.y === y))
-const ROWS = new Map([SMALL, LARGE].map(island => [island, rowsOf(island)]))
 
 /** Everything the images show, as lists that only a screen reader finds. */
 export const BoardDescription = memo(function BoardDescription({
@@ -42,7 +41,7 @@ export const BoardDescription = memo(function BoardDescription({
     <div className="sr-only">
       <p>{text.terrains}</p>
       <ul>
-        {ROWS.get(island)!.map((row, index) => (
+        {rowsOf(island).map((row, index) => (
           <li key={index}>
             {text.row(
               index + 1,

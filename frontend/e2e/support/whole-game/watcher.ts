@@ -27,6 +27,7 @@ const PHASE: Record<ViewPhase['type'], string[]> = {
   steal: ['turn', 'resume', 'targets'],
   main: ['turn', 'dice', 'trade'],
   road_building: ['turn', 'remaining', 'resume'],
+  expansion: ['turn', 'phase'],
   finished: ['turn', 'winner', 'results'],
 }
 const EVENT: Record<GameEvent['type'], string[]> = {
@@ -59,6 +60,7 @@ const EVENT: Record<GameEvent['type'], string[]> = {
   proposal_withdrawn: ['seat'],
   trade_completed: ['seat', 'partner', 'give', 'get'],
   award_changed: ['award', 'previous', 'holder'],
+  expansion: ['event'],
   game_finished: ['winner', 'results'],
 }
 const PUBLIC = [

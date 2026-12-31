@@ -257,7 +257,9 @@ def _play_again(past: PastGame) -> tuple[Secret[State], deque[dict[str, Any]]]:
     """In a thread of its own: a long game takes a tenth of a second."""
     game: Any = past.game
     config: Config = game.config
-    first = first_state(game.rules_version, config, game.initial_entropy)
+    first = first_state(
+        game.rules_version, config, game.expansion, game.initial_entropy
+    )
     if isinstance(first, EngineFault):
         raise EngineBrokenError(first.kind)
     state = first.state

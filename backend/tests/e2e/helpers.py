@@ -130,7 +130,13 @@ def new_player(
     return Player(client.get("/users/me").json()["id"], client)
 
 
-ROOM_SETTINGS = {"board": "variable", "players": 4, "turn_seconds": 90, "bots": None}
+ROOM_SETTINGS = {
+    "board": "variable",
+    "expansion": None,
+    "players": 4,
+    "turn_seconds": 90,
+    "bots": None,
+}
 
 
 def create_room(client: httpx.Client, **settings: Any) -> dict[str, Any]:

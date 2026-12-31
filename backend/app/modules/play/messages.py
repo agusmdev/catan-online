@@ -12,6 +12,7 @@ from app.engine.contract import (
     BoardMode,
     Colour,
     EngineError,
+    ExpansionChoice,
     GameEvent,
     Move,
     PublicEvent,
@@ -65,6 +66,8 @@ class Person(TypedDict):
 class RoomSettings(TypedDict):
     # The board setup.
     board: BoardMode
+    # The expansion with its options, or null for the base game (O-EXP-1).
+    expansion: ExpansionChoice | None
     # Number of seats, and so of players.
     players: Literal[3, 4, 5, 6]
     # Time for the action phase of a turn (WS-CLOCK-3). Null for no timer.

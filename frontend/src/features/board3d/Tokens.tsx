@@ -53,7 +53,7 @@ export function Tokens({ board, robber, models, camera, lifts }: TokensProps) {
     const faces: Face[] = []
     const { hexSpots } = worldOf(board)
     board.hexes.forEach((content, hex) => {
-      if (content.type === 'desert') return
+      if (!('number' in content)) return
       const spot = hexSpots[hex]
       discs[tokenKind(content.number, hex)].push({
         key: `token-${hex}`,

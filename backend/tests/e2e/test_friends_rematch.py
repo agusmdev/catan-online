@@ -77,6 +77,7 @@ def test_the_same_seats_colours_bots_and_settings(
     assert (room["host"], room["game_id"]) == (beto.id, None)
     assert room["settings"] == {
         "board": "fixed",
+        "expansion": None,
         "players": 4,
         "turn_seconds": 45,
         "bots": "hard",

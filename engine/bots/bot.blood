@@ -30,6 +30,7 @@ pub fn bot_choose(view: SeatView, style: BotStyle, entropy: [u8]) -> Option<Move
         if all.phase is .Main { turn, trade, .. } { return bot_trade_answer(view, style, turn, trade) }
         return .None
     }
+    if expansion_bot(view) is .Some(move_) { return .Some(move_) }
     match all.phase {
         .FirstPlayer { .. } => .Some(.RollFirst)
         .SetupSettlement { first, round, .. } => .Some(.PlaceSettlement(bot_setup_corner(bot_sight(view, style), first, round, mut luck)))
@@ -43,6 +44,7 @@ pub fn bot_choose(view: SeatView, style: BotStyle, entropy: [u8]) -> Option<Move
         .Steal { targets, .. } => .Some(.Steal(bot_robber_victim(bot_sight(view, style), targets)))
         .Main { turn, trade, .. } => .Some(bot_main(view, style, turn, trade))
         .RoadBuilding { .. } => .Some(.PlaceRoad(bot_free_road(bot_sight(view, style), view)))
+        .Expansion { .. } => legal_moves(view).default
         .Finished { .. } => .None
     }
 }

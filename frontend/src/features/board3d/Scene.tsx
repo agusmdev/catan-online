@@ -122,6 +122,7 @@ function terrainItems(board: Board, robber: number): Map<string, Item[]> {
   const groups = new Map<string, Item[]>()
   const { hexSpots } = worldOf(board)
   terrainNodes(board).forEach((node, hex) => {
+    if (!node) return
     const item = { key: `hex-${hex}`, ...hexSpots[hex], shade: hex === robber ? BLOCKED : 1 }
     groups.set(node, [...(groups.get(node) ?? []), item])
   })

@@ -27,6 +27,38 @@ Five exports. Each takes UTF-8 JSON bytes, fills the caller's buffer and returns
 - After each native call the server checks `blood_last_trap_code()` on the same thread. A trap rejects the move, keeps the old state and raises an alert. Blood warns that a trap may leak memory; `app/engine/prove.py` measured none in 5,000 traps with version 0.0.23. In the browser a trap discards the WebAssembly instance and reloads the state.
 - State carries `rules_version`. A running game finishes on the engine version it started with.
 
+## Expansions
+
+A game uses the base rules, or those and **one** expansion (O-EXP-1). The choice is one tagged value, `ExpansionChoice`: `{"type": "mareas", "scenario": ...}`. Each expansion is a closed object with options of its own, so two at once, or an option of another one, cannot be written down. No key at all is the base game.
+
+The choice goes from the room (`RoomSettings.expansion`) to `games.expansion` and `engine_new`. From then on the part of the state that belongs to the expansion names it.
+
+| Where | The base game sees | The expansion's part |
+|---|---|---|
+| Contract | `NewInput`, `State` and `PublicView` have the optional key `expansion`; `Phase`, `ViewPhase`, `Move` and `PublicEvent` have one member of type `expansion` | `ExpansionChoice`, `ExpansionState`, `ExpansionView`, `ExpansionPhase`, `ExpansionViewPhase`, `ExpansionMove`, `ExpansionEvent`: unions with one member for each expansion |
+| Engine | Calls `engine/expansions/dispatch.blood`, and nothing else of an expansion | `engine/expansions/<name>/`. Names start with that of the expansion |
+| Server | `app/modules/rooms/expansions.py` says which ones a room may choose. Clocks, bots and time-outs ask the engine who must act and what the default is, never the name of a phase | One case in `app/modules/history/statistics.py` |
+| Browser | Calls `partsOf(..)` of `frontend/src/features/expansions/registry.ts` | `frontend/src/features/expansions/<name>/`, which fills in `Expansion` of `parts.ts`; its texts are in `i18n/es/<name>.ts` |
+
+**The base game does not change.** The optional keys are missing in it, so its states, views and recorded games are the same bytes as before, and `contracts/games` proves it. An optional key is allowed for expansions only: `tools/contracts` and `engine/generate` read it from `required`.
+
+**The board.** A board has a frame: the hexes in each of its rows (`FRAMES` in `contracts/board.py`). All corners, edges and neighbours follow from it, in the engine as generated tables and in the browser through `features/board/frames.ts`. `expansion_frame` chooses the frame from the choice, its options and the number of players. The number of hexes, corners or edges tells the frame apart, so no two frames may share one; `tools/contracts` checks that. Numbers are bytes: a frame has at most 254 corners and 254 edges, which is some 72 hexes. A frame may have sea hexes, and the base rules know them (O-EXP-6).
+
+**Hidden things.** What nobody may see is only in `ExpansionState`, which is marked `server`. If a seat has secrets of its own, add an optional key `expansion` with a union `ExpansionOwn` (audience `seat`) to `OwnCards`, and for its events a member `EventExpansionSecret` in `GameEvent`: `core/events.blood` then asks who may see it and what the rest get.
+
+### Add an expansion
+
+1. Rules: a section of its own in `contracts/rules.md`, with new IDs. Section 18 holds for all of them.
+2. Contract: one member in each union of the table, a frame if it needs one, examples, and the errors in `contracts/engine.md`. Then `tools/contracts` and `engine/generate`.
+3. Engine: the compiler names every function of `dispatch.blood` that needs an arm. The functions are setup (`expansion_setup`), checks and moves (`expansion_check`, `expansion_apply`), legal moves and defaults (`expansion_candidates`, `expansion_worth`), views, points (`expansion_points`, `expansion_points_to_win`), bots (`expansion_bot`), entropy and soundness. Where a base rule must ask something new, add a hook there: a function that answers for the base game what the base game does.
+4. Browser: a folder and an entry in the registry. TypeScript names what is missing.
+5. Tests: `backend/tests/e2e/test_<name>.py`, `frontend/e2e/<name>.spec.ts` and an entry in `tools/select-tests`.
+6. While it is not complete, `isComplete` is false and rooms do not offer it. The test suites and a server with `UNFINISHED_EXPANSIONS=true` accept it. The change that completes it sets `isComplete`, adds it to `COMPLETE` in `rooms/expansions.py` and raises `ProtocolVersion` (WS-VER-3), because an open page of before cannot draw it.
+
+**Conflicts** come up only in lists with one line for each expansion. Generated files are never merged by hand: take either side and generate them again.
+
+**`rules_version`** stays the same when an expansion is added, because no stored game reads differently. Raise it only when a state, a move or a recorded game that players could already have would be read or judged differently: a changed rule or shape of the base game, or of an expansion that is complete. Whoever makes that change raises it, in the same pull request, in `RulesVersion` of the contract, and keeps the old library beside the new one: running games stay on it (`ENGINE_LIBRARY_DIR` in `backend/AGENTS.md`). An expansion that is not complete may change freely: nobody has a game with it.
+
 ## Move flow
 
 1. The browser sends `{game_id, expected_seq, client_move_id, move}` over a WebSocket.

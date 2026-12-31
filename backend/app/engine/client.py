@@ -35,6 +35,7 @@ from app.engine.contract import (
     Config,
     Delivery,
     EngineError,
+    ExpansionChoice,
     LegalMoves,
     LegalOutput,
     Move,
@@ -58,6 +59,9 @@ metrics.expect_engine_faults(FaultKind)
 
 # Entropy each call needs: O-RAND-3 and O-RAND-5.
 _ENTROPY_BYTES = {"new_game": 192, "new_large_game": 416, "move": 8}
+# With an expansion: more than any of them needs, because extra bytes are ignored
+# (O-RAND-6). The engine says how many it needs (O-EXP-4).
+_EXPANSION_ENTROPY_BYTES = {"new_game": 1024, "move": 256}
 # A refusal with one of these is about data that no player sends.
 _OUR_MISTAKES = {"invalid_input", "not_enough_entropy", "unsupported_rules_version"}
 # No call can work until someone repairs the file.
@@ -96,6 +100,7 @@ class NewGame:
 
     rules_version: int
     config: Config
+    expansion: ExpansionChoice | None
     entropy: Secret[bytes]
     state: Secret[State]
 
@@ -117,12 +122,23 @@ class EngineHealth:
     traps: int
 
 
-def draw_entropy(use: Literal["new_game", "new_large_game", "move"]) -> Secret[bytes]:
+def draw_entropy(
+    use: Literal["new_game", "move"],
+    expansion: ExpansionChoice | None = None,
+    players: int = 4,
+) -> Secret[bytes]:
     """Draw what one call needs from the operating system's secure source.
 
-    Draw again for every call, also after a refused move.
+    Draw again for every call, also after a refused move. ``expansion`` is that of the
+    game, and ``players`` matters for a new one only.
     """
-    return Secret(secrets.token_bytes(_ENTROPY_BYTES[use]))
+    if expansion is not None:
+        return Secret(secrets.token_bytes(_EXPANSION_ENTROPY_BYTES[use]))
+    # 5 or 6 players have a larger board and deck to shuffle (O-BIG-3).
+    is_large = use == "new_game" and players > 4
+    return Secret(
+        secrets.token_bytes(_ENTROPY_BYTES["new_large_game" if is_large else use])
+    )
 
 
 def knows_rules(rules_version: int) -> bool:
@@ -139,39 +155,46 @@ def knows_rules(rules_version: int) -> bool:
     return True
 
 
-def new_game(config: Config) -> NewGame | EngineFault:
+def new_game(
+    config: Config, expansion: ExpansionChoice | None = None
+) -> NewGame | EngineFault:
     """Make the first state of a game, on the current rules version.
 
     ``config`` has the board mode and the colour of each seat, seat 0 first; the
-    number of colours is the number of players.
+    number of colours is the number of players. ``expansion`` is the choice of the
+    room, None for the base game.
     """
-    # 5 or 6 players have a larger board and deck to shuffle (O-BIG-3).
-    is_large = len(config["colours"]) > 4
-    entropy = draw_entropy("new_large_game" if is_large else "new_game")
-    return _new_game(CURRENT_RULES_VERSION, config, entropy)
+    entropy = draw_entropy("new_game", expansion, len(config["colours"]))
+    return _new_game(CURRENT_RULES_VERSION, config, expansion, entropy)
 
 
 def first_state(
-    rules_version: int, config: Config, entropy: Secret[bytes]
+    rules_version: int,
+    config: Config,
+    expansion: ExpansionChoice | None,
+    entropy: Secret[bytes],
 ) -> NewGame | EngineFault:
     """Make the first state of a stored game again, to replay it."""
-    return _new_game(rules_version, config, entropy)
+    return _new_game(rules_version, config, expansion, entropy)
 
 
 def _new_game(
-    version: int, config: Config, entropy: Secret[bytes], *, probe: bool = False
+    version: int,
+    config: Config,
+    expansion: ExpansionChoice | None,
+    entropy: Secret[bytes],
+    *,
+    probe: bool = False,
 ) -> NewGame | EngineFault:
-    answer = _call(
-        version,
-        "engine_new",
-        {"config": config, "entropy": entropy.get_secret_value().hex()},
-        probe=probe,
-    )
+    call: NewInput = {"config": config, "entropy": entropy.get_secret_value().hex()}
+    if expansion is not None:  # The base game does not have the key (O-EXP-2).
+        call["expansion"] = expansion
+    answer = _call(version, "engine_new", dict(call), probe=probe)
     if isinstance(answer, EngineFault):
         return answer
     if isinstance(answer, Refused):
         return _unexpected(version, "engine_new", answer, probe=probe)
-    return NewGame(version, config, entropy, Secret(answer["state"]))
+    return NewGame(version, config, expansion, entropy, Secret(answer["state"]))
 
 
 def apply_move(
@@ -254,7 +277,7 @@ def check_health() -> EngineHealth:
     """Start a throwaway game, to know that this process can run the engine."""
     config = Config(mode="fixed", colours=["blue", "red", "orange", "white"])
     entropy = Secret(bytes(_ENTROPY_BYTES["new_game"]))
-    game = _new_game(CURRENT_RULES_VERSION, config, entropy, probe=True)
+    game = _new_game(CURRENT_RULES_VERSION, config, None, entropy, probe=True)
     status: Literal["ok", "degraded", "unavailable"] = "ok"
     if isinstance(game, EngineFault):
         status = "unavailable"

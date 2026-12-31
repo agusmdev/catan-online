@@ -5,7 +5,7 @@
     "version": 9,
     "code": "K7WQ2MZX",
     "host": "00000000-0000-4000-8000-000000000001",
-    "settings": {"board": "variable", "players": 4, "turn_seconds": 90, "bots": "hard"},
+    "settings": {"board": "variable", "expansion": null, "players": 4, "turn_seconds": 90, "bots": "hard"},
     "seats": [
       {
         "seat": 0,

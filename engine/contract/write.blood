@@ -42,6 +42,28 @@ pub fn Colour.write(v: Colour, mut w: std.bytes.Bytes) {
     w.push_byte('"')
 }
 
+pub fn ExpansionChoice.write(v: ExpansionChoice, mut w: std.bytes.Bytes) {
+    match v {
+        .Mareas { scenario } => {
+            w.push_str("{\"type\":\"mareas\",\"scenario\":")
+            scenario.write(mut w)
+            w.push_str("}")
+        }
+    }
+}
+
+pub fn MareasScenario.code(v: MareasScenario) -> str {
+    match v {
+        .DosOrillas => "dos_orillas"
+    }
+}
+
+pub fn MareasScenario.write(v: MareasScenario, mut w: std.bytes.Bytes) {
+    w.push_byte('"')
+    w.push_str(v.code())
+    w.push_byte('"')
+}
+
 pub fn NewOutput.write(v: NewOutput, mut w: std.bytes.Bytes) {
     match v {
         .Ok { state } => {
@@ -112,6 +134,10 @@ pub fn State.write(v: State, mut w: std.bytes.Bytes) {
     }
     w.push_str(",\"phase\":")
     v.phase.write(mut w)
+    if v.expansion is .Some(some_expansion) {
+        w.push_str(",\"expansion\":")
+        some_expansion.write(mut w)
+    }
     w.push_str("}")
 }
 
@@ -140,6 +166,14 @@ pub fn HexContent.write(v: HexContent, mut w: std.bytes.Bytes) {
         }
         .Desert => {
             w.push_str("{\"type\":\"desert\"}")
+        }
+        .Sea => {
+            w.push_str("{\"type\":\"sea\"}")
+        }
+        .Fair { number } => {
+            w.push_str("{\"type\":\"fair\",\"number\":")
+            w.push_u64(number.to_u64())
+            w.push_str("}")
         }
     }
 }
@@ -367,6 +401,13 @@ pub fn Phase.write(v: Phase, mut w: std.bytes.Bytes) {
             resume.write(mut w)
             w.push_str("}")
         }
+        .Expansion { turn, phase } => {
+            w.push_str("{\"type\":\"expansion\",\"turn\":")
+            turn.write(mut w)
+            w.push_str(",\"phase\":")
+            phase.write(mut w)
+            w.push_str("}")
+        }
         .Finished { turn } => {
             w.push_str("{\"type\":\"finished\",\"turn\":")
             turn.write(mut w)
@@ -492,6 +533,62 @@ pub fn TradeProposal.write(v: TradeProposal, mut w: std.bytes.Bytes) {
     w.push_str(",\"get\":")
     v.get.write(mut w)
     w.push_str("}")
+}
+
+pub fn ExpansionPhase.write(v: ExpansionPhase, mut w: std.bytes.Bytes) {
+    match v {
+        .Mareas { phase } => {
+            w.push_str("{\"type\":\"mareas\",\"phase\":")
+            phase.write(mut w)
+            w.push_str("}")
+        }
+    }
+}
+
+pub fn MareasPhase.write(v: MareasPhase, mut w: std.bytes.Bytes) {
+    match v {
+        .ChooseGood { dice, owed } => {
+            w.push_str("{\"type\":\"choose_good\",\"dice\":[")
+            for i_0 in 0..dice.len() {
+                if i_0 > 0 { w.push_byte(',') }
+                w.push_u64(dice[i_0].to_u64())
+            }
+            w.push_str("],\"owed\":[")
+            for i_0 in 0..owed.len() {
+                if i_0 > 0 { w.push_byte(',') }
+                owed[i_0].write(mut w)
+            }
+            w.push_str("]}")
+        }
+    }
+}
+
+pub fn GoodsOwed.write(v: GoodsOwed, mut w: std.bytes.Bytes) {
+    w.push_str("{\"seat\":")
+    w.push_u64(v.seat.to_u64())
+    w.push_str(",\"count\":")
+    w.push_u64(v.count.to_u64())
+    w.push_str("}")
+}
+
+pub fn ExpansionState.write(v: ExpansionState, mut w: std.bytes.Bytes) {
+    match v {
+        .Mareas { scenario, ships } => {
+            w.push_str("{\"type\":\"mareas\",\"scenario\":")
+            scenario.write(mut w)
+            w.push_str(",\"ships\":[")
+            for i_0 in 0..ships.len() {
+                if i_0 > 0 { w.push_byte(',') }
+                match ships[i_0] {
+                    .None => w.push_str("null")
+                    .Some(some_1) => {
+                        w.push_u64(some_1.to_u64())
+                    }
+                }
+            }
+            w.push_str("]}")
+        }
+    }
 }
 
 pub fn EngineError.write(v: EngineError, mut w: std.bytes.Bytes) {
@@ -660,6 +757,36 @@ pub fn Move.write(v: Move, mut w: std.bytes.Bytes) {
         .WithdrawProposal => {
             w.push_str("{\"type\":\"withdraw_proposal\"}")
         }
+        .Expansion { move_ } => {
+            w.push_str("{\"type\":\"expansion\",\"move\":")
+            move_.write(mut w)
+            w.push_str("}")
+        }
+    }
+}
+
+pub fn ExpansionMove.write(v: ExpansionMove, mut w: std.bytes.Bytes) {
+    match v {
+        .Mareas { move_ } => {
+            w.push_str("{\"type\":\"mareas\",\"move\":")
+            move_.write(mut w)
+            w.push_str("}")
+        }
+    }
+}
+
+pub fn MareasMove.write(v: MareasMove, mut w: std.bytes.Bytes) {
+    match v {
+        .BuildShip { edge } => {
+            w.push_str("{\"type\":\"build_ship\",\"edge\":")
+            w.push_u64(edge.to_u64())
+            w.push_str("}")
+        }
+        .ChooseGood { resource } => {
+            w.push_str("{\"type\":\"choose_good\",\"resource\":")
+            resource.write(mut w)
+            w.push_str("}")
+        }
     }
 }
 
@@ -818,6 +945,35 @@ pub fn Award.write(v: Award, mut w: std.bytes.Bytes) {
     w.push_byte('"')
     w.push_str(v.code())
     w.push_byte('"')
+}
+
+pub fn ExpansionEvent.write(v: ExpansionEvent, mut w: std.bytes.Bytes) {
+    match v {
+        .Mareas { event } => {
+            w.push_str("{\"type\":\"mareas\",\"event\":")
+            event.write(mut w)
+            w.push_str("}")
+        }
+    }
+}
+
+pub fn MareasEvent.write(v: MareasEvent, mut w: std.bytes.Bytes) {
+    match v {
+        .ShipBuilt { seat, edge } => {
+            w.push_str("{\"type\":\"ship_built\",\"seat\":")
+            w.push_u64(seat.to_u64())
+            w.push_str(",\"edge\":")
+            w.push_u64(edge.to_u64())
+            w.push_str("}")
+        }
+        .GoodChosen { seat, resource } => {
+            w.push_str("{\"type\":\"good_chosen\",\"seat\":")
+            w.push_u64(seat.to_u64())
+            w.push_str(",\"resource\":")
+            resource.write(mut w)
+            w.push_str("}")
+        }
+    }
 }
 
 pub fn PlayerResult.write(v: PlayerResult, mut w: std.bytes.Bytes) {
@@ -1062,6 +1218,11 @@ pub fn PublicEvent.write(v: PublicEvent, mut w: std.bytes.Bytes) {
             }
             w.push_str("}")
         }
+        .Expansion { event } => {
+            w.push_str("{\"type\":\"expansion\",\"event\":")
+            event.write(mut w)
+            w.push_str("}")
+        }
         .GameFinished { winner, results } => {
             w.push_str("{\"type\":\"game_finished\",\"winner\":")
             w.push_u64(winner.to_u64())
@@ -1201,7 +1362,12 @@ pub fn PublicView.write(v: PublicView, mut w: std.bytes.Bytes) {
         if i_0 > 0 { w.push_byte(',') }
         w.push_u64(v.must_act[i_0].to_u64())
     }
-    w.push_str("]}")
+    w.push_str("]")
+    if v.expansion is .Some(some_expansion) {
+        w.push_str(",\"expansion\":")
+        some_expansion.write(mut w)
+    }
+    w.push_str("}")
 }
 
 pub fn PublicPlayer.write(v: PublicPlayer, mut w: std.bytes.Bytes) {
@@ -1379,6 +1545,13 @@ pub fn ViewPhase.write(v: ViewPhase, mut w: std.bytes.Bytes) {
             resume.write(mut w)
             w.push_str("}")
         }
+        .Expansion { turn, phase } => {
+            w.push_str("{\"type\":\"expansion\",\"turn\":")
+            turn.write(mut w)
+            w.push_str(",\"phase\":")
+            phase.write(mut w)
+            w.push_str("}")
+        }
         .Finished { turn, winner, results } => {
             w.push_str("{\"type\":\"finished\",\"turn\":")
             turn.write(mut w)
@@ -1412,6 +1585,36 @@ pub fn DiscardOwed.write(v: DiscardOwed, mut w: std.bytes.Bytes) {
     w.push_str(",\"count\":")
     w.push_u64(v.count.to_u64())
     w.push_str("}")
+}
+
+pub fn ExpansionViewPhase.write(v: ExpansionViewPhase, mut w: std.bytes.Bytes) {
+    match v {
+        .Mareas { phase } => {
+            w.push_str("{\"type\":\"mareas\",\"phase\":")
+            phase.write(mut w)
+            w.push_str("}")
+        }
+    }
+}
+
+pub fn ExpansionView.write(v: ExpansionView, mut w: std.bytes.Bytes) {
+    match v {
+        .Mareas { scenario, ships } => {
+            w.push_str("{\"type\":\"mareas\",\"scenario\":")
+            scenario.write(mut w)
+            w.push_str(",\"ships\":[")
+            for i_0 in 0..ships.len() {
+                if i_0 > 0 { w.push_byte(',') }
+                match ships[i_0] {
+                    .None => w.push_str("null")
+                    .Some(some_1) => {
+                        w.push_u64(some_1.to_u64())
+                    }
+                }
+            }
+            w.push_str("]}")
+        }
+    }
 }
 
 pub fn LegalInput.write(v: LegalInput, mut w: std.bytes.Bytes) {

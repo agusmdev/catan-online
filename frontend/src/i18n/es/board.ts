@@ -1,7 +1,16 @@
 import { listAnd, number, plural } from '../format'
 import type { ResourceCode, Term, Terms } from '../terms'
 
-type TerrainCode = 'forest' | 'hills' | 'pasture' | 'fields' | 'mountains' | 'desert'
+type TerrainCode =
+  | 'forest'
+  | 'hills'
+  | 'pasture'
+  | 'fields'
+  | 'mountains'
+  | 'desert'
+  // Only on boards of expansions
+  | 'sea'
+  | 'fair'
 
 type ColourCode = 'blue' | 'orange' | 'red' | 'white' | 'green' | 'brown'
 
@@ -54,6 +63,8 @@ export const board = (terms: Terms) => {
       fields: terms.fields.title,
       mountains: terms.mountains.title,
       desert: terms.desert.title,
+      sea: terms.sea.title,
+      fair: terms.fair.title,
     },
     label: 'Tablero',
     /** "bosque 11", "desierto" */

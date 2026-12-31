@@ -207,7 +207,9 @@ class LockedRoom(LockedGame):
             raise PlayersNotReadyError()
         # `start` wants the seats in order.
         room.seats.sort(key=lambda seat: seat.seat)
-        first = first_state(Config(mode=room.board, colours=_final_colours(room)))
+        first = first_state(
+            Config(mode=room.board, colours=_final_colours(room)), room.expansion
+        )
         await self.start(
             rules_version=first.game.rules_version,
             config=first.game.config,

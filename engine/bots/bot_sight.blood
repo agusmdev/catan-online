@@ -16,18 +16,25 @@ pub struct BotSide {
     /// The best rate with the supply.
     pub rates: [i64; 5]
     pub points: i64
+    /// Points that win (R-WIN-2).
+    pub target: i64 = 10
 }
 
+/// Lists with one item for each corner or edge have 254, the most of any frame (contracts/board.py): Blood wants the
+/// length of an array written out.
+///
 /// How far each corner is for one player: the roads still to build, and the first of them.
 @derive(Copy)
 pub struct BotPaths {
-    pub far: [u8; 80]
-    pub edge: [u8; 80]
+    pub far: [u8; 254]
+    pub edge: [u8; 254]
 }
 
 pub const BOT_TOO_FAR: u8 = 99
 /// No edge has this number.
 pub const BOT_NO_EDGE: u8 = 255
+/// No seat has this number.
+pub const BOT_NOBODY: u8 = 250
 
 pub struct BotSight {
     pub style: BotStyle
@@ -35,13 +42,16 @@ pub struct BotSight {
     pub seats: u8
     /// 0 in the phases without a turn.
     pub turn: u32
-    pub large: bool
+    pub frame: Frame
     pub buildings: Vec<Option<Building>>
+    /// An edge that takes no road, because of an expansion, has a road of BOT_NOBODY.
     pub roads: Vec<Option<u8>>
+    /// Corners where a settlement can stand at all.
+    pub land: [bool; 254]
     /// What a settlement on each corner receives, in parts per tick. A hex with the robber counts half.
-    pub yields: [[i64; 5]; 80]
+    pub yields: [[i64; 5]; 254]
     /// The rates that a building on each corner gives.
-    pub ports: [[i64; 5]; 80]
+    pub ports: [[i64; 5]; 254]
     pub hand: ResourceCounts
     /// One for each seat. `cards` is only known for the own one.
     pub sides: [BotSide; 6]
@@ -51,7 +61,7 @@ pub struct BotSight {
     pub threat: [i64; 6]
     pub paths: BotPaths
     /// The fewest roads any opponent needs to each corner.
-    pub rival: [u8; 80]
+    pub rival: [u8; 254]
     /// Ticks the game may still last.
     pub horizon: i64
 }
@@ -60,41 +70,49 @@ pub fn bot_sight(view: SeatView, style: BotStyle) -> BotSight {
     let all = view.public
     let turn: u32 = 0
     if bot_turn(all.phase) is .Some(now) { turn = now.number }
-    let large = is_large(all.buildings.len())
-    let corners = corners_on(large)
-    let yields: [[i64; 5]; 80] = [[0; 5]; 80]
-    let ports: [[i64; 5]; 80] = [[4; 5]; 80]
+    let frame = frame_of(all.buildings.len())
+    let corners = corners_on(frame)
+    let yields: [[i64; 5]; 254] = [[0; 5]; 254]
+    let ports: [[i64; 5]; 254] = [[4; 5]; 254]
     for corner in 0..corners {
-        for hex in corner_hexes(large, corner) {
+        for hex in corner_hexes(frame, corner) {
             if all.board.hexes[hex] is .Land { terrain, number } {
                 yields[corner][terrain.resource().index()] += PIPS[number].to_i64() * if all.robber == hex { 1 } else { 2 }
             }
         }
     }
     for port in all.board.ports {
-        for corner in edge_corners(large, port.edge()) {
+        for corner in edge_corners(frame, port.edge()) {
             match port {
                 .Any { .. } => ports[corner] = [3; 5]
                 .Resource { resource, .. } => ports[corner][resource.index()] = 2
             }
         }
     }
+    let land: [bool; 254] = [true; 254]
+    for corner in 0..corners { land[corner] = corner_on_land(all.board, corner) }
+    let roads = all.roads.clone()
+    for edge in 0..edges_on(frame) {
+        if roads[edge].is_none() && !all.takes_road(edge) { roads[edge] = .Some(BOT_NOBODY) }
+    }
+    let target = expansion_points_to_win(all.choice()).to_i64()
     let b = BotSight {
         style
         seat: view.seat
         seats: all.players.len().to_u8()
         turn
-        large
+        frame
         buildings: all.buildings.clone()
-        roads: all.roads.clone()
+        roads
+        land
         yields
         ports
         hand: view.own.resources
-        sides: [BotSide { cards: [0; 5], income: [0; 5], rates: [4; 5], points: 0 }; 6]
+        sides: [BotSide { cards: [0; 5], income: [0; 5], rates: [4; 5], points: 0, target }; 6]
         held: [0; 6]
         threat: [0; 6]
-        paths: BotPaths { far: [BOT_TOO_FAR; 80], edge: [BOT_NO_EDGE; 80] }
-        rival: [BOT_TOO_FAR; 80]
+        paths: BotPaths { far: [BOT_TOO_FAR; 254], edge: [BOT_NO_EDGE; 254] }
+        rival: [BOT_TOO_FAR; 254]
         horizon: 0
     }
     for corner in 0..corners {
@@ -116,11 +134,11 @@ pub fn bot_sight(view: SeatView, style: BotStyle) -> BotSight {
         most = std.num.max(most, points)
     }
     for i in 0..5u64 { b.sides[view.seat].cards[i] = view.own.resources.by[i].to_i64() * BOT_CARD }
-    b.horizon = std.num.max(10 - most, 1) * style.pace
-    b.paths = bot_paths(all.buildings, all.roads, view.seat, 3)
+    b.horizon = std.num.max(target - most, 1) * style.pace
+    b.paths = bot_paths(all.buildings, b.roads, view.seat, 3)
     for seat in 0..b.seats {
         if seat == view.seat { continue }
-        let theirs = bot_paths(all.buildings, all.roads, seat, 2)
+        let theirs = bot_paths(all.buildings, b.roads, seat, 2)
         for corner in 0..corners { b.rival[corner] = std.num.min(b.rival[corner], theirs.far[corner]) }
     }
     b
@@ -136,6 +154,7 @@ pub fn bot_turn(phase: ViewPhase) -> Option<PublicTurn> {
         .Steal { turn, .. } => .Some(turn)
         .Main { turn, .. } => .Some(turn)
         .RoadBuilding { turn, .. } => .Some(turn)
+        .Expansion { turn, .. } => .Some(turn)
         .Finished { turn, .. } => .Some(turn)
     }
 }
@@ -148,16 +167,16 @@ pub fn bot_better_rates(one: [i64; 5], two: [i64; 5]) -> [i64; 5] {
 
 /// Walks out from the player's network along free edges (R-BLD-4), up to `limit` roads.
 priv fn bot_paths(buildings: [Option<Building>], roads: [Option<u8>], seat: u8, limit: u8) -> BotPaths {
-    let paths = BotPaths { far: [BOT_TOO_FAR; 80], edge: [BOT_NO_EDGE; 80] }
-    let large = is_large(buildings.len())
-    for corner in 0..corners_on(large) {
+    let paths = BotPaths { far: [BOT_TOO_FAR; 254], edge: [BOT_NO_EDGE; 254] }
+    let frame = frame_of(buildings.len())
+    for corner in 0..corners_on(frame) {
         if corner_on_own_road(roads, seat, corner) || (buildings[corner] is .Some(b) && b.seat == seat) { paths.far[corner] = 0 }
     }
     for steps in 0..limit {
-        for corner in 0..corners_on(large) {
+        for corner in 0..corners_on(frame) {
             if paths.far[corner] != steps || (buildings[corner] is .Some(b) && b.seat != seat) { continue }
-            for edge in corner_edges(large, corner) {
-                let next = edge_far_end(large, edge, corner)
+            for edge in corner_edges(frame, corner) {
+                let next = edge_far_end(frame, edge, corner)
                 if roads[edge].is_some() || paths.far[next] <= steps + 1 { continue }
                 paths.far[next] = steps + 1
                 paths.edge[next] = if steps == 0 { edge } else { paths.edge[corner] }

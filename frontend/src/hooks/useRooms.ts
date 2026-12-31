@@ -14,6 +14,7 @@ export const DEFAULT_BOT_LEVEL: BotLevel = 'medium'
 /** A new room is for four, on the variable board, and bots may fill it: nobody has to decide first. */
 const DEFAULT_SETTINGS: RoomSettings = {
   board: 'variable',
+  expansion: null,
   players: 4,
   turn_seconds: 90,
   bots: DEFAULT_BOT_LEVEL,

@@ -166,6 +166,7 @@ priv fn phase_shows(state: engine.State, shown: engine.ViewPhase) -> bool {
         }
         .Main { turn, dice, trade } => shown is .Main { turn: t, dice: d, trade: open } && same_turn(turn, t) && d == dice && open == trade
         .RoadBuilding { turn, remaining, resume } => shown is .RoadBuilding { turn: t, remaining: n, resume: r } && same_turn(turn, t) && n == remaining && r == resume
+        .Expansion { .. } => false
         .Finished { turn } => shown is .Finished { turn: t, winner, results } && same_turn(turn, t) && winner == turn.active && results == final_scores(state)
     }
 }

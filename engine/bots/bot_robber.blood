@@ -26,7 +26,7 @@ pub fn bot_discard(b: BotSight, view: SeatView) -> ResourceCounts {
 pub fn bot_robber_hex(b: BotSight, view: SeatView, mut luck: BotLuck) -> u8 {
     let best: i64 = 0 - 1_000_000_000
     let pick: u8 = 0
-    for hex in 0..hexes_on(b.large) {
+    for hex in 0..hexes_on(b.frame) {
         if hex == view.public.robber { continue }
         let score = bot_robber_score(b, view, hex)
         // A beginner knows what hurts, not whom.
@@ -44,7 +44,7 @@ priv fn bot_robber_score(b: BotSight, view: SeatView, hex: u8) -> i64 {
     if view.public.board.hexes[hex] is .Land { number, .. } { pips = PIPS[number].to_i64() }
     let score: i64 = 0
     let loot: i64 = 0
-    for corner in hex_corners(b.large, hex) {
+    for corner in hex_corners(b.frame, hex) {
         let .Some(building) = b.buildings[corner] else { continue }
         let hit = pips * if building.piece == .City { 2 } else { 1 }
         if building.seat == b.seat {
@@ -77,7 +77,7 @@ pub fn bot_robber_victim(b: BotSight, targets: [u8]) -> u8 {
 pub fn bot_robber_costs(b: BotSight, view: SeatView) -> i64 {
     let .Land { number, .. } = view.public.board.hexes[view.public.robber] else { return 0 }
     let lost: i64 = 0
-    for corner in hex_corners(b.large, view.public.robber) {
+    for corner in hex_corners(b.frame, view.public.robber) {
         if b.buildings[corner] is .Some(building) && building.seat == b.seat { lost += PIPS[number].to_i64() * if building.piece == .City { 2 } else { 1 } }
     }
     lost

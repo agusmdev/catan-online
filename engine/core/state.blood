@@ -34,6 +34,7 @@ pub fn Phase.turn(phase: Phase) -> Option<Turn> {
         .Steal { turn, .. } => .Some(turn)
         .Main { turn, .. } => .Some(turn)
         .RoadBuilding { turn, .. } => .Some(turn)
+        .Expansion { turn, .. } => .Some(turn)
         .Finished { turn } => .Some(turn)
     }
 }
@@ -48,6 +49,7 @@ pub fn Phase.with_turn(phase: Phase, turn: Turn) -> Phase {
         .Steal { resume, .. } => .Steal { turn, resume }
         .Main { dice, trade, .. } => .Main { turn, dice, trade: trade.clone() }
         .RoadBuilding { remaining, resume, .. } => .RoadBuilding { turn, remaining, resume }
+        .Expansion { phase: inner, .. } => .Expansion { turn, phase: inner.clone() }
         .Finished { .. } => .Finished(turn)
     }
 }
@@ -91,7 +93,7 @@ pub fn State.public_points(state: State, seat: u8) -> u32 {
     let points = on.settlements.to_u32() + on.cities.to_u32() * 2
     if state.longest_road == .Some(seat) { points += 2 }
     if state.largest_army == .Some(seat) { points += 2 }
-    points
+    points + expansion_points(state, seat)
 }
 
 /// Unplayed `victory_point` cards, those bought this turn included (R-DEV-6).

@@ -50,6 +50,7 @@ export const errors = {
     not_room_host: 'Solo quien dirige la sala puede hacer esto. Pídeselo.',
     seat_not_available: 'Ese lugar ya no está libre. Elige otro.',
     colour_taken: 'Alguien ya eligió ese color. Elige otro.',
+    expansion_not_available: 'Esa expansión todavía no se puede jugar. Elige otra.',
     colour_not_allowed: 'Ese color no se usa con estos ajustes. Elige otro.',
     bots_not_allowed: 'Esta sala no permite bots. Puedes permitirlos en los ajustes.',
     player_not_in_room: 'Esa persona ya no está en la sala.',

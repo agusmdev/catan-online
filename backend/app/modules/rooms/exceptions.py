@@ -71,6 +71,12 @@ class ColourNotAllowedError(HTTPExceptionMixin):
     status_code = 409
 
 
+class ExpansionNotAvailableError(HTTPExceptionMixin):
+    detail = "This expansion cannot be played yet"
+    error_code = "expansion_not_available"
+    status_code = 409
+
+
 class BotsNotAllowedError(HTTPExceptionMixin):
     detail = "The settings of this room allow no bots"
     error_code = "bots_not_allowed"

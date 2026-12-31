@@ -7,12 +7,12 @@ const LONGEST_ROAD_SMALLEST: u8 = 5
 /// not pass through a building of another player (R-LONG-1 to R-LONG-3).
 pub fn longest_road_length(buildings: [Option<Building>], roads: [Option<u8>], seat: u8) -> u8 {
     let best: u8 = 0
-    let large = is_large(roads.len())
-    let used: [bool; 109] = [false; 109]
+    let frame = frame_of(roads.len())
+    let used: [bool; 254] = [false; 254]
     for edge in 0..roads.len().to_u8() {
         if roads[edge] != .Some(seat) { continue }
         used[edge] = true
-        for end in edge_corners(large, edge) { best = std.num.max(best, longest_road_from(buildings, roads, seat, end, mut used) + 1) }
+        for end in edge_corners(frame, edge) { best = std.num.max(best, longest_road_from(buildings, roads, seat, end, mut used) + 1) }
         used[edge] = false
     }
     best
@@ -22,11 +22,11 @@ pub fn longest_road_length(buildings: [Option<Building>], roads: [Option<u8>], s
 priv fn longest_road_from(buildings: [Option<Building>], roads: [Option<u8>], seat: u8, corner: u8, mut used: [bool]) -> u8 {
     if buildings[corner] is .Some(building) && building.seat != seat { return 0 }
     let best: u8 = 0
-    let large = is_large(roads.len())
-    for edge in corner_edges(large, corner) {
+    let frame = frame_of(roads.len())
+    for edge in corner_edges(frame, corner) {
         if used[edge] || roads[edge] != .Some(seat) { continue }
         used[edge] = true
-        best = std.num.max(best, longest_road_from(buildings, roads, seat, edge_far_end(large, edge, corner), mut used) + 1)
+        best = std.num.max(best, longest_road_from(buildings, roads, seat, edge_far_end(frame, edge, corner), mut used) + 1)
         used[edge] = false
     }
     best

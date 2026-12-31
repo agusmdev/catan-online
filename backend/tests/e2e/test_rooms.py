@@ -501,7 +501,13 @@ def test_new_settings_ask_everybody_again(ana: Player, beto: Player) -> None:
     same = _changed(_put(ana, room, "settings", **ROOM_SETTINGS))
     assert same["seats"][1]["occupant"]["ready"] is True
 
-    new = {"board": "fixed", "players": 4, "turn_seconds": None, "bots": "easy"}
+    new = {
+        "board": "fixed",
+        "expansion": None,
+        "players": 4,
+        "turn_seconds": None,
+        "bots": "easy",
+    }
     changed = _changed(_put(ana, room, "settings", **new))
     assert changed["settings"] == new
     assert changed["seats"][1]["occupant"]["ready"] is False

@@ -17,7 +17,8 @@ const points = (value: number) => count(value, { one: 'punto', other: 'puntos' }
 const cards = (value: number) => count(value, { one: 'carta', other: 'cartas' })
 
 /** "Tiraste" or "Ana tiró" */
-const did = (who: Who, mine: string, theirs: string) => (who.me ? mine : `${who.name} ${theirs}`)
+export const did = (who: Who, mine: string, theirs: string) =>
+  who.me ? mine : `${who.name} ${theirs}`
 /** "a ti", "a Ana" */
 const to = (who: Who) => (who.me ? 'a ti' : `a ${who.name}`)
 const withWho = (who: Who) => (who.me ? 'contigo' : `con ${who.name}`)
@@ -209,7 +210,7 @@ export const status = (terms: Terms) => {
       /** `place`: null when the board is not at hand. */
       robber_moved: (
         who: Who,
-        place: { terrain: Terrain | 'desert'; disc: number | null } | null
+        place: { terrain: Terrain | 'desert' | 'sea' | 'fair'; disc: number | null } | null
       ) => {
         const moved = `${did(who, 'Moviste', 'movió')} ${terms.robber.the}`
         if (!place) return `${moved}.`

@@ -15,7 +15,7 @@ import type { BoardProps } from '@/features/board/Board'
 import { clearWidth, type BoardTarget } from '@/features/board/aim'
 import { focusByArrow } from '@/features/board/arrows'
 import type { Insets } from '@/features/board/camera'
-import { LARGE, layoutOf, placeKey, type Bounds, type Point } from '@/features/board/geometry'
+import { SMALL, layoutOf, placeKey, type Bounds, type Point } from '@/features/board/geometry'
 import { attachGestures, type PointerKind } from '@/features/board/gestures'
 import { toolsOver } from '@/features/board/room'
 import { ZoomControls } from '@/features/board/ZoomControls'
@@ -92,7 +92,7 @@ export default function Board3D({
   })
   const [lifts] = useState(() => new Lifts())
   const [show] = useState(() => new Show(camera))
-  const models = useModels(level, island === LARGE, () => onFail('missing'))
+  const models = useModels(level, island !== SMALL, () => onFail('missing'))
   const [pace] = useState(() => new Pace())
   const hasPicture = useSyncExternalStore(pace.subscribe, pace.hasPicture)
   const hasIsland = models.hasIsland()

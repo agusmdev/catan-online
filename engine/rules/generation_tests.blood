@@ -27,7 +27,7 @@ fn generation_test_new(mode: BoardMode, colours: Vec<Colour>, move bytes: Vec<u8
 fn generation_test_land(terrain: ResourceTerrain, number: u8) -> HexContent { .Land { terrain, number } }
 
 fn generation_test_port(a: u8, b: u8, resource: Option<Resource>) -> Port {
-    let edge = edge_between(false, a, b) ?? 99
+    let edge = edge_between(.Small, a, b) ?? 99
     if resource is .Some(one) { .Resource { edge, resource: one } } else { .Any(edge) }
 }
 
@@ -76,7 +76,7 @@ test "fixed: pieces and hands follow the colour, not the seat (R-FIX-5, R-FIX-7)
     for seat in 0..4u8 {
         assert pieces_on_board(state.buildings, state.roads, seat) == Pieces { roads: 2, settlements: 2, cities: 0 }
         for corner in settlements[seat] { assert state.buildings[corner] == .Some(Building { seat, piece: .Settlement }) }
-        for ends in roads[seat] { assert state.roads[edge_between(false, ends[0], ends[1]) ?? 0] == .Some(seat) }
+        for ends in roads[seat] { assert state.roads[edge_between(.Small, ends[0], ends[1]) ?? 0] == .Some(seat) }
         assert state.players[seat].resources.by == hands[seat]
     }
     assert state.supply.by == [18, 15, 17, 15, 18]
@@ -86,7 +86,7 @@ test "fixed with 3 players has no white pieces (R-FIX-6)" {
     let state = generation_test_new(.Fixed, [.Orange, .Blue, .Red], generation_test_bytes(13))
     assert generation_test_is_new(state, 3)
     for corner in [41u8, 29] { assert state.buildings[corner].is_none() }
-    assert state.roads[edge_between(false, 41, 45) ?? 0].is_none() && state.roads[edge_between(false, 29, 34) ?? 0].is_none()
+    assert state.roads[edge_between(.Small, 41, 45) ?? 0].is_none() && state.roads[edge_between(.Small, 29, 34) ?? 0].is_none()
     let buildings: u64 = 0
     for spot in state.buildings {
         if spot.is_some() { buildings += 1 }

@@ -62,6 +62,7 @@ def test_a_room_shows_its_settings_and_seats(
         "invite_code": "CDFGHJKM",
         "host_id": ana.id,
         "board": "variable",
+        "expansion": None,
         "players": 4,
         "turn_seconds": 90,
         "bots": "hard",

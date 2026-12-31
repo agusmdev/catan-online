@@ -1,0 +1,55 @@
+/// Ships (R-MAR-10 to R-MAR-12): the second kind of route.
+namespace engine
+
+/// Each player has this many (R-MAR-10).
+pub const MAREAS_SHIPS: u8 = 15
+/// 1 wood and 1 wool (R-MAR-10).
+pub const MAREAS_COST_SHIP: ResourceCounts = ResourceCounts { by: [1, 0, 1, 0, 0] }
+
+pub fn mareas_ships_built(ships: [Option<u8>], seat: u8) -> u8 {
+    let count: u8 = 0
+    for ship in ships {
+        if ship == .Some(seat) { count += 1 }
+    }
+    count
+}
+
+/// Whether there is water on at least one side. The sea goes on around the frame (R-MAR-3).
+pub fn mareas_edge_at_sea(hexes: [HexContent], edge: u8) -> bool {
+    let sides = edge_hexes(frame_of(hexes.len()), edge)
+    if sides.len() == 1 { return true }
+    for hex in sides {
+        if hexes[hex] == .Sea { return true }
+    }
+    false
+}
+
+/// Whether a ship on the edge would leave from an own building or go on from an own ship (R-MAR-12).
+priv fn mareas_joins_ships(buildings: [Option<Building>], ships: [Option<u8>], seat: u8, edge: u8) -> bool {
+    let frame = frame_of(ships.len())
+    for end in edge_corners(frame, edge) {
+        if buildings[end] is .Some(building) {
+            if building.seat == seat { return true }
+            continue
+        }
+        for near in corner_edges(frame, end) {
+            if near != edge && ships[near] == .Some(seat) { return true }
+        }
+    }
+    false
+}
+
+pub fn mareas_ship_check(view: SeatView, ships: [Option<u8>], edge: u8) -> Checks {
+    let all = view.public
+    if edge >= all.roads.len() { return Checks { malformed_move: .Some("O-MOVE-1") } }
+    let place = if all.roads[edge].is_some() || ships[edge].is_some() || !mareas_edge_at_sea(all.board.hexes, edge) {
+        broken(true, "R-MAR-11")
+    } else {
+        broken(!mareas_joins_ships(all.buildings, ships, view.seat, edge), "R-MAR-12")
+    }
+    Checks {
+        nothing_left: broken(mareas_ships_built(ships, view.seat) >= MAREAS_SHIPS, "R-MAR-10")
+        illegal_target: place
+        not_enough_cards: broken(!view.own.resources.holds(MAREAS_COST_SHIP), "R-MAR-10")
+    }
+}

@@ -81,22 +81,22 @@
       "maximum": 5
     },
     "Hex": {
-      "description": "Hex number: by row from the top, left to right (rules.md section 3).",
+      "description": "Hex number: by row from the top, left to right (rules.md section 3). How many there are depends on the frame of the board.",
       "type": "integer",
       "minimum": 0,
-      "maximum": 29
+      "maximum": 99
     },
     "Corner": {
       "description": "Corner number: by height from the top, then left to right (rules.md section 3).",
       "type": "integer",
       "minimum": 0,
-      "maximum": 79
+      "maximum": 253
     },
     "Edge": {
       "description": "Edge number: edges `a-b` with a < b, in ascending order of (a, b) (rules.md section 3). contracts/board.json has the corners of each.",
       "type": "integer",
       "minimum": 0,
-      "maximum": 108
+      "maximum": 253
     },
     "Colour": {
       "description": "Piece colour. It only affects the board in the `fixed` setup (R-FIX-5). Green and brown came with the large board (R-BIG-7).",
@@ -266,15 +266,34 @@
         ]
       }
     },
+    "MareasScenario": {
+      "description": "The board and the goal of a game of Mareas (R-MAR-1).",
+      "type": "string",
+      "enum": ["dos_orillas"]
+    },
+    "MareasChoice": {
+      "description": "The game is played with Mareas.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "mareas"},
+        "scenario": {"$ref": "#/$defs/MareasScenario", "description": "R-MAR-1."}
+      },
+      "required": ["type", "scenario"],
+      "additionalProperties": false
+    },
+    "ExpansionChoice": {
+      "description": "Which expansion a game uses, with the options of that expansion. A game has one or none (O-EXP-1).",
+      "oneOf": [{"$ref": "#/$defs/MareasChoice"}]
+    },
     "NewEntropy": {
-      "description": "Secret random bytes as lower case hex: 192 for 3 or 4 players, 416 for 5 or 6 (O-RAND-1, O-RAND-3, O-BIG-3). Extra bytes are ignored (O-RAND-6).",
+      "description": "Secret random bytes as lower case hex: 192 for 3 or 4 players, 416 for 5 or 6 (O-RAND-1, O-RAND-3, O-BIG-3). Extra bytes are ignored (O-RAND-6). An expansion may need more (O-EXP-5).",
       "x-audience": "server",
       "type": "string",
       "pattern": "^([0-9a-f]{2})*$",
       "minLength": 384
     },
     "ApplyEntropy": {
-      "description": "8 new secret random bytes as lower case hex, for every move (O-RAND-1, O-RAND-5). Extra bytes are ignored (O-RAND-6).",
+      "description": "8 new secret random bytes as lower case hex, for every move (O-RAND-1, O-RAND-5). Extra bytes are ignored (O-RAND-6). An expansion may need more (O-EXP-5).",
       "x-audience": "server",
       "type": "string",
       "pattern": "^([0-9a-f]{2})*$",
@@ -298,9 +317,29 @@
       "required": ["type"],
       "additionalProperties": false
     },
+    "SeaHex": {
+      "description": "Open water: no resource and no disc. No road or settlement stands where all hexes around are sea (O-EXP-6). Only boards of expansions have it.",
+      "type": "object",
+      "properties": {"type": {"const": "sea"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "FairHex": {
+      "description": "A fair: it produces cards of the kind each player chooses (R-MAR-20). Only Mareas has it.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "fair"},
+        "number": {"$ref": "#/$defs/DiscNumber", "description": "Its disc."}
+      },
+      "required": ["type", "number"],
+      "additionalProperties": false
+    },
     "HexContent": {
       "description": "What lies on one hex.",
-      "oneOf": [{"$ref": "#/$defs/LandHex"}, {"$ref": "#/$defs/DesertHex"}]
+      "oneOf": [
+        {"$ref": "#/$defs/LandHex"}, {"$ref": "#/$defs/DesertHex"}, {"$ref": "#/$defs/SeaHex"},
+        {"$ref": "#/$defs/FairHex"}
+      ]
     },
     "ThreeToOnePort": {
       "description": "3 cards of any one resource for 1 (R-TRADE-9).",
@@ -341,15 +380,15 @@
           "type": "array",
           "items": {"$ref": "#/$defs/HexContent"},
           "minItems": 19,
-          "maxItems": 30,
-          "description": "Indexed by hex number (R-COMP-2): 19, or 30 on the large board (R-BIG-1)."
+          "maxItems": 100,
+          "description": "Indexed by hex number (R-COMP-2): 19, or 30 on the large board (R-BIG-1). An expansion may use another frame of board.json."
         },
         "ports": {
           "type": "array",
           "items": {"$ref": "#/$defs/Port"},
-          "minItems": 9,
-          "maxItems": 11,
-          "description": "In ascending order of edge: 9 (R-COMP-8), or 11 on the large board (R-BIG-4)."
+          "minItems": 0,
+          "maxItems": 20,
+          "description": "In ascending order of edge: 9 (R-COMP-8), or 11 on the large board (R-BIG-4). An expansion may have another number."
         }
       },
       "required": ["hexes", "ports"],
@@ -565,6 +604,62 @@
       "required": ["number", "first", "active", "development_played"],
       "additionalProperties": false
     },
+    "GoodsOwed": {
+      "description": "Cards that a seat still has to choose at a fair.",
+      "type": "object",
+      "properties": {
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who chooses."},
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60,
+          "description": "How many are left (R-MAR-21)."
+        }
+      },
+      "required": ["seat", "count"],
+      "additionalProperties": false
+    },
+    "MareasPhaseChooseGood": {
+      "description": "A fair produced: each of these seats chooses its cards, one at a time and in any order (R-MAR-21).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "choose_good"},
+        "dice": {"$ref": "#/$defs/Dice", "description": "The roll of this turn."},
+        "owed": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/GoodsOwed"},
+          "minItems": 1,
+          "maxItems": 6,
+          "description": "Who still chooses, in ascending order."
+        }
+      },
+      "required": ["type", "dice", "owed"],
+      "additionalProperties": false
+    },
+    "MareasPhase": {
+      "description": "What a game of Mareas waits for, beyond the phases of the base game.",
+      "oneOf": [{"$ref": "#/$defs/MareasPhaseChooseGood"}]
+    },
+    "MareasPhases": {
+      "description": "A phase of Mareas.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "mareas"},
+        "phase": {"$ref": "#/$defs/MareasPhase", "description": "Which one."}
+      },
+      "required": ["type", "phase"],
+      "additionalProperties": false
+    },
+    "ExpansionPhase": {
+      "description": "A phase that belongs to an expansion, in the state.",
+      "x-audience": "server",
+      "oneOf": [{"$ref": "#/$defs/MareasPhases"}]
+    },
+    "ExpansionViewPhase": {
+      "description": "A phase that belongs to an expansion, in a view.",
+      "x-audience": "everyone",
+      "oneOf": [{"$ref": "#/$defs/MareasPhases"}]
+    },
     "DiscardOwed": {
       "description": "A discard that is still owed.",
       "type": "object",
@@ -690,6 +785,18 @@
       "required": ["type", "turn", "remaining", "resume"],
       "additionalProperties": false
     },
+    "PhaseExpansion": {
+      "description": "A phase of the expansion (O-EXP-3).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "expansion"},
+        "turn": {"$ref": "#/$defs/Turn", "description": "The current turn."},
+        "phase": {"$ref": "#/$defs/ExpansionPhase", "description": "What it waits for."}
+      },
+      "required": ["type", "turn", "phase"],
+      "additionalProperties": false
+    },
     "PhaseFinished": {
       "description": "The game is over. The winner is the active player (R-WIN-2).",
       "x-audience": "server",
@@ -798,6 +905,18 @@
       "required": ["type", "turn", "remaining", "resume"],
       "additionalProperties": false
     },
+    "ViewPhaseExpansion": {
+      "description": "A phase of the expansion (O-EXP-3). `must_act` says who acts.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "expansion"},
+        "turn": {"$ref": "#/$defs/PublicTurn", "description": "The current turn."},
+        "phase": {"$ref": "#/$defs/ExpansionViewPhase", "description": "What it waits for."}
+      },
+      "required": ["type", "turn", "phase"],
+      "additionalProperties": false
+    },
     "ViewPhaseFinished": {
       "description": "The game is over. The winner is the active player (R-WIN-2).",
       "x-audience": "everyone",
@@ -824,7 +943,8 @@
         {"$ref": "#/$defs/PhaseFirstPlayer"}, {"$ref": "#/$defs/PhaseSetupSettlement"},
         {"$ref": "#/$defs/PhaseSetupRoad"}, {"$ref": "#/$defs/PhaseRoll"}, {"$ref": "#/$defs/PhaseDiscard"},
         {"$ref": "#/$defs/PhaseMoveRobber"}, {"$ref": "#/$defs/PhaseSteal"}, {"$ref": "#/$defs/PhaseMain"},
-        {"$ref": "#/$defs/PhaseRoadBuilding"}, {"$ref": "#/$defs/PhaseFinished"}
+        {"$ref": "#/$defs/PhaseRoadBuilding"}, {"$ref": "#/$defs/PhaseExpansion"},
+        {"$ref": "#/$defs/PhaseFinished"}
       ]
     },
     "ViewPhase": {
@@ -840,6 +960,7 @@
         {"$ref": "#/$defs/ViewPhaseSteal"},
         {"$ref": "#/$defs/ViewPhaseMain"},
         {"$ref": "#/$defs/ViewPhaseRoadBuilding"},
+        {"$ref": "#/$defs/ViewPhaseExpansion"},
         {"$ref": "#/$defs/ViewPhaseFinished"}
       ]
     },
@@ -858,6 +979,52 @@
       "required": ["resources", "development", "played"],
       "additionalProperties": false
     },
+    "MareasState": {
+      "description": "What Mareas adds to the state.",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "mareas"},
+        "scenario": {"$ref": "#/$defs/MareasScenario", "description": "R-MAR-1."},
+        "ships": {
+          "type": "array",
+          "items": {"anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}]},
+          "minItems": 72,
+          "maxItems": 254,
+          "description": "Indexed by edge number: the owner of the ship, or null (R-MAR-10)."
+        }
+      },
+      "required": ["type", "scenario", "ships"],
+      "additionalProperties": false
+    },
+    "MareasView": {
+      "description": "What Mareas shows to everyone.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "mareas"},
+        "scenario": {"$ref": "#/$defs/MareasScenario", "description": "R-MAR-1."},
+        "ships": {
+          "type": "array",
+          "items": {"anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}]},
+          "minItems": 72,
+          "maxItems": 254,
+          "description": "Indexed by edge number: the owner of the ship, or null (R-MAR-10)."
+        }
+      },
+      "required": ["type", "scenario", "ships"],
+      "additionalProperties": false
+    },
+    "ExpansionState": {
+      "description": "The part of the state that belongs to the expansion.",
+      "x-audience": "server",
+      "oneOf": [{"$ref": "#/$defs/MareasState"}]
+    },
+    "ExpansionView": {
+      "description": "The part of the view that belongs to the expansion.",
+      "x-audience": "everyone",
+      "oneOf": [{"$ref": "#/$defs/MareasView"}]
+    },
     "State": {
       "description": "The whole game. It holds hidden cards and the deck: it never leaves the server. Send `View` instead.",
       "x-audience": "server",
@@ -871,14 +1038,14 @@
           "type": "array",
           "items": {"anyOf": [{"$ref": "#/$defs/Building"}, {"type": "null"}]},
           "minItems": 54,
-          "maxItems": 80,
+          "maxItems": 254,
           "description": "Indexed by corner number; null is an empty corner (R-BLD-5, R-BLD-7)."
         },
         "roads": {
           "type": "array",
           "items": {"anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}]},
           "minItems": 72,
-          "maxItems": 109,
+          "maxItems": 254,
           "description": "Indexed by edge number: the owner of the road, or null (R-BLD-3)."
         },
         "players": {
@@ -898,7 +1065,11 @@
           "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
           "description": "Holder of `largest_army`, or null (R-ARMY-1, R-ARMY-2)."
         },
-        "phase": {"$ref": "#/$defs/Phase", "description": "What the game waits for."}
+        "phase": {"$ref": "#/$defs/Phase", "description": "What the game waits for."},
+        "expansion": {
+          "$ref": "#/$defs/ExpansionState",
+          "description": "The expansion of this game. The base game does not have this key (O-EXP-2)."
+        }
       },
       "required": [
         "rules_version", "config", "board", "robber", "buildings", "roads", "players", "supply", "deck",
@@ -1032,14 +1203,14 @@
           "type": "array",
           "items": {"anyOf": [{"$ref": "#/$defs/Building"}, {"type": "null"}]},
           "minItems": 54,
-          "maxItems": 80,
+          "maxItems": 254,
           "description": "Indexed by corner number; null is an empty corner (R-BLD-5, R-BLD-7)."
         },
         "roads": {
           "type": "array",
           "items": {"anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}]},
           "minItems": 72,
-          "maxItems": 109,
+          "maxItems": 254,
           "description": "Indexed by edge number: the owner of the road, or null (R-BLD-3)."
         },
         "players": {
@@ -1072,6 +1243,10 @@
           "maxItems": 6,
           "uniqueItems": true,
           "description": "The seats the game waits for, ascending. Their clocks run (O-TIME-1). Empty only in `finished`. In `main` that is the active player; opponents may answer trades without being listed (O-TIME-3)."
+        },
+        "expansion": {
+          "$ref": "#/$defs/ExpansionView",
+          "description": "The expansion of this game. The base game does not have this key (O-EXP-2)."
         }
       },
       "required": [
@@ -1420,6 +1595,54 @@
       "required": ["type"],
       "additionalProperties": false
     },
+    "MareasMoveBuildShip": {
+      "description": "Build a ship (R-MAR-10 to R-MAR-12).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "build_ship"},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where."}
+      },
+      "required": ["type", "edge"],
+      "additionalProperties": false
+    },
+    "MareasMoveChooseGood": {
+      "description": "Take one of the cards that a fair owes (R-MAR-21).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "choose_good"},
+        "resource": {"$ref": "#/$defs/Resource", "description": "Which card."}
+      },
+      "required": ["type", "resource"],
+      "additionalProperties": false
+    },
+    "MareasMove": {
+      "description": "Every move that Mareas adds.",
+      "oneOf": [{"$ref": "#/$defs/MareasMoveBuildShip"}, {"$ref": "#/$defs/MareasMoveChooseGood"}]
+    },
+    "MareasMoves": {
+      "description": "A move of Mareas.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "mareas"},
+        "move": {"$ref": "#/$defs/MareasMove", "description": "Which one."}
+      },
+      "required": ["type", "move"],
+      "additionalProperties": false
+    },
+    "ExpansionMove": {
+      "description": "A move that belongs to an expansion.",
+      "oneOf": [{"$ref": "#/$defs/MareasMoves"}]
+    },
+    "MoveExpansion": {
+      "description": "A move of the expansion of this game (O-EXP-3). In a game without that expansion it is malformed.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "expansion"},
+        "move": {"$ref": "#/$defs/ExpansionMove", "description": "Which one."}
+      },
+      "required": ["type", "move"],
+      "additionalProperties": false
+    },
     "Move": {
       "description": "Every move of rules.md section 14. The seat that moves is beside it in `ApplyInput`, never inside.",
       "oneOf": [
@@ -1434,7 +1657,7 @@
         {"$ref": "#/$defs/MoveCancelOffer"}, {"$ref": "#/$defs/MoveConfirmTrade"},
         {"$ref": "#/$defs/MoveEndTurn"}, {"$ref": "#/$defs/MoveAcceptTrade"},
         {"$ref": "#/$defs/MoveDeclineTrade"}, {"$ref": "#/$defs/MoveProposeTrade"},
-        {"$ref": "#/$defs/MoveWithdrawProposal"}
+        {"$ref": "#/$defs/MoveWithdrawProposal"}, {"$ref": "#/$defs/MoveExpansion"}
       ]
     },
     "EventFirstPlayerRolled": {
@@ -1880,6 +2103,62 @@
       "required": ["type", "award", "previous", "holder"],
       "additionalProperties": false
     },
+    "MareasEventShipBuilt": {
+      "description": "A ship was built.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "ship_built"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who did it."},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where."}
+      },
+      "required": ["type", "seat", "edge"],
+      "additionalProperties": false
+    },
+    "MareasEventGoodChosen": {
+      "description": "A seat took a card from a fair (R-MAR-21).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "good_chosen"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "resource": {"$ref": "#/$defs/Resource", "description": "What it took."}
+      },
+      "required": ["type", "seat", "resource"],
+      "additionalProperties": false
+    },
+    "MareasEvent": {
+      "description": "Every event that Mareas adds.",
+      "x-audience": "everyone",
+      "oneOf": [{"$ref": "#/$defs/MareasEventShipBuilt"}, {"$ref": "#/$defs/MareasEventGoodChosen"}]
+    },
+    "MareasEvents": {
+      "description": "An event of Mareas.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "mareas"},
+        "event": {"$ref": "#/$defs/MareasEvent", "description": "What happened."}
+      },
+      "required": ["type", "event"],
+      "additionalProperties": false
+    },
+    "ExpansionEvent": {
+      "description": "An event that belongs to an expansion, for everyone.",
+      "x-audience": "everyone",
+      "oneOf": [{"$ref": "#/$defs/MareasEvents"}]
+    },
+    "EventExpansion": {
+      "description": "Something of the expansion happened (O-EXP-3).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "expansion"},
+        "event": {"$ref": "#/$defs/ExpansionEvent", "description": "What."}
+      },
+      "required": ["type", "event"],
+      "additionalProperties": false
+    },
     "EventGameFinished": {
       "description": "The game ended (R-WIN-2). It is always the last event.",
       "x-audience": "everyone",
@@ -1929,6 +2208,7 @@
         {"$ref": "#/$defs/EventProposalWithdrawn"},
         {"$ref": "#/$defs/EventTradeCompleted"},
         {"$ref": "#/$defs/EventAwardChanged"},
+        {"$ref": "#/$defs/EventExpansion"},
         {"$ref": "#/$defs/EventGameFinished"}
       ]
     },
@@ -1963,6 +2243,7 @@
         {"$ref": "#/$defs/EventProposalWithdrawn"},
         {"$ref": "#/$defs/EventTradeCompleted"},
         {"$ref": "#/$defs/EventAwardChanged"},
+        {"$ref": "#/$defs/EventExpansion"},
         {"$ref": "#/$defs/EventGameFinished"},
         {"$ref": "#/$defs/EventTheftSeen"},
         {"$ref": "#/$defs/EventDevelopmentBoughtSeen"}
@@ -2122,7 +2403,11 @@
       "type": "object",
       "properties": {
         "config": {"$ref": "#/$defs/Config", "description": "Rules config and seats."},
-        "entropy": {"$ref": "#/$defs/NewEntropy", "description": "For board and deck."}
+        "entropy": {"$ref": "#/$defs/NewEntropy", "description": "For board and deck."},
+        "expansion": {
+          "$ref": "#/$defs/ExpansionChoice",
+          "description": "The expansion of this game. Leave the key out for the base game (O-EXP-2)."
+        }
       },
       "required": ["config", "entropy"],
       "additionalProperties": false
@@ -2470,6 +2755,42 @@
       "required": ["hexes", "corners", "edges", "coast_corners", "coast_edges", "port_edges"],
       "additionalProperties": false
     },
+    "BoardFrames": {
+      "description": "Hexes in each row, from the top, of every frame that a board can have. The rest of the geometry follows from them (rules.md section 3).",
+      "type": "object",
+      "properties": {
+        "small": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 1, "maximum": 12},
+          "minItems": 5,
+          "maxItems": 12,
+          "description": "3 and 4 players (R-COMP-2)."
+        },
+        "large": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 1, "maximum": 12},
+          "minItems": 5,
+          "maxItems": 12,
+          "description": "5 and 6 players (R-BIG-1)."
+        },
+        "mareas_small": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 1, "maximum": 12},
+          "minItems": 5,
+          "maxItems": 12,
+          "description": "Mareas with 3 and 4 players (R-MAR-2)."
+        },
+        "mareas_large": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 1, "maximum": 12},
+          "minItems": 5,
+          "maxItems": 12,
+          "description": "Mareas with 5 and 6 players (R-MAR-2)."
+        }
+      },
+      "required": ["small", "large", "mareas_small", "mareas_large"],
+      "additionalProperties": false
+    },
     "BoardData": {
       "description": "contracts/board.json: facts that never change, so that nobody types them again. `x` counts half hex widths and `y` half side lengths, downwards, so every point is an integer: for a side of `s` pixels draw at (x * s * sqrt(3) / 2, y * s / 2).",
       "type": "object",
@@ -2524,11 +2845,12 @@
           "minimum": 1,
           "description": "Points that win the game (R-WIN-2)."
         },
-        "large": {"$ref": "#/$defs/LargeBoardData", "description": "The board for 5 and 6 players."}
+        "large": {"$ref": "#/$defs/LargeBoardData", "description": "The board for 5 and 6 players."},
+        "frames": {"$ref": "#/$defs/BoardFrames"}
       },
       "required": [
         "hexes", "corners", "edges", "coast_corners", "coast_edges", "terrain_resources", "costs", "pips",
-        "pieces", "points_to_win", "large"
+        "pieces", "points_to_win", "large", "frames"
       ],
       "additionalProperties": false
     }

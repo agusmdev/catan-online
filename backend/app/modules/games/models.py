@@ -32,7 +32,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
 from app.database.mixins import TimestampMixin
-from app.engine.contract import BoardMode, Colour, Config
+from app.engine.contract import BoardMode, Colour, Config, ExpansionChoice
 from app.modules.games.invite_code import INVITE_CODE_LENGTH
 from app.modules.games.secrets import SecretBinary, SecretJSON
 from app.user.models import User
@@ -117,6 +117,10 @@ class Game(TimestampMixin, Base):
             "(status = 'finished') = (winner_seat IS NOT NULL)", name="winner"
         ),
         CheckConstraint("winner_seat BETWEEN 0 AND players - 1", name="winner_seat"),
+        # Ranked games are the base game (O-EXP-7).
+        CheckConstraint(
+            "expansion IS NULL OR kind = 'private'", name="ranked_without_expansion"
+        ),
         # An ended game gives its code back and waits for nobody.
         CheckConstraint(
             "invite_code IS NULL OR status IN ('lobby', 'running')", name="invite_code"
@@ -158,6 +162,8 @@ class Game(TimestampMixin, Base):
     )
 
     board: Mapped[BoardMode] = mapped_column(_board_type)
+    # With its options, as ``engine_new`` takes it (O-EXP-1). NULL: the base game.
+    expansion: Mapped[ExpansionChoice | None] = mapped_column(JSON(none_as_null=True))
     players: Mapped[int] = mapped_column(SmallInteger)
     turn_seconds: Mapped[int | None] = mapped_column(SmallInteger)  # NULL: no timer
     # Whether people with the link may watch without a seat, some time later

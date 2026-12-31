@@ -28,12 +28,12 @@ test "placement: the distance rule and connections (R-BLD-4 to R-BLD-6)" {
     let state = fixture_main()
     assert !corner_keeps_distance(state.buildings, 36) && corner_keeps_distance(state.buildings, 0)
     assert corner_on_own_road(state.roads, 0, 36) && !corner_on_own_road(state.roads, 1, 36)
-    let on = edge_between(false, 36, 41) ?? 99
+    let on = edge_between(.Small, 36, 41) ?? 99
     assert edge_joins_network(state.buildings, state.roads, 0, on)
     // 41 has a building of seat 3, so seat 0 cannot go on from there, but can still reach it from 36.
     state.roads[on] = .Some(0)
-    assert !edge_joins_network(state.buildings, state.roads, 0, edge_between(false, 41, 46) ?? 99)
-    assert road_possible(state.buildings, state.roads, 0)
+    assert !edge_joins_network(state.buildings, state.roads, 0, edge_between(.Small, 41, 46) ?? 99)
+    assert road_possible(state, 0)
 }
 
 test "impossible states are refused, not trusted" {

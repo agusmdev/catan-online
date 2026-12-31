@@ -43,7 +43,7 @@ pub fn table_allows(state: engine.State, memory: Memory, seat: u8, kind: engine.
             if is_card(kind) { return memory.played == 0 }
             kind is .BuildRoad | .BuildSettlement | .BuildCity | .BuyDevelopment | .TradeSupply | .OfferTrade | .CancelOffer | .ConfirmTrade | .EndTurn
         }
-        .Finished { .. } => false
+        .Expansion { .. } | .Finished { .. } => false
     }
 }
 
@@ -56,6 +56,7 @@ pub fn turn_of(phase: engine.Phase) -> Option<engine.Turn> {
         .Steal { turn, .. } => .Some(turn)
         .Main { turn, .. } => .Some(turn)
         .RoadBuilding { turn, .. } => .Some(turn)
+        .Expansion { turn, .. } => .Some(turn)
         .Finished { turn } => .Some(turn)
     }
 }
@@ -211,6 +212,7 @@ pub fn table_next(before: engine.State, memory: Memory, seat: u8, move_: engine.
                 .Main { turn: now, dice: rolled, trade }
             }
         }
+        .Expansion { .. } => before.phase.clone()
         .Finished { turn } => .Finished(turn)
     }
     // R-WIN-2, R-WIN-5: only the player whose turn it now is can win.

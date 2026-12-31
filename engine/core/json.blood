@@ -99,6 +99,38 @@ pub fn Reader.field(mut r: Reader, mut o: Object, name: str) fails { Bad } {
     fail Bad {}
 }
 
+/// Whether the object has this key, which may be missing. If so it goes to the value. No later key may be asked
+/// for after one that is missing, except such as this.
+pub fn Reader.has_field(mut r: Reader, mut o: Object, name: str) -> bool fails { Bad } {
+    let before = r.at
+    if o.found == 0 {
+        let next = r.peek()
+        if next == '}' { return false }
+        if o.taken > 0 && next != ',' { fail Bad {} }
+        // Written in the order of the contract, it comes next.
+        let probe = r
+        if o.taken > 0 { probe.at += 1 }
+        if probe.word(name) {
+            r.at = probe.at
+            o.taken += 1
+            r.byte(':')?
+            return true
+        }
+        r.index(mut o)?
+    }
+    for i in 0..o.found {
+        r.at = o.keys[i].to_u64()
+        if r.word(name) {
+            o.taken += 1
+            r.byte(':')?
+            return true
+        }
+    }
+    // Reader.close looks at how the last value ended.
+    r.at = before
+    false
+}
+
 priv fn Reader.index(mut r: Reader, mut o: Object) fails { Bad } {
     r.at = o.start
     while true {

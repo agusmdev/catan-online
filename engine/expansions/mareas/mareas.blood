@@ -1,0 +1,76 @@
+/// Mareas: ships and islands (rules.md section 19). What expansions/dispatch.blood asks, and which file answers.
+namespace engine
+
+priv fn mareas_seen_ships(all: PublicView) -> Vec<Option<u8>> {
+    let .Some(part) = all.expansion else { return [] }
+    let .Mareas { ships, .. } = part else { return [] }
+    ships.clone()
+}
+
+/// Phase and seat, then the checks of the move, in the order of O-MOVE-1.
+pub fn mareas_check(view: SeatView, move_: MareasMove) fails { Refusal } {
+    let checks = match move_ {
+        .BuildShip { edge } => {
+            order_in_main(view)?
+            mareas_ship_check(view, mareas_seen_ships(view.public), edge)
+        }
+        .ChooseGood { resource } => {
+            let .Expansion { phase, .. } = view.public.phase else { fail Refusal { code: .WrongPhase, rule: "O-MOVE-1" } }
+            let .Mareas { phase: one } = phase else { fail Refusal { code: .WrongPhase, rule: "O-MOVE-1" } }
+            if mareas_owed_to(one, view.seat) == 0 { fail Refusal { code: .SeatMayNotAct, rule: "R-MAR-21" } }
+            Checks { supply_empty: broken(view.public.supply.by[resource.index()] == .None, "R-MAR-22") }
+        }
+    }
+    if checks.first() is .Some(refusal) { fail Refusal { code: refusal.code, rule: refusal.rule.clone() } }
+}
+
+pub fn mareas_apply(mut s: Step, move_: MareasMove) {
+    match move_ {
+        .BuildShip { edge } => {
+            s.state.pay(s.seat, MAREAS_COST_SHIP)
+            let .Some(part) = s.state.expansion else { return }
+            let .Mareas { scenario, ships } = part else { return }
+            let after = ships.clone()
+            after[edge] = .Some(s.seat)
+            s.state.expansion = .Some(.Mareas { scenario, ships: after })
+            s.log.tell(.Expansion(.Mareas(.ShipBuilt { seat: s.seat, edge })))
+        }
+        .ChooseGood { resource } => mareas_choose(mut s, resource)
+    }
+}
+
+pub fn mareas_candidates(view: SeatView) -> Vec<MareasMove> {
+    let moves: Vec<MareasMove> = []
+    for edge in 0..view.public.roads.len().to_u8() { moves.push(.BuildShip(edge)) }
+    for resource in RESOURCE_ALL { moves.push(.ChooseGood(resource)) }
+    moves
+}
+
+/// The default at a fair: the resource the seat holds least of, the first on a tie (R-MAR-23).
+pub fn mareas_worth(view: SeatView, move_: MareasMove) -> u32 {
+    match move_ {
+        .BuildShip { .. } => 0
+        .ChooseGood { resource } => 200 - view.own.resources.of(resource).to_u32()
+    }
+}
+
+pub fn mareas_must_act(phase: MareasPhase) -> Vec<u8> {
+    match phase {
+        .ChooseGood { owed, .. } => [one.seat for one in owed]
+    }
+}
+
+pub fn mareas_bot(_view: SeatView) -> Option<Move> { .None }
+
+pub fn mareas_ships_are_sound(ships: [Option<u8>], edges: u64, seats: u64) -> bool {
+    if ships.len() != edges { return false }
+    for ship in ships {
+        if ship is .Some(seat) && seat >= seats { return false }
+    }
+    for seat in 0..seats.to_u8() {
+        if mareas_ships_built(ships, seat) > MAREAS_SHIPS { return false }
+    }
+    true
+}
+
+pub fn mareas_phase_is_sound(phase: MareasPhase, seats: u64) -> bool { seats_ascend(mareas_must_act(phase), seats) }

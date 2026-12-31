@@ -73,6 +73,7 @@ priv fn kind_of(move_: engine.Move) -> u64 {
         .DeclineTrade { .. } => 21
         .ProposeTrade { .. } => 22
         .WithdrawProposal => 23
+        .Expansion { .. } => 24
     }
 }
 
@@ -257,7 +258,7 @@ pub fn wild(state: engine.State, seat: u8, mut luck: Luck) -> engine.Move {
             .MoveRobber { .. } => 9
             .Steal { .. } => 10
             .Main { .. } => if active_of(state) == seat { [4u64, 5, 6, 7, 11, 12, 13, 14, 15, 15, 17, 18, 18][luck.below(13)] } else { 20 + luck.below(4) }
-            .Finished { .. } => kind
+            .Expansion { .. } | .Finished { .. } => kind
         }
     }
     match kind {
