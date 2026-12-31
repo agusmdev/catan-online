@@ -39,37 +39,24 @@
     },
     "robber": 18,
     "buildings": [
-      null, null, null, null, null, {"seat": 1, "piece": "settlement"}, null, null, null, null, null, null,
-      null, null, {"seat": 2, "piece": "settlement"}, null, null, null, null, null,
-      {"seat": 1, "piece": "settlement"}, null, null, null, null, null, null, null,
+      null, null, null, null, null, null, null, null, {"seat": 0, "piece": "settlement"}, null, null, null,
+      null, null, {"seat": 1, "piece": "settlement"}, null, null, {"seat": 3, "piece": "settlement"},
       {"seat": 3, "piece": "settlement"}, null, null, null, null, null, null,
-      {"seat": 0, "piece": "settlement"}, null, {"seat": 0, "piece": "settlement"}, null,
-      {"seat": 3, "piece": "settlement"}, null, null, null, null, null, null, null, null, null, null, null,
-      null, null, {"seat": 2, "piece": "settlement"}
+      {"seat": 2, "piece": "settlement"}, null, null, {"seat": 1, "piece": "settlement"}, null, null, null,
+      null, null, null, null, null, null, {"seat": 0, "piece": "settlement"},
+      {"seat": 2, "piece": "settlement"}, null, null, null, null, null, null, null, null, null, null, null,
+      null, null, null
     ],
     "roads": [
-      null, null, null, null, null, null, null, null, 1, null, null, null, null, null, null, 2, null, null,
-      null, null, null, null, null, null, null, null, null, null, null, null, null, null, 1, null, null, null,
-      null, null, null, null, null, 3, null, 0, null, null, null, 0, null, null, null, null, null, null, null,
-      null, 3, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 2
+      null, null, null, null, null, null, null, null, null, null, null, null, 0, null, null, null, null, null,
+      null, null, 3, 1, null, null, null, 3, null, null, null, null, null, 2, null, null, null, null, null,
+      null, null, null, null, 1, null, null, null, null, null, null, null, null, 2, null, null, null, 0, null,
+      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null
     ],
     "players": [
       {
         "seat": 0,
         "colour": "blue",
-        "resource_cards": 2,
-        "development_cards": 0,
-        "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
-        "roads_left": 13,
-        "settlements_left": 3,
-        "cities_left": 4,
-        "route_length": 1,
-        "public_points": 2,
-        "rates": {"wood": [3, 4], "brick": [3, 4], "wool": [3, 4], "wheat": [3, 4], "ore": [3, 4]}
-      },
-      {
-        "seat": 1,
-        "colour": "red",
         "resource_cards": 3,
         "development_cards": 0,
         "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
@@ -78,12 +65,12 @@
         "cities_left": 4,
         "route_length": 1,
         "public_points": 2,
-        "rates": {"wood": [4], "brick": [4], "wool": [4], "wheat": [2, 4], "ore": [4]}
+        "rates": {"wood": [2, 4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
       },
       {
-        "seat": 2,
-        "colour": "orange",
-        "resource_cards": 1,
+        "seat": 1,
+        "colour": "red",
+        "resource_cards": 5,
         "development_cards": 0,
         "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
         "roads_left": 13,
@@ -91,12 +78,25 @@
         "cities_left": 4,
         "route_length": 1,
         "public_points": 2,
-        "rates": {"wood": [3, 4], "brick": [3, 4], "wool": [3, 4], "wheat": [3, 4], "ore": [3, 4]}
+        "rates": {"wood": [4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
+      },
+      {
+        "seat": 2,
+        "colour": "orange",
+        "resource_cards": 4,
+        "development_cards": 0,
+        "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
+        "roads_left": 13,
+        "settlements_left": 3,
+        "cities_left": 4,
+        "route_length": 1,
+        "public_points": 2,
+        "rates": {"wood": [4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
       },
       {
         "seat": 3,
         "colour": "white",
-        "resource_cards": 4,
+        "resource_cards": 3,
         "development_cards": 0,
         "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
         "roads_left": 13,
@@ -126,8 +126,8 @@
     "must_act": [0],
     "expansion": {
       "type": "caravanas",
-      "variants": {"chronicles": true, "gentle_robber": false, "harbour_guild": false},
-      "chronicles": {"drawn": [[3, 5]], "next": "amnesty"},
+      "variants": {"chronicles": true, "truce": false, "harbour_guild": false},
+      "chronicles": {"drawn": [[3, 5]], "next": "pilgrims"},
       "event": null,
       "table": {
         "type": "fair",
