@@ -362,6 +362,7 @@ toll from 3
 toll from 4
 toll from 5
 town_feast with an empty stack
+town_feast: only for the others
 town_feast: the ale runs out
 twins that differ, INV-5
 twins that differ, INV-M6

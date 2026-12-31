@@ -134,7 +134,9 @@ class Player:
             if card == "good_seam":  # where the stack has less than the buildings yield
                 supply = referee.state["supply"]
                 ways = [m for m in ways if any(supply[c] < n for c, n in referee.yields(seat, m["move"]["move"]["edict"]["hex"]).items())] or ways
-            return luck.choice([m for m in ways if set(low) & set(m["move"]["move"]["edict"].get("cards", []))] or ways)
+            gone = [card for card in low if not referee.state["supply"].get(card)]  # a feast only for the others
+            pairs = [m for m in ways if card == "town_feast" and set(m["move"]["move"]["edict"]["cards"]) <= set(gone)]
+            return luck.choice(pairs or [m for m in ways if set(low) & set(m["move"]["move"]["edict"].get("cards", []))] or ways)
         return luck.choice(kinds[kind])
 
 
@@ -352,5 +354,13 @@ def share_cards(referee, luck):
     elif luck.random() < 0.75:
         for card in luck.choice([luck.sample(CARDS, 3), GOODS]):
             referee.gain(luck.choice(seats), {card: max(state["supply"].get(card, 0) - luck.choice([0, 0, 1, 2]), 0)})
-    if not all(state["supply"][card] for card in RESOURCES) and referee.part["board"]["fair"] != "toll" and luck.random() < 0.5:
+    if state["robber"] % 10 == 7:  # R-EDICT-5: a feast that does nothing, or something only for the others
+        part = referee.part
+        part["board"]["fair"] = "town_feast"
+        for good in ("tile", "steel"):
+            referee.gain(luck.choice(seats), {good: state["supply"].get(good, 0)})
+        if state["robber"] == 7:
+            part["ruins"] = sorted(c for s in seats for c in referee.pieces(s, "city"))
+            part["walls"] = []
+    elif not all(state["supply"][card] for card in RESOURCES) and referee.part["board"]["fair"] != "toll" and luck.random() < 0.5:
         referee.part["board"]["fair"] = "caravan"  # R-EDICT-6

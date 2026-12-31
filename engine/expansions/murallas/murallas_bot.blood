@@ -375,7 +375,12 @@ priv fn murallas_bot_edict_worth(b: BotSight, view: SeatView, all: MurallasView,
             for other in murallas_others(b.seat, b.seats) {
                 if !murallas_standing(b.buildings, all.ruins, other).is_empty() { rivals += 1 }
             }
-            bot_worth(b, goals, paid.plus(murallas_feast(cards))) - now - rivals * 25
+            // The supply may have neither: the feast is then only for the others.
+            let hand = paid
+            for good in cards {
+                if good == .Ale || view.public.supply.by[good.card().index()] != .None { hand = hand.plus(cards_of(good.card(), 1)) }
+            }
+            bot_worth(b, goals, hand) - now - rivals * 25
         }
         .AlarmBell => {
             let after = all.clone()

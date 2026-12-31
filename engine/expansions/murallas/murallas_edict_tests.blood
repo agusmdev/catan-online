@@ -196,7 +196,11 @@ test "R-CARD-7: town_feast gives 2 goods, and an ale to each opponent with a sta
     assert last.players[0].resources.by == [0, 0, 0, 0, 0, 1, 1, 1] && last.players[3].resources.is_empty()
     let shared = murallas_test_proclaim(state, .TownFeast([.Ale, .Steel]))?.state
     assert shared.players[0].resources.of(.Ale) == 1
-    // R-EDICT-5: nothing of what is asked for. A pair with ale always gives something.
+    // Nothing of what is asked for, but the city of seat 3 stands and gets the ale that was paid.
+    let others = murallas_test_proclaim(state, .TownFeast([.Tile, .Steel]))?
+    assert others.state.players[0].resources.by == [0, 0, 0, 0, 0, 1, 0, 1] && murallas_test_news(others)[1] == .CardsTaken { seat: 3, cards: cards_of(.Ale, 1) }
+    // R-EDICT-5: without that city it does nothing. A pair with ale always gives something.
+    murallas_test_change(mut state, |mut mine| mine.ruins = [39, 41])
     assert murallas_test_proclaims(state, .TownFeast([.Tile, .Steel])) == "illegal_target R-EDICT-5" && murallas_test_proclaims(state, .TownFeast([.Tile, .Ale])) == "ok"
 }
 

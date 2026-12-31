@@ -122,7 +122,7 @@ What makes the target of an edict illegal. The last column is the whole meaning 
 | `full_kilns` | | No workshop of the player has worked in this turn |
 | `market_day` | | It already holds, and no trade has used it |
 | `toll` | | No opponent with a card in hand has a building on a hex with a banner of the player |
-| `town_feast` | | The supply shows `none` for both goods. The `ale` just paid is in the supply, so a pair with `ale` always does something |
+| `town_feast` | | The supply shows `none` for both goods, and no opponent has a standing city. The `ale` just paid is in the supply: a pair with `ale` always does something, and so does any pair while an opponent can take that `ale` |
 | `caravan` | | The supply shows `none` for every resource it would give, or no standing city touches a terrain |
 | `alarm_bell` | | The player has no banner on the board |
 | `levy` | R-CARD-10: no own building on the hex. Then R-BAN-1 | |
@@ -134,7 +134,7 @@ The base game keeps its rows in Murallas, with these readings:
 - `move_robber`: a hex with a banner is not a target, R-BAN-4.
 - `trade_supply`: a rate by a `fair` is a right like that of a port (R-QUART-3). It gives 3 for every kind, and 2 as well for the goods.
 
-`engine_legal` lists every move of Murallas, in the order of `MurallasMove` and `MurallasEdict`, then ascending by each field: none has a limit in place of the list. For `town_feast` it lists each pair that does something.
+`engine_legal` lists every move of Murallas, in the order of `MurallasMove` and `MurallasEdict`, then ascending by each field: none has a limit in place of the list. For `town_feast` it lists each pair that does something: all six while an opponent has a standing city.
 
 ## Events
 
@@ -190,7 +190,7 @@ Murallas adds these. All are of the type `expansion`.
 | `proclaim` | `edict_proclaimed`, then those of the edict, below, then `edict_opened` with the one that takes its place |
 | `road_crew`, `masons`, `full_kilns`, `market_day`, `alarm_bell`, `ambush` | None: the view shows it |
 | `good_seam`, `caravan` | `cards_taken` |
-| `town_feast` | `cards_taken` of the player, then one for each opponent who gets `ale`, clockwise |
+| `town_feast` | `cards_taken` of the player, unless the supply has neither good, then one for each opponent who gets `ale`, clockwise |
 | `toll` | The theft for each opponent it takes a card from, clockwise, as for `steal` |
 | `levy`, `scouts` | `banner_recruited`, `raid_moved` |
 | `trade_supply` | `supply_traded`, with `count` 2 if `market_day` gave 2 cards |
