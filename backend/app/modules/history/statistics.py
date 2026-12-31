@@ -195,6 +195,7 @@ def _count_voyages_cards(seats: list[_Seat], event: VoyagesEvent) -> None:
         case "raider_chased":
             seats[event["seat"]].stolen += sum(event["hoard"].values())
         case "favour_used" if event["people"] == "veluma":
+            seats[event["seat"]].supply_trades += 1
             seats[event["seat"]].add("got_from_supply", event["cards"])
 
 
