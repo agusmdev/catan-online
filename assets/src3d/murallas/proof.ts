@@ -1,7 +1,7 @@
 /**
  * tools/slot --light bun assets/src3d/murallas/proof.ts [--draft] [--low] [--only NAME,...] [--time day] [--out FOLDER]
  * Pictures of the expansion in three.js, with the outlines of the game and at its true scales. It needs a
- * build by assets/pack3d. Names: phone, laptop, near, dice, track.
+ * build by assets/pack3d. Names: phone, laptop, near, track.
  */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
@@ -47,7 +47,7 @@ try {
   await page.goto(`http://127.0.0.1:${server.port}/?glow=0.7`) // by night: README.md
   await page.waitForFunction('window.ready && window.ready2')
   const wants = (name: string) => !only || only.includes(name)
-  const families = ['pieces', 'murallas', ...(wants('dice') ? ['dice'] : []), ...(wants('track') ? ['sea', 'terrain_a', 'terrain_b'] : [])]
+  const families = ['pieces', 'murallas', ...(wants('track') ? ['sea', 'terrain_a', 'terrain_b'] : [])]
   await page.evaluate((urls: string[]) => (window as any).load(urls), families.map(f => `/${f}${low ? '.low' : ''}.glb`))
   await page.evaluate((l: boolean) => (window as any).setup(l), low)
   const save = async (name: string, call: string) => {
@@ -59,11 +59,11 @@ try {
     if (wants('phone')) await save(`phone-${time}`, `table({time:'${time}'})`)
     if (wants('laptop')) await save(`laptop-${time}`, `table({time:'${time}',unit:66,ratio:1.5,tilt:46,players:['blue','orange']})`)
     if (wants('near')) {
-      await save(`near-banners-${time}`, `near('${time}',[['blue',[2,3,4]],['blue',[5,6,7]]])`)
-      await save(`near-cities-${time}`, `near('${time}',[['red',[1,9,10]],['white',[11,12,8]],['orange',[13,14,15]]])`)
+      await save(`near-banners-${time}`, `near('${time}',[['blue',[2,3,4]],['orange',[2,3,4]]])`)
+      await save(`near-cities-${time}`, `near('${time}',[['red',[1,6,7]],['white',[8,9,5]],['orange',[10,11,12]]])`)
+      await save(`near-quarters-${time}`, `near('${time}',[['red',[13,14]],['blue',[15,16]]])`)
       await save(`near-raid-${time}`, `raidNear('${time}')`)
     }
-    if (wants('dice')) await save(`dice-${time}`, `dice('${time}')`), await save(`dice-26px-${time}`, `dice('${time}',87,3)`)
     if (wants('track')) {
       await save(`track-${time}`, `track('${time}',2,{unit:150})`)
       await save(`track-phone-${time}`, `track('${time}',4,{unit:29.5,ratio:3,tilt:26,wide:11.4,at:[0,0,0]})`)

@@ -99,6 +99,16 @@ class PointSources(BaseModel):
     total: int
 
 
+class MurallasCounts(BaseModel):
+    """What a player had at the end of a game with Murallas. Ruins and what is in them
+    count only as ``ruins``."""
+
+    laurels: int
+    landmarks: int
+    thriving: int  # Cities with all three quarters.
+    ruins: int
+
+
 class SeatStatistics(BaseModel):
     seat: int
     received: CardsReceived
@@ -110,6 +120,7 @@ class SeatStatistics(BaseModel):
     player_trades: TradeCount
     supply_trades: TradeCount
     points: PointSources
+    murallas: MurallasCounts | None  # Null in any other game.
 
 
 class StatisticsResponse(OrmBaseModel):

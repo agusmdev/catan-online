@@ -11,7 +11,7 @@ import { useGameStatistics } from '@/hooks/useFinishedGame'
 import { t } from '@/i18n/es'
 import { number } from '@/i18n/format'
 import type { GameStatistics } from '@/types/finished-game'
-import { MovedCards, ReceivedCards } from './CardTables'
+import { MovedCards, ReceivedCards, WallsTable } from './CardTables'
 import { DiceChart } from './DiceChart'
 import { EndProblem } from './EndProblem'
 import { endPlayers } from './players'
@@ -106,6 +106,11 @@ function Summary({ statistics, userId }: { statistics: GameStatistics; userId?: 
           <Panel title={t.end.standings.title}>
             <Standings statistics={statistics} players={players} />
           </Panel>
+          {seats.some(({ murallas }) => murallas) && (
+            <Panel title={t.end.walls.title}>
+              <WallsTable seats={seats} players={players} />
+            </Panel>
+          )}
           <Panel title={t.end.received.title} note={t.end.received.hint}>
             <ReceivedCards seats={seats} players={players} />
           </Panel>

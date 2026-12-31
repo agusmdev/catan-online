@@ -528,6 +528,18 @@
   margin-top: auto;
 }
 
+/*
+ * Five and six plates on a phone fill two rows, and a third line of numbers would push the hand out of
+ * the window: a note marked so gives way. The details of the player have it.
+ */
+.t3-table[data-layout='column'][data-crowded]:not([data-large]) .t3-stats [data-note='spare'] {
+  display: none;
+}
+.t3-table[data-layout='column'][data-crowded]:not([data-large]) .t3-stats:has([data-note='spare']) {
+  flex-wrap: nowrap;
+  column-gap: 0;
+}
+
 /* The tall columns do not push the rows of the seats apart. */
 .t3-table > .t3-column {
   align-self: stretch;

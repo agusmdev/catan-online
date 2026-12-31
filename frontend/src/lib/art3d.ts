@@ -5,7 +5,7 @@
 const SHEETS_3D = {
   icons: { url: '/assets3d/art/icons-f6e9fbd2.webp', cell: 96, columns: 7, rows: 6 },
   'icons-mareas': { url: '/assets3d/art/icons-mareas-89546ee3.webp', cell: 96, columns: 4, rows: 2 },
-  'icons-murallas': { url: '/assets3d/art/icons-murallas-84dbea05.webp', cell: 96, columns: 8, rows: 3 },
+  'icons-murallas': { url: '/assets3d/art/icons-murallas-cd2754ff.webp', cell: 96, columns: 8, rows: 3 },
   shields: { url: '/assets3d/art/shields-aa180e0b.webp', cell: 192, columns: 6, rows: 1 },
   seals: { url: '/assets3d/art/seals-27e8313e.webp', cell: 96, columns: 6, rows: 1 },
   avatars: { url: '/assets3d/art/avatars-c6e3f40f.webp', cell: 256, columns: 5, rows: 4 },
@@ -22,7 +22,7 @@ export const PAINTED_ICONS = ['angry', 'applause', 'army', 'bank', 'bot', 'build
 // prettier-ignore
 export const PAINTED_EXPANSION_ICONS = {
   mareas: ['corsair', 'fair', 'flag', 'fog', 'island', 'lair', 'lighthouse', 'ship'],
-  murallas: ['ale', 'banner', 'edict', 'event-forced-march', 'event-march', 'event-muster', 'fair', 'landmark-fair', 'landmark-watch', 'landmark-works', 'laurel', 'march', 'promote', 'raid', 'rally', 'repair', 'ruin', 'steel', 'tile', 'wall', 'watch', 'works'],
+  murallas: ['ale', 'banner', 'edict', 'fair', 'landmark-fair', 'landmark-watch', 'landmark-works', 'laurel', 'march', 'promote', 'raid', 'repair', 'ruin', 'steel', 'tile', 'wall', 'watch', 'works'],
 } as const
 type PaintedExpansion = keyof typeof PAINTED_EXPANSION_ICONS
 type ExpansionIcon = {

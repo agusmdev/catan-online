@@ -45,6 +45,10 @@ voyages_games() { # Voyages, against a second implementation of its rules. The l
   python3 play/voyages.py "$1" "$2" "dist/voyages-$1.bin"
   node parity/wasm.mjs dist/engine.wasm dist/parity.wasm "dist/voyages-$1.bin"
 }
+murallas_games() { # Murallas, against a second implementation of its rules. The long run: play/murallas/main.py run 1 240 --cores 2.
+  python3 play/murallas/main.py run "$1" "$2" --cases "dist/murallas-$1.bin"
+  node parity/wasm.mjs dist/engine.wasm dist/parity.wasm "dist/murallas-$1.bin"
+}
 recorded_games() { # contracts/games, which the server and the board replay too.
   python3 play/samples.py check dist/samples.bin
   node parity/wasm.mjs dist/engine.wasm dist/parity.wasm dist/samples.bin
@@ -74,6 +78,10 @@ start whole_games_of_caravanas
 start recorded_games
 start voyages_games 1 3
 start voyages_games 4 3
+start python3 play/murallas/hand_made.py
+start murallas_games 4 2
+start murallas_games 22 2
+start murallas_games 9 1
 together
 for file in engine browser; do
   echo "$file.wasm: $(stat -c %s "dist/$file.wasm") bytes, $(gzip -9c "dist/$file.wasm" | wc -c) with gzip"

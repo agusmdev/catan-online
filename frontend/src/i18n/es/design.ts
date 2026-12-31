@@ -1,5 +1,5 @@
 import { count, listAnd, number } from '../format'
-import type { ResourceCode, Terms } from '../terms'
+import type { CardCode, Terms } from '../terms'
 
 /** The parts of the design system (`parts`), and the page that shows them, /diseno. */
 export const design = (terms: Terms) => ({
@@ -20,9 +20,9 @@ export const design = (terms: Terms) => ({
     developments: (value: number) => terms.development.count(value),
     knights: (value: number) => terms.knight.count(value),
     road: (value: number) => `Ruta de ${terms.road.count(value)}`,
-    none: (resource: ResourceCode) => `0 de ${terms[resource].one}`,
+    none: (resource: CardCode) => `0 de ${terms[resource].one}`,
     missing: (amount: string) => `${amount}, no te alcanza`,
-    notEnough: (resources: ResourceCode[]) =>
+    notEnough: (resources: CardCode[]) =>
       `No tienes lo necesario: ${listAnd(resources.map(code => terms[code].one))}.`,
     disc: (value: number) => `${terms.disc.title} ${number(value)}`,
     dice: (first: number, second: number) => `Dados: ${first} y ${second}. Suma ${first + second}.`,
@@ -155,7 +155,7 @@ export const design = (terms: Terms) => ({
   sample: {
     you: 'Lucía',
     names: { red: 'Íñigo', orange: 'Begoña', white: 'Maximiliano' },
-    handOf: (resource: ResourceCode, value: number) => `${number(value)} de ${terms[resource].one}`,
+    handOf: (resource: CardCode, value: number) => `${number(value)} de ${terms[resource].one}`,
     developments: 'Cartas',
     offers: 'Ofertas',
     log: 'Registro',

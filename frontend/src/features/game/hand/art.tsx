@@ -1,4 +1,11 @@
-import type { Award, DevelopmentCard, Resource } from '@/lib/engine/contract'
+import {
+  GOOD_VALUES,
+  type Award,
+  type CardKind,
+  type DevelopmentCard,
+  type Good,
+  type Resource,
+} from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 import { iconUrl, type IconName, type PictureName } from '@/lib/art'
 import { painting } from '@/lib/painting'
@@ -26,25 +33,31 @@ const CARDS = {
 } as const satisfies Record<Resource | Exclude<DevelopmentCard, 'victory_point'>, PictureName>
 
 interface CardPictureProps {
-  card: Resource | DevelopmentCard
+  card: CardKind | DevelopmentCard
   /** Which of my victory point cards: the first always has the first picture. */
   copy?: number
   className?: string
 }
 
+const isGood = (card: CardKind | DevelopmentCard): card is Good =>
+  GOOD_VALUES.some(good => good === card)
+
+/** A painted card, 2:3, as wide as its container. A card is at most 104 px wide, also in a dialog. */
+export const PaintedCard = ({ name, className }: { name: string; className?: string }) => (
+  <img
+    {...painting(name, 210)}
+    sizes="104px"
+    alt=""
+    draggable={false}
+    className={cn('art block aspect-2/3 w-full select-none', className)}
+  />
+)
+
 /** The face of a card, 2:3, as wide as its container. */
 export function CardPicture({ card, copy = 0, className }: CardPictureProps) {
+  if (isGood(card)) return <PaintedCard name={`cards/murallas/${card}`} className={className} />
   const name = card === 'victory_point' ? VICTORY_POINTS[copy % VICTORY_POINTS.length] : CARDS[card]
-  return (
-    <img
-      {...painting(name, 210)}
-      // A card is at most this wide, also in a dialog.
-      sizes="104px"
-      alt=""
-      draggable={false}
-      className={cn('art block aspect-2/3 w-full select-none', className)}
-    />
-  )
+  return <PaintedCard name={name} className={className} />
 }
 
 const AWARDS = {

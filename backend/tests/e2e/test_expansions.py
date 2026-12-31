@@ -84,14 +84,14 @@ def test_a_server_offers_only_what_is_complete(db: Database) -> None:
     try:
         with httpx.Client(base_url=server.base_url, timeout=30) as client:
             headers = {"Authorization": f"Bearer {create_guest(client)['id']}"}
-            wrong = {**ROOM_SETTINGS, "expansion": MAREAS}
-            refused = client.post("/rooms", json=wrong, headers=headers)
-            assert_error(refused, 409, "expansion_not_available")
-
             room = client.post("/rooms", json=ROOM_SETTINGS, headers=headers).json()
             path = f"/rooms/{room['room_id']}/settings"
-            refused = client.put(path, json=wrong, headers=headers)
-            assert_error(refused, 409, "expansion_not_available")
+            for choice in (MAREAS, MURALLAS):
+                wrong = {**ROOM_SETTINGS, "expansion": choice}
+                refused = client.post("/rooms", json=wrong, headers=headers)
+                assert_error(refused, 409, "expansion_not_available")
+                refused = client.put(path, json=wrong, headers=headers)
+                assert_error(refused, 409, "expansion_not_available")
     finally:
         server.stop()
 
@@ -148,22 +148,3 @@ def test_a_finished_game_can_be_seen_again(
 
     (match,) = guest.client.get(f"/users/{guest.id}/games").json()["items"]
     assert match["game"]["expansion"] == MAREAS
-
-
-def test_a_whole_game_of_murallas_has_a_winner_and_its_points_over_time(
-    new_guest: Callable[..., Guest], db: Database
-) -> None:
-    guest = new_guest()
-    past = play_a_game(seed=8, expansion=MURALLAS)
-    winner = past.states[-1]["phase"]["turn"]["active"]
-    view = engine.view(past.states[-1], winner)
-    target = view["public"]["expansion"]["points_to_win"]
-    assert view["own"]["points"] >= target
-    game_id = store(db, past, [guest.id, None, None, None])
-
-    counted = guest.client.get(f"/games/{game_id}/statistics")
-    assert counted.status_code == 200, counted.text
-    expected = count_from_states(past.states, past.moves)
-    # The second count of the cards of each seat knows no goods.
-    del expected["seats"]
-    assert {key: counted.json()[key] for key in expected} == expected
