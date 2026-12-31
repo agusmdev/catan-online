@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { t } from '../src/i18n/es'
 import { createGuest, expect, startGame, test, type Page } from './fixtures'
+import { openShop } from './support/by-hand'
 import { frameOf } from './support/frame'
 import { deal, readState } from './support/game-state'
 
@@ -477,7 +478,8 @@ test('in a real game a second tap throws nothing more overboard', async ({ api, 
   })
   const page = await loginAs(users[0])
   await page.goto(`/partida/${game}`)
-  await build(page)
+  // On a wide table the panel can open by itself, and one more press would close it.
+  await openShop(page)
   await press(page, text.act.throwAway)
   const wool = page.getByRole('button', {
     name: text.act.overboard(1, { type: 'crate', resource: 'wool' }),
