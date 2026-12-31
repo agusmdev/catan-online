@@ -200,10 +200,13 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
         /** "Levanta una muralla (+3) o recluta un estandarte (+1)." */
         save: (ways: Way[], isAll: boolean, wins: boolean) =>
           `${capitalize(waysList(ways, isAll, 'order'))}${wins ? ` y ganas el laurel: ${prize}` : ''}.`,
-        ask_help: (most: number) =>
-          most > 0
-            ? `Con todo lo tuyo sumas ${number(most)}: busca quien te ayude.`
-            : 'No puedes sumar más: busca quien te ayude.',
+        /** `most`: what the reader can add now, in their last turn before the attack. */
+        ask_help: (most?: number) => {
+          if (most === undefined) return 'Busca quien te ayude.'
+          return most > 0
+            ? `Ahora puedes sumar ${number(most)}: busca quien te ayude.`
+            : 'Con tus cartas no sumas nada: busca quien te ayude.'
+        },
         keep_laurel: (value: number, ways: Way[], isAll: boolean) =>
           `Suma ${number(value)} y el laurel es tuyo (${prize}): ${waysList(ways, isAll, 'order')}.`,
         take_laurel: (value: number, hasSome: boolean) =>

@@ -726,6 +726,69 @@ test.describe('a real turn on a phone', () => {
 test.describe('a real game on a wide table', () => {
   test.use(WIDE)
 
+  test('in the last turn before the attack only what the player can do is promised', async ({
+    api,
+    loginAs,
+  }) => {
+    const { advice } = words.siege
+    // The city of seat 1 lacks 2 ranks. The banners of seat 0 are three hexes away or more.
+    const last =
+      (day: number, wheat: number, free = 0) =>
+      (state: WallsState) => {
+        endsTheRound(state)
+        const { expansion } = state
+        Object.assign(expansion.raid, { day, attacks: 0, target: 25 })
+        Object.assign(expansion, { walls: [25], ruins: [] })
+        expansion.quarters.watch = [CITY.named]
+        expansion.turn.free_marches = free
+        expansion.banners = [
+          { hex: 0, seat: 0, rank: 2 },
+          { hex: 7, seat: 0, rank: 1 },
+          { hex: 10, seat: 1, rank: 1 },
+          { hex: 16, seat: 0, rank: 3 },
+        ]
+        hold(state, 0, { wood: 1, wheat })
+      }
+    const { game, page } = await play({ api, loginAs }, ['main'], last(5, 1))
+    const promise = page.getByText(advice.take_laurel(2, false))
+    await expect(page.getByText(advice.too_far(2, 0))).toBeVisible()
+    await expect(promise).toHaveCount(0)
+    const goOn = async (change: (state: WallsState) => void) => {
+      await goOnFrom(game, ['main'], change)
+      await page.reload()
+    }
+    // Two marches bring the company, for wheat or after the bell.
+    await goOn(last(5, 2))
+    await expect(promise).toBeVisible()
+    await goOn(last(5, 1, 1))
+    await expect(promise).toBeVisible()
+    // With another turn to come it says what it takes, whatever the hand is.
+    await goOn(last(3, 0))
+    await expect(promise).toBeVisible()
+
+    // The own city lacks 6.
+    const own = (day: number, cards: Parameters<typeof hold>[2]) => (state: WallsState) => {
+      last(day, 0)(state)
+      hold(state, 0, cards)
+      Object.assign(state.expansion, { walls: [], banners: [] })
+      state.expansion.quarters.watch = []
+      state.expansion.raid.target = CITY.named
+      state.expansion.board.watch = 'levy'
+    }
+    await goOn(own(5, { wood: 1 }))
+    await expect(page.getByText(advice.ask_help(0))).toBeVisible()
+    await goOn(own(5, { wood: 1, brick: 1, wool: 1, wheat: 1, ore: 1 }))
+    await expect(page.getByText(advice.ask_help(4))).toBeVisible()
+    const ways = [
+      { type: 'wall' as const, value: 3 },
+      { type: 'banners' as const, value: 3 },
+    ]
+    await goOn(own(5, { wood: 1, brick: 1, wool: 3, wheat: 3, ore: 1 }))
+    await expect(page.getByText(advice.save(ways, true, true))).toBeVisible()
+    await goOn(own(3, { wood: 1 }))
+    await expect(page.getByText(advice.save(ways, true, true))).toBeVisible()
+  })
+
   test('a city holds with the banners of another player, who takes the laurel', async ({
     api,
     loginAs,
@@ -763,12 +826,8 @@ test.describe('a real game on a wide table', () => {
       hold(state, 0, { wood: 1 })
     })
     await expect(page.getByText(words.siege.fallsShort(4))).toBeVisible()
-    // Without the help of others, and so with the laurel.
-    const ways = [
-      { type: 'wall' as const, value: 3 },
-      { type: 'recruit' as const, value: 2 },
-    ]
-    await expect(page.getByText(words.siege.advice.save(ways, true, true))).toBeVisible()
+    // One card pays for nothing, and there is no other turn before the attack.
+    await expect(page.getByText(words.siege.advice.ask_help(0))).toBeVisible()
     await gamePage(page).end.click()
     const attack = { owner: me, laurel: null, held: false, strength: 6, defence: 2 }
     await expect(page.getByText(words.news.attack(attack)).first()).toBeVisible()

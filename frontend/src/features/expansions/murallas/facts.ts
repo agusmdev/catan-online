@@ -45,6 +45,9 @@ export const murallasOf = ({ expansion }: Pick<PublicView, 'expansion'>): Murall
 export const isTurnOf = ({ phase }: PublicView, seat: Seat) =>
   phase.type === 'main' && phase.turn.active === seat
 
+/** Then nothing comes any more. */
+export const isOver = ({ phase }: PublicView) => phase.type === 'finished'
+
 // ---- Cities ----
 
 export interface City {
