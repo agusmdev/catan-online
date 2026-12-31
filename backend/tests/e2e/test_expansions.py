@@ -28,6 +28,7 @@ if TYPE_CHECKING:
 
 MAREAS = {"type": "mareas", "scenario": "dos_orillas"}
 MURALLAS = {"type": "murallas"}
+VOYAGES = {"type": "voyages", "scenario": "first_light"}
 CARAVANAS = {
     "type": "caravanas",
     "scenario": "fair",
@@ -89,7 +90,7 @@ def test_a_server_offers_only_what_is_complete(db: Database) -> None:
     try:
         with httpx.Client(base_url=server.base_url, timeout=30) as client:
             headers = {"Authorization": f"Bearer {create_guest(client)['id']}"}
-            wrong = {**ROOM_SETTINGS, "expansion": CARAVANAS}
+            wrong = {**ROOM_SETTINGS, "expansion": VOYAGES}
             refused = client.post("/rooms", json=wrong, headers=headers)
             assert_error(refused, 409, "expansion_not_available")
 
