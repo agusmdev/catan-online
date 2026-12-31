@@ -38,6 +38,10 @@ The cards are in `murallas.py`, the pictures of the action cards in `murallas_ac
 
 **A branch has three signs,** and all of them are in the left third of its cards: the colour of the border (teal, amber, navy: middle, light and dark, so they hold without colour), the round initial of the card, and a tab with the dividers, the scales or the helmet.
 
+## Mareas
+
+`icons/mareas/<name>`: `ship corsair fair fog lighthouse lair flag island`, drawn in `mareas_icons.py`. They have a sheet of their own, `icons/mareas.svg`; in the app `iconUrl('mareas/ship')`.
+
 `assets/sprites/interface.json` lists every file with its layer, its box in the form of the board sprites, and its weight in KB, as a file and compressed. The box is in units of the picture's own width, not in tiles.
 
 No picture holds words, so the interface must name each one in its text or `alt`.
