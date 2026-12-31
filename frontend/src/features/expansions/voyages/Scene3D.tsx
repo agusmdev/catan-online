@@ -70,7 +70,7 @@ function Tiles({
 
 /** Around the low place of a tile, beside its number: one for each crew that makes the den fall. */
 const CAMP = { x: -0.45, z: 0 }
-const CREWS: Record<number, Spot[]> = {
+const CREWS: Readonly<Record<number, readonly Spot[]>> = {
   2: [
     { x: -0.09, z: 0 },
     { x: 0.09, z: 0 },
@@ -79,6 +79,12 @@ const CREWS: Record<number, Spot[]> = {
     { x: 0, z: -0.11 },
     { x: -0.09, z: 0.07 },
     { x: 0.09, z: 0.07 },
+  ],
+  4: [
+    { x: -0.09, z: -0.1 },
+    { x: 0.09, z: -0.1 },
+    { x: -0.09, z: 0.08 },
+    { x: 0.09, z: 0.08 },
   ],
 }
 /** A place that still waits for a crew. */
