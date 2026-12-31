@@ -71,7 +71,7 @@ const points = (value: number) => count(value, { one: 'punto', other: 'puntos' }
  * games and rooms download it: see `later` in ../es.ts.
  */
 export const wallsGame = (terms: Terms, rules: Rules) => {
-  const { action_card: edict, banner, city, good, landmark, raid, road, ruin, supply, wall } = terms
+  const { edict, banner, city, good, landmark, raid, road, ruin, supply, wall } = terms
   /** What a laurel is worth, wherever one is won or in reach. */
   const prize = `+${points(rules.laurelPoints)}`
   const quarters: Record<Quarter, string> = { works: 'Obra', fair: 'Feria', watch: 'Guardia' }

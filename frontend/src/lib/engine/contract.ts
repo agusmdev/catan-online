@@ -4176,11 +4176,11 @@ export interface LegalMoves {
   seat: Seat
   /**
    * Every legal move except those covered by `limit`: in the order of `Move`, and those of an
-   * expansion or an action card in the order of their own union, then ascending by each field in
-   * key order; a value of an enum counts by its place in that enum, null comes before any
-   * number, and a set of cards by comparing its counts in the order of `CardKind` as numbers,
-   * lowest first. A `confirm_trade` is listed only if this seat can pay it, so this list must
-   * reach only this seat (O-TRADE-6, O-TRADE-10).
+   * expansion or an edict in the order of their own union, then ascending by each field in key
+   * order; a value of an enum counts by its place in that enum, null comes before any number,
+   * and a set of cards by comparing its counts in the order of `CardKind` as numbers, lowest
+   * first. A `confirm_trade` is listed only if this seat can pay it, so this list must reach
+   * only this seat (O-TRADE-6, O-TRADE-10).
    */
   moves: Move[]
   /** The moves given as limits, or null if none is legal. */

@@ -12,16 +12,16 @@ import type { MurallasSound } from './sounds'
 
 export const ICONS: Record<MurallasEvent['type'], IconName> = {
   good_made: 'murallas/works',
-  quarter_opened: 'murallas/improve',
-  landmark_built: 'murallas/improve',
+  quarter_opened: 'murallas/grow',
+  landmark_built: 'murallas/grow',
   wall_built: 'murallas/wall',
   city_repaired: 'murallas/repair',
   banner_recruited: 'murallas/banner',
   banner_marched: 'murallas/march',
-  banner_rose: 'murallas/promote',
+  banner_rose: 'murallas/rise',
   banner_lost: 'murallas/banner',
-  edict_proclaimed: 'murallas/action-card',
-  edict_opened: 'murallas/action-card',
+  edict_proclaimed: 'murallas/edict',
+  edict_opened: 'murallas/edict',
   cards_taken: 'hand',
   raid_moved: 'murallas/raid',
   raid_attacked: 'murallas/raid',
@@ -35,7 +35,7 @@ export const ICONS: Record<MurallasEvent['type'], IconName> = {
 export function soundOf(event: MurallasEvent): MurallasSound | null {
   switch (event.type) {
     case 'quarter_opened':
-      return 'branch'
+      return 'quarter'
     case 'landmark_built':
       return 'landmark'
     case 'wall_built':
@@ -47,11 +47,11 @@ export function soundOf(event: MurallasEvent): MurallasSound | null {
     case 'banner_marched':
       return 'march'
     case 'banner_rose':
-      return 'promote'
+      return 'rise'
     case 'banner_lost':
-      return 'displace'
+      return 'home'
     case 'edict_proclaimed':
-      return 'action-play'
+      return 'edict'
     case 'raid_moved':
       return event.day >= RULES.attackDay ? null : 'raid-day'
     case 'raid_attacked':

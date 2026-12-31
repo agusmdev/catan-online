@@ -33,7 +33,7 @@ The awards are in `murallas.py`, the icons in `murallas_icons.py`. The signs tha
 | Names | What |
 |---|---|
 | `murallas/award-<works, fair, watch, laurel>` | The three landmarks and the laurel, 1:1 |
-| `icons/murallas/<name>` | `works fair watch banner wall ruin repair raid laurel action-card march promote improve`. They have a sheet of their own, `icons/murallas.svg`; in the app `iconUrl('murallas/banner')` |
+| `icons/murallas/<name>` | `works fair watch banner wall ruin repair raid laurel edict march rise grow`. They have a sheet of their own, `icons/murallas.svg`; in the app `iconUrl('murallas/banner')` |
 
 ## Aguas sin nombre
 

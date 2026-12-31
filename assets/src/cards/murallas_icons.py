@@ -30,8 +30,8 @@ ICONS = {
     "repair": f'<path d="M2.500 15.500h19V22h-19zM9 15.500V22M15.500 15.500V22"/><path {S} d="M3 12.500 6.500 2.500l6.500 6.500z"/><path d="M10 6l3-3" stroke-width="2.500"/><path d="M14 4l6 0" stroke-width="3.600"/>',
     "raid": f'<path {S} fill-rule="evenodd" d="{RAVEN}"/>',
     "laurel": wreath(),
-    "action-card": f'<path d="M5 2.500h14v13M5 2.500v19h6.500M8.500 7h7M8.500 11h4"/><circle {S} cx="16.500" cy="16" r="3.800"/><path {S} d="M13.500 18.500h6V24l-3-1.700-3 1.700z"/>',
+    "edict": f'<path d="M5 2.500h14v13M5 2.500v19h6.500M8.500 7h7M8.500 11h4"/><circle {S} cx="16.500" cy="16" r="3.800"/><path {S} d="M13.500 18.500h6V24l-3-1.700-3 1.700z"/>',
     "march": f'<path d="M3.500 2v20"/><path {S} d="M3.500 3h10l-2.700 3.200 2.700 3.300h-10z"/><path d="M8 16.500h12.500M16 11.500l5 5-5 5"/>',
-    "promote": f'<path d="M4 2v20"/><path {S} d="M4 3h8l-2.300 3L12 9H4z"/><path d="M12 15l4.500-4.500L21 15M12 21.500l4.500-4.500 4.500 4.500" stroke-width="2.600"/>',
-    "improve": f'<path {S} d="M2 17h5v4.500H2zM9.500 11.500h5v10h-5zM17 13h5v8.500h-5z"/><path d="M15.500 7l4-4.500 4 4.500M19.500 3v7"/>',
+    "rise": f'<path d="M4 2v20"/><path {S} d="M4 3h8l-2.300 3L12 9H4z"/><path d="M12 15l4.500-4.500L21 15M12 21.500l4.500-4.500 4.500 4.500" stroke-width="2.600"/>',
+    "grow": f'<path {S} d="M2 17h5v4.500H2zM9.500 11.500h5v10h-5zM17 13h5v8.500h-5z"/><path d="M15.500 7l4-4.500 4 4.500M19.500 3v7"/>',
 }

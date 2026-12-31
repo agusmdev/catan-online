@@ -1,7 +1,7 @@
 """The sounds of Murallas y Estandartes. Their limits are in murallas.toml.
 
 Three families, so that an ear knows where it is: the raid is skins and stone from outside, the
-banners are ash wood, cloth and steel, and the guilds are gut strings and parchment.
+banners are ash wood, cloth and steel, and the city is gut strings and parchment.
 """
 
 import numpy as np
@@ -110,7 +110,7 @@ def recruit():
     return s.in_hall(s.mix(0.74, (0, 0.8, pole(701)), (0.15, 1.6, flag(0.56, 706, 0.35, 0.45))), 28, 0.1)
 
 
-def promote():
+def rise():
     """The cloth is pulled straight, and two clasps of steel close on it, the second one higher."""
     clasps = [(0.2, 0.6, s.steel(0.3, 717, pitch=1080, decay=0.05)), (0.34, 0.75, s.steel(0.3, 723, pitch=1420, decay=0.08))]
     return s.in_hall(s.mix(0.68, (0, 1.4, flag(0.3, 719, 0.5, 0.35)), *clasps, (0.34, 0.4, pole(711, 430))), 29, 0.12)
@@ -139,7 +139,7 @@ def march():
     return s.in_hall(s.mix(0.74, *parts), 31, 0.1)
 
 
-def displace():
+def home():
     """Steel on steel: two blades meet, slide along each other, and one is thrown aside."""
     first = s.steel(0.4, 771, pitch=1060, decay=0.09)
     second = s.steel(0.4, 775, pitch=1290, decay=0.1)
@@ -151,11 +151,11 @@ def displace():
     )
 
 
-# ---- Guilds, landmarks and laurels ----
+# ---- Quarters, landmarks and laurels ----
 
 
-def branch():
-    """The guild goes up a step: a chest is put down, and a lute has two notes for it."""
+def quarter():
+    """The city opens a quarter: a chest is put down, and a lute has two notes for it."""
     chest = s.wood(0.3, 791, pitch=420, body=140, hard=0.35, boom=0.9, dry=0.045)
     notes = [(0.07, 0.42, s.string(0.6, 794, 293.7)), (0.2, 0.5, s.string(0.55, 797, 440.0))]
     return s.in_hall(s.mix(0.75, (0, 0.85, chest), *notes), 33, 0.12)
@@ -176,7 +176,7 @@ def laurel():
     return s.in_hall(s.mix(0.79, (0, 0.9, leaves), *notes), 35, 0.16)
 
 
-# ---- Action cards: parchment, heavier than the cards of the hand ----
+# ---- Edicts: parchment, heavier than the cards of the hand ----
 
 
 def parchment(length, seed, up=0.35, down=0.5):
@@ -186,7 +186,7 @@ def parchment(length, seed, up=0.35, down=0.5):
     return s.paper(length, seed, up, down, 480, 2600) + folds
 
 
-def action_play():
+def edict():
     """It is opened with one pull, and a seal is pressed on it."""
     seal = s.wood(0.3, 841, pitch=330, body=120, hard=0.15, boom=1.0, dry=0.05)
     return s.in_hall(
@@ -202,12 +202,12 @@ RECIPES = {
     "wall": wall,
     "repair": repair,
     "recruit": recruit,
-    "promote": promote,
+    "rise": rise,
     "muster": muster,
     "march": march,
-    "displace": displace,
-    "branch": branch,
+    "home": home,
+    "quarter": quarter,
     "landmark": landmark,
     "laurel": laurel,
-    "action-play": action_play,
+    "edict": edict,
 }

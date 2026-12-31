@@ -338,7 +338,7 @@ test('every event has its line in the log, and sounds as it should', async ({ pa
   })
   for (let step = 0; step < 12; step++) await button(page, t.dev.walls.next).click()
   const heard = () => page.evaluate(() => (window as unknown as { heard: string[] }).heard)
-  for (const sound of ['branch', 'wall', 'march', 'raid-day', 'defence-holds', 'sack', 'laurel'])
+  for (const sound of ['quarter', 'wall', 'march', 'raid-day', 'defence-holds', 'sack', 'laurel'])
     await expect.poll(heard).toContain(sound)
 })
 

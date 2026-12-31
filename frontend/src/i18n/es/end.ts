@@ -140,7 +140,7 @@ export const end = (terms: Terms) => {
       total: 'Total',
       starting: 'Al empezar',
       produced: 'Por los dados',
-      producedWalls: `Por los dados, los talleres y los ${terms.action_card.many}`,
+      producedWalls: `Por los dados, los talleres y los ${terms.edict.many}`,
       year_of_plenty: `Con ${terms.year_of_plenty.one}`,
       monopoly: `Con ${terms.monopoly.one}`,
     },

@@ -92,7 +92,7 @@ function tilesOf({ points, murallas }: SeatStatistics): Tile[] {
           },
           {
             source: 'thriving',
-            icon: <Icon name="murallas/improve" />,
+            icon: <Icon name="murallas/grow" />,
             count: murallas.thriving,
             each: WORTH.thriving,
             fill: forest,

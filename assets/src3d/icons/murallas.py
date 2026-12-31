@@ -292,7 +292,7 @@ def repair():
         rod((-0.62 + 0.22 * t, -0.92 + 1.54 * t, 0.78 - 0.26 * t), (-0.30 + 0.22 * t, -0.92 + 1.54 * t, 0.78 - 0.26 * t), 0.035, w)
 
 
-# ---- honour, action cards, orders
+# ---- honour, edicts, orders
 @icon("laurel", tilt=6)
 def laurel():
     """A golden wreath around the shield of who held the walls."""
@@ -319,7 +319,7 @@ def laurel():
 
 @icon("edict", tilt=8)
 def edict():
-    """An action card: a proclamation under a great seal."""
+    """An edict: a proclamation under a great seal."""
     with at(0.10, 0.04, -0.12, rz=-9):
         slab([(-0.62, 0.92), (0.62, 0.92), (0.62, -0.80), (-0.62, -0.80)], 0.06, paint(BLUE, "cloth"), 0.02)
     with at(-0.04, 0.04, 0.02, rz=4):
@@ -335,8 +335,8 @@ def edict():
         seal_wax(0, -0.38, 0.13, 0.30)
 
 
-@icon("promote", tilt=6)
-def promote():
+@icon("rise", tilt=6)
+def rise():
     """Two golden chevrons on a shield: one rank more."""
     outline = mirror([(0, 0.94), (0.80, 0.86), (0.80, 0.10), (0.62, -0.42), (0, -0.98)])
     dome = lambda x, y: 0.20 * (1 - (x / 0.86) ** 2)

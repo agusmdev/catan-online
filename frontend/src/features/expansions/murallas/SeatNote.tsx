@@ -13,7 +13,7 @@ function factsOf(view: PublicView, seat: Seat) {
   return [
     { icon: 'banner', value: banners, words: text.banners(banners) },
     { icon: 'laurel', value: laurels, words: text.laurels(laurels) },
-    { icon: 'improve', value: thriving, words: text.thriving(thriving) },
+    { icon: 'grow', value: thriving, words: text.thriving(thriving) },
   ] as const
 }
 

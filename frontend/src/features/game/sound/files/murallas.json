@@ -1,5 +1,5 @@
 {
-  "source": "9e3507a70c9594775c0a83e511f7a85263ce43e1c9c1c265eb2161649910d4b6",
+  "source": "8befed351372b405f85433a9aa4565f018189582dcbbd4645b01339ac8237038",
   "files": {
     "murallas.mp3": {
       "bytes": 154898,
@@ -91,7 +91,7 @@
       "start_db": -79.0,
       "end_db": -99.0
     },
-    "promote": {
+    "rise": {
       "start": 5.8709,
       "seconds": 0.683,
       "lufs": -26.6,
@@ -127,7 +127,7 @@
       "start_db": -85.7,
       "end_db": -99.0
     },
-    "displace": {
+    "home": {
       "start": 8.2999,
       "seconds": 0.703,
       "lufs": -25.6,
@@ -139,7 +139,7 @@
       "start_db": -53.7,
       "end_db": -99.0
     },
-    "branch": {
+    "quarter": {
       "start": 9.0829,
       "seconds": 0.753,
       "lufs": -26.6,
@@ -175,7 +175,7 @@
       "start_db": -99.0,
       "end_db": -99.0
     },
-    "action-play": {
+    "edict": {
       "start": 12.1419,
       "seconds": 0.623,
       "lufs": -26.9,

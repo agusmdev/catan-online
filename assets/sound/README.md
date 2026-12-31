@@ -43,9 +43,9 @@ Those of the expansions are fetched only in their games: `sound` in `frontend/sr
 | `laurel` | `laurel_won` |
 | `muster` | `campaign_started` with a city that is named |
 | `wall`, `repair` | `wall_built`, `city_repaired` |
-| `branch`, `landmark` | `quarter_opened`, `landmark_built` |
-| `recruit`, `march`, `promote`, `displace` | `banner_recruited`, `banner_marched`, `banner_rose`, `banner_lost` |
-| `action-play` | `edict_proclaimed` |
+| `quarter`, `landmark` | `quarter_opened`, `landmark_built` |
+| `recruit`, `march`, `rise`, `home` | `banner_recruited`, `banner_marched`, `banner_rose`, `banner_lost` |
+| `edict` | `edict_proclaimed` |
 
 ### Mareas
 
