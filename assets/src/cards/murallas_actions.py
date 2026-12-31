@@ -2,9 +2,9 @@
 import math
 
 from development import gate, helmet, paved, tree
-from kit import CREAM, CUT, GOLD, GOLD_DARK, INK, LEAF, STEEL, STEEL_LIT, TEAL, VERMILION, WALL, WALL_SHADE, WOOD, WOOD_DARK, arc, bands, curve, place, rect, star, straps
-from murallas import COLOUR, YELLOW, action, azulejo, barrel
-from shared.murallas import AZURE, BEER, FOAM, good, raven
+from kit import CREAM, CUT, GOLD, GOLD_DARK, INK, STEEL, STEEL_LIT, TEAL, VERMILION, WALL, WALL_SHADE, WOOD, WOOD_DARK, arc, curve, place, rect, star, straps
+from murallas import COLOUR, YELLOW, action, azulejo
+from shared.murallas import AZURE, FOAM, good, raven
 from shared.resources import sign
 
 SKIN, SHAFT = "#f0cf9c", "#d99a55"
@@ -420,7 +420,7 @@ def eye_sign(p, x, y):
 @action("scouts", "watch", [("#b9c6ea", 0), ("#d6e4a0", 0.02), ("#8fb457", -0.40)], eye_sign)
 def scouts(p):
     p.fill([(-0.5, -0.10)] + curve([(-0.5, 0.07), (-0.30, 0.12), (-0.05, 0.03), (0.2, 0.10), (0.5, 0.04)], 8, closed=False) + [(0.5, -0.10)], "#8fa7a0", 0.018)
-    for i, x in enumerate((-0.355, -0.255, -0.155)):  # the host far away
+    for x in (-0.355, -0.255, -0.155):  # the host far away
         p.line([(x, 0.07), (x, 0.205)], 0.014)
         p.fill([(x, 0.205), (x + 0.075, 0.178), (x, 0.150)], INK, 0)
     p.fill(raven(0.015, 0.320, 0.170, flip=True), INK, 0)

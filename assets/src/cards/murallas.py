@@ -7,10 +7,9 @@ below: the left third of a card in a fan shows all three. The pictures of the ac
 import math
 
 from awards import BOX, tile
-from development import back, rosette
-from kit import CARD, CREAM, CUT, GOLD, GOLD_DARK, INK, PANEL, STEEL, STEEL_LIT, VELLUM, VERMILION, WALL, WALL_SHADE, WOOD, WOOD_DARK, arc, art, card, curve, place, rect, star, straps
-from shared.murallas import AZURE, AZURE_DARK, BEER, BRANCHES, FOAM, GOODS, branch, good, landmark, raven
-from shared.resources import sign
+from development import back
+from kit import CARD, CREAM, GOLD, GOLD_DARK, INK, PANEL, STEEL, STEEL_LIT, VELLUM, VERMILION, WALL, WALL_SHADE, WOOD, WOOD_DARK, arc, art, card, curve, place, rect, star, straps
+from shared.murallas import AZURE, AZURE_DARK, BEER, BRANCHES, FOAM, GOODS, branch, good, landmark
 
 # Three colours far apart in lightness too, so that they hold without colour: middle, light, dark.
 COLOUR = {"works": "#1f7a78", "fair": "#d98a1f", "watch": "#27325e"}
@@ -213,7 +212,7 @@ def laurel(p):
     for s in (-1, 1):
         stem = [(s * 0.285 * math.sin(math.radians(a)), -0.015 - 0.285 * math.cos(math.radians(a))) for a in range(4, 153, 8)]
         p.line(stem, 0.024, "#2c5f45")
-        for i, a in enumerate(range(16, 160, 23)):
+        for a in range(16, 160, 23):
             x, y = s * 0.285 * math.sin(math.radians(a)), -0.015 - 0.285 * math.cos(math.radians(a))
             for out in (-1, 1):
                 p.fill(place(curve([(0, 0), (0.042, 0.065), (0, 0.140), (-0.042, 0.065)], 5), x, y, 1, s * (math.radians(a) - math.pi / 2 - out * 0.62)), "#8cba5c" if out > 0 else "#5c9a62", 0.014)
