@@ -23,8 +23,9 @@ from app.modules.play.messages import Clocks, SeatClock
 
 Clock = RunningClock | PausedClock
 
-# Their clock is the time for the turn. Every other phase has the short one.
-_LONG_PHASES = {"main", "setup_settlement"}
+# Their clock is the time for the turn. Every other phase has the short one. In the voyage
+# of an expansion a player has up to three ships to move.
+_LONG_PHASES = {"main", "setup_settlement", "voyage"}
 _INTERRUPTIONS = {"move_robber", "steal", "road_building"}
 
 
@@ -112,7 +113,7 @@ def clocks_for(
         return {}
     seconds = (
         game.turn_seconds
-        if phase["type"] in _LONG_PHASES
+        if _name(phase) in _LONG_PHASES
         else settings.CLOCK_SHORT_SECONDS
     )
     full = PausedClock(int(seconds * 1000), int(seconds * 1000))
@@ -156,8 +157,15 @@ def clocks_after_move(
     return clocks_for(game, after, awaited, known, now), stopped
 
 
+def _name(phase: Any) -> str:
+    """An expansion has phases of its own inside one type (O-EXP-3)."""
+    if phase["type"] == "expansion":
+        return str(phase["phase"]["phase"]["type"])
+    return str(phase["type"])
+
+
 def _same_phase(before: Any, after: Any) -> bool:
-    if before["type"] != after["type"]:
+    if _name(before) != _name(after):
         return False  # Between two turns or placements there is always another phase.
     if after["type"] == "first_player":
         # After a tie nobody has rolled yet: a new round, and a new phase.

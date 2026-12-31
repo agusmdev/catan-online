@@ -58,10 +58,11 @@ class Replay:
         self.game_id = game_id
         # The public profile of each seat, as `Person` of the contract.
         self.people = people
-        config, entropy, self.final_state = db.fetch_one(
-            "SELECT config, initial_entropy, state FROM games WHERE id = %s", (game_id,)
+        config, expansion, entropy, self.final_state = db.fetch_one(
+            "SELECT config, expansion, initial_entropy, state FROM games WHERE id = %s",
+            (game_id,),
         )
-        self.states: list[Any] = [engine.new_game(config, bytes(entropy))]
+        self.states: list[Any] = [engine.new_game(config, bytes(entropy), expansion)]
         self.moves: list[Any] = [None]
         self.events: list[dict[Viewer, Any]] = [{}]
         self.entropy = [bytes(entropy)]
@@ -222,6 +223,14 @@ def _check_view(
         _check_public(replay, seq, view["public"])
         # The public part is the same for every viewer, so one search is enough.
         replay.checked_public[seq] = view["public"]
+    hidden = state.get("expansion", {}).get("hidden", [])
+    for hex_, content in enumerate(hidden):
+        # Nobody ever learns what lies on a hex that no ship has charted (O-VOY-1).
+        if content and view["public"]["board"]["hexes"][hex_] != {"type": "uncharted"}:
+            raise Leak(f"what lies on the uncharted hex {hex_}")
+        at_stake["uncharted"] += content is not None
+    if '"hidden"' in text:
+        raise Leak("the hidden hexes")
     if state["phase"]["type"] != "finished":
         for seat, player in enumerate(state["players"]):
             if seat != viewer:
@@ -265,9 +274,17 @@ def _check_public(replay: Replay, seq: int, public: Any) -> None:
 def _check_events(
     replay: Replay, viewer: Viewer, seq: int, events: Any, at_stake: Counter[str]
 ) -> None:
-    before = replay.states[seq - 1]
+    before, after = replay.states[seq - 1], replay.states[seq]
     for event in events:
         match event["type"]:
+            case "expansion" if event["event"]["event"]["type"] == "hexes_charted":
+                was, left = (s["expansion"]["hidden"] for s in (before, after))
+                for found in event["event"]["event"]["hexes"]:
+                    # Only what this very move charted (O-VOY-1).
+                    if left[found["hex"]] is not None or was[found["hex"]] is None:
+                        raise Leak(f"an event told of the hidden hex {found['hex']}")
+                    assert found["content"] == was[found["hex"]]
+                    at_stake["charted"] += 1
             case "theft_seen":
                 if viewer not in (event["thief"], event["victim"]):
                     raise Leak(f"viewer {viewer} saw which card was stolen")

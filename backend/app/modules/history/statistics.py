@@ -155,6 +155,12 @@ def _count_expansion_cards(seats: list[_Seat], event: ExpansionEvent) -> None:
                 seats[what["seat"]].add("produced", {what["card"]: 1})
         case "caravanas":
             _count_caravanas_cards(seats, event["event"])
+        case "voyages":
+            # Silver buys from the supply. A theft has the event of the base game.
+            if event["event"]["type"] == "card_bought":
+                bought = event["event"]
+                card = {bought["resource"]: 1}
+                seats[bought["seat"]].add("got_from_supply", card)
 
 
 def _count_caravanas_cards(seats: list[_Seat], event: CaravanasEvent) -> None:
