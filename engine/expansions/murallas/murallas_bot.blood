@@ -184,8 +184,7 @@ priv fn murallas_bot_attack(view: SeatView, all: MurallasView) -> i64 {
     let owner = building.seat
     let me = view.seat
     let frame = frame_of(view.public.buildings.len())
-    let raid = MurallasRaid { campaign: all.raid.campaign, day: all.raid.day, attacks: all.raid.attacks, target: all.raid.target, ambushed: all.raid.ambushed, scouted: all.raid.scouted }
-    let strength = murallas_strength(raid).to_i64()
+    let strength = murallas_strength(all.raid.attacks, all.raid.ambushed).to_i64()
     let bare = MurallasQuarters { by: [[], [], []] }
     let defence = murallas_defence(frame, all.walls, all.quarters, all.banners, corner).to_i64()
     let alone = murallas_defence(frame, all.walls, all.quarters, all.banners, corner, .Some(owner)).to_i64()
@@ -492,7 +491,11 @@ priv fn murallas_bot_edict_worth(b: BotSight, view: SeatView, all: MurallasView,
             }
             bot_worth(b, goals, paid.plus(murallas_feast(cards))) - now - rivals * 25
         }
-        .AlarmBell => if murallas_bot_march(view, all) is .Some(march) { std.num.min(march.value, march.cost.total().to_i64() * 200) } else { 0 }
+        .AlarmBell => {
+            let .Some(march) = murallas_bot_march(view, all) else { return 0 }
+            // All of it if the wheat is not there, or else the wheat.
+            if paid.holds(march.cost) { march.cost.total().to_i64() * 200 } else { march.value }
+        }
         .Levy { hex } => {
             let rank = murallas_new_rank(view.public.buildings, all.ruins, all.quarters, b.seat, hex) ?? 1
             murallas_bot_gain(view, all, murallas_bot_placed(view, all, hex, rank)) + 200 + rank.to_i64() * 40

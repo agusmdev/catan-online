@@ -135,8 +135,7 @@ test "R-RAID-4: the strength is 2 and 1 for each earlier attack, 7 at most, and 
     let plain: [u8; 9] = [2, 3, 4, 5, 6, 7, 7, 7, 7]
     let ambushed: [u8; 9] = [1, 1, 2, 3, 4, 5, 5, 5, 5]
     for attacks in 0..9u8 {
-        let raid = MurallasRaid { campaign: 9, day: 0, attacks, target: .None, ambushed: false, scouted: false }
-        assert murallas_strength(raid) == plain[attacks] && murallas_strength(MurallasRaid { ambushed: true, ..raid }) == ambushed[attacks]
+        assert murallas_strength(attacks, false) == plain[attacks] && murallas_strength(attacks, true) == ambushed[attacks]
     }
 }
 

@@ -10,7 +10,7 @@ pub fn murallas_view(state: State, mine: MurallasState) -> MurallasView {
         walls: mine.walls.clone()
         ruins: mine.ruins.clone()
         banners: mine.banners.clone()
-        raid: MurallasRaidView { campaign: raid.campaign, day: raid.day, attacks: raid.attacks, target: raid.target, ambushed: raid.ambushed, scouted: raid.scouted, strength: murallas_strength(raid), defence }
+        raid: MurallasRaidView { campaign: raid.campaign, day: raid.day, attacks: raid.attacks, target: raid.target, ambushed: raid.ambushed, scouted: raid.scouted, strength: murallas_strength(raid.attacks, raid.ambushed), defence }
         laurels: mine.laurels.clone()
         board: mine.board
         proclaimed: mine.proclaimed

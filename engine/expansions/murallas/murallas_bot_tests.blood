@@ -59,3 +59,15 @@ test "O-BOT-1 and R-SHOP-3: a bot puts back first the goods that it cannot use" 
     state.phase = .Discard { turn: fixture_turn(), dice: [3, 4], pending: [0] }
     assert murallas_test_choice(state) is .Some(.Discard { cards }) && cards.of(.Tile) >= 5
 }
+
+test "O-BOT-1 and R-CARD-9: a bot without wheat rings the bell to march for a laurel" {
+    let state = murallas_test_main()
+    murallas_test_give(mut state, 0, [0, 0, 0, 0, 0, 0, 0, 1])
+    murallas_test_quarters(mut state, 31, 4)
+    murallas_test_quarters(mut state, 40, 4)
+    murallas_test_banners(mut state, [[14, 0, 3]])
+    murallas_test_change(mut state, |mut mine| mine.raid = MurallasRaid { campaign: 3, day: 5, attacks: 1, target: .Some(39), ambushed: false, scouted: false })
+    assert murallas_test_chosen(state, .Proclaim(.AlarmBell))
+    let after = murallas_test_play(state, .Proclaim(.AlarmBell))?.state
+    assert murallas_test_choice(after) is .Some(.Expansion { move_: .Murallas { move_: .March { origin: 14, .. } } })
+}

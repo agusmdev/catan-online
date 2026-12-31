@@ -1,11 +1,12 @@
-/// The phases of Murallas (contracts/murallas.md section 14), explored like those of Caravanas: every state that a few
+/// The phases of Murallas (contracts/murallas.md section 11), explored like those of Caravanas: every state that a few
 /// small games can reach within a number of moves, and every move in each of them.
 ///
 ///     murallas [MOVES]     how far to look. verify.sh uses the default
 ///
-/// The table below is written from the contract, not from the engine. In every state each seat tries one move of every
-/// kind that the table forbids, and it must be refused; who must act must have a legal move and a legal default; and
-/// after each move the next phase must be the one that the table names.
+/// Murallas has no phase of its own. What it must not break is the way of a turn when the raid comes in the middle of a 7 or
+/// before a roll. The table below is written from the contract, not from the engine. In every state each seat tries one move
+/// of every kind that the table forbids, and it must be refused; who must act must have a legal move and a legal default; and
+/// after each move the next phase must be the one that the table names, and the raid on the day that R-RAID-2 gives.
 namespace phases.murallas
 
 struct Broken { what: str }
@@ -17,15 +18,12 @@ fn must(holds: bool, what: str) fails { Broken } {
 struct World {
     name: str
     root: engine.State
-    /// The rolls that are tried: two dice and the event die, as the numbers that chance gives.
-    rolls: Vec<[u8; 3]>
+    /// The rolls that are tried: two dice, as the numbers that chance gives.
+    rolls: Vec<[u8; 2]>
 }
 
 /// The most places tried for one kind of move, so that the games stay small.
-const PLACES: u64 = 6
-const MARCH: u8 = 0
-const FORCED_MARCH: u8 = 1
-const MUSTER: u8 = 2
+const PLACES: u64 = 4
 
 fn turn_of(number: u32, active: u8) -> engine.Turn { engine.Turn { number, first: 0, active, development_played: false, bought: engine.NO_DEVELOPMENT } }
 
@@ -44,72 +42,73 @@ fn change(mut state: engine.State, how: |mut engine.MurallasState|) {
     state.set_murallas(mine)
 }
 
-fn road(mut state: engine.State, seat: u8, a: u8, b: u8) {
-    if engine.edge_between(engine.frame_of(state.roads.len()), a, b) is .Some(edge) { state.roads[edge] = .Some(seat) }
-}
-
-fn banner(corner: u8, seat: u8, rank: u8, ready: bool) -> engine.MurallasBanner { engine.MurallasBanner { corner, seat, rank, ready, today: .Idle } }
+fn banner(hex: u8, seat: u8, rank: u8) -> engine.MurallasBanner { engine.MurallasBanner { hex, seat, rank } }
 
 fn main_of(turn: engine.Turn) -> engine.Phase { .Main { turn, dice: [5, 6], trade: engine.Trade.none() } }
 
+/// Hexes 13, 14 and 17 are the ground of corner 40 on the small board. The robber stands on 8, or on 9 where 8 has a banner.
 fn worlds() -> Vec<World> {
-    // The raid is a day away. Two seats have two cities, and one has a single one; two hands owe a discard on a 7.
-    // A wall each: the shares are the same, so that all of them are sacked.
-    let sack = table_of(3, [[31, 0], [40, 0], [39, 1], [9, 1], [19, 2]])
-    change(mut sack, |mut mine| {
-        mine.raid.day = 4
-        mine.walls = [19, 31, 39]
-        mine.levels[0].by = [1, 0, 1]
+    // An attack that the city cannot hold, on a 7 and on the start of a round, with a hand that owes a discard. What fell is
+    // repaired. Hex 0 has buildings of two opponents of seat 0.
+    let falls = table_of(3, [[31, 0], [40, 0], [39, 1], [8, 1], [19, 2], [0, 2]])
+    falls.robber = 8
+    change(mut falls, |mut mine| {
+        mine.raid = engine.MurallasRaid { campaign: 3, day: 5, attacks: 2, target: .Some(40), ambushed: false, scouted: false }
+        mine.quarters.by = [[40], [], [40]]
+        mine.banners = [banner(13, 1, 2), banner(14, 0, 1)]
+        mine.walls = [31]
+        // Ambush would save it, and scouts give time.
+        mine.board.by[2] = .Ambush
     })
-    sack.receive(0, engine.cards_of(.Wood, 11))
-    sack.receive(1, engine.cards_of(.Tile, 10))
-    sack.phase = .Roll(turn_of(1, 0))
-    // Seat 0 holds the walls and is a laurel away from 14 points.
-    let laurel = table_of(3, [[31, 0], [40, 0], [47, 0], [2, 0], [39, 1], [19, 2]])
+    falls.receive(0, engine.ResourceCounts { by: [0, 1, 0, 1, 1, 0, 0, 1] })
+    falls.receive(1, engine.cards_of(.Tile, 9))
+    falls.phase = main_of(turn_of(3, 2))
+    falls.receive(2, engine.cards_of(.Wheat, 1))
+    // Seat 0 has 12 points and a city that holds: a 7 wins at once, whatever anybody owes.
+    let laurel = table_of(3, [[31, 0], [40, 0], [39, 1], [19, 2]])
+    laurel.robber = 8
     change(mut laurel, |mut mine| {
-        mine.raid.day = 5
-        mine.laurels[0] = 1
-        mine.levels[0].by[0] = 3
-        mine.landmarks.by[0] = .Some(engine.MurallasLandmark { seat: 0, corner: 31 })
-        mine.levels[0].by[1] = 3
-        mine.landmarks.by[1] = .Some(engine.MurallasLandmark { seat: 0, corner: 40 })
-        mine.banners = [banner(36, 0, 3, true), banner(44, 0, 3, true)]
+        mine.raid = engine.MurallasRaid { campaign: 5, day: 5, attacks: 3, target: .Some(40), ambushed: false, scouted: true }
+        mine.laurels = [3, 0, 0]
+        mine.quarters.by = [[31, 40], [40], [40]]
+        mine.landmarks.by = [.Some(31), .Some(40), .None]
+        mine.walls = [40]
+        mine.banners = [banner(17, 0, 2)]
     })
+    laurel.receive(1, engine.cards_of(.Wood, 9))
     laurel.phase = .Roll(turn_of(1, 0))
-    // Banners that march on each other, two on the robber's hex, and the cards to go on with.
-    let retreat = table_of(3, [[31, 0], [41, 1], [19, 2]])
-    for one in [[31u8, 36], [36, 30], [30, 35], [35, 40]] { road(mut retreat, 0, one[0], one[1]) }
-    for one in [[41u8, 45], [45, 49], [36, 41], [41, 46]] { road(mut retreat, 1, one[0], one[1]) }
-    change(mut retreat, |mut mine| mine.banners = [banner(30, 0, 2, true), banner(36, 1, 1, true), banner(40, 0, 1, true)])
-    retreat.receive(0, engine.cards_of(.Wheat, 1))
-    retreat.receive(1, engine.cards_of(.Wheat, 1).plus(engine.cards_of(.Ale, 1)))
-    // Hex 14 touches 30, 35, 36, 40, 41 and 45.
-    retreat.robber = 14
-    retreat.phase = main_of(turn_of(1, 0))
-    // The same in the second part of a paired turn, after which somebody rolls.
-    let paired = table_of(5, [[20, 3], [22, 0], [50, 1]])
-    let near = [corner for corner in engine.corner_neighbours(.Large, 20)]
-    for corner in near { road(mut paired, 3, 20, corner) }
-    let far = [corner for corner in engine.corner_neighbours(.Large, near[0]) if corner != 20]
-    for corner in far { road(mut paired, 0, near[0], corner) }
-    change(mut paired, |mut mine| {
-        mine.banners = [banner(near[0], 0, 1, true), banner(near[1], 3, 2, true)]
-        mine.banners.sort_by_key(|one| one.corner)
-        mine.raid.day = 5
+    // The last campaign ends without a target. Nobody has more points than seat 1.
+    let home = table_of(3, [[31, 0], [40, 1], [9, 1], [19, 2]])
+    home.robber = 8
+    change(mut home, |mut mine| {
+        mine.ruins = [31]
+        mine.raid = engine.MurallasRaid { campaign: 9, day: 5, attacks: 7, target: .None, ambushed: false, scouted: false }
     })
-    paired.phase = main_of(turn_of(2, 3))
+    home.receive(0, engine.ResourceCounts { by: [0, 1, 0, 1, 1, 0, 0, 0] })
+    home.phase = .Roll(turn_of(1, 0))
+    // The parts of a paired turn, with workshops, a march and an edict in each. A round starts after the last one.
+    let paired = table_of(5, [[20, 3], [50, 0]])
+    let ground = [hex for hex in engine.corner_hexes(.Large, 20) if hex != paired.robber]
+    change(mut paired, |mut mine| {
+        mine.quarters.by = [[20, 50], [], [20]]
+        mine.banners = [banner(ground[0], 3, 1)]
+        mine.board.by = [.FullKilns, .MarketDay, .Levy]
+        mine.raid = engine.MurallasRaid { campaign: 2, day: 5, attacks: 0, target: .Some(20), ambushed: false, scouted: false }
+    })
+    for seat in [0u8, 3] { paired.receive(seat, engine.ResourceCounts { by: [0, 1, 0, 1, 1, 0, 0, 1] }) }
+    paired.phase = main_of(turn_of(9, 4))
     [
-        World { name: "sack", root: sack, rolls: [[4, 5, FORCED_MARCH], [2, 3, FORCED_MARCH], [0, 0, MARCH], [2, 3, MUSTER], [0, 0, 3]] }
-        World { name: "laurel", root: laurel, rolls: [[4, 5, MARCH], [2, 3, MARCH]] }
-        World { name: "retreat", root: retreat, rolls: [[4, 5, MARCH]] }
-        World { name: "paired", root: paired, rolls: [[4, 5, MARCH]] }
+        World { name: "falls", root: falls, rolls: [[2, 3], [0, 0]] }
+        World { name: "laurel", root: laurel, rolls: [[2, 3], [4, 5]] }
+        World { name: "home", root: home, rolls: [[2, 3], [4, 5]] }
+        World { name: "paired", root: paired, rolls: [[2, 3], [4, 5]] }
     ]
 }
 
-// ---- The table of section 14 ----
+// ---- The table of rules.md section 14, with the moves of Murallas in `main` ----
 
 @derive(Copy, Eq)
-enum Kind { Roll, Yield, Retreat, March, Chase, Own, EndTurn, Trade, MoveRobber, Steal, Discard, Other }
+enum Kind { Roll, Own, EndTurn, Trade, MoveRobber, Steal, Discard, Other }
 
 fn kind_of(m: engine.Move) -> Kind {
     match m {
@@ -118,17 +117,8 @@ fn kind_of(m: engine.Move) -> Kind {
         .MoveRobber { .. } => .MoveRobber
         .Steal { .. } => .Steal
         .Discard { .. } => .Discard
-        .BuildRoad { .. } | .BuildSettlement { .. } | .BuildCity { .. } | .TradeSupply { .. } => .Trade
-        .Expansion { move_ } => {
-            let .Murallas { move_: one } = move_ else { return .Other }
-            match one {
-                .YieldCity { .. } => .Yield
-                .Retreat { .. } => .Retreat
-                .March { .. } => .March
-                .ChaseRobber { .. } => .Chase
-                _ => .Own
-            }
-        }
+        .BuildRoad { .. } | .BuildSettlement { .. } | .BuildCity { .. } | .BuyDevelopment | .TradeSupply { .. } => .Trade
+        .Expansion { .. } => .Own
         _ => .Other
     }
 }
@@ -137,17 +127,10 @@ fn kind_of(m: engine.Move) -> Kind {
 fn allows(state: engine.State, seat: u8, kind: Kind) -> bool {
     match state.phase {
         .Roll { turn } => kind == .Roll && turn.active == seat
-        .Main { turn, .. } => (kind is .Own | .March | .Chase | .EndTurn | .Trade) && turn.active == seat
+        .Main { turn, .. } => (kind is .Own | .EndTurn | .Trade) && turn.active == seat
         .Discard { pending, .. } => kind == .Discard && pending.contains(seat)
         .MoveRobber { turn, .. } => kind == .MoveRobber && turn.active == seat
         .Steal { turn, .. } => kind == .Steal && turn.active == seat
-        .Expansion { phase: outer, .. } => {
-            let .Murallas { phase } = outer else { return false }
-            match phase {
-                .Sack { pending, .. } => kind == .Yield && pending.contains(seat)
-                .Retreat { seat: owner, .. } => kind == .Retreat && owner == seat
-            }
-        }
         _ => false
     }
 }
@@ -160,15 +143,14 @@ fn name_of(phase: engine.Phase) -> str {
         .MoveRobber { .. } => "move_robber"
         .Steal { .. } => "steal"
         .Finished { .. } => "finished"
-        .Expansion { phase: outer, .. } => {
-            let .Murallas { phase: one } = outer else { return "another" }
-            if one is .Sack { .. } { "sack" } else { "retreat" }
-        }
         _ => "another"
     }
 }
 
-fn day_of(state: engine.State) -> u8 { if state.murallas() is .Some(mine) { mine.raid.day } else { 0 } }
+fn raid_of(state: engine.State) -> engine.MurallasRaid {
+    let .Some(mine) = state.murallas() else { return engine.MurallasRaid { campaign: 0, day: 0, attacks: 0, target: .None, ambushed: false, scouted: false } }
+    mine.raid
+}
 
 /// What the two dice give: section 9 of rules.md on a 7.
 fn dice_give(after: engine.State, sum: u8) -> bool {
@@ -179,30 +161,40 @@ fn dice_give(after: engine.State, sum: u8) -> bool {
     to == if owes { "discard" } else { "move_robber" }
 }
 
-/// The column "next phase".
-fn next_fits(before: engine.State, kind: Kind, roll: [u8; 3], after: engine.State) -> bool {
+/// R-MWIN-2 and R-MWIN-3, counted again: 13 points, or as many as the most public ones once the raid is at home.
+fn wins(state: engine.State) -> bool {
+    let .Some(turn) = state.phase.turn() else { return false }
+    let target: u32 = 0
+    for seat in 0..state.players.len().to_u8() { target = std.num.max(target, state.public_points(seat)) }
+    state.points(turn.active) >= if raid_of(state).campaign == 10 { std.num.min(target, 13) } else { 13 }
+}
+
+/// R-RAID-1, R-RAID-2 and R-RAID-8: whether the raid is where one more day, or none, brings it.
+fn raid_fits(before: engine.State, moves: bool, after: engine.State) -> bool {
+    let one = raid_of(before)
+    let two = raid_of(after)
+    if !moves || one.campaign == 10 { return two.campaign == one.campaign && two.day == one.day && two.attacks == one.attacks }
+    if one.day < 5 { return two.campaign == one.campaign && two.day == one.day + 1 && two.target == one.target && two.attacks == one.attacks }
+    two.campaign == one.campaign + 1 && two.day == 0 && !two.ambushed && !two.scouted && two.attacks == one.attacks + if one.target.is_some() { 1 } else { 0 }
+}
+
+/// The columns "next phase" and what the raid does with the move.
+fn next_fits(before: engine.State, move_: engine.Move, roll: [u8; 2], after: engine.State) -> bool {
+    let kind = kind_of(move_)
     let from = name_of(before.phase)
     let to = name_of(after.phase)
-    if to == "finished" { return after.phase.turn() is .Some(turn) && after.points(turn.active) >= 14 }
+    let sum = roll[0] + roll[1] + 2
+    let .Some(turn) = after.phase.turn() else { return false }
+    let second = after.players.len() > 4 && turn.number % 2 == 0
+    let starts = kind == .EndTurn && !second && turn.active == turn.first
+    let scouts = move_ is .Expansion { move_: outer } && outer is .Murallas { move_: one } && one is .Proclaim { edict } && edict is .Scouts { .. }
+    if !scouts && !raid_fits(before, starts || (kind == .Roll && sum == 7), after) { return false }
+    if (to == "finished") != wins(after) { return false }
+    if to == "finished" { return true }
     match kind {
-        .EndTurn => {
-            let .Some(turn) = after.phase.turn() else { return false }
-            to == if after.players.len() > 4 && turn.number % 2 == 0 { "main" } else { "roll" }
-        }
-        .Roll => {
-            // Only an attack asks.
-            if to == "sack" { return day_of(before) + roll[2] + 1 >= 6 && roll[2] <= FORCED_MARCH && day_of(after) == 0 }
-            dice_give(after, roll[0] + roll[1] + 2)
-        }
-        .Yield => {
-            let .Expansion { phase: outer, .. } = before.phase else { return false }
-            let .Murallas { phase } = outer else { return false }
-            let .Sack { dice, pending } = phase else { return false }
-            if pending.len() > 1 { to == "sack" } else { dice_give(after, dice[0] + dice[1]) }
-        }
-        .March => to == "main" || (to == "retreat" && before.longest_road == after.longest_road)
-        .Chase => to == "move_robber"
-        .Retreat | .Steal => to == "main"
+        .EndTurn => to == if second { "main" } else { "roll" }
+        .Roll => dice_give(after, sum)
+        .Steal => to == "main"
         .MoveRobber => to == "main" || to == "steal"
         .Discard => to == "discard" || to == "move_robber"
         _ => to == from
@@ -212,8 +204,8 @@ fn next_fits(before: engine.State, kind: Kind, roll: [u8; 3], after: engine.Stat
 /// One move of each kind.
 fn samples() -> Vec<engine.Move> {
     let own: Vec<engine.MurallasMove> = [
-        .Improve { branch: .Works, site: .None }, .BuildWall(31), .Repair(31), .Recruit(36), .Promote(36), .Rally(36), .March { origin: 30, to: 36 }, .ChaseRobber(36)
-        .YieldCity(31), .YieldCity(39), .YieldCity(19), .Retreat(45), .Retreat(49), .PlayAction(.Toll), .PlayAction(.SafeConduct), .SellAction(.Toll)
+        .Make { corner: 40, good: .Tile }, .OpenQuarter { corner: 40, quarter: .Fair }, .BuildLandmark { corner: 40, quarter: .Works }, .BuildWall(40), .Repair(40), .Recruit(17), .March { origin: 14, to: 17 }
+        .Proclaim(.Ambush), .Proclaim(.Levy(17)), .Proclaim(.FullKilns), .Proclaim(.Toll)
     ]
     let all: Vec<engine.Move> = [.Expansion(.Murallas(one)) for one in own]
     for one in [engine.Move.RollDice, .EndTurn, .MoveRobber(1), .MoveRobber(14), .Steal(0), .Steal(1), .Discard(engine.cards_of(.Wood, 1)), .BuildRoad(45)] { all.push(one) }
@@ -280,12 +272,12 @@ fn explore(world: World, most_moves: u64) -> Seen fails { Broken } {
                     let roll = world.rolls[n]
                     let bytes: Vec<u8> = Vec.filled(40, 0)
                     if one.1 == .RollDice {
-                        for i in 0..3u64 { bytes[i * 4 + 3] = roll[i] }
+                        for i in 0..2u64 { bytes[i * 4 + 3] = roll[i] }
                     }
                     let s = engine.Step { state: state.clone(), seat: one.0, chance: engine.Chance.new(bytes), log: engine.Log.new() }
                     s.run(one.1)
                     seen.moves += 1
-                    must(next_fits(state, kind_of(one.1), roll, s.state), "${world.name}: from ${name_of(state.phase)} to ${name_of(s.state.phase)}")?
+                    must(next_fits(state, one.1, roll, s.state), "${world.name}: from ${name_of(state.phase)} to ${name_of(s.state.phase)}")?
                     let key = key_of(s.state)
                     if known.lookup(key) is .Some(_) { continue }
                     known.insert(key, true)
@@ -303,7 +295,7 @@ fn explore(world: World, most_moves: u64) -> Seen fails { Broken } {
 pub fn main() -> u8 fails { std.sys.IoError } {
     provide { std.sys.Host } {
         let args = std.os.args()
-        let most: u64 = if args.len() > 0 { std.num.parse_u64(args[0]) ?? 5 } else { 5 }
+        let most: u64 = if args.len() > 0 { std.num.parse_u64(args[0]) ?? 9 } else { 9 }
         let phases: Vec<str> = []
         let states: u64 = 0
         let moves: u64 = 0
@@ -325,7 +317,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             }
         }
         // No promise may be empty.
-        for one in ["roll", "main", "sack", "retreat", "discard", "move_robber", "steal", "finished"] {
+        for one in ["roll", "main", "discard", "move_robber", "steal", "finished"] {
             if !phases.contains(one) {
                 std.sys.Stdio.write_out("BROKEN no game reaches $one\n")?
                 return 1

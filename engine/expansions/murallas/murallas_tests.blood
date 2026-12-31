@@ -86,7 +86,7 @@ pub fn murallas_test_play(state: State, move_: MurallasMove, draws: Vec<u8> = []
 pub fn murallas_test_run(state: State, seat: u8, move_: Move, draws: Vec<u8> = []) -> Step fails { Refusal } {
     let bytes = MURALLAS_TEST_QUIET.to_vec()
     for i in 0..draws.len() { bytes[i * 4 + 3] = draws[i] }
-    let s = fixture_play(state, seat, move_, bytes)?
+    let s = fixture_play(state, seat, move_, bytes.clone())?
     assert state_is_sound(s.state)
     for viewer in 0..s.state.seats() { assert view_is_sound(views_seat(s.state, viewer)) }
     s
@@ -107,7 +107,7 @@ pub fn murallas_test_news(s: Step) -> Vec<MurallasEvent> {
     news
 }
 
-test "R-MUR-1, R-MUR-2, R-MUR-3, R-MUR-5, R-EDICT-1, R-RAID-1 and O-MRAND-1: every new game is that of the base game with goods, edicts and a raid" {
+test "R-MUR-1, R-MUR-2, R-MUR-3, R-MUR-5, R-EDICT-1, R-RAID-1, O-MRAND-1 and O-MRAND-2: every new game is that of the base game with goods, edicts and a raid" {
     for seats in 3..7u64 {
         for seed in 0..15u8 {
             let state = murallas_test_new(seats, seed)
@@ -286,7 +286,7 @@ priv fn murallas_test_view_holds(state: State, bad: State) -> bool {
     view_is_sound(view)
 }
 
-test "INV-M2 to INV-M5: impossible states and views are refused" {
+test "INV-M2, INV-M3, INV-M4 and INV-M5: impossible states and views are refused" {
     let state = murallas_test_main()
     murallas_test_quarters(mut state, 40, 3)
     murallas_test_banners(mut state, [[13, 0, 1], [13, 1, 1], [14, 0, 1], [15, 0, 1]])
@@ -321,4 +321,39 @@ test "INV-M2 to INV-M5: impossible states and views are refused" {
         assert murallas_test_refused(state, |mut mine| mine.banners.push(MurallasBanner { hex: banner[0], seat: banner[1], rank: banner[2] }))
     }
     assert !state_is_sound(State { phase: .Expansion { turn: fixture_turn(), phase: .Voyages(.Voyage { dice: [1, 2], ships: [] }) }, ..state.clone() })
+}
+
+test "INV-M1 to INV-M6: every state of whole games is sound, and what it hides is only the goods of others" {
+    for seats in [3u64, 5] {
+        let state = murallas_test_new(seats, 2)
+        let luck: u8 = 0
+        for at in 0..400u64 {
+            if state.phase is .Finished { .. } { break }
+            let seat = views_public(state).must_act[0]
+            let .Some(move_) = bot_choose(views_seat(state, seat), bot_style(.Medium), murallas_test_bytes(luck, 8)) else { return assert false }
+            luck = (luck + 1) % 251
+            // `fixture_play` leaves the answers of the others out: nobody trades.
+            if move_ is .OfferTrade { .. } { move_ = .EndTurn }
+            state = murallas_test_run_on(state, seat, move_, murallas_test_bytes(luck, 40))?
+            if at % 8 > 0 { continue }
+            // Two opponents change a good for another.
+            let one = (seat + 1) % seats.to_u8()
+            let two = (seat + 2) % seats.to_u8()
+            let twin = state.clone()
+            if twin.players[one].resources.of(.Tile) == 0 || twin.players[two].resources.of(.Ale) == 0 { continue }
+            twin.hand_over(one, two, cards_of(.Tile, 1))
+            twin.hand_over(two, one, cards_of(.Ale, 1))
+            assert views_seat(twin, seat) == views_seat(state, seat)
+        }
+        let mine = murallas_test_part(state)
+        assert mine.raid.campaign > 1 && !(mine.quarters.by[0].is_empty() && mine.quarters.by[1].is_empty() && mine.quarters.by[2].is_empty())
+    }
+}
+
+/// A move with any entropy. The state after it is sound for everybody.
+priv fn murallas_test_run_on(state: State, seat: u8, move_: Move, bytes: Vec<u8>) -> State fails { Refusal } {
+    let s = fixture_play(state, seat, move_, bytes.clone())?
+    assert state_is_sound(s.state)
+    for viewer in 0..s.state.seats() { assert view_is_sound(views_seat(s.state, viewer)) }
+    s.state.clone()
 }

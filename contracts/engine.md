@@ -240,7 +240,7 @@ The schema allows these, but the engine never writes them.
 Murallas, checked too, in a state and in a view:
 
 - `laurels` with another length than the number of players.
-- A list of corners or `banners` not ascending, or off the board. A wall, a quarter, a ruin, a landmark or a target without a city, or a wall or a target on a ruin. A landmark without its quarter, or two in one city (INV-M4).
+- A list of corners, `turn.worked` too, or `banners` not ascending, or off the board. A wall, a quarter, a ruin, a landmark or a target without a city, or a wall or a target on a ruin. A landmark without its quarter, or two in one city (INV-M4).
 - Two banners of a player on one hex, a fourth one of a player, one of a seat that is not in the game, one at sea or one with the robber (INV-M3).
 - An open edict of another kind, or more than 3 copies of one, open and proclaimed (INV-M2).
 - A target, a day over 0, `ambushed` or `scouted` in campaign 10, or more attacks than campaigns that are over.

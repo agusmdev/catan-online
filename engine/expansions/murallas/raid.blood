@@ -6,10 +6,10 @@ pub const MURALLAS_CAMPAIGNS: u8 = 9
 /// R-RAID-1.
 const MURALLAS_ATTACK_DAY: u8 = 6
 
-/// The strength of an attack now (R-RAID-4).
-pub fn murallas_strength(raid: MurallasRaid) -> u8 {
-    let strength = std.num.min(2 + raid.attacks, 7)
-    if raid.ambushed { std.num.max(strength, 3) - 2 } else { strength }
+/// The strength of an attack after so many earlier ones (R-RAID-4).
+pub fn murallas_strength(attacks: u8, ambushed: bool) -> u8 {
+    let strength = std.num.min(2 + attacks, 7)
+    if ambushed { std.num.max(strength, 3) - 2 } else { strength }
 }
 
 /// What defends a city: its wall, its `watch` and the ranks of all banners on its ground, or with `only` those of that seat
@@ -44,7 +44,7 @@ priv fn murallas_attack(mut s: Step, corner: u8) {
     let .Some(mine) = s.state.murallas() else { return }
     let .Some(Building { seat: owner, .. }) = s.state.buildings[corner] else { return }
     let frame = frame_of(s.state.buildings.len())
-    let strength = murallas_strength(mine.raid)
+    let strength = murallas_strength(mine.raid.attacks, mine.raid.ambushed)
     let defence = murallas_defence(frame, mine.walls, mine.quarters, mine.banners, corner)
     let held = defence >= strength.to_u32()
     murallas_tell(mut s, .RaidAttacked { seat: owner, corner, strength, defence, held })
