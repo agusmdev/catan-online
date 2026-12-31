@@ -106,7 +106,7 @@ priv fn mareas_test_way_beside(state: State, from: u8, hex: u8) -> Vec<u8> {
 test "R-MAR-1 to R-MAR-8: every board of every scenario is sound, for every number of players" {
     for scenario in MAREAS_SCENARIO_ALL {
         for seats in 3..7u64 {
-            for seed in 0..3u64 {
+            for seed in 0..8u64 {
                 let state = mareas_test_new(scenario, seats, seed)
                 assert state_is_sound(state)
                 for seat in 0..seats.to_u8() { assert view_is_sound(views_seat(state, seat)) }
@@ -114,7 +114,13 @@ test "R-MAR-1 to R-MAR-8: every board of every scenario is sound, for every numb
                 assert state.board.hexes[state.robber] == .Desert
                 assert state.tide().corsair is .Some(hex) && state.board.hexes[hex] == .Sea
                 let taken: Vec<u8> = []
+                let waters: Vec<u8> = []
                 for port in state.board.ports {
+                    for hex in edge_hexes(frame_of(state.roads.len()), port.edge()) {
+                        if state.board.hexes[hex].is_land() { continue }
+                        assert !waters.contains(hex)
+                        waters.push(hex)
+                    }
                     assert edge_on_coast(state.board, port.edge())
                     for corner in edge_corners(frame_of(state.roads.len()), port.edge()) {
                         assert !taken.contains(corner)

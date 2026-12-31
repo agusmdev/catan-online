@@ -1,4 +1,4 @@
 {
   "type": "expansion",
-  "event": {"type": "mareas", "event": {"type": "ship_captured", "seat": 1, "victim": 0, "edge": 44}}
+  "event": {"type": "mareas", "event": {"type": "ship_captured", "seat": 1, "victim": 0, "edge": 50}}
 }

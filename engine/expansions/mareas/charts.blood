@@ -222,7 +222,7 @@ priv fn mareas_home_coasts(letters: Vec<u8>, board: Board, frame: Frame) -> Vec<
 }
 
 /// The ports: the kinds of the base game, spread evenly over the coast of the home islands from a start that chance
-/// chooses (R-MAR-6). No two share a corner.
+/// chooses (R-MAR-6). No two share a corner or a hex of the sea.
 priv fn mareas_ports(letters: Vec<u8>, board: Board, frame: Frame, seats: u64, mut chance: Chance) -> Vec<Port> {
     let kinds: Vec<Option<Resource>> = [.None, .None, .None, .None, .Some(.Wood), .Some(.Brick), .Some(.Wool), .Some(.Wheat), .Some(.Ore)]
     if seats_need_large(seats) {
@@ -237,15 +237,18 @@ priv fn mareas_ports(letters: Vec<u8>, board: Board, frame: Frame, seats: u64, m
     let start = chance.draw(line.len().to_u32()).to_u64()
     let ports: Vec<Port> = []
     let taken: Vec<u8> = []
-    for i in 0..line.len() {
+    let waters: Vec<u8> = []
+    for i in 0..line.len() * 2 {
         if ports.len() == kinds.len() { break }
-        // The next port is due after its share of the coast.
-        if i * kinds.len() < ports.len() * line.len() { continue }
+        // The next port is due after its share of the coast. The second time around any place will do.
+        if i < line.len() && i * kinds.len() < ports.len() * line.len() { continue }
         let edge = line[(start + i) % line.len()]
         let ends = edge_corners(frame, edge)
-        if taken.contains(ends[0]) || taken.contains(ends[1]) { continue }
+        let sea = [hex for hex in edge_hexes(frame, edge) if !board.hexes[hex].is_land()]
+        if taken.contains(ends[0]) || taken.contains(ends[1]) || (sea.len() == 1 && waters.contains(sea[0])) { continue }
         taken.push(ends[0])
         taken.push(ends[1])
+        if sea.len() == 1 { waters.push(sea[0]) }
         ports.push(if kinds[ports.len()] is .Some(resource) { .Resource { edge, resource } } else { .Any(edge) })
     }
     ports.sort_by_key(|p| p.edge())
