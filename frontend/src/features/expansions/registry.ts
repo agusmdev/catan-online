@@ -14,7 +14,7 @@ const EXPANSIONS: { [Type in ExpansionType]: () => Promise<Expansion<Type>> } = 
 }
 
 /** What a room may choose: the complete ones. See backend/app/modules/rooms/expansions.py. */
-export const OFFERED: readonly ExpansionType[] = []
+export const OFFERED: readonly ExpansionType[] = ['caravanas']
 
 const loaded = new Map<ExpansionType, Expansion<ExpansionType>>()
 const coming = new Map<ExpansionType, Promise<void>>()
