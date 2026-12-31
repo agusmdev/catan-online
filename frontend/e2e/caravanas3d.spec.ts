@@ -52,8 +52,8 @@ const SCENARIOS: Record<string, Seen[]> = {
   ],
   lanterns: [{ what: 'the caravan in front of a house', corner: 35, at: [0, 0.2, 0.28] }],
   coast_fires: [
-    { what: 'one raider', hex: 11, at: [-0.25, 0.15, 0.55] },
-    { what: 'the second raider', hex: 12, at: [0.02, 0.15, 0.62] },
+    { what: 'one bundle of cargo', hex: 11, at: [-0.25, 0.15, 0.55] },
+    { what: 'the second bundle', hex: 12, at: [0.02, 0.15, 0.62] },
     { what: 'a beacon', hex: 6, at: [0.38, 0.2, 0.52] },
     { what: 'a rider on a road', corner: 35, at: [-0.13, 0.2, 0.5] },
     { what: 'a rider across country', corner: 28, at: [0, 0.2, -0.5] },
