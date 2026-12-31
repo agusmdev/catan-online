@@ -69,8 +69,8 @@ def material(key, player):
     return paint.painted(colour, rough=rough)
 
 
-def build(name, level, mesh, soft=38):
-    """A Blender object from one level of a kit model."""
+def build(name, level, mesh, soft=38, material=material, foot=0.045):
+    """A Blender object from one level of a kit model. foot: how high the damp of the ground climbs."""
     data = bpy.data.meshes.new(f"{name}-{level}")
     data.from_pydata([tuple(v) for v in mesh.verts], [], mesh.faces)
     slots, which = {}, []
@@ -88,7 +88,7 @@ def build(name, level, mesh, soft=38):
     bpy.context.collection.objects.link(o)
     if level == "h":
         data.attributes.new("paint_co", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", np.array(mesh.co, np.float32).ravel())
-        low = [max(0.0, 1 - v.z / 0.045) for v in mesh.verts]
+        low = [max(0.0, 1 - v.z / foot) if foot else 0.0 for v in mesh.verts]
         data.attributes.new("paint_low", "FLOAT", "POINT").data.foreach_set("value", np.array(low, np.float32))
         data.attributes.new("paint_seed", "FLOAT", "POINT").data.foreach_set("value", np.array(mesh.seed, np.float32))
     data.shade_smooth()
@@ -100,18 +100,21 @@ def build(name, level, mesh, soft=38):
 REACH = {"m": (0.009, 0.024), "l": (0.020, 0.055)}
 
 
-def bake(built, carved, side, draft):
-    """The four pictures of common.bake, taken from the carved originals. built: {node: [object]}."""
+def bake(built, carved, side, draft, together=False):
+    """The four pictures of common.bake, taken from the carved originals. built: {node: [object]}.
+    together: join the originals first. Blender bakes each one on its own, so with many of them it takes minutes less."""
     scene = bpy.context.scene
     names = list(carved)
     for i, name in enumerate(names):
         carved[name].location.x = i * 6
-        bpy.ops.mesh.primitive_plane_add(size=3, location=(i * 6, 0, -0.003))
+        bpy.ops.mesh.primitive_plane_add(size=3, location=(i * 6, 0, carved[name].get("floor", -0.003)))
         bpy.context.object.name = "floor"
     targets = {"m": [], "l": []}
     for node_name, (o,) in built.items():
         o.location.x = names.index(node_name.removesuffix("_low")) * 6
         targets["l" if node_name.endswith("_low") else "m"].append(o)
+    if together:
+        carved = {"all": line_up(list(carved.values()))}
     scene.render.engine = "CYCLES"
     c = scene.cycles
     c.device, c.seed, c.use_animated_seed, c.use_adaptive_sampling, c.use_denoising = "CPU", 1, False, False, False
@@ -195,6 +198,16 @@ def bake(built, carved, side, draft):
     for (o,) in built.values():
         o.location.x = 0
     return out
+
+
+def line_up(objects):
+    """One object from all, each where it stands."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objects:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objects[0]
+    bpy.ops.object.join()
+    return objects[0]
 
 
 def save_glow(picture, out, px=256):
