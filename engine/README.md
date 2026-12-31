@@ -161,6 +161,8 @@ A game that offers too few places can have a dead end of its own. If that happen
 
 `phases/caravanas.blood` does the same for the phases of Caravanas: six small games, every state within 8 moves, against the table of `contracts/caravanas.md` section 10. `phases/run` runs it after the others.
 
+`phases/mareas.blood` does it for Mareas: eight small games against the table of `contracts/mareas.md`, with free ships in the placement rounds, a fair with too little supply, the corsair after a 7 and after a Knight, and the last strike at the lair.
+
 `verify` is not part of the engine's workspace, because the server's build has no network and no `package.lock`. `phases/run` makes a workspace of its own in `dist/.phases`. The first run on a machine downloads the package from GitHub, pinned by `phases/package.lock`.
 
 ## Blood pitfalls
