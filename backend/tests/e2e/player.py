@@ -58,7 +58,7 @@ def _improvise(view: Any, rng: random.Random) -> Move | None:
     if view["seat"] not in view["public"]["must_act"]:
         return _answer(view, by_type, limit, rng)
 
-    if "end_turn" not in by_type:
+    if "end_turn" not in by_type or view["public"]["phase"]["type"] == "expansion":
         # Any choice will do, but knights and cards before the roll are rarer.
         if "roll_dice" in by_type and rng.random() < 0.8:
             return {"type": "roll_dice"}

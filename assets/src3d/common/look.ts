@@ -35,11 +35,12 @@ const fromDraft = new Set(draft ? list(DRAFTS).filter(f => families.includes(f))
 const all = [...new Set([...list(FILES), ...fromDraft])]
 for (const f of families) if (!all.includes(f)) throw new Error(`there is no ${f}${suffix}: run assets/pack3d ${f}`)
 if (!families.length) families.push(...all)
-const MAREAS = contract.games.Mareas
+const MAREAS = ['mareas', 'mareas_sea']
 const mareas = families.length < all.length && families.some(f => MAREAS.includes(f)) ? (large ? 'large' : 'small') : undefined
-/** What only some games load stands on the board only when it is asked for. */
-const special = ['sample', ...Object.values(contract.games).flat()].filter(f => !(mareas && MAREAS.includes(f)))
-const shown = alone ? families : all.filter(f => !special.includes(f) || families.includes(f))
+/** The things of an expansion do not belong on the island of the rules: they get a table of their own. */
+const map = mareas ?? (families.join() === 'voyages' ? 'voyages' : undefined)
+const neighbours = map === 'voyages' ? /^(terrain_|pieces$|dice$)/ : /^(?!(sample|voyages|mareas|mareas_sea)$)/
+const shown = alone ? families : all.filter(f => neighbours.test(f) || families.includes(f) || (mareas && MAREAS.includes(f)))
 
 const PAGE = `<!doctype html><script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
 <body style="margin:0"><script type="module" src="/look/page.js"></script>`
@@ -77,7 +78,7 @@ try {
     { name: 'near', width: 700, height: 520, zoom: 3.4, at: mareas ? [-0.6, 0, -0.5] : [0.1, 0, 0.3] },
     ...(mareas ? [{ name: 'sea', width: 700, height: 520, zoom: 3, at: large ? [6, 0, 0.6] : [4.1, 0, 0.6] }, { name: 'front', width: 700, height: 520, zoom: 3, at: [0.3, 0, 3.4] }] : []),
   ].filter(({ name }) => !wanted || wanted.includes(name))
-  const [day, night] = [await page.evaluate(v => (window as any).look.board3d('day', ...v), [views, low, mareas] as const), await page.evaluate(v => (window as any).look.board3d('night', ...v), [views, low, mareas] as const)]
+  const [day, night] = [await page.evaluate(v => (window as any).look.board3d('day', ...v), [views, low, map] as const), await page.evaluate(v => (window as any).look.board3d('night', ...v), [views, low, map] as const)]
   await mkdir(out, { recursive: true })
   const title = families.join('-')
   const save = (name: string, url: string) => writeFile(join(out, `${title}-${name}.png`), Buffer.from(url.split(',')[1], 'base64'))

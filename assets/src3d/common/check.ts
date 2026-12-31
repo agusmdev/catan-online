@@ -152,11 +152,10 @@ const walk = (folder: string): string[] =>
 export async function check(only: string[] = []) {
   const io = await reader()
   const problems: string[] = []
-  /** What each kind of game loads: a file that `games` names comes only with those games. */
-  const games = Object.entries(contract.games).map(([game, own]) => ({ game, own: own as string[], low: 0, high: 0 }))
-  const add = (level: 'low' | 'high', kb: number, family = '') => {
-    const isShared = games.every(({ own }) => !own.includes(family))
-    for (const g of games) if (isShared || g.own.includes(family)) g[level] += kb
+  /** What one table downloads. No game loads every family: `tables` in contract.json says what each leaves out. */
+  const tables = Object.entries(contract.tables).map(([name, { without }]) => ({ name, without, low: 0, high: 0 }))
+  const add = (level: 'low' | 'high', kb: number, family?: string) => {
+    for (const table of tables) if (!family || !table.without.includes(family)) table[level] += kb
   }
   const seen = new Map<string, string>()
   const together = new Map<string, number>()
@@ -229,10 +228,10 @@ export async function check(only: string[] = []) {
     console.log(`  ${file.padEnd(24)} ${kb.toFixed(0).padStart(5)} KB`)
   }
   for (const [group, n] of together) if (n > 20000) problems.push(`${group}: ${n} triangles together, the limit is 20000`)
-  for (const { game, ...total } of games)
+  for (const table of tables)
     for (const level of ['low', 'high'] as const) {
-      console.log(`  ${`${game}, ${level}`.padEnd(30)} ${total[level].toFixed(0).padStart(5)} KB of ${contract.downloadKB[level]}`)
-      if (total[level] > contract.downloadKB[level]) problems.push(`all models of the ${level} level for ${game}: ${total[level].toFixed(0)} KB, the limit is ${contract.downloadKB[level]} KB`)
+      console.log(`  ${`${table.name}, ${level}`.padEnd(24)} ${table[level].toFixed(0).padStart(5)} KB of ${contract.downloadKB[level]}`)
+      if (table[level] > contract.downloadKB[level]) problems.push(`the table of ${table.name}, ${level} level: ${table[level].toFixed(0)} KB, the limit is ${contract.downloadKB[level]} KB`)
     }
   // Raw material from others must be named in the list of licences, with the word CC0 on its line.
   const licences = readFileSync(join(ROOT, 'assets/LICENSES.md'), 'utf8').split('\n')
