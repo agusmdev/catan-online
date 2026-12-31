@@ -36,19 +36,19 @@ priv fn murallas_add_banner(mut mine: MurallasState, banner: MurallasBanner) {
 /// A free hex for the seat: land without the robber and without a banner of its own (R-BAN-1).
 pub fn murallas_is_free(all: PublicView, banners: Vec<MurallasBanner>, seat: u8, hex: u8) -> bool { all.board.hexes[hex].is_land() && all.robber != hex && murallas_banner_at(banners, seat, hex).is_none() }
 
-/// What a new banner of the seat has on this hex: 2 with a `watch` in a standing city there, 1 with another standing
-/// city, or none (R-BAN-2).
+/// What a new banner of the seat has on this hex: 2 with a `watch` in a standing city there, 1 with any other building, or
+/// none (R-BAN-2).
 pub fn murallas_new_rank(buildings: [Option<Building>], ruins: Vec<u8>, quarters: MurallasQuarters, seat: u8, hex: u8) -> Option<u8> {
     let rank: Option<u8> = .None
     for corner in hex_corners(frame_of(buildings.len()), hex) {
-        if !murallas_stands(buildings, ruins, seat, corner) { continue }
-        if murallas_has(quarters, corner, .Watch) { return .Some(2) }
+        if !(buildings[corner] is .Some(building) && building.seat == seat) { continue }
+        if murallas_stands(buildings, ruins, seat, corner) && murallas_has(quarters, corner, .Watch) { return .Some(2) }
         rank = .Some(1)
     }
     rank
 }
 
-/// The reserve, the ground, the hex and the cards (R-MUR-4, R-BAN-1, R-BAN-2).
+/// The reserve, the building, the hex and the cards (R-MUR-4, R-BAN-1, R-BAN-2).
 pub fn murallas_recruit_check(view: SeatView, all: MurallasView, hex: u8) -> Checks {
     Checks {
         nothing_left: broken(murallas_banners_of(all.banners, view.seat) >= MURALLAS_BANNERS, "R-MUR-4")
@@ -62,7 +62,7 @@ pub fn murallas_recruit(mut s: Step, hex: u8) {
     murallas_raise_banner(mut s, hex)
 }
 
-/// The new banner itself, which `levy` gives too, also away from standing cities (R-CARD-10, R-CARD-13).
+/// The new banner itself, which `levy` gives too (R-CARD-10, R-CARD-13).
 pub fn murallas_raise_banner(mut s: Step, hex: u8) {
     let .Some(mine) = s.state.murallas() else { return }
     let rank = murallas_new_rank(s.state.buildings, mine.ruins, mine.quarters, s.seat, hex) ?? 1

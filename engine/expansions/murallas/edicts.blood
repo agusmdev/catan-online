@@ -13,6 +13,16 @@ pub const MURALLAS_LAST_DAY: u8 = 5
 /// Four edicts of each kind follow each other in `MurallasCard`.
 pub fn MurallasCard.kind(card: MurallasCard) -> MurallasQuarter { MURALLAS_QUARTER_ALL[card.index() / MURALLAS_EACH_KIND] }
 
+/// 1 good of its kind, or nothing for the two that only save a little, and 1 more without the quarter of that kind in a
+/// standing city (R-EDICT-2).
+pub fn murallas_edict_cost(buildings: [Option<Building>], ruins: Vec<u8>, quarters: MurallasQuarters, seat: u8, card: MurallasCard) -> ResourceCounts {
+    let count: u8 = if card is .FullKilns | .AlarmBell { 1 } else { 2 }
+    for corner in murallas_standing(buildings, ruins, seat) {
+        if murallas_has(quarters, corner, card.kind()) { return cards_of(card.kind().good().card(), count - 1) }
+    }
+    cards_of(card.kind().good().card(), count)
+}
+
 pub fn MurallasEdict.card(edict: MurallasEdict) -> MurallasCard {
     match edict {
         .RoadCrew => .RoadCrew
@@ -177,13 +187,11 @@ priv fn murallas_edict_broken(view: SeatView, all: MurallasView, edict: Murallas
 /// R-EDICT-2, R-EDICT-5).
 pub fn murallas_proclaim_check(view: SeatView, all: MurallasView, edict: MurallasEdict) -> Checks {
     let kind = edict.card().kind()
-    let allowed = false
-    for corner in murallas_standing(view.public.buildings, all.ruins, view.seat) { allowed = allowed || murallas_has(all.quarters, corner, kind) }
     Checks {
         nothing_left: broken(edict is .Levy { .. } && murallas_banners_of(all.banners, view.seat) >= MURALLAS_BANNERS, "R-MUR-4")
-        card_not_playable: if all.board.by[kind.index()] != edict.card() { broken(true, "R-EDICT-1") } else { broken(all.turn.proclaimed || !allowed, "R-EDICT-2") }
+        card_not_playable: if all.board.by[kind.index()] != edict.card() { broken(true, "R-EDICT-1") } else { broken(all.turn.proclaimed, "R-EDICT-2") }
         illegal_target: murallas_edict_broken(view, all, edict)
-        not_enough_cards: broken(view.own.resources.of(kind.good().card()) == 0, "R-EDICT-2")
+        not_enough_cards: broken(!view.own.resources.holds(murallas_edict_cost(view.public.buildings, all.ruins, all.quarters, view.seat, edict.card())), "R-EDICT-2")
     }
 }
 
@@ -193,7 +201,7 @@ pub fn murallas_proclaim_check(view: SeatView, all: MurallasView, edict: Muralla
 pub fn murallas_proclaim(mut s: Step, edict: MurallasEdict) {
     let .Some(mine) = s.state.murallas() else { return }
     let kind = edict.card().kind()
-    s.state.pay(s.seat, cards_of(kind.good().card(), 1))
+    s.state.pay(s.seat, murallas_edict_cost(s.state.buildings, mine.ruins, mine.quarters, s.seat, edict.card()))
     murallas_tell(mut s, .EdictProclaimed { seat: s.seat, edict })
     mine.turn.proclaimed = true
     match edict {

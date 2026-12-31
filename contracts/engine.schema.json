@@ -502,7 +502,7 @@
         "strength": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 7,
+          "maximum": 9,
           "description": "Its strength if it attacked now (R-RAID-4)."
         },
         "defence": {
@@ -642,7 +642,7 @@
         "points_to_win": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 13,
+          "maximum": 12,
           "description": "The points that win now (R-MWIN-2, R-MWIN-3)."
         }
       },
@@ -1062,7 +1062,7 @@
         "strength": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 7,
+          "maximum": 9,
           "description": "Its strength (R-RAID-4)."
         },
         "defence": {"type": "integer", "minimum": 0, "description": "The defence (R-RAID-5)."},
@@ -1118,7 +1118,7 @@
         "points_to_win": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 13,
+          "maximum": 12,
           "description": "The points that win from now on (R-MWIN-3)."
         }
       },

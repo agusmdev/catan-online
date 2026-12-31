@@ -1,7 +1,7 @@
 /// Murallas: banners on their hexes, and the robber who cannot join them (contracts/murallas.md section 7).
 namespace engine
 
-test "R-BAN-2 and R-MUR-4: a banner is recruited on the ground of an own standing city, three at most" {
+test "R-BAN-2 and R-MUR-4: a banner is recruited on a hex with any own building, three at most" {
     let state = murallas_test_main()
     murallas_test_give(mut state, 0, [0, 0, 4, 4, 0, 0, 0, 0])
     let s = murallas_test_play(state, .Recruit(13))?
@@ -13,9 +13,13 @@ test "R-BAN-2 and R-MUR-4: a banner is recruited on the ground of an own standin
     assert [one.hex for one in murallas_test_part(three).banners] == [10, 13, 17] && murallas_test_answer(three, 0, .Recruit(14)) == "nothing_left R-MUR-4"
     state.pay(0, cards_of(.Wool, 4))
     assert murallas_test_answer(state, 0, .Recruit(13)) == "not_enough_cards R-BAN-2"
-    // Neither a ruin nor a settlement has ground.
-    murallas_test_change(mut state, |mut mine| mine.ruins = [40])
-    assert murallas_test_answer(state, 0, .Recruit(14)) == "illegal_target R-BAN-2" && murallas_test_answer(state, 0, .Recruit(15)) == "not_enough_cards R-BAN-2"
+    // A ruin and a settlement will do, also for who has no standing city.
+    let village = murallas_test_main()
+    murallas_test_give(mut village, 0, [0, 0, 2, 2, 0, 0, 0, 0])
+    village.buildings[23] = .Some(Building { seat: 0, piece: .Settlement })
+    murallas_test_quarters(mut village, 40, 4)
+    murallas_test_change(mut village, |mut mine| mine.ruins = [31, 40])
+    assert murallas_test_part(murallas_test_play(murallas_test_play(village, .Recruit(4))?.state, .Recruit(14))?.state).banners == [MurallasBanner { hex: 4, seat: 0, rank: 1 }, MurallasBanner { hex: 14, seat: 0, rank: 1 }]
 }
 
 test "R-BAN-2 and R-QUART-3: a watch in any own standing city of the hex gives rank 2" {

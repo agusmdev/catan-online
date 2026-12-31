@@ -60,6 +60,7 @@ pub fn bot_main(view: SeatView, style: BotStyle, turn: PublicTurn, trade: Trade)
         let goal = goals[n]
         let step = bot_step(goal)
         if b.hand.holds(step.1) { return step.0 }
+        goal.cost = bot_whole_cost(b.sides[b.seat], goal.cost)
         if plan.ticks > 0 && bot_spare_card(b, view, goals, goal) is .Some(move_) { return move_ }
         // Nobody trades with the partner of a paired turn (R-BIG-10).
         if !turns_is_paired(turn.number, view.public.players.len()) && bot_trade_offer(b, view, goal, plan.ticks, trade) is .Some(move_) { return move_ }
@@ -81,7 +82,7 @@ pub fn bot_step(goal: BotGoal) -> (Move, ResourceCounts) {
 }
 
 /// The first of the trades with the supply that pay for something, if they do (R-TRADE-8 to R-TRADE-12).
-priv fn bot_supply_trade(b: BotSight, view: SeatView, cost: ResourceCounts) -> Option<Move> {
+pub fn bot_supply_trade(b: BotSight, view: SeatView, cost: ResourceCounts) -> Option<Move> {
     let get: Option<CardKind> = .None
     for resource in BOT_KINDS {
         if b.hand.of(resource) < cost.of(resource) {

@@ -3,8 +3,8 @@
 /// The target of most tests is the city of seat 0 on 40. Its ground is hexes 13, 14 and 17.
 namespace engine
 
-/// The turn of seat 0 before the roll, a day before the attack on 40. With 2 earlier attacks the strength is 4.
-priv fn murallas_test_eve(banners: Vec<[u8; 3]>, attacks: u8 = 2) -> State {
+/// The turn of seat 0 before the roll, a day before the attack on 40. Without earlier attacks the strength is 5.
+priv fn murallas_test_eve(banners: Vec<[u8; 3]>, attacks: u8 = 0) -> State {
     let state = murallas_test_main()
     state.phase = .Roll(fixture_turn())
     murallas_test_banners(mut state, banners)
@@ -59,7 +59,7 @@ test "R-RAID-2 and R-MUR-6: every round but the first starts with a day, with th
     assert murallas_test_part(state).raid.day == 2
 }
 
-test "R-MUR-6 and R-RAID-2: with 5 and 6 players a round starts only with the first part of the first player's turn" {
+test "R-MUR-6 and R-RAID-2: with 5 and 6 players a round moves the raid 2 days, and starts only with the first part of the first player's turn" {
     for seats in [5u64, 6] {
         let state = murallas_test_new(seats, 7)
         // A city, or the game would end when the raid has gone home.
@@ -75,7 +75,9 @@ test "R-MUR-6 and R-RAID-2: with 5 and 6 players a round starts only with the fi
             let s = murallas_test_run(state, turn.active, .EndTurn)?
             // R-MUR-6: what held for the last part is over.
             assert murallas_test_part(s.state).turn == MURALLAS_NEW_TURN
-            let moved = murallas_test_news(s).len() > 0
+            let steps = murallas_test_news(s).len()
+            let moved = steps > 0
+            assert steps == 0 || steps == 2
             let .Some(now) = s.state.phase.turn() else { return assert false }
             assert now.number == number && moved == ((number - 1) % (seats.to_u32() * 2) == 0)
             if moved { days += 1 }
@@ -87,8 +89,20 @@ test "R-MUR-6 and R-RAID-2: with 5 and 6 players a round starts only with the fi
             state = s.state.clone()
             murallas_test_change(mut state, |mut mine| mine.turn.proclaimed = true)
         }
-        assert days == 2 && partners == 2 && murallas_test_part(state).raid.day == 2
+        assert days == 2 && partners == 2 && murallas_test_part(state).raid.day == 4
     }
+}
+
+test "R-RAID-2 and R-RAID-8: of the 2 days of a round with 5 players the second one may be the first of the next campaign" {
+    let state = murallas_test_new(5, 7)
+    state.buildings[20] = .Some(Building { seat: 1, piece: .City })
+    // The last part of the round: that of the partner, three seats on from seat 0.
+    state.phase = .Main { turn: Turn { number: 10, first: 1, active: 3, ..fixture_turn() }, dice: [1, 1], trade: Trade.none() }
+    murallas_test_change(mut state, |mut mine| mine.raid.day = 5)
+    let s = murallas_test_run(state, 3, .EndTurn)?
+    let news = murallas_test_news(s)
+    assert news[0] == .RaidMoved { origin: 5, day: 6 } && news[news.len() - 2] == .CampaignStarted { campaign: 2, target: .Some(20) } && news[news.len() - 1] == .RaidMoved { origin: 0, day: 1 }
+    assert murallas_test_part(s.state).raid.day == 1
 }
 
 test "R-MUR-6: the partner of a paired turn works, builds, recruits and proclaims" {
@@ -131,32 +145,32 @@ test "R-RAID-3, R-RAID-4 and R-RAID-8: without a target the raid passes by, name
     assert murallas_test_news(murallas_test_seven(state)?)[4] == .CampaignStarted { campaign: 2, target: .None }
 }
 
-test "R-RAID-4: the strength is 2 and 1 for each earlier attack, 7 at most, and 2 less after an ambush, 1 at least" {
-    let plain: [u8; 9] = [2, 3, 4, 5, 6, 7, 7, 7, 7]
-    let ambushed: [u8; 9] = [1, 1, 2, 3, 4, 5, 5, 5, 5]
+test "R-RAID-4: the strength is 5 and 2 for each earlier attack, 9 at most, and 2 less after an ambush" {
+    let plain: [u8; 9] = [5, 7, 9, 9, 9, 9, 9, 9, 9]
+    let ambushed: [u8; 9] = [3, 5, 7, 7, 7, 7, 7, 7, 7]
     for attacks in 0..9u8 {
         assert murallas_strength(attacks, false) == plain[attacks] && murallas_strength(attacks, true) == ambushed[attacks]
     }
 }
 
 test "R-RAID-5, R-RAID-6 and R-BAN-6: a city that its owner holds alone gives them the laurel, and all banners on its ground rise" {
-    // 2 for the wall, 1 for the watch, 1 for the own banner. The others add 5, and 11 is not ground.
+    // 3 for the wall, 1 for the watch, 1 for the own banner. The others add 5, and 11 is not ground.
     let state = murallas_test_eve([[11, 0, 1], [13, 0, 1], [13, 1, 3], [14, 2, 2]])
     murallas_test_quarters(mut state, 40, 4)
     murallas_test_change(mut state, |mut mine| mine.walls = [40])
     let s = murallas_test_seven(state)?
-    let news = murallas_test_held(4, 9, 0, [[13, 0, 2], [14, 2, 3]])
+    let news = murallas_test_held(5, 10, 0, [[13, 0, 2], [14, 2, 3]])
     // 40 has just been attacked; 31 and 39 have no quarter, and seat 0 has more points with the laurel.
     news.push(.CampaignStarted { campaign: 5, target: .Some(31) })
     assert murallas_test_news(s) == news && s.state.points(0) == 5
     let mine = murallas_test_part(s.state)
-    assert [one.rank for one in mine.banners] == [1, 2, 3, 3] && mine.laurels == [1, 0, 0, 0] && mine.raid.attacks == 3 && mine.walls == [40]
+    assert [one.rank for one in mine.banners] == [1, 2, 3, 3] && mine.laurels == [1, 0, 0, 0] && mine.raid.attacks == 1 && mine.walls == [40]
     // A 7 goes on with its robber.
     assert s.state.phase is .MoveRobber { .. }
 }
 
 test "R-RAID-6: if others saved the city, the laurel goes to who has most ranks there, counted before they rise" {
-    // The owner has 2 of the 4 that it takes. Seat 3 has 1 and 1, seat 2 has 1.
+    // The owner has 3 of the 5 that it takes. Seat 3 has 1 and 1, seat 2 has 1.
     let state = murallas_test_eve([[13, 3, 1], [14, 2, 1], [14, 3, 1]])
     murallas_test_change(mut state, |mut mine| mine.walls = [40])
     let s = murallas_test_seven(state)?
@@ -165,10 +179,10 @@ test "R-RAID-6: if others saved the city, the laurel goes to who has most ranks 
     let ranks = murallas_test_eve([[13, 3, 1], [14, 2, 2]])
     murallas_test_change(mut ranks, |mut mine| mine.walls = [40])
     assert murallas_test_news(murallas_test_seven(ranks)?)[2] == .LaurelWon(2)
-    // Without the rise the defence is 3 of 4: it does not count itself.
+    // Without the rise the defence is 4 of 5: it does not count itself.
     let short = murallas_test_eve([[13, 3, 1]])
     murallas_test_change(mut short, |mut mine| mine.walls = [40])
-    assert murallas_test_news(murallas_test_seven(short)?)[1] == .RaidAttacked { seat: 0, corner: 40, strength: 4, defence: 3, held: false }
+    assert murallas_test_news(murallas_test_seven(short)?)[1] == .RaidAttacked { seat: 0, corner: 40, strength: 5, defence: 4, held: false }
 }
 
 test "R-RAID-6: among equal helpers the first clockwise from the owner takes the laurel" {
@@ -182,20 +196,18 @@ test "R-RAID-6: among equal helpers the first clockwise from the owner takes the
 }
 
 test "R-RAID-7, R-RUIN-1 and R-BAN-6: a city that falls becomes a ruin without a wall, and all banners on its ground go home" {
-    let state = murallas_test_eve([[13, 1, 1], [14, 0, 2], [15, 0, 3], [17, 2, 1]], 5)
+    let state = murallas_test_eve([[13, 1, 1], [14, 0, 2], [15, 0, 3], [17, 2, 1]], 3)
     murallas_test_quarters(mut state, 40, 7)
     murallas_test_change(mut state, |mut mine| {
         mine.walls = [31, 40]
         mine.landmarks.by[2] = .Some(40)
         mine.raid.campaign = 6
-        mine.raid.attacks = 5
-        // 2, 1, 1, 2 and 1 are 7. One rank less.
-        mine.banners[1].rank = 1
+        // 3, 1, 1, 2 and 1 are 8, one less than it takes.
     })
     let before = state.points(0)
     let s = murallas_test_seven(state)?
     let news = murallas_test_news(s)
-    assert news[1] == .RaidAttacked { seat: 0, corner: 40, strength: 7, defence: 6, held: false } && news[2] == .CityRuined { seat: 0, corner: 40 }
+    assert news[1] == .RaidAttacked { seat: 0, corner: 40, strength: 9, defence: 8, held: false } && news[2] == .CityRuined { seat: 0, corner: 40 }
     assert news[3] == .BannerLost { seat: 1, hex: 13 } && news[4] == .BannerLost { seat: 0, hex: 14 } && news[5] == .BannerLost { seat: 2, hex: 17 } && news[6] is .EdictOpened { .. }
     let mine = murallas_test_part(s.state)
     // 1 for the city, 1 for thriving and 2 for the landmark.
@@ -267,67 +279,68 @@ test "R-EDICT-4, R-EDICT-3 and O-MRAND-3: after a campaign three edicts are draw
 // ---- The end (R-MWIN) ----
 
 /// Seat 0 with 12 points: 4 for its cities, a landmark in each, 3 laurels and a thriving city.
-priv fn murallas_test_twelve(mut state: State) {
+priv fn murallas_test_eleven(mut state: State) {
     murallas_test_quarters(mut state, 31, 1)
     murallas_test_quarters(mut state, 40, 7)
     murallas_test_change(mut state, |mut mine| {
         mine.landmarks.by = [.Some(31), .Some(40), .None]
-        mine.laurels[0] = 3
+        mine.laurels[0] = 2
+        mine.walls = [40]
     })
 }
 
 test "R-MWIN-1, R-MWIN-2 and R-WIN-3: a laurel in the middle of a 7 wins at once, and the discards are dropped" {
     let state = murallas_test_eve([[13, 0, 3]])
-    murallas_test_twelve(mut state)
+    murallas_test_eleven(mut state)
     murallas_test_give(mut state, 1, [9, 0, 0, 0, 0, 0, 0, 0])
-    assert state.points(0) == 12 && state_is_sound(state)
+    assert state.points(0) == 11 && state_is_sound(state)
     let s = murallas_test_seven(state)?
     let told = murallas_test_told(s)
-    assert s.state.phase == .Finished(fixture_turn()) && s.state.points(0) == 13 && told[0] is .DiceRolled { .. } && told[told.len() - 1] is .GameFinished { winner, .. } && winner == 0
+    assert s.state.phase == .Finished(fixture_turn()) && s.state.points(0) == 12 && told[0] is .DiceRolled { .. } && told[told.len() - 1] is .GameFinished { winner, .. } && winner == 0
     assert told[told.len() - 2] is .Expansion { event: outer } && outer is .Murallas { event: one } && one is .CampaignStarted { .. }
-    // Twelve do not win, and neither does somebody whose turn it is not (R-WIN-5).
+    // Eleven do not win, and neither does somebody whose turn it is not (R-WIN-5).
     let less = state.clone()
-    murallas_test_change(mut less, |mut mine| mine.laurels[0] = 2)
+    murallas_test_change(mut less, |mut mine| mine.laurels[0] = 1)
     assert murallas_test_seven(less)?.state.phase is .Discard { .. }
     let other = state.clone()
     other.phase = .Roll(Turn { active: 1, ..fixture_turn() })
     let held = murallas_test_run(other, 1, .RollDice, [2, 3])?.state
-    assert held.points(0) == 13 && held.phase is .Discard { .. }
+    assert held.points(0) == 12 && held.phase is .Discard { .. }
 }
 
 test "R-WIN-5 and R-RAID-2: the day of a new round comes before the check of who starts the turn" {
     // The city of seat 0 holds at the start of its own turn, and that wins before the roll.
     let state = murallas_test_eve([[13, 0, 3]])
-    murallas_test_twelve(mut state)
+    murallas_test_eleven(mut state)
     state.phase = .Main { turn: Turn { number: 4, first: 0, active: 3, ..fixture_turn() }, dice: [1, 1], trade: Trade.none() }
     let s = murallas_test_run(state, 3, .EndTurn)?
     let told = murallas_test_told(s)
     assert told[0] == .TurnStarted { seat: 0, number: 5 } && told[1] == .Expansion(.Murallas(.RaidMoved { origin: 5, day: 6 })) && told[told.len() - 1] is .GameFinished { winner, .. } && winner == 0
-    // With one laurel more it has the 13 points before the day, but the city falls first.
+    // With more laurels it has the 12 points before the day, but the city falls first.
     murallas_test_banners(mut state, [])
     murallas_test_change(mut state, |mut mine| {
         mine.quarters.by[2] = []
-        mine.laurels[0] = 5
+        mine.laurels[0] = 4
     })
-    assert state.points(0) == 13
+    assert state.points(0) == 12
     let after = murallas_test_run(state, 3, .EndTurn)?.state
-    assert after.phase is .Roll { .. } && after.points(0) == 10
+    assert after.phase is .Roll { .. } && after.points(0) == 9
 }
 
 test "R-RAID-8, R-MWIN-3: after campaign 9 the raid goes home, and whoever leads in their turn wins" {
     for by_seven in [true, false] {
         let state = murallas_test_eve([[13, 0, 3]])
-        murallas_test_change(mut state, |mut mine| mine.raid = MurallasRaid { campaign: 9, day: 5, attacks: 2, target: .Some(40), ambushed: true, scouted: false })
+        murallas_test_change(mut state, |mut mine| mine.raid = MurallasRaid { campaign: 9, day: 5, attacks: 0, target: .Some(40), ambushed: true, scouted: false })
         if !by_seven { state.phase = .Main { turn: Turn { number: 4, first: 0, active: 3, ..fixture_turn() }, dice: [1, 1], trade: Trade.none() } }
         let s = if by_seven { murallas_test_seven(state)? } else { murallas_test_run(state, 3, .EndTurn)? }
         let news = murallas_test_news(s)
         // The edicts change once more; seat 0 has 5 points with its laurel, and nobody has more.
         assert news[news.len() - 1] == .RaidEnded(5) && news[news.len() - 2] is .EdictOpened { .. } && s.state.phase is .Finished { turn } && turn.active == 0
-        assert murallas_test_part(s.state).raid == MurallasRaid { campaign: 10, day: 0, attacks: 3, target: .None, ambushed: false, scouted: false }
+        assert murallas_test_part(s.state).raid == MurallasRaid { campaign: 10, day: 0, attacks: 1, target: .None, ambushed: false, scouted: false }
     }
 }
 
-test "R-MWIN-3: with the raid at home nobody wins while somebody has more public points, and 13 are always enough" {
+test "R-MWIN-3: with the raid at home nobody wins while somebody has more public points, and 12 are always enough" {
     let state = murallas_test_eve([])
     murallas_test_change(mut state, |mut mine| {
         mine.raid = MurallasRaid { campaign: 10, day: 0, attacks: 8, target: .None, ambushed: false, scouted: false }
@@ -356,15 +369,15 @@ test "R-MWIN-3: with the raid at home nobody wins while somebody has more public
     })
     murallas_test_give(mut overtakes, 0, [0, 0, 0, 0, 0, 0, 0, 3])
     assert overtakes.points(0) == 6 && murallas_test_play(overtakes, .OpenQuarter { corner: 40, quarter: .Watch })?.state.phase is .Finished { turn } && turn.active == 0
-    // Never more than 13.
+    // Never more than 12.
     let rich = state.clone()
     murallas_test_change(mut rich, |mut mine| mine.laurels = [0, 9, 0, 0])
     murallas_test_quarters(mut rich, 39, 7)
     murallas_test_change(mut rich, |mut mine| mine.landmarks.by[0] = .Some(39))
-    assert rich.points(1) == 15 && rich.points_to_win() == 13
+    assert rich.points(1) == 15 && rich.points_to_win() == 12
 }
 
-test "R-MWIN-4: a game in which nobody does anything still ends, before round 73" {
+test "R-MWIN-4: a game in which nobody does anything still ends, before round 73, or 37 with 5 and 6 players" {
     for seats in 3..7u64 {
         let state = murallas_test_new(seats, 9)
         state.phase = .SetupSettlement { first: 0, round: 1, active: 0 }
@@ -381,7 +394,7 @@ test "R-MWIN-4: a game in which nobody does anything still ends, before round 73
         }
         assert state_is_sound(state) && murallas_test_part(state).raid.campaign == 10
         let .Some(turn) = state.phase.turn() else { return assert false }
-        let parts: u64 = if seats > 4 { seats * 2 } else { seats }
-        assert turn.number.to_u64() <= parts * 72 + 1
+        // Two parts for each player there, in half the rounds.
+        assert turn.number.to_u64() <= seats * 72 + 1
     }
 }

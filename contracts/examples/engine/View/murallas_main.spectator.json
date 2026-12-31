@@ -158,8 +158,8 @@
         "target": 44,
         "ambushed": false,
         "scouted": true,
-        "strength": 4,
-        "defence": 5
+        "strength": 9,
+        "defence": 6
       },
       "laurels": [0, 0, 1],
       "board": {"works": "full_kilns", "fair": "toll", "watch": "levy"},
@@ -185,7 +185,7 @@
         "market_day": false,
         "free_marches": 0
       },
-      "points_to_win": 13
+      "points_to_win": 12
     }
   }
 }

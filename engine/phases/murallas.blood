@@ -53,7 +53,7 @@ fn worlds() -> Vec<World> {
     let falls = table_of(3, [[31, 0], [40, 0], [39, 1], [8, 1], [19, 2], [0, 2]])
     falls.robber = 8
     change(mut falls, |mut mine| {
-        mine.raid = engine.MurallasRaid { campaign: 3, day: 5, attacks: 2, target: .Some(40), ambushed: false, scouted: false }
+        mine.raid = engine.MurallasRaid { campaign: 3, day: 5, attacks: 0, target: .Some(40), ambushed: false, scouted: false }
         mine.quarters.by = [[40], [], [40]]
         mine.banners = [banner(13, 1, 2), banner(14, 0, 1)]
         mine.walls = [31]
@@ -64,12 +64,12 @@ fn worlds() -> Vec<World> {
     falls.receive(1, engine.cards_of(.Tile, 9))
     falls.phase = main_of(turn_of(3, 2))
     falls.receive(2, engine.cards_of(.Wheat, 1))
-    // Seat 0 has 12 points and a city that holds: a 7 wins at once, whatever anybody owes.
+    // Seat 0 has 11 points and a city that holds: a 7 wins at once, whatever anybody owes.
     let laurel = table_of(3, [[31, 0], [40, 0], [39, 1], [19, 2]])
     laurel.robber = 8
     change(mut laurel, |mut mine| {
-        mine.raid = engine.MurallasRaid { campaign: 5, day: 5, attacks: 3, target: .Some(40), ambushed: false, scouted: true }
-        mine.laurels = [3, 0, 0]
+        mine.raid = engine.MurallasRaid { campaign: 5, day: 5, attacks: 0, target: .Some(40), ambushed: false, scouted: true }
+        mine.laurels = [2, 0, 0]
         mine.quarters.by = [[31, 40], [40], [40]]
         mine.landmarks.by = [.Some(31), .Some(40), .None]
         mine.walls = [40]
@@ -86,12 +86,14 @@ fn worlds() -> Vec<World> {
     })
     home.receive(0, engine.ResourceCounts { by: [0, 1, 0, 1, 1, 0, 0, 0] })
     home.phase = .Roll(turn_of(1, 0))
-    // The parts of a paired turn, with workshops, a march and an edict in each. A round starts after the last one.
+    // The parts of a paired turn, with workshops, a march and an edict in each. A round starts after the last one,
+    // with two days.
     let paired = table_of(5, [[20, 3], [50, 0]])
     let ground = [hex for hex in engine.corner_hexes(.Large, 20) if hex != paired.robber]
     change(mut paired, |mut mine| {
         mine.quarters.by = [[20, 50], [], [20]]
-        mine.banners = [banner(ground[0], 3, 1)]
+        mine.banners = [banner(ground[0], 3, 2)]
+        mine.walls = [20]
         mine.board.by = [.FullKilns, .MarketDay, .Levy]
         mine.raid = engine.MurallasRaid { campaign: 2, day: 5, attacks: 0, target: .Some(20), ambushed: false, scouted: false }
     })
@@ -161,21 +163,31 @@ fn dice_give(after: engine.State, sum: u8) -> bool {
     to == if owes { "discard" } else { "move_robber" }
 }
 
-/// R-MWIN-2 and R-MWIN-3, counted again: 13 points, or as many as the most public ones once the raid is at home.
+/// R-MWIN-2 and R-MWIN-3, counted again: 12 points, or as many as the most public ones once the raid is at home.
 fn wins(state: engine.State) -> bool {
     let .Some(turn) = state.phase.turn() else { return false }
     let target: u32 = 0
     for seat in 0..state.players.len().to_u8() { target = std.num.max(target, state.public_points(seat)) }
-    state.points(turn.active) >= if raid_of(state).campaign == 10 { std.num.min(target, 13) } else { 13 }
+    state.points(turn.active) >= if raid_of(state).campaign == 10 { std.num.min(target, 12) } else { 12 }
 }
 
-/// R-RAID-1, R-RAID-2 and R-RAID-8: whether the raid is where one more day, or none, brings it.
-fn raid_fits(before: engine.State, moves: bool, after: engine.State) -> bool {
+/// R-RAID-1, R-RAID-2 and R-RAID-8: whether the raid is where so many days bring it.
+fn raid_fits(before: engine.State, days: u8, after: engine.State) -> bool {
     let one = raid_of(before)
     let two = raid_of(after)
-    if !moves || one.campaign == 10 { return two.campaign == one.campaign && two.day == one.day && two.attacks == one.attacks }
-    if one.day < 5 { return two.campaign == one.campaign && two.day == one.day + 1 && two.target == one.target && two.attacks == one.attacks }
-    two.campaign == one.campaign + 1 && two.day == 0 && !two.ambushed && !two.scouted && two.attacks == one.attacks + if one.target.is_some() { 1 } else { 0 }
+    let campaign = one.campaign
+    let day = one.day
+    for _n in 0..days {
+        if campaign == 10 { continue }
+        day += 1
+        if day == 6 {
+            day = 0
+            campaign += 1
+        }
+    }
+    if two.campaign != campaign || two.day != day { return false }
+    if campaign == one.campaign { return two.attacks == one.attacks && (days == 0 || two.target == one.target) }
+    !two.ambushed && !two.scouted && two.attacks == one.attacks + if one.target.is_some() { 1 } else { 0 }
 }
 
 /// The columns "next phase" and what the raid does with the move.
@@ -187,8 +199,10 @@ fn next_fits(before: engine.State, move_: engine.Move, roll: [u8; 2], after: eng
     let .Some(turn) = after.phase.turn() else { return false }
     let second = after.players.len() > 4 && turn.number % 2 == 0
     let starts = kind == .EndTurn && !second && turn.active == turn.first
+    let round: u8 = if after.players.len() > 4 { 2 } else { 1 }
+    let days = if starts { round } else if kind == .Roll && sum == 7 { 1 } else { 0 }
     let scouts = move_ is .Expansion { move_: outer } && outer is .Murallas { move_: one } && one is .Proclaim { edict } && edict is .Scouts { .. }
-    if !scouts && !raid_fits(before, starts || (kind == .Roll && sum == 7), after) { return false }
+    if !scouts && !raid_fits(before, days, after) { return false }
     if (to == "finished") != wins(after) { return false }
     if to == "finished" { return true }
     match kind {

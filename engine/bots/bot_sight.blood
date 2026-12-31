@@ -21,6 +21,10 @@ pub struct BotSide {
     pub points: i64
     /// Points that win (R-WIN-2).
     pub target: i64 = 10
+    /// Of an expansion with goods: those in the hand, the resources that making one takes, and the ticks between two.
+    pub goods: [u8; 3] = [0; 3]
+    pub craft: [ResourceCounts; 3] = [NO_CARDS; 3]
+    pub craft_ticks: i64 = 0
 }
 
 /// Lists with one item for each corner or edge have 254, the most of any frame (contracts/board.py): Blood wants the
@@ -62,6 +66,8 @@ pub struct BotSight {
     pub yields: [[i64; 5]; 254]
     /// The rates that a building on each corner gives.
     pub ports: [[i64; 5]; 254]
+    /// From an expansion: what a city brings beside its point and its income.
+    pub city: i64 = 0
     pub hand: ResourceCounts
     /// What one good of each kind in the hand is worth, in a game that has them, and how many are worth that.
     pub goods: [i64; 3] = [0; 3]
