@@ -43,22 +43,21 @@ def paste(im, name, X, Y, W, k=1.0):
             compose.paste(im, n, X, Y, W * k)
 
 
-def sea(w, h, W, lands, at):
-    """Open water, and the shallows around what is charted. The app has its own; this only stands in for it."""
-    im = Image.new("RGBA", (w * 2, h * 2), spec.SEA)
-    pen = ImageDraw.Draw(im)
-    for grow, col in ((0.25, "#d9efe6"), (0.23, spec.COAST)):
-        for x, y in lands:
-            X, Y = at(x, y)
-            pen.polygon([(2 * (X + a * W * (1 + 2 * grow)), 2 * (Y + b * W * (1 + 2 * grow))) for a, b in B["hex"]], fill=col)
-    return im.resize((w, h), Image.Resampling.LANCZOS)
+def sea(w, h, W, size, lands, at):
+    """The page with open water, and the shore under every charted hex that is not sea, in two rounds."""
+    im = Image.new("RGBA", (w, h), spec.SEA)
+    compose.paste(im, f"board/page-voyages-{size}", *at(0, 0), W)
+    for name in ("shallows", "shore"):
+        for c in lands:
+            compose.paste(im, f"voyages/{name}", *at(*c), W)
+    return im
 
 
-def game(cells, w, W, seed=4, charted=0.6):
-    """A game in the middle of it, w px wide."""
+def game(cells, w, W, seed=4, charted=0.6, rim=1.3):
+    """A game in the middle of it, w px wide. rim: how much of the page shows over and under the hexes, in W."""
     rng = random.Random(seed)
     ys = [y for _, y in cells]
-    h = round((max(ys) - min(ys) + 1.3) * W)
+    h = round((max(ys) - min(ys) + rim) * W)
     at = lambda x, y: (w / 2 + x * W, h / 2 + y * W)
     unknown = [c for c, s in cells.items() if s in "nf"]
     rng.shuffle(unknown)
@@ -66,7 +65,8 @@ def game(cells, w, W, seed=4, charted=0.6):
     sites = [f"village-{p}" for p in PEOPLES] + ["den", "den", "grove"]
     what = {c: sites[i] if i < len(sites) else "land" for i, c in enumerate(seen)}
     what |= {c: {"h": "land", "S": "infirmary", ".": "sea"}.get(s, "uncharted") for c, s in cells.items() if c not in what}
-    im = sea(w, h, W, [c for c, k in what.items() if k not in ("sea", "uncharted")], at)
+    size = "large" if max(x for x, _ in cells) > 4 else "small"
+    im = sea(w, h, W, size, [c for c, k in what.items() if k not in ("sea", "uncharted")], at)
     kinds, discs, count = ["mountains", "forest", "pasture", "hills", "fields"], [6, 8, 5, 9, 4, 10, 3, 11, 2, 12], itertools.count()
     order = sorted(cells, key=lambda c: (c[1], c[0]))
     for c in order:
@@ -155,6 +155,8 @@ if __name__ == "__main__":
         save(game(small, 360 * d, 360 * d / 9.3), f"small-360@{d}x")
         save(game(large, 360 * d, 360 * d / 11.3, 5), f"large-360@{d}x")
     save(game(small, 900, 900 / 9.3), "small-900")
+    save(game(small, 1200, 1200 / 12, rim=3.3), "page-small")
+    save(game(large, 1200, 1200 / 14, 5, rim=3.3), "page-large")
     close = game(small, 1200, 122)
     save(close, "close")
     for how in ("grey", "deutan"):
