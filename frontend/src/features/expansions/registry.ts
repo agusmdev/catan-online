@@ -1,31 +1,53 @@
 import type { ExpansionChoice } from '@/lib/engine/contract'
-import { caravanas } from './caravanas'
-import { mareas } from './mareas'
-import { murallas } from './murallas'
 import type { Expansion, ExpansionType } from './parts'
-import { voyages } from './voyages'
 
-/** Every expansion that the engine knows. How to add one: docs/ARCHITECTURE.md. */
-const EXPANSIONS: { [Type in ExpansionType]: Expansion<Type> } = {
-  mareas,
-  caravanas,
-  voyages,
-  murallas,
+/**
+ * Every expansion that the engine knows, each in a file of its own for the browser: only its games
+ * and rooms download it. What another file imports of its folder goes to every page. How to add one:
+ * docs/ARCHITECTURE.md.
+ */
+const EXPANSIONS: { [Type in ExpansionType]: () => Promise<Expansion<Type>> } = {
+  mareas: async () => (await import('./mareas')).mareas,
+  caravanas: async () => (await import('./caravanas')).caravanas,
+  voyages: async () => (await import('./voyages')).voyages,
+  murallas: async () => (await import('./murallas')).murallas,
 }
 
-/** The parts of the expansion that a choice, phase, event or part of a view belongs to. */
-export const partsOf = <Type extends ExpansionType>({ type }: { type: Type }): Expansion<Type> =>
-  EXPANSIONS[type]
+/** What a room may choose: the complete ones. See backend/app/modules/rooms/expansions.py. */
+export const OFFERED: readonly ExpansionType[] = []
 
-/** What a room may choose. */
-export const OFFERED = (Object.keys(EXPANSIONS) as ExpansionType[]).filter(
-  type => EXPANSIONS[type].isComplete
-)
+const loaded = new Map<ExpansionType, Expansion<ExpansionType>>()
+const coming = new Map<ExpansionType, Promise<void>>()
+
+export const isLoaded = (type: ExpansionType) => loaded.has(type)
+
+/** Brings its parts. A file that does not come stays lost, as for any `lazy()`: lib/reload.ts. */
+export function loadExpansion(type: ExpansionType): Promise<void> {
+  const started = coming.get(type)
+  if (started) return started
+  const promise = EXPANSIONS[type]().then(parts => {
+    loaded.set(type, parts as unknown as Expansion<ExpansionType>)
+  })
+  coming.set(type, promise)
+  return promise
+}
+
+/**
+ * The parts of the expansion that a choice, phase, event or part of a view belongs to. They are here
+ * under a `WithExpansion`, which every page with a game, a replay or a room has around it.
+ */
+export function partsOf<Type extends ExpansionType>({ type }: { type: Type }): Expansion<Type> {
+  const parts = loaded.get(type)
+  if (!parts) throw new Error(`The parts of ${type} are not here: this page needs WithExpansion`)
+  return parts as unknown as Expansion<Type>
+}
 
 /** The choice that a room gets with this expansion. */
-export const startOf = (type: ExpansionType): ExpansionChoice => EXPANSIONS[type].start
+export const startOf = (type: ExpansionType): ExpansionChoice => partsOf({ type }).start
 
-/** The files of models that belong to an expansion. A game without it never asks for them. */
-export const OWN_FILES: ReadonlySet<string> = new Set(
-  Object.values(EXPANSIONS).flatMap(({ Layer3D }) => Layer3D?.files ?? [])
-)
+/**
+ * Whether a file of models belongs to an expansion: it has its name, or begins with it (`mareas_sea`).
+ * A game without it never asks for them.
+ */
+export const isOwnFile = (family: string) =>
+  Object.keys(EXPANSIONS).some(type => family === type || family.startsWith(`${type}_`))

@@ -64,7 +64,6 @@ function sentence(event: VoyagesEvent, who: (seat: Seat) => Who): string {
 
 /** Ships that explore an unknown sea (contracts/voyages.md). */
 export const voyages: Expansion<'voyages'> = {
-  isComplete: false,
   name: text.name,
   about: text.about,
   start: { type: 'voyages', scenario: 'first_light' },

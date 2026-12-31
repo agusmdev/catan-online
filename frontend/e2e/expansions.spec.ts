@@ -32,6 +32,35 @@ test('a room offers no expansion that is not complete, and everybody reads the o
   await expect(friend.getByText(t.mareas.about)).toBeHidden()
 })
 
+test('only a room with an expansion downloads its code', async ({ api, loginAs }) => {
+  const ana = await registerUser(api)
+  const variants = { chronicles: false, gentle_robber: false, harbour_guild: false }
+  const choices = [
+    MAREAS,
+    { type: 'caravanas', scenario: 'fair', variants },
+    { type: 'voyages', scenario: 'first_light' },
+    { type: 'murallas' },
+  ] as const
+  const page = await loginAs(ana)
+  const scripts = new Set<string>()
+  page.on('request', request => {
+    if (request.resourceType() === 'script') scripts.add(request.url())
+  })
+  const open = async (choice: (typeof choices)[number] | null) => {
+    const room = await createRoom(api, ana, { expansion: choice })
+    await page.goto(`/sala/${room.room_id}`)
+    await expect(page.getByRole('radio', { name: t.room.settings.board.variable })).toBeVisible()
+    if (choice) await expect(page.getByRole('radio', { name: t[choice.type].name })).toBeChecked()
+  }
+  await open(null)
+  // With the code of an expansion in a script that every room has, its room would ask for nothing new.
+  for (const choice of choices) {
+    const before = scripts.size
+    await open(choice)
+    expect(scripts.size, choice.type).toBeGreaterThan(before)
+  }
+})
+
 test('the screen shows a board with sea, and says what lies where', async ({ api, loginAs }) => {
   const ana = await registerUser(api)
   const room = await createRoom(api, ana, { expansion: MAREAS, bots: 'easy' })

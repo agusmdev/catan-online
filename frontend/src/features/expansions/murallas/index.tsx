@@ -43,7 +43,6 @@ const ICONS: Record<Happening, IconName> = {
  * at its first roll. Here is what the log and the prompts say; the board and the panels are to do.
  */
 export const murallas: Expansion<'murallas'> = {
-  isComplete: false,
   name: text.name,
   about: text.about,
   start: { type: 'murallas' },

@@ -33,7 +33,6 @@ const pieces: ExpansionPieces<'mareas'> = {
 
 /** Ships and islands (contracts/mareas.md). */
 export const mareas: Expansion<'mareas'> = {
-  isComplete: false,
   name: text.name,
   about: text.about,
   start: { type: 'mareas', scenario: 'dos_orillas' },
