@@ -140,6 +140,10 @@ test.describe('on a phone', () => {
     await expect(strip(page)).toContainText(adviceShort.take_laurel(3, false))
     await strip(page).click()
     await expect(sheet.getByText(advice.take_laurel(3, false))).toBeVisible()
+    // Who has played before the last round can do nothing any more, and is told nothing to do.
+    await open(page, 'tarde')
+    await expect(strip(page)).toContainText(words.siege.versus(6, 3))
+    await expect(strip(page)).not.toContainText(adviceShort.take_laurel(3, false))
     // Beside the board the strip is narrow: the advice has lines of its own there.
     await page.setViewportSize({ width: 1024, height: 768 })
     await open(page, 'turno')
