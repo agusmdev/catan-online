@@ -177,16 +177,31 @@ test.describe('by a tap on the board', () => {
     const game = await atTheCoast(api, user, 1)
     await page.goto(`/partida/${game}`)
     const { board, places, asks } = gamePage(page)
-    await openPanel(page)
-    await button(page, build).click()
-    const place = await middleOf(places.first())
-    await button(page, text.cancel).click()
-    await expect(places).toHaveCount(0)
+    const question = (trial: string) => page.locator('p[role=status]').filter({ hasText: trial })
+    /** Nothing is marked when the finger comes down, and the edge at the coast reacts all the same. */
+    const tapTheCoast = async () => {
+      await openPanel(page)
+      await button(page, build).click()
+      const place = await middleOf(places.first())
+      await button(page, text.cancel).click()
+      await expect(places).toHaveCount(0)
+      await middleOf(board)
+      await page.touchscreen.tap(place.x, place.y)
+      await expect(trial(page)).toHaveCount(1)
+    }
 
-    // Nothing is marked, and the sea edges react all the same.
-    await middleOf(board)
-    await page.touchscreen.tap(place.x, place.y)
-    await expect(trial(page)).toHaveCount(1)
+    // A road may go there too, and the player can pay both: a tap alone means the road.
+    await tapTheCoast()
+    await expect(question(text.trial.road)).toBeVisible()
+    // Without the brick for a road, it means the ship.
+    deal(game, state => {
+      const hand = state.players[0].resources
+      state.supply.brick += hand.brick
+      hand.brick = 0
+    })
+    await page.reload()
+    await tapTheCoast()
+    await expect(question(ship.trial)).toBeVisible()
     // The cards are gone, and this screen does not know it yet.
     deal(game, state => giveCards(state, 0, 0))
     await button(page, text.here(ship.confirm)).click()
