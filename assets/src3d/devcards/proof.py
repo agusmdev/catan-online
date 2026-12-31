@@ -15,6 +15,8 @@ art = Path(sys.argv[1] if len(sys.argv) > 1 else "frontend/public/assets3d/art")
 out = Path(sys.argv[2] if len(sys.argv) > 2 else "/tmp/art3d/devcards")
 other = Path(__file__).resolve().parents[3] / "frontend/public/assets3d/art"
 OURS = ["knight", "road-building", "year-of-plenty", "monopoly", *(f"victory-point-{b}" for b in ("fountain", "belfry", "bridge", "inn", "dovecote")), "back-development"]
+AWARDS = ["longest-road", "largest-army"]
+EXPANSION = ["landmark-works", "landmark-fair", "landmark-watch", "laurel"]  # Murallas y Estandartes
 OAK, VELLUM = "#3a2415", "#ecdcb8"
 
 
@@ -49,7 +51,7 @@ d = ImageDraw.Draw(hand)
 for j, ground in enumerate((OAK, VELLUM)):
     d.rectangle((0, 1090 + j * 200, 1080, 1290 + j * 200), fill=ground)
     x = 24
-    for n in ("longest-road", "largest-army"):
+    for n in AWARDS:
         for size in (24, 32, 40):
             lay(hand, load("awards", n + "-small", "2x", size * 3), x, 1110 + j * 200)
             x += size * 3 + 22
@@ -57,8 +59,20 @@ for j, ground in enumerate((OAK, VELLUM)):
         x += 200
 hand.save(out / "hand.png")
 
+if (art / "awards/laurel@2x.webp").exists():  # large, and at 24, 32 and 40 px of a phone, on oak and on vellum
+    more = Image.new("RGB", (4 * 470 + 20, 2 * 470 + 2 * 150), OAK)
+    d = ImageDraw.Draw(more)
+    d.rectangle((0, 470, more.width, 940), fill=VELLUM)
+    d.rectangle((0, 1090, more.width, 1240), fill=VELLUM)
+    for i, n in enumerate(EXPANSION):
+        for j in range(2):
+            lay(more, load("awards", n, "2x", 440), 20 + i * 470, 15 + j * 470)
+            for k, size in enumerate((24, 32, 40)):
+                lay(more, load("awards", n + "-small", "2x", size * 3), 20 + i * 470 + (0, 90, 204)[k], 955 + j * 150)
+    more.save(out / "murallas.png")
+
 things = Image.new("RGB", (2 * 540 + 560, 700), OAK)
-for i, n in enumerate(("longest-road", "largest-army")):
+for i, n in enumerate(AWARDS):
     lay(things, load("awards", n, "2x", 512), 20 + i * 540, 90)
 lay(things, load("panels", "costs", "2x", 524), 1100, 30)
 things.save(out / "things.png")

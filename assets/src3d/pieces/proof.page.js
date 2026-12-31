@@ -6,11 +6,11 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { CAMERA, lightHall } from '/common/look/hall-light.js'
 
 // Colour of the player and of the mark (assets/src/shared/spec.py), and which mark.
-const PLAYERS = { blue: ['#1450e0', '#fdf5df', 0], red: ['#c60b26', '#fdf5df', 1], orange: ['#ff8f00', '#1d1420', 2], white: ['#ffffff', '#1d1420', 3] }
-const GROUND = { forest: '#3f6a3a', hills: '#a55c38', pasture: '#8fae4e', fields: '#d8a942', mountains: '#7d818d', desert: '#dcbc82' }
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+export const PLAYERS = { blue: ['#1450e0', '#fdf5df', 0], red: ['#c60b26', '#fdf5df', 1], orange: ['#ff8f00', '#1d1420', 2], white: ['#ffffff', '#1d1420', 3] }
+export const GROUND = { forest: '#3f6a3a', hills: '#a55c38', pasture: '#8fae4e', fields: '#d8a942', mountains: '#7d818d', desert: '#dcbc82' }
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, stencil: true })
 document.body.append(renderer.domElement)
-const nodes = new Map()
+export const nodes = new Map()
 
 /** The mark of a player from the second UV map (units, zero in the middle of a roof or road): one every 0.15. */
 export function paint(material, [colour, mark, kind]) {
@@ -70,12 +70,12 @@ function pool(scene, x, z) {
   mesh.position.set(x, 0.012, z) // under the cloak: any higher and it shines on the hem from above
   scene.add(mesh)
 }
-const light = (scene, time, reach) => {
+export const light = (scene, time, reach) => {
   scene.traverse(o => o.material?.emissiveMap && (o.material.emissiveIntensity = GLOW[time]))
   return lightHall(THREE, renderer, scene, time, { data: hall.data, environment: hall[time], reach })
 }
 
-function put(scene, name, x, z, turn, player, { scale = 1, shade = 1 } = {}) {
+export function put(scene, name, x, z, turn, player, { scale = 1, shade = 1 } = {}) {
   const node = nodes.get(name).clone()
   node.traverse(o => {
     if (!o.isMesh) return
@@ -89,7 +89,7 @@ function put(scene, name, x, z, turn, player, { scale = 1, shade = 1 } = {}) {
   scene.add(node)
 }
 
-function shoot(scene, width, height, ratio, wide, at, tilt = CAMERA.tilt, turn = 0) {
+export function shoot(scene, width, height, ratio, wide, at, tilt = CAMERA.tilt, turn = 0) {
   const camera = new THREE.PerspectiveCamera(CAMERA.fov, width / height, 0.05, 100)
   const far = wide / 2 / (Math.tan((CAMERA.fov * Math.PI) / 360) * (width / height))
   const t = (tilt * Math.PI) / 180
@@ -101,7 +101,7 @@ function shoot(scene, width, height, ratio, wide, at, tilt = CAMERA.tilt, turn =
   return renderer.domElement.toDataURL('image/png')
 }
 
-const hexagon = (scene, colour, x, z) => {
+export const hexagon = (scene, colour, x, z) => {
   const body = new THREE.Mesh(new THREE.CylinderGeometry(0.97, 0.96, 0.14, 6), new THREE.MeshStandardMaterial({ color: colour, roughness: 0.9 }))
   body.position.set(x, -0.07, z)
   body.receiveShadow = true

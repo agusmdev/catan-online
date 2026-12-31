@@ -54,6 +54,13 @@
     { "name": "paving", "triangles": 150, "low": 40, "box": [0.83, 0.02, 0.15] },
     { "name": "settler_settlement", "triangles": 1000, "low": 250, "box": [0.4, 0.42, 0.34], "base": 0 },
     { "name": "settler_road", "triangles": 200, "low": 50, "box": [0.83, 0.09, 0.15], "base": 0 },
+    { "name": "banner_[123](_resting)?", "player": true, "triangles": 360, "low": 260, "box": [0.4, 0.6, 0.34], "base": 0 },
+    { "name": "wall", "triangles": 360, "low": 160, "radius": 0.34, "height": 0.19, "base": 0 },
+    { "name": "ruin", "player": true, "triangles": 400, "box": [0.52, 0.36, 0.34], "base": 0 },
+    { "name": "landmark_(works|fair|watch)", "triangles": 450, "low": 300, "box": [0.35, 0.36, 0.25], "base": 0 },
+    { "name": "raid", "triangles": 600, "low": 400, "box": [0.44, 0.65, 0.4], "base": 0 },
+    { "name": "raid_track", "triangles": 500, "low": 250, "box": [4.95, 0.08, 0.36], "base": 0 },
+    { "name": "event_die", "triangles": 400, "box": [0.3, 0.3, 0.3], "base": -0.15 },
     { "name": "sample_barrel", "triangles": 1500, "radius": 0.15, "height": 0.36, "base": 0, "sample": true }
   ],
   "tolerance": 0.004,
@@ -61,12 +68,14 @@
   "textureLow": 1024,
   "downloadKB": { "low": 2200, "high": 6000 },
   "tables": {
-    "3 and 4 players": { "without": ["sea_large", "voyages", "caravanas", "mareas", "mareas_sea"] },
-    "5 and 6 players": { "without": ["voyages", "caravanas", "mareas", "mareas_sea"] },
-    "mareas": { "without": ["sea_large", "voyages", "caravanas"], "why": "its harbours are in sea" },
-    "caravanas, up to 4 players": { "without": ["sea_large", "voyages", "mareas", "mareas_sea"], "high": 6400, "why": "the whole table and the pieces of five scenarios" },
-    "caravanas, 5 and 6 players": { "without": ["voyages", "mareas", "mareas_sea"], "high": 7100, "why": "the table of 5 and 6 leaves 90 KB of its 6000 for an expansion" },
-    "voyages": { "without": ["sea", "sea_large", "caravanas", "mareas", "mareas_sea"], "why": "no harbours, and no shore or rim that fits 51 or 65 hexagons: what is left here is for a water of their own" }
+    "3 and 4 players": { "without": ["sea_large", "voyages", "caravanas", "murallas", "mareas", "mareas_sea"] },
+    "5 and 6 players": { "without": ["voyages", "caravanas", "murallas", "mareas", "mareas_sea"] },
+    "mareas": { "without": ["sea_large", "voyages", "caravanas", "murallas"], "why": "its harbours are in sea" },
+    "caravanas, up to 4 players": { "without": ["sea_large", "voyages", "murallas", "mareas", "mareas_sea"], "high": 6400, "why": "the whole table and the pieces of five scenarios" },
+    "caravanas, 5 and 6 players": { "without": ["voyages", "murallas", "mareas", "mareas_sea"], "high": 7100, "why": "the table of 5 and 6 leaves 90 KB of its 6000 for an expansion" },
+    "voyages": { "without": ["sea", "sea_large", "caravanas", "murallas", "mareas", "mareas_sea"], "why": "no harbours, and no shore or rim that fits 51 or 65 hexagons: what is left here is for a water of their own" },
+    "murallas, up to 4 players": { "without": ["sea_large", "voyages", "caravanas", "mareas", "mareas_sea"] },
+    "murallas, 5 and 6 players": { "without": ["voyages", "caravanas", "mareas", "mareas_sea"], "high": 6450, "why": "the table of 5 and 6 leaves 90 KB of its 6000 for an expansion" }
   },
   "familyKB": { "low": 450, "high": 1200 }
 }

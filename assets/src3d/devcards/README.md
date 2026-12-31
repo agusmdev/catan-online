@@ -1,6 +1,6 @@
 # Development cards, awards and the board of costs
 
-Nine development cards, their back, two awards and a panel. Blender models and lights a scene, then the painter of the resource cards (`../cards/paint.py`) paints it with strokes that follow the forms. Frame, sizes and limits come from `../cards` too, so both decks are from one hand. Here the enamel of the frame is plum.
+Nine development cards, their back, six awards and a panel. Blender models and lights a scene, then the painter of the resource cards (`../cards/paint.py`) paints it with strokes that follow the forms. Frame, sizes and limits come from `../cards` too, so both decks are from one hand. Here the enamel of the frame is plum.
 
 ```bash
 eval "$(tools/setup-machine --env)"
@@ -17,6 +17,7 @@ uv run --script assets/src3d/devcards/proof.py                         # sheets 
 | `cards/back-development` | the same | The common back |
 | `awards/longest-road`, `awards/largest-army` | 512 x 512, 256 x 256 | The award as an object, transparent |
 | `awards/longest-road-small`, `awards/largest-army-small` | 128 x 128, 64 x 64 | A simpler one for a player's plate, from 24 px up |
+| `awards/landmark-<works, fair, watch>`, `awards/laurel`, each with `-small` | the same four sizes | The landmarks and the laurel of Murallas y Estandartes. Only its games load them. They use no file from anybody else, so `--only award-works,award-fair,award-watch,award-laurel` downloads nothing |
 | `panels/costs` | 524 x 640, 262 x 320 | Behind the costs, see below |
 
 - **No words in a picture.** The names keep the codes of today's `cards/` and `awards/`.
