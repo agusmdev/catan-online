@@ -68,7 +68,7 @@ AREAS = {
     "tutorial": Area(f"{SRC}(features/tutorial/|i18n/es/tutorial|routes/aprender)", "tutorial"),
     "expansions": Area(f"{SRC}(features/expansions/|i18n/es/(mareas|caravanas|voyages|murallas))|engine/expansions/|backend/app/modules/(rooms/expansions|games/expansion_rules)", "expansions expansion-pieces room", "expansions caravanas mareas voyages"),
     "caravanas": Area(f"{SRC}(features/expansions/|i18n/es/caravanas)|engine/expansions/", "caravanas caravanas3d"),
-    "mareas": Area(f"{SRC}(features/expansions/|i18n/es/mareas)|engine/expansions/", "mareas"),
+    "mareas": Area(f"{SRC}(features/expansions/|i18n/es/mareas)|engine/expansions/", "mareas mareas3d mareas-game"),
     "voyages": Area(f"{SRC}(features/expansions/|i18n/es/voyages)|engine/expansions/", "voyages"),
     "design": Area(f"{SRC}(features/design/|styles/|i18n/es/design|routes/diseno)", "design large-text"),
     "security": Area(f"{SRC}(security-headers|nitro-plugin|html-compression|server\\.tsx|lib/(page-files|reload))", "security lost-files engine"),

@@ -83,13 +83,14 @@ def corsair():
     return s.in_hall(dark + s.mix(0.79, (0.17, 0.55, creak(0.2, 1161, 340, 22, 34))), 63, 0.26, 0.4)
 
 
-# ---- Fairs, flags and fog ----
+def ship_captured():
+    """Two hooks bite into a gunwale, the rope between the hulls takes the weight, and they knock together."""
+    hooks = [(at, size, s.steel(0.16, 1201 + i * 6, pitch=900 + 170 * i, decay=0.03) + s.wood(0.16, 1203 + i * 6, pitch=520, body=170, hard=0.8, boom=0.5, dry=0.02)) for i, (at, size) in enumerate([(0.0, 0.5), (0.1, 0.6)])]
+    hulls = s.wood(0.34, 1217, pitch=340, body=112, hard=0.3, boom=1.2, dry=0.05)
+    return s.in_hall(s.mix(0.79, *hooks, (0.16, 0.9, creak(0.26, 1221, 400, 24, 44)), (0.40, 1.0, hulls), (0.42, 1.0, splash(0.34, 1231, 0.7))), 64, 0.16)
 
 
-def good_chosen():
-    """A hand goes through a stall: a small crate, a cloth over it, and one coin on the board."""
-    crate = s.wood(0.26, 1201, pitch=560, body=165, hard=0.4, boom=0.7, dry=0.032)
-    return s.in_hall(s.mix(0.5, (0, 0.9, s.cloth(0.2, 1205, 0.4, 0.5)), (0.13, 0.8, crate), (0.25, 0.42, s.coin(0.24, 1209, 2300, 0.05))), 64, 0.08)
+# ---- Flags and fog ----
 
 
 def flag():
@@ -157,7 +158,7 @@ RECIPES = {
     "ship-build": ship_build,
     "ship-move": ship_move,
     "corsair": corsair,
-    "good-chosen": good_chosen,
+    "ship-captured": ship_captured,
     "flag": flag,
     "fog-lifts": fog_lifts,
     "lighthouse": lighthouse,

@@ -31,9 +31,10 @@ Each node also exists as `_low`, except the two seas. The `_low` ones are only i
 |---|---|---|---|---|
 | `ship` | middle of the waterline, bow to +X | **-0.10** on an edge with sea on both sides, **-0.035** on a coast (it lies on the beach) | along the edge, **always more than -90 and at most +90 degrees** (below) | 0.73 long, 0.15 wide, 0.34 high |
 | `corsair` | centre of a sea hex | -0.10 | 0: its sail looks to the player | circle of 0.30, 0.60 high |
+| `corsair` beside a lighthouse, the lair or a harbour | 0.60 from the centre towards a corner: right and near, or the one farthest from the harbour | -0.10 | 0 | touches neither that nor the ships on the edges |
 | `lighthouse` | centre of a sea hex | -0.10 | 0 | circle of 0.30, 0.58 high |
 | `lighthouse_flame` | the same as its lighthouse | -0.10 | 0 | up to 0.72 high |
-| `lair`, `lair_ruin` | centre of a sea hex | -0.10 | 0 | circle of 0.42; 0.69 and 0.34 high |
+| `lair`, `lair_ruin` | 0.12 from the centre of a sea hex, to the left and away from the player | -0.10 | 0 | circle of 0.42; 0.69 and 0.34 high |
 | `flag` | foot of its pole | 0 | 0: the cloth flies to +X | 0.20 wide, 0.34 high |
 | `terrain_fair_a`, `terrain_fair_b` | as every terrain | 0 | 0 | as every terrain |
 | `fog` | centre of its hex | 0 | any multiple of 60 degrees: `(hex % 6) * 60` hides that all are one model | hexagon of side 1.00, 0.33 high, foot at -0.13 |

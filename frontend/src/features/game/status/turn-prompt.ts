@@ -1,5 +1,5 @@
 import type { LegalMoves, Move, PublicView, Seat } from '@/lib/engine/contract'
-import { partsOf } from '@/features/expansions/registry'
+import { mayMixFree, partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import { isPartnerPart } from './partner'
 
@@ -73,7 +73,9 @@ export function turnPrompt({ view, names, me, legal }: PromptInput): TurnPrompt 
     case 'steal':
       return prompt(mine.steal(phase.targets.map(seat => names[seat])), theirs.steal(active))
     case 'road_building':
-      return prompt(mine.road_building[phase.remaining], theirs.road_building(active))
+      return mayMixFree(view)
+        ? prompt(mine.free_pieces[phase.remaining], theirs.free_pieces(active))
+        : prompt(mine.road_building[phase.remaining], theirs.road_building(active))
     case 'expansion': {
       const { own, other } = partsOf(phase.phase).prompt(phase.phase, { view, names, me })
       return prompt(own, other)

@@ -88,7 +88,7 @@ An expansion of our own about trade, transport and the border. Nothing here come
 
 ## 7. Lanterns on the road (`lanterns`)
 
-- **CF-LAN-1** One caravan of lantern sellers stands on a corner. It comes by sea: it starts camped on the lower corner of the first port (R-VAR, R-BIG).
+- **CF-LAN-1** One caravan of lantern sellers stands on a corner. It comes by sea: it starts camped on the lower-numbered corner of the first port (R-VAR, R-BIG).
 - **CF-LAN-2** When a round after the first starts, before the roll, every player bids at once: 0 to 5 cards of their hand. A bid is sealed: until all have bid, the others only know that it was made. It cannot be changed. Who has no cards bids none, and everybody can tell.
 - **CF-LAN-3** The most cards win. On a tie wins, among those tied, who has the fewest public points, and then who comes first clockwise after the last guide (at the beginning, from the first player on). The winner is the **guide** and pays the bid to the supply. The others keep their cards. Then everybody learns how many cards each one bid, and which cards the winner paid. If nobody bid a card, there is no guide and the caravan stays camped where it is.
 - **CF-LAN-4** The guide leads the caravan along edges, at least 1 and at most as many as cards were bid. It never uses an edge twice in one march. It may stop after the first step, and stops when it has no edge left.
@@ -104,7 +104,7 @@ An expansion of our own about trade, transport and the border. Nothing here come
 - **CF-FIRE-3** Retired: nothing on the coast stops a hex from producing.
 - **CF-FIRE-4** A **rider** costs 1 wool and 1 wheat and is placed on an edge without a rider that touches a building of the player. Each player has 3. Edges hold one rider, beside any road.
 - **CF-FIRE-5** In the action phase each rider of the active player may ride once in a part of a turn, to another edge without a rider: up to 2 edges across country, or up to 4 if there is a road, of anybody, on each edge it goes along, the last included. Other riders are not in the way. One recruited in this part does not ride.
-- **CF-FIRE-6** A rider who arrives, by riding or when recruited, picks up one bundle on each hex beside its edge, and its owner takes 1 card of what that hex produces, if the supply has it. A rider who only stands there picks up nothing.
+- **CF-FIRE-6** A rider who arrives, by riding or when recruited, picks up one bundle on each hex beside its edge, the lower-numbered hex first, and its owner takes 1 card of what that hex produces, if the supply has it. A rider who only stands there picks up nothing.
 - **CF-FIRE-7** Who picks up the last bundle of a hex lights a **beacon** there with the wood of the wreck. It is worth 1 point while it burns.
 
 ## 9. The round of the workshops (`workshops`)
@@ -127,10 +127,10 @@ These come beside the phases of section 14 of the base rules. Each carries the t
 |---|---|---|---|---|
 | `bid` | A round after the first starts, in `lanterns` | each seat that has not bid | `place_bid` | same, until all have; then `march`, or `roll` without a guide |
 | `march` | After `bid` | the guide, who may not be the active player | `lead_caravan`, and after the first step `camp` | same; at the end `roll` |
-| `gift` | After production with gifts due | each seat with a gift due | `take_gift` | same, until none is due or the supply is empty; then `main` |
+| `gift` | After production with gifts due | each seat with a gift due | `take_gift` | same, until none is due or the supply is empty; then `settlers` after doubles in `duel`, if they can grow, or `main` |
 | `settlers` | After production with doubles, or after `call_settlers`, in `duel` | active player | `grow_road`, `grow_settlement` | `main` |
 
-In `main` the active player may also: `spend_favour` (duel); `sell`, `buy`, `buy_charter` (fair); `build_bridge`, `build_mill` (river_mills); `recruit`, `ride` (coast_fires); `load_order`, `drive`, `pave`, `buy_with_coins` (workshops). `call_settlers` (duel) goes to `settlers` and back. These close open offers like any other move (O-TRADE-7).
+In `main` the active player may also: `ask_favour` (duel); `sell`, `buy`, `buy_charter` (fair); `build_bridge`, `build_mill` (river_mills); `recruit`, `ride` (coast_fires); `load_order`, `drive`, `pave`, `buy_with_coins` (workshops). `call_settlers` (duel) goes to `settlers` and back. These close open offers like any other move (O-TRADE-7).
 
 The order after a roll is: card or dice, event, ship, production, gifts, settlers, action phase. A 7 has no ship, gifts or settlers.
 

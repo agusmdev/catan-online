@@ -28,7 +28,7 @@ import {
   workshopsOf,
 } from './rules'
 import { SeatFacts } from './SeatNote'
-import { ChronicleCard, Emblem, Sign, type SignName } from './signs'
+import { ChronicleCard, Emblem, Sign, WorkshopPicture, type SignName } from './signs'
 import { thingsOf } from './things'
 
 const text = t.caravanas.panel
@@ -89,8 +89,12 @@ function Brief({ view, me, expansion }: PartProps) {
   const facts = me === null ? [] : factsOf(view, me).filter(({ icon }) => !LESS.has(icon))
   const wagon = table.type === 'workshops' && me !== null ? table.wagons[me] : null
   const wrecks = thingsOf(view).cargo.length
+  // The strip is the way to the rules, so it is never empty.
+  const isEmpty =
+    facts.length === 0 && !chronicles && table.type !== 'fair' && table.type !== 'coast_fires'
   return (
     <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
+      {isEmpty && t.caravanas.scenarios[table.type].name}
       {facts.map(({ icon, value, text: words, isAward }) => (
         <Number key={icon} icon={icon} value={value} words={words} isStrong={isAward} />
       ))}
@@ -334,9 +338,11 @@ function OrderLine({ view, order }: { view: PublicView; order: CaravanasOrder })
   return (
     <>
       <span aria-hidden className="flex items-center gap-1">
+        <WorkshopPicture id={origin} className="h-6" />
         <span className="min-w-0 flex-1 leading-tight">
           {text.workshop(origin)} → {text.workshop(destination)}
         </span>
+        <WorkshopPicture id={destination} className="h-6" />
         <span className="inline-flex shrink-0 items-center gap-0.5 font-bold">
           {pay}
           <Sign name="coin" className="size-3.5 text-muted-foreground" />
@@ -390,12 +396,12 @@ function Joined({ view, joined }: { view: PublicView; joined: number[] }) {
   const { length } = workshopsOf(view)
   return (
     <div className="mt-1 text-sm">
-      <span aria-hidden className="flex">
+      <span className="flex flex-wrap gap-1">
         {Array.from({ length }, (_, id) => (
-          <Sign
+          <WorkshopPicture
             key={id}
-            name="seal-link"
-            className={cn('size-6', joined.includes(id) ? 'text-gold-ink' : 'opacity-35')}
+            id={id}
+            className={cn(!joined.includes(id) && 'opacity-35 grayscale')}
           />
         ))}
       </span>

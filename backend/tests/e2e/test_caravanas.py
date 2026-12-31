@@ -14,7 +14,7 @@ from tests.e2e.helpers import ROOM_SETTINGS, assert_error, create_game, create_r
 from tests.e2e.past_games import count_from_states, play_a_game, store
 from tests.e2e.sockets import SocketClient, open_sockets
 from tests.e2e.stack import BACKEND_DIR
-from tests.e2e.table import Table, pass_time, start_game
+from tests.e2e.table import Table, pass_time, start_game, wait_for_spectators
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -158,3 +158,84 @@ def _clock(table: Table) -> dict[str, float]:
     told = table.watch(0, table.players[0])["clocks"]
     (clock,) = [one for one in told["seats"] if one["seat"] == 0]
     return {**clock, "left_s": (clock["deadline"] - told["server_time"]) / 1000}
+
+
+def test_nobody_hears_that_the_clock_made_a_bid(
+    fast_server: LiveServer, db: Database, new_guest: Callable[..., Guest]
+) -> None:
+    """CF-LAN-2, WS-HIDE-6: a bid by the clock has no cards, and who still bids would
+    know it. Its own seat hears of the clock."""
+    examples = BACKEND_DIR.parent / "contracts/examples/engine/State"
+    state = json.loads((examples / "caravanas_lanterns_bid.json").read_text())
+    bids = state["phase"]["phase"]["phase"]["bids"]
+    seats = len(state["players"])
+    first, second = [bid["seat"] for bid in bids if bid["cards"] is None][:2]
+    guests = [new_guest() for _ in range(seats)]
+    with open_sockets(fast_server) as sockets:
+        for guest in guests:
+            socket = SocketClient(fast_server.base_url)
+            sockets.append(socket)
+            socket.hello(guest.session_id)
+        game_id = start_game(
+            db,
+            [guest.id for guest in guests],
+            state=state,
+            expansion=choice("lanterns", "chronicles"),
+            turn_seconds=60,
+        )
+        table = Table(game_id, sockets)
+        _run_out(db, game_id, first)
+        told = table.collect(1)
+        assert told[first]["origin"] == "timer"
+        others = {seat: one for seat, one in told.items() if seat != first}
+        assert {one["origin"] for one in others.values()} == {"player"}
+        # Nor does a page that comes back.
+        snapshot = table.watch(second, table.players[second])
+        assert snapshot["recent"][-1]["origin"] == "player"
+        assert table.watch(first, table.players[first])["recent"][-1]["origin"] == (
+            "timer"
+        )
+
+
+def _run_out(db: Database, game_id: str, seat: int) -> None:
+    """Only the clock of this seat, as when the others were away for a while."""
+    db.execute(
+        "UPDATE game_seats SET clock_deadline = clock_deadline - interval '60 s' "
+        "WHERE game_id = %s AND seat = %s",
+        (game_id, seat),
+    )
+    db.execute(
+        "UPDATE games SET deadline = deadline - interval '60 s' WHERE id = %s",
+        (game_id,),
+    )
+
+
+def test_a_spectator_does_not_hear_it_either(
+    fast_server: LiveServer, db: Database, new_guest: Callable[..., Guest]
+) -> None:
+    guests = [new_guest() for _ in range(4)]
+    with open_sockets(fast_server) as sockets:
+        for guest in guests:
+            socket = SocketClient(fast_server.base_url)
+            sockets.append(socket)
+            socket.hello(guest.session_id)
+        *seated, watcher = sockets
+        game_id = start_game(
+            db,
+            [guest.id for guest in guests[:3]],
+            expansion=choice("lanterns"),
+            spectators=[guests[3].id],
+            turn_seconds=60,
+        )
+        table = Table(game_id, seated)
+        while table.phase["type"] != "expansion":
+            seat = table.views[0]["public"]["must_act"][0]
+            table.play(seat, engine.legal(table.views[seat])["default"])
+        wait_for_spectators()
+        table.watch_late(watcher)
+        _run_out(db, game_id, 0)
+        assert table.collect(table.seq + 1)[0]["origin"] == "timer"
+        watcher.stop_reading()
+        update = watcher.receive("spectator_update")
+        assert (update["seq"], update["origin"]) == (table.seq, "player")
+        assert table.watch_late(watcher)["recent"][-1]["origin"] == "player"

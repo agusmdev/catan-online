@@ -134,6 +134,6 @@ pub fn lanterns_camp(mut s: Step) {
 priv fn lanterns_settle(mut s: Step, turn: Turn) {
     let .Some(part) = s.state.caravanas() else { return }
     let .Lanterns { caravan, .. } = part.table else { return }
-    s.tell_caravanas(.CaravanCamped(caravan))
+    s.tell_caravanas(.CaravanCamped { seat: s.seat, corner: caravan })
     s.state.phase = .Roll(turn)
 }

@@ -63,8 +63,8 @@ export const COST = {
   mill: cost({ wood: 2, wheat: 1, ore: 1 }),
   rider: cost({ wool: 1, wheat: 1 }),
 }
-/** How many each player has (CF-MILL-3, CF-FIRE-4), and of the settlers (CF-DUEL-1). */
-export const MOST = { mills: 2, riders: 3, charters: 3, bid: 5 }
+/** How many each player has (CF-MILL-3, CF-FIRE-4), and a wagon (CF-SHOP-6). */
+export const MOST = { mills: 2, riders: 3, charters: 3, bid: 5, load: 2 }
 /** CF-FAIR-6: the first, the second and the third. */
 export const CHARTER_COINS = [14, 18, 22]
 /** CF-FAIR-3. */

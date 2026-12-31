@@ -394,6 +394,8 @@ pub fn caravanas_turn_started(mut s: Step, turn: Turn) {
     let .Some(part) = s.state.caravanas() else { return }
     part.event = .None
     s.state.set_caravanas(part)
+    // Who has the points when their turn begins wins before anything else happens (R-WIN-3, R-WIN-5).
+    if s.has_won() { return }
     let seats = s.state.seats()
     let first_part = !turns_is_paired(turn.number, seats.to_u64())
     let round = first_part && turn.active == turn.first && turn.number > 1

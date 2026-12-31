@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
 Json = Any
 
-_THEFTS_AT_SEA = ("move_corsair", "steal_at_sea", "move_raider", "raid")
+_THEFTS_AT_SEA = ("move_raider", "raid")
 # Ten whole games, which the tests of the engine and of the board replay too.
 RECORDED_GAMES = BACKEND_DIR.parent / "contracts" / "games"
 
@@ -194,6 +194,8 @@ def count_from_states(states: list[Json], moves: list[tuple[int, Json, bytes]]) 
             paid = _EXPANSION_COSTS.get(move["move"]["move"]["type"], {})
             for name, some in _by_purpose(move["move"]["move"], changes[seat], paid):
                 add(name, seat, some)
+            if move["move"]["move"]["type"] in _DEALS_OF_CARAVANAS:
+                times[seat]["trade_supply"] += 1
             if move["move"]["move"]["type"] in _THEFTS_AT_SEA:
                 for other in seats:
                     times[other]["stolen"] += sum(gains[other].values())
@@ -215,10 +217,6 @@ def count_from_states(states: list[Json], moves: list[tuple[int, Json, bytes]]) 
                 times[other][kind] += 1
                 add(f"{kind} given", other, losses[other])
                 add(f"{kind} received", other, gains[other])
-        if _is_mareas(after) and (cost := _cost_of(move)) is not None:
-            # Fog that lifts gives a card (R-MAR-52): what the piece cost comes on top.
-            change = {r: n + cost.get(r, 0) for r, n in changes[seat].items()}
-            add("produced", seat, {r: n for r, n in change.items() if n > 0})
         points = _public_points(after)
         if after["phase"]["type"] == "finished":
             points = [engine.view(after, other)["own"]["points"] for other in seats]
@@ -259,6 +257,9 @@ def count_from_states(states: list[Json], moves: list[tuple[int, Json, bytes]]) 
     }
 
 
+# Each is one trade with the supply, for coins or favours.
+_DEALS_OF_CARAVANAS = {"sell", "buy", "ask_favour", "buy_with_coins"}
+
 # Cards that a move of an expansion pays while it may also bring some.
 _EXPANSION_COSTS = {"recruit": {"wool": 1, "wheat": 1}}
 
@@ -269,7 +270,7 @@ def _by_purpose(
     """Under which numbers of the statistics the cards of a move of an expansion go."""
     got = +(Counter(change) + Counter(paid))
     match move["type"]:
-        case "choose_good" | "take_gift" | "recruit" | "ride":
+        case "take_gift" | "recruit" | "ride":
             return [("produced", got)]
         case "ask_favour" | "buy_with_coins" | "buy" | "buy_card":
             return [("trade_supply received", got)]
@@ -283,26 +284,6 @@ def _dice_of(phase: Json) -> Json:
     if phase["type"] == "expansion":
         return phase["phase"]["phase"].get("dice")
     return phase.get("dice")
-
-
-def _is_mareas(state: Json) -> bool:
-    return state.get("expansion", {}).get("type") == "mareas"
-
-
-def _cost_of(move: Json) -> dict[str, int] | None:
-    """What a move that can lift fog costs, or None for any other move."""
-    kind = move["type"]
-    if kind == "expansion":
-        kind = move["move"]["move"]["type"]
-    costs: dict[str, dict[str, int]] = {
-        "build_road": {"wood": 1, "brick": 1},
-        "build_settlement": {"wood": 1, "brick": 1, "wool": 1, "wheat": 1},
-        "place_road": {},
-        "build_ship": {"wood": 1, "wool": 1},
-        "place_ship": {},
-        "move_ship": {},
-    }
-    return costs.get(kind)
 
 
 def _change(before: Json, after: Json, seat: int) -> dict[str, int]:

@@ -153,14 +153,8 @@ def _count_cards(seats: list[_Seat], event: PublicEvent) -> None:
 
 
 def _count_expansion_cards(seats: list[_Seat], event: ExpansionEvent) -> None:
-    """One case for each expansion."""
+    """One case for each expansion. Mareas has none: its own moves give no cards."""
     match event["type"]:
-        case "mareas":
-            what = event["event"]
-            if what["type"] == "good_chosen":
-                seats[what["seat"]].add("produced", {what["resource"]: 1})
-            elif what["type"] == "fog_lifted" and what["card"] is not None:
-                seats[what["seat"]].add("produced", {what["card"]: 1})
         case "caravanas":
             _count_caravanas_cards(seats, event["event"])
         case "voyages":
@@ -180,14 +174,19 @@ def _count_caravanas_cards(seats: list[_Seat], event: CaravanasEvent) -> None:
             for gain in event["gains"]:
                 seats[gain["seat"]].add("produced", gain["cards"])
         case "gift_taken":
-            kind = "produced" if event["source"] == "gift" else "got_from_supply"
-            seats[event["seat"]].add(kind, {event["resource"]: 1})
+            if event["source"] == "gift":
+                seats[event["seat"]].add("produced", {event["resource"]: 1})
+            else:
+                seats[event["seat"]].supply_trades += 1
+                seats[event["seat"]].add("got_from_supply", {event["resource"]: 1})
         case "cargo_taken":
             if event["resource"]:
                 seats[event["seat"]].add("produced", {event["resource"]: 1})
         case "card_bought":
+            seats[event["seat"]].supply_trades += 1
             seats[event["seat"]].add("got_from_supply", {event["resource"]: 1})
         case "card_sold":
+            seats[event["seat"]].supply_trades += 1
             seats[event["seat"]].add("given_to_supply", {event["resource"]: 1})
 
 
