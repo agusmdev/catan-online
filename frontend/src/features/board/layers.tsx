@@ -70,7 +70,8 @@ export const Ships = memo(function Ships({ board, density }: LayerProps) {
 export const Shields = memo(function Shields({ board, density }: LayerProps) {
   const { hexCentres } = layoutOf(board)
   return board.hexes.map((content, hex) =>
-    !('number' in content) ? null : (
+    // The disc of a den is not in the middle: its expansion paints it.
+    !('number' in content) || content.type === 'den' ? null : (
       <Sprite
         key={hex}
         name={`tokens/shield-${content.number}`}

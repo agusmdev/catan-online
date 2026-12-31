@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { PlayerAvatar } from '@/components/PlayerAvatar'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { partsOf } from '@/features/expansions/registry'
+import { hasBaseExtras, partsOf } from '@/features/expansions/registry'
 import { PersonActions } from '@/features/moderation/PersonActions'
 import { t } from '@/i18n/es'
 import { cn } from '@/lib/utils'
@@ -37,6 +37,7 @@ function PlayerDetails({
   const facts = view.players[player.seat]
   const isFinished = view.phase.type === 'finished'
   const awards = AWARD_VALUES.filter(award => view[award] === player.seat)
+  const hasExtras = hasBaseExtras(view)
   const parts = view.expansion && partsOf(view.expansion)
   const expansion: [string, React.ReactNode][] = parts?.SeatNote
     ? [[parts.name, <SeatNote key="note" view={view} seat={player.seat} />]]
@@ -46,10 +47,17 @@ function PlayerDetails({
     [isFinished ? text.finalPoints : text.points, pointsOf(view, player.seat)],
     ...(ownPoints === null || isFinished ? [] : [[text.ownPoints, ownPoints] as [string, number]]),
     [text.handCards, facts.resource_cards],
-    [text.development, facts.development_cards],
-    [text.knights, facts.played.knight],
-    [text.longestRoute, facts.route_length],
-    [text.left, text.pieces(facts.roads_left, facts.settlements_left, facts.cities_left)],
+    ...(hasExtras
+      ? ([
+          [text.development, facts.development_cards],
+          [text.knights, facts.played.knight],
+          [text.longestRoute, facts.route_length],
+        ] as [string, number][])
+      : []),
+    [
+      text.left,
+      text.pieces(facts.roads_left, facts.settlements_left, hasExtras ? facts.cities_left : null),
+    ],
     ...expansion,
     [text.colour, t.status.player.colour[facts.colour]],
     [text.control, controlText(player)],

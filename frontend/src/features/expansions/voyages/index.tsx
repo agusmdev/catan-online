@@ -5,6 +5,8 @@ import type { IconName } from '@/lib/art'
 import type { Seat, VoyagesEvent } from '@/lib/engine/contract'
 import type { Expansion } from '../parts'
 import { PhaseButtons } from './PhaseButtons'
+import { Ground, Layer } from './Layer'
+import { pieces } from './pieces'
 import { SCENARIOS } from './rules'
 import { ScenarioChoice } from './ScenarioChoice'
 import { SeatNote } from './SeatNote'
@@ -83,6 +85,11 @@ export const voyages: Expansion<'voyages'> = {
     const { own, other } = text.prompt[phase.type]
     return { own, other: other(active) }
   },
+  setupPrompt(phase, names) {
+    if (phase.round === 2) return null
+    const { own, other } = text.prompt[phase.type]
+    return { own, other: other(names[phase.active]) }
+  },
   sentence: ({ event }, who) => sentence(event, who),
   actor: ({ event }) => (event.type === 'silver_paid' ? null : event.seat),
   EventIcon: ({ event: { event } }) => <SheetIcon name={ICON[event.type]} />,
@@ -91,4 +98,8 @@ export const voyages: Expansion<'voyages'> = {
   MainButtons: SetSail,
   Shop,
   SeatNote,
+  hasBaseExtras: false,
+  pieces,
+  Layer,
+  flat: { art: 'voyages', Ground },
 }

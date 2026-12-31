@@ -78,6 +78,12 @@ export function placeName(board: Board, { at, id }: Place): string {
   })
 }
 
+/** The name of a place that the player may choose, with what tells it from others. */
+export function targetName(board: Board, target: BoardTarget): string {
+  const place = placeName(board, target)
+  return 'name' in target && target.name ? `${target.name}. ${place}` : place
+}
+
 /** The name of the group of places for a piece. `expanded`: the view of a game with an expansion. */
 export function placesLabel(expanded: PublicView | null, kind: BoardTarget['as']): string {
   if (!isExpansionPiece(kind)) return t.board.places(kind)

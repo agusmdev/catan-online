@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
@@ -9,6 +9,7 @@ import { offers, placed, type OfferName } from '@/features/board/dev/offers'
 import { positions, type PositionName } from '@/features/board/dev/positions'
 import { placeName } from '@/features/board/names'
 import type { BoardTarget } from '@/features/board/aim'
+import { WithExpansion } from '@/features/expansions/WithExpansion'
 import { t } from '@/i18n/es'
 import { cn } from '@/lib/utils'
 import type { SeatView } from '@/lib/engine/contract'
@@ -121,7 +122,11 @@ function Play({ start, offer, className }: PlayProps) {
         )}
       </div>
       <div className={className}>
-        <Board view={view} targets={targets} selection={selection} onPick={setSelection} />
+        <Suspense fallback={null}>
+          <WithExpansion type={view.public.expansion?.type}>
+            <Board view={view} targets={targets} selection={selection} onPick={setSelection} />
+          </WithExpansion>
+        </Suspense>
       </div>
     </>
   )
