@@ -30,7 +30,7 @@ const POINTS: Record<CaravanasScenario, number> = {
   river_mills: 11,
   lanterns: 12,
   coast_fires: 12,
-  workshops: 12,
+  workshops: 14,
 }
 export const pointsToWin = (scenario: CaravanasScenario, { harbour_guild }: CaravanasVariants) =>
   POINTS[scenario] + (harbour_guild ? 1 : 0)
@@ -70,7 +70,7 @@ export const CHARTER_COINS = [14, 18, 22]
 /** CF-FAIR-3. */
 const DEALS = { usual: 3, atFair: 5 }
 /** CF-SHOP-8 and CF-DUEL-5. */
-export const PRICE = { cardCoins: 4, pavingCoins: 3, cardFavours: 2, settlersFavours: 1 }
+export const PRICE = { cardCoins: 6, pavingCoins: 4, cardFavours: 2, settlersFavours: 1 }
 /** The seat number of the free settlers, who are nobody (CF-DUEL-1). */
 export const SETTLERS = 2
 
