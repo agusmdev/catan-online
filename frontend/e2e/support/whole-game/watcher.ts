@@ -14,6 +14,7 @@ import type {
   ServerMessage,
   ViewPhase,
 } from '../../../src/types/play'
+import type { ExpansionPlay } from './expansion'
 import type { Moment } from './referee'
 
 const TURN = ['number', 'first', 'active', 'development_played']
@@ -97,7 +98,7 @@ const COUNTS = 'wood brick wool wheat ore'.split(' ')
 const SECRET = /"(deck|entropy|supply|resources|development|development_new|own|state)"\s*:/
 
 /** Every key that is not in the contract, and every event meant for somebody else. */
-function leaksIn(message: ServerMessage): string[] {
+function leaksIn(message: ServerMessage, play: ExpansionPlay | null): string[] {
   const leaks: string[] = []
   const only = (value: object, keys: string[], where: string) => {
     for (const key of Object.keys(value))
@@ -131,7 +132,8 @@ function leaksIn(message: ServerMessage): string[] {
   }
   only(view, ['type', 'seat', 'own', 'public'], 'view')
   only(view.own, ['resources', 'development', 'development_new', 'points'], 'own')
-  only(game, PUBLIC, 'public')
+  only(game, play ? [...PUBLIC, 'expansion'] : PUBLIC, 'public')
+  if (play) leaks.push(...play.leaks(game))
   only(game.phase, ['type', ...PHASE[game.phase.type]], game.phase.type)
   if ('turn' in game.phase) only(game.phase.turn, TURN, 'turn')
   for (const player of game.players) only(player, PLAYER, `player ${player.seat}`)
@@ -179,7 +181,8 @@ export class Watcher {
     private readonly page: Page,
     backendUrl: string,
     /** The line of this page is bad now, or the server is down. */
-    private readonly isLineBad: () => boolean
+    private readonly isLineBad: () => boolean,
+    private readonly play: ExpansionPlay | null = null
   ) {
     page.on('domcontentloaded', () => (this.log = []))
     page.on('websocket', socket => {
@@ -229,7 +232,7 @@ export class Watcher {
   }
 
   private receive(message: ServerMessage) {
-    this.found.push(...leaksIn(message).map(leak => `HIDDEN INFORMATION: ${leak}`))
+    this.found.push(...leaksIn(message, this.play).map(leak => `HIDDEN INFORMATION: ${leak}`))
     switch (message.type) {
       case 'seat_snapshot': {
         const { seq, view, recent, players, clocks } = message

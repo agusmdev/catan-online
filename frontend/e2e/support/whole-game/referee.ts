@@ -4,11 +4,11 @@
  */
 import type { GameEvent, PublicView, ResourceCounts, Seat, SeatView } from '../../../src/types/play'
 import {
-  BOARD,
   COSTS,
   covers,
   isOpen,
   mapCards,
+  mapOf,
   NONE,
   plus,
   RESOURCES,
@@ -19,9 +19,22 @@ import {
 } from './board'
 
 const DECK = { knight: 14, victory_point: 5, road_building: 2, year_of_plenty: 2, monopoly: 2 }
+/** R-BIG-3 */
+const LARGE_DECK = { ...DECK, knight: 20, road_building: 3, year_of_plenty: 3, monopoly: 3 }
 const CARDS = Object.keys(DECK) as (keyof typeof DECK)[]
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
-const show = (value: unknown) => JSON.stringify(value)
+/** Five or six, on the large board (R-BIG-1). */
+const isLarge = ({ players }: PublicView) => players.length > 4
+/** Of each resource in the whole game. */
+const cardsIn = (game: PublicView) => (isLarge(game) ? 24 : 19)
+export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+export const show = (value: unknown) => JSON.stringify(value)
+
+/** Who has a part of a turn, by its number (R-FIRST-3, R-BIG-8, O-BIG-1). */
+export function seatOfTurn({ players: { length } }: PublicView, first: Seat, number: number): Seat {
+  if (length < 5) return (first + number - 1) % length
+  const owner = first + Math.floor((number - 1) / 2)
+  return (owner + (number % 2 === 0 ? 3 : 0)) % length
+}
 /** Points of a player as only they know them. */
 const pointsOf = ({ own }: SeatView) => own.points
 
@@ -31,7 +44,41 @@ export interface Moment {
   events: GameEvent[]
 }
 
-type Report = (rule: string, isRight: boolean, what: () => string) => void
+export type Report = (rule: string, isRight: boolean, what: () => string) => void
+
+/** The hands while one move goes on, event by event. */
+export interface Cards {
+  hands: ResourceCounts[]
+  pay: (seat: Seat, cost: ResourceCounts, rule: string) => void
+  take: (seat: Seat, gain: ResourceCounts) => void
+  supply: () => ResourceCounts
+}
+
+/** What an expansion changes in the rules, worked out again from its document. */
+export interface HouseRules {
+  goal: (game: PublicView) => number
+  /** Public points beside those of R-WIN-1. */
+  points: (game: PublicView, seat: Seat) => number
+  /** Rates that a player has for every resource. */
+  rates: (game: PublicView, seat: Seat) => number[]
+  /** Who acts in a phase of the expansion. */
+  mustAct: (game: PublicView) => Seat[]
+  canPave: (game: PublicView, edge: number) => boolean
+  canSettle: (game: PublicView, corner: number) => boolean
+  /** Nobody may steal from this player. */
+  isSafe: (game: PublicView, seat: Seat) => boolean
+  judgeState: (game: PublicView, check: Report) => void
+  open: (was: PublicView, cards: Cards, check: Report) => Ledger
+}
+
+/** What lies on the table of an expansion during one move. */
+export interface Ledger {
+  hear: (event: GameEvent) => void
+  /** Where the robber is now, and what a building on a hex gives when its number comes. */
+  robber: () => number
+  gives: (hex: number, seat: Seat, isCity: boolean) => number
+  close: (is: PublicView, events: GameEvent[]) => void
+}
 
 /** What everybody may see of an event that some see better (O-VIEW-5, O-VIEW-6). */
 function forEveryone(event: GameEvent): GameEvent {
@@ -59,16 +106,30 @@ function largestArmy(before: Seat | null, knights: number[]): Seat | null {
 }
 
 /** What a roll gives, by R-PROD-2 to R-PROD-7. */
-function production(game: PublicView, supply: ResourceCounts, number: number) {
+function production(
+  game: PublicView,
+  supply: ResourceCounts,
+  number: number,
+  ledger: Ledger | undefined
+) {
+  const map = mapOf(game)
   const due = game.players.map(() => ({ ...NONE }))
-  const hexes = BOARD.hexes
-    .map(({ hex }) => hex)
-    .filter(hex => hex !== game.robber && yieldOf(game, hex)?.number === number)
+  const robber = ledger ? ledger.robber() : game.robber
+  const gives = (hex: number, seat: Seat, isCity: boolean) =>
+    ledger ? ledger.gives(hex, seat, isCity) : hex === robber ? 0 : isCity ? 2 : 1
+  const hexes = map.hexes.map(({ hex }) => hex).filter(hex => yieldOf(game, hex)?.number === number)
+  const paying = new Set<number>()
   for (const hex of hexes) {
     const { resource } = yieldOf(game, hex)!
-    for (const corner of BOARD.hexes[hex].corners) {
+    // The one of the robber pays only who trails, with the gentle robber.
+    if (hex !== robber && ledger?.gives(hex, 0, false) !== 0) paying.add(hex)
+    for (const corner of map.hexes[hex].corners) {
       const building = game.buildings[corner]
-      if (building) due[building.seat][resource] += building.piece === 'city' ? 2 : 1
+      // A seat that is no player gets nothing.
+      if (!building || !due[building.seat]) continue
+      const count = gives(hex, building.seat, building.piece === 'city')
+      due[building.seat][resource] += count
+      if (count > 0) paying.add(hex)
     }
   }
   const shortages = []
@@ -80,17 +141,20 @@ function production(game: PublicView, supply: ResourceCounts, number: number) {
     for (const seat of takers) due[seat][resource] = seat === receiver ? supply[resource] : 0
     shortages.push({ resource, supply: supply[resource], receiver })
   }
-  return { due, hexes, shortages }
+  return { due, hexes: hexes.filter(hex => paying.has(hex)), shortages }
 }
 
-const targetsAt = (game: PublicView, hex: number, thief: Seat) =>
-  [...new Set(BOARD.hexes[hex].corners.map(corner => game.buildings[corner]?.seat))]
-    .filter(seat => seat !== undefined && seat !== thief)
+const targetsAt = (game: PublicView, hex: number, thief: Seat, house?: HouseRules) =>
+  [...new Set(mapOf(game).hexes[hex].corners.map(corner => game.buildings[corner]?.seat))]
+    .filter(seat => seat !== undefined && seat !== thief && seat < game.players.length)
+    .filter(seat => !house?.isSafe(game, seat!))
     .sort() as Seat[]
 
 /** What must hold at any moment: section 15 of the rules, and what each view counts. */
-function judgeState(views: SeatView[], check: Report) {
+function judgeState(views: SeatView[], check: Report, house?: HouseRules) {
   const [{ public: game }] = views
+  const map = mapOf(game)
+  const deck = isLarge(game) ? LARGE_DECK : DECK
   const { phase, players, buildings, roads } = game
   for (const view of views.slice(1))
     check('INV-5', same(view.public, game), () => `seats 0 and ${view.seat} see another table`)
@@ -109,9 +173,13 @@ function judgeState(views: SeatView[], check: Report) {
       return all + own.development[card] + own.development_new[card] + played
     }, 0)
     known += count
-    check('INV-8', count <= DECK[card], () => `${count} cards ${card}`)
+    check('INV-8', count <= deck[card], () => `${count} cards ${card}`)
   }
-  check('INV-8', game.deck_cards === 25 - known, () => `${game.deck_cards} left, ${known} known`)
+  check(
+    'INV-8',
+    game.deck_cards === sum(deck) - known,
+    () => `${game.deck_cards} left, ${known} known`
+  )
 
   const lengths = players.map(({ seat }) => routeLength(game, seat))
   players.forEach((player, seat) => {
@@ -121,7 +189,7 @@ function judgeState(views: SeatView[], check: Report) {
     const settlements = mine.length - cities
     const paved = roads.filter(owner => owner === seat).length
     const awards = [game.longest_road, game.largest_army].filter(one => one === seat).length
-    const open = settlements + 2 * cities + 2 * awards
+    const open = settlements + 2 * cities + 2 * awards + (house?.points(game, seat) ?? 0)
     const hidden = own.development.victory_point + own.development_new.victory_point
     const who = `seat ${seat}`
     check('R-INFO-1', player.resource_cards === sum(own.resources), () => `cards of ${who}`)
@@ -146,9 +214,9 @@ function judgeState(views: SeatView[], check: Report) {
       () => `route of ${who}: ${player.route_length}, not ${lengths[seat]}`
     )
     for (const resource of RESOURCES) {
-      const rates = new Set([4])
+      const rates = new Set([4, ...(house?.rates(game, seat) ?? [])])
       for (const port of game.board.ports) {
-        if (!BOARD.edges[port.edge].corners.some(at => buildings[at]?.seat === seat)) continue
+        if (!map.edges[port.edge].corners.some(at => buildings[at]?.seat === seat)) continue
         if (port.type === 'any') rates.add(3)
         else if (port.resource === resource) rates.add(2)
       }
@@ -161,7 +229,7 @@ function judgeState(views: SeatView[], check: Report) {
   })
   buildings.forEach((building, corner) => {
     if (!building) return
-    const near = BOARD.corners[corner].neighbours.some(next => buildings[next])
+    const near = map.corners[corner].neighbours.some(next => buildings[next])
     check('INV-3', !near, () => `two buildings one edge apart at corner ${corner}`)
   })
 
@@ -172,12 +240,15 @@ function judgeState(views: SeatView[], check: Report) {
         ? phase.round.filter(({ dice }) => !dice).map(({ seat }) => seat)
         : phase.type === 'discard'
           ? phase.owed.map(({ seat }) => seat)
-          : ['turn' in phase ? phase.turn.active : phase.active]
+          : phase.type === 'expansion'
+            ? (house?.mustAct(game) ?? [])
+            : ['turn' in phase ? phase.turn.active : phase.active]
   check('O-VIEW-2', same(game.must_act, mustAct), () => `must act: ${game.must_act}, ${mustAct}`)
+  const goal = house?.goal(game) ?? 10
   if (phase.type === 'finished') {
     const { winner, turn, results } = phase
     check('R-WIN-2', winner === turn.active, () => `seat ${winner} wins in another turn`)
-    check('R-WIN-2', pointsOf(views[winner]) >= 10, () => `${pointsOf(views[winner])} points win`)
+    check('R-WIN-2', pointsOf(views[winner]) >= goal, () => `${pointsOf(views[winner])} points win`)
     check(
       'R-WIN-6',
       same(
@@ -188,15 +259,24 @@ function judgeState(views: SeatView[], check: Report) {
     )
   } else if ('turn' in phase) {
     const points = pointsOf(views[phase.turn.active])
-    check('R-WIN-2', points < 10, () => `the game goes on with ${points} points`)
+    check('R-WIN-2', points < goal, () => `the game goes on with ${points} points`)
   }
+  house?.judgeState(game, check)
 }
 
 const supplyOf = (views: SeatView[]) =>
-  mapCards(one => 19 - views.reduce((all, { own }) => all + own.resources[one], 0))
+  mapCards(
+    one => cardsIn(views[0].public) - views.reduce((all, { own }) => all + own.resources[one], 0)
+  )
 
 /** What one move changed, told by its events. */
-function judgeMove(before: SeatView[], after: SeatView[], events: GameEvent[], check: Report) {
+function judgeMove(
+  before: SeatView[],
+  after: SeatView[],
+  events: GameEvent[],
+  check: Report,
+  house?: HouseRules
+) {
   const [{ public: was }] = before
   const [{ public: is }] = after
   const count = was.players.length
@@ -205,7 +285,13 @@ function judgeMove(before: SeatView[], after: SeatView[], events: GameEvent[], c
     check(rule, covers(hands[seat], cost), () => `seat ${seat} pays ${show(cost)} without cards`)
     hands[seat] = plus(hands[seat], cost, -1)
   }
-  const take = (seat: Seat, gain: ResourceCounts) => (hands[seat] = plus(hands[seat], gain))
+  const take = (seat: Seat, gain: ResourceCounts) => {
+    hands[seat] = plus(hands[seat], gain)
+  }
+  const supply = () =>
+    mapCards(one => cardsIn(was) - hands.reduce((all, hand) => all + hand[one], 0))
+  const ledger = house?.open(was, { hands, pay, take, supply }, check)
+  const canPave = (edge: number) => !house || house.canPave(was, edge)
   const active = 'turn' in was.phase ? was.phase.turn.active : null
   const has = (type: GameEvent['type']) => events.some(event => event.type === type)
   const mine = (seat: Seat, what: string) =>
@@ -213,6 +299,7 @@ function judgeMove(before: SeatView[], after: SeatView[], events: GameEvent[], c
 
   check('R-BLD-9', same(was.board, is.board), () => 'the board changed')
   for (const event of events) {
+    ledger?.hear(event)
     switch (event.type) {
       case 'first_player_chosen':
       case 'first_player_tied': {
@@ -232,7 +319,8 @@ function judgeMove(before: SeatView[], after: SeatView[], events: GameEvent[], c
         const number = 'turn' in was.phase ? was.phase.turn.number + 1 : 1
         check('R-TURN-1', event.number === number, () => `turn ${event.number}, not ${number}`)
         if (active === null) break
-        const next = (active + 1) % count
+        const first = 'turn' in was.phase ? was.phase.turn.first : active
+        const next = seatOfTurn(was, first, number)
         check('R-FIRST-3', event.seat === next, () => `seat ${event.seat} after seat ${active}`)
         check('R-TURN-5', was.phase.type === 'main', () => `the turn ends in ${was.phase.type}`)
         break
@@ -254,7 +342,7 @@ function judgeMove(before: SeatView[], after: SeatView[], events: GameEvent[], c
       case 'resources_produced': {
         const dice = events.find(one => one.type === 'dice_rolled')
         const total = dice?.type === 'dice_rolled' ? dice.dice[0] + dice.dice[1] : 0
-        const right = production(was, supplyOf(before), total)
+        const right = production(was, supply(), total, ledger)
         const gains = right.due.flatMap((gain, seat) =>
           sum(gain) > 0 ? [{ seat, cards: gain }] : []
         )
@@ -272,7 +360,7 @@ function judgeMove(before: SeatView[], after: SeatView[], events: GameEvent[], c
           break
         }
         const gain = { ...NONE }
-        for (const hex of BOARD.corners[corner].hexes) {
+        for (const hex of mapOf(is).corners[corner].hexes) {
           const found = yieldOf(is, hex)
           if (found) gain[found.resource] += 1
         }
@@ -294,7 +382,7 @@ function judgeMove(before: SeatView[], after: SeatView[], events: GameEvent[], c
           event.origin === was.robber && event.hex !== was.robber && is.robber === event.hex,
           () => `the robber goes from ${event.origin} to ${event.hex}`
         )
-        const targets = targetsAt(was, event.hex, event.seat)
+        const targets = targetsAt(was, event.hex, event.seat, house)
         const isTheft = has('theft_seen') || has('theft_empty')
         check('R-ROB-3', isTheft === (targets.length === 1), () => `targets: ${targets}`)
         if (targets.length > 1 && is.phase.type !== 'finished')
@@ -312,7 +400,7 @@ function judgeMove(before: SeatView[], after: SeatView[], events: GameEvent[], c
         const card = { ...NONE, [event.resource]: 1 }
         check(
           'R-ROB-3',
-          targetsAt(is, is.robber, event.thief).includes(event.victim),
+          targetsAt(is, is.robber, event.thief, house).includes(event.victim),
           () => `seat ${event.victim} has nothing on the hex of the robber`
         )
         pay(event.victim, card, 'R-ROB-7')
@@ -323,18 +411,20 @@ function judgeMove(before: SeatView[], after: SeatView[], events: GameEvent[], c
         const { edge, seat, source } = event
         const isRight =
           was.phase.type === 'setup_road'
-            ? was.roads[edge] === null && BOARD.edges[edge].corners.includes(was.phase.settlement)
+            ? was.roads[edge] === null &&
+              mapOf(was).edges[edge].corners.includes(was.phase.settlement)
             : roadPlaces(was, seat).includes(edge)
         const rule = source === 'setup' ? 'R-SET-4' : 'R-BLD-4'
-        check(rule, isRight, () => `seat ${seat} builds a road on edge ${edge}`)
+        check(rule, isRight && canPave(edge), () => `seat ${seat} builds a road on edge ${edge}`)
         if (source === 'purchase') pay(seat, COSTS.road, 'R-BLD-1')
         break
       }
       case 'settlement_built': {
         const { corner, seat, source } = event
-        check('R-BLD-6', isOpen(was, corner), () => `corner ${corner} is not open`)
+        const isFree = isOpen(was, corner) && (!house || house.canSettle(was, corner))
+        check('R-BLD-6', isFree, () => `corner ${corner} is not open`)
         if (source === 'setup') break
-        const joined = BOARD.corners[corner].edges.some(edge => was.roads[edge] === seat)
+        const joined = mapOf(was).corners[corner].edges.some(edge => was.roads[edge] === seat)
         check('R-BLD-5', joined, () => `corner ${corner} touches no road of seat ${seat}`)
         pay(seat, COSTS.settlement, 'R-BLD-1')
         break
@@ -407,6 +497,7 @@ function judgeMove(before: SeatView[], after: SeatView[], events: GameEvent[], c
       }
     }
   }
+  ledger?.close(is, events)
   after.forEach(({ own, seat }) =>
     check('INV-1', same(own.resources, hands[seat]), () => {
       return `seat ${seat} holds ${show(own.resources)}, not ${show(hands[seat])}`
@@ -446,13 +537,13 @@ function judgeMove(before: SeatView[], after: SeatView[], events: GameEvent[], c
 }
 
 /** The rules that a move broke, with what happened. `before` is null when it is not known. */
-export function judge(before: Moment[] | null, after: Moment[]): string[] {
+export function judge(before: Moment[] | null, after: Moment[], house?: HouseRules): string[] {
   const faults: string[] = []
   const check: Report = (rule, isRight, what) => {
     if (!isRight) faults.push(`${rule}: ${what()}`)
   }
   const views = after.map(({ view }) => view)
-  judgeState(views, check)
+  judgeState(views, check, house)
   const told = after.map(({ events }) => events.map(forEveryone))
   told.forEach((events, seat) =>
     check('O-VIEW-4', same(events, told[0]), () => `seat ${seat} is told ${show(events)}`)
@@ -468,7 +559,8 @@ export function judge(before: Moment[] | null, after: Moment[]): string[] {
     before.map(({ view }) => view),
     views,
     events,
-    check
+    check,
+    house
   )
   return faults
 }
