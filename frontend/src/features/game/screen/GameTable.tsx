@@ -9,8 +9,9 @@ import { GameBoard } from '@/features/board3d/GameBoard'
 import { useIsLargeText } from '@/hooks/useSize'
 import { GameNewsButton, GameNewsList, WaitingMark } from '@/features/friends/GameNews'
 import { useWaitingCount } from '@/hooks/useFriends'
-import type { Expansion, ExpansionType } from '@/features/expansions/parts'
+import type { Expansion, ExpansionType, OwnPanel } from '@/features/expansions/parts'
 import { deckOf, hasBaseExtras, partsOf } from '@/features/expansions/registry'
+import { expansionPiece } from '@/features/board/aim'
 import { t } from '@/i18n/es'
 import type { Move } from '@/lib/engine/contract'
 import type { LegalLookup } from '@/lib/engine/legal-lookup'
@@ -24,6 +25,7 @@ import { ChatButton } from '../chat/ChatButton'
 import { ChatPanel } from '../chat/ChatPanel'
 import { useGameChat } from '../chat/useGameChat'
 import { BuyPanel } from '../hand/BuyPanel'
+import { kindsOf } from '../hand/kinds'
 import { DevelopmentCards } from '../hand/DevelopmentCards'
 import { buyOptions, type PlacedItem } from '../hand/hand-state'
 import { GameMotion, useStage } from '../motion/GameMotion'
@@ -189,9 +191,12 @@ export function Table({
   const place = (item: PlacedItem) => {
     placing.start(item)
     setSheet(null)
+    setOwnPanel(null)
   }
   const [sheet, setSheet] = useState<OpenSheet>(null)
   const closeSheet = () => setSheet(null)
+  /** The name of the panel of the expansion that is open. */
+  const [ownPanel, setOwnPanel] = useState<string | null>(null)
   const [isLeaving, setIsLeaving] = useState(false)
   const canLeave = me !== null && !isOver && !guide && following.status !== 'left'
 
@@ -217,6 +222,7 @@ export function Table({
     setWasOver(isOver)
     setSheet(null)
     setTrading(null)
+    setOwnPanel(null)
   }
   const isTrading = trading === 'new' || (trading === 'open' && hasOpenTrades(view))
   const isMaking = trading === 'new'
@@ -340,11 +346,17 @@ export function Table({
     <ReactionPicker onReact={actions.react} />
   )
   const canTalk = withChat && me !== null && following.status !== 'left'
-  const own = game.players.find(({ seat }) => seat === me)
-  const myId = own?.type === 'person' ? own.player.user_id : ''
+  const self = game.players.find(({ seat }) => seat === me)
+  const myId = self?.type === 'person' ? self.player.user_id : ''
   const chat = useGameChat(canTalk ? game.game_id : null, myId)
   const [chatPlace, setChatPlace] = useState<HTMLElement | null>(null)
-  const supply = <SupplyPanel supply={view.public.supply} deckCards={deckOf(view.public)} />
+  const supply = (
+    <SupplyPanel
+      supply={view.public.supply}
+      deckCards={deckOf(view.public)}
+      kinds={kindsOf(view.public)}
+    />
+  )
 
   const leaveButton = canLeave && !game.ranked && (
     <LeaveButton onLeave={() => setIsLeaving(true)} className="shrink-0" />
@@ -386,6 +398,7 @@ export function Table({
     costs?.at !== momentKey && performance.now() - costsSince.current < COSTS_ALONE_MS
   const openCosts = () => {
     setTrading(null)
+    setOwnPanel(null)
     setCosts({ at: momentKey, open: true })
   }
 
@@ -420,7 +433,35 @@ export function Table({
   const sentence = { names, me, board: view.public.board, view: view.public }
   const { expansion } = view.public
   const parts = expansion && partsOf(expansion)
-  const { Status, Guide, MainButtons, Shop } = parts ?? NO_PARTS
+  const { Status, Guide, MainButtons, Shop, panels = [] } = parts ?? NO_PARTS
+  // A piece on its way to the board, or what the rules ask for, comes first on a wide table.
+  const own = panels.find(({ name }) => name === ownPanel && !(isWide && (isPlacing || asked)))
+  const togglePanel = (name: string) => {
+    if (own?.name === name) return setOwnPanel(null)
+    setTrading(null)
+    setOwnPanel(name)
+  }
+  const contentOf = ({ Panel }: OwnPanel) => (
+    <Panel
+      view={view.public}
+      names={names}
+      play={isOver ? null : play}
+      onPlace={piece => place(expansionPiece(piece))}
+    />
+  )
+  const signs = panels.flatMap(({ name, title, Sign }) =>
+    Sign
+      ? {
+          name,
+          title,
+          isOpen: own?.name === name,
+          onOpen: () => togglePanel(name),
+          content: (isBrief: boolean) => (
+            <Sign view={view.public} play={isOver ? null : play} brief={isBrief} />
+          ),
+        }
+      : []
+  )
   // What a phase of the expansion asks for near the thumb, if no panel asks for it.
   const PhaseButtons =
     phase.type === 'expansion' && me !== null && view.public.must_act.includes(me) && !asked
@@ -540,11 +581,11 @@ export function Table({
             variant="secondary"
             data-steady
             className={actionClass}
-            aria-pressed={isWide ? showsCosts && !task : undefined}
+            aria-pressed={isWide ? showsCosts && !task && !own : undefined}
             disabled={isPlacing || (isWide && !!asked)}
             onClick={() => {
               if (!isWide) setSheet('build')
-              else if (showsCosts && !task && !justOpenedAlone())
+              else if (showsCosts && !task && !own && !justOpenedAlone())
                 setCosts({ at: momentKey, open: false })
               else openCosts()
             }}
@@ -552,6 +593,23 @@ export function Table({
             <PaintedIcon name="build" className={paintedClass} />
             {text.actions.build}
           </Button>
+          {panels.map(
+            ({ name, button }) =>
+              button && (
+                <Button
+                  key={name}
+                  variant="secondary"
+                  data-steady
+                  className={actionClass}
+                  aria-pressed={isWide ? own?.name === name && !task : undefined}
+                  disabled={isPlacing || (isWide && !!asked)}
+                  onClick={() => togglePanel(name)}
+                >
+                  <button.icon className={paintedClass} />
+                  {button.label}
+                </Button>
+              )
+          )}
           <Button
             variant="secondary"
             data-steady
@@ -559,7 +617,10 @@ export function Table({
             aria-pressed={isWide ? isMaking : undefined}
             disabled={phase.type !== 'main' || isPlacing}
             // From what the others propose it goes on to an offer of my own.
-            onClick={() => setTrading(isMaking ? null : 'new')}
+            onClick={() => {
+              setOwnPanel(null)
+              setTrading(isMaking ? null : 'new')
+            }}
           >
             <PaintedIcon name="trade" className={paintedClass} />
             {text.actions.trade}
@@ -582,7 +643,7 @@ export function Table({
       ),
     }
   })()
-  const hasSheet = sheet !== null || isTrading || (!!asked && isOpenNow)
+  const hasSheet = sheet !== null || !!own || isTrading || (!!asked && isOpenNow)
   const bar =
     seated && isPlacing && isBarBelow ? (
       <>
@@ -723,6 +784,7 @@ export function Table({
             isBrief: isStripped,
             open: text.guide(parts.name),
             onOpen: () => setSheet('guide'),
+            signs,
           }
         }
         places={
@@ -772,6 +834,7 @@ export function Table({
               supply={view.public.supply}
               rates={me === null ? undefined : view.public.players[me].rates}
               deckCards={deckOf(view.public)}
+              kinds={kindsOf(view.public)}
             />
           )
         }
@@ -783,26 +846,33 @@ export function Table({
                 content: taskPanel,
                 onClose: asked ? undefined : () => setTrading(null),
               }
-            : showsCosts && play
+            : own && isWide
               ? {
-                  name: costs?.open ? 'costs' : undefined,
-                  title: t.hand.buy.title,
-                  content: (
-                    <>
-                      <CostBoard
-                        view={play.view}
-                        legal={play.moves}
-                        placing={null}
-                        busy={play.busy}
-                        onPlace={place}
-                        onMove={play.send}
-                      />
-                      {shop}
-                    </>
-                  ),
-                  onClose: () => setCosts({ at: momentKey, open: false }),
+                  name: own.name,
+                  title: own.title,
+                  content: contentOf(own),
+                  onClose: () => setOwnPanel(null),
                 }
-              : null
+              : showsCosts && play
+                ? {
+                    name: costs?.open ? 'costs' : undefined,
+                    title: t.hand.buy.title,
+                    content: (
+                      <>
+                        <CostBoard
+                          view={play.view}
+                          legal={play.moves}
+                          placing={null}
+                          busy={play.busy}
+                          onPlace={place}
+                          onMove={play.send}
+                        />
+                        {shop}
+                      </>
+                    ),
+                    onClose: () => setCosts({ at: momentKey, open: false }),
+                  }
+                : null
         }
         hand={
           seated && (
@@ -840,6 +910,14 @@ export function Table({
           </SheetContent>
         </Sheet>
       )}
+      {!isWide &&
+        panels.map(panel => (
+          <Sheet key={panel.name} open={panel === own} onOpenChange={() => setOwnPanel(null)}>
+            <SheetContent note={newsLine} title={panel.title}>
+              {contentOf(panel)}
+            </SheetContent>
+          </Sheet>
+        ))}
       <Sheet open={sheet === 'talk'} onOpenChange={closeSheet}>
         <SheetContent note={newsLine} title={text.tableTalk}>
           <GameNewsList isPlaying={isPlaying} />
@@ -952,7 +1030,7 @@ export function Table({
 
 /** On a phone the icon is over a short label, so three fit next to the main action. */
 const actionClass =
-  'min-h-13 min-w-0 shrink grow basis-[3.5rem] flex-col gap-0 px-0.5 text-xs @min-[40rem]:flex-row @min-[40rem]:gap-2 @min-[40rem]:px-4 @min-[40rem]:text-base'
+  'min-h-13 min-w-0 shrink grow basis-[3.5rem] flex-col gap-0 px-0 text-xs @max-[24rem]:tracking-tighter @min-[40rem]:flex-row @min-[40rem]:gap-2 @min-[40rem]:px-4 @min-[40rem]:text-base'
 /** The painted object of an action, pale while its button waits. */
 const paintedClass = 'size-[26px] in-disabled:opacity-45 in-disabled:grayscale'
 const mainClass = 'min-h-13 min-w-0 shrink grow-[1.35] basis-[5rem] px-2 leading-tight'

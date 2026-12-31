@@ -1,7 +1,7 @@
 import { Icon } from '@/components/Icon'
-import type { IconName } from '@/lib/art'
+import { pictureUrl, type IconName } from '@/lib/art'
 import { painting } from '@/lib/painting'
-import type { Resource } from '@/lib/engine/contract'
+import { GOOD_VALUES, type CardKind, type Good, type Resource } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 
 /** The painted signs, the same ones as on the cards and the ships. */
@@ -33,9 +33,10 @@ const DRAWINGS = {
   ),
 } satisfies Record<string, React.ReactNode>
 
-export type GameIconName = Resource | keyof typeof ICONS | keyof typeof DRAWINGS
+export type GameIconName = CardKind | keyof typeof ICONS | keyof typeof DRAWINGS
 
 const isSign = (name: GameIconName): name is Resource => SIGNS.some(sign => sign === name)
+const isGood = (name: GameIconName): name is Good => GOOD_VALUES.some(good => good === name)
 const isIcon = (name: GameIconName): name is keyof typeof ICONS => name in ICONS
 
 /** A thing of the game. Decorative: the text or the label next to it says the word. */
@@ -45,6 +46,16 @@ export function GameIcon({ name, className }: { name: GameIconName; className?: 
       <img
         {...painting(`resources/${name}`, 128)}
         sizes="44px"
+        alt=""
+        draggable={false}
+        className={cn('art size-5 shrink-0 object-contain', className)}
+      />
+    )
+  }
+  if (isGood(name)) {
+    return (
+      <img
+        src={pictureUrl(`resources/${name}`)}
         alt=""
         draggable={false}
         className={cn('art size-5 shrink-0 object-contain', className)}

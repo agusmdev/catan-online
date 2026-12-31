@@ -1,9 +1,9 @@
 import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react'
 import { ResourceChip } from '@/components/ResourceChip'
 import { t } from '@/i18n/es'
-import { RESOURCE_VALUES, type ResourceCounts } from '@/lib/engine/contract'
+import type { ResourceCounts } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
-import { NO_RESOURCES } from '../hand/resources'
+import { countOf, kindsIn, NO_RESOURCES } from '../hand/resources'
 import type { Terms } from './trade-state'
 
 interface TermsLineProps {
@@ -30,7 +30,7 @@ function Side({
   missing: ResourceCounts
   tight: boolean
 }) {
-  const kinds = RESOURCE_VALUES.filter(resource => cards[resource] > 0)
+  const kinds = kindsIn(cards)
   return (
     <div className={cn('min-w-0', tight && 'flex items-center gap-1')}>
       <p className={cn('shrink-0 text-sm font-bold', tight && 'text-xs')}>{title}</p>
@@ -40,8 +40,8 @@ function Side({
           <ResourceChip
             key={resource}
             resource={resource}
-            count={cards[resource]}
-            missing={missing[resource] > 0}
+            count={countOf(cards, resource)}
+            missing={countOf(missing, resource) > 0}
             className={cn(tight && 'gap-0.5 pr-0.5')}
           />
         ))}

@@ -180,7 +180,6 @@ function sentence(event: GameEvent, names: string[], me: Seat, game: PublicView)
       return say.game_finished(who(event.winner), points)
     }
     case 'expansion':
-    case 'expansion_secret':
       throw new Error('These are games without an expansion')
     default:
       return say[event.type](who(event.seat))
@@ -203,7 +202,6 @@ function actorOf(event: GameEvent): Seat | null {
     case 'game_finished':
       return event.winner
     case 'expansion':
-    case 'expansion_secret':
       return null
     default:
       return event.seat

@@ -1,7 +1,8 @@
 import { GameIcon } from '@/components/GameIcon'
 import { RESOURCE_FILL } from '@/components/ResourceChip'
 import { t } from '@/i18n/es'
-import { RESOURCE_VALUES, type Resource, type ResourceCounts } from '@/lib/engine/contract'
+import { GOOD_VALUES, RESOURCE_VALUES, type CardKind } from '@/lib/engine/contract'
+import { countOf, totalOf } from '../hand/resources'
 import { cn } from '@/lib/utils'
 import type { CardsReceived, SeatStatistics } from '@/types/finished-game'
 import type { EndPlayer } from './players'
@@ -15,9 +16,8 @@ const SOURCES = [
 ] as const satisfies (keyof CardsReceived)[]
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
-const total = (cards: ResourceCounts) => sum(RESOURCE_VALUES.map(resource => cards[resource]))
-const received = ({ received: from }: SeatStatistics, resource: Resource) =>
-  sum(SOURCES.map(source => from[source][resource]))
+const received = ({ received: from }: SeatStatistics, kind: CardKind) =>
+  sum(SOURCES.map(source => countOf(from[source], kind)))
 
 interface CardTablesProps {
   seats: SeatStatistics[]
@@ -27,9 +27,14 @@ interface CardTablesProps {
 /** Which cards came in, and what for. */
 export function ReceivedCards({ seats, players }: CardTablesProps) {
   const text = t.end.received
+  // Goods only where a game had them.
+  const kinds: CardKind[] = [
+    ...RESOURCE_VALUES,
+    ...GOOD_VALUES.filter(good => seats.some(seat => received(seat, good) > 0)),
+  ]
   const most = Math.max(
     1,
-    ...seats.flatMap(seat => RESOURCE_VALUES.map(resource => received(seat, resource)))
+    ...seats.flatMap(seat => kinds.map(resource => received(seat, resource)))
   )
   return (
     <div className="space-y-6">
@@ -38,7 +43,7 @@ export function ReceivedCards({ seats, players }: CardTablesProps) {
         head={text.resource}
         players={players}
         rows={[
-          ...RESOURCE_VALUES.map(resource => ({
+          ...kinds.map(resource => ({
             key: resource,
             label: (
               <span className="flex items-center gap-2">
@@ -70,9 +75,7 @@ export function ReceivedCards({ seats, players }: CardTablesProps) {
             key: 'total',
             label: text.total,
             strong: true,
-            values: seats.map(seat =>
-              sum(RESOURCE_VALUES.map(resource => received(seat, resource)))
-            ),
+            values: seats.map(seat => sum(kinds.map(resource => received(seat, resource)))),
           },
         ]}
       />
@@ -83,7 +86,7 @@ export function ReceivedCards({ seats, players }: CardTablesProps) {
         rows={SOURCES.map(source => ({
           key: source,
           label: text[source],
-          values: seats.map(seat => total(seat.received[source])),
+          values: seats.map(seat => totalOf(seat.received[source])),
         }))}
       />
     </div>
@@ -96,12 +99,12 @@ export function MovedCards({ seats, players }: CardTablesProps) {
   const rows: [label: string, value: (seat: SeatStatistics) => number][] = [
     [text.stolen, seat => seat.stolen],
     [text.lost, seat => seat.lost_to_theft],
-    [text.lostToMonopoly, seat => total(seat.lost_to_monopoly)],
-    [text.discarded, seat => total(seat.discarded)],
+    [text.lostToMonopoly, seat => totalOf(seat.lost_to_monopoly)],
+    [text.discarded, seat => totalOf(seat.discarded)],
     [text.playerTrades, seat => seat.player_trades.count],
     [text.supplyTrades, seat => seat.supply_trades.count],
-    [text.given, seat => total(seat.player_trades.given) + total(seat.supply_trades.given)],
-    [text.got, seat => total(seat.player_trades.received) + total(seat.supply_trades.received)],
+    [text.given, seat => totalOf(seat.player_trades.given) + totalOf(seat.supply_trades.given)],
+    [text.got, seat => totalOf(seat.player_trades.received) + totalOf(seat.supply_trades.received)],
   ]
   return (
     <SeatTable

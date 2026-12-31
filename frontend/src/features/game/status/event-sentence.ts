@@ -88,7 +88,6 @@ export function eventSentence(
         event.results.find(({ seat }) => seat === event.winner)?.points ?? 0
       )
     case 'expansion':
-    case 'expansion_secret':
       return partsOf(event.event).sentence(event.event, who, { view, later })
     case 'first_player_chosen':
     case 'city_built':
@@ -117,7 +116,6 @@ export function eventActor(event: GameEvent): Seat | null {
     case 'game_finished':
       return event.winner
     case 'expansion':
-    case 'expansion_secret':
       return partsOf(event.event).actor(event.event)
     default:
       return event.seat
