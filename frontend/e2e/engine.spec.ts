@@ -195,8 +195,10 @@ test('recovers from a trap, and reports it once', async ({ page }) => {
   expect(await answer(page)).toEqual(before)
   expect(errors).toHaveLength(1)
   expect(errors[0]).toContain('trap')
-  // The new instances come from the compiled module.
-  expect(files).toHaveLength(1)
+  // The new instances come from the compiled module: neither file comes twice, though the page used
+  // the engine of real games before and after the trap, and that of the tutorial for its local game.
+  expect(files).toHaveLength(2)
+  expect(new Set(files).size).toBe(2)
 })
 
 /** Everything the page asks for at `path`, and when. */
