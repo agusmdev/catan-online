@@ -90,6 +90,8 @@ export const board = (terms: Terms) => {
     label: 'Tablero',
     /** "bosque 11", "desierto" */
     hex,
+    /** "mercado", or "mercado B" where there are several */
+    fair: (letter: string | null) => (letter ? `${terms.fair.one} ${letter}` : terms.fair.one),
     /** "puerto 3:1", "puerto 2:1 de lana" */
     port: (resource?: ResourceCode) =>
       resource ? `${terms.port.one} 2:1 de ${terms[resource].one}` : `${terms.port.one} 3:1`,

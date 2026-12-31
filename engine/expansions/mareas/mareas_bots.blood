@@ -184,8 +184,68 @@ pub fn mareas_bot(view: SeatView, style: BotStyle, mut luck: BotLuck) -> Option<
             }
             .Some(.Expansion(.Mareas(.CaptureShip(pick))))
         }
+        .Main { .. } => mareas_bot_sail(view)
         _ => .None
     }
+}
+
+/// A free move of a ship that reaches something at once: a dark lighthouse, fog, or the crag. It costs nothing, so it
+/// comes before anything that is bought. None: every open ship is as good where it is.
+priv fn mareas_bot_sail(view: SeatView) -> Option<Move> {
+    let all = view.public
+    let tide = all.tide()
+    if tide.moved >= MAREAS_VOYAGES { return .None }
+    let held = all.longest_road == .Some(view.seat)
+    let best: u32 = 0
+    let pick: Option<Move> = .None
+    for origin in 0..tide.ships.len().to_u8() {
+        if tide.ships[origin] != .Some(view.seat) || !mareas_is_open(all.buildings, tide.ships, origin) { continue }
+        // Where it is it may lead to a settlement, or wait beside the crag.
+        if mareas_bot_waits(all, tide, view.seat, origin) { continue }
+        for edge in 0..tide.ships.len().to_u8() {
+            let gain = mareas_bot_gain(all, tide, view.seat, edge)
+            if gain <= best || mareas_no_ship(all, tide, view.seat, edge, .Some(origin)).is_some() { continue }
+            if held {
+                let after = tide.ships.clone()
+                after[origin] = .None
+                after[edge] = .Some(view.seat)
+                if mareas_route_length(all.buildings, all.roads, after, view.seat) < all.players[view.seat].route_length { continue }
+            }
+            best = gain
+            pick = .Some(.Expansion(.Mareas(.MoveShip { origin, edge })))
+        }
+    }
+    pick
+}
+
+/// What a ship of the seat reaches on the edge: a point for a light, a part of one for fog, a ram at the crag.
+priv fn mareas_bot_gain(all: PublicView, tide: Tide, seat: u8, edge: u8) -> u32 {
+    let frame = frame_of(tide.ships.len())
+    let gain: u32 = 0
+    if tide.scene is .Faros { lights } {
+        for one in lights {
+            if one.seat.is_none() && hex_edges(frame, one.hex).has(edge) { gain += 10 }
+        }
+    }
+    if tide.scene is .Penon { crag, left, .. } && left > 0 && !mareas_sails_at(tide.ships, seat, crag) && hex_edges(frame, crag).has(edge) { gain += 5 }
+    let fog: Vec<u8> = []
+    for end in edge_corners(frame, edge) {
+        for hex in corner_hexes(frame, end) {
+            if all.board.hexes[hex] == .Fog && !fog.contains(hex) { fog.push(hex) }
+        }
+    }
+    gain + fog.len().to_u32() * 3
+}
+
+/// Whether the ship is of use where it is: a settlement can go at one of its ends, or it lies at the crag.
+pub fn mareas_bot_waits(all: PublicView, tide: Tide, seat: u8, edge: u8) -> bool {
+    let frame = frame_of(tide.ships.len())
+    if tide.scene is .Penon { crag, left, .. } && left > 0 && hex_edges(frame, crag).has(edge) { return true }
+    if all.players[seat].settlements_left == 0 { return false }
+    for end in edge_corners(frame, edge) {
+        if all.buildings[end].is_none() && corner_on_land(all.board, end) && corner_keeps_distance(all.buildings, end) { return true }
+    }
+    false
 }
 
 /// The ship that a bot spends at the crag: an open one, so that its line stays whole, if there is one.

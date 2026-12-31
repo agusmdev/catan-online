@@ -126,7 +126,9 @@ function ask(view: SeatView, piece: keyof typeof text.ask & Piece): string {
   const { phase } = view.public
   if (phase.type === 'setup_settlement') return text.ask.setupSettlement(phase.round)
   if (phase.type === 'setup_road') return text.ask.setupRoad
-  if (phase.type === 'road_building') return text.ask.freeRoads(freeRoads(view, phase))
+  // One by one where the next may be another piece.
+  if (phase.type === 'road_building')
+    return text.ask.freeRoads(mayMixFree(view.public) ? 1 : freeRoads(view, phase))
   if (phase.type === 'move_robber') return t.robber.move.ask(phase.cause)
   return text.ask[piece]
 }

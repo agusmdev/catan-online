@@ -41,7 +41,7 @@ export const mareas = (terms: Terms) => {
       penon: {
         name: 'El peñón',
         about: `${capitalize(corsair.the)} se esconde en un peñón entre las dos islas.`,
-        goal: `${flag} Con ${ship.a} tuyo en un borde del peñón puedes embestirlo una vez por turno: gastas ese ${ship.one} y 1 de ${terms.ore.one}, y ganas 1 punto. Cuando cae, quien más embistió gana 2 puntos más.`,
+        goal: `${flag} Con ${ship.a} tuyo en un borde del peñón puedes embestirlo una vez por turno: gastas ese ${ship.one} y 1 de ${terms.ore.one}, y ganas 1 punto. Cuando cae, quien más embistió gana 2 puntos más. ${capitalize(corsair.the)} no cierra esos bordes.`,
       },
       ferias: {
         name: `Ruta de los ${fair.many}`,

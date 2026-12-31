@@ -685,6 +685,30 @@ test "R-MAR-1: the points of the scenario win, and not 10" {
     assert expansion_points_to_win(fixture_main().choice()) == 10
 }
 
+test "R-MAR-15: every bot moves a ship that lights a lighthouse, also with no card" {
+    let made = mareas_test_main(.Faros)
+    let state = made.0
+    let .Faros { lights } = state.tide().scene else { return assert false }
+    // A line that ends one edge before the light, and a loose ship beside its beginning.
+    let way = mareas_test_way_beside(state, made.1, lights[0].hex)
+    let last = way.pop() ?? 0
+    let loose: Option<u8> = .None
+    for edge in 0..state.roads.len().to_u8() {
+        if way.contains(edge) || edge == last || edge_on_land(state.board, edge) || !mareas_edge_at_sea(state.board, edge) { continue }
+        let one = mareas_test_with(state, 0, [edge])
+        if mareas_is_open(one.buildings, one.tide().ships, edge) && !mareas_bot_waits(views_public(one), one.tide(), 0, edge) { loose = .Some(edge) }
+    }
+    let .Some(spare) = loose else { return assert false }
+    way.push(spare)
+    let ready = mareas_test_with(state, 0, way)
+    ready.pay(0, fixture_cards([5; 5]))
+    for level in [BotLevel.Easy, .Medium, .Hard] {
+        let chosen = bot_move(views_seat(ready, 0), level, MAREAS_TEST_ZERO)
+        let after = fixture_play(ready, 0, chosen ?? .EndTurn, MAREAS_TEST_ZERO.to_vec())?.state
+        assert after.tide().scene is .Faros { lights: now } && [one for one in now if one.seat == .Some(0)].len() == 1
+    }
+}
+
 test "R-MAR-10: the bot plans no ship that it does not have" {
     let state = mareas_test_main(.Bruma).0
     assert mareas_test_plans_ship(state)

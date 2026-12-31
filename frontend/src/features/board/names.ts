@@ -9,11 +9,17 @@ import { HEX_SIDES, layoutOf, type Place, type Point } from './geometry'
 
 const CORNER_SIDES = ['n', 'ne', 'se', 's', 'sw', 'nw'] as const
 
+/** Fairs have no number to tell them apart: from the top they are A, B, C. Null: it is the only one. */
+function letterOf({ hexes }: Board, hex: Hex): string | null {
+  const fairs = hexes.flatMap(({ type }, id) => (type === 'fair' ? [id] : []))
+  return fairs.length > 1 ? String.fromCharCode(65 + fairs.indexOf(hex)) : null
+}
+
 /** What the hex is, where its place in a row says which one. */
 export function hexName(board: Board, hex: Hex): string {
   const content = board.hexes[hex]
   if (content.type === 'land') return t.board.hex(content.terrain, content.number)
-  if (content.type === 'fair') return t.board.hex('fair')
+  if (content.type === 'fair') return t.board.fair(letterOf(board, hex))
   if (content.type === 'desert' || content.type === 'sea' || content.type === 'fog')
     return t.board.hex(content.type)
   return voyagesHexName(content)

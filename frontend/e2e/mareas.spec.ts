@@ -253,6 +253,11 @@ test.describe('a person at a table of three, on a phone', () => {
     // Only the two ships are offered.
     await expect(gamePage(page).asks(text.pieces.capture.ask)).toBeVisible()
     await expect(gamePage(page).places).toHaveCount(2)
+    // The roll that sent the corsair is still on the table. A phone has no room for it here.
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const roll = { name: t.design.parts.dice(3, 4), exact: true }
+    await expect(page.getByRole('img', roll).filter({ visible: true })).toHaveCount(1)
+    await page.setViewportSize({ width: 390, height: 844 })
     await place(page, `edge-${edges[3]}`).press('Enter')
     await button(page, t.placing.here(text.pieces.capture.confirm)).click()
     await expect(thing(page, `ship-${edges[3]}`)).toHaveCount(0)
@@ -262,6 +267,37 @@ test.describe('a person at a table of three, on a phone', () => {
     expect([expansion.corsair, expansion.ships[edges[3]]]).toEqual([hex, null])
     // Nobody lost a card.
     expect(Object.values(players[1].resources).reduce((sum, count) => sum + count, 0)).toBe(5)
+  })
+
+  test('the robber can tell every fair from the others, and free pieces go one by one', async ({
+    api,
+    loginAs,
+  }) => {
+    const resume = { type: 'main', dice: [3, 4] }
+    const { game, page } = await play(api, loginAs, 'ferias', prepared => {
+      prepared.phase = { type: 'move_robber', turn: TURN, cause: 'seven', resume } as State['phase']
+    })
+    await expect(gamePage(page).places.first()).toBeVisible()
+    const fairs = (await namesOf(page)).filter(name => name.includes(t.terms.fair.one))
+    expect(fairs).toHaveLength(5)
+    expect(new Set(fairs).size).toBe(5)
+
+    // A road and a ship may both go now: the bar asks for one, and not for two roads.
+    deal(game, state => {
+      const prepared = state as unknown as Prepared
+      const coast = FRAME.edges.findIndex(ends => {
+        const sides = FRAME.hexes.flatMap(({ corners }, hex) =>
+          ends.every(end => corners.includes(end)) ? [prepared.board.hexes[hex].type] : []
+        )
+        return sides.includes('sea') && sides.some(type => type !== 'sea' && type !== 'fair')
+      })
+      settle(prepared, FRAME.edges[coast][0], 0)
+      state.phase = { type: 'road_building', turn: TURN, remaining: 2, resume } as State['phase']
+    })
+    await page.reload()
+    await expect(gamePage(page).asks(t.placing.ask.freeRoads(1))).toBeVisible()
+    await button(page, text.pieces['free-ship'].swap).click()
+    await expect(gamePage(page).asks(text.pieces['free-ship'].ask)).toBeVisible()
   })
 
   test('at a fair two cards buy any other one', async ({ api, loginAs }) => {
