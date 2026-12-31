@@ -17,7 +17,6 @@ import type { Expansion } from '../parts'
 import { factsOf } from './facts'
 import {
   caravanasOf,
-  CHARTER_COINS,
   dealsLeft,
   hasClosedRound,
   lanternsForPoint,
@@ -47,7 +46,7 @@ export default function Status({ view, names, me, moves, brief, withSeats }: Sta
     <div className="space-y-3">
       {!withSeats && <Title scenario={expansion.table.type} />}
       <Scenario {...part} />
-      {expansion.chronicles && <Chapter {...part} />}
+      {expansion.chronicles && <Chapter expansion={expansion} withHint={withSeats} />}
       {withSeats && (
         <section>
           <h3 className="font-bold">{text.players}</h3>
@@ -66,10 +65,13 @@ export default function Status({ view, names, me, moves, brief, withSeats }: Sta
   )
 }
 
+/** Not in that line: the rest says them too, and a phone has little room. */
+const LESS = new Set<SignName>(['charter', 'wagon'])
+
 /** One line for a phone: my numbers, and what everybody looks at in this scenario. */
 function Brief({ view, me, expansion }: PartProps) {
   const { table, chronicles } = expansion
-  const facts = me === null ? [] : factsOf(view, me)
+  const facts = me === null ? [] : factsOf(view, me).filter(({ icon }) => !LESS.has(icon))
   const wagon = table.type === 'workshops' && me !== null ? table.wagons[me] : null
   const raided = thingsOf(view).raiders.length
   return (
@@ -78,14 +80,15 @@ function Brief({ view, me, expansion }: PartProps) {
         <Number key={icon} icon={icon} value={value} words={words} isStrong={isAward} />
       ))}
       {wagon && (
-        <span className="inline-flex items-center gap-1">
+        <span className="hidden items-center gap-1 @min-[16rem]:inline-flex">
           <Sign name="order" className="size-4.5 text-muted-foreground" />
           <span aria-hidden>{wagon.load.length}</span>
           <span className="sr-only">{text.strength(wagon.strength)}.</span>
         </span>
       )}
       {table.type === 'fair' && (
-        <span className="inline-flex gap-2">
+        // Beside a low window there is no room for them: they are one tap away.
+        <span className="hidden gap-2 @min-[16rem]:inline-flex">
           {RESOURCE_VALUES.map(resource => (
             <span key={resource} className="inline-flex items-center gap-0.5">
               <ResourceSign resource={resource} className="size-5 [&_img]:size-3.5" />
@@ -175,8 +178,7 @@ function Duel({ view, me, expansion }: PartProps) {
 
 function Fair({ view, me, expansion }: PartProps) {
   if (expansion.table.type !== 'fair') return null
-  const { prices, charters } = expansion.table
-  const next = me === null ? undefined : CHARTER_COINS[charters[me]]
+  const { prices } = expansion.table
   return (
     <div className="space-y-2">
       <section aria-label={text.prices}>
@@ -195,11 +197,6 @@ function Fair({ view, me, expansion }: PartProps) {
       </section>
       {me !== null && isOwnPart(view, me) && (
         <Line icon="fair">{text.deals(dealsLeft(view, me))}</Line>
-      )}
-      {me !== null && (
-        <Line icon="charter">
-          {next === undefined ? text.noMoreCharters : text.nextCharter(next)}
-        </Line>
       )}
     </div>
   )
@@ -417,7 +414,7 @@ function Joined({ view, pairs }: { view: PublicView; pairs: CaravanasOrder[] }) 
 const TOTALS = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12] as const satisfies DiscNumber[]
 
 /** The chapter of the chronicles: what would turn the wheel, and what would happen then. */
-function Chapter({ expansion }: PartProps) {
+function Chapter({ expansion, withHint }: Pick<PartProps, 'expansion'> & { withHint?: boolean }) {
   const { chronicles, event } = expansion
   if (!chronicles) return null
   const drawn = new Set(chronicles.drawn.map(([a, b]) => a + b))
@@ -446,13 +443,15 @@ function Chapter({ expansion }: PartProps) {
           <NumberToken
             key={total}
             value={total}
-            className={cn('block size-6', !drawn.has(total) && 'opacity-30 grayscale')}
+            className={cn('block size-[22px]', !drawn.has(total) && 'opacity-30 grayscale')}
           />
         ))}
       </span>
-      <p aria-hidden className="text-xs text-muted-foreground">
-        {text.chapterHint}
-      </p>
+      {withHint && (
+        <p aria-hidden className="text-sm text-muted-foreground">
+          {text.chapterHint}
+        </p>
+      )}
     </section>
   )
 }

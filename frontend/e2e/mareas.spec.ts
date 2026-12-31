@@ -100,7 +100,8 @@ test.describe('each scenario says what its view says', () => {
       await expect(thing(page, 'corsair')).toHaveCount(expansion.corsair === null ? 0 : 1)
       const { name, about, goal } = text.scenarios[scenario]
       await expect(board).toContainText(text.board.title(name))
-      if (scenario === 'guarida') await expect(board).toContainText(text.guide.lair(scene.left))
+      if (scenario === 'guarida')
+        await expect(board).toContainText(text.board.lair(scene.left, '').trimEnd())
 
       await page.setViewportSize({ width: 390, height: 844 })
       await help(page).click()
@@ -192,6 +193,8 @@ test.describe('a person at a table of three, on a phone', () => {
     // Choosing the ship needs no confirmation: its new places come at once, and Escape goes back.
     await place(page, `edge-${origin}`).press('Enter')
     await expect(gamePage(page).asks(text.pieces['ship-to'].ask)).toBeVisible()
+    // The keys belong to the panel for as long as it is there.
+    await expect(page.locator('[role="dialog"]')).toHaveCount(0)
     await page.keyboard.press('Escape')
     await place(page, `edge-${origin}`).press('Enter')
     await expect(gamePage(page).asks(text.pieces['ship-to'].ask)).toBeVisible()
@@ -298,7 +301,10 @@ test.describe('a person at a table of three, on a phone', () => {
       .getByRole('dialog', { name: t.hand.play.title('road_building') })
       .getByRole('button', { name: card })
       .click()
-    await button(page, text.pieces['free-ship'].swap).click()
+    // Where no road can go, the page asks for the ship at once.
+    const swap = button(page, text.pieces['free-ship'].swap)
+    await expect(swap.or(gamePage(page).asks(text.pieces['free-ship'].ask))).toBeVisible()
+    if (await swap.isVisible()) await swap.click()
     await place(page, `edge-${edge}`).press('Enter')
     await button(page, t.placing.here(text.pieces['free-ship'].confirm)).click()
     await expect(thing(page, `ship-${edge}`)).toHaveCount(1)

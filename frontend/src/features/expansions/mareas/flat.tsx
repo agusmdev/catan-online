@@ -110,7 +110,7 @@ function corsairPoint(view: PublicView, hex: number) {
 /** Flags are painted just after their building. */
 const AFTER = 0.001
 
-function standing(view: PublicView): Standing[] {
+function standing(view: PublicView, placing: string | null): Standing[] {
   const mareas = mareasOf(view)
   if (!mareas) return []
   const { cornerPoints } = layoutOf(view.board)
@@ -123,7 +123,13 @@ function standing(view: PublicView): Standing[] {
   }))
   if (corsair !== null) {
     const at = corsairPoint(view, corsair)
-    things.push({ key: 'corsair', sprites: ['pieces/corsair'], at, foot: at.y })
+    things.push({
+      key: 'corsair',
+      sprites: ['pieces/corsair'],
+      at,
+      foot: at.y,
+      isLeaving: placing === 'corsair',
+    })
   }
   return things
 }

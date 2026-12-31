@@ -66,7 +66,7 @@ import { useFirstLook } from '../table3d/useFirstLook'
 import { diceOf, movesOf, movesWithoutRules, type Play } from './table'
 import { askedTask, taskTitle, type TaskName } from './tasks'
 import { TaskPanel } from './TaskPanel'
-import { useGameLayout, type GameLayout } from './useLayout'
+import { useGameLayout, useIsLow, type GameLayout } from './useLayout'
 
 const NO_PARTS: Partial<Expansion<ExpansionType>> = {}
 
@@ -613,9 +613,12 @@ export function Table({
         <CircleQuestionMarkIcon aria-hidden />
       </Button>
     )
+  // On a wide but low window the whole of it would show two lines and scroll.
+  const isLow = useIsLow()
+  const isStripped = !isWide || isLow
   const status = Status && (
     <Suspense fallback={null}>
-      <Status view={view.public} names={names} me={me} moves={game.log} brief={!isWide} />
+      <Status view={view.public} names={names} me={me} moves={game.log} brief={isStripped} />
     </Suspense>
   )
   const isSetup = 'round' in phase
@@ -696,6 +699,7 @@ export function Table({
           parts && {
             title: parts.name,
             content: status,
+            isBrief: isStripped,
             open: text.guide(parts.name),
             onOpen: () => setSheet('guide'),
           }

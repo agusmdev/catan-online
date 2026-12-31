@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import type { Place, Point } from '@/features/board/geometry'
-import type { PackName, SoundName } from '@/features/game/sound/files'
+import type { SoundPack } from '@/features/game/sound/files'
+import type { Cue } from '@/features/game/sound/player'
 import type {
   Board,
   Colour,
@@ -33,6 +34,41 @@ import type { Play } from '@/features/game/screen/table'
 export type ExpansionType = ExpansionChoice['type']
 /** The member of a union that belongs to an expansion. */
 type Of<Union, Type> = Extract<Union, { type: Type }>
+
+/** Something that stands on the flat board among the buildings. */
+export interface Standing {
+  /** Stays the same while the thing moves, so that it is seen to move. */
+  key: string
+  /** One over the other, all with their anchor at `at`. */
+  sprites: SpriteName[]
+  at: Point
+  /** What is nearer to the player is painted later: the y of its foot. */
+  foot: number
+  /** A small number on it. */
+  count?: number
+  /** The player chooses where it goes next: it turns pale, as the robber does. */
+  isLeaving?: boolean
+}
+
+/** What an expansion changes on the flat board, beside its `Layer`. */
+export interface FlatParts {
+  /** Its art in assets/pack, which only its games load. */
+  art: ArtExpansion
+  /** The page under the board, for a frame that the base game does not have. */
+  page?(board: Board): SpriteName
+  /** Painted on that page, under the tiles of the land, such as the shores of the islands. */
+  Shore?: ComponentType<{ board: Board; density: Density }>
+  /** Painted on the tiles, under the harbours and the roads. */
+  Ground?: ComponentType<{ view: PublicView; density: Density }>
+  /**
+   * The picture in place of the road or building of a seat, or null for the usual one. The pieces of
+   * a seat that is no player need one, or they are not painted.
+   */
+  road?(view: PublicView, edge: Edge): SpriteName | null
+  building?(view: PublicView, corner: Corner): SpriteName | null
+  /** `placing` is the piece whose place is being chosen, as for `Layer`. */
+  standing?(view: PublicView, placing: string | null): Standing[]
+}
 
 /** The view of a player in a game of this expansion. */
 export type SeatViewOf<Type extends ExpansionType> = SeatView & {
@@ -152,38 +188,6 @@ export interface Ghost3DProps {
   whole: readonly PieceSpot[]
 }
 
-/** Something that stands on the flat board among the buildings. */
-export interface Standing {
-  /** Stays the same while the thing moves, so that it is seen to move. */
-  key: string
-  /** One over the other, all with their anchor at `at`. */
-  sprites: SpriteName[]
-  at: Point
-  /** What is nearer to the player is painted later: the y of its foot. */
-  foot: number
-  /** A small number on it. */
-  count?: number
-}
-
-/** What an expansion changes on the flat board, beside its `Layer`. */
-export interface FlatParts {
-  /** Its art in assets/pack, which only its games load. */
-  art: ArtExpansion
-  /** The page under the board, for a frame that the base game does not have. */
-  page?(board: Board): SpriteName
-  /** Painted on that page, under the tiles of the land, such as the shores of the islands. */
-  Shore?: ComponentType<{ board: Board; density: Density }>
-  /** Painted on the tiles, under the harbours and the roads. */
-  Ground?: ComponentType<{ view: PublicView; density: Density }>
-  /**
-   * The picture in place of the road or building of a seat, or null for the usual one. The pieces of
-   * a seat that is no player need one, or they are not painted.
-   */
-  road?(view: PublicView, edge: Edge): SpriteName | null
-  building?(view: PublicView, corner: Corner): SpriteName | null
-  standing?(view: PublicView): Standing[]
-}
-
 /** Everything the pages ask of an expansion. Each lives in a folder of its own beside this file. */
 export interface Expansion<Type extends ExpansionType> {
   /** Whether a room may choose it: see backend/app/modules/rooms/expansions.py. */
@@ -237,13 +241,6 @@ export interface Expansion<Type extends ExpansionType> {
     /** The piece whose place is being chosen: what leaves its place for it can turn pale. */
     placing: string | null
   }>
-  /** The same for the 3D board. If a part of it does not come, the game goes on with the flat one. */
-  Layer3D?: {
-    /** The files it needs: `murallas` is public/assets3d/murallas.glb. No other game loads them. */
-    files: readonly string[]
-    load: () => Promise<Scene3D>
-  }
-  pieces?: ExpansionPieces<Type>
   /** The rest of the flat board. An expansion with this and no 3D board is always played flat. */
   flat?: FlatParts
   /**
@@ -288,9 +285,16 @@ export interface Expansion<Type extends ExpansionType> {
   /** Little news: said aloud only when there is time for it. */
   isMinor?(event: Of<ExpansionEvent, Type>): boolean
   sound?: {
-    /** Its file in features/game/sound, which only its games load. */
-    pack: PackName
+    /** Its file, which only its games load. */
+    pack: SoundPack
     /** What an event sounds like, or null. It says the kind of thing, never a secret. */
-    of(event: Of<ExpansionEvent, Type>): SoundName | null
+    of(event: Of<ExpansionEvent, Type>): Cue['sound'] | null
   }
+  /** The same for the 3D board. If a part of it does not come, the game goes on with the flat one. */
+  Layer3D?: {
+    /** The files it needs: `murallas` is public/assets3d/murallas.glb. No other game loads them. */
+    files: readonly string[]
+    load: () => Promise<Scene3D>
+  }
+  pieces?: ExpansionPieces<Type>
 }

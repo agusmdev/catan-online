@@ -3,7 +3,7 @@ import { partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import type { PublicView } from '@/lib/engine/contract'
 import { layoutOf, type Layout } from './geometry'
-import { placeName } from './names'
+import { hexName, placeName } from './names'
 import { stretchesOf } from './stretches'
 
 type Described = Pick<
@@ -61,7 +61,7 @@ export const BoardDescription = memo(function BoardDescription({
             {text.row(
               index + 1,
               row.map(({ hex }) => {
-                const name = placeName(board, { at: 'hex', id: hex })
+                const name = hexName(board, hex)
                 return hex === robber ? text.blocked(name) : name
               })
             )}

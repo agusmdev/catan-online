@@ -9,6 +9,7 @@ import { pieces } from './pieces'
 import { ScenarioChoice } from './ScenarioChoice'
 import { SeatNote } from './SeatNote'
 import { Sign } from './signs'
+import { pack } from './sounds'
 import { StrikeButton } from './StrikeButton'
 
 const text = t.mareas
@@ -73,7 +74,7 @@ export const mareas: Expansion<'mareas'> = {
   placeOf: ({ event }) => placeOf(event),
   cardsOf: ({ event }) => cardsOf(event),
   isMinor: ({ event }) => isMinor(event),
-  sound: { pack: 'mareas', of: ({ event }) => soundOf(event) },
+  sound: { pack, of: ({ event }) => soundOf(event) },
   Layer3D: { files: ['mareas', 'mareas_sea'], load: async () => (await import('./Scene3D')).scene },
   pieces,
 }
