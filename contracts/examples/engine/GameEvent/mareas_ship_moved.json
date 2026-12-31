@@ -1,4 +1,4 @@
 {
   "type": "expansion",
-  "event": {"type": "mareas", "event": {"type": "ship_moved", "seat": 0, "origin": 42, "edge": 82}}
+  "event": {"type": "mareas", "event": {"type": "ship_moved", "seat": 2, "origin": 98, "edge": 23}}
 }

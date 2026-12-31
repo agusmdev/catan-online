@@ -509,9 +509,14 @@ def test_who_stays_away_leaves_the_queue(
     # A round that began before they joined does not know yet who of them is here.
     seen = "SELECT connected FROM queue_entries WHERE user_id = %s"
     until(lambda: db.fetch_one(seen, (here.id,)) == (True,))
-    db.execute("UPDATE queue_entries SET seen_at = seen_at - interval '61 seconds'")
+    # Whoever is here has 1.5 s left until the next round sees them, and not less than
+    # nothing: a round that is in the middle would take them for gone.
+    back = "UPDATE queue_entries SET seen_at = seen_at - %s * interval '1 s' WHERE user_id = %s"
+    db.execute(back, (58.5, here.id))
+    db.execute(back, (61, away.id))
 
     until(lambda: away.id not in queued(db))
+    some_rounds()
 
     assert queued(db) == {here.id}
 

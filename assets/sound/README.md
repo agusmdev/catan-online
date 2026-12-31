@@ -40,12 +40,12 @@ The game does not play `murallas` or `voyages` yet: nothing imports their files.
 | `ship-build` | `ship_built`, also for a ship that is placed |
 | `ship-move` | `ship_moved` |
 | `corsair` | `corsair_moved` |
-| `good-chosen` | `good_chosen`: a card at a fair |
+| `ship-captured` | `ship_captured`: the corsair takes an open ship |
 | `flag` | `flag_won` |
 | `fog-lifts` | `fog_lifted`. Once for a move that lifts several |
 | `lighthouse` | `light_lit` |
-| `lair-strike` | `lair_struck` |
-| `lair-falls` | `lair_fallen`, in place of `lair-strike` |
+| `lair-strike` | `crag_rammed` |
+| `lair-falls` | `crag_fallen`, in place of `lair-strike` |
 | `prize` | `prize_won`: the goal of a scenario |
 
 ## Limits

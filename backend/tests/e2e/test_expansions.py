@@ -84,7 +84,7 @@ def test_a_server_offers_only_what_is_complete(db: Database) -> None:
     try:
         with httpx.Client(base_url=server.base_url, timeout=30) as client:
             headers = {"Authorization": f"Bearer {create_guest(client)['id']}"}
-            wrong = {**ROOM_SETTINGS, "expansion": MAREAS}
+            wrong = {**ROOM_SETTINGS, "expansion": MURALLAS}
             refused = client.post("/rooms", json=wrong, headers=headers)
             assert_error(refused, 409, "expansion_not_available")
 
@@ -92,6 +92,11 @@ def test_a_server_offers_only_what_is_complete(db: Database) -> None:
             path = f"/rooms/{room['room_id']}/settings"
             refused = client.put(path, json=wrong, headers=headers)
             assert_error(refused, 409, "expansion_not_available")
+
+            complete = {**ROOM_SETTINGS, "expansion": MAREAS}
+            taken = client.put(path, json=complete, headers=headers)
+            assert taken.status_code == 200, taken.text
+            assert taken.json()["settings"]["expansion"] == MAREAS
     finally:
         server.stop()
 

@@ -41,6 +41,11 @@ export const placing = (terms: Terms) => {
         left > 1
           ? `La ${road.agree('segund')} puede salir de la ${road.agree('primer')}.`
           : 'Después sigue tu turno.',
+      /** Where each may be a road or a piece of the expansion. */
+      freePieces: (left: number) =>
+        left > 1
+          ? 'Después puedes colocar otra pieza gratis, si te queda alguna.'
+          : 'Después sigue tu turno.',
     },
     /** Back to what the phase asks for, from what an expansion puts in its place. */
     swap: {
