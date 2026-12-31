@@ -163,8 +163,9 @@ for (const { view, width, height } of FORMS) {
       if (view === 'flat') await expect(board.locator('[data-piece^="ship-"]')).toHaveCount(3)
       else await expect(board).toHaveAttribute('data-view', 'low')
       // Each of them had its sound, whatever the speakers of this browser made of it.
-      const sounds = (await allHeard(page)).map(({ sound }) => sound)
-      expect(sounds.filter(sound => sound === 'ship-build')).toHaveLength(3)
+      const built = async () =>
+        (await allHeard(page)).filter(({ sound }) => sound === 'ship-build').length
+      await expect.poll(built).toBe(3)
       await openPanel(page)
       await expect(button(page, build)).toBeDisabled()
       await expect(page.getByText(t.hand.buy.leftOfIt(12), { exact: true })).toBeVisible()

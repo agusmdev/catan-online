@@ -19,13 +19,18 @@ LARGE_W, LARGE_H = SEA_W + 0.5, SEA_H + spec.ROW
 LARGE_FISH = [(x + math.copysign(0.42, x), y + math.copysign(spec.ROW, y), *rest) for x, y, *rest in FISH]
 
 
-# The frames of Mareas: any hex may be sea, so the page has water only, and the islands bring their own shore.
+# Frames of expansions: any hex may be sea, so the page has water only, and the islands bring their own shore.
 def frame(rows):
     middle = (len(rows) - 1) / 2
     return [(k - (n - 1) / 2, spec.ROW * (middle - r)) for r, n in enumerate(rows) for k in range(n)]
 
 
-MAREAS = {"small": (frame((5, 6, 7, 8, 7, 6, 5)), 4.78, 3.36), "large": (frame((7, 8, 9, 10, 9, 8, 7)), 5.78, 3.36)}
+FRAMES = {
+    "mareas-small": (frame((5, 6, 7, 8, 7, 6, 5)), 4.78, 3.36),
+    "mareas-large": (frame((7, 8, 9, 10, 9, 8, 7)), 5.78, 3.36),
+    "voyages-small": (frame((6, 7, 8, 9, 8, 7, 6)), 5.28, 3.36),
+    "voyages-large": (frame((8, 9, 10, 11, 10, 9, 8)), 6.28, 3.36),
+}
 
 
 def around(d):
@@ -88,11 +93,11 @@ def page_large(p):
     paint(p, LARGE_W, LARGE_H, LARGE_TILES, LARGE_FISH)
 
 
-for size, (hexes, sea_w, sea_h) in MAREAS.items():
+for name, (hexes, sea_w, sea_h) in FRAMES.items():
     x = sea_w - 0.62  # in the corners that no hex reaches
     shoal = [(-x, 2.86, 0.62, "#c98f3a", False, 0.16), (x, 2.86, 0.56, "#6f9f9a", True, -0.12), (-x, -2.86, 0.56, "#6f9f9a", False, -0.14), (x, -2.86, 0.62, "#c98f3a", True, 0.12)]
     # These frames are wide, so a hexagon of theirs is never as large on screen as one of the base game: fewer pixels do.
-    sprite(f"board/page-mareas-{size}", layer="board", samples=8, quality=80, scale=0.75)(lambda p, a=(sea_w, sea_h, [], shoal, hexes): paint(p, *a))
+    sprite(f"board/page-{name}", layer="board", samples=8, quality=80, scale=0.75)(lambda p, a=(sea_w, sea_h, [], shoal, hexes): paint(p, *a))
 
 
 def paint(p, sea_w, sea_h, tiles, fishes, chart=()):
