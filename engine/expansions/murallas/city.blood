@@ -2,9 +2,9 @@
 namespace engine
 
 /// R-WALL-1.
-const MURALLAS_COST_WALL: ResourceCounts = ResourceCounts { by: [1, 1, 0, 0, 1, 0, 0, 0] }
+pub const MURALLAS_COST_WALL: ResourceCounts = ResourceCounts { by: [1, 1, 0, 0, 1, 0, 0, 0] }
 /// R-RUIN-3.
-const MURALLAS_COST_REPAIR: ResourceCounts = ResourceCounts { by: [0, 1, 0, 1, 1, 0, 0, 0] }
+pub const MURALLAS_COST_REPAIR: ResourceCounts = ResourceCounts { by: [0, 1, 0, 1, 1, 0, 0, 0] }
 /// What each wall adds to the largest hand that discards nothing (R-WALL-3).
 const MURALLAS_WALL_CARDS: u8 = 2
 

@@ -600,7 +600,7 @@ pub fn expansion_bot(view: SeatView, style: BotStyle, mut luck: BotLuck) -> Opti
         .Mareas { .. } => mareas_bot(view, style, mut luck)
         .Caravanas { .. } => caravan_bot(view, style)
         .Voyages { game } => voyages_bot(view, game, style, mut luck)
-        .Murallas(_) => murallas_bot(view)
+        .Murallas(mine) => murallas_bot(view, mine, style)
     }
 }
 
@@ -618,7 +618,8 @@ pub fn expansion_bot_sight(view: SeatView, mut b: BotSight) {
     let .Some(part) = view.public.expansion else { return }
     match part {
         .Mareas { .. } => mareas_bot_sight(view, mut b)
-        .Caravanas { .. } | .Voyages { .. } | .Murallas(_) => {}
+        .Murallas(mine) => murallas_bot_sight(mine, mut b)
+        .Caravanas { .. } | .Voyages { .. } => {}
     }
 }
 
@@ -636,12 +637,14 @@ pub fn expansion_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
     if view.public.caravanas() is .Some(own) { return caravan_goals(b, view, own) }
     if view.public.expansion is .Some(part) && part is .Mareas { .. } { return mareas_bot_goals(b, view) }
     if view.public.expansion is .Some(part) && part is .Voyages { game } { return voyages_goals(b, view, game) }
+    if view.public.murallas() is .Some(mine) { return murallas_goals(b, view, mine) }
     []
 }
 
 /// What the moves of the expansion cost, for the bot's offers.
 pub fn expansion_costs(all: PublicView) -> Vec<ResourceCounts> {
     if all.caravanas() is .Some(own) { return caravan_costs(own.table) }
+    if all.expansion is .Some(part) && part is .Murallas(_) { return murallas_costs() }
     if all.expansion is .Some(part) && part is .Voyages { .. } { voyages_costs() } else { [] }
 }
 
