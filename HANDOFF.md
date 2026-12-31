@@ -11,7 +11,7 @@ They come from the user, through the coordinating thread, and replace the older 
 
 ## Where it stands in one paragraph
 
-Mareas is built and playable from start to win by 3 to 6 people and bots: rules, engine, bots, server, both boards, art, sounds, help and tests. All of that is on `main` already, merged before the new orders, and hidden: `OFFERED` in `frontend/src/features/expansions/registry.ts` and `COMPLETE` in `backend/app/modules/rooms/expansions.py` are empty there. One pull request is open, **#25**, which switches it on. Its base is `expansion/mareas`.
+Mareas is playable from start to win by 3 to 6 people and bots: rules, engine, bots, server, both boards, art, sounds, help and tests. **It is not complete: a review by GPT Sol found a blocker on the 3D board and five smaller things, and they are still open** (section "Open"). All of the code is on `main` already, merged before the new orders, and hidden: `OFFERED` in `frontend/src/features/expansions/registry.ts` and `COMPLETE` in `backend/app/modules/rooms/expansions.py` are empty there. One pull request is open, **#25**, which switches it on. Its base is `expansion/mareas`.
 
 ## Pull requests
 
@@ -49,21 +49,34 @@ No worktree had uncommitted work.
 
 ## What is left
 
-1. Merge `expansion/mareas` into `feat/mareas-release`. As of now that has no conflict: #28 (the screens of Voyages) is all that is new there. Nobody has run the tests on the two together.
-2. Get #25 green and merge it into `expansion/mareas`.
-3. Bring `expansion/mareas` to `main` only when the user or the coordinating thread says so. The change that switches it on is small, so this is a question of the order given, not of missing work.
-4. Report to the user in Spanish. The decisions to report are below.
+1. Fix the six open findings of Sol below, each with a test, on `feat/mareas-release`. Then ask Sol for round 2 of 3.
+2. Merge `expansion/mareas` into `feat/mareas-release`. As of now that has no conflict: #28 (the screens of Voyages) is all that is new there. Nobody has run the tests on the two together.
+3. Get #25 green and merge it into `expansion/mareas`.
+4. Bring `expansion/mareas` to `main` only when it is complete and the user or the coordinating thread says so.
+5. Report to the user in Spanish, and say that #23 was merged before the Sol review was read. The decisions to report are below.
 
 Would be good, and is not in the brief's list:
 
 - Nobody has **listened** to the ten sounds. They were only measured.
 - The 3D board was only seen with a software renderer, never on a real graphics card or a real phone.
 - I never looked at a picture of `collar`, and of `dos_orillas` only at the beginning of a game. Their tests pass.
-- The Sol review never ran for #23: see below.
 
 ## Open
 
-**Review findings.** None open. GLM 5.4 reviewed #23 in two rounds: four real bugs and four nits, all fixed, then APPROVE. Its last nit (S9, the lighthouses were placed again on every mouse move) is fixed in #25 with `memo`, and nobody has reviewed that. GPT Sol reviewed #6 (approved) and #11 (three rounds, every finding fixed). For #23 it was started three times and never left "starting", so **count it as not done**. #25 itself had no review.
+**Review findings of GPT Sol on #23: VERDICT CHANGES, not handled.** I merged #23 without them. The first two starts of this review never ran. I took the third one for stuck as well, cancelled it, and did not read that it had finished with a result. I found it while I wrote this file. It read commit `cbf4efc`. I checked each finding against `5640c71` by reading the code, and fixed none, because the order was to start no new work.
+
+| ID | Severity | Finding | State on `5640c71` |
+|---|---|---|---|
+| S1 | **blocker** | On the 3D board the corsair stands in the middle of its hex also when the lair or a lighthouse is there, so the two models are one inside the other. In `guarida` that is so from the first turn. The flat board moves it aside (`corsairPoint` in `mareas/flat.tsx`) | **Open.** `mareas/Scene3D.tsx`: `inSea(board, corsair, 'corsair')`, and the preview in `offered()`. `BOARD_ART.corsair.beside` has the offset of the flat board. A harbour ship on the hex needs it too |
+| S2 | should | Several hexes of open sea have the same name for a screen reader, such as 17, 25 and 31 in the `faros` example: `hexAtSea` says only the nearest land and the direction | **Open.** `board/names.ts`. My test in `mareas.spec.ts` asks only that more than half of the names differ. Sol suggests the row and the column |
+| S3 | should | Taking back a trial of the corsair or of a free ship went back to the robber or the road | Fixed in #23 (`a9a3bbd`), with a test |
+| S4 | should | With no roads left and two free pieces to place, the bar says "Coloca una carretera gratis" and that the turn goes on after it, though two ships may follow | **Open.** `freeRoads()` in `game/placing/PlacingBar.tsx` takes the smaller of `remaining` and `roads_left` |
+| S5 | should | The replay draws no ring for a strike at the lair or for its fall | **Open.** `placeOf` in `mareas/events.ts` gets only the event, which has no hex. It needs the scene |
+| S6 | should | The help never says how to strike the lair: a ship at one of its edges, 1 wood and 1 ore, once in a turn | **Open.** `guide.list` or the `goal` of `guarida` in `i18n/es/mareas.ts` |
+| S7 | nit | In the replay the help button opened nothing on a wide screen, and on a phone there is no button at all | Half open: wide is fixed, with a test. On a phone `scenarioButton` in `ReplayViewer.tsx` still asks for `Status`, which Mareas has not |
+| S8 | nit | Materials of the lighthouses were never disposed | Fixed in #23 (`a9a3bbd`) |
+
+**Other reviews.** GLM 5.4 reviewed #23 in two rounds: four real bugs and four nits, all fixed, then APPROVE. It missed S1, S2, S4, S5 and S6. Its last nit (the lighthouses were placed again on every mouse move) is fixed in #25 with `memo`, and nobody has reviewed that. Sol approved #6, and reviewed #11 in three rounds: every finding there is fixed. #25 itself had no review.
 
 **Unstable tests.** I found no link from these to Mareas, and changed none of them:
 
