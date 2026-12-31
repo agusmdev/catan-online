@@ -58,7 +58,7 @@ fn waters(state: engine.State) -> Vec<u8> {
     let frame = engine.frame_of(state.roads.len())
     let found: Vec<u8> = []
     for hex in 0..state.board.hexes.len().to_u8() {
-        if state.board.hexes[hex] != .Sea || tide.corsair == .Some(hex) { continue }
+        if state.board.hexes[hex] != .Sea || tide.corsair == hex { continue }
         let open = true
         for edge in engine.hex_edges(frame, hex) { open = open && engine.mareas_edge_at_sea(state.board, edge) && tide.ships[edge].is_none() }
         if open { found.push(hex) }
@@ -79,34 +79,24 @@ fn sea_edges(state: engine.State, corner: u8) -> Vec<u8> {
     [edge for edge in engine.corner_edges(engine.frame_of(state.roads.len()), corner) if !engine.edge_on_land(state.board, edge)]
 }
 
-/// The three players at the first fair: a city and two settlements. With the dice of its number.
-fn market() -> (engine.State, [u8; 2]) {
+/// The three players at the first fair, where they trade 2:1.
+fn market() -> engine.State {
     let state = started(.Ferias)
     let frame = engine.frame_of(state.roads.len())
-    let dice: [u8; 2] = [1, 1]
     for hex in 0..state.board.hexes.len().to_u8() {
-        let .Fair { number } = state.board.hexes[hex] else { continue }
+        if state.board.hexes[hex] != .Fair { continue }
         let corners = [one for one in engine.hex_corners(frame, hex)]
         for seat in 0..3u8 { state.buildings[corners[seat.to_u64() * 2]] = .Some(engine.Building { seat, piece: if seat == 0 { .City } else { .Settlement } }) }
-        dice = [std.num.min(number - 1, 6), number - std.num.min(number - 1, 6)]
         break
     }
+    give(mut state, 0, [2, 0, 0, 2, 0])
     state.phase = .Roll { turn: FIRST }
-    (state, dice)
+    state
 }
 
 fn worlds() -> Vec<World> {
     let setup = fresh(.Collar)
     setup.phase = .SetupSettlement { first: 0, round: 1, active: 0 }
-    let made = market()
-    let fair = made.0
-    // The supply has two cards, and the fair owes four.
-    let scarce = fair.clone()
-    let rest = scarce.supply
-    rest.by[0] -= 1
-    rest.by[3] -= 1
-    scarce.players[2].resources = rest
-    scarce.supply = engine.ResourceCounts { by: [1, 0, 0, 1, 0, 0, 0, 0] }
     // Two opponents share a hex of the sea, one is alone on the next, and the active player has every way to send the
     // corsair there: a 7, and a Knight before or after the roll.
     let raid = started(.DosOrillas)
@@ -120,14 +110,14 @@ fn worlds() -> Vec<World> {
     raid.phase = .Roll { turn: FIRST }
     let heavy = raid.clone()
     give(mut heavy, 1, [7, 0, 0, 0, 0])
-    // A lair with one strike left in it, and one at full strength.
-    let lair = started(.Guarida)
-    if lair.tide().scene is .Guarida { lair: den, .. } { moor(mut lair, den, [0, 1]) }
-    give(mut lair, 0, [2, 0, 0, 0, 2])
-    let last = lair.clone()
+    // A crag with one ram left in it, and one at full strength.
+    let crag = started(.Penon)
+    if crag.tide().scene is .Penon { crag: den, .. } { moor(mut crag, den, [0, 1]) }
+    give(mut crag, 0, [2, 0, 0, 0, 2])
+    let last = crag.clone()
     let tide = last.tide()
-    if tide.scene is .Guarida { lair: den, .. } {
-        tide.scene = .Guarida { lair: den, left: 1, hits: [2, 3, 0], struck: false }
+    if tide.scene is .Penon { crag: den, .. } {
+        tide.scene = .Penon { crag: den, left: 1, hits: [1, 3, 0], rammed: false }
         last.set_tide(tide)
     }
     // Free roads that may be ships, a ship to buy and one to move.
@@ -138,16 +128,15 @@ fn worlds() -> Vec<World> {
     let tied = fleet.tide()
     tied.ships[sea_edges(fleet, coast)[0]] = .Some(0)
     fleet.set_tide(tied)
-    give(mut fleet, 0, [1, 0, 1, 0, 0])
+    give(mut fleet, 0, [2, 0, 0, 0, 0])
     hold(mut fleet, .RoadBuilding)
     [
         World { name: "setup", root: setup, dice: [[1, 2]], places: 2 }
-        World { name: "fair", root: fair, dice: [made.1], places: 5 }
-        World { name: "scarce", root: scarce, dice: [made.1], places: 5 }
+        World { name: "fair", root: market(), dice: [[1, 1]], places: 5 }
         World { name: "raid", root: raid, dice: [[3, 4], [1, 1]], places: 6 }
         World { name: "discard", root: heavy, dice: [[3, 4]], places: 3 }
-        World { name: "lair", root: lair, dice: [[1, 1]], places: 2 }
-        World { name: "last strike", root: last, dice: [[1, 1]], places: 2 }
+        World { name: "crag", root: crag, dice: [[1, 1]], places: 2 }
+        World { name: "last ram", root: last, dice: [[1, 1]], places: 2 }
         World { name: "fleet", root: fleet, dice: [[1, 1]], places: 3 }
     ]
 }
@@ -155,7 +144,7 @@ fn worlds() -> Vec<World> {
 // ---- The table of the contract, with the rows of the base game that Mareas widens ----
 
 @derive(Copy, Eq)
-enum Kind { FirstHome, FirstWay, Roll, Discard, MoveRobber, MoveCorsair, Steal, StealAtSea, Choose, Knight, FreeRoads, OtherCard, Sail, Build, Trade, EndTurn, Never }
+enum Kind { FirstHome, FirstWay, Roll, Discard, MoveRobber, MoveCorsair, Steal, Capture, Knight, FreeRoads, OtherCard, Sail, Build, Trade, EndTurn, Never }
 
 fn kind_of(m: engine.Move) -> Kind {
     match m {
@@ -176,9 +165,8 @@ fn kind_of(m: engine.Move) -> Kind {
             match one {
                 .PlaceShip { .. } => .FirstWay
                 .MoveCorsair { .. } => .MoveCorsair
-                .StealAtSea { .. } => .StealAtSea
-                .ChooseGood { .. } => .Choose
-                .BuildShip { .. } | .MoveShip { .. } | .Strike => .Sail
+                .CaptureShip { .. } => .Capture
+                .BuildShip { .. } | .MoveShip { .. } | .Ram { .. } => .Sail
             }
         }
         _ => .Trade
@@ -197,11 +185,7 @@ fn allows(state: engine.State, seat: u8, kind: Kind) -> bool {
         .Main { turn, .. } => turn.active == seat && (is_card || (kind is .Sail | .Build | .Trade | .EndTurn))
         .RoadBuilding { turn, .. } => turn.active == seat && kind == .FirstWay
         .Expansion { turn, phase: outer } => {
-            let .Mareas { phase } = outer else { return false }
-            match phase {
-                .StealAtSea { .. } => turn.active == seat && kind == .StealAtSea
-                .ChooseGood { owed, .. } => kind == .Choose && [one for one in owed if one.seat == seat].len() > 0
-            }
+            outer is .Mareas { .. } && turn.active == seat && kind == .Capture
         }
         _ => false
     }
@@ -219,8 +203,7 @@ fn name_of(phase: engine.Phase) -> str {
         .RoadBuilding { .. } => "road_building"
         .Finished { .. } => "finished"
         .Expansion { phase: outer, .. } => {
-            let .Mareas { phase: one } = outer else { return "another" }
-            if one is .StealAtSea { .. } { "steal_at_sea" } else { "choose_good" }
+            if outer is .Mareas { .. } { "capture_ship" } else { "another" }
         }
         _ => "another"
     }
@@ -232,7 +215,7 @@ fn back(phase: engine.Phase) -> str {
         .MoveRobber { resume, .. } => .Some(resume)
         .Steal { resume, .. } => .Some(resume)
         .RoadBuilding { resume, .. } => .Some(resume)
-        .Expansion { phase: outer, .. } => if outer is .Mareas { phase: one } && one is .StealAtSea { resume, .. } { .Some(resume) } else { .None }
+        .Expansion { phase: outer, .. } => if outer is .Mareas { phase: one } && one is .CaptureShip { resume, .. } { .Some(resume) } else { .None }
         _ => .None
     }
     let .Some(one) = resume else { return "another" }
@@ -247,13 +230,12 @@ fn next_fits(before: engine.State, kind: Kind, after: engine.State) -> bool {
     match kind {
         .FirstHome => to == "setup_road"
         .FirstWay => if from == "setup_road" { to == "setup_settlement" || to == "roll" } else { to == "road_building" || to == back(before.phase) }
-        .Roll => to == "main" || to == "choose_good" || to == "discard" || to == "move_robber"
+        .Roll => to == "main" || to == "discard" || to == "move_robber"
         .Discard => to == if waiting(before) > 1 { "discard" } else { "move_robber" }
         .MoveRobber => to == "steal" || to == back(before.phase)
-        // R-MAR-43: only two or more opponents there leave a choice.
-        .MoveCorsair => to == if sailors(after) > 1 { "steal_at_sea" } else { back(before.phase) }
-        .Steal | .StealAtSea => to == back(before.phase)
-        .Choose => to == if waiting(after) > 0 { "choose_good" } else { "main" }
+        // R-MAR-45: only two or more open ships there leave a choice.
+        .MoveCorsair => to == if sailors(before, after) > 1 { "capture_ship" } else { back(before.phase) }
+        .Steal | .Capture => to == back(before.phase)
         .Knight => to == "move_robber"
         .FreeRoads => to == "road_building"
         .OtherCard | .Sail | .Build | .Trade => to == from
@@ -262,23 +244,19 @@ fn next_fits(before: engine.State, kind: Kind, after: engine.State) -> bool {
     }
 }
 
-fn waiting(state: engine.State) -> u64 { [seat for seat in 0..3u8 if allows(state, seat, .Discard) || allows(state, seat, .Choose)].len() }
+fn waiting(state: engine.State) -> u64 { [seat for seat in 0..3u8 if allows(state, seat, .Discard)].len() }
 
-/// Opponents of the active player with a ship beside the corsair.
-fn sailors(state: engine.State) -> u64 {
-    let tide = state.tide()
-    let .Some(turn) = state.phase.turn() else { return 0 }
-    let .Some(hex) = tide.corsair else { return 0 }
-    let there: Vec<u8> = []
-    for edge in engine.hex_edges(engine.frame_of(state.roads.len()), hex) {
-        if tide.ships[edge] is .Some(seat) && seat != turn.active && !there.contains(seat) { there.push(seat) }
-    }
-    there.len()
+/// Ships of opponents beside the corsair. Here each lies alone, so all of them are open.
+fn sailors(before: engine.State, after: engine.State) -> u64 {
+    let .Some(turn) = after.phase.turn() else { return 0 }
+    let hex = after.tide().corsair
+    let ships = before.tide().ships
+    [edge for edge in engine.hex_edges(engine.frame_of(ships.len()), hex) if ships[edge].is_some() && ships[edge] != .Some(turn.active)].len()
 }
 
 /// One move of each kind, for where the table forbids it.
 fn samples() -> Vec<engine.Move> {
-    let own: Vec<engine.MareasMove> = [.BuildShip(0), .PlaceShip(0), .MoveShip { origin: 0, edge: 1 }, .MoveCorsair(0), .StealAtSea(1), .StealAtSea(0), .Strike, .ChooseGood(.Wood), .ChooseGood(.Wheat)]
+    let own: Vec<engine.MareasMove> = [.BuildShip(0), .PlaceShip(0), .MoveShip { origin: 0, edge: 1 }, .MoveCorsair(0), .CaptureShip(0), .CaptureShip(1), .Ram(0)]
     let all: Vec<engine.Move> = [.Expansion(.Mareas(one)) for one in own]
     let base: Vec<engine.Move> = [.RollFirst, .PlaceSettlement(0), .PlaceRoad(0), .RollDice, .PlayKnight, .PlayRoadBuilding, .PlayMonopoly(.Wood), .Discard(engine.cards_of(.Wood, 1)), .MoveRobber(0), .Steal(1), .BuildRoad(0), .BuildSettlement(0), .BuildCity(0), .BuyDevelopment, .EndTurn]
     for one in base { all.push(one) }
@@ -330,7 +308,7 @@ fn tries(world: World, state: engine.State) -> Vec<(u8, engine.Move)> {
             if count == 1 { kinds.push((kind, own, 1)) }
             // The corsair goes where ships are, which may be any place of the list.
             let lands = one is .Expansion { move_: outer } && outer is .Mareas { move_: inner } && inner is .MoveCorsair { hex } && moored(state, hex)
-            if count <= world.places || lands || one is .Expansion { move_: .Mareas { move_: .Strike } } { list.push((seat, one)) }
+            if count <= world.places || lands || one is .Expansion { move_: .Mareas { move_: .Ram { .. } } } { list.push((seat, one)) }
         }
         if legal.default is .Some(one) && !legal.moves.contains(one) { list.push((seat, one)) }
     }
@@ -412,7 +390,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             }
         }
         // No promise may be empty.
-        for one in ["setup_settlement", "setup_road", "roll", "discard", "move_robber", "steal_at_sea", "choose_good", "road_building", "main"] {
+        for one in ["setup_settlement", "setup_road", "roll", "discard", "move_robber", "capture_ship", "road_building", "main"] {
             if !phases.contains(one) {
                 std.sys.Stdio.write_out("BROKEN no game reaches $one\n")?
                 return 1

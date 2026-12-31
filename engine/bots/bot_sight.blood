@@ -98,16 +98,14 @@ pub fn bot_sight(view: SeatView, style: BotStyle) -> BotSight {
             if all.board.hexes[hex] is .Land { terrain, number } {
                 yields[corner][terrain.resource().index()] += PIPS[number].to_i64() * if all.robber == hex { 1 } else { 2 }
             }
-            // A card of any kind is worth more than one of a kind.
-            if all.board.hexes[hex] is .Fair { number } {
-                for i in 0..5u64 { yields[corner][i] += PIPS[number].to_i64() * if all.robber == hex { 1 } else { 2 } * 3 / 10 }
-            }
+            // At a fair every resource trades 2:1 (R-MAR-25).
+            if all.board.hexes[hex] == .Fair && all.robber != hex { ports[corner] = [2; 5] }
         }
     }
     for port in all.board.ports {
         for corner in edge_corners(frame, port.edge()) {
             match port {
-                .Any { .. } => ports[corner] = [3; 5]
+                .Any { .. } => ports[corner] = bot_better_rates(ports[corner], [3; 5])
                 .Resource { resource, .. } => ports[corner][resource.index()] = 2
             }
         }

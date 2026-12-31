@@ -72,7 +72,7 @@ The origin of the pen is the anchor: the point the app puts on the board.
 | `sprites.<name>` | `layer`, `size` and `anchor` in px at 1x and 2x, `box` in W, `kb`, and `shadow` if it has one |
 | `board.grid` | Turns the integer `x`, `y` of `contracts/board.json` into W: `(x - origin[0]) * step[0]`, `(y - origin[1]) * step[1]` |
 | `board.hex`, `board.token`, `board.robber` | Tile corners, and where the shield and the robber go, from the tile centre |
-| `board.corsair` | Where the corsair of Mareas goes, from the tile centre: `alone` or `beside` something |
+| `board.corsair` | Where the corsair of Mareas goes, from the tile centre: `alone`, `beside` something, or at a `harbour` |
 | `board.ports.<side>` | Middle of the coast edge from the tile centre, and the ship from that point |
 | `board.variants` | Variants of a terrain, in order. The first forest is `a`, the next `b`, then `c`, then `a`. The desert has only `a` |
 | `board.caravanas` | Where the caravan, the mill, the wagons and the riders stand, see below |
@@ -197,13 +197,13 @@ The scripts are in `src/mareas/`, and the pages in `src/board/page.py`. Icons: [
 | `tiles/fog` | A hex that nobody has seen. It has no shore, and no hex next to it shows one for it | The centre |
 | `pieces/ship-<colour>-<v, up, down>`, `pieces/ship-selected-<v, up, down>` | A ship, and its halo. Named by how the edge runs, as a road, in the layer of the roads | The middle of the edge |
 | `pieces/flag-<colour>` | The pennant of a new island. Paint it just after the settlement or city. It has no shadow | The corner |
-| `pieces/corsair`, `pieces/corsair-selected` | The corsair, in the layer of the robber | The centre, or `board.corsair.beside` from it |
+| `pieces/corsair`, `pieces/corsair-selected` | The corsair, in the layer of the robber | The centre, or `board.corsair.beside` or `.harbour` from it |
 | `sea/lighthouse-dark`, `sea/lighthouse-<colour>` | Nobody lit it, or this player did | The centre |
 | `sea/lair`, `sea/lair-fallen` | The den of the corsair, and what is left of it | The centre |
 
 **The shore takes two rounds.** First paint `tiles/shallows` for every hex of land, then `tiles/shore` for every hex of land, then the tiles. In one round, hex by hex, the shallow water of a hex would cover the sand of its neighbour. Within a round the order does not matter. A fair and a desert are land; fog and sea are not.
 
-**The corsair has two places.** Alone it lies in the middle of its hex. If a harbour ship, a lighthouse or the lair is there, move it by `board.corsair.beside`.
+**The corsair has three places.** Alone it lies in the middle of its hex. If a lighthouse or the lair is there, move it by `board.corsair.beside`, and if a harbour ship is there by `board.corsair.harbour`.
 
 `uv run --script src/mareas/proof.py --out proof/mareas` paints all of this on an archipelago: the whole frame at 360 px (W = 42 px), a part of it at W = 61 px, and every piece in every colour. It fails when a ship or a flag covers a number.
 

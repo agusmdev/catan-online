@@ -6,7 +6,7 @@ from app.modules.rooms.exceptions import ExpansionNotAvailableError
 
 # The `type` of each expansion that is complete. The change that completes one adds it
 # here and to the room page (`frontend/src/features/expansions/registry.ts`).
-COMPLETE: frozenset[str] = frozenset()
+COMPLETE: frozenset[str] = frozenset({"mareas"})
 
 
 def check_available(expansion: ExpansionChoice | None) -> None:

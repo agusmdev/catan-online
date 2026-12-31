@@ -69,7 +69,7 @@ AREAS = {
     "expansions": Area(f"{SRC}(features/expansions/|i18n/es/(mareas|caravanas|voyages|murallas))|engine/expansions/|backend/app/modules/(rooms/expansions|games/expansion_rules)", "expansions expansion-pieces room", "expansions caravanas mareas voyages murallas murallas_games"),
     "murallas": Area(f"{SRC}(features/expansions/murallas/|features/expansions/[a-zA-Z]+\\.tsx?|features/game/(hand|placing|sound|trade|robber)/|i18n/es/murallas|routes/dev/murallas)|engine/expansions/(dispatch|murallas/)", "murallas murallas3d"),
     "caravanas": Area(f"{SRC}(features/expansions/|i18n/es/caravanas)|engine/expansions/", "caravanas caravanas3d"),
-    "mareas": Area(f"{SRC}(features/expansions/|i18n/es/mareas)|engine/expansions/", "mareas"),
+    "mareas": Area(f"{SRC}(features/expansions/|i18n/es/mareas)|engine/expansions/", "mareas mareas3d mareas-game"),
     "voyages": Area(f"{SRC}(features/expansions/|i18n/es/voyages)|engine/expansions/", "voyages"),
     "design": Area(f"{SRC}(features/design/|styles/|i18n/es/design|routes/diseno)", "design large-text"),
     "security": Area(f"{SRC}(security-headers|nitro-plugin|html-compression|server\\.tsx|lib/(page-files|reload))", "security lost-files engine"),

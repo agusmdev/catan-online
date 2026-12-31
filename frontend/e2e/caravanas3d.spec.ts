@@ -7,6 +7,7 @@ import { t } from '../src/i18n/es'
 import { expect, test, type Page } from './fixtures'
 import {
   atRest,
+  boxAt,
   changed,
   groundOf,
   isLaid,
@@ -90,13 +91,7 @@ for (const [name, pieces] of Object.entries(SCENARIOS)) {
     const full = await table(page, `position=${name}`)
     const onScreen = await groundOf(page)
     const plain = await table(page, `position=${name}&plain=true`)
-    const box = (spot: Spot, [right, up, near]: Seen['at'], reach: number) => {
-      const { x, y, wide, deep } = onScreen(spot.x + right, spot.z + near)
-      // What the ground loses of its depth is the height.
-      const top = y - up * Math.sqrt(Math.max(0, wide ** 2 - deep ** 2))
-      const [dx, dy] = [reach * wide, reach * deep]
-      return [x - dx, top - dy, x + dx, top + dy]
-    }
+    const box = (spot: Spot, at: Seen['at'], reach: number) => boxAt(onScreen, spot, at, reach)
     for (const { what, corner, hex, at, share = 0.5 } of pieces) {
       const spot = corner === undefined ? ISLAND.hexes[hex!] : ISLAND.corners[corner]
       expect.soft(changed(full, plain, box(spot, at, 0.08)), what).toBeGreaterThan(share)

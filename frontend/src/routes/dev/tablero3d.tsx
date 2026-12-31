@@ -10,6 +10,7 @@ import { positions as usual } from '@/features/board/dev/positions'
 import { placeName } from '@/features/board/names'
 import { scenarios, scenarioNames, withoutThings } from '@/features/expansions/caravanas/dev'
 import { tableNames, tables, withoutWalls } from '@/features/expansions/murallas/dev/tables'
+import * as mareas from '@/features/expansions/mareas/dev'
 import { WithExpansion } from '@/features/expansions/WithExpansion'
 import type { Measure } from '@/features/board3d/measure'
 import { PLAYER } from '@/features/board3d/palette'
@@ -19,13 +20,26 @@ import { cn } from '@/lib/utils'
 
 const Board3D = lazy(() => import('@/features/board3d/Board3D'))
 
+const without = (view: SeatView) => {
+  switch (view.public.expansion?.type) {
+    case 'mareas':
+      return mareas.withCorsairAway(view)
+    case 'murallas':
+      return withoutWalls(view)
+    default:
+      return withoutThings(view)
+  }
+}
+
 const LEVELS = ['high', 'medium', 'low'] as const
 // Only the component may use these: what `validateSearch` needs goes to every page.
-const positions: Record<string, SeatView> = { ...usual, ...scenarios, ...tables }
+const positions: Record<string, SeatView> = {
+  ...usual,
+  ...scenarios,
+  ...mareas.scenarios,
+  ...tables,
+}
 const positionNames = Object.keys(positions)
-/** The same without what its expansion puts on the table. */
-const bareOf = (view: SeatView) =>
-  view.public.expansion?.type === 'murallas' ? withoutWalls(view) : withoutThings(view)
 const offerNames = Object.keys(offers) as [OfferName, ...OfferName[]]
 
 // For developers, the artists of docs/ART3D.md and the e2e suite: the 3D table in any position and
@@ -37,7 +51,7 @@ export const Route = createFileRoute('/dev/tablero3d')({
     offer: z.enum(offerNames).catch('none').default('none'),
     level: z.enum(LEVELS).catch('high').default('high'),
     bare: z.boolean().optional().catch(undefined),
-    /** Without what an expansion puts on the table: to compare the pictures of both. */
+    /** Without what an expansion puts on the table, or with its corsair far away: to compare the pictures. */
     plain: z.boolean().optional().catch(undefined),
     opening: z.boolean().optional().catch(undefined),
   }),
@@ -54,7 +68,12 @@ function Board3DPage() {
       name: 'position',
       label: t.board.dev.position,
       names: positionNames,
-      texts: { ...t.board.dev.positions, ...scenarioNames, ...tableNames },
+      texts: {
+        ...t.board.dev.positions,
+        ...scenarioNames,
+        ...mareas.scenarioNames,
+        ...tableNames,
+      },
     },
     { name: 'offer', label: t.board.dev.offer, names: offerNames, texts: t.board.dev.offers },
     { name: 'level', label: t.board.view.label, names: LEVELS, texts: t.board.view.options },
@@ -86,7 +105,7 @@ function Board3DPage() {
       )}
       <Play
         key={`${position} ${offer} ${plain}`}
-        start={plain ? bareOf(start) : start}
+        start={plain ? without(start) : start}
         {...{ offer, level, bare, opening }}
       />
     </div>

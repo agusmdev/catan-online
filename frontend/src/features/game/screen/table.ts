@@ -87,6 +87,7 @@ export function diceOf(view: View): Dice | undefined {
     const asked = phase.phase.phase
     // What the expansion asks for after the roll.
     if ('dice' in asked) return asked.dice
+    if ('resume' in asked && asked.resume.type === 'main') return asked.resume.dice
   }
   if ('resume' in phase && phase.resume.type === 'main') return phase.resume.dice
   return undefined

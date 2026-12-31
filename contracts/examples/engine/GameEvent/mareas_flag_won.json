@@ -1,1 +1,4 @@
-{"type": "expansion", "event": {"type": "mareas", "event": {"type": "flag_won", "seat": 2, "corner": 37}}}
+{
+  "type": "expansion",
+  "event": {"type": "mareas", "event": {"type": "flag_won", "seat": 2, "corner": 95, "previous": null}}
+}

@@ -182,7 +182,7 @@ export function scenesOf({ events, origin, view }: MoveStep, me: Seat | null): S
           const own = { seat, card: resource }
           card(resource, isLost ? own : 'board', isLost ? 'board' : own)
         }
-        const place = parts.placeOf?.(event.event)
+        const place = parts.placeOf?.(event.event, table)
         const actor = parts.actor(event.event)
         if (place?.isNew && actor !== null) piece(actor, place)
         return
