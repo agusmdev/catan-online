@@ -44,7 +44,7 @@ const GOAL: Record<Scenario, number> = {
   river_mills: 11,
   lanterns: 12,
   coast_fires: 12,
-  workshops: 12,
+  workshops: 14,
 }
 /** CF-CHR-3, in the order of the wheel. */
 const WHEEL: Chronicle[] = [
@@ -373,7 +373,7 @@ class Book implements Ledger {
         check('CF-GIFT-1', supply()[resource] > 0, () => `no ${resource} in the supply`)
         take(seat, one(resource))
         if (source === 'favours') this.spend(this.table('duel').favours, seat, 2, 'CF-DUEL-5')
-        if (source === 'coins') this.spend(this.table('workshops').coins, seat, 4, 'CF-SHOP-8')
+        if (source === 'coins') this.spend(this.table('workshops').coins, seat, 6, 'CF-SHOP-8')
         if (source !== 'gift') return this.isMine(seat, `takes a card for ${source}`)
         const phase = phaseOf(was)
         const isOwed = phase?.type === 'gift' && phase.owed.some(owed => owed.seat === seat)
@@ -651,7 +651,7 @@ class Book implements Ledger {
         const isBeside = map.edges[edge].corners.includes(table.wagons[seat].corner)
         const isLegal = was.roads[edge] === seat && !table.paved.includes(edge) && isBeside
         check('CF-SHOP-8', isLegal, () => `seat ${seat} paves edge ${edge}`)
-        this.spend(table.coins, seat, 3, 'CF-SHOP-8')
+        this.spend(table.coins, seat, 4, 'CF-SHOP-8')
         const before = joinedBy(was, seat, table.paved)
         table.paved.push(edge)
         const after = joinedBy(was, seat, table.paved)
