@@ -66,6 +66,13 @@ export const mareas = (terms: Terms) => {
         `${listAnd(names)} ${plural(names.length, { one: 'elige', other: 'eligen' })} en ${fair.the}.`,
       take: (resource: ResourceCode) => `Tomar ${terms[resource].one}`,
     },
+    /** Placing a ship, and its row in the panel for building. */
+    ship: {
+      name: ship.title,
+      ask: `Elige dónde va tu ${ship.one}`,
+      trial: `¿${capitalize(ship.a)} aquí?`,
+      confirm: 'Construir',
+    },
     steal: {
       own: (targets: string[]) => `Elige a quién le roba ${corsair.the}: ${listOr(targets)}.`,
       other: (name: string) => `${name} elige a quién le roba ${corsair.the}.`,
