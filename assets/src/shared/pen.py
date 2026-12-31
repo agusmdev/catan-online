@@ -125,9 +125,9 @@ class Pen:
         self.z = z0 + h
         return self.fill(inner, col, 0)
 
-    def shift(self, dx, dy):
-        """Move everything drawn so far, to fine-tune where the anchor sits."""
-        self.v = [(x + dx, y + dy, z) for x, y, z in self.v]
+    def shift(self, dx, dy, k=1.0):
+        """Move everything drawn so far, to fine-tune where the anchor sits, and then make it k times as large."""
+        self.v = [((x + dx) * k, (y + dy) * k, z) for x, y, z in self.v]
         return self
 
     # ---- combinations ----
