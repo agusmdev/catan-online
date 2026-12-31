@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { t } from '../src/i18n/es'
-import type { Move, Resource } from '../src/types/play'
+import type { Move } from '../src/types/play'
 import {
   authHeaders,
   createGuest,
@@ -30,7 +30,9 @@ const FOLDER = process.env.MAREAS_GAME_FOLDER
 /** Moves of the people in CI: the placement rounds and some turns. */
 const MOVES = process.env.MAREAS_GAME ? Infinity : 24
 
-const RESOURCES: readonly Resource[] = ['wood', 'brick', 'wool', 'wheat', 'ore']
+const RESOURCES = ['wood', 'brick', 'wool', 'wheat', 'ore'] as const
+/** The other expansions add goods to a hand, which this game never has. */
+const indexOf = (card: string) => RESOURCES.findIndex(resource => resource === card)
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
 interface Advice {
@@ -83,7 +85,7 @@ async function swapTo(page: Page, key: string, label: string) {
   if ((await at(page, key).count()) === 0) await button(page, label).click()
 }
 
-const add = (scope: Page | Locator, resource: Resource) =>
+const add = (scope: Page | Locator, resource: (typeof RESOURCES)[number]) =>
   scope.locator('[data-add]').nth(RESOURCES.indexOf(resource))
 
 async function playCard(
@@ -199,11 +201,11 @@ async function perform(page: Page, move: Move): Promise<void> {
       await page.getByRole('tab', { name: t.trade.tabs.supply, exact: true }).click()
       const option = (group: string) =>
         page.locator('label').filter({ has: page.locator(`input[name="${group}"]`) })
-      await option('supply-give').nth(RESOURCES.indexOf(move.give)).click()
+      await option('supply-give').nth(indexOf(move.give)).click()
       const swapFor = t.trade.supply.swapFor({ [move.give]: move.rate }, { [move.get]: 1 })
       const rate = option('supply-rate').filter({ hasText: String(move.rate) })
       if (await rate.first().isVisible()) await rate.first().click()
-      await option('supply-get').nth(RESOURCES.indexOf(move.get)).click()
+      await option('supply-get').nth(indexOf(move.get)).click()
       await button(page, swapFor).click()
       return
     }
