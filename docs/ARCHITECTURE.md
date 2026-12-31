@@ -60,7 +60,7 @@ The choice goes from the room (`RoomSettings.expansion`) to `games.expansion` an
 | `Layer`, `flat` | The flat board: what lies on the tiles and on the roads, what stands among the buildings, and other pictures for a road or a building. `flat.art` names its sheet in `assets/pack` |
 | `describe`, `placeOf`, `cardsOf`, `drawnOf`, `isMinor`, `sound` | The board in words, the ring of the replay, cards that fly, a card in place of the dice, news that can wait, and its sounds |
 
-What a board needs to know is plain data in one place (`thingsOf` in `caravanas/things.ts`), so that the flat board, the 3D board and the words cannot disagree. What takes the place of a tile, a road or a building of the base game is `flat.road` and `flat.building` on the flat board, and `land`, `road` and `building` of `Scene3D` on the table.
+What a board needs to know is plain data in one place (`thingsOf` in `caravanas/things.ts`), so that the flat board, the 3D board and the words cannot disagree. An expansion with `flat` and no 3D board is always played flat. What takes the place of a tile, a road or a building of the base game is `flat.road` and `flat.building` on the flat board, and `land`, `road` and `building` of `Scene3D` on the table.
 
 **Pieces on the board.** An expansion with pieces of its own (a ship, a bridge, a rider) fills in `pieces` of `parts.ts`, and placing does the rest as for a road: pale pieces and gold marks, the trial, `PlacingBar`, Escape and Enter, arrows, focus, names of places, touch, the piece on its way, refusals and lost turns, on both boards.
 

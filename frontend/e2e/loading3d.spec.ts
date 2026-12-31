@@ -111,8 +111,8 @@ test('a table that goes away leaves nothing behind', async ({ page }) => {
   // The page keeps only weak notes of each canvas: they do not hold it.
   await page.evaluate(() => Object.assign(window, { seen: [] }))
   const next = page.getByRole('combobox', { name: t.board.dev.position })
-  // One of them with the pieces and the scene of an expansion.
-  for (const position of ['late', 'workshops', 'empty', 'beginner']) {
+  // One of them with the scene of an expansion, and with pieces that get a pale edge of their own.
+  for (const position of ['late', 'river_mills', 'empty', 'beginner']) {
     await expect(canvas(page)).toBeVisible({ timeout: 40_000 })
     await canvas(page).evaluate(canvas => {
       ;(window as unknown as { seen: WeakRef<Element>[] }).seen.push(new WeakRef(canvas))

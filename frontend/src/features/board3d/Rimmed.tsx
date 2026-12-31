@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three'
 import { Instances, type Item } from './Instances'
 import type { Lifts } from './lift'
@@ -31,6 +31,10 @@ export function Rimmed({ model, items, lifts, ghost = false, isAngular = false }
       },
     [model, isAngular]
   )
+  // Only what was made here: the shape of the model belongs to `Models`.
+  useEffect(() => {
+    if (isAngular) return () => rim?.parts.forEach(({ geometry }) => geometry.dispose())
+  }, [rim, isAngular])
   return (
     <>
       {!ghost && <Instances model={rim} items={items} lifts={lifts} isSign />}
