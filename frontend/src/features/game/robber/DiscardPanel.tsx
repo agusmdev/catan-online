@@ -1,7 +1,8 @@
 import { Button } from '@/components/ui/button'
 import { t } from '@/i18n/es'
-import type { CardKind, Move } from '@/lib/engine/contract'
+import { RESOURCE_VALUES, type CardKind, type Move } from '@/lib/engine/contract'
 import type { LegalLookup } from '@/lib/engine/legal-lookup'
+import { ResourceTiles } from '../trade/ResourceTiles'
 import { useDraft } from '../drafts'
 import { CardPicker } from '../hand/CardPicker'
 import { NO_RESOURCES, totalOf } from '../hand/resources'
@@ -34,15 +35,29 @@ export function DiscardPanel({ legal, most, kinds, busy, onMove }: DiscardPanelP
         {text.why(totalOf(limit.cards), most)}
       </p>
       <div className="grid justify-items-center gap-3 [@media(max-height:500px)]:sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] [@media(max-height:500px)]:sm:items-end [@media(max-height:500px)]:sm:gap-x-6">
-        <CardPicker
-          className="w-full"
-          kinds={kinds}
-          label={text.pick(limit.count)}
-          available={limit.cards}
-          value={cards}
-          onChange={setCards}
-          total={limit.count}
-        />
+        {kinds.length > RESOURCE_VALUES.length ? (
+          // Two rows of cards would not fit in the sheet of a phone: signs do.
+          <div className="w-full">
+            <ResourceTiles
+              label={text.pick(limit.count)}
+              kinds={kinds}
+              value={cards}
+              max={left > 0 ? limit.cards : cards}
+              held={limit.cards}
+              onChange={setCards}
+              onBlocked={() => undefined}
+            />
+          </div>
+        ) : (
+          <CardPicker
+            className="w-full"
+            label={text.pick(limit.count)}
+            available={limit.cards}
+            value={cards}
+            onChange={setCards}
+            total={limit.count}
+          />
+        )}
         <div className="sticks-low -mb-4 grid w-full gap-2 bg-background pt-1 pb-4">
           <p role="status" className="min-h-6 text-sm text-pretty text-muted-foreground">
             {left > 0 ? text.left(left) : text.summary(cards)}

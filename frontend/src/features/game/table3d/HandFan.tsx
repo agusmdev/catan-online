@@ -89,7 +89,7 @@ function CardFace({
           {isCrowded ? (
             <>
               <span className="@max-[34rem]:hidden">{name}</span>
-              <GameIcon name={card as CardKind} className="mx-auto size-5 @min-[34rem]:hidden" />
+              <GameIcon name={card as CardKind} className="ml-1 size-5 @min-[34rem]:hidden" />
             </>
           ) : (
             name
@@ -180,7 +180,15 @@ export function HandFan({
   })
 
   return (
-    <div data-hand={view.seat} className={cn('@container relative', SHAPE[layout])}>
+    <div
+      data-hand={view.seat}
+      className={cn(
+        '@container relative',
+        SHAPE[layout],
+        // As high as a hand of five kinds, because the bar for a piece counts on that room.
+        kinds.length > 5 && layout === 'column' && '[--card-least:70px]'
+      )}
+    >
       <div
         data-resting={resting || undefined}
         inert={resting}

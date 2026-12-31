@@ -1,6 +1,5 @@
 import { ResourceChip } from '@/components/ResourceChip'
 import { Button } from '@/components/ui/button'
-import { ActionRow } from '@/features/game/hand/ActionRow'
 import { countOf, kindsIn, missingFrom, totalOf } from '@/features/game/hand/resources'
 import type { Play } from '@/features/game/screen/table'
 import { whoIs } from '@/features/game/status/names'
@@ -83,73 +82,70 @@ function Branch({
   const hasIt = level >= LEVELS.ability
   const name = text.raiseNamed(branch, level + 1)
   const takes = takesLandmark(all, seat, branch)
+  const button = { variant: 'secondary', 'aria-label': name } as const
+  const buttonClass = cn('px-3', options.length > 0 && 'border-gold-ink')
   return (
-    <ActionRow
-      picture={<Medal name={branch} className="size-[42px]" />}
-      title={words.branches[branch]}
-      note={
-        <span className="inline-flex items-center gap-2">
-          <Steps level={level} />
-          <span className="sr-only">{text.level(level)}</span>
-        </span>
-      }
-      action={
-        level < LEVELS.top &&
-        // The level that takes a landmark needs a city for it, which is chosen on the board.
-        (takes ? (
-          <Button
-            variant="secondary"
-            className={cn('px-3', options.length > 0 && 'border-gold-ink')}
-            aria-label={name}
-            disabled={busy || options.length === 0}
-            onClick={() => onPlace(siteOf(branch))}
-          >
-            {text.raise}
-          </Button>
-        ) : (
-          <MoveButton
-            variant="secondary"
-            className={cn('px-3', options.length > 0 && 'border-gold-ink')}
-            aria-label={name}
-            move={options[0]?.move ?? null}
-            busy={busy}
-            onMove={send}
-          >
-            {text.raise}
-          </MoveButton>
-        ))
-      }
-    >
-      {level < LEVELS.top && (
-        <div className="flex flex-wrap items-center gap-x-1">
-          {kindsIn(price).map(kind => (
-            <ResourceChip
-              key={kind}
-              resource={kind}
-              count={countOf(price, kind)}
-              missing={countOf(missing, kind) > 0}
-            />
-          ))}
-          {takes && <span className="text-sm font-bold text-gold-ink">{text.takes(branch)}</span>}
+    <li className="py-2.5">
+      <div className="flex items-center gap-3">
+        <Medal name={branch} className="size-[44px]" />
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-x-2 font-bold">
+            {words.branches[branch]}
+            <Steps level={level} />
+            <span className="sr-only">{text.level(level)}</span>
+          </p>
+          {level < LEVELS.top &&
+            kindsIn(price).map(kind => (
+              <ResourceChip
+                key={kind}
+                resource={kind}
+                count={countOf(price, kind)}
+                missing={countOf(missing, kind) > 0}
+              />
+            ))}
         </div>
-      )}
-      {reason && <p className="text-sm">{reason}</p>}
-      <p className={cn('text-sm leading-snug', !hasIt && 'text-muted-foreground')}>
-        <span className="font-bold">
-          {ability.name} ({hasIt ? text.hasAbility : text.fromLevel}):
-        </span>{' '}
-        {ability.text}
-      </p>
-      {!takes && (
-        <p className="text-sm leading-snug text-muted-foreground">
-          {text.landmark(
-            branch,
-            holder && whoIs(names, seat, holder.seat),
-            !!holder && isRuin(all, holder.corner)
-          )}
+        {level < LEVELS.top &&
+          // The level that takes a landmark needs a city for it, which is chosen on the board.
+          (takes ? (
+            <Button
+              {...button}
+              className={buttonClass}
+              disabled={busy || options.length === 0}
+              onClick={() => onPlace(siteOf(branch))}
+            >
+              {text.raise}
+            </Button>
+          ) : (
+            <MoveButton
+              {...button}
+              className={buttonClass}
+              move={options[0]?.move ?? null}
+              busy={busy}
+              onMove={send}
+            >
+              {text.raise}
+            </MoveButton>
+          ))}
+      </div>
+      <div className="mt-1 text-sm leading-snug">
+        {reason && <p className="font-bold">{reason}</p>}
+        <p className={cn(!hasIt && 'text-muted-foreground')}>
+          <span className="font-bold">
+            {ability.name} ({hasIt ? text.hasAbility : text.fromLevel}):
+          </span>{' '}
+          {ability.text}
         </p>
-      )}
-    </ActionRow>
+        <p className={takes ? 'font-bold text-gold-ink' : 'text-muted-foreground'}>
+          {takes
+            ? text.takes(branch)
+            : text.landmark(
+                branch,
+                holder && whoIs(names, seat, holder.seat),
+                !!holder && isRuin(all, holder.corner)
+              )}
+        </p>
+      </div>
+    </li>
   )
 }
 

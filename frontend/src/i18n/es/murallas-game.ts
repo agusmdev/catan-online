@@ -158,8 +158,8 @@ export const wallsAndBanners = (terms: Terms) => {
           text: `En cada turno, el primer ${banner.one} que pones en guardia es gratis.`,
         },
       } satisfies Record<Branch, { name: string; text: string }>,
-      hasAbility: 'Lo tienes',
-      fromLevel: 'Desde el nivel 2',
+      hasAbility: 'activo',
+      fromLevel: 'desde el nivel 2',
       landmark: (which: Branch, holder: Who | null, inRuins: boolean) =>
         `${landmarks[which]}: ${
           holder === null

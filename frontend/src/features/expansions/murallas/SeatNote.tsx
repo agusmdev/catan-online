@@ -53,10 +53,20 @@ const Facts = ({ facts }: { facts: Fact[] }) =>
     <Stat key={icon} icon={<Sign name={icon} />} value={value} label={words} award={award} />
   ))
 
-/** What a player has in this expansion, in the row of their numbers. */
+/** What a player has in this expansion: on a plate what fits, and all of it in their details. */
 export function SeatNote({ view, seat }: { view: PublicView; seat: Seat }) {
   const all = murallasOf(view)
-  return all && <Facts facts={shortFacts(all, seat)} />
+  if (!all) return null
+  return (
+    <>
+      <span className="hidden in-[[data-plate]]:contents">
+        <Facts facts={shortFacts(all, seat)} />
+      </span>
+      <span className="inline-flex flex-wrap justify-end gap-x-2.5 in-[[data-plate]]:hidden">
+        <Facts facts={allFacts(view, all, seat)} />
+      </span>
+    </>
+  )
 }
 
 /** All of it, where there is room. */

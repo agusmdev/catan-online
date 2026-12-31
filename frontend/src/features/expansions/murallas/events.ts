@@ -131,6 +131,26 @@ export function cardsOf(event: MurallasEvent): { seat: Seat; card: CardKind }[] 
   )
 }
 
+/** What the raid did, and what a player gets or loses without a move of their own. */
+export function isNews(event: Happening, me: Seat): boolean {
+  switch (event.type) {
+    case 'raid_attacked':
+      return true
+    case 'action_drawn':
+    case 'laurel_won':
+    case 'wall_lost':
+    case 'city_ruined':
+    case 'banner_displaced':
+    case 'banner_dismissed':
+    case 'banner_ambushed':
+      return event.seat === me
+    case 'bartered':
+      return event.victim === me
+    default:
+      return false
+  }
+}
+
 /** Said aloud only when there is time: what comes with it, or the raid, says what counts. */
 const MINOR = new Set<MurallasEvent['type']>([
   'event_rolled',

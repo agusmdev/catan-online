@@ -320,6 +320,8 @@ export interface Expansion<Type extends ExpansionType> {
   cardsOf?(event: Of<ExpansionEvent, Type>): { seat: Seat; card: CardKind; isLost?: boolean }[]
   /** The picture of the card that this event drew in place of the dice, which stand on it. */
   drawnOf?(event: Of<ExpansionEvent, Type>): PictureName | null
+  /** Easy to miss, so the line over the hand of this reader says it too for some seconds. */
+  isNews?(event: Happening<Type>, me: Seat): boolean
   /** Little news: said aloud only when there is time for it. */
   isMinor?(event: Of<ExpansionEvent, Type>): boolean
   sound?: {

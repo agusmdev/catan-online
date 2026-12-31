@@ -192,8 +192,8 @@ function Scouts({ play, options, onChange }: ChoiceProps) {
           disabled: !found(value),
           content: (
             <>
-              <span className="font-bold">{ask[value]}</span>
-              <span className="text-xs text-muted-foreground">{reaches}</span>
+              <span className="text-center leading-tight font-bold">{ask[value]}</span>
+              <span className="text-center text-xs text-muted-foreground">{reaches}</span>
             </>
           ),
         }

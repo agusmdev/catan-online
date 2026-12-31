@@ -4,7 +4,7 @@ import type { Expansion } from '../parts'
 import { ownCards } from './Actions'
 import { Branches } from './Branches'
 import { describe } from './describe'
-import { cardsOf, ICONS, isMinor, placeOf, soundOf } from './events'
+import { cardsOf, ICONS, isMinor, isNews, placeOf, soundOf } from './events'
 import { cardParts, murallasOf } from './facts'
 import { flat } from './flat'
 import { Guide } from './Guide'
@@ -98,6 +98,7 @@ export const murallas: Expansion<'murallas'> = {
   describe,
   placeOf: ({ event }) => placeOf(event),
   cardsOf: ({ event }) => cardsOf(event),
+  isNews: ({ event }, me) => isNews(event, me),
   isMinor: ({ event }) => isMinor(event),
   sound: { pack, of: ({ event }) => soundOf(event) },
 }

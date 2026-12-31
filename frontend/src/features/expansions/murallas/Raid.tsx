@@ -251,12 +251,18 @@ function Brief({ all, view, me }: PartProps) {
         {strength}
         <Sign name="wall" className="ml-1 size-4.5" />
         {defence}
-        <span className="ml-1">{holds ? text.holds : text.falls}</span>
+      </span>
+      <span aria-hidden className={cn('font-bold', holds ? 'text-success' : 'text-link')}>
+        {holds ? text.holds : text.falls}
       </span>
       {me !== null && (
         <span
           aria-hidden
-          className={cn('inline-flex items-center gap-1', isSacked && 'font-bold text-link')}
+          className={cn(
+            // Beside a low window there is no room for it: it is one tap away.
+            'hidden items-center gap-1 @min-[14rem]:inline-flex',
+            isSacked && 'font-bold text-link'
+          )}
         >
           <Sign name="banner" className="size-4.5" />
           {text.mine(shares[me])}

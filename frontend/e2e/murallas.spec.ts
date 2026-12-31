@@ -308,7 +308,7 @@ test.describe('what the screen shows', () => {
     await open(page, 'descartar')
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByRole('button', { name: /^Agregar/ })).toHaveCount(8)
-    // One wall: 9 cards are no reason to discard.
+    // One wall: 9 cards are no reason to discard. A low window has no room for the reason.
     await page.setViewportSize({ width: 768, height: 1024 })
     await expect(dialog).toContainText(t.robber.discard.why(23, 9))
   })
@@ -332,6 +332,22 @@ test.describe('what the screen shows', () => {
     await expect(own).toContainText(seat.laurels(1))
     for (const { title } of Object.values(help.ideas))
       await expect(sheet.getByRole('heading', { name: title, exact: true }).last()).toBeVisible()
+  })
+
+  test('the details of a player have all their numbers', async ({ page }) => {
+    await open(page, 'contrato')
+    await button(page, t.status.player.details('Ana')).click()
+    const { seat } = text
+    const dialog = page.getByRole('dialog', { name: 'Ana' })
+    for (const words of [
+      seat.branch('works', 3),
+      seat.branch('watch', 1),
+      seat.actions(2),
+      seat.laurels(1),
+      seat.banners(1, 1),
+    ])
+      await expect(dialog).toContainText(words)
+    await expect(dialog).not.toContainText(t.status.details.knights)
   })
 
   test('the board in words: banners, walls, ruins and landmarks', async ({ page }) => {
@@ -363,6 +379,10 @@ test.describe('what the screen shows', () => {
     await expect(
       page.locator('[aria-live]').filter({ hasText: text.event.raid_attacked(6, 7, true) })
     ).toHaveCount(1)
+    // The line over the hand says it too, for who looks elsewhere.
+    await expect(
+      page.locator('p.line-clamp-2').filter({ hasText: text.event.raid_attacked(6, 7, true) })
+    ).toBeVisible()
   })
 
   test('its sounds come from its own file, which the page for developers lists', async ({
