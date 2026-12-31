@@ -129,6 +129,29 @@ The 40 games of `verify.sh` do not replace the long run. 29 bugs were planted, o
 
 `dist/arena mmmm 100 1 voyages=whole_horizon` plays a scenario with bots alone. That is how its numbers were chosen.
 
+## Random games of Murallas
+
+`play/murallas/` is the same idea for Murallas y Estandartes, in Python and through the real exports. It shares no code, no type and no table with the engine: it speaks JSON, as the server does, and even the board is worked out from `rules.md`. Change it from the contract, not from the engine.
+
+```bash
+python3 play/murallas/main.py run 1 240 --cores 2 --show   # needs dist/libengine.so. Stops at the first difference
+python3 play/murallas/main.py run 1 20 --go-on             # every kind of difference once, with its seed and move
+python3 play/murallas/main.py run 1 240 --itself --show    # without an engine: the invariants, and what comes up
+python3 play/murallas/main.py faults --cores 3             # three minutes: is every planted fault found?
+python3 play/murallas/hand_made.py                         # situations whose result was worked out by hand
+```
+
+| File | What it is |
+|---|---|
+| `table.py`, `referee.py` | The board, and the rules a second time: which error a move gets, the whole new state and every event with its audience |
+| `sight.py` | Views, legal moves, limits, defaults, and the twins that nobody may tell apart (INV-5, INV-M6) |
+| `promises.py` | The invariants, asked of the state alone, and a listener: what the events told one audience must be what its view shows |
+| `player.py` | Who plays. Half of the games jump to the middle of one, with cities, banners, cards and a raid that could be there |
+| `notes.py`, `expected.txt` | What came up. `--show` names what did not, and 240 games leave nothing out |
+| `faults.py` | Lines of the rules with a fault in them. A copy with the fault takes the place of the engine, and the games must notice |
+
+The bytes are compared, so the order of keys is too. Every game ends (R-MWIN-4). After a change of `player.py` all games are others: prove the faults again. `verify.sh` plays five games and hands every call to the browser build.
+
 ## Phase machine
 
 `play/` samples large games. `phases/` takes five small ones and visits every state they can reach, with the `explore` of Blood's package `verify`. The rules are the engine's own: a move goes through `order_check` and `Step.run`. `verify.sh` runs it.
