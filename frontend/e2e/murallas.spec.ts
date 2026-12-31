@@ -410,6 +410,36 @@ test('on a wide table the panel of the siege leaves the tools of the board free'
   }
 })
 
+test('the nine piles of the supply lie on their tray', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'turno')
+  const piles = page.locator('[data-bank] [data-bank]')
+  await expect(piles).toHaveCount(9)
+  const tray = (await page.locator('[data-bank=""]').boundingBox())!
+  for (const pile of await piles.all()) {
+    const { x, width } = (await pile.boundingBox())!
+    expect(x).toBeGreaterThanOrEqual(tray.x)
+    expect(x + width).toBeLessThanOrEqual(tray.x + tray.width)
+  }
+})
+
+test('on a plate of a wide table the numbers of the expansion stay together', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'llena')
+  const notes = await page.locator('[data-plate] [data-note="spare"]').evaluateAll(all =>
+    all.map(note => {
+      const boxes = [...note.children].map(one => one.getBoundingClientRect())
+      const gaps = boxes.slice(1).map((box, index) => box.left - boxes[index].right)
+      return { tops: new Set(boxes.map(({ top }) => Math.round(top))).size, gaps }
+    })
+  )
+  expect(Math.max(...notes.map(({ gaps }) => gaps.length))).toBeGreaterThan(1)
+  for (const { tops, gaps } of notes) {
+    expect(tops).toBe(1)
+    for (const gap of gaps) expect(Math.round(gap)).toBe(8)
+  }
+})
+
 test('on a small phone the hand is in the window, and the numbers of a plate are one line', async ({
   page,
 }) => {

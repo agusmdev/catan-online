@@ -25,11 +25,11 @@ function Pile({
 }) {
   if (empty) {
     return (
-      <span className="block h-[42px] w-[30px] rounded-[4px] border border-dashed border-line-strong" />
+      <span className="block h-[42px] w-(--pile) rounded-[4px] border border-dashed border-line-strong" />
     )
   }
   return (
-    <span className="relative block h-[42px] w-[30px]">
+    <span className="relative block h-[42px] w-(--pile)">
       {Array.from({ length: under }, (_, index) => (
         <span
           key={index}
@@ -63,7 +63,13 @@ export function BankTray({
     <section aria-label={text.title} data-bank="" className="relative">
       {/* A low tray: the piles stand out of it. */}
       <div aria-hidden className="surface-table t3-oak absolute! inset-x-0 bottom-0 h-9" />
-      <ul className="relative flex justify-between px-2.5 pb-1.5">
+      <ul
+        className={cn(
+          'relative flex justify-between pb-1.5',
+          // With goods there are nine piles, and the tray is no wider.
+          kinds.length > RESOURCE_VALUES.length ? 'px-1.5 [--pile:26px]' : 'px-2.5 [--pile:30px]'
+        )}
+      >
         {kinds.map(resource => {
           const level = levelOf(supply, resource)
           const best = rates && bestRate(rates, resource)

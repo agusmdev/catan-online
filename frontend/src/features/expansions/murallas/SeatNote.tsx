@@ -25,11 +25,15 @@ const Facts = ({ facts }: { facts: readonly ReturnType<typeof factsOf>[number][]
 /** What a player has in this expansion. On a small plate only what there is. */
 export const SeatNote = ({ view, seat }: { view: PublicView; seat: Seat }) => {
   const facts = factsOf(view, seat)
+  const held = facts.filter(({ value }) => value > 0)
   return (
     <>
-      <span data-note="spare" className="hidden in-[[data-plate]]:contents">
-        <Facts facts={facts.filter(({ value }) => value > 0)} />
-      </span>
+      {/* One group: what has no room beside the numbers of the base game goes on together. */}
+      {held.length > 0 && (
+        <span data-note="spare" className="hidden gap-x-2 in-[[data-plate]]:inline-flex">
+          <Facts facts={held} />
+        </span>
+      )}
       <span className="inline-flex flex-wrap justify-end gap-x-2.5 in-[[data-plate]]:hidden">
         <Facts facts={facts} />
       </span>
