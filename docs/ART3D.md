@@ -51,6 +51,48 @@ One unit is the side of a hexagon, which is also the distance from its centre to
 | Ship or harbour | centre of the sea hexagon's near half | fits a circle of 0.42, 0.7 high |
 | Die | centre | side 0.30; on a small screen the code makes it larger, so that it is at least 26 px wide (`readableSide()` in `board3d/dice/`) |
 
+## The pieces of Caravanas y Fronteras
+
+`assets/src3d/caravanas/` builds `caravanas.glb` and `caravanas.low.glb`. Only a game of the expansion loads them. X right, Y up, Z towards the player, as everywhere. "Player" means that the piece has the material `player` and blocks in `outlines.caravanas.json`.
+
+| Node | Player | Origin | Size | Triangles, low |
+|---|---|---|---|---|
+| `river` | | middle of the edge, along X, Y = 0 | 1.00 long from corner to corner, 0.26 wide, water at 0.010 | 200, 60 |
+| `river_joint` | | the corner. +X along the edge that has **no** river | 120 degrees of a pool of radius 0.15 | 100, 30 |
+| `river_mouth` | | the corner on the coast. +X out to sea, away from the river | 240 degrees of the same pool, and 0.40 down the beach | 200, 70 |
+| `lake` | | as a terrain tile | as a terrain tile. Land under the robber, water in the middle | 5,000, 1,200 |
+| `bridge` | yes | as a road | 0.83 x 0.15, 0.133 high in the middle, 0.10 at its ends | 400, 100 |
+| `mill` | | centre of its bottom, beside a building: see below | 0.26 x 0.25, 0.27 high | 900, 225 |
+| `caravan` | | centre of its bottom. It goes to +X | 0.50 x 0.18, 0.44 high | 2,000, 500 |
+| `fair` | | centre of the tile | keeps the free places of a tile and the robber's, 0.50 high | 2,500, 625 |
+| `raider` | | centre of its bottom, looks at the player | circle of 0.10, 0.34 high | 500, 125 |
+| `beacon` | yes | the same | circle of 0.12, 0.42 high | 600, 150 |
+| `rider` | yes | the same. It rides to +X | circle of 0.14, but only 0.10 wide across X, 0.42 high | 1,200, 300 |
+| `workshop_1` to `workshop_6` | | the corner, front towards +Z | fits 0.52 x 0.34, 0.53 high | 1,800, 450 |
+| `wagon` | yes | centre of its bottom. It goes to +X | 0.29 x 0.17, 0.15 high | 900, 225 |
+| `wagon_load` | | centre of the bottom of the crate | 0.09 x 0.09, 0.09 high | 150, 40 |
+| `paving` | | **the origin of the road under it** | on the deck of a road, up to Y = 0.10 | 150, 40 |
+| `settler_settlement`, `settler_road` | | as `settlement` and `road` | the same | 1,000 and 200, 250 and 50 |
+
+The workshops are 1 potter, 2 weaver, 3 bookbinder, 4 cooper, 5 glazier, 6 smith.
+
+**Where the code puts them.** Places are (x, z) from the corner, or from the centre of the tile.
+
+| Piece | Place |
+|---|---|
+| River | `river` on each river edge. At each river corner inside the island a `river_joint` for each edge without river: one at a bend, two at the spring. At the end on the coast one `river_mouth` and no joint |
+| Mill | X = 0.36 beside a settlement and 0.42 beside a city, or the same with minus X. Z = -0.05 at a corner whose edges leave to the front left and front right, and 0.10 at one whose edges leave to the back. It never turns |
+| Caravan | (0, 0) on an empty corner, (0, 0.28) in front of a building |
+| Wagon beside a building or a workshop | Where edges leave to the front left and front right: (0.44, 0.10) or (-0.44, 0.10). Where one edge leaves to the front: (0, 0.29) on that edge, or two side by side at (0.10, 0.33) and (-0.10, 0.33), turned by 90 degrees. On a road Y is 0.088. No tile hides it there |
+| Load | in the wagon, Y = 0.068, at X = -0.024 for one, and at X = -0.070 and 0.022 for two |
+| Wagon on an empty corner | (0, 0) |
+| Rider | the middle of the edge, 0.13 to the side that looks at the player, turned as the edge. On an edge without a road (0, 0) |
+| Raiders and beacon on a tile | raiders (-0.25, 0.55) and (0.02, 0.62), beacon (0.30, 0.52): the ground is lowest there on all twelve tiles |
+
+The raiders, the mill and the caravan need the pale edge that the code draws around the robber (`rimMaterial`): without it they are lost on a crowded land.
+
+**By night** lanterns, torch, embers, windows and the glass of `workshop_5` burn: the material `caravanas` has an emissive picture with strength 0, as that of `pieces`. Set `emissiveIntensity` to the same number.
+
 ## Files
 
 - The island of 5 and 6 players has its own water, shore and rim: `sea_large`, `coast_large` and `frame_large` in `sea_large.glb`, built by `assets/src3d/sea_large/build.py` with the scripts of `sea`. Only those games load it. The flat board has `board/page-large`.
@@ -61,6 +103,7 @@ One unit is the side of a hexagon, which is also the distance from its centre to
 - The code draws a dark line and a pale one around these three (`outline.ts`), at least 2.4 px together. That is what parts red from clay and orange from wheat for who does not tell them apart by colour.
 - Triangles at most: terrain tile 5,000 (low 1,200), road 200, settlement 1,000, city 2,200, robber 1,500, token 300, die 400, port 2,500, table and hall 20,000 together.
 - Drawings for cards, icons and panels are pictures: `assets/src3d/<family>/`, rendered or painted by script, written to `frontend/public/assets3d/art/` as WebP in one and two sizes.
+- An expansion has a file of its own (`caravanas`), which the games without it never load. So `--check` holds its weight against a limit of its own, `expansionKB` in `contract.json`, and not against that of the table. The limit of one family holds for it too.
 - `assets/pack3d --check` proves names, sizes and budgets without opening Blender.
 
 ## Sound
