@@ -6,14 +6,13 @@ import type { PublicView } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 import type { Expansion, FlatParts, Standing } from '../parts'
 import { citiesOf, murallasOf, siegeOf } from './facts'
-import { bannerPlace, besideCity } from './places'
-import { BannerSign, QuarterSign, Sign } from './signs'
+import { Banners } from './Banners'
+import { besideCity, FROM } from './places'
+import { QuarterSign, Sign } from './signs'
 
 /** On the same corner a landmark is behind its city, and a wall before it. */
 const BEHIND = -0.01
 const BEFORE = 0.01
-/** The banner that marches is chosen: `march-from:12`. */
-export const FROM = 'march-from:'
 /** The size of the sign of a quarter, in widths of a hexagon. */
 const QUARTER = 0.17
 
@@ -56,49 +55,17 @@ export function Layer({ view }: LayerProps) {
   )
 }
 
-export const Banner = ({
-  view,
-  hex,
-  seat,
-  rank,
-  isChosen,
-  className,
-}: {
-  view: PublicView
-  hex: number
-  seat: number
-  rank: number
-  isChosen?: boolean
-  className?: string
-}) => {
-  const { x, y, width } = bannerPlace(view, hex, seat)
-  const height = width * 1.25
-  return (
-    <span
-      data-banner={`${hex}-${seat}`}
-      className={cn('absolute block', className)}
-      style={{
-        ...boardStyle({ x: x - width / 2, y: y - height / 2 }),
-        width: width * UNIT,
-        height: height * UNIT,
-      }}
-    >
-      <BannerSign
-        colour={view.players[seat].colour}
-        rank={rank}
-        isChosen={isChosen}
-        className="size-full"
-      />
-    </span>
-  )
-}
-
 /** Over the buildings: the quarters at the foot of each city, the banners, and the mark of the siege. */
 function Above({ view, placing }: LayerProps) {
   const all = murallasOf(view)
   if (!all) return null
   const { cornerPoints } = layoutOf(view.board)
   const { target } = all.raid
+  const seat = chooser(view)
+  const chosen =
+    seat !== null && placing?.startsWith(FROM)
+      ? { hex: Number(placing.slice(FROM.length)), seat }
+      : null
   return (
     <>
       {citiesOf(view).map(({ corner, quarters, isRuin }) => (
@@ -115,14 +82,7 @@ function Above({ view, placing }: LayerProps) {
           ))}
         </span>
       ))}
-      {all.banners.map(({ hex, seat, rank }) => (
-        <Banner
-          key={`${hex}-${seat}`}
-          {...{ view, hex, seat, rank }}
-          isChosen={placing === FROM + hex && view.players[seat].seat === chooser(view)}
-          className="animate-fade-in"
-        />
-      ))}
+      <Banners view={view} banners={all.banners} chosen={chosen} />
       {target !== null && <Named view={view} corner={target} />}
     </>
   )
