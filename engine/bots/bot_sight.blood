@@ -28,6 +28,10 @@ pub struct BotSide {
 pub struct BotPaths {
     pub far: [u8; 254]
     pub edge: [u8; 254]
+    /// By sea, if an expansion has ships: whether the way above is one, and the same two numbers for ships alone.
+    pub sails: [bool; 254] = [false; 254]
+    pub sea: [u8; 254] = [99; 254]
+    pub sea_edge: [u8; 254] = [255; 254]
 }
 
 pub const BOT_TOO_FAR: u8 = 99
@@ -48,6 +52,9 @@ pub struct BotSight {
     pub roads: Vec<Option<u8>>
     /// Corners where a settlement can stand at all.
     pub land: [bool; 254]
+    /// From an expansion: points that a settlement on each corner brings beside its own, and what draws the first ones.
+    pub bonus: [i64; 254] = [0; 254]
+    pub lure: [i64; 254] = [0; 254]
     /// What a settlement on each corner receives, in parts per tick. A hex with the robber counts half.
     pub yields: [[i64; 5]; 254]
     /// The rates that a building on each corner gives.
@@ -78,6 +85,10 @@ pub fn bot_sight(view: SeatView, style: BotStyle) -> BotSight {
         for hex in corner_hexes(frame, corner) {
             if all.board.hexes[hex] is .Land { terrain, number } {
                 yields[corner][terrain.resource().index()] += PIPS[number].to_i64() * if all.robber == hex { 1 } else { 2 }
+            }
+            // A card of any kind is worth more than one of a kind.
+            if all.board.hexes[hex] is .Fair { number } {
+                for i in 0..5u64 { yields[corner][i] += PIPS[number].to_i64() * if all.robber == hex { 1 } else { 2 } * 3 / 10 }
             }
         }
     }
@@ -135,12 +146,13 @@ pub fn bot_sight(view: SeatView, style: BotStyle) -> BotSight {
     }
     for i in 0..5u64 { b.sides[view.seat].cards[i] = view.own.resources.by[i].to_i64() * BOT_CARD }
     b.horizon = std.num.max(target - most, 1) * style.pace
-    b.paths = bot_paths(all.buildings, b.roads, view.seat, 3)
+    b.paths = expansion_bot_paths(view, b, view.seat, true) ?? bot_paths(all.buildings, b.roads, view.seat, 3)
     for seat in 0..b.seats {
         if seat == view.seat { continue }
-        let theirs = bot_paths(all.buildings, b.roads, seat, 2)
+        let theirs = expansion_bot_paths(view, b, seat, false) ?? bot_paths(all.buildings, b.roads, seat, 2)
         for corner in 0..corners { b.rival[corner] = std.num.min(b.rival[corner], theirs.far[corner]) }
     }
+    expansion_bot_sight(view, mut b)
     b
 }
 

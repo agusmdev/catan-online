@@ -14,7 +14,7 @@ pub fn bot_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
     if me.settlements_left > 0 {
         for corner in 0..corners_on(b.frame) {
             let far = b.paths.far[corner]
-            if far > me.roads_left || far == BOT_TOO_FAR || b.buildings[corner].is_some() || !b.land[corner] || !corner_keeps_distance(b.buildings, corner) { continue }
+            if far == BOT_TOO_FAR || (far > me.roads_left && !b.paths.sails[corner]) || (b.paths.sails[corner] && far > expansion_ships_left(view)) || b.buildings[corner].is_some() || !b.land[corner] || !corner_keeps_distance(b.buildings, corner) { continue }
             sites.push(bot_goal_settlement(b, corner, speed))
         }
     }
@@ -54,6 +54,7 @@ pub fn bot_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
     for city in cities { goals.push(city) }
     if view.public.deck_cards > 0 { goals.push(bot_goal_development(b, view)) }
     if !b.style.beginner && bot_route_goal(b, view) is .Some(route) { goals.push(route) }
+    expansion_bot_goals(b, view, mut goals)
     if b.style.beginner {
         // A beginner has favourites.
         for i in 0..goals.len() { goals[i].value = goals[i].value * (65 + bot_mood(b, i) * 7 / 10) / 100 }
@@ -79,7 +80,8 @@ priv fn bot_growth(b: BotSight, corner: u8, speed: i64) -> i64 {
 priv fn bot_goal_settlement(b: BotSight, corner: u8, speed: i64) -> BotGoal {
     let far = b.paths.far[corner]
     let cost = COST_SETTLEMENT
-    for _i in 0..far { cost = cost.plus(COST_ROAD) }
+    let sails = b.paths.sails[corner]
+    for _i in 0..far { cost = cost.plus(if sails { MAREAS_COST_SHIP } else { COST_ROAD }) }
     let patience = bot_patience(b)
     // Somebody else may be there first.
     if !b.style.beginner && b.rival[corner] <= far + 1 { patience = std.num.max(patience * b.style.contested / 100, 1) }
@@ -87,9 +89,10 @@ priv fn bot_goal_settlement(b: BotSight, corner: u8, speed: i64) -> BotGoal {
         aim: .Settlement(corner)
         roads: far
         edge: b.paths.edge[corner]
+        sails
         cost
-        points: 1
-        value: 1000 + bot_growth(b, corner, speed)
+        points: 1 + b.bonus[corner]
+        value: 1000 + b.bonus[corner] * 1000 + bot_growth(b, corner, speed)
         income: b.yields[corner]
         rates: b.ports[corner]
         patience

@@ -30,7 +30,7 @@ pub fn bot_choose(view: SeatView, style: BotStyle, entropy: [u8]) -> Option<Move
         if all.phase is .Main { turn, trade, .. } { return bot_trade_answer(view, style, turn, trade) }
         return .None
     }
-    if expansion_bot(view) is .Some(move_) { return .Some(move_) }
+    if expansion_bot(view, style, mut luck) is .Some(move_) { return .Some(move_) }
     match all.phase {
         .FirstPlayer { .. } => .Some(.RollFirst)
         .SetupSettlement { first, round, .. } => .Some(.PlaceSettlement(bot_setup_corner(bot_sight(view, style), first, round, mut luck)))
@@ -43,7 +43,7 @@ pub fn bot_choose(view: SeatView, style: BotStyle, entropy: [u8]) -> Option<Move
         .MoveRobber { .. } => .Some(.MoveRobber(bot_robber_hex(bot_sight(view, style), view, mut luck)))
         .Steal { targets, .. } => .Some(.Steal(bot_robber_victim(bot_sight(view, style), targets)))
         .Main { turn, trade, .. } => .Some(bot_main(view, style, turn, trade))
-        .RoadBuilding { .. } => .Some(.PlaceRoad(bot_free_road(bot_sight(view, style), view)))
+        .RoadBuilding { .. } => .Some(bot_free_road(bot_sight(view, style), view))
         .Expansion { .. } => legal_moves(view).default
         .Finished { .. } => .None
     }
@@ -70,11 +70,13 @@ priv fn bot_main(view: SeatView, style: BotStyle, turn: PublicTurn, trade: Trade
 
 /// The next piece of a goal, and its cost.
 priv fn bot_step(goal: BotGoal) -> (Move, ResourceCounts) {
+    if goal.roads > 0 && goal.sails { return (.Expansion(.Mareas(.BuildShip(goal.edge))), MAREAS_COST_SHIP) }
     if goal.roads > 0 { return (.BuildRoad(goal.edge), COST_ROAD) }
     match goal.aim {
         .Settlement { corner } => (.BuildSettlement(corner), COST_SETTLEMENT)
         .City { corner } => (.BuildCity(corner), COST_CITY)
         .Development | .Route => (.BuyDevelopment, COST_DEVELOPMENT)
+        .Other { move_ } => (move_, goal.cost)
     }
 }
 

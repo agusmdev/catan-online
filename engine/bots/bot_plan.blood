@@ -14,8 +14,10 @@ pub enum BotAim {
     Settlement { corner: u8 }
     City { corner: u8 }
     Development
-    /// The longest road (R-LONG).
+    /// The longest road (R-LONG), or what only a way leads to.
     Route
+    /// A move of an expansion, which costs what the goal does.
+    Other { move_: Move }
 }
 
 @derive(Copy)
@@ -24,6 +26,8 @@ pub struct BotGoal {
     /// Roads to build first, or all of it for a route.
     pub roads: u8 = 0
     pub edge: u8 = BOT_NO_EDGE
+    /// They are ships, not roads.
+    pub sails: bool = false
     pub cost: ResourceCounts
     pub points: i64
     pub value: i64

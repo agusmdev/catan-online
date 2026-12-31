@@ -1,6 +1,6 @@
 /// Bots against bots, through the real rules: who wins, how long it takes, and whether any move is illegal.
 ///
-///     arena LEVELS GAMES [SEED] [show] [NUMBER=VALUE ..]
+///     arena LEVELS GAMES [SEED] [show] [NUMBER=VALUE ..] [mareas=SCENARIO]
 ///
 /// LEVELS has one letter for each seat, as in `heee`: e, m, h, d for the default moves of O-TIME-2,
 /// or x for a trial: hard with the numbers of bots/bot_style.blood that you name. The seats
@@ -82,12 +82,12 @@ fn show_move(move_: engine.Move) -> str {
     }
 }
 
-fn play(letters: [u8], trial: engine.BotStyle, shift: u64, mut dice: Dice, mut tally: Tally, show: bool) needs { std.sys.Stdio } {
+fn play(letters: [u8], trial: engine.BotStyle, choice: Option<engine.ExpansionChoice>, shift: u64, mut dice: Dice, mut tally: Tally, show: bool) needs { std.sys.Stdio } {
     let seats = letters.len()
     let colours: Vec<engine.Colour> = []
     for i in 0..seats { colours.push(engine.COLOUR_ALL[i]) }
-    let chance = engine.Chance.new(dice.bytes(192))
-    let state = engine.generation_new(engine.Config { mode: .Variable, colours }, mut chance)
+    let chance = engine.Chance.new(dice.bytes(engine.expansion_entropy_new(choice, seats)))
+    let state = engine.generation_with(engine.Config { mode: .Variable, colours }, choice, mut chance)
     let moves: u64 = 0
     let turn: u32 = 0
     let in_turn: u64 = 0
@@ -243,13 +243,18 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
         let seed: u64 = if args.len() > 2 { std.num.parse_u64(args[2])? } else { 1 }
         let show = false
         let trial = engine.bot_style(.Hard)
+        let choice: Option<engine.ExpansionChoice> = .None
         for i in 3..args.len() {
-            if args[i] == "show" { show = true } else { set(mut trial, args[i])? }
+            if args[i].starts_with("mareas=") {
+                for one in engine.MAREAS_SCENARIO_ALL {
+                    if args[i] == "mareas=${one.code()}" { choice = .Some(.Mareas(one)) }
+                }
+            } else if args[i] == "show" { show = true } else { set(mut trial, args[i])? }
         }
         let dice = Dice { at: seed * 1000003 % 2147483647 }
         let nobody = Seat { games: 0, wins: 0, points: 0, times: [] }
         let tally = Tally { levels: [nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone()], turns: [], moves: [] }
-        for game in 0..games { play(letters, trial, game % letters.len(), mut dice, mut tally, show && game == 0) }
+        for game in 0..games { play(letters, trial, choice, game % letters.len(), mut dice, mut tally, show && game == 0) }
         let names: [str; 5] = ["default", "easy", "medium", "hard", "trial"]
         for i in 0..5u64 {
             let one = tally.levels[i].clone()

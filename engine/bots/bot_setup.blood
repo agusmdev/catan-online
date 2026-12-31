@@ -31,6 +31,7 @@ priv fn bot_setup_score(b: BotSight, side: BotSide, corner: u8, round: u8) -> i6
         if y[i] > 0 && side.income[i] == 0 { kinds += 1 }
     }
     if b.style.beginner { return score }
+    score += b.lure[corner]
     score += (y[3] + y[4] - y[0] - y[1]) * b.style.ore
     score += kinds * b.style.variety
     // A port is worth what it can turn over.

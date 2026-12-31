@@ -1,0 +1,262 @@
+/// How the bots play Mareas. They keep the goals and the planner of the base game: a way by sea is a way of ships
+/// instead of roads, a new island is worth its flag, and the goal of the scenario joins the list.
+namespace engine
+
+/// How many ships ahead a bot looks for itself, and for the others.
+const MAREAS_BOT_FAR: u8 = 5
+const MAREAS_BOT_RIVALS: u8 = 3
+/// A coast in setup, in the units of bot_setup_score.
+const MAREAS_BOT_COAST: i64 = 60
+
+/// Walks out from what the player has, by land or by sea. It changes only at an own building (R-MAR-12).
+pub fn mareas_bot_paths(view: SeatView, b: BotSight, seat: u8, own: bool) -> BotPaths {
+    let all = view.public
+    let tide = all.tide()
+    let paths = BotPaths { far: [BOT_TOO_FAR; 254], edge: [BOT_NO_EDGE; 254] }
+    let frame = b.frame
+    let corners = corners_on(frame)
+    for sails in [false, true] {
+        let far: [u8; 254] = [BOT_TOO_FAR; 254]
+        let first: [u8; 254] = [BOT_NO_EDGE; 254]
+        for corner in 0..corners {
+            let built = all.buildings[corner] is .Some(one) && one.seat == seat
+            if built || corner_on_own_road(if sails { tide.ships } else { all.roads }, seat, corner) { far[corner] = 0 }
+        }
+        let limit: u8 = if !own { MAREAS_BOT_RIVALS } else if sails { MAREAS_BOT_FAR } else { 3 }
+        for steps in 0..limit {
+            for corner in 0..corners {
+                if far[corner] != steps || (all.buildings[corner] is .Some(one) && one.seat != seat) { continue }
+                for edge in corner_edges(frame, corner) {
+                    let free = if sails { mareas_bot_free(all, tide, edge) } else { b.roads[edge].is_none() }
+                    let next = edge_far_end(frame, edge, corner)
+                    if !free || far[next] <= steps + 1 { continue }
+                    far[next] = steps + 1
+                    first[next] = if steps == 0 { edge } else { first[corner] }
+                }
+            }
+        }
+        for corner in 0..corners {
+            if sails { paths.sea[corner] = far[corner] }
+            if sails { paths.sea_edge[corner] = first[corner] }
+            // On a tie the road: a ship cannot carry on over land.
+            if far[corner] >= paths.far[corner] { continue }
+            paths.far[corner] = far[corner]
+            paths.edge[corner] = first[corner]
+            paths.sails[corner] = sails
+        }
+    }
+    paths
+}
+
+priv fn mareas_bot_free(all: PublicView, tide: Tide, edge: u8) -> bool {
+    all.roads[edge].is_none() && tide.ships[edge].is_none() && mareas_edge_at_sea(all.board, edge) && !mareas_is_guarded(tide, all.board, edge)
+}
+
+/// What a settlement on each corner is worth beyond its hexes, in points, and what draws the first ones to the coast.
+pub fn mareas_bot_sight(view: SeatView, mut b: BotSight) {
+    let all = view.public
+    let tide = all.tide()
+    let frame = b.frame
+    let islands = mareas_islands(all.board)
+    let settled = mareas_settled(all.board, all.buildings, view.seat, .None)
+    let started = bot_turn(all.phase).is_some()
+    for corner in 0..corners_on(frame) {
+        if !b.land[corner] { continue }
+        if !started {
+            for edge in corner_edges(frame, corner) {
+                if mareas_bot_free(all, tide, edge) { b.lure[corner] = MAREAS_BOT_COAST }
+            }
+            if !expansion_starts_at(all, corner) { b.land[corner] = false }
+            continue
+        }
+        let island: u8 = 255
+        for hex in corner_hexes(frame, corner) {
+            if islands[hex] != 255 { island = islands[hex] }
+            if tide.scene == .Ferias && all.board.hexes[hex] is .Fair { .. } && !mareas_bot_stands_at(all, view.seat, hex) { b.bonus[corner] += 1 }
+        }
+        if settled.contains(island) { continue }
+        b.bonus[corner] += 1
+        if tide.scene is .Collar { prize } && prize.is_none() && settled.len() == 3 { b.bonus[corner] += 2 }
+    }
+}
+
+priv fn mareas_bot_stands_at(all: PublicView, seat: u8, hex: u8) -> bool {
+    for corner in hex_corners(frame_of(all.buildings.len()), hex) {
+        if all.buildings[corner] is .Some(one) && one.seat == seat { return true }
+    }
+    false
+}
+
+/// Ways to a hex of the sea: ships until one lies on its side, and the first of them.
+priv fn mareas_bot_beside(all: PublicView, tide: Tide, b: BotSight, hex: u8) -> (u8, u8) {
+    let best: (u8, u8) = (BOT_TOO_FAR, BOT_NO_EDGE)
+    for edge in hex_edges(b.frame, hex) {
+        if !mareas_bot_free(all, tide, edge) { continue }
+        for end in edge_corners(b.frame, edge) {
+            if all.buildings[end] is .Some(one) && one.seat != b.seat { continue }
+            let far = b.paths.sea[end]
+            if far == BOT_TOO_FAR || far + 1 >= best.0 { continue }
+            best = (far + 1, if far == 0 { edge } else { b.paths.sea_edge[end] })
+        }
+    }
+    best
+}
+
+priv fn mareas_bot_voyage(b: BotSight, way: (u8, u8), points: i64, value: i64) -> BotGoal {
+    let cost = NO_CARDS
+    for _i in 0..way.0 { cost = cost.plus(MAREAS_COST_SHIP) }
+    BotGoal { aim: .Route, roads: way.0, edge: way.1, sails: true, cost, points, value, patience: std.num.clamp(b.horizon / 3, b.style.patience_low, b.style.patience_high) }
+}
+
+/// The goals of the scenario (R-MAR-70 to R-MAR-75) that are no settlements.
+pub fn mareas_bot_goals(b: BotSight, view: SeatView, mut goals: Vec<BotGoal>) {
+    let all = view.public
+    let tide = all.tide()
+    let left = MAREAS_SHIPS - mareas_ships_built(tide.ships, b.seat)
+    let voyages: Vec<BotGoal> = []
+    match tide.scene {
+        .Faros { lights } => {
+            for one in lights {
+                if one.seat.is_some() { continue }
+                let way = mareas_bot_beside(all, tide, b, one.hex)
+                if way.0 <= left { voyages.push(mareas_bot_voyage(b, way, 1, 1000)) }
+            }
+        }
+        .Guarida { lair, left: strength, struck, .. } => {
+            if strength > 0 && mareas_sails_at(tide.ships, b.seat, lair) {
+                if !struck { goals.push(BotGoal { aim: .Other(.Expansion(.Mareas(.Strike))), cost: MAREAS_COST_STRIKE, points: 1, value: 1150, patience: 24 }) }
+            } else if strength > 0 {
+                let way = mareas_bot_beside(all, tide, b, lair)
+                if way.0 <= left { voyages.push(mareas_bot_voyage(b, way, 0, 250 * std.num.min(strength, 4).to_i64())) }
+            }
+        }
+        _ => {}
+    }
+    // Fog: a card, a part of a point, and perhaps land.
+    let near: (u8, u8) = (BOT_TOO_FAR, BOT_NO_EDGE)
+    let by_land = false
+    for hex in 0..all.board.hexes.len().to_u8() {
+        if all.board.hexes[hex] != .Fog { continue }
+        for corner in hex_corners(b.frame, hex) {
+            let far = b.paths.far[corner]
+            if far == 0 || far >= near.0 { continue }
+            near = (far, b.paths.edge[corner])
+            by_land = !b.paths.sails[corner]
+        }
+    }
+    if near.0 <= left {
+        let goal = mareas_bot_voyage(b, near, 0, 750)
+        if by_land {
+            goal.sails = false
+            goal.cost = NO_CARDS
+            for _i in 0..near.0 { goal.cost = goal.cost.plus(COST_ROAD) }
+        }
+        voyages.push(goal)
+    }
+    voyages.sort_by_key(|g| 0 - g.value * 12 / (12 + g.roads.to_i64() * 4))
+    voyages.truncate(2)
+    for one in voyages { goals.push(one) }
+}
+
+/// The moves of the phases that Mareas adds or widens. None: the bot of the base game knows.
+pub fn mareas_bot(view: SeatView, style: BotStyle, mut luck: BotLuck) -> Option<Move> {
+    let all = view.public
+    match all.phase {
+        .SetupRoad { settlement, round, .. } => {
+            if style.beginner || round != 1 { return .None }
+            // The first settlement sends a ship if a new island is near enough.
+            let edge = mareas_bot_first_ship(view, settlement)
+            if edge == BOT_NO_EDGE { .None } else { .Some(.Expansion(.Mareas(.PlaceShip(edge)))) }
+        }
+        .MoveRobber { .. } => mareas_bot_corsair(bot_sight(view, style), view, mut luck)
+        .Expansion { phase, .. } => {
+            let .Mareas { phase: one } = phase else { return .None }
+            let b = bot_sight(view, style)
+            match one {
+                .StealAtSea { targets, .. } => .Some(.Expansion(.Mareas(.StealAtSea(bot_robber_victim(b, targets)))))
+                .ChooseGood { .. } => .Some(.Expansion(.Mareas(.ChooseGood(mareas_bot_good(b, view)))))
+            }
+        }
+        _ => .None
+    }
+}
+
+/// The card that helps most, of those there are.
+priv fn mareas_bot_good(b: BotSight, view: SeatView) -> Resource {
+    let goals = bot_goals(b, view)
+    let best: i64 = 0 - 1_000_000_000
+    let pick: Resource = .Wood
+    for resource in RESOURCE_ALL {
+        if view.public.supply.by[resource.index()] == .None { continue }
+        let worth = bot_worth(b, goals, b.hand.plus(cards_of(resource, 1)))
+        if worth > best {
+            best = worth
+            pick = resource
+        }
+    }
+    pick
+}
+
+/// The first edge by sea from the new settlement to a corner of an island that is not its own, or to a goal, at most
+/// four ships away.
+priv fn mareas_bot_first_ship(view: SeatView, settlement: u8) -> u8 {
+    let all = view.public
+    let tide = all.tide()
+    let frame = frame_of(all.buildings.len())
+    let islands = mareas_islands(all.board)
+    let own: u8 = 255
+    for hex in corner_hexes(frame, settlement) {
+        if islands[hex] != 255 { own = islands[hex] }
+    }
+    let far: [u8; 254] = [BOT_TOO_FAR; 254]
+    let first: [u8; 254] = [BOT_NO_EDGE; 254]
+    far[settlement] = 0
+    for steps in 0..4u8 {
+        for corner in 0..corners_on(frame) {
+            if far[corner] != steps { continue }
+            for edge in corner_edges(frame, corner) {
+                let next = edge_far_end(frame, edge, corner)
+                if !mareas_bot_free(all, tide, edge) || far[next] <= steps + 1 { continue }
+                far[next] = steps + 1
+                first[next] = if steps == 0 { edge } else { first[corner] }
+                for hex in corner_hexes(frame, next) {
+                    let there = all.board.hexes[hex]
+                    if there == .Fog || (there.is_land() && islands[hex] != own) { return first[next] }
+                }
+            }
+        }
+    }
+    BOT_NO_EDGE
+}
+
+/// The corsair, if it does more than the robber could: it robs, stops the ships of the others, and frees the own ones.
+priv fn mareas_bot_corsair(b: BotSight, view: SeatView, mut luck: BotLuck) -> Option<Move> {
+    let all = view.public
+    let tide = all.tide()
+    let .Some(now) = tide.corsair else { return .None }
+    let _ = luck.below(2)
+    let best = 60 + bot_robber_best(b, view)
+    if mareas_sails_at(tide.ships, b.seat, now) && !(tide.scene is .Guarida { lair, .. } && lair == now) { best -= 160 }
+    let pick: Option<u8> = .None
+    for hex in 0..all.board.hexes.len().to_u8() {
+        if hex == now || all.board.hexes[hex] != .Sea { continue }
+        let score: i64 = 0
+        let loot: i64 = 0
+        for edge in hex_edges(b.frame, hex) {
+            let .Some(seat) = tide.ships[edge] else { continue }
+            if seat == b.seat {
+                score -= 120
+                continue
+            }
+            let threat = if b.style.beginner { 20 } else { b.threat[seat] }
+            score += threat * 2
+            if b.held[seat] > 0 { loot = std.num.max(loot, threat * 2 + 20) }
+        }
+        if score + loot > best {
+            best = score + loot
+            pick = .Some(hex)
+        }
+    }
+    let .Some(hex) = pick else { return .None }
+    .Some(.Expansion(.Mareas(.MoveCorsair(hex))))
+}

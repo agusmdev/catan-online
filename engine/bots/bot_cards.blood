@@ -83,23 +83,23 @@ priv fn bot_roads_help(b: BotSight, view: SeatView, goals: [BotGoal]) -> bool {
     false
 }
 
-/// The edge for a free road: the first of the goal that needs roads and is worth most (R-DEV-8).
-pub fn bot_free_road(b: BotSight, view: SeatView) -> u8 {
+/// The free road, or the free ship of an expansion: the first of the goal that needs one and is worth most (R-DEV-8).
+pub fn bot_free_road(b: BotSight, view: SeatView) -> Move {
     let best: i64 = 0
-    let pick: Option<u8> = .None
+    let pick: Option<BotGoal> = .None
     for goal in bot_goals(b, view) {
         if goal.roads == 0 { continue }
         let left = if view.public.phase is .RoadBuilding { remaining, .. } { remaining.to_i64() } else { 0 }
         let worth = goal.value * 10 / (10 + std.num.max(goal.roads.to_i64() - left, 0) * 8)
         if worth > best {
             best = worth
-            pick = .Some(goal.edge)
+            pick = .Some(goal)
         }
     }
-    if pick is .Some(edge) { return edge }
+    if pick is .Some(goal) { return if goal.sails { .Expansion(.Mareas(.PlaceShip(goal.edge))) } else { .PlaceRoad(goal.edge) } }
     // Nowhere to go. A road that can be built must be built (R-DEV-9).
     for edge in 0..edges_on(b.frame) {
-        if b.roads[edge].is_none() && edge_joins_network(b.buildings, b.roads, b.seat, edge) { return edge }
+        if b.roads[edge].is_none() && edge_joins_network(b.buildings, b.roads, b.seat, edge) { return .PlaceRoad(edge) }
     }
-    0
+    legal_moves(view).default ?? .PlaceRoad(0)
 }
