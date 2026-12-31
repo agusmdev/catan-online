@@ -69,7 +69,7 @@ export const hand = (terms: Terms) => ({
     /** The same for the pieces of an expansion, whatever they are called. */
     leftOfIt: (value: number) =>
       `Te ${plural(value, { one: 'queda', other: 'quedan' })} ${number(value)}`,
-    noneLeftOfIt: 'Ya usaste todas las que tenías.',
+    noneLeftOfIt: 'No te quedan más.',
     noPlaceForIt: 'Ahora no hay ningún lugar para esto.',
     notNowOrNoPlace: 'Ahora no te alcanza, o no hay ningún lugar para esto.',
     /** "Construir velero", from the button and the title of the row. */

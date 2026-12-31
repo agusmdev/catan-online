@@ -15,6 +15,7 @@ import type { Play } from '@/features/game/screen/table'
 import { Choice } from '@/features/game/trade/SupplyTrade'
 import { GOOD_VALUES, type MurallasCard, type MurallasEdict } from '@/lib/engine/contract'
 import { murallasOf, type OwnMove } from './facts'
+import { RULES } from './rules'
 import { EdictPicture } from './signs'
 import { words } from './texts'
 
@@ -63,9 +64,14 @@ function Feast({ options, onChange }: ChoiceProps) {
 function Scouts({ play, options, onChange }: ChoiceProps) {
   const [chosen, setChosen] = useState<string | null>(null)
   const day = murallasOf(play.view.public)?.raid.day ?? 0
-  const ways = options.flatMap(({ edict, move }) =>
-    edict.type === 'scouts' ? [{ ...edict, key: `${edict.way}${edict.days}`, move }] : []
-  )
+  const ways = options.flatMap(({ edict, move }) => {
+    if (edict.type !== 'scouts') return []
+    const { way, days } = edict
+    const wanted = way === 'back' ? day - days : day + days
+    const end = Math.min(Math.max(wanted, 0), RULES.attackDay - 1)
+    // Two days with only one left are the same as one: that is offered already.
+    return end === wanted ? [{ way, days, end, key: `${way}${days}`, move }] : []
+  })
   return (
     <Choice
       legend={ask.way}
@@ -76,9 +82,9 @@ function Scouts({ play, options, onChange }: ChoiceProps) {
         setChosen(key)
         onChange(ways.find(way => way.key === key)?.move ?? null)
       }}
-      options={ways.map(({ key, way, days }) => {
+      options={ways.map(({ key, way, days, end }) => {
         const name = ask[way](days)
-        const reaches = ask.reaches(way === 'back' ? day - days : day + days)
+        const reaches = ask.reaches(end)
         return {
           value: key,
           label: `${name}. ${reaches}`,
