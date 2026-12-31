@@ -11,7 +11,6 @@ import {
   createGuest,
   expect,
   gamePage,
-  pressUntil,
   registerUser,
   startGame,
   test,
@@ -189,7 +188,7 @@ test.describe('a person at a table of three, on a phone', () => {
     })
     const move = text.pieces['ship-from']
     const start = button(page, t.hand.buy.offerNamed(move.confirm, move.name))
-    await pressUntil(button(page, t.game.screen.actions.build), start)
+    await button(page, t.game.screen.actions.build).click()
     await start.click()
     await expect(gamePage(page).asks(move.ask)).toBeVisible()
     // Choosing the ship needs no confirmation: its new places come at once, and Escape goes back.
@@ -225,10 +224,8 @@ test.describe('a person at a table of three, on a phone', () => {
         resume: { type: 'main', dice: [3, 4] },
       } as State['phase']
     })
-    await pressUntil(
-      button(page, text.pieces.corsair.swap),
-      gamePage(page).asks(text.pieces.corsair.ask)
-    )
+    await button(page, text.pieces.corsair.swap).click()
+    await expect(gamePage(page).asks(text.pieces.corsair.ask)).toBeVisible()
     // Every hex of the sea has a name of its own.
     const names = await gamePage(page).places.evaluateAll(all =>
       all.map(one => one.getAttribute('aria-label'))
@@ -261,7 +258,7 @@ test.describe('a person at a table of three, on a phone', () => {
         },
       } as unknown as State['phase']
     })
-    await pressUntil(button(page, text.choose.take('ore')))
+    await button(page, text.choose.take('ore')).click()
     await expect.poll(() => state().phase.type).toBe('main')
     expect(state().players[0].resources.ore).toBe(1)
     await button(page, t.game.screen.tableTalk).click()
@@ -299,7 +296,7 @@ test.describe('a person at a table of three, on a phone', () => {
       giveCards(prepared, 0, 0)
     })
     const card = t.hand.development.playNamed('road_building')
-    await pressUntil(button(page, t.game.screen.actions.cards(1)), button(page, card))
+    await button(page, t.game.screen.actions.cards(1)).click()
     await button(page, card).click()
     await page
       .getByRole('dialog', { name: t.hand.play.title('road_building') })
@@ -325,7 +322,7 @@ test.describe('a person at a table of three, on a phone', () => {
       giveCards(prepared, 0, 1)
     })
     await expect(thing(page, 'corsair')).toHaveCount(1)
-    await pressUntil(button(page, text.strike.name))
+    await button(page, text.strike.name).click()
     await expect(thing(page, 'corsair')).toHaveCount(0)
     await expect(button(page, text.strike.name)).toHaveCount(0)
     const { scene, corsair } = state().expansion
@@ -347,7 +344,7 @@ test.describe('a person at a table of three, on a phone', () => {
       giveCards(prepared, 0, 1)
     })
     const start = button(page, t.hand.buy.actionNamed('settlement'))
-    await pressUntil(button(page, t.game.screen.actions.build), start)
+    await button(page, t.game.screen.actions.build).click()
     await start.click()
     await place(page, `corner-${there}`).press('Enter')
     await button(page, t.placing.confirmHere.settlement).click()
