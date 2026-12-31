@@ -785,7 +785,8 @@ test.describe('a real game on a wide table', () => {
     const had = { laurels: 1, landmarks: 2, thriving: 2, ruins: 0 }
     await expect(results.getByText(words.seat.result(had))).toBeVisible()
     // Nothing comes any more.
-    await expect(strip(page)).not.toContainText(/ronda/i)
+    await expect(page.getByText(words.siege.campaignShort(7)).first()).toBeAttached()
+    await expect(page.getByText(/por ronda|con otra ronda/i)).toHaveCount(0)
   })
 
   test('after the last campaign whoever leads wins when their turn starts', async ({
