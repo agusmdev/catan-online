@@ -30,13 +30,13 @@ pub fn mareas_chart(scenario: MareasScenario, seats: u64) -> Option<MareasChart>
         .Archipielago => return .None
         .DosOrillas => if large {
             MareasChart {
-                hexes: "~PFW~~h HWMPF~~w FPWHM~~~f ~MFDPHF^~g WHPFM~~~h MWHPW~~p ~~~~~mw"
+                hexes: "~~PFW~h ~HWMPF~w ~FPWHM~~f ~~MFDPHF^g ~WHPFM~~h MWHPW~~p ~~~~~mw"
                 home: [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12]
                 far: [3, 4, 5, 6, 8, 9, 10]
             }
         } else {
             MareasChart {
-                hexes: "~PF~~ HWM~~f FPWH~~g ~MFDP^~h WHPF~~p MW~~~m ~~~~w"
+                hexes: "~~PF~ ~HWM~f ~FPWH~g ~~MFDP^h ~WHPF~p ~MW~~m ~~~~w"
                 home: [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12]
                 far: [4, 5, 8, 9, 10]
             }
@@ -256,7 +256,7 @@ priv fn mareas_ports(letters: Vec<u8>, board: Board, frame: Frame, seats: u64, m
 }
 
 /// What lies on the water: a corsair, a crag and lighthouses are no part of the board.
-priv fn mareas_is_water(letter: u8) -> bool { letter == '~' || letter == '^' || letter == '&' || letter == '!' }
+pub fn mareas_is_water(letter: u8) -> bool { letter == '~' || letter == '^' || letter == '&' || letter == '!' }
 
 /// The terrains of an archipelago, and its discs, from the first to the last that there is room for (R-MAR-8).
 const MAREAS_BAG: str = "DGFPWHMFPWHMFPWHMFPWHMF"

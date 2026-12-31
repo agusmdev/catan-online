@@ -142,6 +142,25 @@ test "R-MAR-1 to R-MAR-8: every board of every scenario is sound, for every numb
     }
 }
 
+test "R-MAR-3 and R-MAR-9: no home island touches a far one, nor the fog" {
+    let touching: Vec<u8> = []
+    let looked: u64 = 0
+    for scenario in MAREAS_SCENARIO_ALL {
+        for seats in [4u64, 6] {
+            let .Some(chart) = mareas_chart(scenario, seats) else { continue }
+            let letters = mareas_letters(chart.hexes)
+            for hex in 0..letters.len().to_u8() {
+                if !mareas_is_home_hex(scenario, seats, hex) { continue }
+                for near in hex_neighbours(frame_of(letters.len()), hex) {
+                    looked += 1
+                    if !mareas_is_home_hex(scenario, seats, near) && !mareas_is_water(letters[near]) { touching.push(hex) }
+                }
+            }
+        }
+    }
+    assert touching.is_empty() && looked > 500
+}
+
 test "R-MAR-8: the islands of an archipelago never touch, and there are several" {
     for seed in 0..12u64 {
         for seats in [4u64, 6] {

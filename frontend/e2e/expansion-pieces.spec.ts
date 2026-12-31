@@ -27,7 +27,7 @@ const build = t.hand.buy.offerNamed(ship.confirm, ship.name)
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const trial = (page: Page) => gamePage(page).places.and(page.locator('[aria-pressed="true"]'))
 /** The north tip of the first land in the first row. Both its edges lie at the sea. */
-const COAST = 1
+const COAST = 2
 
 /**
  * The first of three people in their turn in a game of Mareas, with a settlement on the coast and
