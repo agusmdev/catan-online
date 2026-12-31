@@ -580,9 +580,13 @@
   align-self: stretch;
   max-height: calc(100% - 10.75rem);
 }
-/* There is no other view to choose then, and the sound goes beside the zoom. */
+/* It would lie on the other two: they go beside the zoom. */
 .t3-scene[data-layout='wide']:has(~ .t3-table > [data-status]) [data-board-tools='sound'] {
   bottom: calc(13.5rem + 104px);
+}
+.t3-scene[data-layout='wide']:has(~ .t3-table > [data-status]) [data-board-tools='view'] {
+  bottom: calc(13.5rem + 52px);
+  left: 68px;
 }
 /* The sound is beside the view: the same row, one button further. */
 .t3-scene[data-layout='wide'] [data-board-tools='sound'] {

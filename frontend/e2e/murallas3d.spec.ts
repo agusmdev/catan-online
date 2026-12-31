@@ -139,6 +139,32 @@ test('a banner marches in two steps, and an attack leaves a ruin', async ({ page
   await expect(board).toHaveAttribute('data-view', 'low')
 })
 
+test('without motion an attack leaves nothing of the state before it', async ({ page }) => {
+  test.setTimeout(150_000)
+  await page.setViewportSize({ width: 400, height: 640 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/dev/murallas?momento=turno')
+  const board = page.getByRole('region', { name: t.board.label })
+  const isDrawn = () => expect(page.locator('[data-view=low]')).toBeVisible({ timeout: 90_000 })
+  await isDrawn()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  // The last of them is an attack that ruins a city and sends a banner home.
+  for (let step = 0; step < 11; step++) await button(t.dev.walls.next).click()
+  await expect(board.getByRole('listitem').filter({ hasText: /ruinas/ })).toHaveCount(1)
+  const after = await atRest(page)
+  // A table that is laid anew knows only the newest state.
+  for (const view of ['flat', 'low'] as const) {
+    await button(t.board.view.open).click()
+    await page.getByRole('radio', { name: t.board.view.options[view] }).check()
+    await button(t.common.close).click()
+    if (view === 'flat') await expect(page.locator('[data-view=low]')).toHaveCount(0)
+  }
+  await isDrawn()
+  const anew = await atRest(page)
+  const { x, y, width, height } = (await page.locator('[data-free]').boundingBox())!
+  expect(changed(after, anew, [x, y, x + width, y + height])).toBeLessThan(0.002)
+})
+
 test('only its games download its pieces', async ({ page }) => {
   test.setTimeout(150_000)
   const asked: string[] = []

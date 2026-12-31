@@ -158,7 +158,7 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
         if (left <= perRound) return `Con otra ronda, ${comes}. Con un 7, avanza 1.`
         const pace =
           perRound === 1 ? '1 por ronda o 7' : `${number(perRound)} por ronda y 1 por cada 7`
-        return `${capitalize(comes)} en ${days(left)}: ${pace}.`
+        return `${hasTarget ? 'Ataca en' : 'Quedan'} ${days(left)}: ${pace}.`
       },
       nextShort: (left: number, hasTarget: boolean, perRound: number) => {
         const comes = hasTarget ? 'ataca' : 'pasa'
@@ -173,7 +173,7 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
         `${held ? 'Resistió' : 'Cayó'} (${number(strength)} contra ${number(value)}) ${cityOf(who)}`,
       result: (who: Who, held: boolean, strength: number, value: number) =>
         `${held ? 'Resistió' : 'Cayó'} ${cityOf(who)}: ${number(strength)} contra ${number(value)}`,
-      nobody: `No señaló ninguna ${city.one}: pasa de largo.`,
+      nobody: `Esta vez no va por nadie. Después señalará la ${city.one} con más esplendor.`,
       nobodyShort: `Sin ${city.one} señalada`,
       home: `${raidName} se fue a casa.`,
       homeGoal: (value: number) => `Ahora gana quien tenga ${points(value)} en su turno.`,
@@ -441,8 +441,10 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
         const parts = [
           ...(isNamed ? [`señalada por ${raid.the}`] : []),
           ...(hasWall ? [`con ${wall.one}`] : []),
-          ...(open.length > 0 ? [`barrios: ${listAnd(open.map(one => quarters[one]))}`] : []),
-          ...(own ? [landmarks[own]] : []),
+          ...(open.length > 0
+            ? [`barrios${isRuin ? ' cerrados' : ''}: ${listAnd(open.map(one => quarters[one]))}`]
+            : []),
+          ...(own ? [`${isRuin ? `${landmark.one} cerrado: ` : ''}${landmarks[own]}`] : []),
         ]
         return `${isRuin ? ruin.title : city.title}, ${colour}${parts.map(part => `, ${part}`).join('')}: ${place}`
       },

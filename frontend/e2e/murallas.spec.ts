@@ -293,6 +293,11 @@ test('the board in words names every city and banner', async ({ page }) => {
     board.getByRole('listitem').filter({ hasText: `${t.terms.banner.title} ` })
   ).toHaveCount(await page.locator('[data-banner]').count())
   await expect(board.getByRole('listitem').filter({ hasText: /señalada/ })).toHaveCount(1)
+  // Two ruins with quarters, which are closed there, and one of them with its landmark.
+  await expect(board.getByRole('listitem').filter({ hasText: /barrios cerrados: / })).toHaveCount(2)
+  await expect(
+    board.getByRole('listitem').filter({ hasText: `cerrado: ${words.landmarks.works}` })
+  ).toHaveCount(1)
 })
 
 for (const moment of ['llena', 'seis'] as const) {
@@ -381,6 +386,18 @@ test('with six players the siege takes two lines of a small phone, and no more',
   await page.setViewportSize(PHONE)
   await open(page, 'seis')
   expect((await strip(page).boundingBox())!.height).toBeLessThanOrEqual(48)
+})
+
+test('on a wide table the panel of the siege leaves the tools of the board free', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  for (const moment of ['llena', 'seis']) {
+    await open(page, moment)
+    // A press that something covers fails.
+    for (const tool of await page.locator('[data-board-tools] button:enabled').all())
+      await tool.click({ trial: true })
+  }
 })
 
 test('on a small phone the hand is in the window, and the numbers of a plate are one line', async ({
