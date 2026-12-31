@@ -7,6 +7,9 @@ import { isMeantFor, onceDrawn, SETTLE_MS } from '@/lib/settle'
  * key. What counts is when the player pressed and what they could see then, so it protects as well
  * on a device that draws slowly.
  *
+ * A sheet that a button in the box opens lies elsewhere in the page, but React brings its presses here
+ * too. They are not for the box, whatever changes in it.
+ *
  * @param shown What it means now.
  * @param atFirst What to say when it mounts: true when nothing was in its place before.
  * @param isSteady Whether a press is on something that did not change: see `useSteady`.
@@ -41,7 +44,10 @@ export function usePressGuard(
 
   const isMeant = (event: React.SyntheticEvent) =>
     screen.current.shown === shown && isMeantFor(event, screen.current.since)
+  const isElsewhere = ({ currentTarget, target }: React.SyntheticEvent) =>
+    !(currentTarget as Element).contains(target as Element)
   const press = (event: React.SyntheticEvent) => {
+    if (isElsewhere(event)) return
     pressed.current = { on: isMeant(event) || isSteady(event) ? shown : null }
   }
   const settled = state.shown === shown && state.settled
@@ -49,12 +55,14 @@ export function usePressGuard(
     'aria-disabled': !settled || undefined,
     onPointerDownCapture: press,
     onKeyDownCapture: (event: React.KeyboardEvent) => {
+      if (isElsewhere(event)) return
       if (event.key !== 'Enter' && event.key !== ' ') return
       // A key that stays down presses again and again, also what comes next.
       if (event.repeat) event.preventDefault()
       else press(event)
     },
     onClickCapture: (event: React.MouseEvent) => {
+      if (isElsewhere(event)) return
       // A screen reader clicks without a press before it.
       const began = pressed.current ? pressed.current.on : shown
       pressed.current = null
