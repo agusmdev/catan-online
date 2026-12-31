@@ -2,87 +2,61 @@
   "costs": {
     "road": {"wood": 1, "brick": 1, "wool": 0, "wheat": 0, "ore": 0},
     "settlement": {"wood": 1, "brick": 1, "wool": 1, "wheat": 1, "ore": 0},
-    "wharf": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 2},
-    "ship": {"wood": 1, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
-    "settlers": {"wood": 1, "brick": 1, "wool": 1, "wheat": 1, "ore": 0},
+    "wharf": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 1},
+    "ship": {"wood": 2, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
+    "settlers": {"wood": 0, "brick": 1, "wool": 1, "wheat": 2, "ore": 0},
     "crew": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 1}
   },
   "numbers": {
     "roads": 15,
     "settlements": 5,
     "wharves": 4,
-    "ships": 3,
-    "holds": 2,
+    "ships": 4,
+    "holds": 3,
     "holds_settlers": 2,
     "holds_other": 1,
     "crate_cards": 2,
-    "movement": 4,
-    "wind_movement": 2,
-    "wind_price": 1,
-    "silver_start": 2,
-    "silver_nothing": 1,
-    "silver_most": 50,
-    "card_price": 2,
-    "cards_most": 2,
-    "toll": 1,
-    "rate": 3,
-    "chase_total": 5,
-    "chase_silver": 2,
-    "chart_silver": 1,
-    "bloom_silver": 1,
-    "crates_most": 2,
+    "range": 6,
+    "chart_range": 2,
+    "rate_first": 5,
+    "rate_best": 2,
+    "garrison_most": 3,
+    "harvest": 2,
+    "blooms_first": 2,
+    "blooms_most": 3,
+    "fevers_small": 3,
+    "fevers_large": 5,
+    "fevers_most_small": 4,
+    "fevers_most_large": 6,
     "raiders_small": 1,
     "raiders_large": 2
   },
-  "milestones": {"charts": [3, 6, 10], "dens": [1, 3, 5], "blooms": [1, 3, 5], "trust": [1, 3, 5]},
+  "milestones": {"charts": [4, 7, 11], "cures": [2, 4, 6, 9]},
   "scenarios": {
     "first_light": {
-      "missions": ["charts"],
+      "missions": ["charts", "trust"],
       "raiders": false,
       "points": 11,
       "maps": {
         "small": {
           "rows": ["nnnnnn", "n.....n", "n.hhhh.n", "n.hhhhh.n", "n.hhhh.n", "n.....n", "nnnnnn"],
-          "pools": {"near": {"sea": 6, "land": 16, "den": 0, "village": 0, "grove": 0}}
+          "pools": {"near": {"sea": 5, "land": 13, "den": 0, "village": 4, "grove": 0}}
         },
         "large": {
           "rows": [
             "nnnnnnnn", "n.......n", "n.hhhhhh.n", "n.hhhhhhh.n", "n.hhhhhh.n", "n.......n", "nnnnnnnn"
           ],
-          "pools": {"near": {"sea": 7, "land": 19, "den": 0, "village": 0, "grove": 0}}
-        }
-      }
-    },
-    "watchfires": {
-      "missions": ["dens"],
-      "raiders": true,
-      "points": 12,
-      "maps": {
-        "small": {
-          "rows": ["hh...f", "hh.nn.f", "hhh.n.ff", "hhh.n...f", "hhh.n.ff", "hh.nn.f", "hh...f"],
-          "pools": {
-            "near": {"sea": 1, "land": 5, "den": 1, "village": 0, "grove": 0},
-            "far": {"sea": 1, "land": 4, "den": 4, "village": 0, "grove": 0}
-          }
-        },
-        "large": {
-          "rows": [
-            "h.....ff", "hhh.nn..f", "hhhh.n.fff", "hhhh.nn...f", "hhhh.n.fff", "hhh.nn..f", "h.....ff"
-          ],
-          "pools": {
-            "near": {"sea": 1, "land": 6, "den": 1, "village": 0, "grove": 0},
-            "far": {"sea": 1, "land": 6, "den": 6, "village": 0, "grove": 0}
-          }
+          "pools": {"near": {"sea": 7, "land": 15, "den": 0, "village": 4, "grove": 0}}
         }
       }
     },
     "moon_gardens": {
-      "missions": ["blooms", "charts"],
-      "raiders": true,
-      "points": 14,
+      "missions": ["cures", "charts"],
+      "raiders": false,
+      "points": 9,
       "maps": {
         "small": {
-          "rows": [".hhhh.", "n.hhh.n", "n.f..f.n", "f...S...f", "n.f..f.n", "n.hhh.n", ".hhhh."],
+          "rows": [".hhhh.", "n.hhh.n", "n.f..f.n", "f.......f", "n.f..f.n", "n.hhh.n", ".hhhh."],
           "pools": {
             "near": {"sea": 1, "land": 6, "den": 0, "village": 0, "grove": 1},
             "far": {"sea": 0, "land": 3, "den": 0, "village": 0, "grove": 3}
@@ -90,7 +64,7 @@
         },
         "large": {
           "rows": [
-            "n.hhhh.n", "n.hhhhh.n", "n.f.ff.f.n", "n....S....n", "n.f....f.n", "n.hhhhh.n", "n.hhhh.n"
+            "n.hhhh.n", "n.hhhhh.n", "n.f.ff.f.n", "n.........n", "n.f....f.n", "n.hhhhh.n", "n.hhhh.n"
           ],
           "pools": {
             "near": {"sea": 2, "land": 11, "den": 0, "village": 0, "grove": 1},
@@ -102,7 +76,7 @@
     "four_hearths": {
       "missions": ["trust", "dens"],
       "raiders": true,
-      "points": 15,
+      "points": 11,
       "maps": {
         "small": {
           "rows": ["ff..ff", "f..h..f", "n.hhhh.n", "n.hhhhh.n", "n.hhhh.n", "f..h..f", "ff..ff"],
@@ -122,25 +96,48 @@
         }
       }
     },
-    "whole_horizon": {
-      "missions": ["charts", "dens", "blooms", "trust"],
+    "watchfires": {
+      "missions": ["dens", "cures"],
       "raiders": true,
-      "points": 17,
+      "points": 9,
       "maps": {
         "small": {
-          "rows": ["f.ff.f", "f.f.f.f", "n.f..f.n", "n...S...n", ".hhhhhh.", ".hhhhh.", "nhhhhn"],
+          "rows": ["f..fhh", ".f.hhh.", "f...hh.f", "f.n...n.f", "f.hh...f", ".hhh.f.", "hhf..f"],
           "pools": {
-            "near": {"sea": 0, "land": 2, "den": 2, "village": 1, "grove": 1},
-            "far": {"sea": 0, "land": 3, "den": 2, "village": 3, "grove": 2}
+            "near": {"sea": 0, "land": 1, "den": 0, "village": 0, "grove": 1},
+            "far": {"sea": 2, "land": 4, "den": 4, "village": 0, "grove": 2}
           }
         },
         "large": {
           "rows": [
-            "ffffffff", "f.......f", "n.f.S..f.n", "n..hhhhh..n", "n.hhhhhh.n", "n.hhhhh.n", "n......n"
+            "f.ff.hh.", ".f...hhh.", "f..n.hhh.f", "f.f.h.h.f.f", "f.hhh.n..f", ".hhh...f.", ".hh.ff.f"
           ],
           "pools": {
-            "near": {"sea": 1, "land": 4, "den": 3, "village": 1, "grove": 1},
-            "far": {"sea": 0, "land": 4, "den": 3, "village": 3, "grove": 2}
+            "near": {"sea": 0, "land": 1, "den": 0, "village": 0, "grove": 1},
+            "far": {"sea": 2, "land": 6, "den": 6, "village": 0, "grove": 2}
+          }
+        }
+      }
+    },
+    "whole_horizon": {
+      "missions": ["charts", "trust", "cures"],
+      "raiders": true,
+      "points": 12,
+      "maps": {
+        "small": {
+          "rows": ["f.ff.f", "f.f.f.f", "n.f..f.n", "n.......n", ".hhhhhh.", ".hhhhh.", "nhhhhn"],
+          "pools": {
+            "near": {"sea": 0, "land": 4, "den": 0, "village": 1, "grove": 1},
+            "far": {"sea": 1, "land": 4, "den": 0, "village": 3, "grove": 2}
+          }
+        },
+        "large": {
+          "rows": [
+            "ffffffff", "f.......f", "n.f....f.n", "n..hhhhh..n", "n.hhhhhh.n", "n.hhhhh.n", "n......n"
+          ],
+          "pools": {
+            "near": {"sea": 1, "land": 7, "den": 0, "village": 1, "grove": 1},
+            "far": {"sea": 0, "land": 7, "den": 0, "village": 3, "grove": 2}
           }
         }
       }

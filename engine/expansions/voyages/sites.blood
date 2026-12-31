@@ -1,4 +1,4 @@
-/// Dens, villages, groves and the infirmary (R-VOY-55 to R-VOY-72). A ship reaches a site from any hex next to it.
+/// Dens, villages and groves (R-VOY-152 to R-VOY-161). A ship reaches a site from any hex next to it.
 namespace engine
 
 /// Whether the ship exists and is next to the hex.
@@ -12,81 +12,138 @@ priv fn voyages_has(view: SeatView, game: VoyagesGame, ship: u8, cargo: VoyagesC
     ship < ships.len() && voyages_aboard(ships[ship], cargo) > 0
 }
 
+priv fn voyages_has_room(view: SeatView, game: VoyagesGame, ship: u8) -> bool { voyages_load_of(game.players[view.seat].ships[ship]) + VOYAGES_HOLDS_OTHER <= VOYAGES_HOLDS }
+
 priv fn voyages_off_board(view: SeatView, hex: u8) -> bool { hex >= view.public.board.hexes.len() }
 
 // ---- Dens ----
 
+/// Crews on all ships of a player next to the hex.
+pub fn voyages_crews_beside(player: VoyagesPlayer, hexes: u8, hex: u8) -> u8 {
+    let crews: u8 = 0
+    for ship in player.ships {
+        if voyages_around(hexes, hex).has(ship.hex) { crews += voyages_aboard(ship, .Crew) }
+    }
+    crews
+}
+
+pub fn voyages_storm_check(view: SeatView, game: VoyagesGame, hex: u8) -> Checks {
+    if voyages_off_board(view, hex) { return Checks { malformed_move: .Some("O-MOVE-1") } }
+    let .Den { holder, crews, .. } = view.public.board.hexes[hex] else { return Checks { illegal_target: .Some("R-VOY-153") } }
+    let attack = voyages_crews_beside(game.players[view.seat], view.public.board.hexes.len().to_u8(), hex)
+    Checks { illegal_target: broken(holder == .Some(view.seat) || attack <= crews, "R-VOY-153") }
+}
+
+/// The garrison and as many of the attackers are gone, and the others go ashore while there is room (R-VOY-153).
+pub fn voyages_storm(mut s: Step, mut part: VoyagesPart, hex: u8) {
+    let .Den { terrain, number, holder, crews } = s.state.board.hexes[hex] else { return }
+    let size = s.state.board.hexes.len().to_u8()
+    let attack = voyages_crews_beside(part.game.players[s.seat], size, hex)
+    let garrison = std.num.min(attack - crews, VOYAGES_GARRISON_MOST)
+    let leaving = crews + garrison
+    for ship in 0..part.game.players[s.seat].ships.len().to_u8() {
+        while leaving > 0 && voyages_around(size, hex).has(part.game.players[s.seat].ships[ship].hex) && voyages_aboard(part.game.players[s.seat].ships[ship], .Crew) > 0 {
+            voyages_unload(mut part, s.seat, ship, .Crew)
+            leaving -= 1
+        }
+    }
+    s.state.board.hexes[hex] = .Den { terrain, number, holder: .Some(s.seat), crews: garrison }
+    voyages_tell(mut s, .DenStormed { seat: s.seat, hex, loser: holder, spent: crews, crews: garrison })
+}
+
 pub fn voyages_land_crew_check(view: SeatView, game: VoyagesGame, ship: u8, hex: u8) -> Checks {
     if voyages_off_board(view, hex) { return Checks { malformed_move: .Some("O-MOVE-1") } }
-    let fits = view.public.board.hexes[hex] is .Den { .. } && voyages_next_to(view, game, ship, hex) && voyages_has(view, game, ship, .Crew)
-    Checks { illegal_target: broken(!fits, "R-VOY-56") }
+    let own = view.public.board.hexes[hex] is .Den { holder, crews, .. } && holder == .Some(view.seat) && crews < VOYAGES_GARRISON_MOST
+    Checks { illegal_target: broken(!own || !voyages_next_to(view, game, ship, hex) || !voyages_has(view, game, ship, .Crew), "R-VOY-154") }
 }
 
 pub fn voyages_land_crew(mut s: Step, mut part: VoyagesPart, ship: u8, hex: u8) {
-    let .Den { terrain, number, strength, crews } = s.state.board.hexes[hex] else { return }
+    let .Den { terrain, number, holder, crews } = s.state.board.hexes[hex] else { return }
     voyages_unload(mut part, s.seat, ship, .Crew)
+    s.state.board.hexes[hex] = .Den { terrain, number, holder, crews: crews + 1 }
     voyages_tell(mut s, .CrewLanded { seat: s.seat, ship, hex })
-    let there = crews
-    there[s.seat] += 1
-    let all: u8 = 0
-    let most: u8 = 0
-    for count in there {
-        all += count
-        most = std.num.max(most, count)
-    }
-    if all < strength {
-        s.state.board.hexes[hex] = .Den { terrain, number, strength, crews: there }
-        return
-    }
-    // It falls (R-VOY-57), and is land from now on (R-VOY-58).
-    s.state.board.hexes[hex] = .Land { terrain, number }
-    let seats = s.state.seats()
-    let winners: Vec<VoyagesStepsWon> = []
-    for seat in 0..seats {
-        if there[seat] > 0 { winners.push(VoyagesStepsWon { seat, steps: if there[seat] == most { 2 } else { 1 } }) }
-    }
-    voyages_tell(mut s, .DenFell { seat: s.seat, hex, winners: winners.clone() })
-    // Clockwise from who landed the last crew, so that one banner has one taker.
-    for i in 0..seats {
-        let seat = (s.seat + i) % seats
-        for one in winners {
-            if one.seat == seat { voyages_advance(mut s, mut part, seat, .Dens, one.steps) }
-        }
-    }
 }
 
 // ---- Villages ----
 
 pub fn voyages_give_crate_check(view: SeatView, game: VoyagesGame, ship: u8, hex: u8) -> Checks {
     if voyages_off_board(view, hex) { return Checks { malformed_move: .Some("O-MOVE-1") } }
-    let .Village { people, wants } = view.public.board.hexes[hex] else { return Checks { illegal_target: .Some("R-VOY-62") } }
-    let fits = voyages_next_to(view, game, ship, hex) && voyages_has(view, game, ship, .Crate(wants)) && game.players[view.seat].crates.by[people.index()] < VOYAGES_CRATES_MOST
-    Checks { illegal_target: broken(!fits, "R-VOY-62") }
+    let .Village { people, wants } = view.public.board.hexes[hex] else { return Checks { illegal_target: .Some("R-VOY-158") } }
+    let fits = voyages_next_to(view, game, ship, hex) && voyages_has(view, game, ship, .Crate(wants)) && !voyages_is_owed(view, game, people)
+    Checks { illegal_target: broken(!fits, "R-VOY-158") }
 }
 
 pub fn voyages_give_crate(mut s: Step, mut part: VoyagesPart, ship: u8, hex: u8) {
     let .Village { people, wants } = s.state.board.hexes[hex] else { return }
     voyages_unload(mut part, s.seat, ship, .Crate(wants))
-    let befriended = !voyages_is_friend(part.game.players[s.seat], people)
-    part.game.players[s.seat].crates.by[people.index()] += 1
-    voyages_tell(mut s, .CrateGiven { seat: s.seat, ship, hex, people, befriended })
-    if befriended && people == .Nerevi {
-        // What the Nerevi teach works at once (R-VOY-66).
-        for one in 0..part.game.players[s.seat].ships.len().to_u8() {
-            voyages_set_sailing(mut s, one) { now => if now.stopped { now } else { VoyagesSailing { movement: now.movement + 1, ..now } } }
-        }
+    let given = part.game.players[s.seat].crates.by[people.index()]
+    part.game.players[s.seat].crates.by[people.index()] = voyages_counted(given, 1)
+    part.game.players[s.seat].favours.by[people.index()] = 1
+    let next = RESOURCE_ALL[(wants.index() + 1) % 5]
+    s.state.board.hexes[hex] = .Village { people, wants: next }
+    voyages_tell(mut s, .CrateGiven { seat: s.seat, ship, hex, people, is_first: given == 0, wants: next })
+}
+
+// ---- Favours (R-VOY-159) ----
+
+priv fn voyages_is_owed(view: SeatView, game: VoyagesGame, people: VoyagesPeople) -> bool { game.players[view.seat].favours.by[people.index()] > 0 }
+
+priv fn voyages_use_favour(mut s: Step, mut part: VoyagesPart, people: VoyagesPeople, ship: Option<u8>, cards: ResourceCounts) {
+    part.game.players[s.seat].favours.by[people.index()] = 0
+    voyages_tell(mut s, .FavourUsed { seat: s.seat, people, ship, cards })
+}
+
+pub fn voyages_ask_nerevi_check(view: SeatView, game: VoyagesGame, ship: u8) -> Checks {
+    let fits = voyages_is_owed(view, game, .Nerevi) && !voyages_no_ship(view, game, ship) && game.players[view.seat].ships[ship].sailed > 0
+    Checks { illegal_target: broken(!fits, "R-VOY-159") }
+}
+
+pub fn voyages_ask_nerevi(mut s: Step, mut part: VoyagesPart, ship: u8) {
+    part.game.players[s.seat].ships[ship].sailed = 0
+    voyages_use_favour(mut s, mut part, .Nerevi, .Some(ship), NO_CARDS)
+}
+
+pub fn voyages_ask_oskani_check(view: SeatView, game: VoyagesGame, ship: u8) -> Checks {
+    let fits = voyages_is_owed(view, game, .Oskani) && !voyages_no_ship(view, game, ship) && voyages_has_room(view, game, ship)
+    Checks { illegal_target: broken(!fits, "R-VOY-159") }
+}
+
+pub fn voyages_ask_oskani(mut s: Step, mut part: VoyagesPart, ship: u8, resource: Resource) {
+    part.game.players[s.seat].ships[ship].cargo.push(.Crate(resource))
+    voyages_use_favour(mut s, mut part, .Oskani, .Some(ship), VoyagesGoods.Crate(resource).cost())
+}
+
+pub fn voyages_ask_veluma_check(view: SeatView, game: VoyagesGame, resource: Resource) -> Checks {
+    Checks {
+        illegal_target: broken(!voyages_is_owed(view, game, .Veluma), "R-VOY-159")
+        supply_empty: broken(view.public.supply.by[resource.index()] == .None, "R-VOY-159")
     }
-    voyages_advance(mut s, mut part, s.seat, .Trust, 1)
+}
+
+pub fn voyages_ask_veluma(mut s: Step, mut part: VoyagesPart, resource: Resource) {
+    let cards = cards_of(resource.card(), std.num.min(s.state.supply.of(resource.card()), VOYAGES_HARVEST))
+    s.state.receive(s.seat, cards)
+    voyages_use_favour(mut s, mut part, .Veluma, .None, cards)
+}
+
+pub fn voyages_ask_tirrun_check(view: SeatView, game: VoyagesGame, hex: u8) -> Checks {
+    if voyages_off_board(view, hex) { return Checks { malformed_move: .Some("O-MOVE-1") } }
+    let fits = voyages_is_owed(view, game, .Tirrun) && view.public.board.hexes[hex] == .Uncharted
+    Checks { illegal_target: broken(!fits, "R-VOY-159") }
+}
+
+pub fn voyages_ask_tirrun(mut s: Step, mut part: VoyagesPart, hex: u8) {
+    voyages_use_favour(mut s, mut part, .Tirrun, .None, NO_CARDS)
+    voyages_chart(mut s, mut part, [hex])
 }
 
 // ---- Moonblooms ----
 
 pub fn voyages_pick_bloom_check(view: SeatView, game: VoyagesGame, ship: u8, hex: u8) -> Checks {
     if voyages_off_board(view, hex) { return Checks { malformed_move: .Some("O-MOVE-1") } }
-    let .Grove { blooms } = view.public.board.hexes[hex] else { return Checks { illegal_target: .Some("R-VOY-71") } }
-    if !voyages_next_to(view, game, ship, hex) || blooms == 0 { return Checks { illegal_target: .Some("R-VOY-71") } }
-    let own = game.players[view.seat]
-    Checks { illegal_target: broken(voyages_load_of(own.ships[ship]) + VOYAGES_HOLDS_OTHER > voyages_holds(own), "R-VOY-71") }
+    let .Grove { blooms } = view.public.board.hexes[hex] else { return Checks { illegal_target: .Some("R-VOY-160") } }
+    let fits = blooms > 0 && voyages_next_to(view, game, ship, hex) && voyages_has_room(view, game, ship)
+    Checks { illegal_target: broken(!fits, "R-VOY-160") }
 }
 
 pub fn voyages_pick_bloom(mut s: Step, mut part: VoyagesPart, ship: u8, hex: u8) {
@@ -96,18 +153,26 @@ pub fn voyages_pick_bloom(mut s: Step, mut part: VoyagesPart, ship: u8, hex: u8)
     voyages_tell(mut s, .BloomPicked { seat: s.seat, ship, hex })
 }
 
-pub fn voyages_deliver_bloom_check(view: SeatView, game: VoyagesGame, ship: u8) -> Checks {
-    if !voyages_has(view, game, ship, .Bloom) { return Checks { illegal_target: .Some("R-VOY-72") } }
-    let there = false
-    for hex in voyages_around(view.public.board.hexes.len().to_u8(), game.players[view.seat].ships[ship].hex) {
-        if view.public.board.hexes[hex] == .Infirmary { there = true }
-    }
-    Checks { illegal_target: broken(!there, "R-VOY-72") }
+pub fn voyages_cure_check(view: SeatView, game: VoyagesGame, ship: u8, hex: u8) -> Checks {
+    if voyages_off_board(view, hex) { return Checks { malformed_move: .Some("O-MOVE-1") } }
+    let fits = game.fevers.contains(hex) && voyages_next_to(view, game, ship, hex) && voyages_has(view, game, ship, .Bloom)
+    Checks { illegal_target: broken(!fits, "R-VOY-161") }
 }
 
-pub fn voyages_deliver_bloom(mut s: Step, mut part: VoyagesPart, ship: u8) {
+/// One step for each player who lives there, or one if nobody does (R-VOY-161).
+pub fn voyages_cure_steps(buildings: [Option<Building>], hex: u8) -> u8 {
+    let there: Vec<u8> = []
+    for corner in hex_corners(frame_of(buildings.len()), hex) {
+        if buildings[corner] is .Some(building) && !there.contains(building.seat) { there.push(building.seat) }
+    }
+    std.num.max(there.len().to_u8(), 1)
+}
+
+pub fn voyages_cure(mut s: Step, mut part: VoyagesPart, ship: u8, hex: u8) {
     voyages_unload(mut part, s.seat, ship, .Bloom)
-    let silver = voyages_pay_silver(mut part, s.seat, VOYAGES_BLOOM_SILVER)
-    voyages_tell(mut s, .BloomDelivered { seat: s.seat, ship, silver })
-    voyages_advance(mut s, mut part, s.seat, .Blooms, 1)
+    let left: Vec<u8> = [one for one in part.game.fevers if one != hex]
+    part.game.fevers = left
+    let steps = voyages_cure_steps(s.state.buildings, hex)
+    part.game.players[s.seat].cures = voyages_counted(part.game.players[s.seat].cures, steps)
+    voyages_tell(mut s, .Cured { seat: s.seat, ship, hex, steps })
 }

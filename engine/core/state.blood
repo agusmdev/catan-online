@@ -82,7 +82,7 @@ pub fn pieces_on_board(buildings: [Option<Building>], roads: [Option<u8>], seat:
     }
     for spot in buildings {
         if spot == .Some(Building { seat, piece: .Settlement }) { on.settlements += 1 }
-        // A wharf takes the place of the city (R-VOY-1): no game has both.
+        // A wharf takes the place of the city (R-VOY-101): no game has both.
         if spot == .Some(Building { seat, piece: .City }) || spot == .Some(Building { seat, piece: .Wharf }) { on.cities += 1 }
     }
     on

@@ -1,4 +1,0 @@
-{
-  "type": "expansion",
-  "move": {"type": "voyages", "move": {"type": "throw_away", "ship": 0, "cargo": {"type": "settlers"}}}
-}
