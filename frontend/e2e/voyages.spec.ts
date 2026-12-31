@@ -14,6 +14,7 @@ const text = t.voyages
 /** The parts of a view that this spec changes. */
 interface View {
   seat: number
+  own: { resources: Record<string, number> }
   public: {
     board: { hexes: object[] }
     players: object[]
@@ -125,4 +126,35 @@ test('the player chooses whom the raider robs', async ({ page }) => {
   await expect(buttons).toHaveCount(3)
   await buttons.last().click()
   await expect.poll(() => lastMove(page)).toEqual({ type: 'raid', seat: 3 })
+})
+
+/** Chooses a place on the board with the keyboard, which a person who does not see it uses too. */
+async function choose(page: Page, place: string) {
+  await page.locator(`[data-target="${place}"]`).focus()
+  await page.keyboard.press('Enter')
+}
+
+test('a ship sails to the hex that the player chooses', async ({ page }) => {
+  await open(page, viewOf(7))
+  // Only ship 1 can go on, so nobody asks which.
+  await expect(page.getByText(text.piece.sail.ask)).toBeVisible()
+  await choose(page, 'hex-28')
+  await page.getByRole('button', { name: t.placing.here(text.piece.sail.confirm) }).click()
+  await expect.poll(() => lastMove(page)).toEqual({ type: 'sail', ship: 1, hex: 28 })
+})
+
+test('the panel for building has what this game has, and says what a piece needs', async ({
+  page,
+}) => {
+  const view = building(0)
+  Object.assign(view.own.resources, { wood: 3, brick: 3, wool: 3, wheat: 3, ore: 3 })
+  await open(page, view)
+  await page.getByRole('button', { name: t.game.screen.actions.build }).click()
+  const { name, needs } = text.piece
+  for (const piece of [name.wharf, name.ship, name.settlers, name.crew]) {
+    await expect(page.getByText(piece, { exact: true })).toBeVisible()
+  }
+  await expect(page.getByText(needs.wharf)).toBeVisible()
+  await expect(page.getByText(t.hand.buy.item('city'), { exact: true })).toHaveCount(0)
+  await expect(page.getByText(t.hand.buy.item('development'), { exact: true })).toHaveCount(0)
 })

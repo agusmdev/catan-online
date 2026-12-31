@@ -42,31 +42,33 @@ export function offersOf(view: SeatView, moves: Moves): ExpansionOffer[] {
   if (!hasExpansion(view)) return []
   const { pieces } = partsOf(view.public.expansion)
   if (!pieces) return []
-  return pieces.offers(view, moves).map(({ piece, name, icon, cost: asked, left = null }) => {
-    const cards = typeof asked === 'string' ? NO_RESOURCES : { ...NO_RESOURCES, ...asked }
-    const missing = mapResources(resource =>
-      Math.max(0, cards[resource] - view.own.resources[resource])
-    )
-    const text = t.hand.buy
-    return {
-      piece: expansionPiece(piece),
-      name,
-      icon,
-      cost: cards,
-      price: typeof asked === 'string' ? asked : totalOf(cards) === 0 ? t.placing.free : null,
-      missing,
-      left,
-      possible: pieces.places(piece, moves, view).length > 0,
-      reason:
-        left === 0
-          ? text.noneLeftOfIt
-          : totalOf(missing) > 0
-            ? text.missing(missing)
-            : typeof asked === 'string'
-              ? text.notNowOrNoPlace
-              : text.noPlaceForIt,
-    }
-  })
+  return pieces
+    .offers(view, moves)
+    .map(({ piece, name, icon, cost: asked, left = null, needs }) => {
+      const cards = typeof asked === 'string' ? NO_RESOURCES : { ...NO_RESOURCES, ...asked }
+      const missing = mapResources(resource =>
+        Math.max(0, cards[resource] - view.own.resources[resource])
+      )
+      const text = t.hand.buy
+      return {
+        piece: expansionPiece(piece),
+        name,
+        icon,
+        cost: cards,
+        price: typeof asked === 'string' ? asked : totalOf(cards) === 0 ? t.placing.free : null,
+        missing,
+        left,
+        possible: pieces.places(piece, moves, view).length > 0,
+        reason:
+          left === 0
+            ? text.noneLeftOfIt
+            : totalOf(missing) > 0
+              ? text.missing(missing)
+              : typeof asked === 'string'
+                ? text.notNowOrNoPlace
+                : (needs ?? text.noPlaceForIt),
+      }
+    })
 }
 
 /** The piece of the expansion that the phase asks for, or null. */

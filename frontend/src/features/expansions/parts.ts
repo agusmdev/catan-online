@@ -45,6 +45,8 @@ export interface PieceOffer {
   cost: Partial<ResourceCounts> | string
   /** How many the player still has, if they can run out. */
   left?: number
+  /** What it needs on the board, for when it has no place: "Necesitas un embarcadero". */
+  needs?: string
 }
 
 /** A place on the board, and the piece of the expansion that it is about. */

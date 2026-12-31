@@ -114,6 +114,11 @@ export const voyages = (terms: Terms) => {
         settlers: terms.settlers.title,
         crew: terms.crew.title,
       },
+      needs: {
+        wharf: `Necesitas ${terms.settlement.a} en la costa.`,
+        ship: `Necesitas ${terms.wharf.a} con mar libre al lado.`,
+        load: `Necesitas ${terms.voyager.a} con espacio junto a ${terms.wharf.a}.`,
+      },
       crateOf: (resource: ResourceCode) => `${terms.crate.title} de ${terms[resource].one}`,
       wharf: {
         ask: `Elige qué ${terms.settlement.one} será ${terms.wharf.one}`,

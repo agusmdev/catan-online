@@ -130,6 +130,7 @@ const crateOf = (resource: Resource): PieceOffer => ({
   name: text.crateOf(resource),
   icon: ICON.crate,
   cost: { [resource]: NUMBERS.crate_cards },
+  needs: text.needs.load,
 })
 
 function offers({ seat, own, public: { buildings, expansion } }: View): PieceOffer[] {
@@ -140,6 +141,7 @@ function offers({ seat, own, public: { buildings, expansion } }: View): PieceOff
     name: text.name[piece],
     icon: ICON[piece],
     cost: COSTS[piece],
+    needs: text.needs[piece === 'crew' || piece === 'settlers' ? 'load' : piece],
     ...(left !== undefined && { left }),
   })
   return [

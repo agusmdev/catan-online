@@ -87,7 +87,7 @@ export function PlacingBar({ view, placing, below, beside, aside }: PlacingBarPr
           <span className="text-muted-foreground">{text.free}</span>
         ) : null
       }
-      hint={isWaiting ? undefined : hintFor(view)}
+      hint={isWaiting ? undefined : hintFor(view, piece)}
       onCancel={selection || optional ? cancel : undefined}
       cancelLabel={isLaterStep ? text.back : undefined}
       onConfirm={selection ? confirm : undefined}
@@ -128,10 +128,10 @@ function ask(view: SeatView, piece: keyof typeof text.ask & Piece): string {
   return text.ask[piece]
 }
 
-function hintFor(view: SeatView): string | undefined {
+function hintFor(view: SeatView, piece: Piece): string | undefined {
   const { phase } = view.public
   if (phase.type === 'setup_settlement') return text.hint.setupSettlement(phase.round)
-  if (phase.type === 'setup_road') return text.hint.setupRoad
+  if (phase.type === 'setup_road' && piece === 'road') return text.hint.setupRoad
   if (phase.type === 'road_building') return text.hint.freeRoads(freeRoads(view, phase))
 }
 
