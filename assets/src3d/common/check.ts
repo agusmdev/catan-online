@@ -67,7 +67,7 @@ export function measure(node: Node, rule: Rule | undefined): { shape: Shape; pro
       }
       radius = Math.max(radius, Math.hypot(point[0], point[2]))
     }
-    if (!rule?.tile) continue
+    if (!rule?.tile && !rule?.clear) continue
     // Corners alone would miss a roof that crosses a free place, so walk over each triangle.
     for (let i = 0; i < index.getCount(); i += 3) {
       const [a, b, c] = [0, 1, 2].map(k => index.getScalar(i + k) * 3)
@@ -122,6 +122,8 @@ export async function check(only: string[] = []) {
   const io = await reader()
   const problems: string[] = []
   const total = { low: 0, high: 0 }
+  /** What only the games of an expansion load, on top of the rest. */
+  const extra = new Map<string, { low: number; high: number }>()
   const seen = new Map<string, string>()
   const together = new Map<string, number>()
   const files = existsSync(FILES) ? readdirSync(FILES).filter(f => f.endsWith('.glb')).sort() : []
@@ -134,7 +136,14 @@ export async function check(only: string[] = []) {
     const root = doc.getRoot()
     const nodes = root.listNodes()
     const sample = nodes.every(n => ruleOf(n.getName())?.sample)
-    if (!sample) total[low ? 'low' : 'high'] += kb
+    const expansions = new Set(nodes.map(n => ruleOf(n.getName())?.expansion as string | undefined))
+    const [expansion] = expansions
+    if (expansions.size > 1) say('it mixes nodes of an expansion with others: the games without it would load them too')
+    if (expansion) {
+      const sum = extra.get(expansion) ?? { low: 0, high: 0 }
+      sum[low ? 'low' : 'high'] += kb
+      extra.set(expansion, sum)
+    } else if (!sample) total[low ? 'low' : 'high'] += kb
     if (only.length && !only.includes(family)) continue
     if (!existsSync(join(SRC3D, family, 'build.py'))) say(`there is no assets/src3d/${family}/build.py`)
     if (!files.includes(low ? `${family}.glb` : `${family}.low.glb`)) say('its other level is missing: run assets/pack3d')
@@ -196,6 +205,11 @@ export async function check(only: string[] = []) {
   for (const level of ['low', 'high'] as const) {
     console.log(`  ${`all models, ${level}`.padEnd(24)} ${total[level].toFixed(0).padStart(5)} KB of ${contract.downloadKB[level]}`)
     if (total[level] > contract.downloadKB[level]) problems.push(`all models of the ${level} level: ${total[level].toFixed(0)} KB, the limit is ${contract.downloadKB[level]} KB`)
+    for (const [name, sum] of extra) {
+      const limit = contract.expansionKB[name as keyof typeof contract.expansionKB][level]
+      console.log(`  ${`and with ${name}, ${level}`.padEnd(24)} ${(total[level] + sum[level]).toFixed(0).padStart(5)} KB, ${sum[level].toFixed(0)} KB of ${limit} more`)
+      if (sum[level] > limit) problems.push(`the models of ${name}, ${level} level: ${sum[level].toFixed(0)} KB, the limit is ${limit} KB`)
+    }
   }
   // Raw material from others must be named in the list of licences, with the word CC0 on its line.
   const licences = readFileSync(join(ROOT, 'assets/LICENSES.md'), 'utf8').split('\n')
