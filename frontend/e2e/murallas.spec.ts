@@ -461,6 +461,10 @@ test('on a small phone the hand is in the window, and the numbers of a plate are
   page,
 }) => {
   await page.setViewportSize(PHONE)
+  // The style of the row looks for the note, so a player with nothing to say has one too.
+  await open(page, 'tranquila')
+  await expect(page.locator('.t3-stats')).toHaveCount(2)
+  await expect(page.locator('.t3-stats [data-note="spare"]')).toHaveCount(2)
   for (const moment of ['turno', 'llena', 'seis', 'mirar']) {
     await open(page, moment)
     const rows = await page
