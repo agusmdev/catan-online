@@ -276,6 +276,7 @@ test "R-VOY-135, R-VOY-136: cargo needs room, an own building and its price" {
     assert sea_ask(sea_raider_at(state, 8), .Load { ship: 0, cargo: .Crew }) == "illegal_target R-VOY-135"
     // Nobody hires crews where they are of no use.
     assert sea_ask(sea_main(.FirstLight), .Load { ship: 0, cargo: .Crew }) == "illegal_target R-VOY-135"
+    assert sea_ask(sea_main(.Watchfires), .Load { ship: 0, cargo: .Crate(.Wool) }) == "illegal_target R-VOY-135"
     let crate = sea_do(state, .Load { ship: 0, cargo: .Crate(.Wool) })?.state
     assert crate.players[0].resources.of(.Wool) == 2
     let two = sea_do(crate, .Load { ship: 0, cargo: .Crate(.Wool) })?.state

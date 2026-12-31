@@ -5,10 +5,13 @@ import { boardStyle, Sprite, UNIT } from '@/features/board/Sprite'
 import { BOARD_ART, pictureUrl, type Density, type SpriteName } from '@/lib/art'
 import type { PublicView } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
+import { RESOURCE_OF } from './terrain'
 import { leavingRaider, leavingShip, onSea, sickbed } from './pieces'
 import { SignOnHex } from './SignOnHex'
 
 const ART = BOARD_ART.voyages
+/** What a den gives lies beside its number, from where a village has its plaque. */
+const DEN_SIGN = { x: 0.3, y: -0.39 }
 type Spot = readonly [x: number, y: number, scale: number]
 
 /** Draws something at a spot of a hex, at the size of that spot. */
@@ -62,6 +65,15 @@ export function Ground({ view, density }: { view: PublicView; density: Density }
                 <At centre={centre} spot={ART.denToken}>
                   <Sprite name={`tokens/shield-${content.number}`} x={0} y={0} density={density} />
                 </At>
+                <SignOnHex centre={{ x: centre.x + DEN_SIGN.x, y: centre.y + DEN_SIGN.y }}>
+                  <span className="grid size-full scale-125 place-items-center rounded-full bg-parchment ring-1 ring-ink">
+                    <img
+                      src={pictureUrl(`resources/${RESOURCE_OF[content.terrain]}`)}
+                      alt=""
+                      className="size-4/5"
+                    />
+                  </span>
+                </SignOnHex>
                 {ART.crews[3].map((spot, place) => (
                   <At key={place} centre={centre} spot={spot}>
                     {place >= crews ? (
@@ -70,7 +82,7 @@ export function Ground({ view, density }: { view: PublicView; density: Density }
                         <circle
                           cy={-0.09 * UNIT}
                           r={0.06 * UNIT}
-                          className="fill-ink/40 stroke-vellum"
+                          className="fill-ink/40 stroke-parchment"
                           strokeWidth={0.012 * UNIT}
                           strokeDasharray={`${0.03 * UNIT}`}
                         />

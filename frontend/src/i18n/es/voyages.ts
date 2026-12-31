@@ -5,13 +5,14 @@ import { did, type Who } from './status'
 type Cargo = { type: 'settlers' | 'crew' | 'bloom' } | { type: 'crate'; resource: ResourceCode }
 type PeopleCode = 'nerevi' | 'oskani' | 'veluma' | 'tirrun'
 type MissionCode = 'charts' | 'trust' | 'dens' | 'cures'
+type TerrainCode = 'forest' | 'hills' | 'pasture' | 'fields' | 'mountains'
 type Cards = Partial<Record<ResourceCode, number>>
 type Content =
   | { type: 'sea' | 'fog' | 'uncharted' | 'desert' }
   | { type: 'fair'; number: number }
   | {
       type: 'land'
-      terrain: 'forest' | 'hills' | 'pasture' | 'fields' | 'mountains'
+      terrain: TerrainCode
       number: number
     }
   | { type: 'den'; crews: number }
@@ -120,8 +121,8 @@ export const voyages = (terms: Terms) => {
     /** A hex of this expansion, as a screen reader says it. */
     hex: {
       uncharted: 'hexágono sin explorar',
-      den: (disc: number, crews: number, isHeld: boolean) =>
-        `${terms.den.one} ${disc} ${isHeld ? 'tomado' : 'sin dueño'}, con ${terms.crew.count(crews)}`,
+      den: (disc: number, terrain: TerrainCode, crews: number, isHeld: boolean) =>
+        `${terms.den.one} ${disc} de ${terms[terrain].one}, ${isHeld ? 'tomado' : 'sin dueño'}, con ${terms.crew.count(crews)}`,
       village: (people: PeopleCode, wants: ResourceCode) =>
         `${terms.village.one} de ${peoples[people]}, que pide ${terms[wants].one}`,
       grove: (blooms: number) => `${terms.grove.one} con ${terms.bloom.count(blooms)}`,
@@ -174,13 +175,18 @@ export const voyages = (terms: Terms) => {
         trial: `¿Cargar en este ${terms.voyager.one}?`,
         confirm: 'Cargar',
       }),
-      /** The ships that can go on, and the corners where settlers can land. */
       fleet: {
         ask: `Elige ${terms.voyager.a} para moverlo`,
-        trial: `¿Fundar ${terms.settlement.a} aquí?`,
-        confirm: 'Fundar',
+        trial: '¿Navegar?',
+        confirm: 'Navegar',
       },
-      /** No ship can move, but settlers can go ashore. */
+      /** The road of the first round goes to the wharf, and the settlement brings the cards of both. */
+      firstRoad: `Coloca ${terms.road.a} junto a tu ${terms.wharf.one}`,
+      home: {
+        ask: `Coloca tu ${terms.settlement.one}. Recibes 1 carta por cada terreno que tocan él y tu ${terms.wharf.one}`,
+        trial: `¿${terms.settlement.title} aquí?`,
+        confirm: 'Colocar',
+      },
       landing: {
         ask: `Elige dónde fundan tus ${terms.settlers.many}`,
         trial: `¿Fundar ${terms.settlement.a} aquí?`,
@@ -244,6 +250,14 @@ export const voyages = (terms: Terms) => {
         own: `Coloca tu primer ${terms.voyager.one} donde quieras del mar conocido`,
         other: (name: string) => `${name} coloca su primer ${terms.voyager.one}`,
       },
+      first_road: {
+        own: `Coloca ${terms.road.a} junto a tu ${terms.wharf.one}`,
+        other: (name: string) => `${name} coloca ${terms.road.a}`,
+      },
+      home: {
+        own: `Coloca tu ${terms.settlement.one}`,
+        other: (name: string) => `${name} coloca su ${terms.settlement.one}`,
+      },
       raider: {
         own: `Salió un 7: mueve ${terms.raider.a}`,
         other: (name: string) => `${name} mueve ${terms.raider.a}`,
@@ -264,12 +278,14 @@ export const voyages = (terms: Terms) => {
     act: {
       sail: 'Navegar',
       scout: 'Explorar',
+      found: 'Fundar',
       storm: 'Asaltar',
       land_crew: 'Reforzar',
       give_crate: `Entregar ${terms.crate.one}`,
       pick_bloom: 'Recoger flor',
       cure: 'Curar',
       chase: `Expulsar ${terms.raider.toThe}`,
+      chaseNumber: (raider: number) => `Expulsar ${terms.raider.toThe} ${raider}`,
       /** "Asaltar: escondite 8", when there are two to choose from. */
       of: (action: string, place: string) => `${action}: ${place}`,
       /** "Navío 2: Recoger flor", when several ships can act. */
@@ -310,7 +326,6 @@ export const voyages = (terms: Terms) => {
       milestones: (steps: number[]) => `Da un punto a los ${listAnd(steps.map(String))} pasos.`,
       raiders: terms.raider.titleMany,
       hidden: 'Escondido',
-      atSea: 'En el mapa',
       hoard: (taken: Cards) => {
         const held = cards(taken)
         return held.length === 0 ? `Sin ${hoard}` : `${capitalize(hoard)}: ${listAnd(held)}`

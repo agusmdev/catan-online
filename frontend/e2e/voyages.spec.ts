@@ -193,13 +193,37 @@ test('a ship that has used up its range cannot sail', async ({ page }) => {
 test('of two ships that can found on one corner, the player says which', async ({ page }) => {
   const settlers: Cargo[] = [{ type: 'settlers' }]
   await open(page, sea({ hex: 7, cargo: settlers }, { hex: COVE, cargo: settlers }))
-  await press(page, text.act.sail)
+  await press(page, text.act.found)
   // Both ships touch this one, so the page asks which goes ashore.
   await choose(page, `corner-${SHARED_CORNER}`)
   await expect(page.getByText(text.piece.founder.ask)).toBeVisible()
   await choose(page, 'hex-7')
   await place(page, text.piece.founder.confirm)
   await expect.poll(() => lastMove(page)).toMatchObject({ type: 'found', ship: 0 })
+})
+
+test('settlers go ashore with a button of their own, also from a ship without range', async ({
+  page,
+}) => {
+  await open(page, sea({ cargo: [{ type: 'settlers' }], sailed: 4 }))
+  await expect(page.getByRole('button', { name: text.act.sail, exact: true })).toBeDisabled()
+  await press(page, text.act.found)
+  await expect(page.getByText(text.piece.landing.ask)).toBeVisible()
+  await choose(page, `corner-${COVE_CORNER}`)
+  await place(page, text.piece.landing.confirm)
+  await expect.poll(() => lastMove(page)).toEqual({ type: 'found', ship: 0, corner: COVE_CORNER })
+})
+
+test('two raiders have numbers, and their hoards say where they are', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const view: View = load('frontend/src/features/expansions/voyages/dev/large.json')
+  view.public.expansion.game.raiders = [
+    { hex: null, hoard: { ...NONE, wood: 1 } },
+    { hex: null, hoard: { ...NONE, ore: 2 } },
+  ]
+  await open(page, view)
+  for (const number of [1, 2])
+    await expect(page.getByText(text.piece.raiderNamed(number), { exact: true })).toBeVisible()
 })
 
 test('two villages beside one ship have a button each, with where they lie', async ({ page }) => {
@@ -423,7 +447,7 @@ test('who does not see the board reads where ships, garrisons, fevers and raider
   const where = text.board.ship(colour.blue, 1, 'PLACE', [...crews]).split('PLACE')
   await expect(board.getByText(where[0])).toContainText(where[1])
   // Hex 0 begins the first row.
-  const row = t.board.description.row(1, [text.hex.den(8, 3, true)]).slice(0, -1)
+  const row = t.board.description.row(1, [text.hex.den(8, 'hills', 3, true)]).slice(0, -1)
   await expect(board.getByText(row)).toHaveCount(1)
   const garrison = text.board.garrison('', colour.orange, 3)
   await expect(board.getByText(garrison)).toHaveCount(1)

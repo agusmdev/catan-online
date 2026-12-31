@@ -99,7 +99,7 @@ A **land hex** has a terrain and a disc. A **site** is a den, a village or a gro
 - **R-VOY-132** A wharf replaces one of the player's own settlements on a corner that touches a charted sea hex. The settlement piece returns to the player. A wharf is worth no more points than the settlement was.
 - **R-VOY-133** A player has at most as many ships as wharves. A new ship goes on a charted sea hex that touches one of their wharves, without a raider.
 - **R-VOY-134** A sea hex holds one ship of each player at most. Ships of different players share a hex freely.
-- **R-VOY-135** Loading: the player pays for settlers, crew or a crate, and it goes into one of their ships that has room and touches any of their own buildings. A ship on a hex with a raider cannot load. There are crews only in a scenario with dens or raiders.
+- **R-VOY-135** Loading: the player pays for settlers, crew or a crate, and it goes into one of their ships that has room and touches any of their own buildings. A ship on a hex with a raider cannot load. There are crews only in a scenario with dens or raiders, and crates only in one with the mission `trust`.
 - **R-VOY-136** A player can throw away cargo of their own ships. The cost is not returned.
 - **R-VOY-137** Trade with the supply: a player gives equal cards for one. How many is the first rate of R-VOY-103 with one wharf, and also before that, and 1 less for each other wharf of theirs, down to the best rate. No other rate is taken, not even a worse one (R-TRADE-10). Trade between players follows section 10 of `rules.md`. Cargo and favours are never traded.
 
@@ -403,7 +403,7 @@ The moves of Voyages go through the same codes in the same order. A base move th
 | | `build_wharf`: no own settlement at charted sea | R-VOY-132 |
 | | `build_ship`: as many ships as wharves, no charted sea hex at an own wharf, or a raider is there | R-VOY-133 |
 | | `build_ship`: an own ship is there | R-VOY-134 |
-| | `load`: no such ship, no own building there, no room, a raider is there, or a crew in a scenario without dens and raiders | R-VOY-135 |
+| | `load`: no such ship, no own building there, no room, a raider is there, or a crew or a crate in a scenario that has no use for it | R-VOY-135 |
 | | `throw_away`: no such ship or cargo | R-VOY-136 |
 | | `sail`: no such ship | R-VOY-140 |
 | | `sail`: not charted sea, the hex it is on, a raider is there, or too far | R-VOY-141 |

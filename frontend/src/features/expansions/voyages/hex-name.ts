@@ -11,7 +11,7 @@ export function voyagesHexName(content: VoyagesHex): string {
     case 'uncharted':
       return text.uncharted
     case 'den':
-      return text.den(content.number, content.crews, content.holder !== null)
+      return text.den(content.number, content.terrain, content.crews, content.holder !== null)
     case 'village':
       return text.village(content.people, content.wants)
     case 'grove':

@@ -20,6 +20,8 @@ interface Advice {
   phase: string
   seat: number | null
   move: Move | null
+  /** For a raid the seats and for a storm the dens that the player could choose. */
+  targets: number[]
 }
 
 /** Asks adviser.py, which runs as long as the game. */
@@ -30,13 +32,16 @@ export function adviser(game: string) {
     stdio: ['pipe', 'pipe', 'inherit'],
   })
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
+  const answer = async (question: number | number[]): Promise<unknown> => {
+    child.stdin.write(`${JSON.stringify(question)}\n`)
+    const { value, done } = await lines.next()
+    if (done) throw new Error('the adviser has stopped')
+    return JSON.parse(value as string)
+  }
   return {
-    async ask(seats: number[]): Promise<Advice> {
-      child.stdin.write(`${JSON.stringify(seats)}\n`)
-      const { value, done } = await lines.next()
-      if (done) throw new Error('the adviser has stopped')
-      return JSON.parse(value as string) as Advice
-    },
+    ask: (seats: number[]) => answer(seats) as Promise<Advice>,
+    /** The move with this number, as the server stored it. */
+    made: (seq: number) => answer(seq) as Promise<Move>,
     close: () => child.kill(),
   }
 }

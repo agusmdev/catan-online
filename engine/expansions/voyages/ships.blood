@@ -134,7 +134,11 @@ pub fn voyages_load_check(view: SeatView, game: VoyagesGame, ship: u8, cargo: Vo
     let own = game.players[view.seat]
     let hex = own.ships[ship].hex
     let room = voyages_load_of(own.ships[ship]) + cargo.cargo().holds() <= VOYAGES_HOLDS
-    let of_use = cargo != .Crew || voyages_has_crews(game.scenario)
+    let of_use = match cargo {
+        .Settlers => true
+        .Crew => voyages_has_crews(game.scenario)
+        .Crate { .. } => voyages_has_trust(game.scenario)
+    }
     let fits = room && of_use && voyages_built_around(view.public.buildings, view.seat, hex) && !voyages_raider_at(game, hex)
     Checks {
         illegal_target: broken(!fits, "R-VOY-135")

@@ -100,9 +100,16 @@ export const voyages: Expansion<'voyages'> = {
     return { own, other: other(active) }
   },
   setupPrompt(phase, names) {
-    // The other half of each round is that of the base game (R-VOY-113, R-VOY-114).
-    if (phase.round !== (phase.type === 'setup_settlement' ? 1 : 2)) return null
-    const { own, other } = text.prompt[phase.type]
+    const isFirst = phase.round === 1
+    const kind =
+      phase.type === 'setup_settlement'
+        ? isFirst
+          ? 'setup_settlement'
+          : 'home'
+        : isFirst
+          ? 'first_road'
+          : 'setup_road'
+    const { own, other } = text.prompt[kind]
     return { own, other: other(names[phase.active]) }
   },
   sentence: ({ event }, who) => sentence(event, who),

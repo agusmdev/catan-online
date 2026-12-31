@@ -2,6 +2,6 @@
   "type": "expansion",
   "event": {
     "type": "voyages",
-    "event": {"type": "den_stormed", "seat": 2, "hex": 0, "loser": null, "spent": 1, "crews": 1}
+    "event": {"type": "den_stormed", "seat": 2, "hex": 7, "loser": null, "spent": 2, "crews": 1}
   }
 }

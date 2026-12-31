@@ -50,7 +50,8 @@ async function act(page: Page, action: string, number: number) {
   await ((await own.count()) > 0 ? own : all).first().click()
 }
 
-async function sail(page: Page, move: OwnMove) {
+/** `targets`: what else could be chosen, in the order of the buttons. */
+async function sail(page: Page, move: OwnMove, targets: number[]) {
   const start = async (confirm: string, name: string) => {
     await openShop(page)
     await button(page, t.hand.buy.offerNamed(confirm, name)).click()
@@ -104,10 +105,10 @@ async function sail(page: Page, move: OwnMove) {
       await pickFirst(page, ship(page, move.ship))
       return put(page, `hex-${move.hex}`, here(words.scout.confirm))
     case 'found': {
-      await button(page, text.act.sail).click()
+      await button(page, text.act.found).click()
       const corner = at(page, `corner-${move.corner}`)
       await corner.press('Enter')
-      const confirm = button(page, here(words.fleet.confirm))
+      const confirm = button(page, here(words.landing.confirm))
       // Of several ships that could found there, the page asks which.
       await expect(confirm.or(ship(page, move.ship)).first()).toBeAttached()
       if (!(await confirm.isVisible())) await ship(page, move.ship).press('Enter')
@@ -125,25 +126,34 @@ async function sail(page: Page, move: OwnMove) {
     case 'raid':
       return actionBar(page)
         .getByRole('button', { name: /^Que robe a / })
-        .first()
+        .nth(targets.indexOf(move.seat))
         .click()
-    case 'storm':
-      return actionBar(page)
-        .getByRole('button', { name: new RegExp(`^${text.act.storm}`) })
-        .first()
-        .click()
+    case 'storm': {
+      const all = actionBar(page).getByRole('button', { name: new RegExp(`^${text.act.storm}`) })
+      return all.nth(targets.indexOf(move.hex)).click()
+    }
+    case 'chase': {
+      const numbered = text.act.chaseNumber(move.raider + 1)
+      const all = actionBar(page).getByRole('button', { name: new RegExp(text.act.chase) })
+      await expect(all.first()).toBeEnabled()
+      const own = all.filter({ hasText: numbered })
+      if ((await own.count()) === 0) return all.first().click()
+      const byShip = own.filter({ hasText: `${t.terms.voyager.title} ${move.ship + 1}:` })
+      return ((await byShip.count()) > 0 ? byShip : own).first().click()
+    }
     default:
       return act(page, text.act[move.type], move.ship)
   }
 }
 
-async function play(page: Page, move: Move, isFirstRound: boolean) {
-  if (move.type === 'place_settlement' && isFirstRound) {
-    return put(page, `corner-${move.corner}`, t.placing.here(words.firstWharf.confirm))
+async function play(page: Page, move: Move, isFirstRound: boolean, targets: number[]) {
+  if (move.type === 'place_settlement') {
+    const { confirm } = isFirstRound ? words.firstWharf : words.home
+    return put(page, `corner-${move.corner}`, t.placing.here(confirm))
   }
   if (move.type !== 'expansion') return perform(page, move)
   if (move.move.type !== 'voyages') throw new Error('not of this game')
-  return sail(page, move.move.move)
+  return sail(page, move.move.move, targets)
 }
 
 test('two people play Aguas sin nombre by hand, with two bots', async ({ api, loginAs }) => {
@@ -187,7 +197,7 @@ test('two people play Aguas sin nombre by hand, with two bots', async ({ api, lo
   try {
     let made = 0
     while (made < MOVES) {
-      const { seq, phase, seat, move } = await advice.ask([0, 1])
+      const { seq, phase, seat, move, targets } = await advice.ask([0, 1])
       if (phase === 'finished') break
       if (seat === null || !move) {
         // A bot is thinking: the next answer comes with its move.
@@ -196,8 +206,10 @@ test('two people play Aguas sin nombre by hand, with two bots', async ({ api, lo
       }
       const kind = move.type === 'expansion' ? move.move.move.type : move.type
       await test.step(`${made} ${seq}: seat ${seat} ${JSON.stringify(move)}`, async () => {
-        await play(pages[seat], move, !settled.has(seat))
+        await play(pages[seat], move, !settled.has(seat), targets)
         await expect.poll(now, { timeout: 20_000 }).toBeGreaterThan(seq)
+        // The page sent what the person meant, with its target.
+        expect(await advice.made(seq + 1)).toEqual(move)
         await tidy(pages[seat])
       })
       if (kind === 'place_settlement') settled.add(seat)

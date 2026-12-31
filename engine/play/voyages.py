@@ -525,6 +525,8 @@ class Referee:
         return {cargo["resource"]: 2} if cargo["type"] == "crate" else PRICE[cargo["type"]]
 
     def check_load(self, seat, move):
+        goods = move["cargo"]["type"]
+        need(goods != "crate" or "trust" in self.map.missions, "illegal_target", "R-VOY-135", "a crate that nobody wants")
         ship = self.ship(seat, move, "R-VOY-135")
         need(seat in self.owners(ship["hex"]), "illegal_target", "R-VOY-135", "no own building")
         need(self.load_of([*ship["cargo"], move["cargo"]]) <= HOLDS, "illegal_target", "R-VOY-135", "no room")
