@@ -100,7 +100,7 @@ The moves of Murallas go through the same codes in the same order. "Its own" mea
 | `seat_may_not_act` | `yield_city`: the seat owes no choice | R-RAID-8 |
 | | `retreat`: the displaced banner is of another seat | R-BAN-7 |
 | | Any other move: an opponent | R-TURN-6 |
-| `malformed_move` | A corner, edge or hex that the board of this game does not have, `site` included. `town_feast` with its two goods not in the order of `Good`. `forced_barter` with one kind for both | O-MOVE-1 |
+| `malformed_move` | A corner, edge or hex that the board of this game does not have, `site` included. `town_feast` with its two goods not in the order of `Good`. `forced_barter` with one kind for both. That one is a wrong shape of the schema, so in JSON it comes before the rows of phase and seat | O-MOVE-1 |
 | `nothing_left` | `improve`: the branch is at level 4 | R-BRANCH-1 |
 | | `recruit`, and `levy` on a corner without an own banner: all 4 banners are on the board | R-MUR-4 |
 | `card_not_playable` | `play_action`, `sell_action`: the seat has no such action card | O-MOVE-1 |
@@ -231,6 +231,9 @@ Murallas adds these. All are of the type `expansion`, but `action_drawn` and `ac
 
 - `raid_attacked` has strength and shares of the moment of the attack. From that event on the raid is on day 0, the attack is counted and all banners rest, also while the phase `sack` still waits (R-RAID-9).
 - `award_changed` is that of `longest_road`: nobody has `largest_army` (R-MUR-2).
+- `today` of a banner: `march` and `chase_robber` make it `acted`. `rally` makes it `rallied`, but one that has `acted` stays so (R-BAN-4). `alarm_bell` makes it `idle`, except one that has `acted`. A banner that is recruited or withdraws is `idle`, and nothing else in a turn changes it.
+- `free_rally_used` becomes true only with a rally that cost nothing (R-BRANCH-3).
+- `played` loses the cards of a branch when its deck is formed again (R-DECK-1). No event tells it: the view shows it.
 - A turn that starts has only `turn_started`. That `today` of the banners, `turn` and `safe` change with it follows from R-MUR-7 and R-CARD-15.
 
 ## Impossible states

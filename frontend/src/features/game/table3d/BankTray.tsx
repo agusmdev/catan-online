@@ -51,7 +51,8 @@ export function BankTray({
   supply: SupplyLevels
   /** Mine. Leave out for a spectator. */
   rates?: TradeRates
-  deckCards: number
+  /** Null in a game without that deck. */
+  deckCards: number | null
 }) {
   const text = t.hand.bank
   return (
@@ -92,25 +93,27 @@ export function BankTray({
             </li>
           )
         })}
-        <li
-          data-bank="deck"
-          className="surface-table grid justify-items-center gap-1 bg-transparent"
-        >
-          <span className="sr-only">{text.deck(deckCards)}</span>
-          <span aria-hidden>
-            <Pile under={Math.min(3, deckCards - 1)} empty={deckCards === 0}>
-              <img
-                {...painting('cards/back-development', 210)}
-                sizes="30px"
-                alt=""
-                className="size-full object-cover"
-              />
-            </Pile>
-          </span>
-          <span aria-hidden className="text-sm leading-4 text-muted-foreground">
-            {deckCards}
-          </span>
-        </li>
+        {deckCards !== null && (
+          <li
+            data-bank="deck"
+            className="surface-table grid justify-items-center gap-1 bg-transparent"
+          >
+            <span className="sr-only">{text.deck(deckCards)}</span>
+            <span aria-hidden>
+              <Pile under={Math.min(3, deckCards - 1)} empty={deckCards === 0}>
+                <img
+                  {...painting('cards/back-development', 210)}
+                  sizes="30px"
+                  alt=""
+                  className="size-full object-cover"
+                />
+              </Pile>
+            </span>
+            <span aria-hidden className="text-sm leading-4 text-muted-foreground">
+              {deckCards}
+            </span>
+          </li>
+        )}
       </ul>
     </section>
   )

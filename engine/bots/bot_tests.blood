@@ -2,12 +2,12 @@ namespace engine
 
 /// A whole game from a seed, played as the server does: first everybody who may answer, then whoever must act.
 /// Checks every move and returns how many there were, and the last state.
-priv fn bot_test_game(levels: [BotLevel], mode: BoardMode, seed: u64) -> (u64, State) {
+pub fn bot_test_game(levels: [BotLevel], mode: BoardMode, seed: u64, choice: Option<ExpansionChoice> = .None) -> (u64, State) {
     let luck = ViewsLuck { at: seed }
     let colours: Vec<Colour> = []
     for i in 0..levels.len() { colours.push(COLOUR_ALL[i]) }
-    let chance = Chance.new(bot_test_bytes(mut luck, 192))
-    let state = generation_new(Config { mode, colours }, mut chance)
+    let chance = Chance.new(bot_test_bytes(mut luck, expansion_entropy_new(choice, levels.len())))
+    let state = generation_with(Config { mode, colours }, choice, mut chance)
     let moves: u64 = 0
     let turn: u32 = 0
     let in_turn: u64 = 0
@@ -37,7 +37,7 @@ priv fn bot_test_game(levels: [BotLevel], mode: BoardMode, seed: u64) -> (u64, S
         }
         if one.1 is .ConfirmTrade { .. } { refused.clear() }
         assert in_turn < 80
-        let step = Step { state: state.clone(), seat: one.0, chance: Chance.new(bot_test_bytes(mut luck, 8)), log: Log.new() }
+        let step = Step { state: state.clone(), seat: one.0, chance: Chance.new(bot_test_bytes(mut luck, expansion_entropy_move(choice))), log: Log.new() }
         step.run(one.1)
         state = step.state.clone()
         moves += 1

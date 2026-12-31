@@ -80,11 +80,12 @@ export const status = (terms: Terms) => {
       knights: `${terms.knight.titleMany} jugados`,
       longestRoute: 'Ruta más larga',
       left: 'Piezas que quedan',
-      pieces: (road: number, settlement: number, city: number) =>
+      /** `city` is null in a game that has none. */
+      pieces: (road: number, settlement: number, city: number | null) =>
         listAnd([
           terms.road.count(road),
           terms.settlement.count(settlement),
-          terms.city.count(city),
+          ...(city === null ? [] : [terms.city.count(city)]),
         ]),
       awards: 'Premios',
       control: 'Quién juega',

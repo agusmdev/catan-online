@@ -17,6 +17,8 @@ export type ExpansionTarget = (
   as: ExpansionPiece
   /** Choosing it asks for the place of this piece, and is not a trial. */
   next?: ExpansionPiece
+  /** What stands there, before the name of the place. */
+  name?: string
   /** Something stands there already: the mark goes around it, and a tap on it counts. */
   isTaken?: boolean
 }

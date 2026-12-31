@@ -17,7 +17,7 @@ import {
   type SeatView,
 } from '@/lib/engine/contract'
 import type { LegalLookup } from '@/lib/engine/legal-lookup'
-import { askedOf, expansionMove, expansionTargets, offersOf } from './expansion'
+import { askedOf, expansionMove, expansionTargets, isAsSettlement, offersOf } from './expansion'
 
 export type BuildPiece = 'road' | 'settlement' | 'city'
 /** What a player may ask for in their turn. */
@@ -26,7 +26,11 @@ export type Piece = WantedPiece | 'robber'
 
 /** The places the engine offers for a piece. */
 export function targetsFor(view: SeatView, legal: LegalLookup, piece: Piece): BoardTarget[] {
-  if (isExpansionPiece(piece)) return expansionTargets(view, legal.expansion, piece)
+  if (isExpansionPiece(piece)) {
+    return isAsSettlement(view, piece)
+      ? [...legal.settlements.keys()].map(id => ({ at: 'corner', id, as: piece }))
+      : expansionTargets(view, legal.expansion, piece)
+  }
   switch (piece) {
     case 'road':
       return [...legal.roads.keys()].map(id => ({ at: 'edge', id, as: 'road' }))
@@ -41,7 +45,11 @@ export function targetsFor(view: SeatView, legal: LegalLookup, piece: Piece): Bo
 
 /** The move that puts the piece there, as the engine wrote it. */
 export function moveTo(view: SeatView, legal: LegalLookup, target: BoardTarget): Move | undefined {
-  if (isExpansionTarget(target)) return expansionMove(view, legal.expansion, target)
+  if (isExpansionTarget(target)) {
+    return isAsSettlement(view, target.as)
+      ? legal.settlements.get(target.id)
+      : expansionMove(view, legal.expansion, target)
+  }
   if (target.as === 'road') return legal.roads.get(target.id)
   if (target.as === 'settlement') return legal.settlements.get(target.id)
   if (target.as === 'city') return legal.cities.get(target.id)
@@ -74,7 +82,9 @@ export function isOnBoard({ public: { buildings, roads, robber } }: SeatView, ta
 }
 
 /** The piece that the rules ask for in this phase, with no choice, or null. */
-export function askedPiece(view: SeatView): Piece | null {
+export function askedPiece(view: SeatView, legal: LegalLookup | null): Piece | null {
+  const own = askedOf(view, legal?.expansion ?? [])
+  if (own) return own
   switch (view.public.phase.type) {
     case 'setup_settlement':
       return 'settlement'
@@ -83,8 +93,6 @@ export function askedPiece(view: SeatView): Piece | null {
       return 'road'
     case 'move_robber':
       return 'robber'
-    case 'expansion':
-      return askedOf(view)
     default:
       return null
   }

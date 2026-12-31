@@ -5,6 +5,9 @@ namespace engine
 pub const MURALLAS_LEVEL_COST: [u8; 4] = [1, 2, 3, 5]
 /// From this level a branch gives its ability (R-BRANCH-3).
 const MURALLAS_ABILITY_LEVEL: u8 = 2
+/// The first to come to this level takes the landmark (R-MARK-1).
+const MURALLAS_LANDMARK_LEVEL: u8 = 3
+pub const MURALLAS_TOP_LEVEL: u8 = 4
 
 pub fn murallas_level(levels: Vec<MurallasLevels>, seat: u8, branch: MurallasBranch) -> u8 { levels[seat].by[branch.index()] }
 
@@ -37,12 +40,55 @@ pub fn murallas_rates(levels: Vec<MurallasLevels>, seat: u8, base: TradeRates) -
     rates
 }
 
-/// The level, the cards, and the site when this level takes the landmark (R-BRANCH-2, R-MARK-1 to R-MARK-4, O-MMOVE-2).
-///
-/// To do.
-pub fn murallas_improve_check(_view: SeatView, _all: MurallasView, _branch: MurallasBranch, _site: Option<u8>) -> Checks { murallas_unfinished() }
+/// Whether the next level gives the landmark: nobody has it from level 3 on, or the holder is passed (R-MARK-1, R-MARK-2).
+pub fn murallas_takes_landmark(levels: Vec<MurallasLevels>, landmarks: MurallasLandmarks, seat: u8, branch: MurallasBranch) -> bool {
+    let next = murallas_level(levels, seat, branch) + 1
+    if landmarks.by[branch.index()] is .Some(held) { return held.seat != seat && next > murallas_level(levels, held.seat, branch) }
+    next >= MURALLAS_LANDMARK_LEVEL
+}
 
-/// Pays, raises the branch and moves the landmark, all at once (R-MARK-3). Events: `branch_raised`, `landmark_taken`.
-///
-/// To do.
-pub fn murallas_improve(mut _s: Step, _branch: MurallasBranch, _site: Option<u8>) { murallas_unreachable() }
+/// The standing cities of a player that have no landmark, ascending (R-MARK-3).
+pub fn murallas_sites(buildings: [Option<Building>], ruins: Vec<u8>, landmarks: MurallasLandmarks, seat: u8) -> Vec<u8> {
+    let taken: Vec<u8> = []
+    for one in landmarks.by {
+        if one is .Some(landmark) { taken.push(landmark.corner) }
+    }
+    [corner for corner in murallas_standing(buildings, ruins, seat) if !taken.contains(corner)]
+}
+
+/// The level, the cards, and the site when this level takes the landmark (R-BRANCH-2, R-MARK-1 to R-MARK-4, O-MMOVE-2).
+pub fn murallas_improve_check(view: SeatView, all: MurallasView, branch: MurallasBranch, site: Option<u8>) -> Checks {
+    let level = murallas_level(all.levels, view.seat, branch)
+    if level >= MURALLAS_TOP_LEVEL { return Checks { nothing_left: broken(true, "R-BRANCH-1") } }
+    let takes = murallas_takes_landmark(all.levels, all.landmarks, view.seat, branch)
+    let sites = murallas_sites(view.public.buildings, all.ruins, all.landmarks, view.seat)
+    let place = if murallas_standing(view.public.buildings, all.ruins, view.seat).is_empty() {
+        broken(true, "R-BRANCH-2")
+    } else if takes && sites.is_empty() {
+        broken(true, "R-MARK-4")
+    } else if takes != site.is_some() {
+        broken(true, "O-MMOVE-2")
+    } else {
+        broken(site is .Some(corner) && !sites.contains(corner), "R-MARK-3")
+    }
+    Checks {
+        illegal_target: place
+        not_enough_cards: broken(view.own.resources.of(murallas_good(branch)) < MURALLAS_LEVEL_COST[level], "R-BRANCH-2")
+    }
+}
+
+/// Pays, raises the branch and moves the landmark, all at once (R-MARK-3).
+pub fn murallas_improve(mut s: Step, branch: MurallasBranch, site: Option<u8>) {
+    let .Some(mine) = s.state.murallas() else { return }
+    let at = branch.index()
+    let level = mine.levels[s.seat].by[at] + 1
+    s.state.pay(s.seat, cards_of(murallas_good(branch), MURALLAS_LEVEL_COST[level - 1]))
+    mine.levels[s.seat].by[at] = level
+    s.log.tell(.Expansion(.Murallas(.BranchRaised { seat: s.seat, branch, level })))
+    if site is .Some(corner) {
+        let previous: Option<u8> = if mine.landmarks.by[at] is .Some(held) { .Some(held.seat) } else { .None }
+        mine.landmarks.by[at] = .Some(MurallasLandmark { seat: s.seat, corner })
+        s.log.tell(.Expansion(.Murallas(.LandmarkTaken { seat: s.seat, branch, corner, previous })))
+    }
+    s.state.set_murallas(mine)
+}
