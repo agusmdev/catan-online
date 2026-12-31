@@ -1,0 +1,10 @@
+sources: 70 files checked, 0 MB downloaded
+slot: others are ahead for the 3 light slots, waiting
+01:33.270  cycles           | WARNING CUEW initialization failed: Error opening the library
+07:07.828  render           | Saved: '/tmp/tmpzgomf7tn/r.exr'
+RENDERED watch:alarm-bell /home/agustin/.cache/comarca-art3d/murallas/final/watch-alarm-bell.npz built 90 s, drawn 337 s
+Blender 5.2.6 LTS (hash 7ff2de0bb2c1 built 2026-12-15 01:35:40)
+
+Blender quit
+alarm-bell@2x.webp           420x630  56.7 KB, quality 86
+alarm-bell@1x.webp           210x315  18.7 KB, quality 86

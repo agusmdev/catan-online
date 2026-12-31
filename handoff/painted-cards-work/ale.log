@@ -1,0 +1,9 @@
+sources: 70 files checked, 0 MB downloaded
+00:08.345  cycles           | WARNING CUEW initialization failed: Error opening the library
+03:57.791  render           | Saved: '/tmp/tmpqhrtdiqt/r.exr'
+RENDERED goods:ale /home/agustin/.cache/comarca-art3d/murallas/final/goods-ale.npz built 5 s, drawn 230 s
+Blender 5.2.6 LTS (hash 7ff2de0bb2c1 built 2026-12-15 01:35:40)
+
+Blender quit
+ale@2x.webp                  420x630  55.3 KB, quality 82
+ale@1x.webp                  210x315  21.3 KB, quality 86

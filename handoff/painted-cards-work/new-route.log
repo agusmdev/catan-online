@@ -1,0 +1,10 @@
+sources: 70 files checked, 0 MB downloaded
+slot: others are ahead for the 3 light slots, waiting
+01:59.936  cycles           | WARNING CUEW initialization failed: Error opening the library
+05:49.339  render           | Saved: '/tmp/tmpmbb96_tz/r.exr'
+RENDERED works:new-route /home/agustin/.cache/comarca-art3d/murallas/final/works-new-route.npz built 116 s, drawn 231 s
+Blender 5.2.6 LTS (hash 7ff2de0bb2c1 built 2026-12-15 01:35:40)
+
+Blender quit
+new-route@2x.webp            420x630  54.8 KB, quality 78
+new-route@1x.webp            210x315  20.2 KB, quality 82

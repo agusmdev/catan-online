@@ -1,0 +1,10 @@
+sources: 70 files checked, 0 MB downloaded
+slot: others are ahead for the 3 light slots, waiting
+01:40.284  cycles           | WARNING CUEW initialization failed: Error opening the library
+06:09.303  render           | Saved: '/tmp/tmp1181rom6/r.exr'
+RENDERED fair:caravan /home/agustin/.cache/comarca-art3d/murallas/final/fair-caravan.npz built 96 s, drawn 273 s
+Blender 5.2.6 LTS (hash 7ff2de0bb2c1 built 2026-12-15 01:35:40)
+
+Blender quit
+caravan@2x.webp              420x630  58.3 KB, quality 82
+caravan@1x.webp              210x315  18.8 KB, quality 82

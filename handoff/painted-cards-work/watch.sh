@@ -1,0 +1,1 @@
+f=/tmp/painted-cards-work/seen; touch $f; while true; do cat /tmp/claude-1000/-home-agustin--t3-worktrees-catan-online-t3-0326faf2-9559530ed1940255/45bfb6aa-1ec2-4df9-91d7-6ac04f6860ad/tasks/*.output 2>/dev/null | grep -E "^[a-z-]+ (ok|FAILED) [0-9]+s" | cut -c1-160 | sort -u | grep -vxFf $f | tee -a $f; sleep 1; done

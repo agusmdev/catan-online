@@ -1,0 +1,9 @@
+sources: 70 files checked, 0 MB downloaded
+06:49.230  cycles           | WARNING CUEW initialization failed: Error opening the library
+14:32.137  render           | Saved: '/tmp/tmptjhukzns/r.exr'
+RENDERED watch:safe-conduct /home/agustin/.cache/comarca-art3d/murallas/final/watch-safe-conduct.npz built 405 s, drawn 471 s
+Blender 5.2.6 LTS (hash 7ff2de0bb2c1 built 2026-12-15 01:35:40)
+
+Blender quit
+safe-conduct@2x.webp         420x630  52.9 KB, quality 78
+safe-conduct@1x.webp         210x315  20.4 KB, quality 82

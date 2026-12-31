@@ -1,0 +1,9 @@
+sources: 70 files checked, 0 MB downloaded
+01:09.703  cycles           | WARNING CUEW initialization failed: Error opening the library
+05:28.041  render           | Saved: '/tmp/tmpdctk9xoa/r.exr'
+RENDERED works:full-kilns /home/agustin/.cache/comarca-art3d/murallas/final/works-full-kilns.npz built 64 s, drawn 260 s
+Blender 5.2.6 LTS (hash 7ff2de0bb2c1 built 2026-12-15 01:35:40)
+
+Blender quit
+full-kilns@2x.webp           420x630  58.7 KB, quality 82
+full-kilns@1x.webp           210x315  20.0 KB, quality 82

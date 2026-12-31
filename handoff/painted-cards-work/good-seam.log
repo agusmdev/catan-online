@@ -1,0 +1,9 @@
+sources: 70 files checked, 0 MB downloaded
+01:58.745  cycles           | WARNING CUEW initialization failed: Error opening the library
+07:49.555  render           | Saved: '/tmp/tmpkm9tkxla/r.exr'
+RENDERED works:good-seam /home/agustin/.cache/comarca-art3d/murallas/final/works-good-seam.npz built 113 s, drawn 353 s
+Blender 5.2.6 LTS (hash 7ff2de0bb2c1 built 2026-12-15 01:35:40)
+
+Blender quit
+good-seam@2x.webp            420x630  56.9 KB, quality 82
+good-seam@1x.webp            210x315  19.2 KB, quality 82

@@ -1,0 +1,9 @@
+sources: 70 files checked, 0 MB downloaded
+01:14.303  cycles           | WARNING CUEW initialization failed: Error opening the library
+04:47.739  render           | Saved: '/tmp/tmplcnwsm50/r.exr'
+RENDERED fair:market-day /home/agustin/.cache/comarca-art3d/murallas/final/fair-market-day.npz built 72 s, drawn 214 s
+Blender 5.2.6 LTS (hash 7ff2de0bb2c1 built 2026-12-15 01:35:40)
+
+Blender quit
+market-day@2x.webp           420x630  53.5 KB, quality 78
+market-day@1x.webp           210x315  20.3 KB, quality 82
