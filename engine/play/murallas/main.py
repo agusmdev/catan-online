@@ -86,7 +86,7 @@ class Itself:
     def call(self, name, data):
         try:
             return self.answer(name, json.loads(data))
-        except (LookupError, TypeError, ValueError, AttributeError) as error:  # what a trap is in the engine
+        except (LookupError, TypeError, ValueError, AttributeError, ArithmeticError) as error:  # what a trap is in the engine
             raise Difference(f"trap in {name}", f"trap in {name}: {error!r}") from error
 
     def answer(self, name, value):
