@@ -5,6 +5,7 @@ import { PaintedIcon } from '@/components/PaintedPicture'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { Tabs } from '@/components/ui/tabs'
+import type { Insets } from '@/features/board/camera'
 import { GameBoard } from '@/features/board3d/GameBoard'
 import { useIsLargeText } from '@/hooks/useSize'
 import { GameNewsButton, GameNewsList, WaitingMark } from '@/features/friends/GameNews'
@@ -72,6 +73,8 @@ const NO_PARTS: Partial<Expansion<ExpansionType>> = {}
 
 /** So long after the costs opened by themselves a press on their button does not close them. */
 const COSTS_ALONE_MS = 1500
+/** Between the lowest harbour and the bar that asks about a place, in px. */
+const BAR_AIR = 8
 
 const text = t.game.screen
 
@@ -304,6 +307,14 @@ export function Table({
   const isPlacing = placing.piece !== null
   // Then the page scrolls, and the places may be out of view or under the bar.
   const boardBox = useRef<HTMLDivElement>(null)
+  // On a phone the bar stands higher than the hand, and with 5 or 6 players the island reaches down to it.
+  const isBarOver = isColumn && isPlacing && !isBarBelow
+  const roomFor = (insets: Insets): Insets => {
+    // The hand goes down while a piece is placed, and a low window needs its room.
+    if (isSide && isPlacing && !isLargeText) return { ...insets, bottom: 8 }
+    if (!isBarOver) return insets
+    return { ...insets, bottom: Math.max(insets.bottom ?? 0, placing.barReach + BAR_AIR) }
+  }
   const barHeight = isPlacing && isLargeText ? placing.barHeight : 0
   useEffect(() => {
     const box = boardBox.current
@@ -659,8 +670,7 @@ export function Table({
               {...placing.board}
               // A lesson begins with its words.
               opensBefore={guide ? null : opensBefore}
-              // The hand goes down while a piece is placed, and a low window needs its room.
-              insets={isSide && isPlacing && !isLargeText ? { ...insets, bottom: 8 } : insets}
+              insets={roomFor(insets)}
             />
             <SoundButton />
           </>
