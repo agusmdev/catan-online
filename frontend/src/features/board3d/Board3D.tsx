@@ -278,6 +278,7 @@ export default function Board3D({
         roads={roads}
         players={players}
         longest_road={longestRoad}
+        expanded={view.public.expansion ? view.public : null}
       />
       <div
         ref={frame}

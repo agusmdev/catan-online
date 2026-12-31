@@ -126,6 +126,7 @@ const move = legal?.roads.get(edge) // the move to send, or undefined
 - `player.ts` is the one player of the tab, outside React. `perform(cues)` belongs to the stage (`motion/stage.ts`), `signal(...)` to `TableSounds.tsx`. It never waits: a sound that cannot be heard at its moment is dropped, with the reason.
 - The files are fetched only when a sound is on and the board can be played on, `hall.mp3` only when the hall is on. They are imported with `&no-inline`, because the page may not fetch a `data:` address.
 - Each sound that is asked for is an event `comarca-sound` of the window with its `outcome` (`played`, `cut`, `off`, `hidden`...). Specs listen to it, and `/dev/sonidos` shows the list.
+- An expansion brings a file of its own (`sound.pack` in its entry of `parts.ts`), which only its games fetch. `sound.of` says what an event sounds like.
 - A new movement needs its sound in `cues.ts`, and the times come from `scenes.ts` or `story.ts`.
 
 ## Live connection

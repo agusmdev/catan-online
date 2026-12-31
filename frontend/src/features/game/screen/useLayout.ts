@@ -46,3 +46,17 @@ function read(): GameLayout {
 }
 
 export const useGameLayout = (): GameLayout => useSyncExternalStore(subscribe, read, () => 'column')
+
+/** A wide window too low for a sheet with the state of a scenario between the plates and the bank. */
+const IS_LOW = '(max-height:819px)'
+
+export const useIsLow = () =>
+  useSyncExternalStore(
+    listener => {
+      const query = window.matchMedia(IS_LOW)
+      query.addEventListener('change', listener)
+      return () => query.removeEventListener('change', listener)
+    },
+    () => window.matchMedia(IS_LOW).matches,
+    () => false
+  )

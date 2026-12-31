@@ -1,4 +1,7 @@
 import type { ComponentType } from 'react'
+import type { Place, Point } from '@/features/board/geometry'
+import type { SoundPack } from '@/features/game/sound/files'
+import type { Cue } from '@/features/game/sound/player'
 import type {
   Colour,
   ExpansionChoice,
@@ -6,16 +9,20 @@ import type {
   ExpansionMove,
   ExpansionView,
   ExpansionViewPhase,
+  Corner,
+  Edge,
   Move,
   MoveExpansion,
   PublicView,
+  Resource,
   ResourceCounts,
   Seat,
   SeatView,
 } from '@/lib/engine/contract'
 import type { Who } from '@/i18n/es/status'
 import type { RoomSettings } from '@/lib/socket/messages'
-import type { Density } from '@/lib/art'
+import type { ArtExpansion, Density, PictureName, SpriteName } from '@/lib/art'
+import type { LoggedMove } from '@/lib/socket/machine'
 import type { TableCamera } from '@/features/board3d/camera'
 import type { Level } from '@/features/board3d/level'
 import type { Lifts } from '@/features/board3d/lift'
@@ -25,6 +32,37 @@ import type { Play } from '@/features/game/screen/table'
 export type ExpansionType = ExpansionChoice['type']
 /** The member of a union that belongs to an expansion. */
 type Of<Union, Type> = Extract<Union, { type: Type }>
+
+/** Something that stands on the flat board among the buildings. */
+export interface Standing {
+  /** Stays the same while the thing moves, so that it is seen to move. */
+  key: string
+  /** One over the other, all with their anchor at `at`. */
+  sprites: SpriteName[]
+  at: Point
+  /** What is nearer to the player is painted later: the y of its foot. */
+  foot: number
+  /** A small number on it. */
+  count?: number
+  /** The player chooses where it goes next: it turns pale, as the robber does. */
+  isLeaving?: boolean
+}
+
+/** What an expansion changes on the flat board, beside its `Layer`. */
+export interface FlatParts {
+  /** Its art in assets/pack, which only its games load. */
+  art: ArtExpansion
+  /** Painted on the tiles, under the harbours and the roads. */
+  Ground?: ComponentType<{ view: PublicView; density: Density }>
+  /**
+   * The picture in place of the road or building of a seat, or null for the usual one. The pieces of
+   * a seat that is no player need one, or they are not painted.
+   */
+  road?(view: PublicView, edge: Edge): SpriteName | null
+  building?(view: PublicView, corner: Corner): SpriteName | null
+  /** `placing` is the piece whose place is being chosen, as for `Layer`. */
+  standing?(view: PublicView, placing: string | null): Standing[]
+}
 
 /** The view of a player in a game of this expansion. */
 export type SeatViewOf<Type extends ExpansionType> = SeatView & {
@@ -165,6 +203,8 @@ export interface Expansion<Type extends ExpansionType> {
    * numbers. Everybody sees them, so only what is public. Use `Stat` of features/game/status.
    */
   SeatNote?: ComponentType<{ view: PublicView; seat: Seat }>
+  /** What the expansion is about in this game: its goal, how far everybody is, what it changes. */
+  Guide?: ComponentType<{ view: PublicView; names: string[] }>
   /** Painted over the roads of the flat board, and under its buildings. */
   Layer?: ComponentType<{
     view: PublicView
@@ -172,6 +212,55 @@ export interface Expansion<Type extends ExpansionType> {
     /** The piece whose place is being chosen: what leaves its place for it can turn pale. */
     placing: string | null
   }>
+  /** The rest of the flat board. An expansion with this and no 3D board is always played flat. */
+  flat?: FlatParts
+  /**
+   * How the scenario stands: prices, orders, what comes next. It lies beside the board on a wide
+   * table. `brief` is one or two lines for a small screen, where the whole one opens in a sheet.
+   */
+  Status?: ComponentType<{
+    view: PublicView
+    /** By seat, from `seatNames`. */
+    names: string[]
+    me: Seat | null
+    /** What happened, the newest last: for what the view does not repeat, such as a bid. */
+    moves: readonly Pick<LoggedMove, 'events'>[]
+    brief?: boolean
+    /** With what belongs to each player, where their plates do not say it. */
+    withSeats?: boolean
+  }>
+  /** The help for who has no game yet: in the room. */
+  RoomGuide?: ComponentType<{ choice: Of<ExpansionChoice, Type> }>
+  /** What a phase asks for and needs a panel, as a discard does. It opens by itself. */
+  Task?: {
+    /** The title of the panel, or null when `Buttons` or the board are enough. */
+    title(phase: Of<ExpansionViewPhase, Type>): string | null
+    Panel: ComponentType<{ play: Play }>
+  }
+  /** What the pictures of its flat board show, in sentences, for who does not see them. */
+  describe?(
+    view: PublicView,
+    /** The word for the colour of each seat. */
+    colours: string[],
+    placeName: (place: Place) => string
+  ): { title: string; sentences: string[] }
+  /**
+   * Where something happened, for the ring of the replay. `isNew` when a road or a building of the
+   * base game now stands there, which then comes down like one.
+   */
+  placeOf?(event: Of<ExpansionEvent, Type>): (Place & { isNew?: boolean }) | null
+  /** Cards that came from the supply, or went there. They are seen to fly. */
+  cardsOf?(event: Of<ExpansionEvent, Type>): { seat: Seat; card: Resource; isLost?: boolean }[]
+  /** The picture of the card that this event drew in place of the dice, which stand on it. */
+  drawnOf?(event: Of<ExpansionEvent, Type>): PictureName | null
+  /** Little news: said aloud only when there is time for it. */
+  isMinor?(event: Of<ExpansionEvent, Type>): boolean
+  sound?: {
+    /** Its file, which only its games load. */
+    pack: SoundPack
+    /** What an event sounds like, or null. It says the kind of thing, never a secret. */
+    of(event: Of<ExpansionEvent, Type>): Cue['sound'] | null
+  }
   /** The same for the 3D board. If a part of it does not come, the game goes on with the flat one. */
   Layer3D?: {
     /** The files it needs: `murallas` is public/assets3d/murallas.glb. No other game loads them. */

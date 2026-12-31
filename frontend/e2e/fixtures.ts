@@ -253,12 +253,20 @@ const PAST_GAME = fileURLToPath(new URL('support/past-game.py', import.meta.url)
  * A finished game of these people, from seat 0, and a bot for each null. The real engine plays it,
  * always the same one, and it goes straight into the database: through the API it would take
  * minutes. `rulesVersion` says that it was played with other rules, so it has no replay.
- * `recorded` is a file of contracts/games, to store that game.
+ * `recorded` is a file of contracts/games, to store that game. `expansion` is played by the bots.
  */
 export async function storeFinishedGame(
   api: APIRequestContext,
   users: (TestUser | null)[],
-  { rulesVersion, recorded }: { rulesVersion?: number; recorded?: string } = {}
+  {
+    rulesVersion,
+    recorded,
+    expansion,
+  }: {
+    rulesVersion?: number
+    recorded?: string
+    expansion?: NonNullable<RoomSettings['expansion']>
+  } = {}
 ): Promise<string> {
   const ids = await Promise.all(
     users.map(async user => {
@@ -273,7 +281,11 @@ export async function storeFinishedGame(
     ['run', '--frozen', 'python', PAST_GAME, DB_URL, recorded ?? '5', ...ids],
     {
       cwd: BACKEND,
-      env: { ...process.env, ...(rulesVersion && { RULES_VERSION: String(rulesVersion) }) },
+      env: {
+        ...process.env,
+        ...(rulesVersion && { RULES_VERSION: String(rulesVersion) }),
+        ...(expansion && { EXPANSION: JSON.stringify(expansion) }),
+      },
     }
   )
   return stdout.trim()

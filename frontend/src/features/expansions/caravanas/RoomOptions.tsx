@@ -8,21 +8,10 @@ import {
   type CaravanasScenario,
   type CaravanasVariants,
 } from '@/lib/engine/contract'
+import { pointsToWin } from './rules'
+import { Emblem } from './signs'
 
 const text = t.caravanas
-
-/** CF-CFG-1 and CF-CFG-3. */
-const POINTS: Record<CaravanasScenario, number> = {
-  open_road: 10,
-  duel: 10,
-  fair: 12,
-  river_mills: 11,
-  lanterns: 12,
-  coast_fires: 12,
-  workshops: 14,
-}
-export const pointsToWin = ({ scenario, variants }: CaravanasChoice) =>
-  POINTS[scenario] + (variants.harbour_guild ? 1 : 0)
 
 const VARIANTS = Object.keys(text.variants) as (keyof CaravanasVariants)[]
 const hasVariant = (variants: CaravanasVariants) => VARIANTS.some(name => variants[name])
@@ -68,9 +57,12 @@ export function RoomOptions({
             </option>
           ))}
         </Select>
-        <p id={`${id}-note`} className="mt-1 text-sm text-muted-foreground">
-          {about} {text.goal(pointsToWin(choice))}
-        </p>
+        <div className="mt-2 flex items-start gap-3">
+          <Emblem scenario={scenario} className="size-14" />
+          <p id={`${id}-note`} className="min-w-0 flex-1 text-sm text-muted-foreground">
+            {about} {text.goal(pointsToWin(scenario, variants))}
+          </p>
+        </div>
       </div>
       <fieldset>
         <legend className="text-sm font-bold">{text.variant}</legend>

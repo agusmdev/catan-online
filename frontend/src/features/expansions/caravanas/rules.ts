@@ -1,0 +1,117 @@
+/** The numbers of contracts/caravanas.md that the screen shows. The engine decides with its own. */
+import type {
+  CaravanasOrder,
+  CaravanasScenario,
+  CaravanasVariants,
+  CaravanasView,
+  CaravanasViewTable,
+  Corner,
+  Edge,
+  PublicView,
+  ResourceCounts,
+} from '@/lib/engine/contract'
+import { LARGE, layoutOf } from '@/features/board/geometry'
+import { NO_RESOURCES } from '@/features/game/hand/resources'
+
+/** CF-CFG-1 and CF-CFG-3. */
+const POINTS: Record<CaravanasScenario, number> = {
+  open_road: 10,
+  duel: 10,
+  fair: 12,
+  river_mills: 11,
+  lanterns: 12,
+  coast_fires: 12,
+  workshops: 14,
+}
+export const pointsToWin = (scenario: CaravanasScenario, { harbour_guild }: CaravanasVariants) =>
+  POINTS[scenario] + (harbour_guild ? 1 : 0)
+
+/** CF-MILL-1, as edges: the arms one after the other. */
+const RIVER: readonly Edge[] = [20, 28, 36, 45, 52, 59, 64, 40, 41, 42, 35]
+const LARGE_RIVER: readonly Edge[] = [
+  45, 54, 64, 73, 82, 89, 96, 101, 53, 42, 41, 40, 55, 47, 48, 49,
+]
+/** CF-SHOP-1: the corner of each workshop, by its number. */
+const WORKSHOPS: readonly Corner[] = [13, 17, 19, 34, 36]
+const LARGE_WORKSHOPS: readonly Corner[] = [12, 14, 34, 38, 60, 62]
+
+const isLarge = (view: PublicView) => layoutOf(view.board) === LARGE
+export const riverOf = (view: PublicView) => (isLarge(view) ? LARGE_RIVER : RIVER)
+export const workshopsOf = (view: PublicView) => (isLarge(view) ? LARGE_WORKSHOPS : WORKSHOPS)
+
+const cost = (cards: Partial<ResourceCounts>): ResourceCounts => ({ ...NO_RESOURCES, ...cards })
+export const COST = {
+  bridge: cost({ wood: 2, brick: 1 }),
+  mill: cost({ wood: 2, wheat: 1, ore: 1 }),
+  rider: cost({ wool: 1, ore: 1 }),
+  wagon: cost({ wood: 1, wool: 1, ore: 1 }),
+  paving: cost({ brick: 1 }),
+}
+/** How many each player has (CF-MILL-3, CF-FIRE-4), and of the settlers (CF-DUEL-1). */
+export const MOST = { mills: 2, riders: 3, charters: 3, level: 3, bid: 5 }
+/** CF-FAIR-6: the first, the second and the third. */
+export const CHARTER_COINS = [14, 18, 22]
+/** CF-FAIR-3. */
+const DEALS = { usual: 3, atFair: 5 }
+/** CF-SHOP-8 and CF-DUEL-5. */
+export const PRICE = { cardCoins: 4, cardFavours: 2, banishFavours: 1 }
+/** The seat number of the free settlers, who are nobody (CF-DUEL-1). */
+export const SETTLERS = 2
+
+/** CF-LAN-8. */
+export const lanternsForPoint = ({ players }: PublicView) => (players.length > 4 ? 3 : 6)
+
+/** The part of Caravanas in a view, or null in any other game. */
+export const caravanasOf = ({ expansion }: PublicView): CaravanasView | null =>
+  expansion?.type === 'caravanas' ? expansion : null
+
+type Table<Type extends CaravanasViewTable['type']> = Extract<CaravanasViewTable, { type: Type }>
+
+/** What lies on the table if this scenario is played, or null. */
+export function tableOf<Type extends CaravanasScenario>(
+  view: PublicView,
+  scenario: Type
+): Table<Type> | null {
+  const table = caravanasOf(view)?.table
+  return table?.type === scenario ? (table as Table<Type>) : null
+}
+
+/** Deals that a player has left in this part of the turn (CF-FAIR-3). */
+export function dealsLeft(view: PublicView, seat: number): number {
+  const fair = tableOf(view, 'fair')
+  if (!fair) return 0
+  const { map } = layoutOf(view.board)
+  const isThere = map.hexes[fair.hex].corners.some(corner => view.buildings[corner]?.seat === seat)
+  return Math.max(0, (isThere ? DEALS.atFair : DEALS.usual) - fair.deals)
+}
+
+/** Different ports with a building of this player (CF-GUILD-1). */
+export function portsOf({ board, buildings }: PublicView, seat: number): number {
+  const { map } = layoutOf(board)
+  return board.ports.filter(({ edge }) =>
+    map.edges[edge].corners.some(corner => buildings[corner]?.seat === seat)
+  ).length
+}
+
+/** Coins of an order: the edges on the shortest way between both workshops (CF-SHOP-2). */
+export function payOf(view: PublicView, { origin, destination }: CaravanasOrder): number {
+  const { corners } = layoutOf(view.board).map
+  const shops = workshopsOf(view)
+  let reached = new Set([shops[origin]])
+  for (let steps = 0; steps < corners.length; steps++) {
+    if (reached.has(shops[destination])) return steps
+    reached = new Set([...reached, ...[...reached].flatMap(corner => corners[corner].neighbours)])
+  }
+  return 0
+}
+
+/** Whether the joined pairs of a player link all the workshops (CF-SHOP-7). */
+export function hasClosedRound(view: PublicView, seat: number): boolean {
+  const { joined } = tableOf(view, 'workshops')?.wagons[seat] ?? { joined: [] }
+  const reached = new Set([0])
+  // Each pass reaches at least one more, or it is over.
+  for (let pass = 0; pass < joined.length; pass++)
+    for (const { origin, destination } of joined)
+      if (reached.has(origin) || reached.has(destination)) reached.add(origin).add(destination)
+  return reached.size === workshopsOf(view).length
+}

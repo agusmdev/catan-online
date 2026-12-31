@@ -1,6 +1,11 @@
-import { useMemo, useState } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { ArrowLeftIcon, ScrollTextIcon } from 'lucide-react'
+import {
+  ArrowLeftIcon,
+  ChevronRightIcon,
+  CircleQuestionMarkIcon,
+  ScrollTextIcon,
+} from 'lucide-react'
 import { DiceRoll } from '@/components/DiceRoll'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -9,6 +14,7 @@ import { Tabs } from '@/components/ui/tabs'
 import { GameBoard } from '@/features/board3d/GameBoard'
 import { layoutOf, type Place } from '@/features/board/geometry'
 import { boardStyle, UNIT } from '@/features/board/Sprite'
+import { partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import type { Board, GameEvent } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
@@ -45,6 +51,7 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
   usePlaybackKeys(playback)
   const layout = useGameLayout()
   const [isTalkOpen, setTalkOpen] = useState(false)
+  const [isScenarioOpen, setScenarioOpen] = useState(false)
   const { step, turn, isPlaying } = playback
   const { view } = step
   const seats = view.public.players
@@ -65,6 +72,35 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
 
   const log = <EventLog moves={moves} view={view.public} names={names} players={players} me={me} />
   const allPlayers = <PlayerList {...{ view, players, names }} clocks={NO_CLOCKS} />
+  const parts = view.public.expansion && partsOf(view.public.expansion)
+  const { Status, Guide } = parts ?? {}
+  const scenario = (more: { brief?: boolean; withSeats?: boolean }) =>
+    Status && (
+      <Suspense fallback={null}>
+        <Status {...{ view: view.public, names, me, moves }} {...more} />
+      </Suspense>
+    )
+  const scenarioButton = parts && Status && !isWide && (
+    <button
+      type="button"
+      onClick={() => setScenarioOpen(true)}
+      className="focus-ring @container mx-2 mb-1.5 flex min-h-touch shrink-0 items-center gap-2 rounded-md px-2 text-left hover:bg-wash"
+    >
+      <span className="sr-only">{t.game.screen.guide(parts.name)}. </span>
+      {scenario({ brief: true })}
+      <ChevronRightIcon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+    </button>
+  )
+  const scenarioSheet = parts && Status && (
+    <Sheet open={isScenarioOpen} onOpenChange={setScenarioOpen}>
+      <SheetContent title={parts.name}>
+        <div className="space-y-5">
+          {scenario({ withSeats: true })}
+          {Guide && <Guide view={view.public} names={names} />}
+        </div>
+      </SheetContent>
+    </Sheet>
+  )
   const hand = view.type === 'seat' && (
     <div className="shrink-0 overflow-x-auto overflow-y-clip px-2 pb-1">
       <ResourceHand cards={view.own.resources} className={cn('mx-auto', isSide && 'max-w-76')} />
@@ -85,6 +121,16 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
         {turn === 0 ? text.start : text.turnOf(turn, nameOfTurn(turn))}
       </p>
       {dice && <DiceRoll values={dice} className="shrink-0 [--die:1.75rem]" />}
+      {isWide && parts && Guide && (
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t.game.screen.guide(parts.name)}
+          onClick={() => setScenarioOpen(true)}
+        >
+          <CircleQuestionMarkIcon aria-hidden />
+        </Button>
+      )}
       {!isWide && (
         <Button
           variant="ghost"
@@ -152,6 +198,11 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
         <div className="grid min-h-0 grid-cols-[22rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-x-4 px-4 pb-3">
           <div className="flex min-h-0 flex-col gap-3 overflow-y-auto">
             {allPlayers}
+            {parts && Status && (
+              <Card role="region" aria-label={parts.name} className="shrink-0 px-4 pt-3 pb-3">
+                {scenario({})}
+              </Card>
+            )}
             <Card className="flex min-h-48 flex-1 flex-col px-4 pt-2 pb-3">
               <h2 className="pb-1 text-xl">{t.game.screen.log}</h2>
               <div className="min-h-0 flex-1">{log}</div>
@@ -161,6 +212,7 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
           {board}
         </div>
         <div>{controls}</div>
+        {scenarioSheet}
       </div>
     )
   }
@@ -176,6 +228,7 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
       {isSide && board}
       <div className="flex h-full min-h-0 flex-col overflow-y-auto">
         {header}
+        {scenarioButton}
         {!isSide && <div className="shrink-0 px-3 max-md:hidden">{allPlayers}</div>}
         <section
           aria-label={t.game.screen.players}
@@ -199,6 +252,7 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
         {hand}
         <div className="sticky bottom-0 z-hud mt-auto">{controls}</div>
       </div>
+      {scenarioSheet}
       <Sheet open={isTalkOpen} onOpenChange={setTalkOpen}>
         <SheetContent title={t.game.screen.tableTalk}>
           <Tabs
@@ -227,6 +281,8 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
 
 function placeOf(event: GameEvent): Place | null {
   switch (event.type) {
+    case 'expansion':
+      return partsOf(event.event).placeOf?.(event.event) ?? null
     case 'road_built':
       return { at: 'edge', id: event.edge }
     case 'settlement_built':

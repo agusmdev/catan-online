@@ -46,6 +46,20 @@ The choice goes from the room (`RoomSettings.expansion`) to `games.expansion` an
 
 **Hidden things.** What nobody may see is only in `ExpansionState`, which is marked `server`. If a seat has secrets of its own, add an optional key `expansion` with a union `ExpansionOwn` (audience `seat`) to `OwnCards`, and for its events a member `EventExpansionSecret` in `GameEvent`: `core/events.blood` then asks who may see it and what the rest get.
 
+**The screen.** The game screen knows no expansion. It asks `Expansion` of `parts.ts` for what is missing, and every part but the names is optional:
+
+| Slot | Where it shows |
+|---|---|
+| `Status` | How the scenario stands. A sheet at the left edge of a wide table; on a small screen one strip under the turn (`brief`), which opens the rest with `Guide` |
+| `Guide`, `RoomGuide` | The rules that the expansion changes, in the game at any time, also for a spectator, and in the room |
+| `Buttons`, `Task` | What a phase asks for: buttons near the thumb, or a panel that opens by itself as a discard does |
+| `MainButtons`, `Shop` | In the action phase: beside the end of the turn, and under the panel for building |
+| `SeatNote` | What belongs to a player, on their plate and in its details |
+| `Layer`, `flat` | The flat board: what lies on the tiles and on the roads, what stands among the buildings, and other pictures for a road or a building. `flat.art` names its sheet in `assets/pack` |
+| `describe`, `placeOf`, `cardsOf`, `drawnOf`, `isMinor`, `sound` | The board in words, the ring of the replay, cards that fly, a card in place of the dice, news that can wait, and its sounds |
+
+What a board needs to know is plain data in one place (`thingsOf` in `caravanas/things.ts`), so that the flat board, the 3D board and the words cannot disagree. An expansion with `flat` and no 3D board is always played flat.
+
 **Pieces on the board.** An expansion with pieces of its own (a ship, a bridge, a rider) fills in `pieces` of `parts.ts`, and placing does the rest as for a road: pale pieces and gold marks, the trial, `PlacingBar`, Escape and Enter, arrows, focus, names of places, touch, the piece on its way, refusals and lost turns, on both boards.
 
 - `offers` are its rows in the panel for building, also those that cannot be paid now. `asked` is what a phase of the expansion asks for at once, as the robber. It asks every seat in `must_act`, also while another player has the turn.

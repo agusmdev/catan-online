@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { ScrollTextIcon } from 'lucide-react'
+import { CircleQuestionMarkIcon, ScrollTextIcon } from 'lucide-react'
 import { PaintedIcon } from '@/components/PaintedPicture'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
@@ -66,7 +66,7 @@ import { useFirstLook } from '../table3d/useFirstLook'
 import { diceOf, movesOf, movesWithoutRules, type Play } from './table'
 import { askedTask, taskTitle, type TaskName } from './tasks'
 import { TaskPanel } from './TaskPanel'
-import { useGameLayout, type GameLayout } from './useLayout'
+import { useGameLayout, useIsLow, type GameLayout } from './useLayout'
 
 const NO_PARTS: Partial<Expansion<ExpansionType>> = {}
 
@@ -96,7 +96,7 @@ const hasOwnTerms = (move: Move) =>
   move.type === 'confirm_trade' ||
   targetOf(move) !== null
 
-type OpenSheet = 'build' | 'cards' | 'talk' | null
+type OpenSheet = 'build' | 'cards' | 'talk' | 'guide' | null
 
 /** A lesson on the real screen (features/tutorial). A real game has none. */
 export interface TableGuide {
@@ -197,7 +197,8 @@ export function Table({
   // What the rules ask for, and the results, open by themselves. The player may close them to look
   // at the board; that holds for this one only.
   const [closedAt, setClosedAt] = useState('')
-  const momentKey = `${phase.type} ${'turn' in phase ? phase.turn.number : 0} ${outcome?.ending ?? ''}`
+  const moment = phase.type === 'expansion' ? `${phase.phase.phase.type}` : phase.type
+  const momentKey = `${moment} ${'turn' in phase ? phase.turn.number : 0} ${outcome?.ending ?? ''}`
   const isOpenNow = closedAt !== momentKey
   const setOpenNow = (open: boolean) => setClosedAt(open ? '' : momentKey)
 
@@ -405,8 +406,15 @@ export function Table({
   const lastEvent = lastMove?.events.at(-1)
   const lastNote = lastMove && lastEvent && noteOf(lastMove.origin, lastEvent, players)
   const sentence = { names, me, board: view.public.board }
+  const { expansion } = view.public
+  const parts = expansion && partsOf(expansion)
+  const { Status, Guide, MainButtons, Shop } = parts ?? NO_PARTS
+  // What a phase of the expansion asks for near the thumb, if no panel asks for it.
+  const PhaseButtons =
+    phase.type === 'expansion' && me !== null && view.public.must_act.includes(me) && !asked
+      ? partsOf(phase.phase).Buttons
+      : undefined
 
-  const { MainButtons, Shop } = view.public.expansion ? partsOf(view.public.expansion) : NO_PARTS
   const hasMainButtons =
     !!MainButtons && phase.type === 'main' && phase.turn.active === me && !isPlacing
   // Its buttons come and go with its moves, so the bar has to hear of them: see ActionBar.
@@ -456,13 +464,10 @@ export function Table({
         buttons: <StealButtons {...table} view={play.view} legal={play.legal} />,
       }
     }
-    if (phase.type === 'expansion' && play.view.public.must_act.includes(play.view.seat)) {
-      const { Buttons } = partsOf(phase.phase)
-      if (Buttons) {
-        return {
-          shows: `expansion ${phase.phase.type} ${phase.phase.phase.type}`,
-          buttons: <Buttons play={play} className={actionClass} />,
-        }
+    if (phase.type === 'expansion' && PhaseButtons) {
+      return {
+        shows: `expansion ${phase.phase.type} ${phase.phase.phase.type}`,
+        buttons: <PhaseButtons play={play} className={actionClass} />,
       }
     }
     if (play.legal && !isTrading && isAsked(view)) {
@@ -485,7 +490,7 @@ export function Table({
             shows: asked,
             buttons: (
               <Button className={mainClass} disabled={play.busy} onClick={() => setOpenNow(true)}>
-                {text.actions[asked]}
+                {asked === 'discard' ? text.actions.discard : taskTitle(asked, play.view)}
               </Button>
             ),
           }
@@ -559,7 +564,15 @@ export function Table({
   const hasSheet = sheet !== null || isTrading || (!!asked && isOpenNow)
   const bar =
     seated && isPlacing && isBarBelow ? (
-      <PlacingBar view={seated} placing={placing} aside={victims} below />
+      <>
+        <PlacingBar view={seated} placing={placing} aside={victims} below />
+        {/* The rules let the player do something else than place, such as to stop here. */}
+        {PhaseButtons && (
+          <ActionBar shows={shows} covered={false}>
+            {buttons}
+          </ActionBar>
+        )}
+      </>
     ) : (
       <ActionBar shows={shows} covered={isOver ? isOpenNow : !isWide && hasSheet}>
         {buttons}
@@ -587,6 +600,27 @@ export function Table({
   )
 
   const rivals = players.filter(({ seat }) => seat !== me)
+  const hasGuide = !!(Guide ?? Status)
+  const guideButton = (variant: 'ghost' | 'secondary') =>
+    parts &&
+    hasGuide && (
+      <Button
+        variant={variant}
+        size="icon"
+        aria-label={text.guide(parts.name)}
+        onClick={() => setSheet('guide')}
+      >
+        <CircleQuestionMarkIcon aria-hidden />
+      </Button>
+    )
+  // On a wide but low window the whole of it would show two lines and scroll.
+  const isLow = useIsLow()
+  const isStripped = !isWide || isLow
+  const status = Status && (
+    <Suspense fallback={null}>
+      <Status view={view.public} names={names} me={me} moves={game.log} brief={isStripped} />
+    </Suspense>
+  )
   const isSetup = 'round' in phase
 
   return (
@@ -623,6 +657,7 @@ export function Table({
         talk={
           !isWide && (
             <div className="flex shrink-0">
+              {!status && guideButton('ghost')}
               {canTalk && <ChatButton chat={chat} variant="ghost" />}
               <Button
                 variant="ghost"
@@ -652,11 +687,22 @@ export function Table({
               </LogScroll>
               <div className="surface-table t3-solid flex gap-2 rounded-md">
                 <GameNewsButton isPlaying={isPlaying} />
+                {guideButton('secondary')}
                 {reactionPicker}
                 {canTalk && <ChatButton chat={chat} variant="secondary" />}
               </div>
             </>
           )
+        }
+        status={
+          status &&
+          parts && {
+            title: parts.name,
+            content: status,
+            isBrief: isStripped,
+            open: text.guide(parts.name),
+            onOpen: () => setSheet('guide'),
+          }
         }
         places={
           <Places
@@ -711,7 +757,7 @@ export function Table({
           task && taskPanel
             ? {
                 name: `${task} ${trading}`,
-                title: taskTitle(task),
+                title: play ? taskTitle(task, play.view) : '',
                 content: taskPanel,
                 onClose: asked ? undefined : () => setTrading(null),
               }
@@ -758,6 +804,20 @@ export function Table({
         bar={guide && isColumn && isSetup && !(isPlacing && isLargeText) ? null : bar}
       />
 
+      {parts && hasGuide && (
+        <Sheet open={sheet === 'guide'} onOpenChange={closeSheet}>
+          <SheetContent note={newsLine} title={parts.name}>
+            <div className="space-y-5">
+              {Status && (
+                <Suspense fallback={null}>
+                  <Status view={view.public} names={names} me={me} moves={game.log} withSeats />
+                </Suspense>
+              )}
+              {Guide && <Guide view={view.public} names={names} />}
+            </div>
+          </SheetContent>
+        </Sheet>
+      )}
       <Sheet open={sheet === 'talk'} onOpenChange={closeSheet}>
         <SheetContent note={newsLine} title={text.tableTalk}>
           <GameNewsList isPlaying={isPlaying} />
@@ -819,7 +879,7 @@ export function Table({
             >
               <SheetContent
                 note={newsLine}
-                title={taskTitle(task)}
+                title={taskTitle(task, play.view)}
                 description={guide?.task}
                 className={cn(
                   TASK_SHEET[layout],

@@ -1,4 +1,4 @@
-import { XIcon } from 'lucide-react'
+import { ChevronRightIcon, XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { Insets } from '@/features/board/camera'
 import { t } from '@/i18n/es'
@@ -25,6 +25,19 @@ interface TableLayoutProps {
   talk: React.ReactNode
   /** On a wide one: the scroll of the log and the reactions. */
   tools: React.ReactNode
+  /**
+   * How the scenario of an expansion stands: a sheet of vellum at the left edge of a wide table, and a
+   * strip under the turn on a small screen, which opens the rest.
+   */
+  status?: {
+    title: string
+    content: React.ReactNode
+    /** `content` is the short form, which is a button. Always so on a small screen. */
+    isBrief: boolean
+    /** The name of the button for the rest and the rules. */
+    open: string
+    onOpen: () => void
+  } | null
   /** The `<li>` of everybody, from Places. */
   places: React.ReactNode
   notes: React.ReactNode
@@ -68,6 +81,7 @@ export function TableLayout({
   turn,
   talk,
   tools,
+  status,
   places,
   notes,
   free,
@@ -83,6 +97,18 @@ export function TableLayout({
   const { root, insets } = useCovered(layout)
   const isWide = layout === 'wide'
   const isColumn = layout === 'column'
+  const strip = status && (!isWide || status.isBrief) && (
+    <button
+      type="button"
+      data-status="brief"
+      onClick={status.onOpen}
+      className="focus-ring @container flex min-h-touch w-full items-center gap-2 border-t border-line px-3 py-1 text-left -outline-offset-2 transition-colors duration-press hover:bg-wash"
+    >
+      <span className="sr-only">{status.open}. </span>
+      {status.content}
+      <ChevronRightIcon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+    </button>
+  )
 
   return (
     <div ref={root} className="absolute inset-0 overflow-clip">
@@ -120,27 +146,53 @@ export function TableLayout({
         ) : isColumn ? (
           <header
             data-covers="top"
-            className="surface-table t3-solid @container flex items-center gap-1 px-1 py-0.5 shadow-float [grid-area:top] md:px-3"
+            className="surface-table t3-solid @container shadow-float [grid-area:top]"
           >
-            {exit}
-            {turn}
-            {talk}
+            <div className="flex items-center gap-1 px-1 py-0.5 md:px-3">
+              {exit}
+              {turn}
+              {talk}
+            </div>
+            {strip}
           </header>
         ) : (
           <header
             data-lies
             className={cn(
-              'surface-table t3-oak t3-solid flex justify-between [grid-area:top]',
+              'surface-table t3-oak t3-solid [grid-area:top]',
               isWide && 'justify-self-start'
             )}
           >
-            {exit}
-            {talk}
+            <div className="flex justify-between">
+              {exit}
+              {talk}
+            </div>
+            {!isWide && strip}
           </header>
         )}
         {tools && (
           <div data-lies className="flex items-start gap-3 [grid-area:tools]">
             {tools}
+          </div>
+        )}
+        {isWide && strip && !lesson && (
+          <div data-lies data-status="whole" className="[grid-area:status]">
+            <div className="surface-table t3-oak t3-solid">{strip}</div>
+          </div>
+        )}
+        {isWide && status && !strip && !lesson && (
+          // The place keeps its size, and so does the island: only the sheet on it grows.
+          <div data-lies data-status="whole" className="flex flex-col [grid-area:status]">
+            <section
+              aria-label={status.title}
+              className="surface-vellum t3-sheet t3-solid flex min-h-0 flex-col"
+            >
+              {/* A region that scrolls must be reachable with the keyboard. */}
+              {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+              <div tabIndex={0} className="focus-ring min-h-0 overflow-y-auto px-3 pt-2.5 pb-3">
+                {status.content}
+              </div>
+            </section>
           </div>
         )}
         {places}
