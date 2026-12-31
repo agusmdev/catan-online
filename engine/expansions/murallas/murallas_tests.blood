@@ -254,8 +254,8 @@ test "O-MVIEW-1 and R-SHOP-3: everybody sees all of the expansion, and of the go
     assert all == views_seat(state, 0).public && all == views_seat(state, 3).public && all.players[1].resource_cards == 14 && all.players[0].resource_cards == 3
     assert all.supply.by[5] == .TwoOrMore && all.supply.by[7] == .One
     let .Some(mine) = all.murallas() else { return assert false }
-    // 3 for the wall, 1 for the watch, 2 and 3 for the banners on its ground; 5 and 2 for each of 2 attacks, less 2 for the ambush.
-    assert mine.raid.defence == .Some(9) && mine.raid.strength == 7 && mine.points_to_win == 12
+    // 3 for the wall, 1 for the watch, 2 and 3 for the banners on its ground; 6 and 2 for each of 2 attacks, 9 at most, less 2 for the ambush.
+    assert mine.raid.defence == .Some(9) && mine.raid.strength == 7 && mine.points_to_win == 13
     let part = murallas_test_part(state)
     assert mine.quarters == part.quarters && mine.board == part.board && mine.proclaimed == part.proclaimed && mine.turn == part.turn && mine.banners == part.banners && mine.laurels == part.laurels
     // INV-M6.

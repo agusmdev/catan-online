@@ -106,8 +106,8 @@ class Listener:
 
     def strength(self):
         """R-RAID-4, from what was told."""
-        full = [5, 7, 9, 9, 9, 9, 9, 9, 9, 9][self.raid["attacks"]]
-        return {5: 3, 7: 5, 9: 7}[full] if self.raid["ambushed"] else full
+        full = [6, 8, 9, 9, 9, 9, 9, 9, 9, 9][self.raid["attacks"]]
+        return {6: 4, 8: 6, 9: 7}[full] if self.raid["ambushed"] else full
 
     def defence(self):
         """R-RAID-5, from what was told."""

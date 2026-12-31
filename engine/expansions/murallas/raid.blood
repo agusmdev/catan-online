@@ -6,7 +6,7 @@ pub const MURALLAS_CAMPAIGNS: u8 = 9
 /// What a wall adds to the defence (R-WALL-1).
 pub const MURALLAS_WALL: u8 = 3
 /// The strength of the first attack, what each one adds for the next, and the most (R-RAID-4).
-const MURALLAS_FIRST_STRENGTH: u8 = 5
+const MURALLAS_FIRST_STRENGTH: u8 = 6
 const MURALLAS_MORE_STRENGTH: u8 = 2
 const MURALLAS_LAST_STRENGTH: u8 = 9
 /// R-RAID-1.

@@ -11,7 +11,7 @@
       "year_of_plenty": 0,
       "monopoly": 0
     },
-    "points": 4
+    "points": 6
   },
   "public": {
     "rules_version": 1,
@@ -77,7 +77,7 @@
         "settlements_left": 5,
         "cities_left": 2,
         "route_length": 1,
-        "public_points": 9,
+        "public_points": 10,
         "rates": {
           "wood": [3, 4],
           "brick": [3, 4],
@@ -99,7 +99,7 @@
         "settlements_left": 5,
         "cities_left": 2,
         "route_length": 1,
-        "public_points": 4,
+        "public_points": 6,
         "rates": {
           "wood": [4],
           "brick": [4],
@@ -121,7 +121,7 @@
         "settlements_left": 5,
         "cities_left": 2,
         "route_length": 1,
-        "public_points": 5,
+        "public_points": 7,
         "rates": {
           "wood": [4],
           "brick": [4],
@@ -169,7 +169,7 @@
         "strength": 9,
         "defence": null
       },
-      "laurels": [2, 1, 1],
+      "laurels": [1, 1, 1],
       "board": {"works": "full_kilns", "fair": "toll", "watch": "levy"},
       "proclaimed": {
         "road_crew": 2,
@@ -193,7 +193,7 @@
         "market_day": false,
         "free_marches": 0
       },
-      "points_to_win": 9
+      "points_to_win": 10
     }
   }
 }

@@ -642,7 +642,7 @@
         "points_to_win": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 12,
+          "maximum": 13,
           "description": "The points that win now (R-MWIN-2, R-MWIN-3)."
         }
       },
@@ -1118,7 +1118,7 @@
         "points_to_win": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 12,
+          "maximum": 13,
           "description": "The points that win from now on (R-MWIN-3)."
         }
       },

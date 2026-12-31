@@ -153,7 +153,7 @@ fn walls_events(mut walls: Walls, before: engine.State, log: engine.Log) {
 fn walls_winner(mut walls: Walls, state: engine.State, mine: engine.MurallasState, seat: u8) {
     let on = engine.pieces_on_board(state.buildings, state.roads, seat)
     let standing = engine.murallas_standing(state.buildings, mine.ruins, seat)
-    let laurels = mine.laurels[seat].to_u64()
+    let laurels = mine.laurels[seat].to_u64() * engine.MURALLAS_LAUREL.to_u64()
     let thriving = [corner for corner in standing if engine.murallas_quarters_in(mine.quarters, corner) == 3].len()
     let landmarks = engine.murallas_points(state, mine, seat).to_u64() - laurels - thriving
     let points: [u64; 9] = [

@@ -114,7 +114,7 @@
       {"hex": 5, "seat": 2, "rank": 1}, {"hex": 14, "seat": 2, "rank": 3}, {"hex": 16, "seat": 0, "rank": 2}
     ],
     "raid": {"campaign": 10, "day": 0, "attacks": 8, "target": null, "ambushed": false, "scouted": false},
-    "laurels": [2, 1, 1],
+    "laurels": [1, 1, 1],
     "board": {"works": "full_kilns", "fair": "toll", "watch": "levy"},
     "proclaimed": {
       "road_crew": 2,

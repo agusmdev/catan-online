@@ -303,8 +303,8 @@ def the_robber_keeps_out():
 
 @test
 def the_strength():
-    """R-RAID-4: 5 and 2 more for each attack before, at most 9. After an ambush 2 less."""
-    for attacks, plain, ambushed in ((0, 5, 3), (1, 7, 5), (2, 9, 7), (3, 9, 7), (8, 9, 7)):
+    """R-RAID-4: 6 and 2 more for each attack before, at most 9. After an ambush 2 less."""
+    for attacks, plain, ambushed in ((0, 6, 4), (1, 8, 6), (2, 9, 7), (3, 9, 7), (8, 9, 7)):
         one = table(raid={"campaign": 9, "attacks": attacks})
         equal(one.strength(), plain)
         one.part["raid"]["ambushed"] = True
@@ -313,25 +313,25 @@ def the_strength():
 
 @test
 def held_by_the_owner():
-    """R-RAID-5, R-RAID-6 and R-BAN-6: 3 + 1 + 1 against 5. The help was not needed. Everybody there rises, but nobody over 3."""
-    banners = [(13, 0, 1), (13, 1, 3), (17, 2, 2), (9, 0, 1)]
+    """R-RAID-5, R-RAID-6 and R-BAN-6: 3 + 1 + 2 against 6. The help was not needed. Everybody there rises, but nobody over 3."""
+    banners = [(13, 0, 2), (13, 1, 3), (17, 2, 2), (9, 0, 1)]
     one = table(cities="0:44 1:8", walls=[44], quarters={"watch": [44]}, banners=banners, raid={"campaign": 3, "day": 5, "target": 44}, phase="roll")
-    equal((one.strength(), one.defence()), (5, 10))
-    want = [("raid_moved", 5, 6), ("raid_attacked", 0, 44, 5, 10, True), ("laurel_won", 0), ("banner_rose", 0, 13, 2), ("banner_rose", 2, 17, 3)]
+    equal((one.strength(), one.defence()), (6, 11))
+    want = [("raid_moved", 5, 6), ("raid_attacked", 0, 44, 6, 11, True), ("laurel_won", 0), ("banner_rose", 0, 13, 3), ("banner_rose", 2, 17, 3)]
     want += [("edict_opened", "road_crew"), ("edict_opened", "market_day"), ("edict_opened", "alarm_bell"), ("campaign_started", 4, 8)]
     equal(roll(one, 3, 4)[1:], want)
-    equal((one.part["laurels"], one.phase(), one.public_points(0)), ([1, 0, 0], "move_robber", 3))
+    equal((one.part["laurels"], one.phase(), one.public_points(0)), ([1, 0, 0], "move_robber", 5))
     equal(one.part["raid"], {"campaign": 4, "day": 0, "attacks": 1, "target": 8, "ambushed": False, "scouted": False})
-    equal([x["rank"] for x in one.part["banners"]], [1, 2, 3, 3])  # hex 9 is not on the ground of 44
+    equal([x["rank"] for x in one.part["banners"]], [1, 3, 3, 3])  # hex 9 is not on the ground of 44
 
 
 @test
 def saved_by_others():
-    """R-RAID-6: the wall and 1 rank of the owner are 4 of 7. Then the opponent with the most ranks, clockwise from the owner."""
+    """R-RAID-6: the wall and 1 rank of the owner are 4 of 8. Then the opponent with the most ranks, clockwise from the owner."""
     raid = {"campaign": 5, "day": 5, "attacks": 1, "target": 44}
-    first = raid | {"attacks": 0}  # of strength 5
+    first = raid | {"attacks": 0}  # of strength 6
     one = table(seats=4, cities="2:44", walls=[44], banners=[(13, 2, 1), (13, 1, 2), (16, 0, 1), (17, 0, 1)], raid=raid, phase="roll")
-    equal([e for e in roll(one, 1, 6) if e[0] in ("raid_attacked", "laurel_won")], [("raid_attacked", 2, 44, 7, 8, True), ("laurel_won", 0)])
+    equal([e for e in roll(one, 1, 6) if e[0] in ("raid_attacked", "laurel_won")], [("raid_attacked", 2, 44, 8, 8, True), ("laurel_won", 0)])
     # Seats 0 and 1 are worth 2 each. From seat 2 on it goes 3, 0, 1.
     one = table(seats=4, cities="2:44", walls=[44], banners=[(13, 1, 3), (16, 0, 1), (17, 0, 1)], raid=raid, phase="roll")
     equal(roll(one, 1, 6)[3], ("laurel_won", 1))
@@ -339,17 +339,17 @@ def saved_by_others():
     equal(roll(one, 1, 6)[3], ("laurel_won", 1))
     one = table(seats=4, cities="1:44", banners=[(13, 0, 3), (17, 3, 3)], raid=first, phase="roll")
     equal(roll(one, 1, 6)[3], ("laurel_won", 3))  # clockwise from seat 1: 2, 3, 0
-    one = table(cities="0:44", banners=[(13, 0, 3), (17, 2, 2)], raid=first, phase="roll")
-    equal(roll(one, 1, 6)[3], ("laurel_won", 2))  # the owner has more ranks, but not the 5 it takes
+    one = table(cities="0:44", banners=[(13, 0, 3), (16, 1, 1), (17, 2, 2)], raid=first, phase="roll")
+    equal(roll(one, 1, 6)[3], ("laurel_won", 2))  # the owner has more ranks, but not the 6 it takes
 
 
 @test
 def a_city_falls():
-    """R-RAID-7, R-RUIN-1 and R-BAN-6: defence 6 against 7. The wall is lost, and all banners there go home."""
+    """R-RAID-7, R-RUIN-1 and R-BAN-6: defence 6 against 8. The wall is lost, and all banners there go home."""
     parts = {"walls": [23, 44], "quarters": {"works": [44]}, "landmarks": {"works": 44}}
     one = table(cities="0:44 0:23", banners=[(13, 0, 1), (13, 2, 2), (4, 1, 3)], raid={"campaign": 4, "day": 5, "attacks": 1, "target": 44}, phase="roll", **parts)
     equal(one.public_points(0), 6)
-    want = [("raid_attacked", 0, 44, 7, 6, False), ("city_ruined", 0, 44), ("banner_lost", 0, 13), ("banner_lost", 2, 13)]
+    want = [("raid_attacked", 0, 44, 8, 6, False), ("city_ruined", 0, 44), ("banner_lost", 0, 13), ("banner_lost", 2, 13)]
     equal(roll(one, 2, 5)[2:6], want)
     equal((one.part["walls"], one.part["ruins"], one.part["banners"]), ([23], [44], [{"hex": 4, "seat": 1, "rank": 3}]))
     equal((one.public_points(0), one.part["landmarks"]["works"], one.part["quarters"]["works"], one.part["laurels"]), (3, 44, [44], [0, 0, 0]))
@@ -370,7 +370,7 @@ def the_target():
     equal(roll(one, 1, 6)[-1], ("campaign_started", 3, 44))  # splendour goes before points
     one = table(cities="0:44 1:23", development=[["victory_point"]], raid=dict(raid), phase="roll")
     equal(roll(one, 1, 6)[-1], ("campaign_started", 3, 23))  # hidden points do not count
-    held = {"walls": [44], "quarters": {"works": [44]}, "banners": [(13, 0, 2)]}
+    held = {"walls": [44], "quarters": {"works": [44]}, "banners": [(13, 0, 3)]}
     one = table(cities="0:44 1:23", raid=raid | {"target": 44}, phase="roll", **held)
     equal(roll(one, 1, 6)[-1], ("campaign_started", 3, 23))
     one = table(cities="0:44 1:23", ruins=[23], raid=raid | {"target": 44}, phase="roll", **held)
@@ -382,7 +382,7 @@ def the_target():
 @test
 def laurels_count_for_the_target():
     """R-RAID-8: the points are those after the attack. Seats 1 and 2 had 4 each, and the laurel makes seat 2 the first."""
-    one = table(cities="0:44 1:20 2:23", settlements="1:8 1:50 2:0 2:36", banners=[(13, 2, 3), (16, 2, 2)], raid={"campaign": 1, "day": 5, "target": 44}, phase="roll")
+    one = table(cities="0:44 1:20 2:23", settlements="1:8 1:50 2:0 2:36", banners=[(13, 2, 3), (16, 2, 3)], raid={"campaign": 1, "day": 5, "target": 44}, phase="roll")
     equal(roll(one, 1, 6)[-1], ("campaign_started", 2, 23))
 
 
@@ -392,7 +392,7 @@ def nobody_to_attack():
     one = table(settlements="0:44", raid={"campaign": 1, "day": 5}, phase="roll")
     equal(roll(one, 1, 6, 2, 11, 5)[1:], [("raid_moved", 5, 6), ("edict_opened", "masons"), ("edict_opened", "market_day"), ("edict_opened", "ambush"), ("campaign_started", 2, None)])
     # After road_crew went there are 2, 3, 3 and 3: item 2 is masons, 11 modulo 11 the first market_day, and 5 the first ambush.
-    equal((one.part["raid"]["attacks"], one.part["proclaimed"]["road_crew"], one.strength()), (0, 1, 5))
+    equal((one.part["raid"]["attacks"], one.part["proclaimed"]["road_crew"], one.strength()), (0, 1, 6))
 
 
 @test
@@ -421,7 +421,7 @@ def two_steps():
     parts = {"seats": 5, "cities": "1:20 3:44", "number": 10, "active": 2}
     raid = {"campaign": 2, "target": 20}
     one = table(raid=raid | {"day": 5}, **parts)
-    fell = [("raid_attacked", 1, 20, 5, 0, False), ("city_ruined", 1, 20), *EDICTS_OPEN, ("campaign_started", 3, 44)]
+    fell = [("raid_attacked", 1, 20, 6, 0, False), ("city_ruined", 1, 20), *EDICTS_OPEN, ("campaign_started", 3, 44)]
     equal(do(one, END), [("turn_started", 0, 11), ("raid_moved", 5, 6), *fell, ("raid_moved", 0, 1)])
     equal(one.part["raid"], {"campaign": 3, "day": 1, "attacks": 1, "target": 44, "ambushed": False, "scouted": False})
     one = table(raid=raid | {"day": 4}, **parts)
@@ -429,19 +429,19 @@ def two_steps():
     equal((one.part["raid"]["day"], one.phase()), (0, "roll"))
     # The ambush was for the campaign that is over, and without a target the second step is a day too.
     one = table(raid=raid | {"day": 5, "ambushed": True, "scouted": True}, **parts | {"cities": "1:20"})
-    equal(do(one, END)[2:], [("raid_attacked", 1, 20, 3, 0, False), *fell[1:-1], ("campaign_started", 3, None), ("raid_moved", 0, 1)])
-    equal((one.part["raid"]["ambushed"], one.part["raid"]["scouted"], one.strength()), (False, False, 7))
+    equal(do(one, END)[2:], [("raid_attacked", 1, 20, 4, 0, False), *fell[1:-1], ("campaign_started", 3, None), ("raid_moved", 0, 1)])
+    equal((one.part["raid"]["ambushed"], one.part["raid"]["scouted"], one.strength()), (False, False, 8))
 
 
 @test
 def a_win_between_two_steps():
-    """R-RAID-2 and R-WIN-5: the laurel of the first step gives seat 0 its 12 points, but the check waits for both steps."""
+    """R-RAID-2 and R-WIN-5: the laurel of the first step gives seat 0 its 13 points, but the check waits for both steps."""
     parts = {"seats": 5, "cities": "0:44 0:23 0:8 0:36", "number": 10, "active": 2, "walls": [8], **RICH}
     home = rules.the_map(5).hexes_at[8][0]
-    one = table(banners=[(home, 0, 2)], raid={"campaign": 2, "day": 5, "target": 8}, **parts)
+    one = table(banners=[(home, 0, 3)], raid={"campaign": 2, "day": 5, "target": 8}, **parts)
     one.state["robber"] = 29
     equal(one.points(0), 11)
-    want = [("turn_started", 0, 11), ("raid_moved", 5, 6), ("raid_attacked", 0, 8, 5, 5, True), ("laurel_won", 0), ("banner_rose", 0, home, 3)]
+    want = [("turn_started", 0, 11), ("raid_moved", 5, 6), ("raid_attacked", 0, 8, 6, 6, True), ("laurel_won", 0)]
     want += [*EDICTS_OPEN, ("campaign_started", 3, 44), ("raid_moved", 0, 1)]
     got = do(one, END)
     equal((got[:-1], got[-1][:2], one.phase()), (want, ("game_finished", 0), "finished"))
@@ -458,11 +458,11 @@ def the_last_step_of_all():
 
 @test
 def a_sack_before_the_check():
-    """R-RAID-2 and R-WIN-5: seat 0 has 12 points when its turn starts, and the day comes first. The ruin leaves it 11."""
-    one = table(cities="0:44 0:23 0:8 0:36", number=3, active=2, laurels=[1, 0, 0], raid={"campaign": 2, "day": 5, "attacks": 1, "target": 8}, **RICH)
-    equal(one.points(0), 12)
+    """R-RAID-2 and R-WIN-5: seat 0 has 13 points when its turn starts, and the day comes first. The ruin leaves it 12."""
+    one = table(cities="0:44 0:23 0:8", settlements="0:36", number=3, active=2, laurels=[1, 0, 0], raid={"campaign": 2, "day": 5, "attacks": 1, "target": 8}, **RICH)
+    equal(one.points(0), 13)
     equal([e[0] for e in do(one, END)][:4], ["turn_started", "raid_moved", "raid_attacked", "city_ruined"])
-    equal((one.points(0), one.phase()), (11, "roll"))
+    equal((one.points(0), one.phase()), (12, "roll"))
 
 
 @test
@@ -508,20 +508,20 @@ def after_the_raid():
 
 @test
 def a_laurel_that_wins():
-    """R-RAID-6 and R-WIN-3: 12 points on a 7, and nobody discards. The wall and rank 2 are the 5 it takes."""
+    """R-RAID-6 and R-WIN-3: the 3 points of a laurel on a 7, and nobody discards. The wall and rank 3 are the 6 it takes."""
     raid = {"campaign": 2, "day": 5, "target": 8}
-    one = table(cities="0:44 0:23 0:8 0:36", hands=[{"wood": 9}], walls=[8], banners=[(1, 0, 2)], raid=raid, phase="roll", **RICH)
+    one = table(cities="0:44 0:23 0:8 0:36", hands=[{"wood": 9}], walls=[8], banners=[(1, 0, 3)], raid=raid, phase="roll", **RICH)
     equal(one.points(0), 11)
     equal(([e[0] for e in roll(one, 1, 6)][-2:], one.phase()), (["campaign_started", "game_finished"], "finished"))
 
 
 @test
 def a_win_in_the_turn_of_another():
-    """R-WIN-5: the laurel gives seat 1 its 12 points in the turn of seat 0. It wins when its own turn starts."""
+    """R-WIN-5: the laurel gives seat 1 its 13 points in the turn of seat 0. It wins when its own turn starts."""
     raid = {"campaign": 2, "day": 5, "target": 8}
-    one = table(cities="1:44 1:23 1:8 1:36", walls=[8], banners=[(1, 1, 2)], raid=raid, phase="roll", **RICH)
+    one = table(cities="1:44 1:23 1:8 1:36", walls=[8], banners=[(1, 1, 3)], raid=raid, phase="roll", **RICH)
     roll(one, 1, 6)
-    equal((one.points(1), one.phase()), (12, "move_robber"))
+    equal((one.points(1), one.phase()), (14, "move_robber"))
     do(one, {"type": "move_robber", "hex": 18})
     equal([e[0] for e in do(one, END)], ["turn_started", "game_finished"])
 
@@ -738,15 +738,15 @@ def a_levy():
 
 @test
 def an_ambush():
-    """R-CARD-11: 7 less 2 is 5, and it goes when the campaign ends. Wall, `watch` and 1 rank are 5."""
+    """R-CARD-11: 8 less 2 is 6, and it goes when the campaign ends. Wall, `watch` and 2 ranks are 6."""
     parts = {"quarters": {"watch": [44]}, "board": {"watch": "ambush"}, "hands": [{"steel": 2}]}
-    one = table(cities="0:44", walls=[44], banners=[(13, 0, 1)], raid={"campaign": 2, "day": 5, "attacks": 1, "target": 44}, **parts)
+    one = table(cities="0:44", walls=[44], banners=[(13, 0, 2)], raid={"campaign": 2, "day": 5, "attacks": 1, "target": 44}, **parts)
     do(one, proclaim("ambush"))
-    equal((one.strength(), one.part["raid"]["ambushed"]), (5, True))
+    equal((one.strength(), one.part["raid"]["ambushed"]), (6, True))
     one.part["board"]["watch"], one.part["turn"]["proclaimed"] = "ambush", False
     error(one, proclaim("ambush"), "illegal_target", "R-EDICT-5")
     one.state["phase"] = {"type": "roll", "turn": one.turn()}
-    equal(roll(one, 1, 6)[2:4], [("raid_attacked", 0, 44, 5, 5, True), ("laurel_won", 0)])
+    equal(roll(one, 1, 6)[2:4], [("raid_attacked", 0, 44, 6, 6, True), ("laurel_won", 0)])
     equal((one.strength(), one.part["raid"]["ambushed"]), (9, False))
     for raid in ({"campaign": 2}, {"campaign": 10, "attacks": 4}):
         error(table(cities="0:44", raid=raid, **parts), proclaim("ambush"), "illegal_target", "R-EDICT-5")
@@ -815,7 +815,7 @@ def what_everybody_sees():
     one = table(cities="0:44 1:23", walls=[44], quarters={"watch": [44]}, banners=[(13, 1, 2), (4, 0, 3)], raid={"campaign": 4, "day": 2, "attacks": 2, "target": 44}, hands=[{"tile": 13, "ale": 14}])
     public = sight.view(one, 1)["public"]
     want = {"campaign": 4, "day": 2, "attacks": 2, "target": 44, "ambushed": False, "scouted": False, "strength": 9, "defence": 6}
-    equal((public["expansion"]["raid"], public["expansion"]["points_to_win"]), (want, 12))
+    equal((public["expansion"]["raid"], public["expansion"]["points_to_win"]), (want, 13))
     equal(public["supply"], dict.fromkeys(["wood", "brick", "wool", "wheat", "ore"], "two_or_more") | {"tile": "one", "steel": "two_or_more"})
     one.part["raid"]["ambushed"] = True
     equal(sight.view(one, None)["public"]["expansion"]["raid"]["strength"], 7)

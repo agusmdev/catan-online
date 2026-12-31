@@ -8,6 +8,8 @@ namespace engine
 
 /// More marches than this for one banner take too long.
 const MURALLAS_BOT_FAR: u8 = 3
+/// What a laurel is worth.
+const MURALLAS_BOT_LAUREL: i64 = 1000 * MURALLAS_LAUREL.to_i64()
 pub const MURALLAS_BOT_WIN: i64 = 12000
 /// What a card costs the bot when it weighs a defence, and a rank that is lost with a city.
 const MURALLAS_BOT_CARD: i64 = 60
@@ -154,10 +156,10 @@ priv fn murallas_bot_fate(b: BotSight, all: MurallasView, siege: MurallasSiege, 
         let gap = siege.strength - total
         let hope = if gap <= siege.near { MURALLAS_BOT_HOPE * (siege.near + 1 - gap) / siege.near } else { 0 }
         let fallen = murallas_bot_prize(b, siege.owner, 0 - murallas_bot_loss(b, all, siege.corner)) - ranks[b.seat] * MURALLAS_BOT_CARD
-        let saved = if best == siege.owner { 0 } else { murallas_bot_prize(b, best, 1000) }
+        let saved = if best == siege.owner { 0 } else { murallas_bot_prize(b, best, MURALLAS_BOT_LAUREL) }
         return fallen + (saved - fallen) * hope / 100
     }
-    murallas_bot_prize(b, if alone >= siege.strength { siege.owner } else { best }, 1000)
+    murallas_bot_prize(b, if alone >= siege.strength { siege.owner } else { best }, MURALLAS_BOT_LAUREL)
 }
 
 /// Whether the owner has another turn before the last day ends, and could still do what would make help useless.
@@ -276,7 +278,7 @@ priv fn murallas_bot_prospect(b: BotSight, view: SeatView, all: MurallasView, si
 /// Whether the laurel is the bot's if the attack comes now.
 pub fn murallas_bot_is_winning(b: BotSight, view: SeatView, all: MurallasView) -> bool {
     let sieges = murallas_bot_sieges(b, view, all)
-    all.raid.target.is_some() && !sieges.is_empty() && murallas_bot_fate(b, all, sieges[0], 0) >= 1000
+    all.raid.target.is_some() && !sieges.is_empty() && murallas_bot_fate(b, all, sieges[0], 0) >= MURALLAS_BOT_LAUREL
 }
 
 /// What the attacks to come are worth to the bot if it does its best.

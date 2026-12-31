@@ -51,12 +51,12 @@ priv fn murallas_test_defends(state: State) -> bool {
 test "O-BOT-1 and R-RAID-5: a bot saves its own city with a wall, or with a banner, whichever is enough" {
     let state = murallas_test_main()
     murallas_test_give(mut state, 0, [1, 1, 0, 0, 1, 0, 0, 0])
-    murallas_test_banners(mut state, [[13, 0, 2]])
+    murallas_test_banners(mut state, [[13, 0, 3]])
     murallas_test_raid(mut state, 40, 0)
     assert murallas_test_chosen(state, .BuildWall(40))
     let near = murallas_test_main()
     murallas_test_give(mut near, 0, [0, 0, 1, 1, 0, 0, 0, 0])
-    murallas_test_banners(mut near, [[13, 0, 2], [14, 0, 2]])
+    murallas_test_banners(mut near, [[13, 0, 3], [14, 0, 2]])
     murallas_test_raid(mut near, 40, 0)
     assert murallas_test_chosen(near, .Recruit(17))
 }
@@ -72,13 +72,13 @@ test "O-BOT-1 and R-RAID-7: a bot lets a city go that it cannot save" {
 test "O-BOT-1 and R-RAID-6: a bot marches to the city of a rival for the laurel, but not if that makes somebody else win" {
     let state = murallas_test_main()
     murallas_test_give(mut state, 0, [0, 0, 0, 1, 0, 0, 0, 0])
-    // The city of seat 1 has a wall and holds with 2 more, and 13 of its ground is a step away.
+    // The city of seat 1 has a wall and holds with 3 more, and 13 of its ground is a step away.
     murallas_test_change(mut state, |mut mine| mine.walls = [39])
     murallas_test_banners(mut state, [[14, 0, 3]])
     murallas_test_raid(mut state, 39, 0)
     assert murallas_test_choice(state) is .Some(.Expansion { move_: .Murallas { move_: .March { origin: 14, to } } }) && corner_hexes(.Small, 39).has(to)
     // It lacks one rank to hold, but seat 2 has as many there and comes first: it would take the laurel, and win with it.
-    murallas_test_banners(mut state, [[12, 2, 1], [14, 0, 1]])
+    murallas_test_banners(mut state, [[12, 2, 1], [13, 1, 1], [14, 0, 1]])
     murallas_test_change(mut state, |mut mine| mine.laurels[2] = 9)
     assert !murallas_test_defends(state)
 }
@@ -109,10 +109,10 @@ test "O-BOT-1 and R-EDICT-3: a hard bot takes the masons away from who would win
     let state = murallas_test_main()
     murallas_test_give(mut state, 0, [0, 0, 0, 0, 0, 1, 0, 0])
     murallas_test_board(mut state, .RoadCrew, .MarketDay, .AlarmBell)
-    // Seat 1 has 11 points and lacks one quarter of a thriving city. Seat 0 has no use for the edict: both cities are full.
+    // Seat 1 has 12 points and lacks one quarter of a thriving city. Seat 0 has no use for the edict: both cities are full.
     murallas_test_change(mut state, |mut mine| {
         mine.quarters.by = [[31, 39, 40], [31, 39, 40], [31, 40]]
-        mine.laurels[1] = 8
+        mine.laurels[1] = 3
         mine.board.by[0] = .RoadCrew
     })
     let calm = murallas_test_hard(state)
@@ -120,5 +120,5 @@ test "O-BOT-1 and R-EDICT-3: a hard bot takes the masons away from who would win
         mine.board.by[0] = .Masons
         mine.quarters.by[2] = [31]
     })
-    assert state.points(1) == 11 && calm != .Some(.Expansion(.Murallas(.Proclaim(.Masons)))) && murallas_test_hard(state) == .Some(.Expansion(.Murallas(.Proclaim(.Masons))))
+    assert state.points(1) == 12 && calm != .Some(.Expansion(.Murallas(.Proclaim(.Masons)))) && murallas_test_hard(state) == .Some(.Expansion(.Murallas(.Proclaim(.Masons))))
 }

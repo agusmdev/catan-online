@@ -392,7 +392,7 @@ class MurallasView(TypedDict):
     # What holds for the rest of this turn.
     turn: MurallasTurn
     # The points that win now (R-MWIN-2, R-MWIN-3).
-    points_to_win: Annotated[int, Field(ge=1, le=12)]
+    points_to_win: Annotated[int, Field(ge=1, le=13)]
 
 
 # Roads without brick (R-CARD-1).
@@ -778,7 +778,7 @@ class MurallasEventCampaignStarted(TypedDict):
 class MurallasEventRaidEnded(TypedDict):
     type: Literal["raid_ended"]
     # The points that win from now on (R-MWIN-3).
-    points_to_win: Annotated[int, Field(ge=1, le=12)]
+    points_to_win: Annotated[int, Field(ge=1, le=13)]
 
 
 # Something that only Murallas has happened (contracts/engine.md). Audience: `everyone`.

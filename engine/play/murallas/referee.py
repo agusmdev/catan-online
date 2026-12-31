@@ -21,15 +21,15 @@ BASE_PHASE = {
 } | dict.fromkeys(DEVELOPMENT_MOVES, ["roll", "main"]) | dict.fromkeys(SPENDS, ["main"])  # fmt: skip
 OUR_MOVES = ("make", "open_quarter", "build_landmark", "build_wall", "repair", "recruit", "march", "proclaim")
 # The numbers of Murallas, most of them set by games between bots (†). promises.py takes only REPAIR from here.
-POINTS_TO_WIN = 12
-LAUREL = 1  # points, R-MWIN-1
+POINTS_TO_WIN = 13
+LAUREL = 3  # points, R-MWIN-1
 LANDMARK = 2
 THRIVING = 1
 CAMPAIGNS = 9
 BANNERS = 3
 COPIES = 3
 DAYS_LARGE = 2  # with 5 or 6 players, at the start of a round (R-RAID-2)
-STRENGTH, STRONGER, STRONGEST = 5, 2, 9  # R-RAID-4: the first attack, more for each one before, and the most
+STRENGTH, STRONGER, STRONGEST = 6, 2, 9  # R-RAID-4: the first attack, more for each one before, and the most
 AMBUSH = 2
 WALL, WATCH = 3, 1  # R-RAID-5
 QUARTER_PRICES = (1, 1, 2)  # R-QUART-2
