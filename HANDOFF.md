@@ -62,7 +62,7 @@ Shared parts came from siblings: #6 (seam), #13 (slots), #20, #23.
 
 **Fix:** the guard ignores events whose target is not inside its own box.
 
-**How to prove it:** the test now presses at the moment when `aria-disabled` goes away. Without the fix (#36, run 52961773105) all six rounds should fail; with it (#37, run 52961780757) it should pass. The result is at the end of this file. Run `trade-robber.spec.ts` too: it has the double taps that the guard is for.
+**How to prove it:** the test now presses at the moment when `aria-disabled` goes away. Without the fix (#36, run 52961773105) all six rounds should fail; with it (#37, run 52961780757) it should pass. **Both runs were still going when this was written, so the fix is not proved yet:** read them first. Run `trade-robber.spec.ts` too: it has the double taps that the guard is for.
 
 ## Whole games (`test/whole-game-caravanas`)
 
