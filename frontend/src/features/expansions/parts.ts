@@ -324,7 +324,7 @@ export interface Expansion<Type extends ExpansionType> {
     /** Its file, which only its games load. */
     pack: SoundPack
     /** What an event sounds like, or null. It says the kind of thing, never a secret. */
-    of(event: Of<ExpansionEvent, Type>): Cue['sound'] | null
+    of(event: Happening<Type>): Cue['sound'] | null
   }
   /** The same for the 3D board. If a part of it does not come, the game goes on with the flat one. */
   Layer3D?: {

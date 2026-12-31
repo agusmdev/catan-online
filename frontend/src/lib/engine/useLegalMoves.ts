@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { SeatView, View } from './contract'
-import { loadEngine, type EngineFailure } from './engine'
+import { loadEngine, type Engine, type EngineFailure } from './engine'
 import { lookUp, type LegalLookup } from './legal-lookup'
 import { refusedVersion } from './version'
 
@@ -17,6 +17,9 @@ export interface LegalMovesState {
   /** Why there is no answer. The game goes on: the server judges every move. */
   failure: EngineFailure['error'] | null
 }
+
+/** Where the legal moves come from: the engine, or a page for developers around it. */
+export type LoadRules = () => Promise<Pick<Engine, 'legal'> | EngineFailure>
 
 interface Answer {
   view: SeatView
@@ -42,7 +45,7 @@ function afterPaint(): Promise<void> {
  * What the viewer may do now. Pass the view object as it arrived: the engine runs once for each new
  * object, after the update is on screen. `load` is only for the developer page.
  */
-export function useLegalMoves(view: View | null, load = loadEngine): LegalMovesState {
+export function useLegalMoves(view: View | null, load: LoadRules = loadEngine): LegalMovesState {
   const [answer, setAnswer] = useState<Answer | null>(null)
   const seatView = view?.type === 'seat' ? view : null
 

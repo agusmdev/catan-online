@@ -14,7 +14,7 @@ import { hasDevelopments, partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import type { Move } from '@/lib/engine/contract'
 import type { LegalLookup } from '@/lib/engine/legal-lookup'
-import { useLegalMoves } from '@/lib/engine/useLegalMoves'
+import { useLegalMoves, type LoadRules } from '@/lib/engine/useLegalMoves'
 import { useRecentReactions, type LiveGame } from '@/lib/socket/hooks'
 import type { Game } from '@/lib/socket/machine'
 import type { GamePlayer } from '@/lib/socket/messages'
@@ -123,6 +123,7 @@ export function Table({
   guide,
   corner,
   withChat = false,
+  loadRules,
 }: {
   live: LiveGame
   game: Game
@@ -130,6 +131,7 @@ export function Table({
   guide?: TableGuide
   corner?: React.ReactNode
   withChat?: boolean
+  loadRules?: LoadRules
 }) {
   const { connection, following, pending } = live
   const { stage, setBoard, isCelebrating, isThrowing } = useStage()
@@ -141,7 +143,7 @@ export function Table({
   const isWide = layout === 'wide'
   const isSide = layout === 'side'
   const isColumn = layout === 'column'
-  const engine = useLegalMoves(view)
+  const engine = useLegalMoves(view, loadRules)
   const reactions = useRecentReactions(live.reactions)
 
   const names = seatNames(players, view.public.players)

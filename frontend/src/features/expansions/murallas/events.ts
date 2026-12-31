@@ -132,10 +132,10 @@ export function cardsOf(event: MurallasEvent): { seat: Seat; card: CardKind }[] 
 }
 
 /** Said aloud only when there is time: what comes with it, or the raid, says what counts. */
-const MINOR = new Set<Happening['type']>([
+const MINOR = new Set<MurallasEvent['type']>([
   'event_rolled',
   'banner_mustered',
   'action_drawn_hidden',
   'banner_rallied',
 ])
-export const isMinor = ({ type }: Happening) => MINOR.has(type)
+export const isMinor = ({ type }: MurallasEvent) => MINOR.has(type)

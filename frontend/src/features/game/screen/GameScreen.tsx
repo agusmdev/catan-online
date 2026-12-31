@@ -3,6 +3,7 @@ import { ConnectNow } from '@/components/ConnectNow'
 import { WithExpansion } from '@/features/expansions/WithExpansion'
 import { t } from '@/i18n/es'
 import type { Move } from '@/lib/engine/contract'
+import type { LoadRules } from '@/lib/engine/useLegalMoves'
 import type { LiveGame } from '@/lib/socket/hooks'
 import type { Reaction } from '@/lib/socket/messages'
 import { Announcer } from '../aloud/Announcer'
@@ -24,13 +25,15 @@ export interface GameScreenProps {
   corner?: React.ReactNode
   /** The players can write to each other: a game on the server, and not an example. */
   withChat?: boolean
+  /** Only for the pages for developers: see `useLegalMoves`. */
+  loadRules?: LoadRules
 }
 
 /**
  * The whole window during a game: DESIGN.md, "Screens", and useLayout.ts. It gets everything by
  * props, so the developer page can show any state of it.
  */
-export function GameScreen({ live, actions, corner, withChat }: GameScreenProps) {
+export function GameScreen({ live, actions, corner, withChat, loadRules }: GameScreenProps) {
   const { connection, following, game } = live
   const isDeadEnd =
     connection === 'replaced' || connection === 'stopped' || connection === 'outdated'
@@ -48,7 +51,7 @@ export function GameScreen({ live, actions, corner, withChat }: GameScreenProps)
       ) : game ? (
         <Suspense fallback={<Loading connection={connection} />}>
           <WithExpansion type={game.view.public.expansion?.type}>
-            <Table live={live} game={game} actions={actions} corner={corner} withChat={withChat} />
+            <Table {...{ live, game, actions, corner, withChat, loadRules }} />
             <Announcer key={game.game_id} game={game} connection={connection} />
             <FocusKeeper live={live} game={game} />
           </WithExpansion>

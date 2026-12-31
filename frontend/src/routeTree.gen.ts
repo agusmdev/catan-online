@@ -28,6 +28,7 @@ import { Route as DevDadosRouteImport } from './routes/dev/dados'
 import { Route as DevMesa3dRouteImport } from './routes/dev/mesa3d'
 import { Route as DevMotorRouteImport } from './routes/dev/motor'
 import { Route as DevMovimiento3dRouteImport } from './routes/dev/movimiento3d'
+import { Route as DevMurallasRouteImport } from './routes/dev/murallas'
 import { Route as DevPaginasRouteImport } from './routes/dev/paginas'
 import { Route as DevPanelesRouteImport } from './routes/dev/paneles'
 import { Route as DevPartidaRouteImport } from './routes/dev/partida'
@@ -139,6 +140,11 @@ const DevMotorRoute = DevMotorRouteImport.update({
 const DevMovimiento3dRoute = DevMovimiento3dRouteImport.update({
   id: '/dev/movimiento3d',
   path: '/dev/movimiento3d',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevMurallasRoute = DevMurallasRouteImport.update({
+  id: '/dev/murallas',
+  path: '/dev/murallas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DevPaginasRoute = DevPaginasRouteImport.update({
@@ -253,6 +259,7 @@ export interface FileRoutesByFullPath {
   '/dev/mesa3d': typeof DevMesa3dRoute
   '/dev/motor': typeof DevMotorRoute
   '/dev/movimiento3d': typeof DevMovimiento3dRoute
+  '/dev/murallas': typeof DevMurallasRoute
   '/dev/paginas': typeof DevPaginasRoute
   '/dev/paneles': typeof DevPanelesRoute
   '/dev/partida': typeof DevPartidaRoute
@@ -291,6 +298,7 @@ export interface FileRoutesByTo {
   '/dev/mesa3d': typeof DevMesa3dRoute
   '/dev/motor': typeof DevMotorRoute
   '/dev/movimiento3d': typeof DevMovimiento3dRoute
+  '/dev/murallas': typeof DevMurallasRoute
   '/dev/paginas': typeof DevPaginasRoute
   '/dev/paneles': typeof DevPanelesRoute
   '/dev/partida': typeof DevPartidaRoute
@@ -331,6 +339,7 @@ export interface FileRoutesById {
   '/dev/mesa3d': typeof DevMesa3dRoute
   '/dev/motor': typeof DevMotorRoute
   '/dev/movimiento3d': typeof DevMovimiento3dRoute
+  '/dev/murallas': typeof DevMurallasRoute
   '/dev/paginas': typeof DevPaginasRoute
   '/dev/paneles': typeof DevPanelesRoute
   '/dev/partida': typeof DevPartidaRoute
@@ -371,6 +380,7 @@ export interface FileRouteTypes {
     | '/dev/mesa3d'
     | '/dev/motor'
     | '/dev/movimiento3d'
+    | '/dev/murallas'
     | '/dev/paginas'
     | '/dev/paneles'
     | '/dev/partida'
@@ -409,6 +419,7 @@ export interface FileRouteTypes {
     | '/dev/mesa3d'
     | '/dev/motor'
     | '/dev/movimiento3d'
+    | '/dev/murallas'
     | '/dev/paginas'
     | '/dev/paneles'
     | '/dev/partida'
@@ -448,6 +459,7 @@ export interface FileRouteTypes {
     | '/dev/mesa3d'
     | '/dev/motor'
     | '/dev/movimiento3d'
+    | '/dev/murallas'
     | '/dev/paginas'
     | '/dev/paneles'
     | '/dev/partida'
@@ -483,6 +495,7 @@ export interface RootRouteChildren {
   DevMesa3dRoute: typeof DevMesa3dRoute
   DevMotorRoute: typeof DevMotorRoute
   DevMovimiento3dRoute: typeof DevMovimiento3dRoute
+  DevMurallasRoute: typeof DevMurallasRoute
   DevPaginasRoute: typeof DevPaginasRoute
   DevPanelesRoute: typeof DevPanelesRoute
   DevPartidaRoute: typeof DevPartidaRoute
@@ -629,6 +642,13 @@ declare module '@tanstack/react-router' {
       path: '/dev/movimiento3d'
       fullPath: '/dev/movimiento3d'
       preLoaderRoute: typeof DevMovimiento3dRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/murallas': {
+      id: '/dev/murallas'
+      path: '/dev/murallas'
+      fullPath: '/dev/murallas'
+      preLoaderRoute: typeof DevMurallasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dev/paginas': {
@@ -808,6 +828,7 @@ const rootRouteChildren: RootRouteChildren = {
   DevMesa3dRoute: DevMesa3dRoute,
   DevMotorRoute: DevMotorRoute,
   DevMovimiento3dRoute: DevMovimiento3dRoute,
+  DevMurallasRoute: DevMurallasRoute,
   DevPaginasRoute: DevPaginasRoute,
   DevPanelesRoute: DevPanelesRoute,
   DevPartidaRoute: DevPartidaRoute,
