@@ -15,6 +15,11 @@ RAVEN = [
 ]  # fmt: skip
 
 
+def moved(outline, x=0.0, y=0.0, s=1.0, turn=0.0):
+    c, k = math.cos(math.radians(turn)) * s, math.sin(math.radians(turn)) * s
+    return [(x + a * c - b * k, y + a * k + b * c) for a, b in outline]
+
+
 def tower():
     """The gate of the city that waits at the end of the track."""
     body = [(-0.62, -0.90), (-0.22, -0.90), (-0.22, -0.42), (-0.12, -0.26), (0.12, -0.26), (0.22, -0.42), (0.22, -0.90), (0.62, -0.90), (0.62, 0.22)]
