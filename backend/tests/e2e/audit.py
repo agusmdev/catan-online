@@ -8,7 +8,9 @@ Two independent checks:
    and it must be the same for everyone and lie between cause and arrival. A spectator
    must get each move by the whole delay later than the first player.
 2. The true state is compared with what the viewer got, without asking the engine what a
-   viewer may see: hands, bought and stolen cards, victory points, deck and entropy.
+   viewer may see: hands, bought and stolen cards, victory points, deck and entropy. In
+   Murallas also goods, action cards and what is left in their decks (O-MVIEW-2), and there
+   what a viewer got must stay the same when others hold other cards (INV-M7).
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ from collections import Counter
 from typing import TYPE_CHECKING, Any
 
 from tests.e2e import engine
-from tests.e2e.player import RESOURCES, can_pay
+from tests.e2e.player import GOODS, RESOURCES, can_pay
 from tests.e2e.sockets import check
 from tests.e2e.stack import spectator_delay
 from tests.e2e.transcript import text_of
@@ -40,6 +42,13 @@ DEVELOPMENTS = {
 }
 
 
+# The decks of Murallas (murallas.md section 9).
+ACTION_CARDS = {
+    "works": ("road_crew", "masons", "good_seam", "new_route", "full_kilns"),
+    "fair": ("market_day", "toll", "forced_barter", "town_feast", "caravan"),
+    "watch": ("alarm_bell", "levy", "ambush", "scouts", "safe_conduct"),
+}
+
 # More than any list has: a slice from here is empty.
 MAX_MESSAGES = 1_000_000
 
@@ -54,7 +63,10 @@ class Leak(AssertionError):
 class Replay:
     """The game as it really was: every state and every delivery."""
 
-    def __init__(self, db: Database, game_id: str, people: list[Any]) -> None:
+    def __init__(
+        self, db: Database, game_id: str, people: list[Any], start: Any = None
+    ) -> None:
+        """``start`` is the first state of a game that did not begin with a new one."""
         self.game_id = game_id
         # The public profile of each seat, as `Person` of the contract.
         self.people = people
@@ -62,7 +74,9 @@ class Replay:
             "SELECT config, expansion, initial_entropy, state FROM games WHERE id = %s",
             (game_id,),
         )
-        self.states: list[Any] = [engine.new_game(config, bytes(entropy), expansion)]
+        self.states: list[Any] = [
+            start or engine.new_game(config, bytes(entropy), expansion)
+        ]
         self.moves: list[Any] = [None]
         self.events: list[dict[Viewer, Any]] = [{}]
         self.entropy = [bytes(entropy)]
@@ -131,7 +145,7 @@ def audit(
                 raise Leak(f"viewer {viewer} received the move id of another seat")
         _check_script(replay, viewer, socket, times, shown)
         for text in socket.received:
-            _check_facts(replay, viewer, json.loads(text), text, at_stake)
+            check_facts(replay, viewer, json.loads(text), text, at_stake)
     return at_stake
 
 
@@ -190,15 +204,18 @@ def _check_script(
         raise Leak(f"viewer {viewer} did not receive everything")
 
 
-def _check_facts(
+def check_facts(
     replay: Replay, viewer: Viewer, message: Any, text: str, at_stake: Counter[str]
 ) -> None:
+    """The second check alone, for one message."""
     # Against the schema as well: it knows the ranges and the forbidden combinations.
     check(message)
     if "view" in message:
         _check_view(replay, message["seq"], viewer, message["view"], text, at_stake)
     if "events" in message:
         _check_events(replay, viewer, message["seq"], message["events"], at_stake)
+    for past in message.get("recent", []):
+        _check_events(replay, viewer, past["seq"], past["events"], at_stake)
 
 
 def _check_view(
@@ -223,6 +240,8 @@ def _check_view(
         _check_public(replay, seq, view["public"])
         # The public part is the same for every viewer, so one search is enough.
         replay.checked_public[seq] = view["public"]
+    if state.get("expansion", {}).get("type") == "murallas":
+        _check_murallas(replay, seq, viewer, view, at_stake)
     hidden = state.get("expansion", {}).get("hidden", [])
     for hex_, content in enumerate(hidden):
         # Nobody ever learns what lies on a hex that no ship has charted (O-VOY-1).
@@ -236,6 +255,74 @@ def _check_view(
             if seat != viewer:
                 at_stake["hands"] += sum(player["resources"].values()) > 0
                 at_stake["victory_points"] += _hidden_points(state, seat) > 0
+
+
+def _check_murallas(
+    replay: Replay, seq: int, viewer: Viewer, view: Any, at_stake: Counter[str]
+) -> None:
+    state = replay.states[seq]
+    truth, shown = state["expansion"], view["public"]["expansion"]
+    if viewer is not None:
+        own = {"type": "murallas", "actions": truth["hands"][viewer]}
+        assert view["own"]["expansion"] == own
+    # Everybody knows how many action cards of each branch are where, and no more.
+    if shown["held"] != [_by_branch(hand) for hand in truth["hands"]]:
+        raise Leak("not the numbers of action cards that players hold")
+    if shown["deck_left"] != _by_branch(truth["deck"]):
+        raise Leak("not the numbers of action cards that are left")
+    assert shown["played"] == truth["played"]
+    for path, value in _walk(shown):
+        named = isinstance(value, dict) and value.keys() & {*truth["deck"]}
+        if named and path != "played":
+            raise Leak(f"which action cards there are, at {path}")
+    others = [seat for seat in range(len(state["players"])) if seat != viewer]
+    if state["phase"]["type"] != "finished":
+        at_stake["goods"] += any(
+            kind in GOODS and count
+            for seat in others
+            for kind, count in state["players"][seat]["resources"].items()
+        )
+        at_stake["actions"] += any(any(truth["hands"][s].values()) for s in others)
+        at_stake["action decks"] += any(truth["deck"].values())
+    # Asking the engine takes time. The rare phases always, and a part of the rest.
+    if state["phase"]["type"] == "expansion" or seq % 5 == 0:
+        other = _with_other_cards(state, others)
+        if engine.view(other, viewer) != view:
+            raise Leak(f"viewer {viewer} would see other cards of the others")
+        at_stake["other cards"] += other != state
+
+
+def _by_branch(actions: dict[str, int]) -> dict[str, int]:
+    return {
+        branch: sum(actions[card] for card in deck)
+        for branch, deck in ACTION_CARDS.items()
+    }
+
+
+def _with_other_cards(state: Any, others: Sequence[int]) -> Any:
+    """The same game, but the others hold other cards and the decks have other ones left:
+    as many of them everywhere as before."""
+    changed = json.loads(json.dumps(state))
+    hands = [changed["players"][seat]["resources"] for seat in others]
+    _mix(hands, (*RESOURCES, *GOODS))
+    for hand in hands:
+        for good in GOODS:  # The engine writes no key for a good that is not there.
+            if not hand.get(good):
+                hand.pop(good, None)
+    part = changed["expansion"]
+    for deck in ACTION_CARDS.values():
+        _mix([part["deck"], *(part["hands"][seat] for seat in others)], deck)
+    return changed
+
+
+def _mix(holders: Sequence[dict[str, int]], kinds: Sequence[str]) -> None:
+    """Hand the cards of these kinds on, each to the next place in the row of all."""
+    pool = [k for held in holders for k in kinds for _ in range(held.get(k, 0))]
+    pool = pool[1:] + pool[:1]
+    for held in holders:
+        count = sum(held.get(kind, 0) for kind in kinds)
+        mine, pool = pool[:count], pool[count:]
+        held.update({kind: mine.count(kind) for kind in kinds})
 
 
 def _hidden_points(state: Any, seat: int) -> int:
@@ -254,7 +341,7 @@ def _check_public(replay: Replay, seq: int, public: Any) -> None:
         # Counts of each resource are only ever offers, proposals and exchange rates.
         if (
             isinstance(value, dict)
-            and value.keys() == set(RESOURCES)
+            and value.keys() >= set(RESOURCES)
             and not path.startswith(("phase.trade.", "supply"))
             and not path.endswith(".rates")
         ):
@@ -285,6 +372,13 @@ def _check_events(
                         raise Leak(f"an event told of the hidden hex {found['hex']}")
                     assert found["content"] == was[found["hex"]]
                     at_stake["charted"] += 1
+            case "expansion_secret":
+                if viewer != event["event"]["event"]["seat"]:
+                    raise Leak(f"viewer {viewer} saw an action card of another")
+            case "expansion" if event["event"]["event"]["type"].endswith("_hidden"):
+                told = event["event"]["event"]
+                assert told.keys() == {"type", "seat", "branch"}
+                at_stake[told["type"]] += 1
             case "theft_seen":
                 if viewer not in (event["thief"], event["victim"]):
                     raise Leak(f"viewer {viewer} saw which card was stolen")

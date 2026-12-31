@@ -22,7 +22,7 @@ import psycopg
 import pytest
 from websockets.exceptions import InvalidStatus
 
-from tests.e2e import engine
+from tests.e2e import engine, murallas
 from tests.e2e.helpers import create_room, guest_session, join_room
 from tests.e2e.positions import last_moment, position
 from tests.e2e.sockets import SocketClient, open_sockets
@@ -110,7 +110,8 @@ def deal(
 
     def _deal(state: Any = None, players: int = 4, **columns: Any) -> Table:
         users = [new_guest(f"Seat {seat}") for seat in range(players)]
-        mode = "fixed" if players == 3 else "variable"
+        is_fixed = players == 3 and "expansion" not in columns
+        mode = "fixed" if is_fixed else "variable"
         ids = [user.id for user in users]
         game_id = start_game(db, ids, mode, state=state, **columns)
         servers = [one, other, one, other]
@@ -266,6 +267,31 @@ def test_what_is_due_is_done_once_and_seen_everywhere(deal: Deal, db: Database) 
         assert seen[viewer] == [(1, "timer"), (2, "bot"), (3, "bot")]
     stored = db.fetch_all("SELECT seq, origin::text FROM game_moves ORDER BY seq")
     assert stored[:3] == seen[0]
+
+
+def test_a_sack_and_a_retreat_wait_for_people_in_both(deal: Deal) -> None:
+    """Two phases of Murallas in which somebody acts who does not have the turn."""
+    options = {"players": 3, "expansion": murallas.MURALLAS, "turn_seconds": 60}
+    table = deal(murallas.sack(), **options)
+    choices = [
+        (table.players[seat], table.message(engine.legal(view)["default"]))
+        for seat, view in table.views.items()
+    ]
+    with ThreadPoolExecutor(3) as pool:  # All three at the same moment.
+        list(pool.map(lambda pair: pair[0].send(pair[1]), choices))
+    seats = set()
+    for seq in (1, 2, 3):
+        told = [update["events"][0] for update in table.collect(seq).values()]
+        assert told == [told[0]] * 3, "the viewers saw different orders"
+        seats.add(told[0]["event"]["event"]["seat"])
+    assert seats == {0, 1, 2}
+    assert table.phase["type"] == "main"
+
+    table = deal(murallas.main(), **options)
+    table.play(0, murallas.march())  # In one process, and the answer in the other.
+    assert murallas.phase_of(table.views[2]["public"]) == "retreat"
+    table.play(1, engine.legal(table.views[1])["default"])
+    assert table.phase["type"] == "main"
 
 
 # --- Rooms -------------------------------------------------------------------

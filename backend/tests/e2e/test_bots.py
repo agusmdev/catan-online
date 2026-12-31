@@ -13,6 +13,7 @@ import pytest
 from tests.e2e import engine
 from tests.e2e.audit import Replay
 from tests.e2e.helpers import guest_session, start_room
+from tests.e2e.murallas import MURALLAS
 from tests.e2e.player import cards
 from tests.e2e.positions import position
 from tests.e2e.sockets import SocketClient, contract, open_sockets
@@ -62,15 +63,34 @@ def start(db: Database, users: list[str | None], level: str, **options: Any) -> 
 def test_bots_play_to_the_end(
     quick_server: tuple[LiveServer, Database], guest: Any, seats: int, level: str
 ) -> None:
+    _play_to_the_end(quick_server, guest, seats, level)
+
+
+@pytest.mark.parametrize("seats", [3, 4, 5, 6])
+def test_bots_play_murallas_to_the_end(
+    quick_server: tuple[LiveServer, Database], guest: Any, seats: int
+) -> None:
+    """Its games are longer, and what a bot does in the turn of another is in them."""
+    _play_to_the_end(quick_server, guest, seats, "medium", expansion=MURALLAS)
+
+
+def _play_to_the_end(
+    quick_server: tuple[LiveServer, Database],
+    guest: Any,
+    seats: int,
+    level: str,
+    **options: Any,
+) -> None:
     server, db = quick_server
     mark = server.log.mark()
     watcher_id, watcher = guest()
-    game_id = start(db, [None] * seats, level, spectators=[watcher_id])
+    game_id = start(db, [None] * seats, level, spectators=[watcher_id], **options)
     watcher.send(watch_game(game_id))
     watcher.receive("spectator_snapshot")
     let_play(db, game_id)
 
-    over = watcher.receive("game_over", timeout=100)
+    # Some games of an expansion are several times as long as others.
+    over = watcher.receive("game_over", timeout=300 if options else 100)
 
     assert over["outcome"]["ending"] == "won"
     # The watcher got every move once, in order, and only what everyone may see.

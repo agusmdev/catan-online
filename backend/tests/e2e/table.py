@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from tests.e2e import engine, transcript
 from tests.e2e.helpers import create_game
-from tests.e2e.player import RESOURCES, cards, choose
+from tests.e2e.player import cards, choose, kinds_of
 from tests.e2e.stack import spectator_delay
 
 if TYPE_CHECKING:
@@ -320,13 +320,13 @@ class Table:
         hands = {seat: view["own"]["resources"] for seat, view in self.views.items()}
         deals = [
             (give, get, seat)
-            for give in RESOURCES
-            for get in RESOURCES
+            for give in kinds_of(self.views[active])
+            for get in kinds_of(self.views[active])
             for seat in hands
             if seat != active
             and give != get
-            and not hands[active][give]
-            and hands[seat][get]
+            and not hands[active].get(give)
+            and hands[seat].get(get)
         ]
         if not deals:
             return False
