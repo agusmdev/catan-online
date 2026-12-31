@@ -12,12 +12,15 @@ import pytest
 from tests.e2e import engine
 from tests.e2e.helpers import create_room
 from tests.e2e.past_games import count_from_states, play_a_game, store
+from tests.e2e.sockets import SocketClient, open_sockets
+from tests.e2e.stack import BACKEND_DIR
+from tests.e2e.table import Table, pass_time, start_game
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from tests.e2e.helpers import Guest
-    from tests.e2e.stack import Database
+    from tests.e2e.stack import Database, LiveServer
 
 SCENARIOS = (
     "dos_orillas",
@@ -86,3 +89,54 @@ def _shows_no_fog(public: Any, state: Any) -> None:
         assert public["board"]["hexes"][hidden["hex"]] == {"type": "fog"}
     if state["expansion"]["hidden"]:
         assert "fog" in json.dumps(public)
+
+
+def test_the_turn_gets_its_time_back_after_the_corsair(
+    fast_server: LiveServer, db: Database, new_guest: Callable[..., Guest]
+) -> None:
+    """WS-CLOCK-3, also when the corsair leaves a choice of whom to rob."""
+    examples = BACKEND_DIR.parent / "contracts/examples/engine/State"
+    state = json.loads((examples / "mareas_steal_at_sea.json").read_text())
+    turn = state["phase"]["turn"]
+    seat = turn["active"]
+    # The same table before the knight, with the corsair somewhere else.
+    there = state["expansion"]["corsair"]
+    hexes = state["board"]["hexes"]
+    sea = [hex_ for hex_, content in enumerate(hexes) if content["type"] == "sea"]
+    state["expansion"]["corsair"] = next(hex_ for hex_ in sea if hex_ != there)
+    trade = {"offer": None, "proposals": []}
+    state["phase"] = {"type": "main", "turn": turn, "dice": [1, 6], "trade": trade}
+    state["deck"].remove("knight")
+    state["players"][seat]["development"]["knight"] += 1
+
+    guests = [new_guest() for _ in state["players"]]
+    choice = mareas(state["expansion"]["scene"]["type"])
+    with open_sockets(fast_server) as sockets:
+        for guest in guests:
+            sockets.append(SocketClient(fast_server.base_url))
+            sockets[-1].hello(guest.session_id)
+        game_id = start_game(
+            db,
+            [guest.id for guest in guests],
+            state=state,
+            expansion=choice,
+            turn_seconds=60,
+        )
+        table = Table(game_id, sockets)
+        table.watch(seat, sockets[seat])
+        pass_time(db, game_id, 20)
+        table.play(seat, {"type": "play_knight"})
+        corsair = {"type": "move_corsair", "hex": there}
+        table.play(seat, _own(corsair))
+        assert table.phase["phase"]["phase"]["type"] == "steal_at_sea"
+        pass_time(db, game_id, 10)
+        table.play(seat, engine.legal(table.views[seat])["default"])
+        assert table.phase["type"] == "main"
+        clocks = table.watch(seat, sockets[seat])["clocks"]
+    ((mine),) = [one for one in clocks["seats"] if one["seat"] == seat]
+    assert mine["total_ms"] == 60_000
+    assert 25_000 < mine["deadline"] - clocks["server_time"] <= 40_000
+
+
+def _own(move: dict[str, Any]) -> dict[str, Any]:
+    return {"type": "expansion", "move": {"type": "mareas", "move": move}}
