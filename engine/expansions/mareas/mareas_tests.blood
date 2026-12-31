@@ -617,6 +617,15 @@ test "R-MAR-77: the crag falls ship by ship, and the corsair stays" {
     let way = mareas_test_way_beside(state, made.1, crag)
     let last = way.pop() ?? 0
     let ram = mareas_test_do(.Ram(last))
+    // Also where the corsair is on the other side of the edge.
+    for hex in edge_hexes(frame_of(state.roads.len()), last) {
+        if hex == crag { continue }
+        let beside = mareas_test_with(state, 0, way)
+        let tide = beside.tide()
+        tide.corsair = hex
+        beside.set_tide(tide)
+        assert fixture_answer(beside, 0, mareas_test_do(.BuildShip(last))) == "ok"
+    }
     assert fixture_answer(state, 0, ram) == "illegal_target R-MAR-77"
     // Its own hex is not guarded.
     let there = mareas_test_play(mareas_test_with(state, 0, way), 0, .BuildShip(last))?.state

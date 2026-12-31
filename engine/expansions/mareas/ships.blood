@@ -22,10 +22,11 @@ pub fn mareas_edge_at_sea(board: Board, edge: u8) -> bool {
     false
 }
 
-/// Whether the corsair keeps ships away from the edge (R-MAR-42). At its own crag it does not (R-MAR-74).
+/// Whether the corsair keeps ships away from the edge (R-MAR-42). The edges of the crag are always open (R-MAR-77).
 pub fn mareas_is_guarded(tide: Tide, board: Board, edge: u8) -> bool {
-    if tide.scene is .Penon { crag, .. } && crag == tide.corsair { return false }
-    edge_hexes(frame_of(board.hexes.len()), edge).has(tide.corsair)
+    let sides = edge_hexes(frame_of(board.hexes.len()), edge)
+    if tide.scene is .Penon { crag, .. } && sides.has(crag) { return false }
+    sides.has(tide.corsair)
 }
 
 /// Whether a ship on the edge would leave from an own building or go on from an own ship (R-MAR-12). `without` is the

@@ -597,7 +597,7 @@ pub fn expansion_after_production(mut s: Step, turn: Turn, dice: [u8; 2], paid: 
 pub fn expansion_bot(view: SeatView, style: BotStyle, mut luck: BotLuck) -> Option<Move> {
     let .Some(part) = view.public.expansion else { return .None }
     match part {
-        .Mareas { .. } => mareas_bot(view, style, mut luck)
+        .Mareas { .. } => mareas_bot(view, style)
         .Caravanas { .. } => caravan_bot(view, style)
         .Voyages { game } => voyages_bot(view, game, style, mut luck)
         .Murallas(mine) => murallas_bot(view, mine, style)

@@ -278,7 +278,7 @@ def _by_purpose(
     """Under which numbers of the statistics the cards of a move of an expansion go."""
     got = +(Counter(change) + Counter(paid))
     match move["type"]:
-        case "choose_good" | "take_gift" | "recruit" | "ride":
+        case "take_gift" | "recruit" | "ride":
             return [("produced", got)]
         case "ask_favour" | "buy_with_coins" | "buy" | "buy_card":
             return [("trade_supply received", got)]

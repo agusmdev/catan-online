@@ -164,7 +164,7 @@ pub fn mareas_bot_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
 }
 
 /// The moves of the phases that Mareas adds or widens. None: the bot of the base game knows.
-pub fn mareas_bot(view: SeatView, style: BotStyle, mut luck: BotLuck) -> Option<Move> {
+pub fn mareas_bot(view: SeatView, style: BotStyle) -> Option<Move> {
     let all = view.public
     match all.phase {
         .SetupRoad { settlement, round, .. } => {
@@ -173,7 +173,7 @@ pub fn mareas_bot(view: SeatView, style: BotStyle, mut luck: BotLuck) -> Option<
             let edge = mareas_bot_first_ship(view, settlement)
             if edge == BOT_NO_EDGE { .None } else { .Some(.Expansion(.Mareas(.PlaceShip(edge)))) }
         }
-        .MoveRobber { .. } => mareas_bot_corsair(bot_sight(view, style), view, mut luck)
+        .MoveRobber { .. } => mareas_bot_corsair(bot_sight(view, style), view)
         .Expansion { phase, .. } => {
             let .Mareas { phase: one } = phase else { return .None }
             let b = bot_sight(view, style)
@@ -291,11 +291,10 @@ priv fn mareas_bot_first_ship(view: SeatView, settlement: u8) -> u8 {
 }
 
 /// The corsair, if it does more than the robber could: it captures a ship, stops the ships of the others, and frees the own ones.
-priv fn mareas_bot_corsair(b: BotSight, view: SeatView, mut luck: BotLuck) -> Option<Move> {
+priv fn mareas_bot_corsair(b: BotSight, view: SeatView) -> Option<Move> {
     let all = view.public
     let tide = all.tide()
     let now = tide.corsair
-    let _ = luck.below(2)
     let best = 60 + bot_robber_best(b, view)
     if mareas_sails_at(tide.ships, b.seat, now) && !(tide.scene is .Penon { crag, .. } && crag == now) { best -= 160 }
     let pick: Option<u8> = .None

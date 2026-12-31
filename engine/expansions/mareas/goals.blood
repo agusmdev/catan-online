@@ -1,7 +1,7 @@
 /// New islands, fog and the goals of the scenarios (R-MAR-31 to R-MAR-33, R-MAR-50 to R-MAR-77).
 namespace engine
 
-/// The strength of the crag when the game starts (R-MAR-74).
+/// The strength of the crag when the game starts (R-MAR-77).
 pub fn mareas_strength(seats: u64) -> u8 { if seats_need_large(seats) { 7 } else { 5 } }
 
 /// The island of each hex: the lowest hex of its group, or 255 for sea and fog (R-MAR-9).

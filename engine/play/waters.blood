@@ -106,8 +106,8 @@ priv fn ships_of(sea: Sea, seat: u8) -> u64 { [one for one in sea.ships if one =
 /// Why no ship of this seat can come to the edge, or "" if one can. `gone`: the ship that moves.
 priv fn no_berth(w: Waters, state: engine.State, sea: Sea, seat: u8, edge: u8, gone: Option<u8>) -> str {
     if state.roads[edge].is_some() || sea.ships[edge].is_some() || !is_wet(w, state, edge) { return "illegal_target R-MAR-11" }
-    let own_crag = sea.scene is .Penon { crag, .. } && sea.corsair == crag
-    if w.sides[edge].contains(sea.corsair) && !own_crag { return "illegal_target R-MAR-42" }
+    let at_crag = sea.scene is .Penon { crag, .. } && w.sides[edge].contains(crag)
+    if w.sides[edge].contains(sea.corsair) && !at_crag { return "illegal_target R-MAR-42" }
     for corner in w.ends[edge] {
         if owner_at(state, corner) is .Some(owner) {
             if owner == seat { return "" }
@@ -316,6 +316,9 @@ struct Journal {
     prize: Option<u8>
     lights: Vec<(u8, u8)>
     hits: Vec<u8>
+    /// In this part of the turn (R-MAR-18).
+    moved: u8
+    rammed: bool
     order: Vec<(u8, [u8; 8], engine.Move)>
 }
 
@@ -410,7 +413,15 @@ priv fn Journal.note(mut log: Journal, w: Waters, before: engine.State, after: e
             if sails_by(w, sea, seat, one.hex) { log.lights.push((one.hex, seat)) }
         }
     }
-    if m is .Expansion { move_: outer } && outer is .Mareas { move_: inner } && inner is .Ram { .. } { log.hits[seat] += 1 }
+    if m is .Expansion { move_: outer } && outer is .Mareas { move_: inner } && inner is .Ram { .. } {
+        log.hits[seat] += 1
+        log.rammed = true
+    }
+    if m is .Expansion { move_: outer } && outer is .Mareas { move_: inner } && inner is .MoveShip { .. } { log.moved += 1 }
+    if m == .EndTurn {
+        log.moved = 0
+        log.rammed = false
+    }
     if log.prize.is_some() { return }
     if sea.scene is .Collar { .. } && homes_of(w, after, seat, 255).len() >= 4 { log.prize = .Some(seat) }
     if sea.scene is .DosOrillas { .. } {
@@ -445,6 +456,8 @@ priv fn holds(w: Waters, state: engine.State, log: Journal, mover: u8, deep: boo
         if sea.ships[edge].is_none() { continue }
         must(state.roads[edge].is_none() && is_wet(w, state, edge), "R-MAR-11", "ship on edge $edge")?
     }
+    must(sea.moved == log.moved, "R-MAR-15", "${sea.moved} moves of ships and not ${log.moved}")?
+    if sea.scene is .Penon { rammed, .. } { must(rammed == log.rammed, "R-MAR-77", "it forgot who rammed the crag in this turn")? }
     for corner in 0..state.buildings.len().to_u8() {
         if owner_at(state, corner).is_none() { continue }
         for edge in w.edges_at[corner] {
@@ -549,7 +562,7 @@ pub fn sail(seed: u64, mut tally: Tally) fails { Broken } {
     let state = engine.generation_with(config, .Some(.Mareas(scenario)), mut chance)
     let w = Waters.new(seats > 4)
     let none: Vec<u8> = [0 for _seat in 0..seats]
-    let log = Journal { flags: [], fog: none.clone(), prize: .None, lights: [], hits: none, order: [] }
+    let log = Journal { flags: [], fog: none.clone(), prize: .None, lights: [], hits: none, moved: 0, rammed: false, order: [] }
     holds(w, state, log, 0, true)?
     let moves: u64 = 0
     let levels: [engine.BotLevel; 3] = [.Easy, .Medium, .Hard]
