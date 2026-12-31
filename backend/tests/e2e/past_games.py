@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
 Json = Any
 
-_THEFTS_AT_SEA = ("move_corsair", "steal_at_sea")
+_THEFTS_AT_SEA = ("move_corsair", "steal_at_sea", "move_raider", "raid")
 # Ten whole games, which the tests of the engine and of the board replay too.
 RECORDED_GAMES = BACKEND_DIR.parent / "contracts" / "games"
 
@@ -284,7 +284,7 @@ def _by_purpose(
     match move["type"]:
         case "choose_good" | "take_gift" | "recruit" | "ride":
             return [("produced", got)]
-        case "ask_favour" | "buy_with_coins" | "buy":
+        case "ask_favour" | "buy_with_coins" | "buy" | "buy_card":
             return [("trade_supply received", got)]
         case "sell":
             return [("trade_supply given", {move["resource"]: 1})]

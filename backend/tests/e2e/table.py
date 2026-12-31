@@ -35,6 +35,7 @@ def start_game(
     mode: str = "variable",
     state: Any = None,
     spectators: Sequence[str] = (),
+    expansion: Any = None,
     **columns: Any,
 ) -> str:
     """Store a new running game, made by the engine, and return its id.
@@ -47,8 +48,12 @@ def start_game(
         started_at = datetime.now(UTC) - timedelta(minutes=1)
         columns = {"spectators_allowed": True, "started_at": started_at, **columns}
     config = {"mode": mode, "colours": list(COLOURS[: len(user_ids)])}
-    entropy = secrets.token_bytes(416 if len(user_ids) > 4 else 192)
-    state = state or engine.new_game(config, entropy)
+    entropy = secrets.token_bytes(
+        1024 if expansion else 416 if len(user_ids) > 4 else 192
+    )
+    state = state or engine.new_game(config, entropy, expansion)
+    if expansion:
+        columns = {"expansion": json.dumps(expansion), **columns}
     game_id = create_game(
         db,
         *user_ids,
