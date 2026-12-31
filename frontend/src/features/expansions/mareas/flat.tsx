@@ -99,7 +99,8 @@ export function Layer({
 /** Where the corsair stands in a hex: aside if something else is there. */
 function corsairPoint(view: PublicView, hex: number) {
   const { hexCentres } = layoutOf(view.board)
-  const [dx, dy] = BOARD_ART.corsair[companyOf(view, hex).isShared ? 'beside' : 'alone']
+  const { ports, isShared } = companyOf(view, hex)
+  const [dx, dy] = BOARD_ART.corsair[ports.length > 0 ? 'harbour' : isShared ? 'beside' : 'alone']
   return { x: hexCentres[hex].x + dx, y: hexCentres[hex].y + dy }
 }
 
