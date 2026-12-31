@@ -38,12 +38,15 @@ def along(i, t, d):
     return (0.5 + d) * math.cos(a) - s * math.sin(a), ((0.5 + d) * math.sin(a) + s * math.cos(a)) * SQUASH
 
 
+# Voyages has the same shore under a name of its own, because a game loads the sheet of its own expansion only.
 @sprite("tiles/shallows", layer="shallows")
+@sprite("voyages/shallows", layer="shallows")
 def shallows(p):
     p.fill(ring(SHALLOWS, 0.010), COAST, 0)
 
 
 @sprite("tiles/shore", layer="shore")
+@sprite("voyages/shore", layer="shore")
 def shore(p):
     p.fill(ring(SAND, 0.008), BEACH, 0)
     for i in range(6):

@@ -39,7 +39,7 @@ BUILD = ROOT / "frontend/.output/public/assets"
 URL = "/assets/art"
 
 # ---- what goes where ----
-SHEETS = {"board": ("tiles/", "tokens/", "ports/", "pieces/"), "dice": ("dice/",), "page": ("board/page",), "page_large": ("board/page-large",), "page_mareas_small": ("board/page-mareas-small",), "page_mareas_large": ("board/page-mareas-large",), "table": ("board/table",)}
+SHEETS = {"board": ("tiles/", "tokens/", "ports/", "pieces/"), "dice": ("dice/",), "page": ("board/page",), "page_large": ("board/page-large",), "page_mareas_small": ("board/page-mareas-small",), "page_mareas_large": ("board/page-mareas-large",), "page_voyages_small": ("board/page-voyages-small",), "page_voyages_large": ("board/page-voyages-large",), "table": ("board/table",)}
 # Art that only the games of an expansion load: a sheet with its name, and these pictures.
 EXPANSIONS = {"murallas": ["murallas/*", "icons/murallas", "resources/tile", "resources/ale", "resources/steel"], "voyages": ["voyages/*", "icons/voyages"], "caravanas": ["cards/chronicle-*", "cards/back-chronicle", "awards/bridge-keeper"], "mareas": ["icons/mareas"]}
 # The sprites of its sheet are in a folder with its name, or here.
