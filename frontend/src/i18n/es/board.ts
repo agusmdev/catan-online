@@ -8,8 +8,7 @@ type TerrainCode =
   | 'fields'
   | 'mountains'
   | 'desert'
-  // Only on boards of expansions
-  | 'sea'
+  // Only on boards of expansions, as the sea
   | 'fair'
 
 type ColourCode = 'blue' | 'orange' | 'red' | 'white' | 'green' | 'brown'
@@ -51,8 +50,8 @@ export const board = (terms: Terms) => {
     listAnd(sea ? [...hexes, 'mar'] : hexes) +
     (side ? `, al ${sides[side]}` : '') +
     (port ? `, con ${port}` : '')
-  const hex = (terrain: TerrainCode, disc?: number) =>
-    disc ? `${terms[terrain].one} ${number(disc)}` : terms[terrain].one
+  const hex = (terrain: TerrainCode | 'sea', disc?: number) =>
+    terrain === 'sea' ? 'mar' : disc ? `${terms[terrain].one} ${number(disc)}` : terms[terrain].one
 
   return {
     /** By terrain code. */
@@ -63,7 +62,6 @@ export const board = (terms: Terms) => {
       fields: terms.fields.title,
       mountains: terms.mountains.title,
       desert: terms.desert.title,
-      sea: terms.sea.title,
       fair: terms.fair.title,
     },
     label: 'Tablero',

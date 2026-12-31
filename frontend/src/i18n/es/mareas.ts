@@ -5,7 +5,7 @@ import { did, type Who } from './status'
 /** The expansion Mareas: ships, islands and fairs. */
 export const mareas = (terms: Terms) => ({
   name: 'Mareas',
-  about: 'Construye barcos, cruza el mar y funda poblados en otras islas.',
+  about: `Construye ${terms.ship.many}, cruza el agua y funda ${terms.settlement.many} en otras islas.`,
   scenario: 'Escenario',
   scenarios: {
     dos_orillas: {
