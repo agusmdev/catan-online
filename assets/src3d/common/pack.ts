@@ -5,6 +5,7 @@
  *                                               and nothing that `notLow` in family.json names
  * A family with lights also writes glow.png, 256 px at most and black outside the lights. It becomes the
  * emissive picture, with strength 0 in the file: the game sets `emissiveIntensity` when it is night.
+ * `quality` in family.json lowers that of single pictures of the high file: many pieces on one large atlas.
  * Positions, normals and UVs are small integers inside -1..1, so no node carries a scale. The same
  * input gives the same bytes.
  */
@@ -51,8 +52,8 @@ function shrink(prim: Primitive) {
   }
 }
 
-async function encode(build: string, kind: keyof typeof QUALITY, side: number, low: boolean) {
-  const quality = (low ? LOW_QUALITY : QUALITY)[kind]
+async function encode(build: string, kind: keyof typeof QUALITY, side: number, low: boolean, own: Partial<typeof QUALITY> = {}) {
+  const quality = low ? LOW_QUALITY[kind] : (own[kind] ?? QUALITY[kind])
   const image = sharp(join(build, `${kind}.png`)).removeAlpha().resize(side, side, { kernel: 'lanczos3' })
   return image.webp({ quality, effort: 6, smartSubsample: kind !== 'base' }).toBuffer()
 }
@@ -77,7 +78,7 @@ export async function pack(family: string) {
       if (low && (names.has(`${name}_low`) || settings.notLow?.includes(name))) node.dispose()
     }
     const side = low ? settings.size / 2 : settings.size
-    const pictures = await Promise.all([encode(build, 'base', side, low), encode(build, 'normal', side / 2, low), encode(build, 'orm', side / 2, low)])
+    const pictures = await Promise.all([encode(build, 'base', side, low, settings.quality), encode(build, 'normal', side / 2, low, settings.quality), encode(build, 'orm', side / 2, low, settings.quality)])
     // In this order always, and not as each one gets ready: the same input gives the same file.
     const [base, normal, orm] = ['base', 'normal', 'orm'].map((kind, i) =>
       doc.createTexture(kind).setImage(pictures[i]).setMimeType('image/webp'),
