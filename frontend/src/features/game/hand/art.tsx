@@ -1,6 +1,13 @@
-import type { Award, DevelopmentCard, Resource } from '@/lib/engine/contract'
+import {
+  GOOD_VALUES,
+  type Award,
+  type CardKind,
+  type DevelopmentCard,
+  type Good,
+  type Resource,
+} from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
-import { iconUrl, type IconName, type PictureName } from '@/lib/art'
+import { iconUrl, pictureUrl, type IconName, type PictureName } from '@/lib/art'
 import { painting } from '@/lib/painting'
 
 /** The only door to the art of the panels. No picture holds words: write the name next to it. */
@@ -26,14 +33,28 @@ const CARDS = {
 } as const satisfies Record<Resource | Exclude<DevelopmentCard, 'victory_point'>, PictureName>
 
 interface CardPictureProps {
-  card: Resource | DevelopmentCard
+  card: CardKind | DevelopmentCard
   /** Which of my victory point cards: the first always has the first picture. */
   copy?: number
   className?: string
 }
 
+const isGood = (card: CardKind | DevelopmentCard): card is Good =>
+  GOOD_VALUES.some(good => good === card)
+
+/** A card that is one drawing, without a painting in two sizes: those of an expansion. */
+export const PlainCard = ({ name, className }: { name: PictureName; className?: string }) => (
+  <img
+    src={pictureUrl(name)}
+    alt=""
+    draggable={false}
+    className={cn('art block aspect-2/3 w-full select-none', className)}
+  />
+)
+
 /** The face of a card, 2:3, as wide as its container. */
 export function CardPicture({ card, copy = 0, className }: CardPictureProps) {
+  if (isGood(card)) return <PlainCard name={`murallas/good-${card}`} className={className} />
   const name = card === 'victory_point' ? VICTORY_POINTS[copy % VICTORY_POINTS.length] : CARDS[card]
   return (
     <img

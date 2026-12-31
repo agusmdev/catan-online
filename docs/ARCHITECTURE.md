@@ -56,9 +56,11 @@ The choice goes from the room (`RoomSettings.expansion`) to `games.expansion` an
 | `Guide`, `RoomGuide` | The rules that the expansion changes, in the game at any time, also for a spectator, and in the room |
 | `Buttons`, `Task` | What a phase asks for: buttons near the thumb, or a panel that opens by itself as a discard does |
 | `MainButtons`, `Shop` | In the action phase: beside the end of the turn, and under the panel for building |
+| `panels` | Panels of its own, open to everybody, one at a time: where the costs open on a wide table, and in a sheet on a small screen. `button` puts one beside "Construir", and `Sign` is a small picture of it that everybody always sees |
 | `SeatNote` | What belongs to a player, on their plate and in its details |
-| `Layer`, `flat` | The flat board: what lies on the tiles and on the roads, what stands among the buildings, and other pictures for a road or a building. `flat.art` names its sheet in `assets/pack` |
-| `describe`, `placeOf`, `cardsOf`, `drawnOf`, `isMinor`, `sound` | The board in words, the ring of the replay, cards that fly, a card in place of the dice, news that can wait, and its sounds |
+| `cards` | Kinds of card beyond the resources, and what changes about cards: the price of a road, what a building gives, rates with the supply. The hand, the bank, the trades, the discard and the log show every kind that `kindsOf` names |
+| `Layer`, `flat` | The flat board: what lies on the tiles and on the roads, what stands among the buildings or over them (`Above`), and other pictures for a road or a building. `flat.art` names its sheet in `assets/pack` |
+| `describe`, `placeOf`, `cardsOf`, `drawnOf`, `isNews`, `isMinor`, `sound` | The board in words, the ring of the replay, cards that fly, a card in place of the dice, news for the line over the hand, news that can wait, and its sounds |
 
 What a board needs to know is plain data in one place (`thingsOf` in `caravanas/things.ts`), so that the flat board, the 3D board and the words cannot disagree. An expansion with `flat` and no 3D board is always played flat. What takes the place of a tile, a road or a building of the base game is `flat.road` and `flat.building` on the flat board, and `land`, `road` and `building` of `Scene3D` on the table.
 
@@ -66,6 +68,7 @@ What a board needs to know is plain data in one place (`thingsOf` in `caravanas/
 
 - `offers` are its rows in the panel for building, also those that cannot be paid now. `asked` is what a phase of the expansion asks for at once, as the robber. It asks every seat in `must_act`, also while another player has the turn.
 - `places` turns the legal moves into places: `{ at, id, move }`. A move in two steps gives `{ at, id, next }` first: that choice needs no confirmation and asks for the piece `next`. Escape goes back one step. Put what the second step must know in its name: `ship-move`, then `ship-from:12`.
+- `onPlace` of a panel begins to choose a place for any piece that `places` knows, also one that is not in `offers`: the target of an edict.
 - A place need not be empty: a wall goes on an own city. What stands there stays in view, the gold mark is wider and a tap on the building counts. Draw the `Ghost` beside or around it.
 - Every move about a piece must change the `ExpansionView`: that is how the page knows that it is done.
 - `Ghost` and `Layer` draw the flat board. `Layer3D` names the files of `public/assets3d` that the expansion needs and loads one module with a `Layer` and a `Ghost` for the scene. No other game downloads either. They come with the island: if one fails, the flat board stays.

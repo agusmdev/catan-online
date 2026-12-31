@@ -2,12 +2,14 @@ import { GameIcon } from '@/components/GameIcon'
 import { t } from '@/i18n/es'
 import {
   RESOURCE_VALUES,
+  type CardKind,
   type SupplyLevel,
   type SupplyLevels,
   type TradeRates,
 } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 import { painting } from '@/lib/painting'
+import { bestRate, levelOf, ratesOf } from '../hand/resources'
 
 /** Cards under the top one. Nobody may know more than "two or more" (O-VIEW-3). */
 const UNDER: Record<SupplyLevel, number> = { none: 0, one: 0, two_or_more: 3 }
@@ -47,12 +49,14 @@ export function BankTray({
   supply,
   rates,
   deckCards,
+  kinds = RESOURCE_VALUES,
 }: {
   supply: SupplyLevels
   /** Mine. Leave out for a spectator. */
   rates?: TradeRates
-  /** Null in a game without that deck. */
+  /** Null in a game without development cards. */
   deckCards: number | null
+  kinds?: readonly CardKind[]
 }) {
   const text = t.hand.bank
   return (
@@ -60,9 +64,9 @@ export function BankTray({
       {/* A low tray: the piles stand out of it. */}
       <div aria-hidden className="surface-table t3-oak absolute! inset-x-0 bottom-0 h-9" />
       <ul className="relative flex justify-between px-2.5 pb-1.5">
-        {RESOURCE_VALUES.map(resource => {
-          const level = supply[resource]
-          const best = rates && Math.min(...rates[resource])
+        {kinds.map(resource => {
+          const level = levelOf(supply, resource)
+          const best = rates && bestRate(rates, resource)
           return (
             <li
               key={resource}
@@ -70,7 +74,7 @@ export function BankTray({
               className="surface-table grid justify-items-center gap-1 bg-transparent"
             >
               <span className="sr-only">
-                {text.levelOf(resource, level)} {rates && text.rateOf(rates[resource])}
+                {text.levelOf(resource, level)} {rates && text.rateOf(ratesOf(rates, resource))}
               </span>
               <span aria-hidden>
                 <Pile under={UNDER[level]} empty={level === 'none'}>

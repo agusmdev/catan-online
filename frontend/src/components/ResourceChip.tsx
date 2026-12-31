@@ -1,20 +1,24 @@
 import { XIcon } from 'lucide-react'
-import type { Resource } from '@/lib/engine/contract'
+import type { CardKind } from '@/lib/engine/contract'
 import { GameIcon } from '@/components/GameIcon'
 import { t } from '@/i18n/es'
 import { cn } from '@/lib/utils'
 
-/** The pigment of each resource, for a field with its sign on it. */
-export const RESOURCE_FILL: Record<Resource, string> = {
+/** The pigment of each kind of card, for a field with its sign on it. */
+export const RESOURCE_FILL: Record<CardKind, string> = {
   wood: 'bg-wood text-on-wood',
   brick: 'bg-brick text-on-brick',
   wool: 'bg-wool text-on-wool',
   wheat: 'bg-wheat text-on-wheat',
   ore: 'bg-ore text-on-ore',
+  // The signs of the goods have their own colours: on vellum, as on their cards.
+  tile: 'bg-parchment text-ink',
+  ale: 'bg-parchment text-ink',
+  steel: 'bg-parchment text-ink',
 }
 
 interface ResourceChipProps {
-  resource: Resource
+  resource: CardKind
   count: number
   /** The player does not have enough: the number is red, with a cross. */
   missing?: boolean

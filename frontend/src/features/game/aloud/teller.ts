@@ -3,7 +3,7 @@
  * said together, and the least of it is left out: the log has everything.
  */
 import { t } from '@/i18n/es'
-import { mapResources } from '../hand/resources'
+import { countOf, mapResources } from '../hand/resources'
 import type { Change, News } from './news'
 
 export interface Speech {
@@ -78,7 +78,7 @@ export class Teller {
       this.waiting.push(news)
       return
     }
-    const sum = mapResources(resource => earlier[resource] + gains[resource])
+    const sum = mapResources(kind => countOf(earlier, kind) + countOf(gains, kind))
     this.waiting = this.waiting.filter(other => !other.gains)
     this.waiting.push({ ...news, gains: sum, text: t.aloud.received(sum) })
   }

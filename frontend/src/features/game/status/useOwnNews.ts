@@ -1,3 +1,4 @@
+import { partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import type { Board, GameEvent, Seat } from '@/lib/engine/contract'
 import type { LoggedMove } from '@/lib/socket/machine'
@@ -11,6 +12,10 @@ interface Input {
   board: Board
 }
 
+/** What an expansion wants this reader to see. */
+const isExpansionNews = (event: GameEvent, me: Seat) =>
+  event.type === 'expansion' && !!partsOf(event.event).isNews?.(event.event, me)
+
 /** The last card I bought, or the last thing the clock did for me. */
 function lastOwnNews({ log, names, me, board }: Input): { seq: number; text: string } | null {
   if (me === null) return null
@@ -20,7 +25,9 @@ function lastOwnNews({ log, names, me, board }: Input): { seq: number; text: str
   for (const { seq, origin, events } of log) {
     const isEnd = events.some(({ type }) => type === 'turn_started')
     const mine = events.find(event => eventActor(event) === me)
-    const bought = events.find(({ type }) => type === 'development_bought_seen')
+    const bought = events
+      .filter(event => event.type === 'development_bought_seen' || isExpansionNews(event, me))
+      .at(-1)
     if (bought) last = { seq, text: say(bought) }
     else if (origin === 'timer' && isEnd && active === me)
       last = { seq, text: t.status.ownNews.turnOver }

@@ -37,6 +37,14 @@ interface TableLayoutProps {
     /** The name of the button for the rest and the rules. */
     open: string
     onOpen: () => void
+    /** Buttons for panels of the expansion that everybody may look at: `OwnPanel` of parts.ts. */
+    signs?: readonly {
+      name: string
+      title: string
+      isOpen: boolean
+      onOpen: () => void
+      content: (isBrief: boolean) => React.ReactNode
+    }[]
   } | null
   /** The `<li>` of everybody, from Places. */
   places: React.ReactNode
@@ -97,17 +105,49 @@ export function TableLayout({
   const { root, insets } = useCovered(layout)
   const isWide = layout === 'wide'
   const isColumn = layout === 'column'
+  const signs =
+    status?.signs?.map(({ name, title, isOpen, onOpen, content }) => (
+      <button
+        key={name}
+        type="button"
+        data-sign={name}
+        aria-expanded={isOpen}
+        onClick={onOpen}
+        className={cn(
+          'focus-ring flex min-h-touch items-center -outline-offset-2 transition-colors duration-press hover:bg-wash',
+          isWide
+            ? 'w-full border-y border-line px-3.5 py-1.5'
+            : cn('shrink-0 px-2', isColumn && 'border-l border-line')
+        )}
+      >
+        <span className="sr-only">{title}. </span>
+        {content(!isWide)}
+      </button>
+    )) ?? null
   const strip = status && (!isWide || status.isBrief) && (
-    <button
-      type="button"
-      data-status="brief"
-      onClick={status.onOpen}
-      className="focus-ring @container flex min-h-touch w-full items-center gap-2 border-t border-line px-3 py-1 text-left -outline-offset-2 transition-colors duration-press hover:bg-wash"
-    >
-      <span className="sr-only">{status.open}. </span>
-      {status.content}
-      <ChevronRightIcon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-    </button>
+    <div className="flex border-t border-line">
+      <button
+        type="button"
+        data-status="brief"
+        onClick={status.onOpen}
+        className={cn(
+          'focus-ring @container flex min-h-touch w-full min-w-0 flex-1 items-center gap-2 py-1 text-left -outline-offset-2 transition-colors duration-press hover:bg-wash',
+          isColumn && signs ? 'pr-1 pl-3' : 'px-3'
+        )}
+      >
+        <span className="sr-only">{status.open}. </span>
+        {status.content}
+        {/* Beside another button the words need its room. */}
+        <ChevronRightIcon
+          aria-hidden
+          className={cn(
+            'size-5 shrink-0 text-muted-foreground',
+            isColumn && signs ? '@max-[20rem]:hidden' : '@max-[11rem]:hidden'
+          )}
+        />
+      </button>
+      {isColumn && signs}
+    </div>
   )
 
   return (
@@ -243,8 +283,22 @@ export function TableLayout({
           >
             {isWide && chat}
             <div
-              className={cn('flex shrink-0', isWide ? 'pl-2' : 'justify-center max-[640px]:hidden')}
+              className={cn(
+                'flex shrink-0',
+                isWide
+                  ? 'pl-2'
+                  : cn(
+                      'items-center justify-center gap-1',
+                      signs
+                        ? '[&_[data-table=dice]]:gap-1! [&_[data-table=dice]]:[--die:25px]!'
+                        : 'max-[640px]:hidden'
+                    )
+              )}
             >
+              {/* A low window has no other row for them. */}
+              {!isWide && signs && (
+                <div className="surface-table t3-oak t3-solid order-1">{signs}</div>
+              )}
               {dice}
             </div>
             {isWide && panel && (
@@ -275,6 +329,7 @@ export function TableLayout({
             {placing}
             <div className="surface-table t3-oak t3-solid @container shrink-0 [&>[role=group]]:rounded-b-md [&>[role=group]]:pb-2">
               {!lesson && <div className={isWide ? 'px-3.5 pt-2.5' : 'px-2 pt-1.5'}>{turn}</div>}
+              {isWide && signs && <div className="mt-1.5">{signs}</div>}
               {bar}
             </div>
           </div>
