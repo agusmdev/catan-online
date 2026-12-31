@@ -95,22 +95,28 @@ function ownWays(view: PublicView, me: Seat, { city, ground }: Siege, hand?: Res
   return { found: found.map(({ type, value }): Way => ({ type, value })), banners: sumOf(fresh) }
 }
 
-/** The shortest answers: two ways that are enough alone, or the fewest that are enough together. */
+const valueOf = (ways: readonly Way[]) => ways.reduce((total, { value }) => total + value, 0)
+
+/** The fewest of these that are enough together, or null. */
+function fewest(missing: number, found: readonly Way[]): Way[] | null {
+  if (valueOf(found) < missing) return null
+  const ways = [...found].sort((a, b) => b.value - a.value)
+  for (const way of [...ways].reverse()) {
+    if (valueOf(ways) - way.value >= missing) ways.splice(ways.indexOf(way), 1)
+  }
+  return ways
+}
+
+/** The shortest answers: two ways that are enough alone, or some that are enough together. */
 function waysTo(missing: number, found: readonly Way[], banners: number): Ways | null {
   const enough = found.filter(({ value }) => value >= missing)
   if (enough.length > 0) return { ways: enough.slice(0, 2), isAll: false }
-  const ways: Way[] = []
-  const sum = () => ways.reduce((total, { value }) => total + value, 0)
-  const isBanner = ({ type }: Way) => type === 'banner' || type === 'recruit'
-  for (const way of [...found].sort((a, b) => b.value - a.value)) {
-    if (sum() < missing) ways.push(way)
-  }
-  if (sum() >= missing) return { ways, isAll: true }
-  // Every other way is there already, so it takes more than one banner.
-  const all = ways.map((way): Way => (isBanner(way) ? { type: 'banners', value: banners } : way))
-  return all.reduce((total, { value }) => total + value, 0) >= missing
-    ? { ways: all, isAll: true }
-    : null
+  const withMore = found.map(
+    (way): Way =>
+      way.type === 'banner' || way.type === 'recruit' ? { type: 'banners', value: banners } : way
+  )
+  const ways = fewest(missing, found) ?? fewest(missing, withMore)
+  return ways && { ways, isAll: true }
 }
 
 /** For the owner of the named city. */
@@ -123,7 +129,7 @@ function forOwner(view: PublicView, me: Seat, siege: Siege, hand?: ResourceCount
   if (ways) return { type: holds ? 'keep_laurel' : 'save', missing, ...ways }
   if (holds) return null
   const others = found.filter(({ type }) => type !== 'banner' && type !== 'recruit')
-  const most = banners + others.reduce((total, { value }) => total + value, 0)
+  const most = banners + valueOf(others)
   return { type: 'ask_help', missing, most }
 }
 

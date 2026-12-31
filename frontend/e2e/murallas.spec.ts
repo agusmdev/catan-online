@@ -3,6 +3,7 @@
  * move and a spec reads what the page would send. Then games on the real server, made in
  * support/murallas.ts.
  */
+import { RULES } from '../src/features/expansions/murallas/rules'
 import { later, t } from '../src/i18n/es'
 import type { GameStatistics, ReplayPage } from '../src/types/finished-game'
 import {
@@ -447,6 +448,8 @@ async function play(
 const endsTheRound = (state: WallsState) => {
   state.phase.turn.first = 1
 }
+/** So many laurels are worth 4 points. */
+const FOUR_POINTS = 4 / RULES.laurelPoints
 const CITY = { named: 44, plain: 45 }
 const me = { name: '', me: true }
 /** Sends the piece on trial. */
@@ -688,7 +691,7 @@ test.describe('a real game on a wide table', () => {
       const { expansion } = state
       expansion.quarters = { works: [44, 45], fair: [44, 45], watch: [44] }
       expansion.landmarks = { works: 44, fair: null, watch: null }
-      Object.assign(expansion, { laurels: [4, 0, 0], ruins: [] })
+      Object.assign(expansion, { laurels: [FOUR_POINTS, 0, 0], ruins: [] })
       Object.assign(expansion.raid, { campaign: 7, attacks: 6 })
       hold(state, 0, { steel: 3 })
     })
@@ -697,7 +700,7 @@ test.describe('a real game on a wide table', () => {
     await plain.getByRole('button', { name: new RegExp(`^${words.cities.open('watch')}`) }).click()
     const results = page.getByRole('dialog', { name: t.game.screen.over.youWon })
     await expect(results.getByRole('img', { name: t.design.parts.points(12) })).toBeVisible()
-    const had = { laurels: 4, landmarks: 1, thriving: 2, ruins: 0 }
+    const had = { laurels: FOUR_POINTS, landmarks: 1, thriving: 2, ruins: 0 }
     await expect(results.getByText(words.seat.result(had))).toBeVisible()
   })
 
@@ -709,8 +712,9 @@ test.describe('a real game on a wide table', () => {
       endsTheRound(state)
       // The ninth campaign ends with this turn, and seat 1 begins without the lead.
       Object.assign(state.expansion.raid, { campaign: 9, day: 5, attacks: 7, target: 9 })
-      state.expansion.laurels = [4, 0, 0]
-      for (const seat of [1, 2]) hold(state, seat, {})
+      state.expansion.laurels = [FOUR_POINTS, 0, 0]
+      // Without cards nobody has to discard after a 7, or can overtake.
+      for (const seat of [0, 1, 2]) hold(state, seat, {})
     })
     await gamePage(page).end.click()
     await expect(page.getByText(words.siege.homeGoal(11), { exact: true })).toBeVisible()
