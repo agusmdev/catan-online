@@ -1,5 +1,5 @@
 import { BOARD, type SeatView } from '@/lib/engine/contract'
-import type { BoardTarget } from '../aim'
+import { isExpansionTarget, type BoardTarget } from '../aim'
 
 /**
  * Targets for the developer page. They are not the legal moves: every free place is offered,
@@ -34,7 +34,7 @@ export function placed(view: SeatView, target: BoardTarget): SeatView {
   if (target.as === 'robber') next.robber = target.id
   else if (target.as === 'road')
     next.roads = next.roads.map((owner, edge) => (edge === target.id ? seat : owner))
-  else {
+  else if (!isExpansionTarget(target)) {
     const building = { seat, piece: target.as }
     next.buildings = next.buildings.map((old, corner) => (corner === target.id ? building : old))
   }

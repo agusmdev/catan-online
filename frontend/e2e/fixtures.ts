@@ -218,7 +218,8 @@ export function storedToken(page: Page): Promise<string | null> {
 export async function startGame(
   api: APIRequestContext,
   users: TestUser[],
-  board: 'fixed' | 'variable' = 'fixed'
+  board: 'fixed' | 'variable' = 'fixed',
+  more: Partial<RoomSettings> = {}
 ): Promise<string> {
   const [host, ...guests] = users
   const settings = {
@@ -226,6 +227,7 @@ export async function startGame(
     players: users.length as RoomSettings['players'],
     turn_seconds: null,
     bots: null,
+    ...more,
   }
   const { room_id, code } = await createRoom(api, host, settings)
   for (const guest of guests) {

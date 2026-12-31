@@ -1,7 +1,9 @@
 import { voyagesHexName } from '@/features/expansions/voyages/hex-name'
 import { t } from '@/i18n/es'
-import type { Board, Edge, Hex } from '@/lib/engine/contract'
-import { HEX_SIDES, layoutOf, type Place } from './geometry'
+import { partsOf } from '@/features/expansions/registry'
+import type { Board, Edge, Hex, PublicView } from '@/lib/engine/contract'
+import { isExpansionPiece, pieceName, type BoardTarget } from './aim'
+import { HEX_SIDES, layoutOf, type Place, type Point } from './geometry'
 
 /** What the game calls each place, for screen readers and for tests: see i18n/es/board.ts. */
 
@@ -21,12 +23,33 @@ function portName(board: Board, edges: Edge[]): string | undefined {
   return port && t.board.port(port.type === 'any' ? undefined : port.resource)
 }
 
-export function placeName(board: Board, { at, id }: Place): string {
+const COMPASS = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'] as const
+
+/** Out at sea, where a place of an expansion may touch no land: the nearest land, and the way from it. */
+function fromLand(board: Board, corners: readonly number[]) {
   const { map } = layoutOf(board)
+  // From the drawing units of the contract to true ones.
+  const real = ({ x, y }: Point) => ({ x: (x * Math.sqrt(3)) / 2, y: y / 2 })
+  const ends = corners.map(corner => real(map.corners[corner]))
+  const mean = (axis: 'x' | 'y') => ends.reduce((sum, end) => sum + end[axis], 0) / ends.length
+  const ways = map.hexes
+    .filter(({ hex }) => board.hexes[hex].type !== 'sea')
+    .map(({ hex, x, y }) => {
+      const centre = real({ x, y })
+      return { hex, x: mean('x') - centre.x, y: mean('y') - centre.y }
+    })
+  const nearest = ways.reduce((a, b) => (Math.hypot(b.x, b.y) < Math.hypot(a.x, a.y) ? b : a))
+  const eighth = Math.round(Math.atan2(nearest.x, -nearest.y) / (Math.PI / 4))
+  return { hex: hexName(board, nearest.hex), side: COMPASS[(eighth + 8) % 8] }
+}
+
+export function placeName(board: Board, { at, id }: Place): string {
+  const { map, edgeRuns } = layoutOf(board)
   if (at === 'hex') return hexName(board, id)
   if (at === 'port') return portName(board, [id]) ?? ''
   if (at === 'corner') {
     const { hexes, edges } = map.corners[id]
+    if (hexes.length === 0) return t.board.cornerAtSea(fromLand(board, [id]))
     // The coast has two corners that touch only one and the same hex: the side tells them apart.
     const side = hexes.length === 1 ? CORNER_SIDES[map.hexes[hexes[0]].corners.indexOf(id)] : null
     return t.board.corner({
@@ -36,11 +59,21 @@ export function placeName(board: Board, { at, id }: Place): string {
       port: portName(board, edges),
     })
   }
-  const { hexes, coast } = map.edges[id]
+  const { hexes, coast, corners } = map.edges[id]
+  if (hexes.length === 0) {
+    return t.board.edgeAtSea({ ...fromLand(board, corners), run: edgeRuns[id] })
+  }
   return t.board.edge({
     hexes: hexes.map(hex => hexName(board, hex)),
     sea: coast,
     side: coast ? HEX_SIDES[map.hexes[hexes[0]].edges.indexOf(id)] : null,
     port: portName(board, [id]),
   })
+}
+
+/** The name of the group of places for a piece. `expanded`: the view of a game with an expansion. */
+export function placesLabel(expanded: PublicView | null, kind: BoardTarget['as']): string {
+  if (!isExpansionPiece(kind)) return t.board.places(kind)
+  const pieces = expanded?.expansion && partsOf(expanded.expansion).pieces
+  return t.board.placesFor(pieces?.text(pieceName(kind)).ask ?? '')
 }
