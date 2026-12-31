@@ -48,6 +48,28 @@ The game does not play `murallas` or `voyages` yet: nothing imports their files.
 | `lair-falls` | `lair_fallen`, in place of `lair-strike` |
 | `prize` | `prize_won`: the goal of a scenario |
 
+### Aguas sin nombre
+
+| Sound | When |
+|---|---|
+| `ship-launched` | A ship is built, or placed in the setup |
+| `wharf-raised` | A settlement becomes a wharf |
+| `cargo-loaded` | Settlers, crew or a crate go on board, also the crate of the Oskani |
+| `ship-sails` | A ship sails |
+| `hex-charted` | Hexes are turned over. Once for a move that turns over several |
+| `coast-founded` | Settlers found a settlement |
+| `den-stormed` | A den is taken |
+| `crew-landed` | One more crew goes ashore at a den |
+| `crate-given` | A village gets its crate, and owes a favour |
+| `favour-used` | A favour is used |
+| `bloom-picked` | A bloom comes on board |
+| `blooms-open` | New blooms open in the groves after a 7. Once for all of them |
+| `fever-cured` | A fever ends by a bloom |
+| `raider-moves` | A raider is moved, or comes out of hiding |
+| `hoard-grows` | A raider takes a card |
+| `raider-chased` | A crew drives a raider off, and the hoard goes to the player |
+| `fever-comes` | A fever comes to a land |
+
 ## Limits
 
 They hold for every pack.
