@@ -262,10 +262,9 @@ pub fn voyages_game_is_sound(game: VoyagesGame, hexes: [HexContent], seats: u64)
     }
     for raider in game.raiders {
         if raider.hex is .Some(hex) && (hex >= hexes.len() || hexes[hex] != .Sea) { return false }
-        // No raider takes more than all cards that there are of a kind.
-        for kind in raider.hoard.by {
-            if kind > 24 { return false }
-        }
+        let cards: u64 = 0
+        for kind in raider.hoard.by { cards += kind.to_u64() }
+        if cards >= VOYAGES_HOARD_FULL.to_u64() { return false }
     }
     if game.fevers.len() > voyages_fevers_most(game.scenario, seats) { return false }
     let seen: Vec<u8> = []

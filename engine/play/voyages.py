@@ -56,6 +56,7 @@ PRICE = {
 }
 CHARTS_AT, CURES_AT = [2, 4, 7], [2, 4, 6, 9]
 RANGE, CHARTING, HOLDS, GARRISON, BLOOMS = 6, 4, 3, 3, 3
+HOARD_FULL = 8  # so many cards are buried (R-VOY-127)
 SETTLERS, CREW, BLOOM = {"type": "settlers"}, {"type": "crew"}, {"type": "bloom"}
 RARE = {"build_ship", "storm", "land_crew", "chase", "ask_tirrun", "cancel_offer"}  # chance plays them more often
 CRATES = [{"type": "crate", "resource": card} for card in CARDS]
@@ -821,6 +822,12 @@ class Referee:
         resources[card] -= 1
         self.game["raiders"][raider]["hoard"][card] += 1
         self.tell("raider_robbed", raider=raider, seat=victim, resource=card)
+        full = self.game["raiders"][raider]
+        if sum(full["hoard"].values()) >= HOARD_FULL:
+            for kind, count in full["hoard"].items():
+                self.state["supply"][kind] += count
+            self.tell("hoard_buried", raider=raider, hoard=full["hoard"])
+            full["hex"], full["hoard"] = None, hand()
 
     def do_bring_fever(self, seat, move, _chance):
         fevers = self.game["fevers"]
@@ -1462,6 +1469,7 @@ FACTS = {
     "a cure helps one player or nobody": lambda e: e["type"] == "cured" and e["steps"] == 1,
     "a cure helps several players": lambda e: e["type"] == "cured" and e["steps"] > 1,
     "a chase brings a hoard": lambda e: e["type"] == "raider_chased" and any(e["hoard"].values()),
+    "a hoard is buried": lambda e: e["type"] == "hoard_buried",
     "a raider comes out of hiding": lambda e: e["type"] == "raider_moved" and e["origin"] is None,
     "the Veluma have only one card": lambda e: e["type"] == "favour_used" and e["people"] == "veluma" and sum(e["cards"].values()) == 1,
     "a second crate for the same people": lambda e: e["type"] == "crate_given" and not e["is_first"],

@@ -3513,6 +3513,14 @@ pub fn VoyagesEvent.read(mut r: Reader) -> VoyagesEvent fails { Bad } {
         r.close(o)?
         return .RaiderRobbed { raider: v_raider, seat: v_seat, resource: v_resource }
     }
+    if r.word("hoard_buried") {
+        r.field(mut o, "raider")?
+        let v_raider = r.count(0, 1)?.to_u8()
+        r.field(mut o, "hoard")?
+        let v_hoard = ResourceCounts.read(mut r)?
+        r.close(o)?
+        return .HoardBuried { raider: v_raider, hoard: v_hoard }
+    }
     if r.word("raider_chased") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()

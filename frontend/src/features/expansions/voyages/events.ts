@@ -26,6 +26,7 @@ const SOUNDS: Record<VoyagesEvent['type'], VoyagesSound> = {
   cured: 'fever-cured',
   raider_moved: 'raider-moves',
   raider_robbed: 'hoard-grows',
+  hoard_buried: 'hoard-grows',
   raider_chased: 'raider-chased',
   fever_came: 'fever-comes',
 }

@@ -119,6 +119,11 @@ priv fn voyages_rob(mut s: Step, mut part: VoyagesPart, raider: u8, victim: u8) 
     for resource in RESOURCE_ALL {
         if resource.card() == kind { voyages_tell(mut s, .RaiderRobbed { raider, seat: victim, resource }) }
     }
+    let hoard = part.game.raiders[raider].hoard
+    if hoard.total() < VOYAGES_HOARD_FULL { return }
+    s.state.supply = s.state.supply.plus(hoard)
+    part.game.raiders[raider] = VoyagesRaider { hex: .None, hoard: NO_CARDS }
+    voyages_tell(mut s, .HoardBuried { raider, hoard })
 }
 
 pub fn voyages_raid_check(view: SeatView, victim: u8) -> Checks {

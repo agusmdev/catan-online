@@ -4416,6 +4416,17 @@ class VoyagesEventRaiderRobbed(TypedDict):
     resource: Resource
 
 
+# A raider had too much and buried it: the cards went back to the supply, and it went into
+# hiding (R-VOY-127). Audience: `everyone`.
+@with_config(_STRICT)
+class VoyagesEventHoardBuried(TypedDict):
+    type: Literal["hoard_buried"]
+    # Which raider.
+    raider: Annotated[int, Field(ge=0, le=1)]
+    # What it buried.
+    hoard: ResourceCounts
+
+
 # A ship drove off a raider (R-VOY-145). Audience: `everyone`.
 @with_config(_STRICT)
 class VoyagesEventRaiderChased(TypedDict):
@@ -4460,6 +4471,7 @@ VoyagesEvent = Annotated[
     | VoyagesEventCured
     | VoyagesEventRaiderMoved
     | VoyagesEventRaiderRobbed
+    | VoyagesEventHoardBuried
     | VoyagesEventRaiderChased
     | VoyagesEventFeverCame,
     Field(discriminator="type"),

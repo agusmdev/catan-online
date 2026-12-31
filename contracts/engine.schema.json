@@ -5947,6 +5947,18 @@
       "required": ["type", "raider", "seat", "resource"],
       "additionalProperties": false
     },
+    "VoyagesEventHoardBuried": {
+      "description": "A raider had too much and buried it: the cards went back to the supply, and it went into hiding (R-VOY-127).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "hoard_buried"},
+        "raider": {"type": "integer", "minimum": 0, "maximum": 1, "description": "Which raider."},
+        "hoard": {"$ref": "#/$defs/ResourceCounts", "description": "What it buried."}
+      },
+      "required": ["type", "raider", "hoard"],
+      "additionalProperties": false
+    },
     "VoyagesEventRaiderChased": {
       "description": "A ship drove off a raider (R-VOY-145).",
       "x-audience": "everyone",
@@ -6002,6 +6014,7 @@
         {"$ref": "#/$defs/VoyagesEventCured"},
         {"$ref": "#/$defs/VoyagesEventRaiderMoved"},
         {"$ref": "#/$defs/VoyagesEventRaiderRobbed"},
+        {"$ref": "#/$defs/VoyagesEventHoardBuried"},
         {"$ref": "#/$defs/VoyagesEventRaiderChased"},
         {"$ref": "#/$defs/VoyagesEventFeverCame"}
       ]

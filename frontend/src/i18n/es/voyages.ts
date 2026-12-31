@@ -353,7 +353,7 @@ export const voyages = (terms: Terms) => {
           : []),
         ...(hasRaiders
           ? [
-              `Con un 7, ${terms.raider.the} va donde diga quien tiró: cierra el paso y se guarda una carta. Con ${terms.crew.a} al lado lo expulsas y te quedas todo su ${hoard}.`,
+              `Con un 7, ${terms.raider.the} va donde diga quien tiró: cierra el paso y se guarda una carta. Al llegar a 8 las entierra, vuelven a ${terms.supply.the} y se esconde. Con ${terms.crew.a} al lado lo expulsas y te quedas todo su ${hoard}.`,
             ]
           : []),
         ...(hasFevers
@@ -412,6 +412,8 @@ export const voyages = (terms: Terms) => {
         who.me
           ? `${capitalize(terms.raider.the)} te quitó ${terms[resource].one}.`
           : `${capitalize(terms.raider.the)} le quitó ${terms[resource].one} a ${who.name}.`,
+      hoard_buried: (taken: Cards) =>
+        `${capitalize(terms.raider.the)} enterró su ${hoard} y se escondió. Vuelven a ${terms.supply.the}: ${listAnd(cards(taken))}.`,
       raider_chased: (who: Who, taken: Cards) => {
         const got = cards(taken)
         return `${did(who, 'Expulsaste', 'expulsó')} ${terms.raider.toThe}${got.length === 0 ? '' : ` y ${who.me ? 'te quedaste' : 'se quedó'} con su ${hoard}: ${listAnd(got)}`}.`
