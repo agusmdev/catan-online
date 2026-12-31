@@ -7,17 +7,27 @@
  */
 import { join } from 'node:path'
 import { expect, test } from './fixtures'
+import { playOf, readChoice } from './support/whole-game/expansion'
 import { WholeGame } from './support/whole-game/game'
 import type { Meeting } from './support/whole-game/people'
 import { Site } from './support/whole-game/site'
 import { Lines, Restarts } from './support/whole-game/trouble'
 import { Turns } from './support/whole-game/turns'
 
-interface Plan extends Meeting {
+interface Plan extends Omit<Meeting, 'expansion' | 'players'> {
+  /** As the command line has it: see readChoice. */
+  expansion: string | null
+  /** Null: as many as the expansion is for, or 4. */
+  players: number | null
   trouble: 'lines' | 'restarts' | null
   seed: number
 }
 const PLAN = process.env.WHOLE_GAME && (JSON.parse(process.env.WHOLE_GAME) as Plan)
+function meetingOf(plan: Plan): Meeting {
+  const expansion = plan.expansion ? readChoice(plan.expansion) : null
+  const seats = expansion && playOf(expansion)!.seats(expansion)
+  return { ...plan, expansion, players: plan.players ?? seats?.[0] ?? 4 }
+}
 const FOLDER = process.env.WHOLE_GAME_FOLDER ?? ''
 
 // The record of so many steps would fill the memory. The folder has the pictures and the log.
@@ -34,7 +44,7 @@ if (PLAN) {
     const restarts = PLAN.trouble === 'restarts' ? new Restarts() : null
     const site = await Site.open(join(FOLDER, 'server.log'))
     try {
-      const game = await WholeGame.open({ browser, site, plan: PLAN, folder: FOLDER })
+      const game = await WholeGame.open({ browser, site, plan: meetingOf(PLAN), folder: FOLDER })
       try {
         await game.play({
           beforeMove: async () => {
@@ -47,8 +57,17 @@ if (PLAN) {
         })
         await lines?.end()
       } finally {
-        const { byHand, faults, winner, turns: count, minutes } = await game.finish()
-        console.log(JSON.stringify({ winner, turns: count, minutes, byHand, faults }, null, 1))
+        const {
+          byHand,
+          faults,
+          winner,
+          points,
+          turns: count,
+          minutes,
+          missing,
+        } = await game.finish()
+        const said = { winner, points, turns: count, minutes, byHand, missing, faults }
+        console.log(JSON.stringify(said, null, 1))
         await game.close()
       }
       expect(game.isOver).toBe(true)

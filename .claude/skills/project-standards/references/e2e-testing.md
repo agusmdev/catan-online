@@ -442,7 +442,7 @@ Style:
 
 ### Whole games in real browsers
 
-`e2e/whole-game.spec.ts` plays with 3 or 4 people, one of them on a phone of 360 x 740. They sign in, meet and
+`e2e/whole-game.spec.ts` plays with up to 4 people and any number of bots, one of the people on a phone of 360 x 740. They sign in, meet and
 make every move with the buttons of the page; the program sends nothing itself. The parts are in
 `e2e/support/whole-game/`:
 
@@ -452,6 +452,8 @@ make every move with the buttons of the page; the program sends nothing itself. 
 | `people.ts`, `hands.ts`, `strategy.ts` | Who plays and how they meet, how a move is made by hand, and what they want |
 | `screen.ts`, `watcher.ts` | What a page shows, against the view that it got. This runs after every move |
 | `stored.ts`, `record.py`, `referee.ts` | The stored game played again, against what every page got, and each move against `contracts/rules.md`. The referee uses nothing of the engine |
+| `expansion.ts`, `expansions/` | What an expansion adds: its choice in the room, its moves by hand, what the pages show and its rules for the referee. One expansion is one entry in `EXPANSIONS`, with files of its own |
+| `advisor.ts`, `advisor.py` | With an expansion or 5 and 6 players the engine says what a player could do, from that player's view. The move is made by hand all the same |
 | `trouble.ts`, `line.ts` | Reloads, second tabs, double presses, restarts, and a real TCP proxy for each browser, which cuts, stalls, slows and repeats |
 
 CI plays the first turns. A whole game takes 10 to 25 minutes, so it is a command, for one game at a time:
@@ -459,6 +461,7 @@ CI plays the first turns. A whole game takes 10 to 25 minutes, so it is a comman
 ```bash
 tools/whole-game --players 3 --board fixed      # all the options: tools/whole-game --help x
 tools/whole-game --trouble lines --seed 7
+tools/whole-game --expansion caravanas:fair:chronicles --screens phone,tablet --players 4 --bots 2
 ```
 
 It prints a folder with pictures, `log.txt`, `server.log` and `summary.json`, which counts the moves made by hand.

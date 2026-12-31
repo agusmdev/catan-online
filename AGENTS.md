@@ -28,7 +28,7 @@ Every test drives the real system. The backend suite sends HTTP to a live `uvico
 | `make ci` | `make check` + `make test` |
 | `tools/check-images` | Builds the Docker images from a clean copy of `HEAD` and plays a game on them. Not in CI: run it by hand once a day and before each milestone (`--cold` builds without the cache). Needs Docker and the tools of `tools/setup-machine` |
 | `tools/check-restore` | Loses a running game on a copy of its own and gets it back with `tools/backup`. It takes about 4 minutes. Not in CI: run it after a change to the tables, the clocks or Postgres. Same needs |
-| `tools/whole-game` | Three or four people in real browsers play one game to 10 points, with bad lines or server restarts if you ask. 10 to 25 minutes. Not in CI: run it after a change to the game screen, the socket or the clocks. Run it without `tools/slot`: it takes its own turns |
+| `tools/whole-game` | People in real browsers play one game to the win, of the base game or of an expansion (`--expansion caravanas:lanterns:chronicles`), with bad lines or server restarts if you ask. 10 to 25 minutes. Not in CI: run it after a change to the game screen, the socket or the clocks. Run it without `tools/slot`: it takes its own turns |
 | `make format`, `make lint-fix` | Fix formatting and lint (both apps) |
 
 ## Ports and env
