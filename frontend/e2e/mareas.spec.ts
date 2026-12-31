@@ -253,6 +253,9 @@ test.describe('a person at a table of three, on a phone', () => {
     // Only the two ships are offered.
     await expect(gamePage(page).asks(text.pieces.capture.ask)).toBeVisible()
     await expect(gamePage(page).places).toHaveCount(2)
+    // Each says whose it is, for who does not see the colours.
+    const ships = (await namesOf(page)).map(name => name.split('.')[0])
+    expect(new Set(ships).size).toBe(2)
     // The roll that sent the corsair is still on the table. A phone has no room for it here.
     await page.setViewportSize({ width: 1440, height: 900 })
     const roll = { name: t.design.parts.dice(3, 4), exact: true }
@@ -281,6 +284,15 @@ test.describe('a person at a table of three, on a phone', () => {
     const fairs = (await namesOf(page)).filter(name => name.includes(t.terms.fair.one))
     expect(fairs).toHaveLength(5)
     expect(new Set(fairs).size).toBe(5)
+    // The log says which one it closed.
+    const second = gamePage(page).places.and(page.getByRole('button', { name: fairs[1] }))
+    await second.press('Enter')
+    await button(page, t.placing.confirmHere.robber).click()
+    await expect.poll(() => readState(game).phase.type).toBe('main')
+    await button(page, t.game.screen.tableTalk).click()
+    await expect(page.getByRole('region', { name: t.status.log.title })).toContainText(
+      `${t.terms.robber.the} al ${fairs[1]}.`
+    )
 
     // A road and a ship may both go now: the bar asks for one, and not for two roads.
     deal(game, state => {

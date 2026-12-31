@@ -1,3 +1,4 @@
+import { rowOf } from '@/features/board/names'
 import { t } from '@/i18n/es'
 import type { Expansion } from '../parts'
 import { describe } from './describe'
@@ -23,11 +24,13 @@ export const mareas: Expansion<'mareas'> = {
     own: text.pieces.capture.ask,
     other: text.capture(view.must_act.map(seat => names[seat])[0]),
   }),
-  sentence({ event }, who) {
+  sentence({ event }, who, { view }) {
     const say = text.event
     switch (event.type) {
       case 'ship_built':
         return say.ship_built[event.source](who(event.seat))
+      case 'corsair_moved':
+        return say.corsair_moved(who(event.seat), view ? rowOf(view.board, event.hex) : null)
       case 'ship_captured':
         return say.ship_captured(who(event.seat), who(event.victim))
       case 'flag_won':

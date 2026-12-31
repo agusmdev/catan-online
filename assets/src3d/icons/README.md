@@ -65,11 +65,11 @@ A thing of the game or a person is a painted object. A control, which people kno
 | Name | Object | Where it goes |
 |---|---|---|
 | `mareas/ship` | A trader with a sail in blue and cream | Build or move a ship, its cost, ships left |
-| `mareas/corsair` | A black galley with red bands | Move the corsair, theft at sea |
-| `mareas/fair` | A striped tent | Choose a good, fairs, the goal of `ferias` |
+| `mareas/corsair` | A black galley with red bands | Move the corsair, a ship that it captures |
+| `mareas/fair` | A striped tent | Fairs, the goal of `ferias` |
 | `mareas/fog` | A bank of cloud with a hill behind it | Fog, the goal of `bruma` |
 | `mareas/lighthouse` | A tower with its light lit | The goal of `faros` |
-| `mareas/lair` | A den in a rock with two eyes | Strike at the lair, its strength |
+| `mareas/lair` | A den in a rock with two eyes | Ram the crag of `penon`, its strength |
 | `mareas/flag` | A pennant on a small shore | Flags, points of new islands |
 | `mareas/island` | An island with two trees | Islands, the goals of `dos_orillas` and `collar` |
 
