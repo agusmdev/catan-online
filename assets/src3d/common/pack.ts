@@ -1,6 +1,6 @@
 /**
  * From .build/<family>/ (raw.glb and three pictures, written by bake.py) to the files of the game:
- *   frontend/public/assets3d/<family>.glb       every node, colour at the full size, the rest at half
+ *   frontend/public/assets3d/<family>.glb       every node (with `lowApart` in family.json no `x_low`), colour at the full size, the rest at half
  *   frontend/public/assets3d/<family>.low.glb   for the low level: `x_low` in place of `x`, half the pixels,
  *                                               and nothing that `notLow` in family.json names
  * A family with lights also writes glow.png, 256 px at most and black outside the lights. It becomes the
@@ -75,7 +75,7 @@ export async function pack(family: string) {
     const names = new Set(root.listNodes().map(n => n.getName()))
     for (const node of root.listNodes()) {
       const name = node.getName()
-      if (low && (names.has(`${name}_low`) || settings.notLow?.includes(name))) node.dispose()
+      if (low ? names.has(`${name}_low`) || settings.notLow?.includes(name) : settings.lowApart && name.endsWith('_low')) node.dispose()
     }
     const side = low ? settings.size / 2 : settings.size
     const pictures = await Promise.all([encode(build, 'base', side, low, settings.quality), encode(build, 'normal', side / 2, low, settings.quality), encode(build, 'orm', side / 2, low, settings.quality)])

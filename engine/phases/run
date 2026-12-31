@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Explore the phase machine completely: phases/run [large] [GAME]. engine/verify.sh runs it without arguments.
-# Then the phases of Caravanas, in small games of its own (phases/caravanas.blood).
+# Then the phases of each expansion, in small games of its own (phases/caravanas.blood, phases/mareas.blood, phases/murallas.blood).
 #
 # The check needs Blood's package `verify`. The server's build and the Docker images build the engine without network
 # and without a package.lock, so the engine's own workspace must not know that package. This makes another one in
@@ -20,10 +20,16 @@ cd "$at"
 blood pkg fetch >/dev/null
 blood lint phases
 blood build phases.main --release -o run & base=$!
-blood build phases.caravanas.main --slot caravanas --release -o caravanas & own=$!
+blood build phases.caravanas.main --slot caravanas --release -o caravanas & caravanas=$!
+blood build phases.mareas.main --slot mareas --release -o mareas & mareas=$!
+blood build phases.murallas.main --slot murallas --release -o murallas & murallas=$!
 wait "$base"
-wait "$own"
+wait "$caravanas"
+wait "$mareas"
+wait "$murallas"
 ./run "$@" >run.txt || { grep -A200 '^BROKEN' run.txt || tail -1 run.txt; exit 1; }
 if [ $# = 0 ]; then tail -1 run.txt; else cat run.txt; fi
-./caravanas >caravanas.txt || { grep -A200 '^BROKEN' caravanas.txt || tail -1 caravanas.txt; exit 1; }
-tail -1 caravanas.txt
+for own in caravanas mareas murallas; do
+  ./$own >$own.txt || { grep -A200 '^BROKEN' $own.txt || tail -1 $own.txt; exit 1; }
+  tail -1 $own.txt
+done

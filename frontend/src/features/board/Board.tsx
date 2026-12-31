@@ -9,7 +9,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react'
-import { partsOf } from '@/features/expansions/registry'
+import { hasBaseExtras, partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import type { Show } from '@/features/board3d/motion/Show'
 import type { View } from '@/lib/engine/contract'
@@ -125,7 +125,8 @@ export function Board({
   const parts = view.public.expansion && partsOf(view.public.expansion)
   const { Layer, flat } = parts ?? {}
   const art = flat?.art
-  const pageName = isLarge ? 'board/page-large' : 'board/page'
+  const hasRobber = hasBaseExtras(view.public)
+  const pageName = flat?.page?.(board) ?? (isLarge ? 'board/page-large' : 'board/page')
   const region = useRef<HTMLElement>(null)
   const frame = useRef<HTMLDivElement>(null)
   const world = useRef<HTMLDivElement>(null)
@@ -176,7 +177,7 @@ export function Board({
   useEffect(() => {
     if (!wanted) return
     let stale = false
-    const files = boardPreload(wanted, isLarge)
+    const files = boardPreload(wanted, pageName.endsWith('-large'), art)
     if (art) files.push(...expansionPreload(art, wanted))
     void Promise.all(files.map(load)).then(() => {
       if (stale) return
@@ -187,7 +188,7 @@ export function Board({
     return () => {
       stale = true
     }
-  }, [wanted, isLarge, art])
+  }, [wanted, pageName, art])
 
   // The choice is made or given up: back to where the player was looking.
   useEffect(() => {
@@ -283,7 +284,7 @@ export function Board({
     >
       <BoardDescription
         board={board}
-        robber={robber}
+        robber={hasRobber ? robber : null}
         buildings={buildings}
         roads={roads}
         players={players}
@@ -306,9 +307,10 @@ export function Board({
             <>
               <div aria-hidden>
                 <Sprite name={pageName} x={0} y={0} density={density} />
+                {flat?.Shore && <flat.Shore board={board} density={density} />}
                 <Tiles board={board} density={density} />
                 {flat?.Ground && <flat.Ground view={view.public} density={density} />}
-                <Blocked at={island.hexCentres[robber]} />
+                {hasRobber && <Blocked at={island.hexCentres[robber]} />}
                 <HexMarks board={board} targets={targets} />
                 <Piers board={board} density={density} />
                 <Roads
@@ -340,11 +342,13 @@ export function Board({
                     .filter(({ as }) => as === 'city')
                     .map(({ id }) => id)}
                 />
-                <Robber
-                  at={robberPoint(robber)}
-                  density={density}
-                  leaving={(selection ?? pending)?.as === 'robber'}
-                />
+                {hasRobber && (
+                  <Robber
+                    at={robberPoint(robber)}
+                    density={density}
+                    leaving={(selection ?? pending)?.as === 'robber'}
+                  />
+                )}
               </div>
               <Targets
                 board={board}

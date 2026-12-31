@@ -1,35 +1,18 @@
-import { SheetIcon } from '@/features/game/hand/art'
 import { t } from '@/i18n/es'
-import { GoodButtons } from './GoodButtons'
-import type { Expansion, ExpansionPieces } from '../parts'
+import type { Expansion } from '../parts'
+import { describe } from './describe'
+import { cardsOf, isMinor, placeOf, SIGN, soundOf } from './events'
+import { flat, Layer } from './flat'
+import { Guide, RoomGuide } from './Guide'
+import { PhaseButtons } from './PhaseButtons'
+import { pieces } from './pieces'
 import { ScenarioChoice } from './ScenarioChoice'
-import { ShipGhost, ShipIcon, Ships } from './Ships'
+import { SeatNote } from './SeatNote'
+import { Sign } from './signs'
+import { pack } from './sounds'
+import { StrikeButton } from './StrikeButton'
 
 const text = t.mareas
-
-/** Each player has this many, and what one costs (R-MAR-10). */
-const SHIPS = 15
-const SHIP_COST = { wood: 1, wool: 1 }
-
-const pieces: ExpansionPieces<'mareas'> = {
-  offers: ({ seat, public: { expansion } }) => [
-    {
-      piece: 'ship',
-      name: text.ship.name,
-      icon: ShipIcon,
-      cost: SHIP_COST,
-      left: SHIPS - expansion.ships.filter(owner => owner === seat).length,
-    },
-  ],
-  asked: () => null,
-  places: (_piece, moves) =>
-    moves.flatMap(move => {
-      const { move: ship } = move.move
-      return ship.type === 'build_ship' ? { at: 'edge', id: ship.edge, move } : []
-    }),
-  text: () => text.ship,
-  Ghost: ShipGhost,
-}
 
 /** Ships and islands (contracts/mareas.md). */
 export const mareas: Expansion<'mareas'> = {
@@ -78,11 +61,19 @@ export const mareas: Expansion<'mareas'> = {
     }
   },
   actor: ({ event }) => event.seat,
-  EventIcon: ({ event: { event } }) => (
-    <SheetIcon name={event.type === 'good_chosen' ? 'hand' : 'trade'} />
-  ),
-  Buttons: GoodButtons,
-  Layer: Ships,
-  Layer3D: { files: [], load: async () => (await import('./Scene3D')).scene },
+  EventIcon: ({ event: { event } }) => <Sign name={SIGN[event.type]} />,
+  Guide,
+  RoomGuide,
+  Buttons: PhaseButtons,
+  MainButtons: StrikeButton,
+  SeatNote,
+  Layer,
+  flat,
+  describe,
+  placeOf: ({ event }) => placeOf(event),
+  cardsOf: ({ event }) => cardsOf(event),
+  isMinor: ({ event }) => isMinor(event),
+  sound: { pack, of: ({ event }) => soundOf(event) },
+  Layer3D: { files: ['mareas', 'mareas_sea'], load: async () => (await import('./Scene3D')).scene },
   pieces,
 }

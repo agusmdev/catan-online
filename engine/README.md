@@ -48,7 +48,7 @@ After a contract change run `./generate`. The compiler then points at each place
 | `bot_style.blood` | The numbers that make the levels |
 | `arena.blood` | Tournaments. A program of its own, which the libraries do not contain |
 
-`blood build engine.arena.main --release -o dist/arena`, then `dist/arena hmmm 500 1` plays 500 games of one hard bot against three medium ones from seed 1. Add `show` to read the first game, and for Caravanas the scenario and the variants: `dist/arena hmmm 100 1 caravanas=fair chronicles gentle guild`. A seat `x` is hard with other numbers: `dist/arena xhhh 500 1 depth=2`. It fails on an illegal move, a game without end, or a refused offer made again in the same turn.
+`blood build engine.arena.main --release -o dist/arena`, then `dist/arena hmmm 500 1` plays 500 games of one hard bot against three medium ones from seed 1. Add `show` to read the first game, and for Caravanas the scenario and the variants: `dist/arena hmmm 100 1 caravanas=fair chronicles gentle guild`. For Murallas add `murallas`: it also counts attacks, moves and action cards, and where the points of the winners came from. `sizes` measures the longest answer of `engine_legal`. A seat `x` is hard with other numbers: `dist/arena xhhh 500 1 depth=2`. It fails on an illegal move, a game without end, or a refused offer made again in the same turn.
 
 | 1,000 games of 4 on random boards, 2026-12-27 | Share of wins, 95% margin (chance is 25%) |
 |---|---|
@@ -168,6 +168,10 @@ What it does not say:
 A game that offers too few places can have a dead end of its own. If that happens after a change in `worlds.blood`, offer more. After a change in the contract's table, change `table.blood` from the contract, not from the engine. `main.blood` lists the situations that must come up, so that no promise is empty.
 
 `phases/caravanas.blood` does the same for the phases of Caravanas: six small games, every state within 8 moves, against the table of `contracts/caravanas.md` section 10. `phases/run` runs it after the others.
+
+`phases/mareas.blood` does it for Mareas: eight small games against the table of `contracts/mareas.md`, with free ships in the placement rounds, a fair with too little supply, the corsair after a 7 and after a Knight, and the last strike at the lair.
+
+`phases/murallas.blood` does it for Murallas: four small games, every state within 5 moves, against the table of `contracts/murallas.md` section 14. They have sacks with one and two choices and with walls, a 7 after them, a laurel that wins, marches that make a banner withdraw, chases, and the second part of a paired turn.
 
 `verify` is not part of the engine's workspace, because the server's build has no network and no `package.lock`. `phases/run` makes a workspace of its own in `dist/.phases`. The first run on a machine downloads the package from GitHub, pinned by `phases/package.lock`.
 

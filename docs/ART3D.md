@@ -49,6 +49,12 @@ One unit is the side of a hexagon, which is also the distance from its centre to
 | City | the same | fits 0.52 x 0.34, 0.56 high. A castle with teeth and without a roof. What is high stands in front, so that it does not cover the number behind it |
 | Robber | the same | circle of 0.15, 0.60 high. The code draws a pale edge around him, at least 1.8 px wide, because he is as dark as forest and rock |
 | Ship or harbour | centre of the sea hexagon's near half | fits a circle of 0.42, 0.7 high |
+| Ship of a player (Mareas) | middle of its waterline, along X, bow to +X | 0.83 long, 0.15 wide, 0.34 high at most |
+| Corsair, lighthouse (Mareas) | centre of the sea hexagon, on the water | circle of 0.30; 0.62 and 0.75 high |
+| Lair and its ruin (Mareas) | the same | circle of 0.42, 0.70 high |
+| Fog (Mareas) | centre of the hexagon, Y = 0 as a terrain tile | hexagon of side 1.00, down to Y = -0.13, 0.35 high |
+| Shore (Mareas) | the same | from the hexagon of side 1 to 0.47 outside of it. It only falls as it goes out, so neighbours may overlap |
+| Flag (Mareas) | foot of its pole, beside a building | the cloth reaches 0.21 to +X, 0.35 high |
 | Wharf | centre of its bottom, front towards +Z | fits 0.52 x 0.40, 0.50 high. A small boathouse with a derrick beside it: neither the lone gable of a settlement nor the teeth of a city |
 | Voyager (ship of a player) | centre of its bottom, bow at +X. It stands on the water | fits 0.42 x 0.24, 0.42 high. Up to six on one hexagon. The three holds on its deck: `assets/src3d/voyages/README.md` |
 | Cargo | centre of its bottom | crew, crate and bloom fit 0.09 x 0.09, 0.13 high, and take one hold. Settlers fit 0.17 x 0.10, 0.10 high, and take two |
@@ -76,7 +82,7 @@ One unit is the side of a hexagon, which is also the distance from its centre to
 | `bridge` | yes | as a road | 0.83 x 0.15, 0.133 high in the middle, 0.10 at its ends | 400, 100 |
 | `mill` | | centre of its bottom, beside a building: see below | 0.26 x 0.25, 0.27 high | 900, 225 |
 | `caravan` | | centre of its bottom. It goes to +X | 0.50 x 0.18, 0.44 high | 2,000, 500 |
-| `fair` | | centre of the tile | keeps the free places of a tile and the robber's, 0.50 high | 2,500, 625 |
+| `fair` | | centre of the tile. A pale one stands where it goes next | keeps the free places of a tile and the robber's, 0.50 high | 2,500, 625 |
 | `coast_raider` | | centre of its bottom, looks at the player | circle of 0.10, 0.34 high | 500, 125 |
 | `beacon` | yes | the same | circle of 0.12, 0.42 high | 600, 150 |
 | `rider` | yes | the same. It rides to +X | circle of 0.14, but only 0.10 wide across X, 0.42 high | 1,200, 300 |
@@ -88,35 +94,36 @@ One unit is the side of a hexagon, which is also the distance from its centre to
 
 The workshops are 1 potter, 2 weaver, 3 bookbinder, 4 cooper, 5 glazier, 6 smith.
 
-**Where the code puts them.** Places are (x, z) from the corner, or from the centre of the tile.
+**Where the code puts them.** `features/expansions/caravanas/places3d.ts`. Places are (x, z) from the corner, or from the centre of the tile.
 
 | Piece | Place |
 |---|---|
 | River | `river` on each river edge. At each river corner inside the island a `river_joint` for each edge without river: one at a bend, two at the spring. At the end on the coast one `river_mouth` and no joint |
-| Mill | X = 0.36 beside a settlement and 0.42 beside a city, or the same with minus X. Z = -0.05 at a corner whose edges leave to the front left and front right, and 0.10 at one whose edges leave to the back. It never turns |
-| Caravan | (0, 0) on an empty corner, (0, 0.28) in front of a building |
-| Wagon beside a building or a workshop | Where edges leave to the front left and front right: (0.44, 0.10) or (-0.44, 0.10). Where one edge leaves to the front: (0, 0.29) on that edge, or two side by side at (0.10, 0.33) and (-0.10, 0.33), turned by 90 degrees. On a road Y is 0.088. There the land hides it least |
+| Mill | X = -0.36 beside a settlement and -0.42 beside a city, or the same with plus X where the sea is on the left: on the right side comes the robber of the next tile. Z = -0.05 at a corner whose edges leave to the front left and front right, and 0.10 at one whose edges leave to the back. It never turns |
+| Caravan | (0, 0) on an empty corner, (0, 0.28) in front of a building. Where a road passes under it Y is 0.088 |
+| Wagon beside a building or a workshop | Where edges leave to the front left and front right: (0.44, 0.10) or (-0.44, 0.10). Where one edge leaves to the front: (0, 0.29) on that edge, or two side by side at (0.10, 0.33) and (-0.10, 0.33), turned by 90 degrees. On a road Y is 0.088. There the land hides it least. Up to six meet: the other places are `SLOTS` in `places3d.ts`, and those on land come first |
 | Load | in the wagon, Y = 0.068, at X = -0.024 for one, and at X = -0.070 and 0.022 for two |
 | Wagon on an empty corner | (0, 0) |
 | Rider | the middle of the edge, 0.13 to the side that looks at the player, turned as the edge. On an edge without a road (0, 0) |
-| Raiders and beacon on a tile | raiders (-0.25, 0.55) and (0.02, 0.62), beacon (0.30, 0.52): the ground is lowest there on all twelve tiles |
+| Raiders and beacon on a tile | raiders (-0.25, 0.55) and (0.02, 0.62), beacon (0.38, 0.52): the ground is lowest there on all twelve tiles. On the far tiles a beacon nearer to the middle touches the number |
 
-The raiders, the mill and the caravan need the pale edge that the code draws around the robber (`rimMaterial`): without it they are lost on a crowded land.
+The raiders, the mill and the caravan have the pale edge that the code draws around the robber (`Rimmed.tsx`): without it they are lost on a crowded land.
 
-**By night** lanterns, torch, embers, windows and the glass of `workshop_5` burn: the material `caravanas` has an emissive picture with strength 0, as that of `pieces`. Set `emissiveIntensity` to the same number.
+**By night** lanterns, torch, embers, windows and the glass of `workshop_5` burn: the material `caravanas` has an emissive picture with strength 0, as that of `pieces`, and `models.ts` gives both the same `emissiveIntensity` (`SHINING`).
 
 ## Files
 
 - The island of 5 and 6 players has its own water, shore and rim: `sea_large`, `coast_large` and `frame_large` in `sea_large.glb`, built by `assets/src3d/sea_large/build.py` with the scripts of `sea`. Only those games load it. The flat board has `board/page-large`.
+- The expansion Mareas has two families of its own, which only its games load: `mareas` (its pieces, the tile of the fair, fog, and a shore for each land hexagon) and `mareas_sea` (water and rim of its two boards, built with the scripts of `sea`). Places, offsets and scale factors for the code: `assets/src3d/mareas/README.md`.
 - The expansion `voyages` has its own family, `voyages.glb`: pieces, cargo, raider, sites and villages. Only its games load it.
 - So has `caravanas`, in `caravanas.glb`: its nodes are in the table above.
 - And `murallas`, in `murallas.glb`: banners, wall, ruin, landmarks, the raid with its track, and `event_die`. Where each one stands: `assets/src3d/murallas/README.md`. The lines around banners and ruins come from `outlines-murallas.json`.
 - Models are Blender scripts, one folder for each family: `assets/src3d/<family>/build.py`. Running it writes the same file every time. Shared materials, colours, light, export and preview are in `assets/src3d/common/`.
-- They export `frontend/public/assets3d/<family>.glb` with these node names: `terrain_forest`, `terrain_hills`, `terrain_pasture`, `terrain_fields`, `terrain_mountains`, `terrain_desert`, each with variants `_a` and `_b`, and `_low` for the low level; `road`, `settlement`, `city`, `robber`, `token`, `die`, `port_<resource>`, `port_any`, `sea`, `frame_<n>`, `table`, `hall`; and of the voyages `wharf`, `voyager`, `crew_marker`, `cargo_settlers`, `cargo_crew`, `cargo_crate`, `cargo_bloom`, `raider`, and with `_low` `tile_uncharted`, `tile_den`, `tile_grove`, `tile_infirmary`, `tile_village_<people>`.
+- They export `frontend/public/assets3d/<family>.glb` with these node names: `terrain_forest`, `terrain_hills`, `terrain_pasture`, `terrain_fields`, `terrain_mountains`, `terrain_desert`, `terrain_fair`, each with variants `_a` and `_b`, and `_low` for the low level; `road`, `settlement`, `city`, `robber`, `token`, `die`, `port_<resource>`, `port_any`, `sea`, `frame_<n>`, `table`, `hall`; for Mareas `ship`, `corsair`, `fog`, `lighthouse`, `lighthouse_flame`, `lair`, `lair_ruin`, `flag`, `shore`, `sea_mareas_<size>`, `frame_mareas_<size>`; and of the voyages `wharf`, `voyager`, `crew_marker`, `cargo_settlers`, `cargo_crew`, `cargo_crate`, `cargo_bloom`, `raider`, and with `_low` `tile_uncharted`, `tile_den`, `tile_grove`, `tile_infirmary`, `tile_village_<people>`.
 - One material for each family with one atlas: base colour, normal, and roughness with metal and occlusion in one picture. 2048 px at most, 1024 for the low level. Light is not painted into the base colour, only soft occlusion.
 - The colour of a player is a second material called `player`, white in the file. The code sets colour and pattern. Road, settlement, city, wharf, voyager and crew marker are of nothing else: windows, planks and stones are relief and shade, never another colour. `PLAYER` in `frontend/src/features/board3d/palette.ts` is the one place for the four colours, and a piece takes only its brightness from the light (`player.light.glsl`), so that candles do not turn orange brown.
 - The code draws a dark line and a pale one around these three (`outline.ts`), at least 2.4 px together. That is what parts red from clay and orange from wheat for who does not tell them apart by colour.
-- Triangles at most: terrain tile 5,000 (low 1,200), road 200, settlement 1,000, city 2,200, robber 1,500, token 300, die 400, port 2,500, table and hall 20,000 together; wharf 600, voyager 700, crew marker 400, each cargo 250, raider 1,000, site or village 5,000 (low 1,200), uncharted hexagon 1,000 (low 300), because it can cover half of a table.
+- Triangles at most: terrain tile 5,000 (low 1,200), road 200, settlement 1,000, city 2,200, robber 1,500, token 300, die 400, port 2,500, table and hall 20,000 together; wharf 600, voyager 700, crew marker 400, each cargo 250, raider 1,000, site or village 5,000 (low 1,200), uncharted hexagon 1,000 (low 300), because it can cover half of a table. Mareas: ship 700 (low 250), corsair and lighthouse 1,500, lair 2,500, fog and shore 600 (low 200), flag 200.
 - Drawings for cards, icons and panels are pictures: `assets/src3d/<family>/`, rendered or painted by script, written to `frontend/public/assets3d/art/` as WebP in one and two sizes.
 - `assets/pack3d --check` proves names, sizes and budgets without opening Blender. It adds up the download of each kind of table: `tables` in `assets/src3d/common/contract.json` says which families a game never loads. The tables of Caravanas y Fronteras keep the limit of the low level, which is for phones and slow lines, and have one of their own for the high level: its pieces come on top of a whole table.
 

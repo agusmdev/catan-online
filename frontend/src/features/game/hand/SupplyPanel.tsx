@@ -8,8 +8,8 @@ interface SupplyPanelProps {
   supply: SupplyLevels
   /** Mine. Leave out for a spectator. */
   rates?: TradeRates
-  /** Cards left in the development deck. */
-  deckCards: number
+  /** Cards left in the development deck, or null in a game without it. */
+  deckCards: number | null
   className?: string
 }
 
@@ -66,7 +66,7 @@ export function SupplyPanel({ supply, rates, deckCards, className }: SupplyPanel
         })}
       </ul>
       <p className="mt-2 text-sm text-muted-foreground">
-        {rates && text.legend} {text.deck(deckCards)}
+        {rates && text.legend} {deckCards !== null && text.deck(deckCards)}
       </p>
     </section>
   )

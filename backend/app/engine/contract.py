@@ -2013,6 +2013,15 @@ class PlayerState(TypedDict):
     played: PlayedCounts
 
 
+# A flag, which stands at the settlement that won it (R-MAR-30). Audience: `everyone`.
+@with_config(_STRICT)
+class MareasFlag(TypedDict):
+    # The settlement, or the city that it is now.
+    corner: Corner
+    # Whose it is.
+    seat: Seat
+
+
 # What a fog hex hides (R-MAR-50). Audience: `server`.
 @with_config(_STRICT)
 class HiddenHex(TypedDict):
@@ -2036,10 +2045,8 @@ class MareasState(TypedDict):
     moved: bool
     # Where the corsair is, or null when it left the game (R-MAR-74).
     corsair: Hex | None
-    # Flags of each seat (R-MAR-30).
-    flags: Annotated[
-        list[Annotated[int, Field(ge=0, le=9)]], Field(min_length=3, max_length=6)
-    ]
+    # Every flag, in the order they were won (R-MAR-30).
+    flags: Annotated[list[MareasFlag], Field(min_length=0, max_length=54)]
     # Every hex that is under fog, in ascending order.
     hidden: Annotated[list[HiddenHex], Field(min_length=0, max_length=40)]
 
@@ -2058,10 +2065,8 @@ class MareasView(TypedDict):
     moved: bool
     # Where the corsair is, or null when it left the game (R-MAR-74).
     corsair: Hex | None
-    # Flags of each seat (R-MAR-30).
-    flags: Annotated[
-        list[Annotated[int, Field(ge=0, le=9)]], Field(min_length=3, max_length=6)
-    ]
+    # Every flag, in the order they were won (R-MAR-30).
+    flags: Annotated[list[MareasFlag], Field(min_length=0, max_length=54)]
     # R-MAR-1.
     points_to_win: Annotated[int, Field(ge=1, le=30)]
 

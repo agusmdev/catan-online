@@ -60,7 +60,7 @@ An original expansion about developing cities and defending them. Its code is `m
 - **R-BRANCH-3** From level 2 a branch gives its ability for the rest of the game:
   - `works`, **Andamios**: a city, a wall and a repair cost 1 ore less.
   - `fair`, **Regateo**: the rate of a trade with the supply is 1 card lower, but never under 2. So everything trades at 3, and at 2 with a 3:1 port.
-  - `watch`, **Toque de alba**: the first banner rallied each turn costs nothing.
+  - `watch`, **Toque de alba**: the first banner rallied each turn costs nothing. A rally paid for earlier in the turn, before the level was reached, does not use this up.
 - **R-BRANCH-4** With the ability of `fair` a player may still choose any higher rate they are entitled to.
 
 ## 5. Landmarks
@@ -87,7 +87,7 @@ An original expansion about developing cities and defending them. Its code is `m
 
 - **R-BAN-1** Recruiting costs 1 wood and 1 wool. The banner starts with rank 1, resting, on a corner without a building or a banner that touches a road of the player. The distance rule does not apply.
 - **R-BAN-2** Promoting costs 1 wool and 1 ore and raises a banner of the player by one rank, up to 3. It stays ready or resting as it was.
-- **R-BAN-3** Rallying costs 1 wheat and makes a resting banner ready. A banner rallied in a turn counts for the defence at once, but cannot act in that turn.
+- **R-BAN-3** Rallying costs 1 wheat and makes a resting banner ready. A banner rallied in a turn counts for the defence at once, but cannot act in that turn. One that has already acted can be rallied too, and does not act again.
 - **R-BAN-4** A ready banner that was not rallied this turn may act in the action phase of its owner, once in a turn. It then rests. The actions are the march and the chase.
 - **R-BAN-5** March: the banner goes along roads of its owner to another corner without a building. It may pass corners with buildings and banners of its owner, but none with those of an opponent.
 - **R-BAN-6** The march may end on a corner with an opponent's banner of a lower rank, and displaces it. It may not end on any other banner.
@@ -99,7 +99,7 @@ An original expansion about developing cities and defending them. Its code is `m
 
 ## 9. Action cards
 
-- **R-DECK-1** Each deck is drawn from at random: every action card left in it is equally likely. When a deck is empty, the action cards of its branch that were played form it again. If there are none, nobody draws.
+- **R-DECK-1** Each deck is drawn from at random: every action card left in it is equally likely. When a deck is empty, the action cards of its branch that were played form it again. That happens at the moment when a player with fewer than 4 action cards is to draw from it, not before. If there are none, nobody draws.
 - **R-DECK-2** A player holds 4 action cards at most, and with 4 they draw none. Action cards are not cards in hand for a 7, a theft or a trade.
 - **R-DECK-3** In the action phase the active player may play up to 2 action cards in a turn, also those drawn in that turn. The move names the card and everything it needs: place, hex, player, kinds of cards. It is carried out completely before the next move.
 - **R-DECK-4** An action card cannot be played without a legal target, nor when what everybody can see shows that it would do nothing.
@@ -130,7 +130,7 @@ An original expansion about developing cities and defending them. Its code is `m
 
 | ID | Code | Spanish | Count | Effect |
 |---|---|---|---|---|
-| **R-CARD-11** | `alarm_bell` | Toque de rebato | 4 | All your banners that have not acted in this turn become ready and can act in it |
+| **R-CARD-11** | `alarm_bell` | Toque de rebato | 4 | All your banners that have not acted in this turn become ready and can act in it, also those rallied in it |
 | **R-CARD-12** | `levy` | Leva | 4 | Recruit a banner (R-BAN-1), or promote one of yours by one rank, at no cost |
 | **R-CARD-13** | `ambush` | Emboscada | 3 | Choose an opponent's banner. It rests and loses one rank, but never goes under rank 1 |
 | **R-CARD-14** | `scouts` | Exploradores | 3 | Move the raid 2 days back or 2 days forward, never under day 0 or over day 5 |
@@ -151,7 +151,7 @@ An original expansion about developing cities and defending them. Its code is `m
 - **R-RAID-2** Its strength is the number of standing cities of all players, plus 1 for each earlier attack, but at most 3 for all of them.†
 - **R-RAID-3** The share of a player is the sum of the ranks of their ready banners, plus 1 for each of their walls. The defence is the sum of all shares.
 - **R-RAID-4** The defence holds if it is at least the strength.
-- **R-RAID-5** If it holds, the player with the largest share takes a laurel, worth 1 point. Nobody holds more than 3 laurels.
+- **R-RAID-5** If it holds, the player with the largest share takes a laurel, worth 1 point, whether they have a standing city or not. Nobody holds more than 3 laurels.
 - **R-RAID-6** If it holds and two or more players have the largest share, or the one who has it already holds 3 laurels, there is no laurel. Each of them takes 1 card of each good, clockwise from the active player, as far as the supply goes. With a largest share of 0 nobody takes anything.
 - **R-RAID-7** If it does not hold, the raid sacks. Only players with a standing city can be sacked. Of those, each player with the smallest share is sacked once. Strength, shares and who is sacked are settled before the first sack.
 - **R-RAID-8** Who is sacked chooses one of their standing cities. If it has a wall, the wall is lost and the city stands. If not, the city becomes a ruin. With only one standing city there is nothing to choose. The choices do not depend on each other, and each takes effect at once.
@@ -168,8 +168,8 @@ An original expansion about developing cities and defending them. Its code is `m
 
 - **O-MRAND-1** `engine_new` uses its bytes as the base game does, without the shuffle of the deck.
 - **O-MRAND-2** Every `engine_apply` receives 40 new bytes. A roll uses `draw(6) + 1` for each of the two dice, then `draw(6)` for the event die, which gives the faces in the order of R-EVENT-1.
-- **O-MRAND-3** To draw an action card, list what is left in the deck in the order of section 9 and take item `draw(size)`. A deck is stored as counts, so it has no order that could leak.
-- **O-MRAND-4** A theft lists the cards in the order wood, brick, wool, wheat, ore, tile, ale, steel and takes item `draw(hand size)`. `toll` does this for each opponent, clockwise from the active player.
+- **O-MRAND-3** To draw an action card, list what is left in the deck in the order of section 9 and take item `draw(size)`. Each player who draws takes the next bytes, and who draws nothing uses none. A deck is stored as counts, so it has no order that could leak.
+- **O-MRAND-4** A theft lists the cards in the order wood, brick, wool, wheat, ore, tile, ale, steel and takes item `draw(hand size)`. `toll` does this for each opponent it takes a card from, clockwise from the active player.
 
 ### Moves
 
@@ -223,4 +223,17 @@ Checked after every move of every random game, with those of `rules.md` that sti
 
 ## 16. Measurements
 
-Filled in from games between bots when the engine plays this expansion.
+200 games for each number of players between bots of the level `medium`, on random boards, with the numbers above (`dist/arena mmmm 200 22 murallas`, 2026-12-31). With 5 and 6 players each part of a paired turn counts as a turn. Every game ended with a winner.
+
+| Players | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|
+| Turns: average, 95% of the games, longest | 70, 93, 131 | 82, 122, 207 | 140, 189, 227 | 158, 218, 564 |
+| Attacks in a game | 5.0 | 6.0 | 5.0 | 5.7 |
+| Attacks that the defence held | 39% | 40% | 34% | 38% |
+| Winners with points from settlements | 78% | 85% | 87% | 90% |
+| from standing cities | 100% | 100% | 100% | 100% |
+| from landmarks | 94% | 85% | 79% | 82% |
+| from laurels | 34% | 40% | 30% | 25% |
+| from `longest_road` | 77% | 76% | 73% | 69% |
+
+A long game can fill up: every branch at level 4, 4 banners of rank 3 for each player, and walls everywhere. No landmark can change hands then, the raid has at most 27 against shares of 16 each, and ties give no laurel. Bots that all rally for the tie did not end such a game in 3,000 turns, about once in 200 games. They stop rallying for a tie that brings nothing. People may not.

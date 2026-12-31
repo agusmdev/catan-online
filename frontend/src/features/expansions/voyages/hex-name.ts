@@ -18,6 +18,7 @@ export function voyagesHexName(content: VoyagesHex): string {
       return text.uncharted
     case 'den':
       return text.den(
+        content.number,
         content.strength,
         content.crews.reduce((sum, count) => sum + count, 0)
       )

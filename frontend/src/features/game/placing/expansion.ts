@@ -42,40 +42,58 @@ export function offersOf(view: SeatView, moves: Moves): ExpansionOffer[] {
   if (!hasExpansion(view)) return []
   const { pieces } = partsOf(view.public.expansion)
   if (!pieces) return []
-  return pieces.offers(view, moves).map(({ piece, name, icon, cost: asked, left = null }) => {
-    const cards = typeof asked === 'string' ? NO_RESOURCES : { ...NO_RESOURCES, ...asked }
-    const missing = mapResources(resource =>
-      Math.max(0, cards[resource] - view.own.resources[resource])
-    )
-    const text = t.hand.buy
-    return {
-      piece: expansionPiece(piece),
-      name,
-      icon,
-      cost: cards,
-      price: typeof asked === 'string' ? asked : totalOf(cards) === 0 ? t.placing.free : null,
-      missing,
-      left,
-      possible: pieces.places(piece, moves, view).length > 0,
-      reason:
-        left === 0
-          ? text.noneLeftOfIt
-          : totalOf(missing) > 0
-            ? text.missing(missing)
-            : typeof asked === 'string'
-              ? text.notNowOrNoPlace
-              : text.noPlaceForIt,
-    }
-  })
+  return pieces
+    .offers(view, moves)
+    .map(({ piece, name, icon, cost: asked, left = null, needs }) => {
+      const cards = typeof asked === 'string' ? NO_RESOURCES : { ...NO_RESOURCES, ...asked }
+      const missing = mapResources(resource =>
+        Math.max(0, cards[resource] - view.own.resources[resource])
+      )
+      const text = t.hand.buy
+      return {
+        piece: expansionPiece(piece),
+        name,
+        icon,
+        cost: cards,
+        price: typeof asked === 'string' ? asked : totalOf(cards) === 0 ? t.placing.free : null,
+        missing,
+        left,
+        possible: pieces.places(piece, moves, view).length > 0,
+        reason:
+          left === 0
+            ? text.noneLeftOfIt
+            : totalOf(missing) > 0
+              ? text.missing(missing)
+              : (needs ?? (typeof asked === 'string' ? text.notNowOrNoPlace : text.noPlaceForIt)),
+      }
+    })
 }
 
-/** The piece that the phase of the expansion asks for, or null. */
-export function askedOf(view: SeatView): ExpansionPiece | null {
+/** The piece of the expansion that the phase asks for, or null. */
+export function askedOf(view: SeatView, moves: Moves): ExpansionPiece | null {
   const { phase } = view.public
-  if (phase.type !== 'expansion' || !hasExpansion(view)) return null
-  const asked = partsOf(phase.phase).pieces?.asked(phase.phase, view)
+  if (!hasExpansion(view)) return null
+  const asked =
+    phase.type === 'expansion'
+      ? partsOf(phase.phase).pieces?.asked(phase.phase, view, moves)
+      : partsOf(view.public.expansion).pieces?.askedInstead?.(view)
   return asked ? expansionPiece(asked) : null
 }
+
+/** The piece that may go in place of what a phase of the base game asks for, if it can go anywhere. */
+export function insteadOf(view: SeatView, moves: Moves, asked: string): ExpansionPiece | null {
+  if (!hasExpansion(view) || (asked !== 'road' && asked !== 'robber' && asked !== 'settlement')) {
+    return null
+  }
+  const name = partsOf(view.public.expansion).pieces?.instead?.(asked)
+  if (!name) return null
+  const piece = expansionPiece(name)
+  return placesOf(view, moves, piece).length > 0 ? piece : null
+}
+
+/** Whether the piece goes where a settlement may go, with the move of a settlement. */
+export const isAsSettlement = ({ public: { expansion } }: SeatView, piece: ExpansionPiece) =>
+  !!expansion && !!partsOf(expansion).pieces?.asSettlement?.includes(pieceName(piece))
 
 function placesOf(view: SeatView, moves: Moves, piece: ExpansionPiece): PiecePlace[] {
   if (!hasExpansion(view)) return []
@@ -91,12 +109,13 @@ function isTaken({ public: all }: SeatView, { at, id, next }: PiecePlace): boole
 
 export const expansionTargets = (view: SeatView, moves: Moves, piece: ExpansionPiece) =>
   placesOf(view, moves, piece).map((place): ExpansionTarget => {
-    const { at, id, next } = place
+    const { at, id, next, name } = place
     return {
       at,
       id,
       as: piece,
       isTaken: isTaken(view, place),
+      ...(name !== undefined && { name }),
       ...(next !== undefined && { next: expansionPiece(next) }),
     }
   })

@@ -159,7 +159,7 @@
     "fresh": [],
     "moved": false,
     "corsair": 19,
-    "flags": [1, 0, 1],
+    "flags": [{"corner": 57, "seat": 0}, {"corner": 39, "seat": 2}],
     "hidden": []
   }
 }

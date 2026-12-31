@@ -69,6 +69,8 @@ export const board = (terms: Terms) => {
   }
 
   return {
+    /** "al este" */
+    towards: (side: keyof typeof sides) => `al ${sides[side]}`,
     /** By terrain code. */
     terrain: {
       forest: terms.forest.title,
@@ -90,6 +92,8 @@ export const board = (terms: Terms) => {
     /** "Camino entre bosque 11 y mar, al noreste" */
     edge: (place: Surroundings) => `${terms.edge.title} entre ${surroundings(place)}`,
     /** With no land beside it: "Camino en el mar, al sur de bosque 11". Takes the name of the hex. */
+    /** "mar, al noreste de bosque 11" */
+    hexAtSea: (name: string, { hex, side }: AtSea) => `${name}, al ${sides[side]} de ${hex}`,
     cornerAtSea: ({ hex, side }: AtSea) =>
       `${terms.corner.title} en el mar, al ${sides[side]} de ${hex}`,
     /** `run`: how it lies on the page. Beside the same land there may be several. */
@@ -173,6 +177,8 @@ export const board = (terms: Terms) => {
         crowded: 'Llena',
         cleared: 'Llena, sin piezas',
         empty: 'Vacío',
+        voyagesSmall: 'Barcos, 4 jugadores',
+        voyagesLarge: 'Barcos, 6 jugadores',
       },
       offer: 'Elegir',
       offers: { none: 'Nada', corners: 'Esquinas', edges: 'Bordes', hexes: 'Terrenos' },

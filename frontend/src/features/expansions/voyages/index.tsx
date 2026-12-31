@@ -4,8 +4,20 @@ import { t } from '@/i18n/es'
 import type { IconName } from '@/lib/art'
 import type { Seat, VoyagesEvent } from '@/lib/engine/contract'
 import type { Expansion } from '../parts'
+import { PhaseButtons } from './PhaseButtons'
+import { describe } from './describe'
+import { cardsOf, isMinor, placeOf, soundOf } from './events'
+import { flat } from './flat'
+import { Guide, RoomGuide } from './Guide'
+import { Layer } from './Layer'
+import { pieces } from './pieces'
 import { SCENARIOS } from './rules'
 import { ScenarioChoice } from './ScenarioChoice'
+import { SeatNote } from './SeatNote'
+import { SetSail } from './SetSail'
+import { Shop } from './Shop'
+import { pack } from './sounds'
+import { Status } from './Status'
 
 const text = t.voyages
 
@@ -79,7 +91,29 @@ export const voyages: Expansion<'voyages'> = {
     const { own, other } = text.prompt[phase.type]
     return { own, other: other(active) }
   },
+  setupPrompt(phase, names) {
+    if (phase.round === 2) return null
+    const { own, other } = text.prompt[phase.type]
+    return { own, other: other(names[phase.active]) }
+  },
   sentence: ({ event }, who) => sentence(event, who),
   actor: ({ event }) => (event.type === 'silver_paid' ? null : event.seat),
   EventIcon: ({ event: { event } }) => <SheetIcon name={ICON[event.type]} />,
+  mayEndTurn: ({ phase }) => phase.type === 'voyage',
+  Buttons: PhaseButtons,
+  MainButtons: SetSail,
+  Shop,
+  SeatNote,
+  hasBaseExtras: false,
+  pieces,
+  Layer,
+  flat,
+  Status,
+  Guide,
+  RoomGuide,
+  describe,
+  placeOf: ({ event }) => placeOf(event),
+  cardsOf: ({ event }) => cardsOf(event),
+  isMinor: ({ event }) => isMinor(event),
+  sound: { pack, of: ({ event }) => soundOf(event) },
 }

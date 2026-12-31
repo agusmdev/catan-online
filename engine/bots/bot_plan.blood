@@ -153,9 +153,11 @@ pub fn bot_worth(b: BotSight, goals: [BotGoal], hand: ResourceCounts) -> i64 {
         // Scarce cards are worth more, and so are the first of a kind.
         loose += std.num.min(count, 3) * (12 + 60 / (4 + side.income[i]))
     }
+    let goods: i64 = 0
+    for i in 0..3u64 { goods += std.num.min(hand.by[5 + i], b.goods_most[i]).to_i64() * b.goods[i] }
     let total = hand.total().to_i64()
     if total > 7 { loose -= (total - 7) * 30 }
-    bot_search(goals, side, b.style.worth_depth, 0, 0).value + loose * b.style.loose / 100
+    bot_search(goals, side, b.style.worth_depth, 0, 0).value + loose * b.style.loose / 100 + goods
 }
 
 /// The plan that decides what to build.

@@ -10,6 +10,8 @@ import {
   type Port,
   type SeatView,
 } from '@/lib/engine/contract'
+import voyagesLarge from '@/features/expansions/voyages/dev/large.json'
+import voyagesSmall from '@/features/expansions/voyages/dev/small.json'
 import crowded from './crowded.json'
 
 /** Positions for the developer page: whole views, as the engine would send them to seat 0. */
@@ -230,6 +232,9 @@ export const positions = {
     [0, 1, 2, 3].map(() => ({ settlements: [], cities: [], roads: [] })),
     { type: 'setup_settlement', first: 0, round: 1, active: 0 }
   ),
+  /** The expansion Voyages in the middle of a game, for 4 and for 6 players. */
+  voyagesSmall: voyagesSmall as SeatView,
+  voyagesLarge: voyagesLarge as SeatView,
 } satisfies Record<string, SeatView>
 
 export type PositionName = keyof typeof positions

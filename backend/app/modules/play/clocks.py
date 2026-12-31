@@ -26,7 +26,7 @@ Clock = RunningClock | PausedClock
 # Their clock is the time for the turn. Every other phase has the short one. In the voyage
 # of an expansion a player has up to three ships to move.
 _LONG_PHASES = {"main", "setup_settlement", "voyage"}
-_INTERRUPTIONS = {"move_robber", "steal", "road_building"}
+_INTERRUPTIONS = {"move_robber", "steal", "steal_at_sea", "road_building"}
 
 
 def to_ms(moment: datetime) -> int:
@@ -141,14 +141,14 @@ def clocks_after_move(
     if _same_phase(before, after):
         known = old
         stopped = stored_stopped_clock(game)
-    elif after["type"] in _INTERRUPTIONS:
-        if before["type"] in _INTERRUPTIONS:
+    elif _name(after) in _INTERRUPTIONS:
+        if _name(before) in _INTERRUPTIONS:
             stopped = stored_stopped_clock(game)
         elif after["resume"]["type"] == before["type"]:
             # A card. After a 7 the turn goes on to a `main` that never started.
             clock = old.get(before["turn"]["active"])
             stopped = clock and StoppedClock(left_ms(clock, now), clock.raised)
-    elif before["type"] in _INTERRUPTIONS and (left := stored_stopped_clock(game)):
+    elif _name(before) in _INTERRUPTIONS and (left := stored_stopped_clock(game)):
         total = clocks_for(game, after, awaited, {}, now)
         known = {
             seat: PausedClock(clock.total_ms, left.left_ms, left.raised)

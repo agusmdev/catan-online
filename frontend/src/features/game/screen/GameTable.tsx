@@ -10,7 +10,7 @@ import { useIsLargeText } from '@/hooks/useSize'
 import { GameNewsButton, GameNewsList, WaitingMark } from '@/features/friends/GameNews'
 import { useWaitingCount } from '@/hooks/useFriends'
 import type { Expansion, ExpansionType } from '@/features/expansions/parts'
-import { partsOf } from '@/features/expansions/registry'
+import { deckOf, hasBaseExtras, partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import type { Move } from '@/lib/engine/contract'
 import type { LegalLookup } from '@/lib/engine/legal-lookup'
@@ -309,10 +309,21 @@ export function Table({
     const box = boardBox.current
     const page = box?.parentElement
     if (!page || !barHeight) return
-    // Under the board the bar stays at the bottom of the window, over what scrolls: the board ends
-    // where it begins, as useCovered expects. `scrollIntoView` does not know about the bar.
-    if (isColumn) page.scrollTop = box.offsetTop + box.offsetHeight + barHeight - page.clientHeight
-    else box.scrollIntoView({ block: 'nearest' })
+    // A phase with other buttons has them in the same place, under the question. They come and go.
+    const bar = page.querySelector<HTMLElement>('[data-bar]')
+    const reveal = () => {
+      // Under the board the bar stays at the bottom of the window, over what scrolls: the board ends
+      // where it begins, as useCovered expects. `scrollIntoView` does not know about the bar.
+      if (isColumn) {
+        const covered = bar?.offsetHeight ?? barHeight
+        page.scrollTop = box.offsetTop + box.offsetHeight + covered - page.clientHeight
+      } else box.scrollIntoView({ block: 'nearest' })
+    }
+    reveal()
+    if (!bar) return
+    const observer = new ResizeObserver(reveal)
+    observer.observe(bar)
+    return () => observer.disconnect()
   }, [barHeight, isColumn])
 
   const allPlayers = (
@@ -333,7 +344,7 @@ export function Table({
   const myId = own?.type === 'person' ? own.player.user_id : ''
   const chat = useGameChat(canTalk ? game.game_id : null, myId)
   const [chatPlace, setChatPlace] = useState<HTMLElement | null>(null)
-  const supply = <SupplyPanel supply={view.public.supply} deckCards={view.public.deck_cards} />
+  const supply = <SupplyPanel supply={view.public.supply} deckCards={deckOf(view.public)} />
 
   const leaveButton = canLeave && !game.ranked && (
     <LeaveButton onLeave={() => setIsLeaving(true)} className="shrink-0" />
@@ -472,7 +483,8 @@ export function Table({
     }
     if (phase.type === 'expansion' && PhaseButtons) {
       return {
-        shows: `expansion ${phase.phase.type} ${phase.phase.phase.type}`,
+        // Its buttons follow its moves, and one that comes or goes moves the others.
+        shows: `expansion ${phase.phase.phase.type} ${JSON.stringify(play.legal?.expansion)}`,
         buttons: <PhaseButtons play={play} className={actionClass} />,
       }
     }
@@ -552,7 +564,7 @@ export function Table({
             <PaintedIcon name="trade" className={paintedClass} />
             {text.actions.trade}
           </Button>
-          {!isWide && (
+          {!isWide && hasBaseExtras(view.public) && (
             <Button
               variant="secondary"
               data-steady
@@ -737,10 +749,11 @@ export function Table({
           !isLargeText && <PlacingBar view={seated} placing={placing} aside={victims} beside />
         }
         news={
-          // Never twice: the PlacingBar asks for the robber, and an open trade speaks for itself.
+          // Never twice: the PlacingBar asks for the robber or what goes in its place, and an open trade speaks for itself.
           strip &&
           !(isWide && isTrading) &&
-          placing.piece !== 'robber' && (
+          placing.piece !== 'robber' &&
+          !(phase.type === 'move_robber' && placing.piece) && (
             <div
               role={spoken}
               className="surface-vellum t3-sheet t3-solid flex min-h-touch w-full max-w-xl items-center gap-2 py-1 pr-2 pl-3"
@@ -758,7 +771,7 @@ export function Table({
             <BankTray
               supply={view.public.supply}
               rates={me === null ? undefined : view.public.players[me].rates}
-              deckCards={view.public.deck_cards}
+              deckCards={deckOf(view.public)}
             />
           )
         }

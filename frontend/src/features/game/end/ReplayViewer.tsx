@@ -14,7 +14,7 @@ import { Tabs } from '@/components/ui/tabs'
 import { GameBoard } from '@/features/board3d/GameBoard'
 import { layoutOf, type Place } from '@/features/board/geometry'
 import { boardStyle, UNIT } from '@/features/board/Sprite'
-import { partsOf } from '@/features/expansions/registry'
+import { deckOf, partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import type { Board, GameEvent } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
@@ -91,7 +91,7 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
       <ChevronRightIcon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
     </button>
   )
-  const scenarioSheet = parts && Status && (
+  const scenarioSheet = parts && (Status || Guide) && (
     <Sheet open={isScenarioOpen} onOpenChange={setScenarioOpen}>
       <SheetContent title={parts.name}>
         <div className="space-y-5">
@@ -276,7 +276,7 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
                 value: 'bank',
                 label: t.game.screen.bank,
                 content: (
-                  <SupplyPanel supply={view.public.supply} deckCards={view.public.deck_cards} />
+                  <SupplyPanel supply={view.public.supply} deckCards={deckOf(view.public)} />
                 ),
               },
             ]}
@@ -306,13 +306,14 @@ function placeOf(event: GameEvent): Place | null {
 /** A ring around what this move put on the board. */
 function Changes({ board, events }: { board: Board; events: GameEvent[] }) {
   const { placePoint } = layoutOf(board)
-  return events.map(event => {
+  return events.map((event, index) => {
     const place = placeOf(event)
     if (!place) return null
     const size = UNIT * (place.at === 'hex' ? 0.8 : 0.5)
     return (
       <div
-        key={`${event.type}-${place.id}`}
+        // Two events of one move may be about the same place.
+        key={`${index}-${place.id}`}
         aria-hidden
         className="absolute z-piece -translate-1/2 rounded-full border-6 border-gold outline-3 outline-ink"
         style={{ ...boardStyle(placePoint(place)), width: size, height: size }}

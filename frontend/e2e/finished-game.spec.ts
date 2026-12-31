@@ -194,11 +194,8 @@ test('on a phone the results leave the board behind them, and no open shop', asy
     await page.setViewportSize({ width: 360, height: 740 })
     await page.goto(`/partida/${game}`)
     const shop = page.getByRole('dialog', { name: t.hand.buy.title })
-    // The bar takes no press just after its buttons changed, and they do when the page is ready.
-    await expect(async () => {
-      if (!(await shop.isVisible())) await button(page, t.game.screen.actions.build).click()
-      await expect(shop).toBeVisible({ timeout: 2000 })
-    }).toPass()
+    await button(page, t.game.screen.actions.build).click()
+    await expect(shop).toBeVisible()
   }
   await button(winner, t.hand.buy.actionNamed('development')).click()
   await button(winner, t.hand.buy.action.development).click()

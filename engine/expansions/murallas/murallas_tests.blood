@@ -2,7 +2,7 @@
 /// (contracts/murallas.md).
 namespace engine
 
-priv fn murallas_test_bytes(seed: u8, count: u64) -> Vec<u8> {
+pub fn murallas_test_bytes(seed: u8, count: u64) -> Vec<u8> {
     let at: u64 = seed.to_u64() + 1
     let bytes: Vec<u8> = []
     for _i in 0..count {
@@ -14,14 +14,14 @@ priv fn murallas_test_bytes(seed: u8, count: u64) -> Vec<u8> {
 
 priv fn murallas_test_config(seats: u64) -> Config { Config { mode: .Variable, colours: [COLOUR_ALL[i] for i in 0..seats] } }
 
-priv fn murallas_test_new(seats: u64, seed: u8, choice: Option<ExpansionChoice> = .Some(.Murallas)) -> State {
+pub fn murallas_test_new(seats: u64, seed: u8, choice: Option<ExpansionChoice> = .Some(.Murallas)) -> State {
     let chance = Chance.new(murallas_test_bytes(seed, expansion_entropy_new(choice, seats)))
     generation_with(murallas_test_config(seats), choice, mut chance)
 }
 
 /// The turn of seat 0 on the fixed board of the fixture, which is a sound board of the small frame: a city of seat 0 on
 /// corners 31 and 40, one of seat 1 on 39, and settlements on the other corners.
-priv fn murallas_test_main() -> State {
+pub fn murallas_test_main() -> State {
     let state = fixture_main()
     state.config.mode = .Variable
     for spot in [[31u8, 0], [40, 0], [39, 1]] { state.buildings[spot[0]] = .Some(Building { seat: spot[1], piece: .City }) }
@@ -32,7 +32,7 @@ priv fn murallas_test_main() -> State {
 }
 
 /// The part of the state. Every test state has it.
-priv fn murallas_test_part(state: State) -> MurallasState { murallas_test_known(state.murallas()) }
+pub fn murallas_test_part(state: State) -> MurallasState { murallas_test_known(state.murallas()) }
 
 priv fn murallas_test_known(part: Option<MurallasState>) -> MurallasState {
     if part is .Some(mine) { return mine.clone() }
@@ -40,20 +40,20 @@ priv fn murallas_test_known(part: Option<MurallasState>) -> MurallasState {
     murallas_test_part(murallas_test_new(3, 1))
 }
 
-priv fn murallas_test_levels(mut state: State, seat: u8, levels: [u8; 3]) {
+pub fn murallas_test_levels(mut state: State, seat: u8, levels: [u8; 3]) {
     let mine = murallas_test_part(state)
     mine.levels[seat] = MurallasLevels { by: levels }
     state.set_murallas(mine)
 }
 
-priv fn murallas_test_banner(mut state: State, corner: u8, seat: u8, rank: u8, ready: bool) {
+pub fn murallas_test_banner(mut state: State, corner: u8, seat: u8, rank: u8, ready: bool) {
     let mine = murallas_test_part(state)
     mine.banners.push(MurallasBanner { corner, seat, rank, ready, today: .Idle })
     mine.banners.sort_by_key(|one| one.corner)
     state.set_murallas(mine)
 }
 
-priv fn murallas_test_sent(move_: MurallasMove) -> SentMove { .Good(.Expansion(.Murallas(move_))) }
+pub fn murallas_test_sent(move_: MurallasMove) -> SentMove { .Good(.Expansion(.Murallas(move_))) }
 
 /// One move of each kind, and each action card.
 priv fn murallas_test_moves() -> Vec<MurallasMove> {
@@ -69,7 +69,77 @@ priv fn murallas_test_moves() -> Vec<MurallasMove> {
     moves
 }
 
-priv const MURALLAS_TEST_QUIET: [u8; 40] = [0; 40]
+/// The error a seat gets, as `code rule`, or `ok`.
+pub fn murallas_test_answer(state: State, seat: u8, move_: MurallasMove) -> str { fixture_answer(state, seat, murallas_test_sent(move_)) }
+
+/// Plays a move of Murallas. The state after it is sound, or the test fails.
+pub fn murallas_test_play(state: State, seat: u8, move_: MurallasMove) -> Step fails { Refusal } {
+    let s = fixture_play(state, seat, .Expansion(.Murallas(move_)), MURALLAS_TEST_QUIET.to_vec())?
+    assert state_is_sound(s.state)
+    s
+}
+
+/// What everybody is told, without the wrapping of the expansion where there is one.
+pub fn murallas_test_told(s: Step) -> Vec<PublicEvent> {
+    let all = s.log.deliveries(s.state.seats())
+    if all[s.state.seats()] is .Spectator { events } { events.clone() } else { [] }
+}
+
+/// The first events, and one more.
+pub fn murallas_test_joined(start: Vec<PublicEvent>, move last: PublicEvent) -> Vec<PublicEvent> {
+    let all = start.clone()
+    all.push(last)
+    all
+}
+
+/// The entropy of a roll: the two dice and the face of the event die, and then nothing but zeros (O-MRAND-2).
+pub fn murallas_test_dice(one: u8, two: u8, face: MurallasFace) -> Vec<u8> {
+    let bytes = MURALLAS_TEST_QUIET.to_vec()
+    bytes[3] = one - 1
+    bytes[7] = two - 1
+    while MURALLAS_FACE_ALL[bytes[11]] != face { bytes[11] += 1 }
+    bytes
+}
+
+/// Seat 0 rolls.
+pub fn murallas_test_roll(state: State, dice: [u8; 2], face: MurallasFace) -> Step fails { Refusal } {
+    let before = state.clone()
+    before.phase = .Roll(fixture_turn())
+    let s = fixture_play(before, 0, .RollDice, murallas_test_dice(dice[0], dice[1], face))?
+    assert state_is_sound(s.state)
+    s
+}
+
+pub fn murallas_test_event(move event: MurallasEvent) -> PublicEvent { .Expansion(.Murallas(event)) }
+
+pub fn murallas_test_roads(mut state: State, seat: u8, edges: Vec<u8>) {
+    for edge in edges { state.roads[edge] = .Some(seat) }
+}
+
+/// Moves action cards from the decks to a hand.
+pub fn murallas_test_hold(mut state: State, seat: u8, cards: Vec<MurallasActionCard>) {
+    let mine = murallas_test_part(state)
+    for card in cards {
+        mine.deck.by[card.index()] -= 1
+        mine.hands[seat].by[card.index()] += 1
+    }
+    state.set_murallas(mine)
+}
+
+/// The part with one change.
+pub fn murallas_test_change(mut state: State, change: |mut MurallasState|) {
+    let mine = murallas_test_part(state)
+    change(mut mine)
+    state.set_murallas(mine)
+}
+
+/// Points without pieces that anything else looks at: up to 5 settlements far from the rest of the fixture.
+pub fn murallas_test_points(mut state: State, seat: u8, settlements: u64) {
+    let far: [u8; 5] = [0, 2, 11, 21, 51]
+    for i in 0..settlements { state.buildings[far[i]] = .Some(Building { seat, piece: .Settlement }) }
+}
+
+pub const MURALLAS_TEST_QUIET: [u8; 40] = [0; 40]
 
 test "R-MUR-1, R-MUR-3, R-MUR-5 and O-MRAND-1: every new game is sound, on the board that the base game would have" {
     for seats in 3..7u64 {
@@ -397,19 +467,6 @@ test "O-MOVE-1: a place that this board does not have, and a pair of goods out o
     for move_ in strange { assert fixture_answer(state, 0, murallas_test_sent(move_)) == "malformed_move O-MOVE-1" }
 }
 
-/// Goes away with the last function that is still to do. Each one that is done takes its move out of here.
-test "to do: what cannot be carried out yet is refused, and is in no list of legal moves" {
-    let state = murallas_test_main()
-    state.receive(0, ResourceCounts { by: [5; 8] })
-    for move_ in murallas_test_moves() { assert fixture_answer(state, 0, murallas_test_sent(move_)) == "malformed_move O-EXP-3" }
-    for one in legal_moves(views_seat(state, 0)).moves { assert !(one is .Expansion { .. }) }
-    state.phase = .Expansion { turn: fixture_turn(), phase: .Murallas(.Sack { dice: [2, 3], pending: [0] }) }
-    assert fixture_answer(state, 0, murallas_test_sent(.YieldCity(31))) == "malformed_move O-EXP-3"
-    assert legal_moves(views_seat(state, 0)).moves.is_empty()
-    state.phase = .Roll(fixture_turn())
-    assert fixture_answer(state, 0, .Good(.RollDice)) == "malformed_move O-EXP-3" && legal_moves(views_seat(state, 0)).moves.is_empty()
-}
-
 priv fn murallas_test_worth(state: State, corner: u8) -> u32 { expansion_worth(views_seat(state, 0), .Murallas(.YieldCity(corner))) }
 
 test "O-MTIME-1: the raid takes a wall before a city, and then the one with the fewest pips" {
@@ -436,7 +493,7 @@ test "R-BAN-11: awards and victory wait while a displaced banner withdraws" {
 priv fn murallas_test_place(corner: u8, seat: u8) -> MurallasBanner { MurallasBanner { corner, seat, rank: 1, ready: false, today: .Idle } }
 
 /// The state with one change to its part.
-priv fn murallas_test_with(change: |mut MurallasState|) -> State {
+pub fn murallas_test_with(change: |mut MurallasState|) -> State {
     let state = murallas_test_main()
     let mine = murallas_test_part(state)
     change(mut mine)

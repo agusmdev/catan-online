@@ -8,7 +8,7 @@ pub fn bot_discard(b: BotSight, view: SeatView) -> ResourceCounts {
     for _i in 0..view.owes() {
         let best: i64 = 0 - 1_000_000_000
         let pick: CardKind = .Wood
-        for resource in BOT_KINDS {
+        for resource in CARD_KIND_ALL {
             if left.of(resource) == 0 { continue }
             // Equal cards go from the largest heap.
             let worth = bot_worth(b, goals, left.minus(cards_of(resource, 1))) * 8 + left.of(resource).to_i64()
