@@ -79,6 +79,7 @@ export const caravanas: Expansion<'caravanas'> = {
     Panel: Bid,
   },
   Layer,
+  Layer3D: { files: ['caravanas'], load: async () => (await import('./Scene3D')).scene },
   pieces,
   flat,
   describe,

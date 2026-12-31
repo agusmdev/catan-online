@@ -6,8 +6,10 @@ import { Button } from '@/components/ui/button'
 import { controlClass } from '@/components/ui/control'
 import type { BoardTarget } from '@/features/board/aim'
 import { offers, placed, type OfferName } from '@/features/board/dev/offers'
-import { positions, type PositionName } from '@/features/board/dev/positions'
+import { positions as usual } from '@/features/board/dev/positions'
 import { placeName } from '@/features/board/names'
+import { scenarios, scenarioNames, withoutThings } from '@/features/expansions/caravanas/dev'
+import { WithExpansion } from '@/features/expansions/WithExpansion'
 import type { Measure } from '@/features/board3d/measure'
 import { PLAYER } from '@/features/board3d/palette'
 import { t } from '@/i18n/es'
@@ -17,7 +19,9 @@ import { cn } from '@/lib/utils'
 const Board3D = lazy(() => import('@/features/board3d/Board3D'))
 
 const LEVELS = ['high', 'medium', 'low'] as const
-const positionNames = Object.keys(positions) as [PositionName, ...PositionName[]]
+// Only the component may use these: what `validateSearch` needs goes to every page.
+const positions: Record<string, SeatView> = { ...usual, ...scenarios }
+const positionNames = Object.keys(positions)
 const offerNames = Object.keys(offers) as [OfferName, ...OfferName[]]
 
 // For developers, the artists of docs/ART3D.md and the e2e suite: the 3D table in any position and
@@ -25,10 +29,12 @@ const offerNames = Object.keys(offers) as [OfferName, ...OfferName[]]
 export const Route = createFileRoute('/dev/tablero3d')({
   ssr: false,
   validateSearch: z.object({
-    position: z.enum(positionNames).catch('beginner').default('beginner'),
+    position: z.string().catch('beginner').default('beginner'),
     offer: z.enum(offerNames).catch('none').default('none'),
     level: z.enum(LEVELS).catch('high').default('high'),
     bare: z.boolean().optional().catch(undefined),
+    /** Without what an expansion puts on the table: to compare the pictures of both. */
+    plain: z.boolean().optional().catch(undefined),
     opening: z.boolean().optional().catch(undefined),
   }),
   component: Board3DPage,
@@ -36,14 +42,15 @@ export const Route = createFileRoute('/dev/tablero3d')({
 
 function Board3DPage() {
   const search = Route.useSearch()
-  const { position, offer, level, bare, opening } = search
+  const { position, offer, level, bare, plain, opening } = search
   const navigate = Route.useNavigate()
+  const start = positions[position] ?? positions.beginner
   const selects = [
     {
       name: 'position',
       label: t.board.dev.position,
       names: positionNames,
-      texts: t.board.dev.positions,
+      texts: { ...t.board.dev.positions, ...scenarioNames },
     },
     { name: 'offer', label: t.board.dev.offer, names: offerNames, texts: t.board.dev.offers },
     { name: 'level', label: t.board.view.label, names: LEVELS, texts: t.board.view.options },
@@ -74,8 +81,8 @@ function Board3DPage() {
         </div>
       )}
       <Play
-        key={`${position} ${offer}`}
-        start={positions[position]}
+        key={`${position} ${offer} ${plain}`}
+        start={plain ? withoutThings(start) : start}
         {...{ offer, level, bare, opening }}
       />
     </div>
@@ -102,8 +109,8 @@ function Play({ start, offer, level, bare, opening }: PlayProps) {
 
   // The picture has no elements: this says to the spec whose colour has to be where.
   const buildings = view.public.buildings.flatMap((building, corner) => {
-    if (!building) return []
-    const { colour } = view.public.players[building.seat]
+    const colour = building && view.public.players.at(building.seat)?.colour
+    if (!colour) return [] // Also a house of the free settlers, who are nobody.
     return [{ corner, piece: building.piece, colour, paint: PLAYER[colour] }]
   })
 
@@ -159,20 +166,22 @@ function Play({ start, offer, level, bare, opening }: PlayProps) {
         data-buildings={JSON.stringify(buildings)}
       >
         <Suspense fallback={<p role="status">{t.board.view.loading}</p>}>
-          <Board3D
-            view={view}
-            targets={targets}
-            selection={selection}
-            onPick={setSelection}
-            level={level}
-            opensBefore={opening ? Infinity : null}
-            isPinned
-            onFail={() => setFailed(true)}
-            onReady={ready => {
-              state.current = ready
-              setReady(true)
-            }}
-          />
+          <WithExpansion type={view.public.expansion?.type}>
+            <Board3D
+              view={view}
+              targets={targets}
+              selection={selection}
+              onPick={setSelection}
+              level={level}
+              opensBefore={opening ? Infinity : null}
+              isPinned
+              onFail={() => setFailed(true)}
+              onReady={ready => {
+                state.current = ready
+                setReady(true)
+              }}
+            />
+          </WithExpansion>
         </Suspense>
       </div>
     </>

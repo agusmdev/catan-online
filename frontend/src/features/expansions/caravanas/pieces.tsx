@@ -14,7 +14,7 @@ const { act, place: text } = t.caravanas
 type Moves = readonly MoveOf<'caravanas'>[]
 
 /** The second step of a ride has the edge of its rider in its name. */
-const FROM = 'ride-from:'
+export const FROM = 'ride-from:'
 
 const iconOf = (name: SignName) =>
   function OfferIcon({ className }: { className?: string }) {
@@ -79,7 +79,7 @@ function places(piece: string, moves: Moves): PiecePlace[] {
 }
 
 /** The other end of an edge from where something stands. */
-function across(view: PublicView, edge: Edge, from: Corner): Corner {
+export function across(view: PublicView, edge: Edge, from: Corner): Corner {
   const [a, b] = layoutOf(view.board).map.edges[edge].corners
   return a === from ? b : a
 }

@@ -14,6 +14,7 @@ import type {
   Corner,
   Edge,
   GameEvent,
+  Hex,
   Move,
   MoveExpansion,
   PublicView,
@@ -167,6 +168,13 @@ export interface Scene3D {
   stage?(board: Board): Stage3D
   /** Like `Ghost`, for all places at once. The marks on the ground are there already. */
   Ghost: ComponentType<Ghost3DProps>
+  /**
+   * The model in place of the land, or of the road or building of a seat, or null for the usual one. As
+   * in `flat`, the pieces of a seat that is no player need one, or they are not drawn.
+   */
+  land?(view: PublicView, hex: Hex): string | null
+  road?(view: PublicView, edge: Edge): string | null
+  building?(view: PublicView, corner: Corner): string | null
 }
 export interface Stage3D {
   /** The models of the water and of the rim. The shore is up to the `Layer`. */
@@ -272,7 +280,7 @@ export interface Expansion<Type extends ExpansionType> {
     /** The piece whose place is being chosen: what leaves its place for it can turn pale. */
     placing: string | null
   }>
-  /** The rest of the flat board. An expansion with this and no 3D board is always played flat. */
+  /** The rest of the flat board. */
   flat?: FlatParts
   /**
    * How the scenario stands: prices, orders, what comes next. It lies beside the board on a wide
