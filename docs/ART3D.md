@@ -55,7 +55,7 @@ One unit is the side of a hexagon, which is also the distance from its centre to
 
 `assets/src3d/caravanas/` builds `caravanas.glb` and `caravanas.low.glb`. Only a game of the expansion loads them. X right, Y up, Z towards the player, as everywhere. "Player" means that the piece has the material `player` and blocks in `outlines.caravanas.json`.
 
-| Node | Player | Origin | Size | Triangles, low |
+| Node | Player | Origin | Size | Triangles at most, high and low |
 |---|---|---|---|---|
 | `river` | | middle of the edge, along X, Y = 0 | 1.00 long from corner to corner, 0.26 wide, water at 0.010 | 200, 60 |
 | `river_joint` | | the corner. +X along the edge that has **no** river | 120 degrees of a pool of radius 0.15 | 100, 30 |
@@ -68,11 +68,11 @@ One unit is the side of a hexagon, which is also the distance from its centre to
 | `raider` | | centre of its bottom, looks at the player | circle of 0.10, 0.34 high | 500, 125 |
 | `beacon` | yes | the same | circle of 0.12, 0.42 high | 600, 150 |
 | `rider` | yes | the same. It rides to +X | circle of 0.14, but only 0.10 wide across X, 0.42 high | 1,200, 300 |
-| `workshop_1` to `workshop_6` | | the corner, front towards +Z | fits 0.52 x 0.34, 0.53 high | 1,800, 450 |
+| `workshop_1` to `workshop_6` | | the corner, front towards +Z | fits 0.52 x 0.34, 0.55 high | 1,800, 450 |
 | `wagon` | yes | centre of its bottom. It goes to +X | 0.29 x 0.17, 0.15 high | 900, 225 |
 | `wagon_load` | | centre of the bottom of the crate | 0.09 x 0.09, 0.09 high | 150, 40 |
 | `paving` | | **the origin of the road under it** | on the deck of a road, up to Y = 0.10 | 150, 40 |
-| `settler_settlement`, `settler_road` | | as `settlement` and `road` | the same | 1,000 and 200, 250 and 50 |
+| `settler_settlement`, `settler_road` | only blocks for the lines | as `settlement` and `road` | the same | 1,000 and 200, 250 and 50 |
 
 The workshops are 1 potter, 2 weaver, 3 bookbinder, 4 cooper, 5 glazier, 6 smith.
 
@@ -83,7 +83,7 @@ The workshops are 1 potter, 2 weaver, 3 bookbinder, 4 cooper, 5 glazier, 6 smith
 | River | `river` on each river edge. At each river corner inside the island a `river_joint` for each edge without river: one at a bend, two at the spring. At the end on the coast one `river_mouth` and no joint |
 | Mill | X = 0.36 beside a settlement and 0.42 beside a city, or the same with minus X. Z = -0.05 at a corner whose edges leave to the front left and front right, and 0.10 at one whose edges leave to the back. It never turns |
 | Caravan | (0, 0) on an empty corner, (0, 0.28) in front of a building |
-| Wagon beside a building or a workshop | Where edges leave to the front left and front right: (0.44, 0.10) or (-0.44, 0.10). Where one edge leaves to the front: (0, 0.29) on that edge, or two side by side at (0.10, 0.33) and (-0.10, 0.33), turned by 90 degrees. On a road Y is 0.088. No tile hides it there |
+| Wagon beside a building or a workshop | Where edges leave to the front left and front right: (0.44, 0.10) or (-0.44, 0.10). Where one edge leaves to the front: (0, 0.29) on that edge, or two side by side at (0.10, 0.33) and (-0.10, 0.33), turned by 90 degrees. On a road Y is 0.088. There the land hides it least |
 | Load | in the wagon, Y = 0.068, at X = -0.024 for one, and at X = -0.070 and 0.022 for two |
 | Wagon on an empty corner | (0, 0) |
 | Rider | the middle of the edge, 0.13 to the side that looks at the player, turned as the edge. On an edge without a road (0, 0) |
