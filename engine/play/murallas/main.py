@@ -301,7 +301,7 @@ class Game:
                     state = origin = compact(later)
                     self.log = []
                     self.tally["games from the middle"] += 1
-            if luck.random() < 0.2:
+            if luck.random() < (0.7 if referee.phase() in ("steal", "sack", "retreat", "discard") else 0.2):
                 self.look(referee, state)
             for _ in range(2):
                 seat, move = player.wild(referee, luck)

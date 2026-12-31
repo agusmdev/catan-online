@@ -108,7 +108,7 @@ def after(referee, seat, move, was):
                 names += [f"spared from a discard: {spared}"] * (spared is not None)
     if kind in ("move_robber", "steal") and part["safe"]:
         there = {(referee.state["buildings"][c] or {}).get("seat") for c in referee.map.corners[referee.state["robber"]]}
-        names += ["robber on a hex of somebody safe"] * bool(there & set(part["safe"]))
+        names += ["robber on a hex of somebody safe" + (", with a choice of others" if referee.phase() == "steal" else "")] * bool(there & set(part["safe"]))
     if "game_finished" in told:
         names.append("won by " + (kind if kind != "play_action" else f"play_action {move['move']['move']['action']['type']}") + f" in {was}")
     return names

@@ -281,6 +281,7 @@ rally of a banner that has acted
 repair of a ruin with a landmark
 repair with Andamios
 robber on a hex of somebody safe
+robber on a hex of somebody safe, with a choice of others
 roll with 4 action cards in a hand
 roll with a player safe
 roll with an empty deck and no cards to form it

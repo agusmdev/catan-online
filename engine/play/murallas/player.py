@@ -83,7 +83,13 @@ class Player:
             return seat, {"type": "discard", "cards": cards(collections.Counter(luck.sample(held, len(held) // 2)))}
         if referee.phase() == "setup_settlement":  # a bad start makes a long and empty game
             return seat, max(luck.sample(moves, min(6, len(moves))), key=lambda move: pips(referee, move["corner"]))
+        if referee.phase() == "move_robber" and luck.random() < 0.5:  # where most opponents are
+            return seat, max(moves, key=lambda move: (len(self.opponents(referee, seat, move["hex"])), luck.random()))
         return seat, self.choose(seat, moves, referee) if referee.phase() == "main" else luck.choice(moves)
+
+    @staticmethod
+    def opponents(referee, seat, hex_):
+        return {(referee.state["buildings"][c] or {"seat": seat})["seat"] for c in referee.map.corners[hex_]} - {seat}
 
     def goal(self, seat, referee):
         """Something to save for."""
@@ -241,6 +247,6 @@ def middle(state, luck):
             one["ready"], one["rank"] = (True, 3) if one["seat"] == active else (False, one["rank"])
         part["raid"], part["laurels"][active] = {"day": 5, "attacks": 0}, 0
         part["laurels"][active] = min(max(13 - referee.points(active), 0), 2)
-    part["safe"] = [s for s in seats if s != active and luck.random() < 0.15]
+    part["safe"] = [s for s in seats if s != active and luck.random() < 0.3]
     state["robber"] = luck.randrange(len(state["board"]["hexes"]))
     return state if referee.points(active) < 14 else None
