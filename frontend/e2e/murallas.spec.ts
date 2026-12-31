@@ -784,6 +784,8 @@ test.describe('a real game on a wide table', () => {
     await expect(results.getByRole('img', { name: t.design.parts.points(13) })).toBeVisible()
     const had = { laurels: 1, landmarks: 2, thriving: 2, ruins: 0 }
     await expect(results.getByText(words.seat.result(had))).toBeVisible()
+    // Nothing comes any more.
+    await expect(strip(page)).not.toContainText(/ronda/i)
   })
 
   test('after the last campaign whoever leads wins when their turn starts', async ({

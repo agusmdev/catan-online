@@ -71,7 +71,12 @@ export function Status({ view, names, me, hand, moves, brief, withSeats }: Statu
         </p>
       ) : (
         <>
-          <Days day={all.raid.day} hasTarget={!!siege} perRound={roundDays(view)} />
+          <Days
+            day={all.raid.day}
+            hasTarget={!!siege}
+            perRound={roundDays(view)}
+            isOver={isOver(view)}
+          />
           {siege ? <Attack {...part} siege={siege} isWhole={withSeats} /> : <p>{text.nobody}</p>}
         </>
       )}
@@ -165,20 +170,27 @@ function Track({ day, small }: { day: number; small?: boolean }) {
   )
 }
 
+/** Then nothing comes any more. */
+const isOver = ({ phase }: PublicView) => phase.type === 'finished'
+
 const Days = ({
   day,
   hasTarget,
   perRound,
+  isOver,
 }: {
   day: number
   hasTarget: boolean
   perRound: number
+  isOver: boolean
 }) => (
   <div>
     <Track day={day} />
-    <p className={cn('mt-1 text-sm leading-tight', isNear(day) && 'font-bold text-link')}>
+    <p
+      className={cn('mt-1 text-sm leading-tight', isNear(day) && !isOver && 'font-bold text-link')}
+    >
       <span className="sr-only">{text.day(day)}. </span>
-      {text.next(RULES.attackDay - day, hasTarget, perRound)}
+      {!isOver && text.next(RULES.attackDay - day, hasTarget, perRound)}
     </p>
   </div>
 )
@@ -423,7 +435,7 @@ function Brief({ all, view, names, me, last, advice }: PartProps) {
   const perRound = roundDays(view)
   const whole = advice && adviceText(advice, seat => whoIs(names, me, seat))
   const short = adviceShort(advice)
-  const comesNow = !!siege && left <= perRound
+  const comesNow = !!siege && left <= perRound && !isOver(view)
   if (isHome(all)) {
     return (
       <span className="min-w-0 flex-1 text-sm leading-tight">
@@ -436,7 +448,7 @@ function Brief({ all, view, names, me, last, advice }: PartProps) {
     <span className="min-w-0 flex-1 text-xs leading-[1.2rem] tracking-tight">
       <span className="sr-only">
         {text.title}. {text.campaign(campaign)}. {text.day(day)}.{' '}
-        {text.next(left, !!siege, perRound)}{' '}
+        {!isOver(view) && text.next(left, !!siege, perRound)}{' '}
         {siege
           ? `${text.goesFor(whoIs(names, me, siege.city.seat))}. ${text.versus(siege.strength, siege.defence)} ${
               siege.laurel === null
@@ -511,7 +523,7 @@ function Brief({ all, view, names, me, last, advice }: PartProps) {
               short && 'hidden tall:inline landscape:inline'
             )}
           >
-            {text.nextShort(left, !!siege, perRound)}
+            {!isOver(view) && text.nextShort(left, !!siege, perRound)}
           </span>
         </span>
       )}
