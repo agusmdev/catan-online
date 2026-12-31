@@ -15,7 +15,7 @@ const SOUNDS: Record<VoyagesEvent['type'], VoyagesSound> = {
   loaded: 'cargo-loaded',
   thrown_away: 'cargo-loaded',
   sailed: 'ship-sails',
-  hexes_charted: 'hex-charted',
+  hex_charted: 'hex-charted',
   founded: 'coast-founded',
   den_stormed: 'den-stormed',
   crew_landed: 'crew-landed',
@@ -45,6 +45,7 @@ export function placeOf(event: VoyagesEvent): (Place & { isNew?: boolean }) | nu
     case 'crate_given':
     case 'bloom_picked':
     case 'cured':
+    case 'hex_charted':
     case 'raider_moved':
     case 'fever_came':
       return { at: 'hex', id: event.hex }

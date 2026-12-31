@@ -44,7 +44,7 @@ pub fn voyages_points_to_win(scenario: VoyagesScenario) -> u32 {
         .FirstLight => 11
         .MoonGardens => 11
         .FourHearths => 11
-        .Watchfires => 9
+        .Watchfires => 8
         .WholeHorizon => 12
     }
 }

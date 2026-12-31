@@ -27,7 +27,7 @@ const ICON: Record<VoyagesEvent['type'], IconName> = {
   loaded: 'voyages/crate',
   thrown_away: 'voyages/crate',
   sailed: 'voyages/ship',
-  hexes_charted: 'voyages/mission-charts',
+  hex_charted: 'voyages/mission-charts',
   founded: 'voyages/settlers',
   den_stormed: 'voyages/storm',
   crew_landed: 'voyages/crew',
@@ -48,11 +48,8 @@ function sentence(event: VoyagesEvent, who: (seat: Seat) => Who): string {
     case 'loaded':
     case 'thrown_away':
       return say[event.type](who(event.seat), event.cargo)
-    case 'hexes_charted':
-      return say.hexes_charted(
-        who(event.seat),
-        event.hexes.map(({ content }) => content)
-      )
+    case 'hex_charted':
+      return say.hex_charted(who(event.seat), event.content)
     case 'den_stormed':
       return say.den_stormed(
         who(event.seat),

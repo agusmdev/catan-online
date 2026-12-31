@@ -8,11 +8,11 @@ import { t } from '@/i18n/es'
 import type { IconName } from '@/lib/art'
 import type { Hex, PublicView, VoyagesGame, VoyagesMove } from '@/lib/engine/contract'
 import { movesIn, send } from './moves'
-import { sailStep } from './pieces'
+import { sailStep, scoutStep } from './pieces'
 
 const text = t.voyages.act
 
-/** What a ship does where it is, with one tap. To sail and to found a settlement need a place. */
+/** What a ship does where it is, with one tap. To sail, to scout and to found a settlement need a place. */
 const ACTIONS = {
   storm: 'voyages/storm',
   land_crew: 'voyages/crew',
@@ -51,7 +51,7 @@ function labelOf(move: Action, all: Action[], view: PublicView, game: VoyagesGam
   return isOnlyShip ? named : text.byShip(move.ship + 1, named)
 }
 
-/** To sail, and what the ships can do where they are. */
+/** To sail, to scout, and what the ships can do where they are. */
 export function Actions({
   play,
   className,
@@ -65,25 +65,33 @@ export function Actions({
   if (view.expansion?.type !== 'voyages') return null
   const { game } = view.expansion
   if (game.players[seat].ships.length === 0) return null
-  const step = sailStep(
-    (play.moves?.moves ?? []).flatMap(move =>
-      move.type === 'expansion' && move.move.type === 'voyages'
-        ? [{ ...move, move: move.move }]
-        : []
-    )
+  const own = (play.moves?.moves ?? []).flatMap(move =>
+    move.type === 'expansion' && move.move.type === 'voyages' ? [{ ...move, move: move.move }] : []
   )
+  const [sail, scout] = [sailStep(own), scoutStep(own)]
   const actions = movesIn(play.moves?.moves ?? []).filter(isAction)
   return (
     <>
       <Button
         variant="secondary"
         className={className}
-        disabled={step === null || play.busy}
-        onClick={() => step && onPlace(step)}
+        disabled={sail === null || play.busy}
+        onClick={() => sail && onPlace(sail)}
       >
         <SheetIcon name="voyages/sail" className="size-6 shrink-0" />
         {text.sail}
       </Button>
+      {scout && (
+        <Button
+          variant="secondary"
+          className={className}
+          disabled={play.busy}
+          onClick={() => onPlace(scout)}
+        >
+          <SheetIcon name="voyages/mission-charts" className="size-6 shrink-0" />
+          {text.scout}
+        </Button>
+      )}
       {actions.map(move => (
         <MoveButton
           key={JSON.stringify(move)}

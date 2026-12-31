@@ -61,7 +61,7 @@ pub fn sea_worlds(large: bool) -> Vec<Sea> {
     // Another game where the next cure, friend or den wins.
     let near = state.clone()
     sailing.players[0].cures = 6
-    for hex in [30u8, 34, 45, 48] { near.buildings[sea_corner(hex)] = .Some(engine.Building { seat: 0, piece: .Settlement }) }
+    for hex in [30u8, 34, 45] { near.buildings[sea_corner(hex)] = .Some(engine.Building { seat: 0, piece: .Settlement }) }
     near.expansion = .Some(.Voyages { game: sailing, hidden: hidden.clone() })
     robbing.expansion = .Some(.Voyages { game: raided, hidden })
     // Two opponents of seat 0 at hex 7, so that a raider there asks whom to rob.
@@ -244,7 +244,7 @@ priv fn sea_cards(state: engine.State) -> [u64; 5] {
 priv fn sea_wrong(s: SeaSpot) -> str {
     if !s.fault.is_empty() { return s.fault.clone() }
     let over = s.state.phase is .Finished { .. }
-    if turn_of(s.state.phase) is .Some(turn) && (s.state.points(turn.active) >= 9) != over { return "the game does not end exactly with the points of the scenario" }
+    if turn_of(s.state.phase) is .Some(turn) && (s.state.points(turn.active) >= 8) != over { return "the game does not end exactly with the points of the scenario" }
     if !engine.expansion_state_is_sound(s.state) { return "the part of Voyages is not a state that the engine takes" }
     let same = s.state.clone()
     let able: u8 = 0

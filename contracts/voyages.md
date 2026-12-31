@@ -100,14 +100,14 @@ A **land hex** has a terrain and a disc. A **site** is a den, a village or a gro
 - **R-VOY-134** A sea hex holds one ship of each player at most. Ships of different players share a hex freely.
 - **R-VOY-135** Loading: the player pays for settlers, crew or a crate, and it goes into one of their ships that has room and touches any of their own buildings. A ship on a hex with a raider cannot load. There are crews only in a scenario with dens or raiders.
 - **R-VOY-136** A player can throw away cargo of their own ships. The cost is not returned.
-- **R-VOY-137** Trade with the supply: a player gives equal cards for one. How many is the first rate of R-VOY-103 with one wharf, and also before that, and 1 less for each other wharf of theirs, down to the best rate. Trade between players follows section 10 of `rules.md`. Cargo and favours are never traded.
+- **R-VOY-137** Trade with the supply: a player gives equal cards for one. How many is the first rate of R-VOY-103 with one wharf, and also before that, and 1 less for each other wharf of theirs, down to the best rate. No other rate is taken, not even a worse one (R-TRADE-10). Trade between players follows section 10 of `rules.md`. Cargo and favours are never traded.
 
 ## 7. Sailing
 
 - **R-VOY-140** The range of a ship in a turn is that of an empty ship, less 1 for each hold in use now. What it has sailed in this turn counts against it, so that cargo taken on board on the way slows it down and cargo that leaves it makes it faster. It can sail in several moves, and other things can happen in between.
 - **R-VOY-141** A ship sails from sea hex to neighbouring sea hex, and each step takes 1. It takes a shortest way. The way passes only over charted sea hexes. A raider lets nobody in: no way passes over its hex or ends there. A ship that is there already can leave.
 - **R-VOY-142** A ship does not end a move on a hex with another ship of the same player. It may pass over it.
-- **R-VOY-143** **Charting.** A ship can turn over one uncharted hex next to it, which the player chooses. That takes the range of R-VOY-103, and a ship with less left cannot do it: a laden ship is a poor scout. The player gets one step in the mission `charts`.
+- **R-VOY-143** **Charting.** A ship can turn over one uncharted hex next to it, which the player chooses. That takes the range of R-VOY-103, and a ship with less left cannot do it: a laden ship is a poor scout. A raider on the hex of the ship does not keep it from looking. The player gets one step in the mission `charts`.
 - **R-VOY-144** **Founding.** Settlers on a ship found a settlement on a corner of the ship's hex, if the player has a piece left, the corner obeys the distance rule and it touches a land hex. No road is needed.
 - **R-VOY-145** **Chase.** A ship on the hex of a raider or next to it can put one of its crews on that raider. The crew is spent, the raider goes into hiding, and the player takes its whole hoard. Nothing is left to luck.
 - **R-VOY-146** What else a ship does at a coast or a site takes no range, and can be done with none left.
@@ -275,7 +275,7 @@ f f . . . . f f
 
 A narrow channel cuts the old land in two. On both sides fires burn all night: some against the fever, and some to say that this coast is taken.
 
-Missions: dens, cures. Raiders: yes. Points to win: 9.
+Missions: dens, cures. Raiders: yes. Points to win: 8.
 
 ```small
 f . . f h h
@@ -393,7 +393,7 @@ The moves of Voyages go through the same codes in the same order. A base move th
 | | Any other move outside its phase | O-MOVE-1 |
 | `seat_may_not_act` | `place_ship`: another seat places | R-SET-1 |
 | | Any other move, by an opponent | R-TURN-6 |
-| `malformed_move` | A hex, a corner or a raider that this game does not have | O-MOVE-1 |
+| `malformed_move` | A hex or a corner that this map does not have, or a raider that no game has. One that only this scenario does not have is no target | O-MOVE-1 |
 | `nothing_left` | `build_city` | R-VOY-101 |
 | | `build_wharf`, `build_ship`, `found`: no piece left | R-BLD-2 |
 | `illegal_target` | `place_settlement` in round 1: no charted sea there | R-VOY-113 |

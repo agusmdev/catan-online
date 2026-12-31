@@ -164,6 +164,24 @@ test('of two ships the player chooses one first, and hears what each carries', a
   await expect.poll(() => lastMove(page)).toEqual({ type: 'sail', ship: 1, hex: 11 })
 })
 
+test('a ship charts the hex that the player chooses', async ({ page }) => {
+  const view = sea({}, { hex: 47 })
+  view.public.board.hexes[1] = { type: 'uncharted' }
+  view.public.board.hexes[2] = { type: 'uncharted' }
+  await open(page, view)
+  await press(page, text.act.scout)
+  await expect(page.getByText(text.piece.scout.ask)).toBeVisible()
+  await choose(page, 'hex-2')
+  await place(page, text.piece.scout.confirm)
+  await expect.poll(() => lastMove(page)).toEqual({ type: 'chart', ship: 0, hex: 2 })
+  // With too much on board there is nothing to press.
+  const laden = sea({ cargo: [crate('wool'), crate('wool'), crate('wool')] })
+  laden.public.board.hexes[1] = { type: 'uncharted' }
+  await open(page, laden)
+  await expect(page.getByRole('button', { name: text.act.sail, exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: text.act.scout, exact: true })).toHaveCount(0)
+})
+
 test('a ship that has used up its range cannot sail', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, sea({ sailed: 4, cargo: [crate('wool'), crate('wool')] }))

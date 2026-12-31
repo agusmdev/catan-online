@@ -278,14 +278,14 @@ def _check_events(
     before, after = replay.states[seq - 1], replay.states[seq]
     for event in events:
         match event["type"]:
-            case "expansion" if event["event"]["event"]["type"] == "hexes_charted":
+            case "expansion" if event["event"]["event"]["type"] == "hex_charted":
                 was, left = (s["expansion"]["hidden"] for s in (before, after))
-                for found in event["event"]["event"]["hexes"]:
-                    # Only what this very move charted (O-VOY-101).
-                    if left[found["hex"]] is not None or was[found["hex"]] is None:
-                        raise Leak(f"an event told of the hidden hex {found['hex']}")
-                    assert found["content"] == was[found["hex"]]
-                    at_stake["charted"] += 1
+                found = event["event"]["event"]
+                # Only what this very move charted (O-VOY-101).
+                if left[found["hex"]] is not None or was[found["hex"]] is None:
+                    raise Leak(f"an event told of the hidden hex {found['hex']}")
+                assert found["content"] == was[found["hex"]]
+                at_stake["charted"] += 1
             case "theft_seen":
                 if viewer not in (event["thief"], event["victim"]):
                     raise Leak(f"viewer {viewer} saw which card was stolen")

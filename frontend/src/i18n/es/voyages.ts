@@ -218,6 +218,12 @@ export const voyages = (terms: Terms) => {
         confirm: 'Descubrir',
       },
       sail: { ask: 'Elige hasta dónde navega', trial: '¿Navegar hasta aquí?', confirm: 'Navegar' },
+      scout: { ask: 'Elige qué hexágono explora', trial: '¿Explorar este?', confirm: 'Explorar' },
+      scouts: {
+        ask: `Elige qué ${terms.voyager.one} explora`,
+        trial: '¿Explorar este?',
+        confirm: 'Explorar',
+      },
       raider: {
         ask: `Elige a dónde va ${terms.raider.the}`,
         trial: `¿${terms.raider.title} aquí?`,
@@ -257,6 +263,7 @@ export const voyages = (terms: Terms) => {
     },
     act: {
       sail: 'Navegar',
+      scout: 'Explorar',
       storm: 'Asaltar',
       land_crew: 'Reforzar',
       give_crate: `Entregar ${terms.crate.one}`,
@@ -336,7 +343,7 @@ export const voyages = (terms: Terms) => {
       }) => [
         `En tu turno construyes, comercias, cargas y navegas en el orden que quieras.`,
         `Un ${terms.voyager.one} vacío avanza 6. Cada hueco ocupado de su bodega, que tiene 3, le quita 1.`,
-        `Cada hexágono que descubre le cuesta 2 más, si le queda alcance.`,
+        `Junto a un hexágono sin explorar, un ${terms.voyager.one} puede descubrirlo: le cuesta 4 de alcance, así que conviene ir con poca carga.`,
         `Cargas junto a lo que hayas construido. ${capitalize(terms.settlers.the)} ocupan 2 huecos y fundan ${terms.settlement.a} sin ${terms.road.many}. Todo lo demás ocupa 1.`,
         `${terms.wharf.title}: vale 1 punto, igual que ${terms.settlement.a}. Te permite tener otro ${terms.voyager.one} y mejora tu cambio con ${terms.supply.the}: 4 por 1 con uno, 3 por 1 con dos y 2 por 1 con tres.`,
         ...(hasCrews
@@ -382,8 +389,8 @@ export const voyages = (terms: Terms) => {
       thrown_away: (who: Who, what: Cargo) =>
         `${did(who, 'Tiraste', 'tiró')} ${cargo(what)} por la borda.`,
       sailed: (who: Who) => `${did(who, 'Navegaste', 'navegó')}.`,
-      hexes_charted: (who: Who, found: Content[]) =>
-        `${did(who, 'Descubriste', 'descubrió')} ${listAnd(found.map(content))}.`,
+      hex_charted: (who: Who, found: Content) =>
+        `${did(who, 'Descubriste', 'descubrió')} ${content(found)}.`,
       founded: (who: Who) =>
         `${did(who, 'Fundaste', 'fundó')} ${terms.settlement.a} con ${terms.settlers.many}.`,
       den_stormed: (who: Who, loser: Who | null, crews: number) =>

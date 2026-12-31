@@ -49,6 +49,9 @@ const split = (piece: string): [name: string, of: string] => {
 const isGoods = (goods: VoyagesGoods, name: string, of: string) =>
   goods.type === name && (goods.type !== 'crate' || goods.resource === of)
 
+/** The ships with an uncharted hex beside them that they have the range for. */
+const scouts = (moves: Moves) => [...new Set(find(moves, 'chart').map(({ own }) => own.ship))]
+
 /** Which ships can go on or found a settlement. */
 const movingShips = (moves: Moves) => [...new Set(find(moves, 'sail').map(({ own }) => own.ship))]
 
@@ -76,6 +79,13 @@ export function sailStep(moves: Moves): string | null {
   const canFound = find(moves, 'found').length > 0
   if (ships.length === 0) return canFound ? 'landing' : null
   return ships.length === 1 && !canFound ? `sail:${ships[0]}` : 'fleet'
+}
+
+/** The same to chart a hex: two ships beside one unknown coast do not scout it alike. */
+export function scoutStep(moves: Moves): string | null {
+  const ships = scouts(moves)
+  if (ships.length === 0) return null
+  return ships.length === 1 ? `scout:${ships[0]}` : 'scouts'
 }
 
 /**
@@ -150,6 +160,12 @@ function places(piece: string, moves: Moves, view: View): PiecePlace[] {
       )
     case 'sail':
       return find(moves, 'sail').flatMap(({ own, move }) =>
+        own.ship === Number(of) ? [{ at: 'hex', id: own.hex, move }] : []
+      )
+    case 'scouts':
+      return scouts(moves).map(ship => ({ ...shipPlace(view, ship), next: `scout:${ship}` }))
+    case 'scout':
+      return find(moves, 'chart').flatMap(({ own, move }) =>
         own.ship === Number(of) ? [{ at: 'hex', id: own.hex, move }] : []
       )
     case 'raider':
@@ -362,6 +378,8 @@ export const pieces: ExpansionPieces<'voyages'> = {
     if (name === 'landing') return text.landing
     if (name === 'founder') return text.founder
     if (name === 'sail') return text.sail
+    if (name === 'scout') return text.scout
+    if (name === 'scouts') return text.scouts
     if (name === 'fleet') return text.fleet
     if (name === 'first-wharf') return text.firstWharf
     return name === 'wharf' ? text.wharf : text.ship

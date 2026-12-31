@@ -102,7 +102,11 @@ export async function perform(page: Page, move: Move): Promise<void> {
     }
     case 'trade_supply': {
       await button(page, t.game.screen.actions.trade).click()
-      await page.getByRole('tab', { name: t.trade.tabs.supply, exact: true }).click()
+      const tab = page.getByRole('tab', { name: t.trade.tabs.supply, exact: true })
+      const first = page.locator('label').filter({ has: page.locator('input[name="supply-give"]') })
+      // The partner of a paired turn trades only with the supply, so there is no choice of whom.
+      await expect(tab.or(first).first()).toBeVisible()
+      if (await tab.isVisible()) await tab.click()
       const option = (group: string) =>
         page.locator('label').filter({ has: page.locator(`input[name="${group}"]`) })
       await option('supply-give').nth(indexOf(move.give)).click()

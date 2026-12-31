@@ -99,7 +99,7 @@
     "watchfires": {
       "missions": ["dens", "cures"],
       "raiders": true,
-      "points": 9,
+      "points": 8,
       "maps": {
         "small": {
           "rows": ["f..fhh", ".f.hhh.", "f...hh.f", "f.n...n.f", "f.hh...f", ".hhh.f.", "hhf..f"],

@@ -99,6 +99,10 @@ async function sail(page: Page, move: OwnMove) {
       await button(page, text.act.sail).click()
       await pickFirst(page, ship(page, move.ship))
       return put(page, `hex-${move.hex}`, here(words.sail.confirm))
+    case 'chart':
+      await button(page, text.act.scout).click()
+      await pickFirst(page, ship(page, move.ship))
+      return put(page, `hex-${move.hex}`, here(words.scout.confirm))
     case 'found': {
       await button(page, text.act.sail).click()
       const corner = at(page, `corner-${move.corner}`)
