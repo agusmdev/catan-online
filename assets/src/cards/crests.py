@@ -40,6 +40,6 @@ def seal(p, who):
     crest(p, who, 0, 0, 0.40)
 
 
-for who in PLAYERS:
+for who in ("blue", "orange", "red", "white"):  # nothing shows a flat crest of green or brown, and every game would load it
     art(f"crests/shield-{who}", (-0.5, -0.525, 0.5, 0.525), "icon")(lambda p, who=who: shield(p, who))
     art(f"crests/seal-{who}", (-0.5, -0.5, 0.5, 0.5), "icon")(lambda p, who=who: seal(p, who))
