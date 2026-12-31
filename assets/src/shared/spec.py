@@ -63,3 +63,19 @@ def tile_xy(q, r):
 def corner_xy(q, r, i):
     x, y = tile_xy(q, r)
     return x + CORNERS[i][0], y + CORNERS[i][1]
+
+# ---- the voyages: where the things of a hex stand, from its centre, y up; (x, y, scale) ----
+_rows = lambda n, y, k: [((i - (n - 1) / 2) * 0.31, y, k) for i in range(n)]
+VOYAGES = {
+    # Ships of different players share a hex: a place for each, by how many there are.
+    "ships": {1: [(0, -0.05, 1)], 2: [(-0.21, -0.05, 0.95), (0.21, -0.05, 0.95)], 3: [(0, 0.15, 0.8), (-0.19, -0.18, 0.8), (0.19, -0.18, 0.8)], 4: [(x * 1.1, y, 0.8) for y in (0.14, -0.19) for x in (-0.17, 0.17)], 5: _rows(2, 0.14, 0.72) + _rows(3, -0.17, 0.72), 6: _rows(3, 0.14, 0.72) + _rows(3, -0.17, 0.72)},
+    # The same with a raider on the hex, which then stands over them.
+    "raider": (0, 0, 1),
+    "raiderAmongShips": (0, 0.19, 0.8),
+    "shipsUnderRaider": {1: [(0, -0.20, 0.8)], 2: _rows(2, -0.19, 0.72), 3: _rows(3, -0.18, 0.72), **{n: [(x * 0.78, -0.08, 0.6) for x, _, _ in _rows(3, 0, 1)] + [(x * 0.78, -0.29, 0.6) for x, _, _ in _rows(n - 3, 0, 1)] for n in (4, 5, 6)}},
+    # A den: its disc, and the feet of its crews, one place for each point of its strength.
+    "denToken": (0, 0.11, 0.85),
+    "crews": {n: [((i - (n - 1) / 2) * 0.195, -0.335 + 0.06 * (abs(i - (n - 1) / 2) > 1), 0.95) for i in range(n)] for n in (2, 3, 4)},
+    # The plaque of a village, for the sign of its resource, and of a grove, for the blooms that are left.
+    "plaque": (0, -0.282, 0.19),
+}
