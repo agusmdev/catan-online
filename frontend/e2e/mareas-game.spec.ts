@@ -1,5 +1,5 @@
 /**
- * A game of Mareas in real browsers: two people, one at a desk and one with a phone, and a bot. The bot
+ * A game of Mareas in real browsers: two people, one at a desk and one with a phone, and two bots. The bot
  * of the engine says what each person does, and the person does it by hand on the page, with every
  * button and place that the move needs. CI plays the beginning. A whole game takes about 20 minutes:
  *
@@ -220,7 +220,7 @@ async function tidy(page: Page) {
   }).toPass({ timeout: 30_000 })
 }
 
-test('two people and a bot play Mareas by hand', async ({ api, loginAs }) => {
+test('two people play Mareas by hand, with two bots', async ({ api, loginAs }) => {
   test.setTimeout(process.env.MAREAS_GAME ? 0 : 240_000)
   const [ana, luis] = [await registerUser(api), await createGuest(api)]
   const { room_id, code } = await createRoom(api, ana, { turn_seconds: null, bots: 'hard' })
