@@ -220,6 +220,8 @@ export interface Expansion<Type extends ExpansionType> {
   Layer3D?: {
     /** The files it needs: `murallas` is public/assets3d/murallas.glb. No other game loads them. */
     files: readonly string[]
+    /** They bring the water, the shore and the rim, and it has no harbours: the sea of the base game stays away. */
+    hasSea?: true
     load: () => Promise<Scene3D>
   }
   pieces?: ExpansionPieces<Type>

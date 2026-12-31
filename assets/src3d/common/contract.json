@@ -25,6 +25,10 @@
     { "name": "shore", "triangles": 600, "low": 200, "radius": 1.48, "falls": true },
     { "name": "sea_mareas_small", "triangles": 5000, "box": [16.1, 0, 12.45] },
     { "name": "sea_mareas_large", "triangles": 5000, "box": [19.57, 0, 12.45] },
+    { "name": "sea_voyages_small", "triangles": 5000, "box": [17.83, 0, 12.45] },
+    { "name": "sea_voyages_large", "triangles": 5000, "box": [21.3, 0, 12.45] },
+    { "name": "frame_voyages_small", "triangles": 5000, "low": 1200, "box": [18.7, 0.4, 13.19], "base": -0.26 },
+    { "name": "frame_voyages_large", "triangles": 5000, "low": 1200, "box": [22.16, 0.4, 13.19], "base": -0.26 },
     { "name": "frame_mareas_small", "triangles": 5000, "low": 1200, "box": [16.96, 0.4, 13.19], "base": -0.26 },
     { "name": "frame_mareas_large", "triangles": 5000, "low": 1200, "box": [20.42, 0.4, 13.19], "base": -0.26 },
     { "name": "table|hall", "triangles": 20000, "together": "table and hall" },
@@ -61,12 +65,12 @@
   "textureLow": 1024,
   "downloadKB": { "low": 2200, "high": 6000 },
   "tables": {
-    "3 and 4 players": { "without": ["sea_large", "voyages", "caravanas", "mareas", "mareas_sea"] },
-    "5 and 6 players": { "without": ["voyages", "caravanas", "mareas", "mareas_sea"] },
-    "mareas": { "without": ["sea_large", "voyages", "caravanas"], "why": "its harbours are in sea" },
-    "caravanas, up to 4 players": { "without": ["sea_large", "voyages", "mareas", "mareas_sea"], "high": 6400, "why": "the whole table and the pieces of five scenarios" },
-    "caravanas, 5 and 6 players": { "without": ["voyages", "mareas", "mareas_sea"], "high": 7100, "why": "the table of 5 and 6 leaves 90 KB of its 6000 for an expansion" },
-    "voyages": { "without": ["sea", "sea_large", "caravanas", "mareas", "mareas_sea"], "why": "no harbours, and no shore or rim that fits 51 or 65 hexagons: what is left here is for a water of their own" }
+    "3 and 4 players": { "without": ["sea_large", "voyages", "voyages_sea", "voyages_shore", "caravanas", "mareas", "mareas_sea"] },
+    "5 and 6 players": { "without": ["voyages", "voyages_sea", "voyages_shore", "caravanas", "mareas", "mareas_sea"] },
+    "mareas": { "without": ["sea_large", "voyages", "voyages_sea", "voyages_shore", "caravanas"], "why": "its harbours are in sea" },
+    "caravanas, up to 4 players": { "without": ["sea_large", "voyages", "voyages_sea", "voyages_shore", "mareas", "mareas_sea"], "high": 6400, "why": "the whole table and the pieces of five scenarios" },
+    "caravanas, 5 and 6 players": { "without": ["voyages", "voyages_sea", "voyages_shore", "mareas", "mareas_sea"], "high": 7100, "why": "the table of 5 and 6 leaves 90 KB of its 6000 for an expansion" },
+    "voyages": { "without": ["sea", "sea_large", "caravanas", "mareas", "mareas_sea"], "why": "no harbours, and a sea and a shore of its own" }
   },
   "familyKB": { "low": 450, "high": 1200 }
 }
