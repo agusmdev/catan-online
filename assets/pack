@@ -41,7 +41,7 @@ URL = "/assets/art"
 # ---- what goes where ----
 SHEETS = {"board": ("tiles/", "tokens/", "ports/", "pieces/"), "dice": ("dice/",), "page": ("board/page",), "page_large": ("board/page-large",), "table": ("board/table",)}
 # Art that only the games of an expansion load: a sheet with its name, and these pictures.
-EXPANSIONS = {"murallas": ["murallas/*", "icons/murallas", "resources/tile", "resources/ale", "resources/steel"], "voyages": ["voyages/*", "icons/voyages"]}
+EXPANSIONS = {"murallas": ["murallas/*", "icons/murallas", "resources/tile", "resources/ale", "resources/steel"], "voyages": ["voyages/*", "icons/voyages"], "caravanas": ["cards/chronicle-*", "cards/back-chronicle", "awards/bridge-keeper"]}
 SHEETS |= {name: (f"{name}/",) for name in EXPANSIONS}
 SHEET_WIDTH = 1024  # px at 1x
 GAP = 4  # empty px at 1x around a sprite, so that a scaled-down sheet never shows its neighbour
@@ -51,7 +51,7 @@ FIRST_VIEW_ART = ["icons/sheet", "crests/shield-*", "crests/seal-*", "resources/
 AFTER_FIRST_VIEW = ["cards/*", "awards/*"]  # plus the dice
 
 # ---- limits in KB as sent: WebP as it is, the rest with gzip ----
-SVG_LIMIT = {"cards": 4, "awards": 3, "avatars": 2.5, "crests": 2, "emblem": 1.5, "resources": 1, "icons": 4, "murallas": 4, "voyages": 2}
+SVG_LIMIT = {"cards": 4, "awards": 3, "avatars": 2.5, "crests": 2, "emblem": 1.5, "resources": 1, "icons": 4, "murallas": 4, "voyages": 2, "scenarios": 2.5}
 ART_LIMIT = {"1x": 380, "2x": 750}
 EXPANSION_LIMIT = {"1x": 230, "2x": 420}  # its sheet and its pictures, on top of the first view
 PART_LIMIT = {"fonts": 80, "engine.wasm": 300, "JavaScript and CSS": 700}
