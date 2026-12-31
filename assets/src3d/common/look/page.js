@@ -159,11 +159,66 @@ function game(low, time) {
   }
   for (const n of nodes.keys()) if (/^(frame_|coast)/.test(n) && !n.endsWith('_low')) put(scene, n, 0, 0)
   if (nodes.has('die')) for (const [x, turn] of [[-0.3, 0.4], [0.25, -0.7]]) put(scene, x > 0 && nodes.has('die_red') ? 'die_red' : 'die', x + 3.6, 4.6, { y: 0, turn })
-  const others = [...nodes.keys()].filter(n => !/^(terrain_|token|road|settlement|city|robber|port_|table|hall|sea|coast|frame_|die|flame|candle|tankard|map|dicecup|coins|nuts|chairs)/.test(n))
+  const others = [...nodes.keys()].filter(n => !/^(terrain_|token|road|settlement|city|robber|port_|table|hall|sea|coast|frame_|die|flame|candle|tankard|map|dicecup|coins|nuts|chairs|tile_|wharf|voyager|crew_marker|cargo_|raider)/.test(n))
   others.forEach((name, i) => {
     put(scene, name, (i - (others.length - 1) / 2) * 0.7, 4.75, { y: -0.11 })
     for (const hex of [3, 9, 15]) put(scene, name, spot(board.hexes[hex])[0] + 0.42 + i * 0.3, spot(board.hexes[hex])[1] + 0.1)
   })
+  return scene
+}
+
+/** A table of the voyages: villages and sites among known terrains, with ships in the water between them. Of the
+ * other families only the land and the pieces are here: this map has no water, shore or rim of its own yet. */
+const VOYAGES = [
+  ['tile_uncharted', 'tile_village_tirrun', 'terrain_mountains_a', 'tile_den'],
+  ['tile_uncharted', 'tile_uncharted', '', 'tile_village_veluma', 'terrain_forest_a'],
+  ['tile_village_nerevi', '', 'terrain_pasture_a', '', 'tile_grove', 'tile_uncharted'],
+  ['terrain_fields_a', 'terrain_hills_a', '', 'tile_village_oskani', 'terrain_desert_a'],
+  ['terrain_forest_b', 'tile_infirmary', '', 'terrain_fields_b'],
+]
+function voyages() {
+  const scene = new THREE.Scene()
+  const at = (row, i) => [(i - (VOYAGES[row].length - 1) / 2) * 2 * SX, (row - 2) * 1.5]
+  const corner = (row, i, k) => [at(row, i)[0] + Math.cos((k * Math.PI) / 3 + Math.PI / 6), at(row, i)[1] + Math.sin((k * Math.PI) / 3 + Math.PI / 6)]
+  VOYAGES.forEach((names, row) =>
+    names.forEach((name, i) => {
+      if (!name) return
+      const [x, z] = at(row, i)
+      put(scene, name, x, z, { turn: name === 'tile_uncharted' ? ((row * 2 + i) * Math.PI) / 3 : 0 })
+      if (/^terrain_(?!desert)/.test(name)) put(scene, 'token', x, z, { y: 0.01 })
+    }),
+  )
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), plain('#1d5a7c', 0.32))
+  sea.position.y = -0.1
+  sea.receiveShadow = true
+  scene.add(sea)
+  const pieces = [['wharf', 2, 2, 0, 'blue'], ['wharf', 2, 2, 3, 'red'], ['settlement', 2, 2, 5, 'orange'], ['wharf', 3, 1, 5, 'white'], ['settlement', 3, 0, 1, 'blue'], ['city', 4, 0, 5, 'red'], ['wharf', 4, 3, 3, 'orange'], ['settlement', 4, 3, 5, 'white']]
+  for (const [name, row, i, k, colour] of pieces) put(scene, name, ...corner(row, i, k), { colour })
+  put(scene, 'road', at(2, 2)[0] + SX / 2, at(2, 2)[1] - 0.75, { turn: -Math.PI / 6, colour: 'orange' })
+  const holds = [[0.03, 0.066, 0.018], [-0.055, 0.066, 0.018], [-0.14, 0.066, 0.018]]
+  const ship = (row, i, dx, dz, turn, colour, cargo = []) => {
+    const [x, z] = at(row, i)
+    const holder = put(scene, 'voyager', x + dx, z + dz, { y: -0.1, turn, colour })
+    for (const [name, hold] of cargo) {
+      const spot = name === 'cargo_settlers' ? [(holds[hold][0] + holds[hold + 1][0]) / 2, holds[0][1], holds[0][2]] : holds[hold]
+      if (!holder || !nodes.has(name)) continue
+      const thing = copy(name)
+      thing.position.set(...spot)
+      holder.add(thing)
+    }
+  }
+  const crew = [['cargo_crew', 0], ['cargo_crate', 1], ['cargo_bloom', 2]]
+  ship(2, 1, 0.05, 0.36, 0.15, 'red', [['cargo_settlers', 0], ['cargo_crate', 2]])
+  ship(2, 1, -0.28, -0.1, -0.2, 'white', [['cargo_crate', 0], ['cargo_crate', 1]])
+  ship(2, 3, -0.3, 0.3, 0, 'blue', crew)
+  ship(2, 3, 0.28, 0.42, 0.3, 'orange', [['cargo_settlers', 0]])
+  ship(2, 3, 0.3, -0.12, Math.PI, 'red', [['cargo_bloom', 0], ['cargo_bloom', 1]])
+  // six on one hexagon, the most there can be
+  for (const [k, colour] of ['blue', 'red', 'orange', 'white', 'blue', 'red'].entries()) ship(3, 2, (k % 2) * 0.56 - 0.28, Math.floor(k / 2) * 0.42 - 0.42, 0, colour, k % 2 ? crew.slice(0, 2) : [['cargo_settlers', 1]])
+  put(scene, 'raider', at(1, 2)[0], at(1, 2)[1] + 0.05, { y: -0.1, turn: 0.2 })
+  ship(4, 2, 0.1, 0.25, 0.1, 'white', crew.slice(1))
+  const [dx, dz] = at(0, 3)
+  for (const [k, colour] of ['blue', 'red', 'white'].entries()) put(scene, 'crew_marker', dx - 0.5 + k * 0.1, dz + (k % 2) * 0.09 - 0.03, { colour })
   return scene
 }
 
@@ -184,9 +239,9 @@ function shoot(scene, camera, width, height, ratio) {
   return renderer.domElement.toDataURL('image/png')
 }
 
-/** views: [{ width, height, ratio, zoom, at }]. One scene for all of them. */
-export function board3d(time, views, low) {
-  const scene = game(low, time)
+/** views: [{ width, height, ratio, zoom, at }]. One scene for all of them. map: 'voyages' for the table of that expansion. */
+export function board3d(time, views, low, map) {
+  const scene = map === 'voyages' ? voyages() : game(low, time)
   light(scene, time, { shadow: 2048, level: low ? 'low' : 'high' })
   const pictures = views.map(({ width, height, ratio = 1, zoom = 1, at = [0, 0, 0.45] }) =>
     shoot(scene, aim(width, height, [10.6 / zoom, 9.4 / zoom], at), width, height, ratio),
