@@ -56,7 +56,7 @@ The choice goes from the room (`RoomSettings.expansion`) to `games.expansion` an
 | `MainButtons`, `Shop` | In the action phase: beside the end of the turn, and under the panel for building |
 | `SeatNote` | What belongs to a player, on their plate and in its details |
 | `Layer`, `flat` | The flat board: what lies on the tiles and on the roads, what stands among the buildings, and other pictures for a road or a building. `flat.art` names its sheet in `assets/pack` |
-| `describe`, `placeOf`, `cardsOf`, `isMinor`, `sound` | The board in words, the ring of the replay, cards that fly, news that can wait, and its sounds |
+| `describe`, `placeOf`, `cardsOf`, `drawnOf`, `isMinor`, `sound` | The board in words, the ring of the replay, cards that fly, a card in place of the dice, news that can wait, and its sounds |
 
 What a board needs to know is plain data in one place (`thingsOf` in `caravanas/things.ts`), so that the flat board, the 3D board and the words cannot disagree. An expansion with `flat` and no 3D board is always played flat.
 

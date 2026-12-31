@@ -13,7 +13,7 @@ import type {
 } from '@/lib/engine/contract'
 import type { Who } from '@/i18n/es/status'
 import type { RoomSettings } from '@/lib/socket/messages'
-import type { ArtExpansion, Density, SpriteName } from '@/lib/art'
+import type { ArtExpansion, Density, PictureName, SpriteName } from '@/lib/art'
 import type { LoggedMove } from '@/lib/socket/machine'
 import type { Play } from '@/features/game/screen/table'
 
@@ -136,6 +136,8 @@ export interface Expansion<Type extends ExpansionType> {
   placeOf?(event: Of<ExpansionEvent, Type>): (Place & { isNew?: boolean }) | null
   /** Cards that came from the supply, or went there. They are seen to fly. */
   cardsOf?(event: Of<ExpansionEvent, Type>): { seat: Seat; card: Resource; isLost?: boolean }[]
+  /** The picture of the card that this event drew in place of the dice, which stand on it. */
+  drawnOf?(event: Of<ExpansionEvent, Type>): PictureName | null
   /** Little news: said aloud only when there is time for it. */
   isMinor?(event: Of<ExpansionEvent, Type>): boolean
   sound?: {

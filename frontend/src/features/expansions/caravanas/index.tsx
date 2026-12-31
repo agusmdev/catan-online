@@ -11,7 +11,7 @@ import { RoomOptions } from './RoomOptions'
 import { SeatNote } from './SeatNote'
 import { actor, sentence } from './sentence'
 import { Shop } from './Shop'
-import { Sign } from './signs'
+import { chroniclePicture, Sign } from './signs'
 
 const text = t.caravanas
 /** Only its games download them. */
@@ -73,6 +73,8 @@ export const caravanas: Expansion<'caravanas'> = {
   describe,
   placeOf: ({ event }) => placeOf(event),
   cardsOf: ({ event }) => cardsOf(event),
+  drawnOf: ({ event }) =>
+    event.type === 'chronicle_drawn' ? chroniclePicture(event.event ?? 'quiet') : null,
   isMinor: ({ event }) => isMinor(event),
   sound: { pack: 'caravanas', of: ({ event }) => soundOf(event) },
 }

@@ -14,6 +14,7 @@ import {
 import { layoutOf, type Place } from '@/features/board/geometry'
 import { partsOf } from '@/features/expansions/registry'
 import type { Paper } from '@/features/board3d/motion/story'
+import type { PictureName } from '@/lib/art'
 import type { GameStep } from '@/lib/socket/hooks'
 
 /** In ms. With the longest row of cards, a roll and what it gives take 1.2 s. */
@@ -30,6 +31,8 @@ export const TIME = {
   longestRow: 300,
   piece: 240,
   award: 850,
+  /** A card in place of the dice: its picture needs a little longer than a number. */
+  drawn: 1200,
   victory: 1200,
   fade: 160,
 }
@@ -40,6 +43,8 @@ export type Spot = { hex: Hex } | { seat: Seat; card?: Resource } | 'board'
 export type Scene =
   /** `stays`: these dice are also the ones that lie on the table afterwards. */
   | { kind: 'dice'; seat: Seat; dice: Dice; stays: boolean }
+  /** A card of an expansion that took the place of the dice, with their numbers on it. */
+  | { kind: 'drawn'; seat: Seat; dice: Dice; picture: PictureName }
   /** `card` is null when this viewer may not know it. `order` is its place in the row. */
   | { kind: 'card'; card: Resource | null; from: Spot; to: Spot; order: number; afterDice: boolean }
   /** `own`: it already stands there, as the player's pending piece. */
@@ -112,6 +117,7 @@ export function scenesOf({ events, origin, view }: MoveStep, me: Seat | null): S
     ({ type }) => type === 'dice_rolled' || type === 'first_player_rolled'
   )
   let order = 0
+  let picture: PictureName | null = null
   let built: Corner | undefined
 
   const card = (card: Resource | null, from: Spot, to: Spot) =>
@@ -129,6 +135,7 @@ export function scenesOf({ events, origin, view }: MoveStep, me: Seat | null): S
       case 'first_player_rolled':
       case 'dice_rolled': {
         const { seat, dice } = event
+        if (picture) return scenes.push({ kind: 'drawn', seat, dice, picture })
         const stays = event.type === 'dice_rolled' || seat === me
         return scenes.push({ kind: 'dice', seat, dice, stays })
       }
@@ -153,6 +160,7 @@ export function scenesOf({ events, origin, view }: MoveStep, me: Seat | null): S
         return piece(event.seat, { at: 'corner', id: event.corner })
       case 'expansion': {
         const parts = partsOf(event.event)
+        picture = parts.drawnOf?.(event.event) ?? picture
         for (const { seat, card: resource, isLost } of parts.cardsOf?.(event.event) ?? []) {
           const own = { seat, card: resource }
           card(resource, isLost ? own : 'board', isLost ? 'board' : own)
@@ -188,6 +196,7 @@ export const toldBy = (scenes: Scene[]) =>
     ...scenes.map(scene => {
       switch (scene.kind) {
         case 'dice':
+        case 'drawn':
           return TIME.cardsAfterDice
         case 'card':
           return cardDelay(scene.order, scene.afterDice) + TIME.card * 0.88

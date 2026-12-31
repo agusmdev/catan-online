@@ -51,6 +51,10 @@ export const Emblem = ({
   />
 )
 
+/** `quiet` when nothing else happens. */
+export const chroniclePicture = (event: ChronicleEvent | 'quiet') =>
+  `cards/chronicle-${code(event)}` as PictureName
+
 /** The card of an event of the chronicles, 2:3. */
 export const ChronicleCard = ({
   event,
@@ -60,7 +64,7 @@ export const ChronicleCard = ({
   className?: string
 }) => (
   <img
-    src={pictureUrl(`cards/chronicle-${code(event)}` as PictureName)}
+    src={pictureUrl(chroniclePicture(event))}
     alt=""
     draggable={false}
     className={cn('art block aspect-2/3 w-10 shrink-0', className)}

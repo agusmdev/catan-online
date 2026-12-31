@@ -202,7 +202,7 @@ export class Stage {
   play(scenes: Scene[]) {
     this.hurry()
     if (scenes.length === 0) return
-    const hasDice = scenes.some(({ kind }) => kind === 'dice')
+    const hasDice = scenes.some(({ kind }) => kind === 'dice' || kind === 'drawn')
     // Several moves in one go: nobody saw the scenes of the first ones, so they never start.
     const old = this.shown.filter(
       ({ id, kind }) => this.started.has(id) && !(hasDice && kind === 'dice')
