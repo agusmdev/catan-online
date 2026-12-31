@@ -107,6 +107,17 @@ def painted():
     return out
 
 
+def only(pictures, strips):
+    """The sheet with nothing but these strips: plain areas cost no download."""
+    top, out = 0, [p.copy() for p in pictures[:3]]
+    for name, high in paint.STRIPS.items():
+        if name not in strips:
+            for p in out:
+                p[top:top + high] = p[top:top + high].mean(axis=(0, 1))
+        top += high
+    return [*out, *pictures[3:]]
+
+
 def save(rows, path):
     im = image(path.name, rows, True)
     im.filepath_raw, im.file_format = str(path), "PNG"
@@ -133,7 +144,7 @@ def export(shapes, pictures, draft, family):
         export_normals=True, export_texcoords=True, export_tangents=False, export_animations=False,
         export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_active_vertex_color_when_no_material=False,
     )
-    (out / "family.json").write_text(json.dumps(dict(family=family, size=SIZES[family] // (2 if draft else 1), doubleSided=False, limitKB=None, draft=draft)))
+    (out / "family.json").write_text(json.dumps(dict(family=family, size=SIZES[family] // (2 if draft else 1), doubleSided=False, limitKB=None, lowApart=family == "mareas_sea", draft=draft)))
 
 
 # Side of the atlas. The boards of Mareas are seen from further away, and are loaded on top of `sea`.
@@ -179,7 +190,7 @@ def main(family="sea"):
         for size in coast.MAREAS:
             make[f"sea_mareas_{size}"] = lambda size=size: coast.open_sea(size)
             for tail, lo in (("", False), ("_low", True)):
-                make[f"frame_mareas_{size}{tail}"] = lambda size=size, lo=lo: coast.frame(lo, coast.mareas_corner(size), cuts=2, petals=16)
+                make[f"frame_mareas_{size}{tail}"] = lambda size=size, lo=lo: coast.frame(lo, coast.mareas_corner(size), cuts=1, petals=16)
     shapes = {}
     for name, f in make.items():
         s = shapes[name] = f()
@@ -196,6 +207,8 @@ def main(family="sea"):
         print("SPOTS", *(tuple(round(v, 2) for v in p) for p in coast.quiet_spots()))
     if a.check:
         return
+    if family == "mareas_sea":
+        pictures = only(pictures, {"water", "braid", "rope", "oak", "gilt"})
     if not a.shot:
         export(shapes, pictures, a.draft or bool(a.only), family)
         clock("export")

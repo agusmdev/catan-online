@@ -191,7 +191,7 @@ export async function check(only: string[] = []) {
       lines.push(`${name} ${shape.triangles}`)
       const painted = node.getMesh()?.listPrimitives().some(p => p.getMaterial()?.getName() === 'player')
       if (rule?.player && !painted) say(`${name} has no part with the material player`)
-      if (rule?.tile && !low && !name.endsWith('_low') && !nodes.some(n => n.getName() === `${name}_low`)) say(`${name} has no ${name}_low`)
+      if (rule?.tile && low && !name.endsWith('_low')) say(`${name} has no ${name}_low`)
     }
     const lights = new Set<Texture>() // one small picture more for what burns by night
     for (const material of root.listMaterials()) {

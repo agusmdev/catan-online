@@ -15,11 +15,15 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffe
 document.body.append(renderer.domElement)
 const nodes = new Map() // name: object with its meshes
 let board
+let waves
 const hall = {} // light: numbers. day, night: { environment, room }
 
 export async function start(boardJson, folder) {
   board = boardJson
   hall.light = await (await fetch(`${folder}/hall_light.json`)).json()
+  waves = await new THREE.TextureLoader().loadAsync(`${folder}/water_normal.webp`)
+  waves.wrapS = waves.wrapT = THREE.RepeatWrapping
+  waves.channel = 1
   for (const time of ['day', 'night']) {
     const { environment, room } = hall.light[time]
     hall[time] = { environment: await new HDRLoader().loadAsync(`${folder}/${environment.file}`), room: await new THREE.TextureLoader().loadAsync(`${folder}/${room}`) }
@@ -213,7 +217,7 @@ function archipelago(low, time, size) {
   const hex = (r, c) => hexes[starts[r] + c]
   const side = (r, c, k) => {
     const [h, a] = [hex(r, c), (k * Math.PI) / 3]
-    return { x: h.x + SX * Math.cos(a), z: h.z + SX * Math.sin(a), turn: -(a + Math.PI / 2), isOpen: !landAt(h.x, h.z) && !landAt(h.x + 2 * SX * Math.cos(a), h.z + 2 * SX * Math.sin(a)) }
+    return { x: h.x + SX * Math.cos(a), z: h.z + SX * Math.sin(a), turn: Math.PI / 2 - (k % 3) * (Math.PI / 3), isOpen: !landAt(h.x, h.z) && !landAt(h.x + 2 * SX * Math.cos(a), h.z + 2 * SX * Math.sin(a)) }
   }
   const last = size === 'small' ? 4 : 5
   for (const [r, c, k, colour] of [[3, 5, 0, 'blue'], [3, 5, 1, 'blue'], [3, 5, 5, 'orange'], [2, 5, 2, 'red'], [2, 5, 3, 'red'], [2, 5, 0, 'white'], [last, 4, 0, 'white'], [last, 4, 1, 'red'], [5, 2, 3, 'orange'], [6, 2, 0, 'blue'], [6, 2, 5, 'blue'], [0, 3, 1, 'red'], [0, 3, 2, 'white']]) {
@@ -238,7 +242,18 @@ function archipelago(low, time, size) {
     put(scene, `port_${kind}`, px, pz, { turn })
     if (nodes.has('port_sign')) put(scene, 'port_sign', px + Math.sin(turn) * 0.15, pz + Math.cos(turn) * 0.15, { y: 0.5 }).rotation.x = -0.5
   }
-  put(scene, `sea_mareas_${size}`, 0, 0)
+  put(scene, `sea_mareas_${size}`, 0, 0).traverse(o => {
+    if (!o.isMesh) return
+    // As Water in Room.tsx: moving waves, and duller than the file, or every wave is a spark.
+    const at = o.geometry.getAttribute('position')
+    const uv = new Float32Array(at.count * 2)
+    for (let i = 0; i < at.count; i++) uv.set([at.getX(i) / 1.6, at.getZ(i) / 1.6], i * 2)
+    o.geometry.setAttribute('uv1', new THREE.BufferAttribute(uv, 2))
+    o.material = o.material.clone()
+    o.material.roughness = 2.1
+    o.material.normalScale.setScalar(0.45)
+    if (!low) o.material.normalMap = waves
+  })
   put(scene, `frame_mareas_${size}`, 0, 0)
   put(scene, 'table', 0, 0)
   if (nodes.has('hall') && !low) plainly(put(scene, 'hall', 0, 0), { map: hall[time].room })
