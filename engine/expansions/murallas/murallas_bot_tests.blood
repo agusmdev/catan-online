@@ -122,3 +122,14 @@ test "O-BOT-1 and R-EDICT-3: a hard bot takes the masons away from who would win
     })
     assert state.points(1) == 12 && calm != .Some(.Expansion(.Murallas(.Proclaim(.Masons)))) && murallas_test_hard(state) == .Some(.Expansion(.Murallas(.Proclaim(.Masons))))
 }
+
+test "O-BOT-1 and R-EDICT-6: a bot counts on no good of a feast that the supply does not have" {
+    let state = murallas_test_main()
+    // One tile is left, no steel, and no ale but what the feast costs.
+    murallas_test_give(mut state, 1, [0, 0, 0, 0, 0, 13, 14, 14])
+    let supply = views_public(state).supply
+    let price = cards_of(.Ale, 1)
+    assert murallas_bot_feast(supply, price, [.Tile, .Tile]) == cards_of(.Tile, 1)
+    assert murallas_bot_feast(supply, price, [.Tile, .Ale]) == cards_of(.Tile, 1).plus(price) && murallas_bot_feast(supply, price, [.Ale, .Ale]) == price
+    assert murallas_bot_feast(supply, price, [.Steel, .Steel]).is_empty()
+}

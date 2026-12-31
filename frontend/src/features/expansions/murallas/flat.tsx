@@ -5,7 +5,7 @@ import type { SpriteName } from '@/lib/art'
 import type { PublicView } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 import type { Expansion, FlatParts, Standing } from '../parts'
-import { citiesOf, murallasOf, siegeOf } from './facts'
+import { citiesOf, murallasOf, namedOf, siegeOf } from './facts'
 import { Banners } from './Banners'
 import { besideCity, FROM } from './places'
 import { QuarterSign, Sign } from './signs'
@@ -60,7 +60,7 @@ function Above({ view, placing }: LayerProps) {
   const all = murallasOf(view)
   if (!all) return null
   const { cornerPoints } = layoutOf(view.board)
-  const { target } = all.raid
+  const target = namedOf(view)
   const seat = chooser(view)
   const chosen =
     seat !== null && placing?.startsWith(FROM)

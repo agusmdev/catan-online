@@ -174,10 +174,14 @@ export interface Siege {
   ground: Hex[]
 }
 
+/** The city that the raid has named, or null: also once the game is over, when nothing comes any more. */
+export const namedOf = (view: PublicView) =>
+  isOver(view) ? null : (murallasOf(view)?.raid.target ?? null)
+
 /** The city that the raid has named, and what an attack would do now. */
 export function siegeOf(view: PublicView): Siege | null {
   const all = murallasOf(view)
-  const corner = all?.raid.target ?? null
+  const corner = namedOf(view)
   const owner = corner === null ? undefined : view.buildings[corner]?.seat
   if (!all || corner === null || owner === undefined) return null
   const city = cityAt(view, all, corner, owner)

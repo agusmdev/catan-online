@@ -15,6 +15,7 @@ import {
   isOver,
   isTurnOf,
   murallasOf,
+  namedOf,
   roundDays,
   siegeOf,
   type City,
@@ -397,7 +398,7 @@ function Everybody({ all, view, names, me }: PartProps) {
 /** One city in a line: whose, where, and what it has. */
 function CityLine({ view, city }: { view: PublicView; city: City }) {
   const { corner, seat, isRuin, hasWall, quarters, landmark, splendour } = city
-  const isNamed = !isOver(view) && murallasOf(view)?.raid.target === corner
+  const isNamed = namedOf(view) === corner
   return (
     <div className="flex items-start gap-2">
       <Crest colour={view.players[seat].colour} seal labelled className="h-6" />
@@ -432,7 +433,7 @@ function CityLine({ view, city }: { view: PublicView; city: City }) {
 function Brief({ all, view, names, me, last, advice }: PartProps) {
   const { campaign, day } = all.raid
   const isLargeText = useIsLargeText()
-  const siege = isOver(view) ? null : siegeOf(view)
+  const siege = siegeOf(view)
   const left = RULES.attackDay - day
   const perRound = roundDays(view)
   const whole = advice && adviceText(advice, seat => whoIs(names, me, seat))
@@ -442,6 +443,11 @@ function Brief({ all, view, names, me, last, advice }: PartProps) {
     return (
       <span className="min-w-0 flex-1 text-sm leading-tight">
         {text.home} <span className="font-bold">{text.goal(all.points_to_win)}.</span>
+        {last && (
+          <span className={cn('block text-xs font-bold', last.held ? 'text-success' : 'text-link')}>
+            {text.resultShort(whoIs(names, me, last.seat), last.held, last.strength, last.defence)}
+          </span>
+        )}
       </span>
     )
   }

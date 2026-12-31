@@ -71,6 +71,21 @@ function couldBring(view: PublicView, me: Seat, ground: readonly number[]): Fres
     .slice(0, ground.filter(isFree).length)
 }
 
+/** The most ranks that could join on the ground before this attack, with all the time and cards. */
+function roomFor(view: PublicView, me: Seat, ground: readonly Hex[]): number {
+  const own = bannersOf(view, me)
+  const isOn = (hex: Hex) => own.some(banner => banner.hex === hex)
+  // No banner rises before the city has held, and a new one begins with rank 2 at best (R-BAN-2, R-BAN-6).
+  const ranks = [
+    ...own.filter(({ hex }) => !ground.includes(hex)).map(({ rank }) => rank),
+    ...Array.from({ length: RULES.banners - own.length }, () => 2),
+  ]
+  return ranks
+    .sort((a, b) => b - a)
+    .slice(0, ground.filter(hex => !isOn(hex)).length)
+    .reduce((sum, rank) => sum + rank, 0)
+}
+
 const sumOf = (all: readonly { rank: number }[]) => all.reduce((sum, { rank }) => sum + rank, 0)
 
 /**
@@ -166,9 +181,9 @@ function ownWays(
     const steel = edictCost(view, me, 'ambush')
     const has = hand?.[GOOD_OF.watch] ?? 0
     found.push({ type: 'ambush', value: RULES.ambush, canPay: !hand || has >= steel })
-    // Both are paid with the same good, and the ambush is worth more.
+    // Both are paid with the same good, and the ambush is worth more. With the quarter it is cheaper.
     const watch = found.find(({ type }) => type === 'watch')
-    const both = steel + (quarterCost(view, city, 'watch')[GOOD_OF.watch] ?? 0)
+    const both = RULES.edictCost + (quarterCost(view, city, 'watch')[GOOD_OF.watch] ?? 0)
     if (now && watch && has >= steel && has < both) watch.canPay = false
   }
   found.sort((a, b) => Number(b.canPay) - Number(a.canPay))
@@ -201,6 +216,8 @@ function waysTo(missing: number, found: readonly Way[], banners: number): Ways |
       way.type === 'banner' || way.type === 'recruit' ? { type: 'banners', value: banners } : way
   )
   const ways = fewest(missing, found) ?? fewest(missing, withMore)
+  // The quarter comes first: it makes the ambush cheaper.
+  ways?.sort((a, b) => Number(b.type === 'watch') - Number(a.type === 'watch'))
   return ways && { ways, isAll: true }
 }
 
@@ -246,10 +263,11 @@ function forRival(view: PublicView, me: Seat, siege: Siege, now?: ResourceCounts
     .filter(({ seat }) => seat !== me && seat !== city.seat)
     .map(({ seat, ranks }) => ranks + (order(seat) < order(me) ? 1 : 0))
   const ranks = Math.max(1, strength - defence, ...toLead.map(needed => needed - mine))
-  const most = now ? sumOf(canBring(view, me, ground, now)) : Infinity
-  return most >= ranks
-    ? { type: 'take_laurel', ranks, hasSome: mine > 0 }
-    : { type: 'too_far', ranks, most }
+  if (now) {
+    const most = sumOf(canBring(view, me, ground, now))
+    if (most < ranks) return { type: 'too_far', ranks, most }
+  } else if (roomFor(view, me, ground) < ranks) return null
+  return { type: 'take_laurel', ranks, hasSome: mine > 0 }
 }
 
 /** The parts of a turn that the player has before the attack that the next round may bring (R-RAID-2). */

@@ -790,6 +790,31 @@ test.describe('a real game on a wide table', () => {
     await expect(page.getByText(advice.save(ways, true, true))).toBeVisible()
     await goOn(own(3, { wood: 1 }))
     await expect(page.getByText(advice.save(ways, true, true))).toBeVisible()
+    // Two steel are enough for both: the quarter comes first and makes the edict cheaper.
+    await goOn(state => {
+      own(5, { steel: 2 })(state)
+      state.expansion.walls = [CITY.named]
+      state.expansion.quarters = { works: [], fair: [], watch: [] }
+      state.expansion.landmarks = { works: null, fair: null, watch: null }
+      state.expansion.board.watch = 'ambush'
+    })
+    const both = [
+      { type: 'watch' as const, value: 1 },
+      { type: 'ambush' as const, value: 2 },
+    ]
+    await expect(page.getByText(advice.save(both, true, true))).toBeVisible()
+
+    // A city on the coast with one hex has room for one banner of a player: 6 ranks never fit.
+    await goOn(state => {
+      last(3, 0)(state)
+      state.buildings[0] = state.buildings[25]
+      state.buildings[25] = null
+      state.expansion.raid.target = 0
+      state.expansion.walls = []
+      state.expansion.banners = [{ hex: 16, seat: 0, rank: 3 }]
+    })
+    await expect(page.getByText(words.siege.fallsShort(6))).toBeVisible()
+    await expect(page.getByText(/^(Si llevas|Para el laurel)/)).toHaveCount(0)
   })
 
   test('a city holds with the banners of another player, who takes the laurel', async ({
@@ -877,6 +902,11 @@ test.describe('a real game on a wide table', () => {
     await expect(page.getByText(/por ronda|con otra ronda/i)).toHaveCount(0)
     await expect(page.getByText(pending)).toHaveCount(0)
     await expect(page.getByText(words.cities.named)).toHaveCount(0)
+    await expect(page.locator('[data-named]')).toHaveCount(0)
+    // The results lie over the board.
+    const described = boardOf(page).getByRole('listitem', { includeHidden: true })
+    await expect(described.first()).toBeAttached()
+    await expect(described.filter({ hasText: /señalada/ })).toHaveCount(0)
   })
 
   test('after an attack that ends the game its result stays, and no other is announced', async ({
@@ -921,6 +951,10 @@ test.describe('a real game on a wide table', () => {
     await expect(page.getByRole('dialog', { name: t.game.screen.over.youWon })).toBeVisible({
       timeout: 25_000,
     })
+    // On a phone too the result of the last attack stays beside the end of the raid.
+    await page.setViewportSize(PHONE)
+    await expect(strip(page)).toContainText(words.siege.home)
+    await expect(strip(page)).toContainText(/(Resistió|Cayó) \(9 contra \d+\)/)
   })
 })
 

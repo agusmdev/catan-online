@@ -20,7 +20,7 @@ import { shared } from '@/features/board3d/shared'
 import { worldOf } from '@/features/board3d/world'
 import type { PublicView, Seat } from '@/lib/engine/contract'
 import type { Ghost3DProps, Layer3DProps, PieceSpot, Scene3D } from '../parts'
-import { citiesOf, isHome, murallasOf, siegeOf } from './facts'
+import { citiesOf, isHome, murallasOf, namedOf, siegeOf } from './facts'
 import {
   bannerKey,
   attackIn,
@@ -89,8 +89,9 @@ function laid(view: PublicView, models: Models): Groups {
   }
   put(groups, 'raid_track', { key: 'raid-track', ...trackStand(view) })
   if (!isHome(all)) put(groups, 'raid', { key: RAID, ...raidStand(view, all.raid.day) })
-  if (all.raid.target !== null) {
-    const stand = pennantStand(view, all.raid.target)
+  const target = namedOf(view)
+  if (target !== null) {
+    const stand = pennantStand(view, target)
     put(groups, 'raid_pennant', { key: 'raid-pennant', ...stand })
   }
   return groups
