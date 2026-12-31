@@ -551,7 +551,11 @@
 /* The state of a scenario ends above those tools, and what is longer scrolls. */
 .t3-table[data-layout='wide'] > [data-status] {
   align-self: stretch;
-  max-height: calc(100% - 13rem);
+  max-height: calc(100% - 10.75rem);
+}
+/* There is no other view to choose then, and the sound goes beside the zoom. */
+.t3-scene[data-layout='wide']:has(~ .t3-table > [data-status]) [data-board-tools='sound'] {
+  bottom: calc(13.5rem + 104px);
 }
 /* The sound is beside the view: the same row, one button further. */
 .t3-scene[data-layout='wide'] [data-board-tools='sound'] {

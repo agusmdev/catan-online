@@ -4,9 +4,10 @@ for the engine's bots, or a file of contracts/games. No endpoint can finish a ga
     cd ../backend && uv run python ../frontend/e2e/support/past-game.py DB_URL GAME USER_ID...
 
 The people sit from seat 0; "-" is a bot. With RULES_VERSION in the environment, the game says
-that it was played with those rules.
+that it was played with those rules. EXPANSION is the choice of an expansion, as JSON: then GAME is a seed.
 """
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -25,7 +26,8 @@ people = [None if user == "-" else user for user in users]
 if played.endswith(".json"):
     game = replay_a_recorded_game(played)
 else:
-    game = play_a_game(int(played), players=len(people))
+    expansion = json.loads(os.environ.get("EXPANSION", "null"))
+    game = play_a_game(int(played), players=len(people), expansion=expansion)
 db = Database(url)
 game_id = store(db, game, people, **columns)
 

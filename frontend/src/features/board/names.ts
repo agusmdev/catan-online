@@ -9,7 +9,8 @@ import { HEX_SIDES, layoutOf, type Place, type Point } from './geometry'
 
 const CORNER_SIDES = ['n', 'ne', 'se', 's', 'sw', 'nw'] as const
 
-function hexName(board: Board, hex: Hex): string {
+/** What the hex is, where its place in a row says which one. */
+export function hexName(board: Board, hex: Hex): string {
   const content = board.hexes[hex]
   if (content.type === 'land') return t.board.hex(content.terrain, content.number)
   if (content.type === 'fair') return t.board.hex('fair', content.number)

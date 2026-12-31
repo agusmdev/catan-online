@@ -1,7 +1,7 @@
 /** What each event of Mareas shows and sounds like, beside its sentence. */
 import type { Place } from '@/features/board/geometry'
-import type { SoundName } from '@/features/game/sound/files'
 import type { MareasEvent, Resource, Seat } from '@/lib/engine/contract'
+import type { MareasSound } from './sounds'
 
 export const SIGN = {
   ship_built: 'ship',
@@ -27,10 +27,10 @@ const SOUND = {
   lair_struck: 'lair-strike',
   lair_fallen: 'lair-falls',
   prize_won: 'prize',
-} as const satisfies Record<MareasEvent['type'], SoundName>
+} as const satisfies Record<MareasEvent['type'], MareasSound>
 
 /** The last strike sounds as the fall that comes with it. */
-export const soundOf = (event: MareasEvent): SoundName | null =>
+export const soundOf = (event: MareasEvent): MareasSound | null =>
   event.type === 'lair_struck' && event.left === 0 ? null : SOUND[event.type]
 
 export function placeOf(event: MareasEvent): Place | null {

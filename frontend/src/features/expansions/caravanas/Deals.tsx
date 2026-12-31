@@ -68,14 +68,15 @@ function Opens({
         disabled={play.busy}
         onClick={() => setOpen(true)}
       >
-        <Sign name={icon} className="size-6.5" />
+        {/* In px, as the painted ones beside it. */}
+        <Sign name={icon} className="size-[26px]" />
         {name}
       </Button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
           note={<NewsLine className="px-4 pb-2 sm:px-6" />}
           title={title}
-          className="max-h-[70dvh] md:mr-0 md:ml-auto md:max-h-dvh md:max-w-md md:rounded-r-none"
+          className="max-h-[70dvh] md:mr-0 md:ml-auto md:max-h-dvh md:max-w-md md:rounded-r-none xl:max-w-[22rem]"
           overlayClassName="bg-transparent"
         >
           {children}
@@ -107,7 +108,7 @@ function FairDeals({ play: { view, moves, busy, send } }: { play: Play }) {
           return (
             <li key={resource} className="flex flex-wrap items-center gap-2 py-2">
               <ResourceSign resource={resource} />
-              <p className="min-w-16 flex-1 leading-tight">
+              <p className="min-w-14 flex-1 leading-tight">
                 <span className="block font-bold">{t.game.resource[resource]}</span>
                 <span className="text-sm text-muted-foreground">
                   {act.held(view.own.resources[resource])}

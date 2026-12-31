@@ -4,12 +4,13 @@
  * Nothing ever waits here: a sound that cannot be heard at its moment is never heard. So the first
  * tap in a page, which is when a browser allows sound, brings no burst of old ones.
  */
-import { fileOf, HALL, FILES, SOUNDS, type PackName, type SoundName } from './files'
+import { HALL, FILES, SOUNDS, type SoundName, type SoundPack } from './files'
 import { getSoundSettings, subscribeToSound } from './settings'
 
 /** One sound that belongs to a move. */
 export interface Cue {
-  sound: SoundName
+  /** Of the base game, or of the pack of the expansion that is played. A name belongs to one pack. */
+  sound: SoundName | (string & {})
   /** In ms from the start of the move. */
   at: number
   /** 1 is as loud as it was made. */
@@ -39,7 +40,7 @@ export type Outcome =
 
 export interface Heard {
   id: number
-  sound: SoundName
+  sound: Cue['sound']
   outcome: Outcome
   /** `performance.now()`. */
   at: number
@@ -80,7 +81,9 @@ interface Voice {
   isOfScene: boolean
 }
 
-type File = keyof typeof FILES
+type File = keyof typeof FILES | 'pack'
+
+const isOfGame = (sound: string): sound is SoundName => Object.hasOwn(SOUNDS, sound)
 
 class Sounds {
   private context: AudioContext | null = null
@@ -96,12 +99,12 @@ class Sounds {
 
   private waiting = new Map<ReturnType<typeof setTimeout>, Cue>()
   private voices = new Set<Voice>()
-  private lastAt = new Map<SoundName, number>()
+  private lastAt = new Map<Cue['sound'], number>()
   private rest: ReturnType<typeof setTimeout> | undefined
   /** Tables on screen. Without one there is nothing to hear. */
   private tables = 0
   /** The sounds of the expansion that is played here, beside those of every game. */
-  private pack: PackName | null = null
+  private pack: SoundPack | null = null
   /** The game can be played, so its sounds may come now. */
   private isReady = false
 
@@ -122,7 +125,7 @@ class Sounds {
   /** There is Web Audio, and it could not start: no sound device, for example. */
   private isBroken = false
 
-  private note(sound: SoundName, outcome: Outcome) {
+  private note(sound: Cue['sound'], outcome: Outcome) {
     const heard = { id: ++this.lastId, sound, outcome, at: performance.now() }
     this.list = [...this.list, heard].slice(-KEPT)
     this.listeners.forEach(notify => notify())
@@ -146,8 +149,12 @@ class Sounds {
   // ---- The table comes and goes ----
 
   /** A table is on screen. Returns the function for when it leaves. */
-  open(pack: PackName | null = null): () => void {
+  open(pack: SoundPack | null = null): () => void {
     this.tables++
+    if (pack && pack.url !== this.pack?.url) {
+      this.data.delete('pack')
+      this.clips.delete('pack')
+    }
     this.pack = pack
     if (this.tables === 1) {
       // A tap ends with these. `pointerdown` allows no sound on a phone.
@@ -237,7 +244,7 @@ class Sounds {
     if (isHere && !this.context && (effects || turn || hall) && navigator.userActivation?.isActive)
       this.build()
     if (isHere && (effects || turn)) this.load('effects')
-    if (isHere && effects && this.pack) this.load(this.pack)
+    if (isHere && effects && this.pack) this.load('pack')
     if (isHere && hall) this.load('hall')
     const { context } = this
     if (!context) return
@@ -249,6 +256,8 @@ class Sounds {
   }
 
   // ---- Files ----
+
+  private fileOf = (sound: string): File => (isOfGame(sound) ? 'effects' : 'pack')
 
   private load(file: File) {
     if (this.clips.has(file) || this.loading.has(file)) return
@@ -264,7 +273,9 @@ class Sounds {
 
   private async fetch(file: File) {
     if (!this.data.has(file)) {
-      const answer = await fetch(FILES[file], { priority: 'low' })
+      const url = file === 'pack' ? this.pack?.url : FILES[file]
+      if (!url) return
+      const answer = await fetch(url, { priority: 'low' })
       if (!answer.ok) throw new Error(`HTTP ${answer.status}`)
       this.data.set(file, await answer.arrayBuffer())
     }
@@ -333,7 +344,7 @@ class Sounds {
   sample(sound: SoundName) {
     if (!this.canPlay) return this.note(sound, 'no_audio')
     if (!this.context) this.build()
-    const file = fileOf(sound)
+    const file = this.fileOf(sound)
     this.load(file)
     const asked = performance.now()
     const start = () => {
@@ -344,13 +355,13 @@ class Sounds {
     start()
   }
 
-  private whyNot(sound: SoundName, isSample: boolean): Outcome | null {
+  private whyNot(sound: Cue['sound'], isSample: boolean): Outcome | null {
     const { effects, turn } = getSoundSettings()
     if (!isSample && (sound === 'turn' ? !turn : !effects)) return 'off'
     if (isHidden() && sound !== 'turn') return 'hidden'
     if (!this.canPlay) return 'no_audio'
     if (!this.context) return 'blocked'
-    if (!this.clips.has(fileOf(sound))) return 'loading'
+    if (!this.clips.has(this.fileOf(sound))) return 'loading'
     const isSame = performance.now() - (this.lastAt.get(sound) ?? -SAME) < SAME
     return isSame || this.voices.size >= MOST_VOICES ? 'crowded' : null
   }
@@ -379,9 +390,11 @@ class Sounds {
 
   private start({ sound, strength = 1, rate = 1 }: Cue, isOfScene: boolean) {
     const { context, effects } = this
-    const clip = this.clips.get(fileOf(sound))
+    const clip = this.clips.get(this.fileOf(sound))
     if (!context || !effects || !clip) return
-    const { start, seconds } = SOUNDS[sound]
+    const place = isOfGame(sound) ? SOUNDS[sound] : this.pack?.sounds[sound]
+    if (!place) return
+    const { start, seconds } = place
     const source = context.createBufferSource()
     source.buffer = clip
     source.playbackRate.value = rate

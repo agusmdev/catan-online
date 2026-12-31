@@ -136,8 +136,8 @@ export function Shop({ play }: { play: Play }) {
               play={play}
               icon="charter"
               title={act.charterName}
-              about={`${act.charterAbout} ${panel.coins(table.coins[seat])}.`}
-              action={act.charterShort(price)}
+              about={act.charterAbout(price, table.coins[seat])}
+              action={act.charterShort}
               name={act.charter(price)}
               move={find(moves, 'buy_charter')[0]?.move}
               reason={
@@ -172,7 +172,7 @@ export function Shop({ play }: { play: Play }) {
           <CardRow
             play={play}
             icon="coin"
-            title={`${act.cards}. ${panel.coins(coins)}`}
+            title={act.cards(coins)}
             price={PRICE.cardCoins}
             have={coins}
             found={find(moves, 'buy_with_coins')}
@@ -205,7 +205,7 @@ export function Shop({ play }: { play: Play }) {
           <CardRow
             play={play}
             icon="gift"
-            title={`${act.favourCards}. ${panel.favours(favours)}`}
+            title={act.favourCards(favours)}
             price={PRICE.cardFavours}
             have={favours}
             found={find(moves, 'ask_favour')}

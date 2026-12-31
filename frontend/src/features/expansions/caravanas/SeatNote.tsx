@@ -21,8 +21,13 @@ const statsOf = (view: PublicView, seat: Seat, most: number) =>
     ))
 
 /** What a player has in this scenario, in the row of their numbers. */
-export const SeatNote = ({ view, seat }: { view: PublicView; seat: Seat }) =>
-  statsOf(view, seat, ON_PLATE)
+export const SeatNote = ({ view, seat }: { view: PublicView; seat: Seat }) => (
+  // Beside a low window one more row for each rival would push the reader's own place out of it. The
+  // strip over the plates opens the same numbers.
+  <span className="contents [.t3-table[data-layout='side']_.t3-stats_&]:hidden">
+    {statsOf(view, seat, ON_PLATE)}
+  </span>
+)
 
 /** All of it, where there is room. */
 export const SeatFacts = ({ view, seat }: { view: PublicView; seat: Seat }) => (

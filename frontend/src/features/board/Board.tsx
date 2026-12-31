@@ -336,6 +336,7 @@ export function Board({
                   density={density}
                   flat={flat}
                   view={view.public}
+                  placing={placingOf(targets, pending)}
                   replaced={[...targets, ...(pending ? [pending] : [])]
                     .filter(({ as }) => as === 'city')
                     .map(({ id }) => id)}

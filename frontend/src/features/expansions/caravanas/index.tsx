@@ -6,17 +6,19 @@ import { describe } from './describe'
 import { cardsOf, ICON, isMinor, placeOf, soundOf } from './events'
 import { flat, Layer } from './flat'
 import { Guide, RoomGuide } from './Guide'
+import { pieces } from './pieces'
 import { PhaseButtons } from './PhaseButtons'
 import { RoomOptions } from './RoomOptions'
 import { SeatNote } from './SeatNote'
 import { actor, sentence } from './sentence'
 import { Shop } from './Shop'
 import { chroniclePicture, Sign } from './signs'
+import { pack } from './sounds'
 
 const text = t.caravanas
 /** Only its games download them. */
-const Status = lazy(() => import('./Status'))
-const Bid = lazy(() => import('./Bid'))
+const Status = lazy(async () => ({ default: (await import('./panels')).Status }))
+const Bid = lazy(async () => ({ default: (await import('./panels')).Bid }))
 
 /** Trade, transport and the border (contracts/caravanas.md). */
 export const caravanas: Expansion<'caravanas'> = {
@@ -69,6 +71,7 @@ export const caravanas: Expansion<'caravanas'> = {
     Panel: Bid,
   },
   Layer,
+  pieces,
   flat,
   describe,
   placeOf: ({ event }) => placeOf(event),
@@ -76,5 +79,5 @@ export const caravanas: Expansion<'caravanas'> = {
   drawnOf: ({ event }) =>
     event.type === 'chronicle_drawn' ? chroniclePicture(event.event ?? 'quiet') : null,
   isMinor: ({ event }) => isMinor(event),
-  sound: { pack: 'caravanas', of: ({ event }) => soundOf(event) },
+  sound: { pack, of: ({ event }) => soundOf(event) },
 }

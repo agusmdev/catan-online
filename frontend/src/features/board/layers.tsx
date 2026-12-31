@@ -104,7 +104,7 @@ export function Roads({
     if (seat === null) return null
     const name =
       flat?.road?.(view, edge) ??
-      spriteOf(players, seat, colour => `pieces/road-${colour}-${edgeRuns[edge]}`)
+      ofPlayer(players, seat, colour => `pieces/road-${colour}-${edgeRuns[edge]}`)
     if (!name) return null
     return (
       <div key={edge} data-piece={`edge-${edge}`}>
@@ -114,16 +114,16 @@ export function Roads({
   })
 }
 
+/** The wharf comes in the sheet of its expansion. */
+const spriteOf = (piece: Piece, colour: Colour): SpriteName =>
+  piece === 'wharf' ? `voyages/wharf-${colour}` : `pieces/${piece}-${colour}`
+
 /** An expansion may have pieces of a seat that is no player (O-EXP). Only it can paint them. */
-const spriteOf = (
+const ofPlayer = (
   players: PublicPlayer[],
   seat: Seat,
   name: (colour: Colour) => SpriteName
 ): SpriteName | null => (seat < players.length ? name(players[seat].colour) : null)
-
-/** The wharf comes in the sheet of its expansion. */
-const pieceSprite = (piece: Piece, colour: Colour): SpriteName =>
-  piece === 'wharf' ? `voyages/wharf-${colour}` : `pieces/${piece}-${colour}`
 
 export function Buildings({
   board,
@@ -133,7 +133,9 @@ export function Buildings({
   replaced,
   flat,
   view,
+  placing,
 }: PiecesProps & {
+  placing: string | null
   buildings: readonly (Building | null)[]
   /** Corners whose settlement gives way to the mark of a city. */
   replaced: readonly Corner[]
@@ -144,7 +146,7 @@ export function Buildings({
     if (!building || replaced.includes(corner)) return []
     const name =
       flat?.building?.(view, corner) ??
-      spriteOf(players, building.seat, colour => pieceSprite(building.piece, colour))
+      ofPlayer(players, building.seat, colour => spriteOf(building.piece, colour))
     if (!name) return []
     const node = (
       <div key={corner} data-piece={`corner-${corner}`}>
@@ -154,7 +156,7 @@ export function Buildings({
     return [{ foot: cornerPoints[corner].y, node }]
   })
   if (!flat?.standing) return built.map(({ node }) => node)
-  const standing = flat.standing(view).map(({ key, foot, ...thing }) => ({
+  const standing = flat.standing(view, placing).map(({ key, foot, ...thing }) => ({
     foot,
     node: <Thing key={key} name={key} {...thing} density={density} />,
   }))
@@ -167,12 +169,16 @@ function Thing({
   sprites,
   at,
   count,
+  isLeaving,
   density,
 }: Omit<Standing, 'key' | 'foot'> & { name: string; density: Density }) {
   return (
     <div
       data-thing={thing}
-      className="absolute top-0 left-0 transition-transform duration-ui ease-in-out motion-reduce:transition-none"
+      className={cn(
+        'absolute top-0 left-0 transition-transform duration-ui ease-in-out motion-reduce:transition-none',
+        isLeaving && 'opacity-50'
+      )}
       style={{ transform: `translate(${at.x * UNIT}px, ${at.y * UNIT}px)` }}
     >
       {sprites.map(name => (

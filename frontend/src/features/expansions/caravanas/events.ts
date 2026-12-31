@@ -1,6 +1,5 @@
 /** What each event of Caravanas shows and sounds like, beside its sentence. */
 import type { Place } from '@/features/board/geometry'
-import type { SoundName } from '@/features/game/sound/files'
 import {
   RESOURCE_VALUES,
   type CaravanasEvent,
@@ -8,6 +7,7 @@ import {
   type Resource,
 } from '@/lib/engine/contract'
 import type { SignName } from './signs'
+import type { CaravanasSound } from './sounds'
 
 export const ICON: Record<CaravanasEvent['type'], SignName> = {
   chronicle_drawn: 'chronicle',
@@ -40,7 +40,7 @@ export const ICON: Record<CaravanasEvent['type'], SignName> = {
 }
 
 /** A sound says what kind of thing happened, also of a hidden one: every bid sounds alike. */
-export function soundOf(event: CaravanasEvent): SoundName | null {
+export function soundOf(event: CaravanasEvent): CaravanasSound | null {
   switch (event.type) {
     case 'chronicle_drawn':
       return 'chronicle'

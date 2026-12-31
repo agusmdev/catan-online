@@ -127,7 +127,7 @@ export const mareas = (terms: Terms) => {
         swap: `Mejor ${ship.a}`,
       },
       'ship-from': {
-        name: `Mover ${ship.a}`,
+        name: `${ship.title} ya ${ship.agree('colocad')}`,
         ask: `Elige qué ${ship.one} se mueve`,
         trial: `¿Este ${ship.one}?`,
         confirm: 'Mover',

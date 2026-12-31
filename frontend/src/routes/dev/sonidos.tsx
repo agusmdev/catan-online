@@ -20,7 +20,7 @@ export const Route = createFileRoute('/dev/sonidos')({
 })
 
 const NOTHING: readonly Heard[] = []
-const NAMES = { ...text.names, ...text.caravanas.names, ...text.mareas.names }
+const NAMES: Record<string, string> = text.names
 
 function SoundsPage() {
   const heard = useSyncExternalStore(sounds.subscribe, sounds.getHeard, () => NOTHING)
@@ -88,7 +88,7 @@ function SoundsPage() {
           <ol reversed className="grid gap-0.5 text-sm" data-testid="heard">
             {[...heard].reverse().map(({ id, sound, outcome }) => (
               <li key={id} data-sound={sound} data-outcome={outcome}>
-                {NAMES[sound]}: {text.outcomes[outcome]}
+                {NAMES[sound] ?? sound}: {text.outcomes[outcome]}
               </li>
             ))}
           </ol>

@@ -35,6 +35,9 @@ const gifts = (value: number) => count(value, { one: 'regalo', other: 'regalos' 
 const shared = (shares: Shares, thing: (value: number) => string) =>
   listAnd(shares.map(({ who, count: value }) => `${did(who, 'recibes', 'recibe')} ${thing(value)}`))
 
+/** Our wandering fair. The word `fair` of the terms is another thing: a hex of Mareas. */
+const FAIR = 'la feria'
+
 /** The workshops, by their number in the contract. */
 const WORKSHOPS = [
   'la alfarería',
@@ -83,12 +86,12 @@ export const caravanas = (terms: Terms) => {
         ],
       },
       fair: {
-        name: `${capitalize(terms.fair.the)} errante`,
-        about: `Compra y vende con monedas. Los precios cambian con cada trato y ${terms.fair.the} no se queda quieta.`,
+        name: `${capitalize(FAIR)} errante`,
+        about: `Compra y vende con monedas. Los precios cambian con cada trato y ${FAIR} no se queda quieta.`,
         help: [
           'Vende una carta a su precio, o cómprala por una moneda más. Cada venta baja el precio y cada compra lo sube.',
-          `Cada vez que te toca puedes hacer 3 tratos, o 5 si tienes un edificio en ${terms.fair.the}.`,
-          `En cada ronda ${terms.fair.the} pasa al siguiente hexágono: ahí cada ${terms.settlement.one} gana 2 monedas y cada ${terms.city.one}, 4.`,
+          `Cada vez que te toca puedes hacer 3 tratos, o 5 si tienes un edificio en ${FAIR}.`,
+          `En cada ronda ${FAIR} pasa al siguiente hexágono: ahí cada ${terms.settlement.one} gana 2 monedas y cada ${terms.city.one}, 4.`,
           'Una carta de privilegio vale 1 punto. La primera cuesta 14 monedas, la segunda 18 y la tercera 22.',
         ],
       },
@@ -162,7 +165,6 @@ export const caravanas = (terms: Terms) => {
       open: (name: string) => `${name}: ver el escenario y sus reglas`,
       players: 'Cómo va cada uno',
       prices: 'Precios de hoy',
-      nextCharter: (price: number) => `Tu próximo privilegio cuesta ${coins(price)}`,
       noMoreCharters: 'Ya tienes las 3 cartas de privilegio',
       caravanGuide: (name: string) => `La última vez guio ${name}`,
       noGuide: 'La caravana todavía no tuvo guía',
@@ -233,9 +235,9 @@ export const caravanas = (terms: Terms) => {
     act: {
       title: 'Caravanas',
       /** The button in the bar, by scenario, and the title of what it opens. */
-      open: { fair: terms.fair.title, workshops: 'Carro', duel: 'Favores' },
+      open: { fair: 'Feria', workshops: 'Carro', duel: 'Favores' },
       titles: {
-        fair: `Tratos en ${terms.fair.the}`,
+        fair: `Tratos en ${FAIR}`,
         workshops: 'Tu carro',
         duel: 'Tus favores',
       },
@@ -243,8 +245,9 @@ export const caravanas = (terms: Terms) => {
       buyShort: (price: number) => `Comprar −${number(price)}`,
       held: (value: number) => `Tienes ${number(value)}`,
       charterName: 'Carta de privilegio',
-      charterAbout: 'Vale 1 punto.',
-      charterShort: (price: number) => `Comprar −${number(price)}`,
+      charterAbout: (price: number, have: number) =>
+        `Vale 1 punto. Cuesta ${coins(price)} y tienes ${number(have)}.`,
+      charterShort: 'Comprar',
       load: 'Cargar',
       raiseAbout: (level: number) =>
         level === 2
@@ -252,8 +255,8 @@ export const caravanas = (terms: Terms) => {
           : 'Nivel 3: fuerza 10 desde tu próximo turno, y lugar para 2 encargos.',
       raiseTop: 'Tu carro ya tiene el nivel más alto.',
       raiseShort: 'Mejorar',
-      cards: 'Una carta por 4 monedas',
-      favourCards: 'Una carta por 2 favores',
+      cards: (have: number) => `Una carta por 4 monedas (tienes ${number(have)})`,
+      favourCards: (have: number) => `Una carta por 2 favores (tienes ${number(have)})`,
       banishAbout: `${capitalize(terms.robber.the)} se va ${terms.desert.toThe} y nadie pierde cartas.`,
       banishShort: 'Mandar',
       notNow: 'Solo en tu turno, después de tirar los dados.',
@@ -270,15 +273,16 @@ export const caravanas = (terms: Terms) => {
       charter: (price: number) => `Comprar un privilegio por ${coins(price)}`,
       bridge: 'Puente',
       mill: 'Molino',
-      recruit: 'Jinete',
-      ride: 'Cabalgar',
-      drive: 'Mover el carro',
+      // With the verb of its button before it: "Mover un jinete tuyo".
+      recruit: 'Jinete nuevo',
+      ride: 'Un jinete tuyo',
+      drive: 'El carro',
       loadOrder: (origin: number, destination: number) =>
         `Cargar ${GOODS[origin]} para ${workshop(destination)}`,
       /** The same without the verb, beside the button. */
       orderTo: (destination: number, pay: number) => `Para ${workshop(destination)}: ${coins(pay)}`,
       raise: 'Mejorar el carro',
-      pave: 'Empedrar',
+      pave: capitalize(terms.road.a),
       buyWithCoins: (resource: ResourceCode) => `Comprar ${good(resource)} por 4 monedas`,
       banish: `Mandar ${terms.robber.toThe} ${terms.desert.toThe} (1 favor)`,
       askFavour: (resource: ResourceCode) => `Pedir ${good(resource)} (2 favores)`,
@@ -308,7 +312,7 @@ export const caravanas = (terms: Terms) => {
       confirm: {
         build: 'Construir',
         recruit: 'Reclutar',
-        ride: 'Cabalgar',
+        ride: 'Mover',
         drive: 'Mover',
         pave: 'Empedrar',
         lead: 'Avanzar',
@@ -403,8 +407,8 @@ export const caravanas = (terms: Terms) => {
       settlers_settlement: `Los colonos libres fundaron ${terms.settlement.a}.`,
       fair_moved: (shares: Shares) =>
         shares.length > 0
-          ? `${capitalize(terms.fair.the)} cambió de lugar: ${shared(shares, coins)}.`
-          : `${capitalize(terms.fair.the)} cambió de lugar.`,
+          ? `${capitalize(FAIR)} cambió de lugar: ${shared(shares, coins)}.`
+          : `${capitalize(FAIR)} cambió de lugar.`,
       card_sold: (who: Who, resource: ResourceCode, value: number) =>
         `${did(who, 'Vendiste', 'vendió')} ${good(resource)} por ${coins(value)}.`,
       card_bought: (who: Who, resource: ResourceCode, value: number) =>
@@ -478,7 +482,7 @@ export const caravanas = (terms: Terms) => {
       mill: (name: string, place: string) => `Molino de color ${name}. ${place}`,
       beacon: (name: string, place: string) => `Arde la fogata de color ${name}: ${place}`,
       caravan: (place: string) => `Aquí está la caravana. ${place}`,
-      fair: (place: string) => `${capitalize(terms.fair.the)} está en ${place}`,
+      fair: (place: string) => `${capitalize(FAIR)} está en ${place}`,
       raiders: (value: number, place: string) =>
         `${capitalize(raiders(value))} en ${place}${value === 2 ? ', que no produce' : ''}`,
       rider: (name: string, rode: boolean, place: string) =>

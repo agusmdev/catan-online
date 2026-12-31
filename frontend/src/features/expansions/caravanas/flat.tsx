@@ -68,12 +68,13 @@ export function riderPoint(view: PublicView, edge: number): Point {
 export const wagonPoint = (view: PublicView, corner: Corner, place: number): Point =>
   beside(layoutOf(view.board).cornerPoints[corner], PLACES.wagons[sideOf(view, corner)][place])
 
-function standing(view: PublicView): Standing[] {
+function standing(view: PublicView, placing: string | null): Standing[] {
   const { cornerPoints, hexCentres } = layoutOf(view.board)
   const things = thingsOf(view)
   const { players } = view
   const at = (point: Point, order = 0) => ({ at: point, foot: point.y + order })
   const { onTile } = PLACES
+  const active = 'turn' in view.phase ? view.phase.turn.active : null
   const colourOf = (seat: number) => players[seat].colour
   return [
     ...things.workshops.map(({ corner, id }) => ({
@@ -109,12 +110,14 @@ function standing(view: PublicView): Standing[] {
       key: `rider-${edge}`,
       sprites: [`caravanas/rider-${colourOf(seat)}` as const],
       ...at(riderPoint(view, edge)),
+      isLeaving: placing === `ride-from:${edge}`,
     })),
     ...things.wagons.map(({ corner, seat, place, load }) => ({
       key: `wagon-${seat}`,
       sprites: [`caravanas/wagon-${colourOf(seat)}` as const],
       ...at(wagonPoint(view, corner, place), BESIDE),
       count: load.length,
+      isLeaving: placing === 'drive' && seat === active,
     })),
     ...(things.caravan === null
       ? []
@@ -123,6 +126,7 @@ function standing(view: PublicView): Standing[] {
             key: 'caravan',
             sprites: ['caravanas/caravan' as const],
             ...at(caravanPoint(view, things.caravan), BESIDE),
+            isLeaving: placing === 'lead',
           },
         ]),
   ]
