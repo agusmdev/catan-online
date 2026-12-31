@@ -39,6 +39,7 @@ interface BuyPanelProps {
 }
 
 function Cost({ option }: { option: BuyOption }) {
+  if (option.price) return <p className="text-sm">{option.price}</p>
   return (
     <div className="flex flex-wrap gap-x-1">
       {RESOURCE_VALUES.filter(resource => option.cost[resource] > 0).map(resource => (
@@ -79,26 +80,32 @@ export function BuyPanel({
       {blocked && <p className="text-sm text-muted-foreground">{blocked}</p>}
       <ul className="divide-y divide-line">
         {options.map(option => {
-          const { item, possible, left, reason } = option
+          const { item, possible, name, action, actionName, note, reason } = option
           const isPlacing = placing === item
           return (
             <ActionRow
               key={item}
-              picture={<GameIcon name={item} className="size-7" />}
-              title={text.item(item)}
-              note={left > 0 && text.left(item, left)}
+              picture={
+                option.icon ? (
+                  <option.icon className="size-7" />
+                ) : (
+                  <GameIcon name={option.item} className="size-7" />
+                )
+              }
+              title={name}
+              note={note}
               action={
                 <Button
                   variant="secondary"
                   className="px-3"
                   disabled={busy || !possible || isPlacing}
-                  aria-label={text.actionNamed(item)}
+                  aria-label={actionName}
                   onClick={() => {
                     if (item === 'development') setIsConfirming(true)
                     else onPlace(item)
                   }}
                 >
-                  {text.action[item]}
+                  {action}
                 </Button>
               }
             >

@@ -1,17 +1,52 @@
 import type { Corner, Edge, Hex } from '@/lib/engine/contract'
 import { HEX_OUTLINE, placeKey, type Layout, type Point } from './geometry'
 
+/** A piece of the expansion of the game, with the name that the expansion gave it. */
+export type ExpansionPiece = `expansion:${string}`
+const PREFIX = 'expansion:'
+export const isExpansionPiece = (piece: string): piece is ExpansionPiece => piece.startsWith(PREFIX)
+export const expansionPiece = (name: string): ExpansionPiece => `${PREFIX}${name}`
+export const pieceName = (piece: ExpansionPiece) => piece.slice(PREFIX.length)
+
+/** A place for a piece of the expansion. */
+export type ExpansionTarget = (
+  | { at: 'corner'; id: Corner }
+  | { at: 'edge'; id: Edge }
+  | { at: 'hex'; id: Hex }
+) & {
+  as: ExpansionPiece
+  /** Choosing it asks for the place of this piece, and is not a trial. */
+  next?: ExpansionPiece
+  /** Something stands there already: the mark goes around it, and a tap on it counts. */
+  isTaken?: boolean
+}
+
 /** A place the player may choose now, and what goes there. */
 export type BoardTarget =
   | { at: 'corner'; id: Corner; as: 'settlement' | 'city' }
   | { at: 'edge'; id: Edge; as: 'road' }
   | { at: 'hex'; id: Hex; as: 'robber' }
+  | ExpansionTarget
+
+export const isExpansionTarget = (target: BoardTarget): target is ExpansionTarget =>
+  isExpansionPiece(target.as)
+
+/** The piece of the expansion whose place is being chosen, or is on its way. */
+export function placingOf(targets: readonly BoardTarget[], pending: BoardTarget | null) {
+  const target = pending ?? targets.at(0)
+  return target && isExpansionTarget(target) ? pieceName(target.as) : null
+}
 
 /** The smallest area a finger can choose with confidence, in CSS pixels. */
 export const TOUCH = 44
 
 export const sameTarget = (a: BoardTarget | null, b: BoardTarget | null) =>
   a === b || (a !== null && b !== null && placeKey(a) === placeKey(b))
+
+/** The part of the width of a hexagon within which a corner or an edge is meant. */
+const REACH = { free: 0.24, taken: 0.38 }
+export const isTaken = (target: BoardTarget) => isExpansionTarget(target) && !!target.isTaken
+export const reachOf = (target: BoardTarget) => (isTaken(target) ? REACH.taken : REACH.free)
 
 /** How far a point is from a target, in W. A hex counts from its centre to its sides, at 0.5. */
 function distance(island: Layout, { at, id }: BoardTarget, { x, y }: Point): number {
@@ -44,7 +79,7 @@ export function aimAt(
   let nearest: BoardTarget | null = null
   let least = Infinity
   for (const target of targets) {
-    const reach = target.at === 'hex' ? 0.5 : Math.max(0.24, TOUCH / 2 / w)
+    const reach = target.at === 'hex' ? 0.5 : Math.max(reachOf(target), TOUCH / 2 / w)
     const away = distance(island, target, point)
     if (away <= reach && away < least) {
       nearest = target

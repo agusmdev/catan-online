@@ -24,6 +24,12 @@ export const mareas = (terms: Terms) => ({
       `${listAnd(names)} ${plural(names.length, { one: 'elige', other: 'eligen' })} en ${terms.fair.the}`,
     take: (resource: ResourceCode) => `Tomar ${terms[resource].one}`,
   },
+  ship: {
+    name: terms.ship.title,
+    ask: `Elige dónde va tu ${terms.ship.one}`,
+    trial: `¿${capitalize(terms.ship.a)} aquí?`,
+    confirm: 'Construir',
+  },
   event: {
     ship_built: (who: Who) => `${did(who, 'Construiste', 'construyó')} ${terms.ship.a}.`,
     good_chosen: (who: Who, resource: ResourceCode) =>

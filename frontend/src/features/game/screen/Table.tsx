@@ -155,6 +155,9 @@ export function Table({
   const found = isOver || isBot ? null : (engine.legal ?? engine.previous)
   const limit = guide?.limit
   const legal = useMemo(() => (found && limit ? limit(found) : found), [found, limit])
+  const deliver = (move: Move) => {
+    if (isOnline) actions.sendMove(move)
+  }
   const play: Play | null = seated && {
     view: seated,
     legal,
@@ -163,8 +166,7 @@ export function Table({
     busy: pending !== null || !isOnline || isThrowing,
     send: move => {
       // A lesson has its own judge in this page, which is never behind.
-      if (isOnline && (engine.legal || !hasRules || guide || hasOwnTerms(move)))
-        actions.sendMove(move)
+      if (engine.legal || !hasRules || guide || hasOwnTerms(move)) deliver(move)
     },
     names,
   }
@@ -174,7 +176,12 @@ export function Table({
   const hasRoom = useHasRoom() && !isLargeText
   // Beside the board the bar has the place of the actions too: they wait, and the island keeps its room.
   const isBarBelow = isLargeText || isSide
-  const placing = usePlacing(play, pending?.message.move ?? null, isBarBelow)
+  // What goes on a place has its own terms, also for an expansion: see `hasOwnTerms`.
+  const placing = usePlacing(
+    play && { ...play, send: deliver },
+    pending?.message.move ?? null,
+    isBarBelow
+  )
   const place = (item: PlacedItem) => {
     placing.start(item)
     setSheet(null)

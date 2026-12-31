@@ -19,6 +19,7 @@ import { SMALL, layoutOf, placeKey, type Bounds, type Point } from '@/features/b
 import { attachGestures, type PointerKind } from '@/features/board/gestures'
 import { toolsOver } from '@/features/board/room'
 import { ZoomControls } from '@/features/board/ZoomControls'
+import { partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import { cn } from '@/lib/utils'
 import { aimOnScreen } from './aim'
@@ -26,7 +27,7 @@ import { Buttons } from './Buttons'
 import { TableCamera } from './camera'
 import { Lifts } from './lift'
 import { beginDrawing, LOOKS, type Level } from './level'
-import { Models } from './models'
+import { Models, type OwnLayer } from './models'
 import { Show } from './motion/Show'
 import { Pace, PaceContext } from './pace'
 import { Scene } from './Scene'
@@ -92,7 +93,9 @@ export default function Board3D({
   })
   const [lifts] = useState(() => new Lifts())
   const [show] = useState(() => new Show(camera))
-  const models = useModels(level, island !== SMALL, () => onFail('missing'))
+  const { expansion } = view.public
+  const own = (expansion && partsOf(expansion).Layer3D) ?? null
+  const models = useModels(level, island !== SMALL, own, () => onFail('missing'))
   const [pace] = useState(() => new Pace())
   const hasPicture = useSyncExternalStore(pace.subscribe, pace.hasPicture)
   const hasIsland = models.hasIsland()
@@ -342,7 +345,13 @@ export default function Board3D({
             {t.board.view.loading}
           </p>
         )}
-        <Buttons board={board} targets={targets} selection={selection} camera={camera} />
+        <Buttons
+          board={board}
+          targets={targets}
+          selection={selection}
+          camera={camera}
+          expanded={expansion ? view.public : null}
+        />
         {children && <OnTable camera={camera}>{children}</OnTable>}
       </div>
       <ZoomControls camera={camera} insets={insets} />
@@ -351,8 +360,13 @@ export default function Board3D({
 }
 
 /** The models of this level. They stay while the table is on screen. */
-function useModels(level: Level, isLarge: boolean, onMissing: () => void): Models {
-  const models = useMemo(() => new Models(level, isLarge), [level, isLarge])
+function useModels(
+  level: Level,
+  isLarge: boolean,
+  own: OwnLayer | null,
+  onMissing: () => void
+): Models {
+  const models = useMemo(() => new Models(level, isLarge, own), [level, isLarge, own])
   const miss = useEffectEvent(onMissing)
   useEffect(() => {
     let isGone = false

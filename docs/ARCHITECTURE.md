@@ -46,6 +46,16 @@ The choice goes from the room (`RoomSettings.expansion`) to `games.expansion` an
 
 **Hidden things.** What nobody may see is only in `ExpansionState`, which is marked `server`. If a seat has secrets of its own, add an optional key `expansion` with a union `ExpansionOwn` (audience `seat`) to `OwnCards`, and for its events a member `EventExpansionSecret` in `GameEvent`: `core/events.blood` then asks who may see it and what the rest get.
 
+**Pieces on the board.** An expansion with pieces of its own (a ship, a bridge, a rider) fills in `pieces` of `parts.ts`, and placing does the rest as for a road: pale pieces and gold marks, the trial, `PlacingBar`, Escape and Enter, arrows, focus, names of places, touch, the piece on its way, refusals and lost turns, on both boards.
+
+- `offers` are its rows in the panel for building, also those that cannot be paid now. `asked` is what a phase of the expansion asks for at once, as the robber.
+- `places` turns the legal moves into places: `{ at, id, move }`. A move in two steps gives `{ at, id, next }` first: that choice needs no confirmation and asks for the piece `next`. Escape goes back one step. Put what the second step must know in its name: `ship-move`, then `ship-from:12`.
+- Every move about a piece must change the `ExpansionView`: that is how the page knows that it is done.
+- `Ghost` and `Layer` draw the flat board. `Layer3D` names the files of `public/assets3d` that the expansion needs and loads one module with a `Layer` and a `Ghost` for the scene. No other game downloads either. They come with the island: if one fails, the flat board stays.
+- `placing` tells both layers which piece is being placed, so that what leaves its place can turn pale.
+
+`features/expansions/mareas/` is the example, and `e2e/expansion-pieces.spec.ts` its proof.
+
 ### Add an expansion
 
 1. Rules: a file of its own, `contracts/<name>.md`, with new IDs. Section 18 of `rules.md` holds for all of them.

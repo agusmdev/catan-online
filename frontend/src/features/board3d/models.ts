@@ -15,6 +15,8 @@ import {
 } from 'three'
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { files } from 'virtual:assets3d'
+import type { Expansion, ExpansionType, Scene3D } from '@/features/expansions/parts'
+import { OWN_FILES } from '@/features/expansions/registry'
 import { LOOKS, type Level } from './level'
 import type { ModelFile } from './model-files'
 import { playerMaterial, simpleMaterial } from './materials'
@@ -68,13 +70,38 @@ const PAUSES = [1000, 3000, 9000]
 const TOGETHER = 400
 const pause = (ms: number) => new Promise<null>(resolve => setTimeout(() => resolve(null), ms))
 
-/** Which files a level needs: `<family>.low.glb` replaces `<family>.glb` in the low level only. */
-export function filesFor(level: Level, isLarge = false) {
-  const family = (url: string) => url.replace(/(\.low)?\.glb.*$/, '')
-  const ours = files.filter(file => stageOf(file) >= 0 && (isLarge || !file.nodes.includes(LARGE)))
-  if (level !== 'low') return ours.filter(file => !file.low)
-  const lighter = new Set(ours.filter(file => file.low).map(({ url }) => family(url)))
-  return ours.filter(file => file.low || !lighter.has(family(file.url)))
+/** The name of a file without its level: `pieces`. */
+const familyOf = ({ url }: ModelFile) => url.replace(/^.*\/|(\.low)?\.glb.*$/g, '')
+
+/** `<family>.low.glb` replaces `<family>.glb` in the low level only. */
+function ofLevel(all: ModelFile[], level: Level): ModelFile[] {
+  if (level !== 'low') return all.filter(file => !file.low)
+  const lighter = new Set(all.filter(file => file.low).map(familyOf))
+  return all.filter(file => file.low || !lighter.has(familyOf(file)))
+}
+
+/** Which files a level needs in a game without an expansion. */
+export const filesFor = (level: Level, isLarge = false) =>
+  ofLevel(
+    files.filter(
+      file =>
+        stageOf(file) >= 0 &&
+        !OWN_FILES.has(familyOf(file)) &&
+        (isLarge || !file.nodes.includes(LARGE))
+    ),
+    level
+  )
+
+/** What an expansion brings to the table. */
+export type OwnLayer = NonNullable<Expansion<ExpansionType>['Layer3D']>
+
+function ownFiles({ files: names }: OwnLayer, level: Level): ModelFile[] {
+  const missing = names.find(name => !files.some(file => familyOf(file) === name))
+  if (missing) throw new Error(`public/assets3d has no ${missing}.glb`)
+  return ofLevel(
+    files.filter(file => names.includes(familyOf(file))),
+    level
+  )
 }
 
 let loader: Promise<GLTFLoader> | undefined
@@ -142,10 +169,13 @@ export class Models {
   /** The pictures of the island: there is no canvas yet when they arrive. */
   private unsent: Texture[] = []
   private isLaid = false
+  /** What the expansion of the game draws. Null without one, and until the island is here. */
+  own: Scene3D | null = null
 
   constructor(
     readonly level: Level,
-    readonly isLarge = false
+    readonly isLarge = false,
+    private readonly ownLayer: OwnLayer | null = null
   ) {}
 
   subscribe = (listener: () => void) => {
@@ -182,12 +212,18 @@ export class Models {
     )
     const [seas, ...rest] = others
     const later = rest.flat()
-    const scenes = await Promise.all(island.map(file => this.fetch(file)))
+    // The pieces of an expansion are a part of the island: without them nobody could play on it.
+    const extra = this.ownLayer && ownFiles(this.ownLayer, this.level)
+    const [own, scenes] = await Promise.all([
+      this.ownLayer?.load(),
+      Promise.all([...island, ...(extra ?? [])].map(file => this.fetch(file))),
+    ])
     const coming = Promise.all(seas.map(file => this.fetchOrNot(file)))
     const soon = await Promise.race([coming, pause(TOGETHER)])
     if (this.isGone) return
     if (soon) scenes.push(...soon.filter(scene => scene !== null))
     this.unsent = scenes.flatMap(scene => this.dress(scene))
+    this.own = own ?? null
     this.isLaid = true
     this.add(scenes)
 
