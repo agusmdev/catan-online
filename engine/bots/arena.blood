@@ -275,7 +275,7 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
             } else { set(mut trial, args[i])? }
         }
         let dice = Dice { at: seed * 1000003 % 2147483647 }
-        let choice: Option<engine.ExpansionChoice> = if scenario is .Some(one) { .Some(.Caravanas { scenario: one, variants }) } else { .None }
+        let choice: Option<engine.ExpansionChoice> = if mareas is .Some(one) { .Some(.Mareas(one)) } else if scenario is .Some(one) { .Some(.Caravanas { scenario: one, variants }) } else { .None }
         let nobody = Seat { games: 0, wins: 0, points: 0, times: [] }
         let tally = Tally { levels: [nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone()], turns: [], moves: [] }
         for game in 0..games { play(letters, choice, trial, game % letters.len(), mut dice, mut tally, show && game == 0) }
