@@ -1241,14 +1241,14 @@
       "additionalProperties": false
     },
     "CaravanasMovePave": {
-      "description": "Pave an own road beside the wagon with 3 coins (CF-SHOP-8).",
+      "description": "Pave an own road beside the wagon with 4 coins (CF-SHOP-8).",
       "type": "object",
       "properties": {"type": {"const": "pave"}, "edge": {"$ref": "#/$defs/Edge", "description": "Where."}},
       "required": ["type", "edge"],
       "additionalProperties": false
     },
     "CaravanasMoveBuyWithCoins": {
-      "description": "Buy a card with 4 coins (CF-SHOP-8).",
+      "description": "Buy a card with 6 coins (CF-SHOP-8).",
       "type": "object",
       "properties": {
         "type": {"const": "buy_with_coins"},

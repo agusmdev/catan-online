@@ -23,7 +23,7 @@ struct World {
     places: u64
 }
 
-const NONE: engine.CaravanasVariants = engine.CaravanasVariants { chronicles: false, gentle_robber: false, harbour_guild: false }
+const NONE: engine.CaravanasVariants = engine.CaravanasVariants { chronicles: false, truce: false, harbour_guild: false }
 
 /// A board without discs that matter: nobody has cards but those of the world, and the seats have two settlements each.
 fn table_of(scenario: engine.CaravanasScenario, seats: u64) -> engine.State {
@@ -50,6 +50,8 @@ fn worlds() -> Vec<World> {
     give(mut lanterns, 0, [2, 0, 0, 0, 0])
     give(mut lanterns, 1, [1, 0, 0, 1, 0])
     let duel = table_of(.Duel, 2)
+    // Favours for a card and for the settlers.
+    duel.set_table(.Duel([0, 2]))
     // The same with an open hand on the wheel: gifts come before the settlers. Seat 1 trails, and a 4 has come already.
     let generous = duel.clone()
     generous.buildings[28] = .Some(engine.Building { seat: 0, piece: .City })
@@ -71,25 +73,23 @@ fn worlds() -> Vec<World> {
     let paired = table_of(.Lanterns, 5)
     paired.phase = .Main { turn: engine.Turn { number: 10, first: 0, active: 2, development_played: false, bought: engine.NO_DEVELOPMENT }, dice: [5, 6], trade: engine.Trade.none() }
     give(mut paired, 3, [1, 0, 0, 0, 0])
-    // A lake with two buildings, and three cards in the whole supply: gifts run out.
-    let lake = table_of(.RiverMills, 3)
-    for corner in [0u8, 12] { lake.buildings[corner] = .None }
-    let shore = [one for one in engine.hex_corners(.Small, engine.caravanas_desert(lake.board))]
-    lake.buildings[shore[0]] = .Some(engine.Building { seat: 0, piece: .Settlement })
-    lake.buildings[shore[2]] = .Some(engine.Building { seat: 1, piece: .City })
-    lake.robber = if engine.caravanas_desert(lake.board) == 9 { 8 } else { 9 }
-    let rest = lake.supply
+    // Two mills of one seat and one of another, and two cards in the whole supply: gifts run out.
+    let mills = table_of(.RiverMills, 3)
+    for corner in 0..54u8 { mills.buildings[corner] = .None }
+    for one in [(13u8, 0u8), (24, 0), (36, 1), (2, 1), (47, 2), (39, 2)] { mills.buildings[one.0] = .Some(engine.Building { seat: one.1, piece: .Settlement }) }
+    mills.set_table(.RiverMills { mills: [13, 24, 36], keeper: .None })
+    let rest = mills.supply
     rest.by[0] -= 1
     rest.by[4] -= 1
-    lake.players[2].resources = rest
-    lake.supply = engine.ResourceCounts { by: [1, 0, 0, 0, 1, 0, 0, 0] }
+    mills.players[2].resources = rest
+    mills.supply = engine.ResourceCounts { by: [1, 0, 0, 0, 1, 0, 0, 0] }
     let coast = table_of(.CoastFires, 3)
-    give(mut coast, 0, [0, 0, 1, 0, 1])
+    give(mut coast, 0, [0, 0, 1, 1, 0])
     let workshops = table_of(.Workshops, 3)
-    if workshops.caravanas() is .Some(part) && part.table is .Workshops { coins, wagons, open, closed, paved } {
-        let ready = wagons.clone()
-        for seat in 0..3u64 { ready[seat].corner = .Some(28) }
-        workshops.set_table(.Workshops { coins: coins.clone(), wagons: ready, open: open.clone(), closed: closed.clone(), paved: paved.clone() })
+    // The wagons stand on 13. Seat 2 has a road there and coins to pave it.
+    workshops.roads[engine.edge_between(.Small, 13, 18) ?? 0] = .Some(2)
+    if workshops.caravanas() is .Some(part) && part.table is .Workshops { wagons, open, closed, paved, .. } {
+        workshops.set_table(.Workshops { coins: [2, 2, 10], wagons: wagons.clone(), open: open.clone(), closed: closed.clone(), paved: paved.clone() })
     }
     let fair = table_of(.Fair, 3)
     give(mut fair, 0, [1, 0, 0, 0, 0])
@@ -98,7 +98,7 @@ fn worlds() -> Vec<World> {
         World { name: "duel", root: duel, dice: [[4, 5], [0, 0]], places: 4 }
         World { name: "open hand", root: generous, dice: [[0, 0]], places: 3 }
         World { name: "paired", root: paired, dice: [[4, 5]], places: 80 }
-        World { name: "lake", root: lake, dice: [[4, 5], [0, 0]], places: 2 }
+        World { name: "mills", root: mills, dice: [[4, 5], [0, 0]], places: 2 }
         World { name: "coast", root: coast, dice: [[4, 5], [0, 1]], places: 4 }
         World { name: "workshops", root: workshops, dice: [[4, 5]], places: 4 }
         World { name: "fair", root: fair, dice: [[4, 5]], places: 2 }
@@ -108,7 +108,7 @@ fn worlds() -> Vec<World> {
 // ---- The table of section 10 ----
 
 @derive(Copy, Eq)
-enum Kind { Bid, Lead, Camp, Gift, GrowRoad, GrowSettlement, Main, Roll, EndTurn, Trade }
+enum Kind { Bid, Lead, Camp, Gift, GrowRoad, GrowSettlement, Call, Main, Roll, EndTurn, Trade }
 
 fn kind_of(m: engine.Move) -> Kind {
     match m {
@@ -123,6 +123,7 @@ fn kind_of(m: engine.Move) -> Kind {
                 .TakeGift { .. } => .Gift
                 .GrowRoad { .. } => .GrowRoad
                 .GrowSettlement { .. } => .GrowSettlement
+                .CallSettlers => .Call
                 _ => .Main
             }
         }
@@ -134,7 +135,7 @@ fn kind_of(m: engine.Move) -> Kind {
 fn allows(state: engine.State, seat: u8, kind: Kind) -> bool {
     match state.phase {
         .Roll { turn } => kind == .Roll && turn.active == seat
-        .Main { turn, .. } => (kind is .Main | .EndTurn | .Trade) && turn.active == seat
+        .Main { turn, .. } => (kind is .Main | .Call | .EndTurn | .Trade) && turn.active == seat
         .Expansion { turn, phase: outer } => {
             let .Caravanas { phase } = outer else { return false }
             match phase {
@@ -191,6 +192,8 @@ fn next_fits(before: engine.State, kind: Kind, after: engine.State) -> bool {
     if from == "march" { return if kind == .Camp { to == "roll" } else { to == "march" || to == "roll" } }
     if from == "gift" { return if after.supply.is_empty() || waiting(after).is_empty() { to == "main" || (to == "settlers" && scenario_of(after) == .Duel) } else { to == "gift" } }
     if from == "settlers" { return to == "main" }
+    // The settlers grow, and then the action phase goes on.
+    if kind == .Call { return from == "main" && to == "settlers" }
     to == from
 }
 
@@ -203,8 +206,8 @@ fn waiting(state: engine.State) -> Vec<u8> { [seat for seat in 0..state.players.
 /// One move of each kind of the expansion, and the roll and the end of a turn.
 fn samples() -> Vec<engine.Move> {
     let own: Vec<engine.CaravanasMove> = [
-        .PlaceBid(engine.NO_CARDS), .LeadCaravan(0), .Camp, .TakeGift(.Wood), .GrowRoad(0), .GrowSettlement(0), .BanishRobber, .AskFavour(.Wood), .Sell(.Wood), .Buy(.Wood), .BuyCharter
-        .BuildBridge(20), .BuildMill(13), .Recruit(0), .Ride { origin: 0, target: 1 }, .LoadOrder(engine.CaravanasOrder { origin: 0, destination: 1 }), .Drive(0), .RaiseWagon, .Pave(0), .BuyWithCoins(.Wood)
+        .PlaceBid(engine.NO_CARDS), .LeadCaravan(0), .Camp, .TakeGift(.Wood), .GrowRoad(0), .GrowSettlement(0), .CallSettlers, .AskFavour(.Wood), .Sell(.Wood), .Buy(.Wood), .BuyCharter
+        .BuildBridge(20), .BuildMill(13), .Recruit(0), .Ride { origin: 0, target: 1 }, .LoadOrder(engine.CaravanasOrder { origin: 0, destination: 1 }), .Drive(0), .Pave(0), .BuyWithCoins(.Wood)
     ]
     let all: Vec<engine.Move> = [.Expansion(.Caravanas(one)) for one in own]
     all.push(.RollDice)

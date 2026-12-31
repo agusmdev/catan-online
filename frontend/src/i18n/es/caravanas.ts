@@ -148,11 +148,11 @@ export const caravanas = (terms: Terms) => {
         about: `Tu carro lleva encargos y empiedra tus ${terms.road.many}. Llega con un camino empedrado a cada taller.`,
         help: [
           `Un taller es tuyo cuando lo toca ${terms.road.a} ${terms.road.agree('tuy')} ${terms.road.agree('empedrad')}: vale 1 punto. Si llegas a todos cierras la ronda y ganas 2 más.`,
-          `Tu carro empiedra: donde esté parado, paga 3 monedas por ${terms.road.a} ${terms.road.agree('tuy')} que toque esa ${terms.corner.one}.`,
+          `Tu carro empiedra: donde esté parado, paga 4 monedas por ${terms.road.a} ${terms.road.agree('tuy')} que toque esa ${terms.corner.one}.`,
           'Las monedas salen de los encargos. Carga uno en el taller donde empieza y llévalo a su destino para cobrar. Caben 2.',
           `En cada turno tu carro tiene fuerza 8. Un paso cuesta 3 a campo abierto, 2 por ${terms.road.a} y 1 si está ${terms.road.agree('empedrad')}.`,
           `Al entregar, cada rival con ${terms.road.many} por donde pasaste cobra 1 moneda.`,
-          'Con 4 monedas compras una carta.',
+          'Con 6 monedas compras una carta.',
         ],
         start: `Todos los carros salen de ${workshop(0)}. Construye ${terms.road.many} que lleguen a los talleres, y busca encargos que terminen donde quieres empedrar.`,
       },
@@ -266,7 +266,7 @@ export const caravanas = (terms: Terms) => {
         `Vale 1 punto. Cuesta ${coins(price)} y tienes ${number(have)}.`,
       charterShort: 'Comprar',
       load: 'Cargar',
-      cards: (have: number) => `Una carta por 4 monedas (tienes ${number(have)})`,
+      cards: (have: number) => `Una carta por 6 monedas (tienes ${number(have)})`,
       favourCards: (have: number) => `Una carta por 2 favores (tienes ${number(have)})`,
       settlersAbout: `Colocas ya una pieza de los colonos libres, ${terms.road.one} o ${terms.settlement.one}.`,
       settlersShort: 'Crecer',
@@ -293,7 +293,7 @@ export const caravanas = (terms: Terms) => {
       /** The same without the verb, beside the button. */
       orderTo: (destination: number, pay: number) => `Para ${workshop(destination)}: ${coins(pay)}`,
       pave: capitalize(terms.road.a),
-      buyWithCoins: (resource: ResourceCode) => `Comprar ${good(resource)} por 4 monedas`,
+      buyWithCoins: (resource: ResourceCode) => `Comprar ${good(resource)} por 6 monedas`,
       settlers: 'Hacer crecer a los colonos (1 favor)',
       askFavour: (resource: ResourceCode) => `Pedir ${good(resource)} (2 favores)`,
     },
@@ -409,7 +409,7 @@ export const caravanas = (terms: Terms) => {
       cards_granted: (shares: { who: Who; amounts: string }[]) =>
         `${capitalize(listAnd(shares.map(({ who, amounts }) => `${did(who, 'recibes', 'recibe')} ${amounts}`)))}.`,
       gift_taken: (who: Who, resource: ResourceCode, source: 'gift' | 'favours' | 'coins') =>
-        `${did(who, 'Tomaste', 'tomó')} ${good(resource)}${{ gift: ' de regalo', favours: ' por 2 favores', coins: ' por 4 monedas' }[source]}.`,
+        `${did(who, 'Tomaste', 'tomó')} ${good(resource)}${{ gift: ' de regalo', favours: ' por 2 favores', coins: ' por 6 monedas' }[source]}.`,
       favours_gained: (who: Who, value: number) =>
         `${did(who, 'Vas', 'va')} por detrás y ${who.me ? 'recibes' : 'recibe'} ${favours(value)}.`,
       settlers_called: (who: Who) =>

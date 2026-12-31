@@ -1,4 +1,4 @@
 {
   "type": "expansion",
-  "event": {"type": "caravanas", "event": {"type": "mill_built", "seat": 1, "corner": 13}}
+  "event": {"type": "caravanas", "event": {"type": "mill_built", "seat": 1, "corner": 18}}
 }

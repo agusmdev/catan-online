@@ -2,12 +2,8 @@
 /// to the plan of the base bot (bots/bot_plan.blood), which saves, trades and pays for them like for any other.
 ///
 /// A turn still ends: a rider rides once, a wagon has its strength, deals are counted, and all else spends something.
+/// Riders and wagons are in caravan_ways.blood.
 namespace engine
-
-/// The worth of one lantern, and of a beacon that will not burn for ever, in thousandths of a point.
-const CARAVAN_LANTERN: i64 = 200
-const CARAVAN_BEACON: i64 = 700
-const CARAVAN_FAR: u32 = 10_000
 
 pub fn caravan_bot(view: SeatView, style: BotStyle) -> Option<Move> {
     let .Some(part) = view.public.caravanas() else { return .None }
@@ -33,7 +29,37 @@ priv fn caravan_phase(b: BotSight, view: SeatView, part: CaravanasPart, phase: C
         .Bid { .. } => .PlaceBid(caravan_bid(b, view, part.table))
         .March { steps, used, .. } => caravan_march(b, part.table, steps, used)
         .Gift { .. } => .TakeGift(caravan_best_card(b, view).0)
-        .Settlers { .. } => caravan_settlers(b, view)
+        .Settlers { .. } => caravan_settlers(b, view).0
+    }
+}
+
+/// Places that the guild or the scenario makes better: for the placement rounds, and for new settlements.
+pub fn caravan_sight(view: SeatView, mut b: BotSight) {
+    let .Some(part) = view.public.caravanas() else { return }
+    if part.variants.harbour_guild {
+        let held = guild_ports(view.public.board, b.buildings, b.seat)
+        let next = guild_points(held.len() + 1) - guild_points(held.len())
+        for port in view.public.board.ports {
+            let .Resource { edge, resource } = port else { continue }
+            if held.contains(resource) { continue }
+            for corner in edge_corners(b.frame, edge) {
+                b.bonus[corner] += next.to_i64()
+                b.lure[corner] += if held.is_empty() { 50 } else { 120 }
+            }
+        }
+    }
+    if part.table is .RiverMills { .. } {
+        for corner in 0..corners_on(b.frame) {
+            if mills_on_bank(b.buildings.len(), corner) { b.lure[corner] += 260 }
+        }
+    }
+    if part.table is .Workshops { .. } {
+        for workshop in workshops_corners(is_large_board(b.buildings.len())) {
+            let far = workshops_far(b.buildings.len(), workshop)
+            for corner in 0..corners_on(b.frame) {
+                if far[corner] <= 2 { b.lure[corner] += 100 }
+            }
+        }
     }
 }
 
@@ -56,16 +82,17 @@ priv fn caravan_best_card(b: BotSight, view: SeatView) -> (Resource, i64) {
 
 // ---- Lanterns ----
 
-/// What a camp on this corner is worth to the seat: its lanterns, and the cards that the hexes around will give.
+/// What a lantern is worth, in thousandths of a point. Half of its share: only whole points count, and who bids more
+/// than that loses to the ones who keep their cards.
+priv fn caravan_lantern(b: BotSight) -> i64 { 500 / lanterns_a_point(b.seats.to_u64()).to_i64() }
+
+/// What a camp on this corner is worth to the seat: its lanterns, and the cards that the hexes around will give until
+/// the caravan goes on.
 priv fn caravan_camp_worth(b: BotSight, corner: u8) -> i64 {
-    let frame = frame_of(b.buildings.len())
     let worth: i64 = 0
-    if b.buildings[corner] is .Some(building) { worth += (if building.piece == .City { 3 } else { 2 }) * caravan_side(b, building.seat, CARAVAN_LANTERN) }
-    for near in corner_neighbours(frame, corner) {
-        if b.buildings[near] is .Some(building) { worth += caravan_side(b, building.seat, CARAVAN_LANTERN) }
-    }
-    for hex in corner_hexes(frame, corner) {
-        for spot in hex_corners(frame, hex) {
+    if b.buildings[corner] is .Some(building) { worth += caravan_side(b, building.seat, lanterns_wanted(building).to_i64() * caravan_lantern(b)) }
+    for hex in corner_hexes(b.frame, corner) {
+        for spot in hex_corners(b.frame, hex) {
             if b.buildings[spot] is .Some(building) { worth += caravan_side(b, building.seat, 40) }
         }
     }
@@ -83,9 +110,11 @@ priv fn caravan_way(b: BotSight, corner: u8, steps: u8, mut used: Vec<u8>) -> (i
     let frame = frame_of(b.roads.len())
     for edge in corner_edges(frame, corner) {
         if used.contains(edge) { continue }
-        let toll: i64 = if b.roads[edge] is .Some(seat) && seat < b.seats { caravan_side(b, seat, CARAVAN_LANTERN) } else { 0 }
+        let next = edge_far_end(frame, edge, corner)
+        // The villages of the others buy (CF-LAN-5).
+        let sold: i64 = if b.buildings[next] is .Some(building) && building.seat != b.seat { lanterns_wanted(building).to_i64() * caravan_lantern(b) } else { 0 }
         used.push(edge)
-        let worth = toll + caravan_way(b, edge_far_end(frame, edge, corner), steps - 1, mut used).0
+        let worth = sold + caravan_way(b, next, steps - 1, mut used).0
         let _ = used.pop() ?? edge
         if worth > best {
             best = worth
@@ -135,17 +164,28 @@ priv fn caravan_bid(b: BotSight, view: SeatView, table: CaravanasTable) -> Resou
 
 // ---- Duel ----
 
-/// How much more the rival wants a corner than the seat does.
-priv fn caravan_wants(b: BotSight, corner: u8) -> i64 { (std.num.min(b.paths.far[corner], 4).to_i64() - std.num.min(b.rival[corner], 4).to_i64()) * 2 }
+/// How well a seat can still settle: the corners in its reach, the near ones first.
+priv fn caravan_room(b: BotSight, buildings: [Option<Building>], roads: [Option<u8>], seat: u8) -> i64 {
+    let paths = bot_paths(buildings, roads, [], seat, 2)
+    let room: i64 = 0
+    for corner in 0..corners_on(b.frame) {
+        if paths.far[corner] > 2 || buildings[corner].is_some() || !corner_keeps_distance(buildings, corner) { continue }
+        for one in b.yields[corner] { room += one * (3 - paths.far[corner].to_i64()) }
+    }
+    room
+}
 
-/// Where the settlers grow: near what the rival wants, far from what the seat wants.
-priv fn caravan_settlers(b: BotSight, view: SeatView) -> CaravanasMove {
+/// Where the settlers grow: what takes most room from the rival and least from the seat, and how much.
+priv fn caravan_settlers(b: BotSight, view: SeatView) -> (CaravanasMove, i64) {
+    let rival = 1 - b.seat
+    let now = caravan_room(b, b.buildings, b.roads, b.seat) - caravan_room(b, b.buildings, b.roads, rival)
     let best: i64 = 0 - 1_000_000_000
     let pick: CaravanasMove = .GrowRoad(0)
     for edge in 0..b.roads.len().to_u8() {
         if duel_road_check(view, edge).first().is_some() { continue }
-        let score: i64 = 0
-        for end in edge_corners(frame_of(b.roads.len()), edge) { score += caravan_wants(b, end) }
+        let roads = b.roads.clone()
+        roads[edge] = .Some(DUEL_SETTLERS)
+        let score = caravan_room(b, b.buildings, roads, b.seat) - caravan_room(b, b.buildings, roads, rival) - now
         if score > best {
             best = score
             pick = .GrowRoad(edge)
@@ -153,14 +193,15 @@ priv fn caravan_settlers(b: BotSight, view: SeatView) -> CaravanasMove {
     }
     for corner in 0..b.buildings.len().to_u8() {
         if duel_settlement_check(view, corner).first().is_some() { continue }
-        // It takes the corner and the three around it.
-        let score = caravan_wants(b, corner) * 3
+        let buildings = b.buildings.clone()
+        buildings[corner] = .Some(Building { seat: DUEL_SETTLERS, piece: .Settlement })
+        let score = caravan_room(b, buildings, b.roads, b.seat) - caravan_room(b, buildings, b.roads, rival) - now
         if score > best {
             best = score
             pick = .GrowSettlement(corner)
         }
     }
-    pick
+    (pick, best)
 }
 
 // ---- Free moves of the action phase ----
@@ -170,7 +211,9 @@ priv fn caravan_free_move(b: BotSight, view: SeatView, part: CaravanasPart) -> O
         .OpenRoad | .Lanterns { .. } | .RiverMills { .. } => .None
         .Duel { favours } => {
             let have = favours[b.seat]
-            if have >= 1 && view.public.robber != caravanas_desert(view.public.board) && bot_robber_costs(b, view) >= 4 { return .Some(.BanishRobber) }
+            if have == 0 { return .None }
+            // A beginner does not see what the settlers are good for.
+            if !b.style.beginner && duel_can_grow(b.buildings, b.roads) && caravan_settlers(b, view).1 >= 15 { return .Some(.CallSettlers) }
             if have < 2 { return .None }
             let (resource, gain) = caravan_best_card(b, view)
             if gain >= if have >= 4 { 60 } else { 150 } { .Some(.AskFavour(resource)) } else { .None }
@@ -183,8 +226,10 @@ priv fn caravan_free_move(b: BotSight, view: SeatView, part: CaravanasPart) -> O
         }
         .CoastFires { riders, .. } => caravan_ride(b, view, part.table, riders)
         .Workshops { coins, wagons, open, paved, .. } => {
-            if caravan_wagon(b, wagons[b.seat], open, paved) is .Some(move_) { return .Some(move_) }
-            if coins[b.seat] < 4 { return .None }
+            if caravan_wagon(b, coins[b.seat], wagons[b.seat], open, paved) is .Some(move_) { return .Some(move_) }
+            // The coins for the workshops that are left come first.
+            let left = workshops_corners(is_large_board(b.roads.len())).len() - workshops_joined(b.roads, paved, b.seat).len()
+            if coins[b.seat] < WORKSHOPS_CARD_COINS + std.num.min(left, 2).to_u32() * WORKSHOPS_PAVING_COINS { return .None }
             let (resource, gain) = caravan_best_card(b, view)
             if gain >= 60 { .Some(.BuyWithCoins(resource)) } else { .None }
         }
@@ -218,166 +263,26 @@ priv fn caravan_deal(b: BotSight, view: SeatView, coins: u32, prices: ResourceCo
     pick
 }
 
-// ---- Riders ----
-
-/// What a rider of the seat finds when it arrives on an edge: raiders to drive off, a beacon to light, and otherwise
-/// a good place to wait.
-priv fn caravan_post(b: BotSight, table: CaravanasTable, edge: u8) -> i64 {
-    let .CoastFires { raiders, beacons, .. } = table else { return 0 }
-    let worth: i64 = 0
-    for hex in edge_hexes(frame_of(b.roads.len()), edge) {
-        let own: i64 = 0
-        for corner in hex_corners(frame_of(b.roads.len()), hex) {
-            if b.buildings[corner] is .Some(building) && building.seat == b.seat { own += 1 }
-        }
-        if raiders[hex] == 1 { worth += CARAVAN_BEACON + own * 40 }
-        if raiders[hex] == 2 { worth += 200 + own * 250 }
-        if raiders[hex] == 0 && beacons[hex].is_none() && coast_is_coastal(raiders.len(), hex) { worth += 12 + own * 6 }
-    }
-    worth
-}
-
-priv fn caravan_ride(b: BotSight, view: SeatView, table: CaravanasTable, riders: [CaravanasRider]) -> Option<CaravanasMove> {
-    let best: i64 = 0
-    let pick: Option<CaravanasMove> = .None
-    for one in riders {
-        if one.seat != b.seat || one.rode { continue }
-        let others: Vec<CaravanasRider> = [other for other in riders if other.edge != one.edge]
-        // It only drives raiders off by arriving, so to stay beside them is worth little.
-        let stay = std.num.min(caravan_post(b, table, one.edge), 40)
-        let near = coast_reach(view.public.roads, one.edge)
-        for target in 0..b.roads.len().to_u8() {
-            if !near[target] { continue }
-            let taken = false
-            for other in others {
-                if other.edge == target { taken = true }
-            }
-            if taken { continue }
-            let gain = caravan_post(b, table, target) - stay
-            if gain > best {
-                best = gain
-                pick = .Some(.Ride { origin: one.edge, target })
-            }
-        }
-    }
-    pick
-}
-
-// ---- Wagons ----
-
-/// Strength to every corner from one, and the last edge on the way there.
-priv struct CaravanTrip { cost: Vec<u32>, last: Vec<u8> }
-
-priv fn caravan_trip(b: BotSight, paved: [u8], start: u8) -> CaravanTrip {
-    let frame = frame_of(b.roads.len())
-    let corners = b.buildings.len()
-    let trip = CaravanTrip { cost: Vec.filled(corners, CARAVAN_FAR), last: Vec.filled(corners, 255) }
-    trip.cost[start] = 0
-    let done: Vec<bool> = Vec.filled(corners, false)
-    for _round in 0..corners {
-        let at: Option<u8> = .None
-        for corner in 0..corners.to_u8() {
-            if done[corner] { continue }
-            if at is .Some(best) && trip.cost[corner] >= trip.cost[best] { continue }
-            at = .Some(corner)
-        }
-        let .Some(corner) = at else { break }
-        done[corner] = true
-        for edge in corner_edges(frame, corner) {
-            let next = edge_far_end(frame, edge, corner)
-            let cost = trip.cost[corner] + workshops_step(b.roads, paved, edge).to_u32()
-            if cost < trip.cost[next] {
-                trip.cost[next] = cost
-                trip.last[next] = edge
-            }
-        }
-    }
-    trip
-}
-
-/// The first edge from the start of a trip to a corner.
-priv fn caravan_first_edge(b: BotSight, trip: CaravanTrip, target: u8) -> Option<u8> {
-    let frame = frame_of(b.roads.len())
-    let corner = target
-    let edge: Option<u8> = .None
-    while trip.last[corner] != 255 {
-        edge = .Some(trip.last[corner])
-        corner = edge_far_end(frame, trip.last[corner], corner)
-    }
-    edge
-}
-
-/// Loads, drives on, or neither.
-priv fn caravan_wagon(b: BotSight, wagon: CaravanasWagon, open: [CaravanasOrder], paved: [u8]) -> Option<CaravanasMove> {
-    let .Some(corner) = wagon.corner else { return .None }
-    let .Some(way) = caravan_errand(b, wagon, open, paved) else { return .None }
-    match way {
-        .Load { order } => .Some(.LoadOrder(order))
-        .Go { edge } => if workshops_step(b.roads, paved, edge) <= wagon.strength && corner < b.buildings.len() { .Some(.Drive(edge)) } else { .None }
-    }
-}
-
-priv enum CaravanErrand { Load { order: CaravanasOrder }, Go { edge: u8 } }
-
-/// What the wagon does next: the nearest delivery, or the order that is soonest delivered.
-priv fn caravan_errand(b: BotSight, wagon: CaravanasWagon, open: [CaravanasOrder], paved: [u8]) -> Option<CaravanErrand> {
-    let corner = wagon.corner ?? 0
-    let list = workshops_corners(is_large_board(b.buildings.len()))
-    let here = caravan_trip(b, paved, corner)
-    let room = wagon.load.len() < workshops_room(wagon.level)
-    let best = CARAVAN_FAR
-    let goal: Option<CaravanasOrder> = .None
-    if room {
-        for order in open {
-            let there = caravan_trip(b, paved, list[order.origin])
-            let cost = here.cost[list[order.origin]] + there.cost[list[order.destination]]
-            // Joining two workshops is a point, and only coins come from the same way again.
-            let pair = CaravanasOrder { origin: std.num.min(order.origin, order.destination), destination: std.num.max(order.origin, order.destination) }
-            if wagon.joined.contains(pair) { cost += 14 }
-            // With goods on the wagon only what lies here.
-            if !wagon.load.is_empty() && list[order.origin] != corner { continue }
-            if cost < best {
-                best = cost
-                goal = .Some(order)
-            }
-        }
-        if goal is .Some(order) && list[order.origin] == corner { return .Some(.Load(order)) }
-    }
-    let target: Option<u8> = .None
-    let nearest = CARAVAN_FAR
-    for order in wagon.load {
-        let cost = here.cost[list[order.destination]]
-        if cost < nearest {
-            nearest = cost
-            target = .Some(list[order.destination])
-        }
-    }
-    if target.is_none() && goal is .Some(order) { target = .Some(list[order.origin]) }
-    let .Some(to) = target else { return .None }
-    if caravan_first_edge(b, here, to) is .Some(edge) { .Some(.Go(edge)) } else { .None }
-}
-
 // ---- Goals that cost cards ----
 
 pub fn caravan_costs(table: CaravanasTable) -> Vec<ResourceCounts> {
     match table {
         .RiverMills { .. } => [MILLS_COST_BRIDGE, MILLS_COST_MILL]
         .CoastFires { .. } => [COAST_COST_RIDER]
-        .Workshops { .. } => [WORKSHOPS_COST_LEVEL, WORKSHOPS_COST_PAVING]
         _ => []
     }
 }
 
 pub fn caravan_goals(b: BotSight, view: SeatView, part: CaravanasPart) -> Vec<BotGoal> {
     let goals: Vec<BotGoal> = []
-    let patience = std.num.clamp(b.horizon / 3, b.style.patience_low, b.style.patience_high)
+    let patience = bot_patience(b)
     match part.table {
         .RiverMills { mills, keeper } => {
             let me = view.public.players[b.seat]
             if mills_of(b.buildings, mills, b.seat) < 2 {
                 for corner in 0..b.buildings.len().to_u8() {
                     if b.buildings[corner] is .Some(building) && building.seat == b.seat && mills_on_bank(b.buildings.len(), corner) && !mills.contains(corner) {
-                        goals.push(BotGoal { aim: .Other(.Expansion(.Caravanas(.BuildMill(corner)))), cost: MILLS_COST_MILL, points: 1, value: 1150, rates: [3; 5], patience })
+                        goals.push(BotGoal { aim: .Other(.Expansion(.Caravanas(.BuildMill(corner)))), cost: MILLS_COST_MILL, points: 1, value: 1600, rates: [3; 5], patience })
                         break
                     }
                 }
@@ -401,28 +306,12 @@ pub fn caravan_goals(b: BotSight, view: SeatView, part: CaravanasPart) -> Vec<Bo
             for one in riders {
                 if one.seat == b.seat { own += 1 }
             }
-            if own < 3 {
-                let best: i64 = 0
-                let pick: Option<u8> = .None
-                for edge in 0..b.roads.len().to_u8() {
-                    if coast_check(view, part.table, .Recruit(edge)) is .Some(checks) && checks.illegal_target.is_some() { continue }
-                    let worth = caravan_post(b, part.table, edge)
-                    if worth > best {
-                        best = worth
-                        pick = .Some(edge)
-                    }
-                }
-                if pick is .Some(edge) {
-                    goals.push(BotGoal { aim: .Other(.Expansion(.Caravanas(.Recruit(edge)))), cost: COAST_COST_RIDER, points: 0, value: best + 800 - own * 200, patience })
-                }
+            if own < 3 && caravan_best_post(b, view, part.table) is .Some(post) {
+                goals.push(BotGoal { aim: .Other(.Expansion(.Caravanas(.Recruit(post.edge)))), cost: COAST_COST_RIDER, points: post.beacons, value: post.worth + 1300 - own * 300, patience })
             }
         }
-        .Workshops { wagons, paved, .. } => {
-            let wagon = wagons[b.seat].clone()
-            if wagon.level < 3 { goals.push(BotGoal { aim: .Other(.Expansion(.Caravanas(.RaiseWagon))), cost: WORKSHOPS_COST_LEVEL, points: 0, value: if wagon.level == 1 { 900 } else { 750 }, patience }) }
-            if part.table is .Workshops { open, .. } && caravan_errand(b, wagon, open, paved) is .Some(way) && way is .Go { edge } && view.public.roads[edge] == .Some(b.seat) && !paved.contains(edge) {
-                goals.push(BotGoal { aim: .Other(.Expansion(.Caravanas(.Pave(edge)))), cost: WORKSHOPS_COST_PAVING, points: 0, value: 170, patience })
-            }
+        .Workshops { paved, .. } => {
+            for goal in caravan_workshop_goals(b, view.public.players[b.seat].roads_left, paved) { goals.push(goal) }
         }
         .OpenRoad | .Duel { .. } | .Fair { .. } | .Lanterns { .. } => {}
     }

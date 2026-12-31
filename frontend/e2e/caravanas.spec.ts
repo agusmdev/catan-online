@@ -431,7 +431,7 @@ test.describe('a person against bots, on a phone', () => {
         table.wagons.forEach((wagon, seat) => {
           wagon.corner = seat === 0 ? 13 : 30
         })
-        table.coins[0] = 4
+        table.coins[0] = 6
       },
     })
     await button(page, text.act.open.workshops).click()
@@ -638,7 +638,7 @@ for (const { boardView, viewport } of BOARDS) {
         scenario: 'workshops',
         change: state => {
           state.roads[road] = 0
-          state.expansion.table.coins[0] = 3
+          state.expansion.table.coins[0] = 4
           state.expansion.table.wagons.forEach((wagon, seat) => {
             wagon.corner = seat === 0 ? 13 : 30
             wagon.strength = 6

@@ -79,7 +79,7 @@ def main():
             path.write_text(json.dumps(value))
     colours = ["blue", "red", "orange"]
     for scenario in SCENARIOS:
-        variants = {"chronicles": True, "gentle_robber": scenario != "fair", "harbour_guild": scenario == "open_road"}
+        variants = {"chronicles": True, "truce": scenario != "fair", "harbour_guild": scenario == "open_road"}
         call = {
             "config": {"mode": "variable", "colours": colours[:2] if scenario == "duel" else colours},
             "entropy": bytes(i * 37 % 256 for i in range(704)).hex(),

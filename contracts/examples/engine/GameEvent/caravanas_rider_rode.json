@@ -1,4 +1,4 @@
 {
   "type": "expansion",
-  "event": {"type": "caravanas", "event": {"type": "rider_rode", "seat": 3, "origin": 40, "target": 24}}
+  "event": {"type": "caravanas", "event": {"type": "rider_rode", "seat": 1, "origin": 41, "target": 43}}
 }
