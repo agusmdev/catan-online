@@ -1,11 +1,14 @@
 import { useId } from 'react'
+import { buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Switch } from '@/components/ui/checkbox'
 import { Select } from '@/components/ui/select'
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
 import { OFFERED, partsOf, startOf } from '@/features/expansions/registry'
 import type { ExpansionType } from '@/features/expansions/parts'
 import { DEFAULT_BOT_LEVEL, type RoomControls } from '@/hooks/useRooms'
 import { t } from '@/i18n/es'
+import type { ExpansionChoice } from '@/lib/engine/contract'
 import {
   BOT_LEVEL_VALUES,
   type BotLevel,
@@ -62,6 +65,23 @@ export function Settings({ room, isHost, controls }: SettingsProps) {
   )
 }
 
+/** The help of the expansion that this room plays, for the host and for the others. */
+function GuideButton({ choice }: { choice: ExpansionChoice }) {
+  const { name, RoomGuide } = partsOf(choice)
+  return (
+    RoomGuide && (
+      <Sheet>
+        <SheetTrigger className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
+          {text.expansion.guide}
+        </SheetTrigger>
+        <SheetContent title={name}>
+          <RoomGuide choice={choice} />
+        </SheetContent>
+      </Sheet>
+    )
+  )
+}
+
 function Fields({
   settings,
   people,
@@ -113,6 +133,7 @@ function Fields({
           onChange={choice => onChange({ expansion: choice, ...fitting(settings, choice) })}
         />
       )}
+      {expansion && <GuideButton choice={expansion} />}
       <Choice
         label={text.board.label}
         note={
@@ -292,14 +313,17 @@ function Summary({ settings }: { settings: RoomSettings }) {
     },
   ]
   return (
-    <dl className="divide-y divide-line">
-      {rows.map(({ label, value, note }) => (
-        <div key={label} className="flex flex-wrap justify-between gap-x-3 py-2.5 first:pt-0">
-          <dt className="text-muted-foreground">{label}</dt>
-          <dd className="font-bold">{value}</dd>
-          {note && <dd className="basis-full text-sm text-muted-foreground">{note}</dd>}
-        </div>
-      ))}
-    </dl>
+    <>
+      <dl className="divide-y divide-line">
+        {rows.map(({ label, value, note }) => (
+          <div key={label} className="flex flex-wrap justify-between gap-x-3 py-2.5 first:pt-0">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="font-bold">{value}</dd>
+            {note && <dd className="basis-full text-sm text-muted-foreground">{note}</dd>}
+          </div>
+        ))}
+      </dl>
+      {expansion && <GuideButton choice={expansion} />}
+    </>
   )
 }

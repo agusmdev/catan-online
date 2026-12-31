@@ -84,6 +84,8 @@ export function GameMotion({ stage, view, me, names }: GameMotionProps) {
         switch (scene.kind) {
           case 'dice':
             return <DiceScene key={scene.id} stage={stage} {...scene} view={view} />
+          case 'drawn':
+            return <DrawnScene key={scene.id} stage={stage} {...scene} view={view} />
           case 'card':
             return <CardScene key={scene.id} stage={stage} {...scene} />
           case 'piece':
@@ -175,6 +177,52 @@ function DiceScene({
       <span className={cn('min-w-8 text-center font-display text-4xl', sum === 7 && 'text-link')}>
         {sum}
       </span>
+    </div>
+  )
+}
+
+/** A card is turned over on the board, with the two dice that it stands for. */
+function DrawnScene({
+  stage,
+  id,
+  seat,
+  dice,
+  picture,
+  view,
+}: SceneProps<'drawn'> & { view: PublicView }) {
+  const ref = useScene(stage, id, element => {
+    const board = stage.locate('board')
+    if (!board) return []
+    if (reducedMotion()) return [fadeAt(element, at(board), TIME.drawn)]
+    return [
+      element.animate(
+        [
+          { transform: `${at(board, 0.9)} rotateY(80deg)`, opacity: 0, easing: OUT },
+          { transform: at(board), opacity: 1, offset: 0.18 },
+          { transform: at(board), opacity: 1, offset: 0.85, easing: IN_OUT },
+          { transform: at(board, 0.96), opacity: 0 },
+        ],
+        TIME.drawn
+      ),
+    ]
+  })
+  return (
+    <div
+      ref={ref}
+      data-motion="drawn"
+      data-values={dice.join()}
+      className={cn(sceneClass, 'w-40 drop-shadow-lg')}
+    >
+      <img src={pictureUrl(picture)} alt="" className="art block aspect-2/3 w-full" />
+      {/* The band of plain vellum that the picture leaves for them: assets/src/cards/README.md. */}
+      <span className="absolute inset-x-[20%] top-[76%] flex h-[20%] items-center justify-center gap-1.5">
+        {PAINTS.map((paint, index) => (
+          <span key={paint} className="h-[36px]">
+            <DieFace value={dice[index]} paint={paint} />
+          </span>
+        ))}
+      </span>
+      <Crest colour={view.players[seat].colour} className="absolute -top-3 -left-3 h-9" />
     </div>
   )
 }

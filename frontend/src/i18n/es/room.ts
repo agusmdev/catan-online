@@ -163,6 +163,7 @@ export const room = (_terms: Terms) => ({
       label: 'Expansión',
       none: 'Juego base',
       noneText: 'Las reglas de siempre, sin piezas nuevas.',
+      guide: 'Cómo se juega esta expansión',
     },
     title: 'Cómo se juega',
     hostOnly: 'Solo puede cambiarlo quien dirige la sala.',

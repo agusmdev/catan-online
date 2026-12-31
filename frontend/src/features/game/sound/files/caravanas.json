@@ -1,0 +1,179 @@
+{
+  "source": "f67bbbab1a6480ca31c3cfb79b64cd077974776dcc47cc0cb39667271e8c856d",
+  "files": {
+    "caravanas.mp3": {
+      "bytes": 134836,
+      "sha256": "969fa6586cca47b45f47b767a4d03db18f810c42c157bdc4c38427733b64f163"
+    }
+  },
+  "effects": {
+    "coins": {
+      "start": 0.08,
+      "seconds": 0.463,
+      "lufs": -27.5,
+      "phone_lufs": -27.7,
+      "peak_db": -12.3,
+      "middle_hz": 2704,
+      "over_6khz_percent": 2.1,
+      "tone_percent": 22,
+      "start_db": -89.5,
+      "end_db": -99.0
+    },
+    "bridge": {
+      "start": 0.623,
+      "seconds": 0.703,
+      "lufs": -25.9,
+      "phone_lufs": -29.7,
+      "peak_db": -7.0,
+      "middle_hz": 290,
+      "over_6khz_percent": 0.1,
+      "tone_percent": 8,
+      "start_db": -99.0,
+      "end_db": -99.0
+    },
+    "mill": {
+      "start": 1.406,
+      "seconds": 0.783,
+      "lufs": -26.9,
+      "phone_lufs": -28.7,
+      "peak_db": -6.6,
+      "middle_hz": 461,
+      "over_6khz_percent": 0.5,
+      "tone_percent": 11,
+      "start_db": -99.0,
+      "end_db": -99.0
+    },
+    "lantern": {
+      "start": 2.269,
+      "seconds": 0.723,
+      "lufs": -27.6,
+      "phone_lufs": -27.6,
+      "peak_db": -11.4,
+      "middle_hz": 1332,
+      "over_6khz_percent": 0.1,
+      "tone_percent": 33,
+      "start_db": -65.8,
+      "end_db": -99.0
+    },
+    "caravan": {
+      "start": 3.072,
+      "seconds": 0.783,
+      "lufs": -28.1,
+      "phone_lufs": -31.5,
+      "peak_db": -6.2,
+      "middle_hz": 361,
+      "over_6khz_percent": 0.1,
+      "tone_percent": 7,
+      "start_db": -74.4,
+      "end_db": -99.0
+    },
+    "bid": {
+      "start": 3.9349,
+      "seconds": 0.603,
+      "lufs": -27.6,
+      "phone_lufs": -29.3,
+      "peak_db": -9.8,
+      "middle_hz": 375,
+      "over_6khz_percent": 1.6,
+      "tone_percent": 17,
+      "start_db": -99.0,
+      "end_db": -99.0
+    },
+    "raiders": {
+      "start": 4.6179,
+      "seconds": 0.793,
+      "lufs": -24.6,
+      "phone_lufs": -26.5,
+      "peak_db": -12.7,
+      "middle_hz": 393,
+      "over_6khz_percent": 0.1,
+      "tone_percent": 27,
+      "start_db": -99.0,
+      "end_db": -94.8
+    },
+    "rider": {
+      "start": 5.4909,
+      "seconds": 0.753,
+      "lufs": -27.2,
+      "phone_lufs": -31.9,
+      "peak_db": -6.4,
+      "middle_hz": 313,
+      "over_6khz_percent": 0.0,
+      "tone_percent": 4,
+      "start_db": -81.4,
+      "end_db": -98.9
+    },
+    "beacon": {
+      "start": 6.3239,
+      "seconds": 0.783,
+      "lufs": -25.7,
+      "phone_lufs": -26.1,
+      "peak_db": -7.0,
+      "middle_hz": 851,
+      "over_6khz_percent": 1.7,
+      "tone_percent": 7,
+      "start_db": -53.6,
+      "end_db": -97.4
+    },
+    "wagon": {
+      "start": 7.1869,
+      "seconds": 0.763,
+      "lufs": -27.5,
+      "phone_lufs": -29.9,
+      "peak_db": -10.4,
+      "middle_hz": 364,
+      "over_6khz_percent": 0.1,
+      "tone_percent": 7,
+      "start_db": -99.0,
+      "end_db": -99.0
+    },
+    "workshop": {
+      "start": 8.0299,
+      "seconds": 0.663,
+      "lufs": -26.7,
+      "phone_lufs": -29.6,
+      "peak_db": -8.6,
+      "middle_hz": 380,
+      "over_6khz_percent": 0.5,
+      "tone_percent": 11,
+      "start_db": -79.2,
+      "end_db": -99.0
+    },
+    "chronicle": {
+      "start": 8.7729,
+      "seconds": 0.603,
+      "lufs": -26.5,
+      "phone_lufs": -27.8,
+      "peak_db": -11.0,
+      "middle_hz": 731,
+      "over_6khz_percent": 2.7,
+      "tone_percent": 7,
+      "start_db": -99.0,
+      "end_db": -99.0
+    },
+    "favour": {
+      "start": 9.4559,
+      "seconds": 0.793,
+      "lufs": -26.5,
+      "phone_lufs": -27.6,
+      "peak_db": -12.8,
+      "middle_hz": 876,
+      "over_6khz_percent": 1.4,
+      "tone_percent": 13,
+      "start_db": -84.0,
+      "end_db": -95.1
+    },
+    "settlers": {
+      "start": 10.3289,
+      "seconds": 0.763,
+      "lufs": -26.7,
+      "phone_lufs": -30.8,
+      "peak_db": -8.5,
+      "middle_hz": 354,
+      "over_6khz_percent": 0.0,
+      "tone_percent": 13,
+      "start_db": -90.4,
+      "end_db": -99.0
+    }
+  }
+}

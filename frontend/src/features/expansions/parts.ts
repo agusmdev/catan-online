@@ -1,4 +1,6 @@
 import type { ComponentType } from 'react'
+import type { Place, Point } from '@/features/board/geometry'
+import type { PackName, SoundName } from '@/features/game/sound/files'
 import type {
   Board,
   Colour,
@@ -7,16 +9,20 @@ import type {
   ExpansionMove,
   ExpansionView,
   ExpansionViewPhase,
+  Corner,
+  Edge,
   Move,
   MoveExpansion,
   PublicView,
+  Resource,
   ResourceCounts,
   Seat,
   SeatView,
 } from '@/lib/engine/contract'
 import type { Who } from '@/i18n/es/status'
 import type { RoomSettings } from '@/lib/socket/messages'
-import type { ArtExpansion, Density, SpriteName } from '@/lib/art'
+import type { ArtExpansion, Density, PictureName, SpriteName } from '@/lib/art'
+import type { LoggedMove } from '@/lib/socket/machine'
 import type { TableCamera } from '@/features/board3d/camera'
 import type { Level } from '@/features/board3d/level'
 import type { Lifts } from '@/features/board3d/lift'
@@ -146,6 +152,38 @@ export interface Ghost3DProps {
   whole: readonly PieceSpot[]
 }
 
+/** Something that stands on the flat board among the buildings. */
+export interface Standing {
+  /** Stays the same while the thing moves, so that it is seen to move. */
+  key: string
+  /** One over the other, all with their anchor at `at`. */
+  sprites: SpriteName[]
+  at: Point
+  /** What is nearer to the player is painted later: the y of its foot. */
+  foot: number
+  /** A small number on it. */
+  count?: number
+}
+
+/** What an expansion changes on the flat board, beside its `Layer`. */
+export interface FlatParts {
+  /** Its art in assets/pack, which only its games load. */
+  art: ArtExpansion
+  /** The page under the board, for a frame that the base game does not have. */
+  page?(board: Board): SpriteName
+  /** Painted on that page, under the tiles of the land, such as the shores of the islands. */
+  Shore?: ComponentType<{ board: Board; density: Density }>
+  /** Painted on the tiles, under the harbours and the roads. */
+  Ground?: ComponentType<{ view: PublicView; density: Density }>
+  /**
+   * The picture in place of the road or building of a seat, or null for the usual one. The pieces of
+   * a seat that is no player need one, or they are not painted.
+   */
+  road?(view: PublicView, edge: Edge): SpriteName | null
+  building?(view: PublicView, corner: Corner): SpriteName | null
+  standing?(view: PublicView): Standing[]
+}
+
 /** Everything the pages ask of an expansion. Each lives in a folder of its own beside this file. */
 export interface Expansion<Type extends ExpansionType> {
   /** Whether a room may choose it: see backend/app/modules/rooms/expansions.py. */
@@ -192,15 +230,8 @@ export interface Expansion<Type extends ExpansionType> {
    * numbers. Everybody sees them, so only what is public. Use `Stat` of features/game/status.
    */
   SeatNote?: ComponentType<{ view: PublicView; seat: Seat }>
-  /** Its sprites and pictures, which load together with the board. No other game asks for them. */
-  art?: ArtExpansion
-  /**
-   * The page of the flat board, for a frame that the base game does not have. Without it the page of the
-   * base game lies under the board.
-   */
-  page?(board: Board): SpriteName
-  /** Painted on that page, under the tiles of the land: shores, and the hexes of the expansion. */
-  Ground?: ComponentType<{ board: Board; density: Density }>
+  /** What the expansion is about in this game: its goal, how far everybody is, what it changes. */
+  Guide?: ComponentType<{ view: PublicView; names: string[] }>
   /** Painted over the roads of the flat board, and under its buildings. */
   Layer?: ComponentType<{
     view: PublicView
@@ -215,4 +246,53 @@ export interface Expansion<Type extends ExpansionType> {
     load: () => Promise<Scene3D>
   }
   pieces?: ExpansionPieces<Type>
+  /** The rest of the flat board. An expansion with this and no 3D board is always played flat. */
+  flat?: FlatParts
+  /**
+   * How the scenario stands: prices, orders, what comes next. It lies beside the board on a wide
+   * table. `brief` is one or two lines for a small screen, where the whole one opens in a sheet.
+   */
+  Status?: ComponentType<{
+    view: PublicView
+    /** By seat, from `seatNames`. */
+    names: string[]
+    me: Seat | null
+    /** What happened, the newest last: for what the view does not repeat, such as a bid. */
+    moves: readonly Pick<LoggedMove, 'events'>[]
+    brief?: boolean
+    /** With what belongs to each player, where their plates do not say it. */
+    withSeats?: boolean
+  }>
+  /** The help for who has no game yet: in the room. */
+  RoomGuide?: ComponentType<{ choice: Of<ExpansionChoice, Type> }>
+  /** What a phase asks for and needs a panel, as a discard does. It opens by itself. */
+  Task?: {
+    /** The title of the panel, or null when `Buttons` or the board are enough. */
+    title(phase: Of<ExpansionViewPhase, Type>): string | null
+    Panel: ComponentType<{ play: Play }>
+  }
+  /** What the pictures of its flat board show, in sentences, for who does not see them. */
+  describe?(
+    view: PublicView,
+    /** The word for the colour of each seat. */
+    colours: string[],
+    placeName: (place: Place) => string
+  ): { title: string; sentences: string[] }
+  /**
+   * Where something happened, for the ring of the replay. `isNew` when a road or a building of the
+   * base game now stands there, which then comes down like one.
+   */
+  placeOf?(event: Of<ExpansionEvent, Type>): (Place & { isNew?: boolean }) | null
+  /** Cards that came from the supply, or went there. They are seen to fly. */
+  cardsOf?(event: Of<ExpansionEvent, Type>): { seat: Seat; card: Resource; isLost?: boolean }[]
+  /** The picture of the card that this event drew in place of the dice, which stand on it. */
+  drawnOf?(event: Of<ExpansionEvent, Type>): PictureName | null
+  /** Little news: said aloud only when there is time for it. */
+  isMinor?(event: Of<ExpansionEvent, Type>): boolean
+  sound?: {
+    /** Its file in features/game/sound, which only its games load. */
+    pack: PackName
+    /** What an event sounds like, or null. It says the kind of thing, never a secret. */
+    of(event: Of<ExpansionEvent, Type>): SoundName | null
+  }
 }

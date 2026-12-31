@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { partsOf } from '@/features/expansions/registry'
 import type { Seat } from '@/lib/engine/contract'
 import { useChatNews } from '@/lib/socket/hooks'
 import type { Game, ShownReaction } from '@/lib/socket/machine'
@@ -27,10 +28,11 @@ interface TableSoundsProps {
  */
 export function TableSounds({ stage, game, me, isWaiting, reactions }: TableSoundsProps) {
   const { view } = game
-  const { phase, must_act } = view.public
+  const { phase, must_act, expansion } = view.public
+  const pack = expansion && partsOf(expansion).sound?.pack
 
   useEffect(() => {
-    const close = sounds.open()
+    const close = sounds.open(pack)
     let idle: number | undefined
     // The files wait until the game can be played, and then until the browser has nothing to do.
     const look = setInterval(() => {
@@ -45,7 +47,7 @@ export function TableSounds({ stage, game, me, isWaiting, reactions }: TableSoun
       if (idle !== undefined) cancelIdleCallback(idle)
       close()
     }
-  }, [stage])
+  }, [stage, pack])
 
   const isMain = phase.type === 'main'
   const isMine =

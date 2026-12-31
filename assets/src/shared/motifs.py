@@ -2,7 +2,7 @@
 import math
 
 from .pen import circle, curve, place, rect
-from .spec import CREAM, MARKS, PLAYERS
+from .spec import CREAM, MARKS, PLAYERS, RUNS
 
 EAR, STALK = "#e29a16", "#8a5514"
 ROCK, DARK, SNOW = "#6478b0", "#46568c", "#fbf8ee"
@@ -106,3 +106,30 @@ def crest(p, who, x, y, w):
         p.fill(saltire(x, y, 0.44 * w, 0.17 * w), col, 0)
     else:
         p.fill(circle(x, y, 0.40 * w), col, 0)
+
+
+def along(run):
+    """An edge laid flat: a function that turns points on it into the sprite, and half its length. Below it is the right of a v edge."""
+    (ax, ay), (bx, by) = RUNS[run]
+    turn = math.atan2(by - ay, bx - ax)
+    return (lambda pts: place(pts, 0, 0, 1, turn)), math.hypot(bx - ax, by - ay) / 2
+
+
+def road_marks(p, who, half, width, at):
+    """The pattern of a player on a road that lies from -half to half. Thin marks, three to a road: from afar a road is one colour."""
+    col, kind = PLAYERS[who][3], MARKS[who]
+    if kind == "line":
+        p.fill(at(rect(-half * 0.80, -0.0125, half * 0.80, 0.0125)), col, 0)
+        return
+    for x in (-half * 0.6, 0, half * 0.6):
+        if kind == "bars":
+            p.fill(at(rect(x - 0.0125, -width / 2, x + 0.0125, width / 2)), col, 0)
+        elif kind == "dot":
+            p.fill(at(circle(x, 0, 0.025, 16)), col, 0)
+        elif kind == "diamond":
+            p.fill(at([(x - 0.032, 0), (x, -0.036), (x + 0.032, 0), (x, 0.036)]), col, 0)
+        elif kind == "cross":
+            p.fill(at(saltire(x, 0, 0.032, 0.013)), col, 0)
+        else:
+            y = width * 0.36
+            p.fill(at([(x - 0.028, -y), (x - 0.004, -y), (x + 0.026, 0), (x - 0.004, y), (x - 0.028, y), (x + 0.002, 0)]), col, 0)

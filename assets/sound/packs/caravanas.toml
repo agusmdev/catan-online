@@ -1,0 +1,20 @@
+# Caravanas y Fronteras. What each line means: "A new pack" in ../README.md.
+most_bytes = 150_000
+# Thin glass.
+sings = ["lantern"]
+
+[lufs]
+coins = -27
+bridge = -25
+mill = -26
+lantern = -27
+caravan = -27
+bid = -27
+raiders = -24
+rider = -26
+beacon = -25
+wagon = -27
+workshop = -26
+chronicle = -26
+favour = -26
+settlers = -26

@@ -9,6 +9,7 @@ import { Tabs } from '@/components/ui/tabs'
 import { GameBoard } from '@/features/board3d/GameBoard'
 import { layoutOf, type Place } from '@/features/board/geometry'
 import { boardStyle, UNIT } from '@/features/board/Sprite'
+import { partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import type { Board, GameEvent } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
@@ -227,6 +228,8 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
 
 function placeOf(event: GameEvent): Place | null {
   switch (event.type) {
+    case 'expansion':
+      return partsOf(event.event).placeOf?.(event.event) ?? null
     case 'road_built':
       return { at: 'edge', id: event.edge }
     case 'settlement_built':

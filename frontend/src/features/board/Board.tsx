@@ -122,9 +122,10 @@ export function Board({
   const island = layoutOf(board)
   const { placePoint, robberPoint } = island
   const isLarge = island === LARGE
-  const own = view.public.expansion && partsOf(view.public.expansion)
-  const { Layer, Ground, art } = own ?? {}
-  const pageName = own?.page?.(board) ?? (isLarge ? 'board/page-large' : 'board/page')
+  const parts = view.public.expansion && partsOf(view.public.expansion)
+  const { Layer, flat } = parts ?? {}
+  const art = flat?.art
+  const pageName = flat?.page?.(board) ?? (isLarge ? 'board/page-large' : 'board/page')
   const region = useRef<HTMLElement>(null)
   const frame = useRef<HTMLDivElement>(null)
   const world = useRef<HTMLDivElement>(null)
@@ -175,7 +176,9 @@ export function Board({
   useEffect(() => {
     if (!wanted) return
     let stale = false
-    void Promise.all([...boardPreload(wanted, isLarge), ...(art ? expansionPreload(art, wanted) : [])].map(load)).then(() => {
+    const files = boardPreload(wanted, isLarge)
+    if (art) files.push(...expansionPreload(art, wanted))
+    void Promise.all(files.map(load)).then(() => {
       if (stale) return
       setReady(wanted)
       // What the game shows soon after the board, such as cards and dice.
@@ -285,6 +288,7 @@ export function Board({
         roads={roads}
         players={players}
         longest_road={longestRoad}
+        expanded={parts ? view.public : null}
       />
       <div
         ref={frame}
@@ -302,12 +306,20 @@ export function Board({
             <>
               <div aria-hidden>
                 <Sprite name={pageName} x={0} y={0} density={density} />
-                {Ground && <Ground board={board} density={density} />}
+                {flat?.Shore && <flat.Shore board={board} density={density} />}
                 <Tiles board={board} density={density} />
+                {flat?.Ground && <flat.Ground view={view.public} density={density} />}
                 <Blocked at={island.hexCentres[robber]} />
                 <HexMarks board={board} targets={targets} />
                 <Piers board={board} density={density} />
-                <Roads board={board} roads={roads} players={players} density={density} />
+                <Roads
+                  board={board}
+                  roads={roads}
+                  players={players}
+                  density={density}
+                  flat={flat}
+                  view={view.public}
+                />
                 {Layer && (
                   <Layer
                     view={view.public}
@@ -322,6 +334,8 @@ export function Board({
                   buildings={buildings}
                   players={players}
                   density={density}
+                  flat={flat}
+                  view={view.public}
                   replaced={[...targets, ...(pending ? [pending] : [])]
                     .filter(({ as }) => as === 'city')
                     .map(({ id }) => id)}

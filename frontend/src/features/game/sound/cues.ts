@@ -8,6 +8,7 @@
  */
 import { layoutOf } from '@/features/board/geometry'
 import { TIME as TABLE, walkTime, type storyOf } from '@/features/board3d/motion/story'
+import { partsOf } from '@/features/expansions/registry'
 import type { Board, GameEvent } from '@/lib/engine/contract'
 import { cardDelay, TIME as FLAT, type Scene } from '../motion/scenes'
 import type { Cue } from './player'
@@ -126,8 +127,15 @@ export function flatCues(scenes: Scene[], events: GameEvent[]): Cue[] {
     if (event.type === 'robber_moved') cues.push({ sound: 'robber', at: 0 })
     if (event.type === 'development_played') cues.push({ sound: 'play', at: 0 })
     if (event.type === 'year_of_plenty_taken') arrivals.push(520, 640)
+    if (event.type === 'expansion') cues.push(...expansionCues(event, stands))
   }
   return [...cues, ...dealt(arrivals)]
+}
+
+/** What an expansion says that its event sounds like. */
+function expansionCues({ event }: Extract<GameEvent, { type: 'expansion' }>, at: number): Cue[] {
+  const sound = partsOf(event).sound?.of(event)
+  return sound ? [{ sound, at }] : []
 }
 
 /** On the 3D table. `isFull`: with all its details, where a road is laid plank by plank. */

@@ -1,6 +1,7 @@
 /** What is worth saying about each thing that happens, to one reader. Pure: no time, no React. */
 import type { GameEvent, ResourceCounts, Seat, View, ViewPhase } from '@/lib/engine/contract'
 import type { LoggedMove } from '@/lib/socket/machine'
+import { partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import { NO_RESOURCES, totalOf } from '../hand/resources'
 import { askedPiece } from '../placing/pieces'
@@ -126,8 +127,10 @@ function changesOfEvent(event: GameEvent, move: LoggedMove, reader: Reader): Cha
       return [say(isMine || event.source === 'purchase' ? 2 : 1, sentence())]
     case 'city_built':
       return [say(2, sentence())]
-    case 'expansion':
-      return [say(isMine ? 3 : 2, sentence())]
+    case 'expansion': {
+      const isMinor = partsOf(event.event).isMinor?.(event.event)
+      return [say(isMine ? 3 : isMinor ? 1 : 2, sentence())]
+    }
     case 'theft_empty':
     case 'theft_hidden':
     case 'theft_seen': {
@@ -205,7 +208,9 @@ function askKey(reader: Reader): string {
   if (phase.type === 'main' && !isPartnerPart(reader.view.public)) return ''
   const when =
     'turn' in phase ? phase.turn.number : 'round' in phase ? JSON.stringify(phase.round) : ''
-  return `${phase.type} ${phase.type === 'first_player' ? '' : when}`
+  // An expansion may ask for several things in one turn, and for the same one again.
+  const what = phase.type === 'expansion' ? JSON.stringify(phase.phase.phase) : ''
+  return `${phase.type} ${phase.type === 'first_player' ? '' : when} ${what}`
 }
 
 /**

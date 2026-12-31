@@ -1,4 +1,5 @@
 import { memo } from 'react'
+import { partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import type { PublicView } from '@/lib/engine/contract'
 import { layoutOf, type Layout } from './geometry'
@@ -21,13 +22,18 @@ export const BoardDescription = memo(function BoardDescription({
   roads,
   players,
   longest_road: longestRoad,
-}: Described) {
+  expanded,
+}: Described & {
+  /** Only in a game with an expansion, which says what else is there. */
+  expanded: PublicView | null
+}) {
   const text = t.board.description
   const colour = (seat: number) => players[seat].colour
   const island = layoutOf(board)
   const built = island.map.corners.flatMap(({ corner }) => {
     const building = buildings[corner]
-    return building ? [{ corner, ...building }] : []
+    // A seat that is no player: its expansion speaks of it.
+    return building && building.seat < players.length ? [{ corner, ...building }] : []
   })
   const paved = players
     .map(({ seat, route_length: longest }) => ({
@@ -36,6 +42,15 @@ export const BoardDescription = memo(function BoardDescription({
       stretches: stretchesOf({ board, roads, buildings }, seat),
     }))
     .filter(({ stretches }) => stretches.length > 0)
+
+  const { describe } = (expanded?.expansion && partsOf(expanded.expansion)) ?? {}
+  const more =
+    expanded &&
+    describe?.(
+      expanded,
+      players.map(({ colour: name }) => t.status.player.colour[name]),
+      place => placeName(board, place)
+    )
 
   return (
     <div className="sr-only">
@@ -104,6 +119,16 @@ export const BoardDescription = memo(function BoardDescription({
             </li>
           ))}
         </ul>
+      )}
+      {more && more.sentences.length > 0 && (
+        <>
+          <p>{more.title}</p>
+          <ul>
+            {more.sentences.map(sentence => (
+              <li key={sentence}>{sentence}.</li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   )
