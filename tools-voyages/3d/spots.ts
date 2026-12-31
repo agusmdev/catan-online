@@ -1,0 +1,2 @@
+import { freeSpot, placesAfloat } from '/home/agustin/.t3/worktrees/catan-online/t3-40afbeef-393bb15b7146e3c6/frontend/src/features/expansions/voyages/afloat'
+for (const r of [false, true]) for (let n = 0; n <= 5; n++) { const p = placesAfloat(n, r); const t = [...p.ships, ...(r ? [p.raider] : [])]; console.log(r ? 'raider' : '      ', n, 'ship ->', JSON.stringify(freeSpot(t, 'ship')), r ? '' : 'raider -> ' + JSON.stringify(freeSpot(t, 'raider'))) }
