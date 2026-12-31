@@ -107,7 +107,12 @@ def build(rules: str) -> dict:
         "points_to_win": constant(rules, "Points to win")[0],
         "large": large,
         "frames": FRAMES,
+        "mareas": {"ship": cards(wood=1, wool=1), "strike": cards(wood=1, ore=1), "ships": 15},
     }  # fmt: skip
+
+
+def cards(**some: int) -> dict:
+    return {r: some.get(r, 0) for r in RESOURCES}
 
 
 def sizes(board: dict) -> list[int]:
