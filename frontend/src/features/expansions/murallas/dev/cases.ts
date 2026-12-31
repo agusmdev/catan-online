@@ -14,15 +14,20 @@ import type {
 import type { LiveGame } from '@/lib/socket/hooks'
 import type { GamePlayer, SeatMoveEvents } from '@/lib/socket/messages'
 import { murallasOf } from '../facts'
+import { RULES } from '../rules'
 import json from './examples.json'
 import type { Moment } from './moments'
 
 const examples = json as unknown as Record<Moment, { view: View; legal: LegalMoves | null }>
 
+/** The example that a view goes on from. */
+const starts = new WeakMap<View, View>()
+
 /** In place of the rules engine: the moves that the example brings for its own view. */
 export const loadExamples = async () => ({
   legal(view: SeatView) {
-    const example = Object.values(examples).find(one => one.view === view)
+    const start = starts.get(view) ?? view
+    const example = Object.values(examples).find(one => one.view === start)
     return example?.legal
       ? { type: 'ok' as const, legal: example.legal }
       : { type: 'error' as const, error: { code: 'invalid_input' as const, rule: null } }
@@ -53,7 +58,8 @@ const told = (event: MurallasEvent): GameEvent => ({
 /** Every kind of event, together with those that come with it (contracts/engine.md). */
 export function stepsFor(view: PublicView): GameEvent[][] {
   const all = murallasOf(view)
-  const corner = view.buildings.findIndex(building => building?.piece === 'city')
+  const corner =
+    all?.raid.target ?? view.buildings.findIndex(building => building?.piece === 'city')
   const seat = view.buildings[corner]?.seat ?? 0
   const hex = all?.banners[0]?.hex ?? 0
   const board = all?.board ?? { works: 'masons', fair: 'toll', watch: 'levy' }
@@ -108,6 +114,75 @@ export function stepsFor(view: PublicView): GameEvent[][] {
     ],
     [turn, last, ...opened, told({ type: 'raid_ended', points_to_win: 12 })],
   ]
+}
+
+/** What these events leave on the table, for who looks at how it moves there. No rule is checked. */
+export function goneOn<Shown extends View>(before: Shown, events: readonly GameEvent[]): Shown {
+  const view = structuredClone(before)
+  starts.set(view, starts.get(before) ?? before)
+  const walls = murallasOf(view.public)
+  if (!walls) return view
+  const { quarters, landmarks, raid } = walls
+  const withOne = (all: number[], one: number) =>
+    [...new Set([...all, one])].sort((a, b) => a - b)
+  const bannerAt = (seat: number, hex: number) =>
+    walls.banners.find(banner => banner.seat === seat && banner.hex === hex)
+  for (const { event } of events.flatMap(event =>
+    event.type === 'expansion' && event.event.type === 'murallas' ? [event.event] : []
+  )) {
+    switch (event.type) {
+      case 'quarter_opened':
+        quarters[event.quarter] = withOne(quarters[event.quarter], event.corner)
+        break
+      case 'landmark_built':
+        landmarks[event.quarter] = event.corner
+        break
+      case 'wall_built':
+        walls.walls = withOne(walls.walls, event.corner)
+        break
+      case 'city_repaired':
+        walls.ruins = walls.ruins.filter(corner => corner !== event.corner)
+        break
+      case 'city_ruined':
+        walls.ruins = withOne(walls.ruins, event.corner)
+        walls.walls = walls.walls.filter(corner => corner !== event.corner)
+        break
+      case 'banner_recruited':
+        if (!bannerAt(event.seat, event.hex)) {
+          walls.banners.push({ hex: event.hex, seat: event.seat, rank: event.rank })
+        }
+        break
+      case 'banner_marched': {
+        const banner = bannerAt(event.seat, event.origin)
+        if (banner) banner.hex = event.to
+        break
+      }
+      case 'banner_rose': {
+        const banner = bannerAt(event.seat, event.hex)
+        if (banner) banner.rank = event.rank
+        break
+      }
+      case 'banner_lost':
+        walls.banners = walls.banners.filter(
+          ({ seat, hex }) => seat !== event.seat || hex !== event.hex
+        )
+        break
+      case 'raid_moved':
+        raid.day = event.day
+        break
+      case 'raid_attacked':
+        raid.attacks++
+        break
+      case 'campaign_started':
+        Object.assign(raid, { campaign: event.campaign, day: 0, target: event.target })
+        break
+      case 'raid_ended':
+        Object.assign(raid, { campaign: RULES.campaigns + 1, day: 0, target: null, defence: null })
+        walls.points_to_win = event.points_to_win
+        break
+    }
+  }
+  return view
 }
 
 const SERVER_TIME = 1798394400000

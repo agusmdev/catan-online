@@ -1,7 +1,7 @@
 """Flat signs of the expansion, as outlines from -1 to 1 (x to the right, y up), counter-clockwise.
 
-The die, the cloth of the raid and the track carve them, and ../icons/murallas.py paints with the same
-raven, so that a thing looks the same everywhere. Drawn by hand for this game. Plain Python.
+The cloths of the raid and its track carve them, and ../icons/murallas.py paints with the same raven, so
+that a thing looks the same everywhere. Drawn by hand for this game. Plain Python.
 """
 
 import math

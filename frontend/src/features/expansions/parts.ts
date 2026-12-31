@@ -31,6 +31,7 @@ import type { LoggedMove } from '@/lib/socket/machine'
 import type { TableCamera } from '@/features/board3d/camera'
 import type { Level } from '@/features/board3d/level'
 import type { Lifts } from '@/features/board3d/lift'
+import type { Clearing } from '@/features/board3d/clearing'
 import type { Models } from '@/features/board3d/models'
 import type { Spot } from '@/features/board3d/world'
 import type { Play } from '@/features/game/screen/table'
@@ -196,6 +197,14 @@ export interface Scene3D {
   land?(view: PublicView, hex: Hex): string | null
   road?(view: PublicView, edge: Edge): string | null
   building?(view: PublicView, corner: Corner): string | null
+  /**
+   * Places on every land where something of the expansion may stand, from the middle of the hexagon, 24
+   * at most. Trees, rocks and animals make way where `cleared` says so, with a bit for each place in
+   * their order. `Model.grounds` of the land says how high its ground is there.
+   */
+  clearings?: readonly Clearing[]
+  /** `chosen` is what the player has chosen but not sent, or what is on its way. */
+  cleared?(view: PublicView, hex: Hex, chosen: PieceSpot | null): number
 }
 export interface Stage3D {
   /** The models of the water and of the rim. The shore is up to the `Layer`. */

@@ -16,10 +16,7 @@ import { words } from './texts'
 
 const say = words.event
 
-/**
- * Cities that grow, and the raid that comes for one of them (contracts/murallas.md). Its 3D board is
- * to do, so it is played flat.
- */
+/** Cities that grow, and the raid that comes for one of them (contracts/murallas.md). */
 export const murallas: Expansion<'murallas'> = {
   name: words.name,
   about: words.about,
@@ -80,6 +77,7 @@ export const murallas: Expansion<'murallas'> = {
   RoomGuide,
   Layer,
   flat,
+  Layer3D: { files: ['murallas'], load: async () => (await import('./Scene3D')).scene },
   pieces,
   describe,
   placeOf: ({ event }) => placeOf(event),

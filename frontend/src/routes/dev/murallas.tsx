@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
-import { liveOf, loadExamples, stepsFor } from '@/features/expansions/murallas/dev/cases'
+import { goneOn, liveOf, loadExamples, stepsFor } from '@/features/expansions/murallas/dev/cases'
 import { MOMENTS, type Moment } from '@/features/expansions/murallas/dev/moments'
 import { RoomGuide } from '@/features/expansions/murallas/Guide'
 import { LocalSteps, LocalStepsContext } from '@/features/game/motion/source'
@@ -75,8 +75,9 @@ function Sample({ moment, bare }: { moment: Moment; bare?: boolean }) {
     const all = stepsFor(game.view.public)
     const events = all[shown.current++ % all.length]
     const step = { seq: game.seq + 1, origin: 'player' as const, events }
-    void steps.send({ ...step, type: 'move', view: game.view, watched: true })
-    setLive({ ...live, game: { ...game, seq: step.seq, log: [...game.log, step] } })
+    const view = goneOn(game.view, events)
+    void steps.send({ ...step, type: 'move', view, watched: true })
+    setLive({ ...live, game: { ...game, view, seq: step.seq, log: [...game.log, step] } })
   }
   return (
     <EngineContext value={loadExamples}>
