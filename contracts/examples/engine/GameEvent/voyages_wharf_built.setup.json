@@ -1,4 +1,4 @@
 {
   "type": "expansion",
-  "event": {"type": "voyages", "event": {"type": "wharf_built", "seat": 2, "corner": 87, "source": "setup"}}
+  "event": {"type": "voyages", "event": {"type": "wharf_built", "seat": 2, "corner": 80, "source": "setup"}}
 }

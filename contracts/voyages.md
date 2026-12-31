@@ -71,7 +71,7 @@ A **land hex** has a terrain and a disc. A **site** is a den, a village or a gro
 - **R-VOY-111** Home hexes get terrains and discs at random. Every uncharted hex gets its content at random from the pool of its region. Nothing is swapped afterwards.
 - **R-VOY-112** The first player is chosen by R-FIRST-1.
 - **R-VOY-113** Round 1, clockwise: each player places a wharf on an empty coast corner of the home land that obeys the distance rule, and then a road on an edge that touches it.
-- **R-VOY-114** Round 2, in reverse order: each player places a settlement on any empty corner of the home land that obeys the distance rule, and takes one card for each land hex around both of their buildings. Then they place their first ship on a sea hex that touches their wharf.
+- **R-VOY-114** Round 2, in reverse order: each player places a settlement on any empty corner of the home land that obeys the distance rule, and takes one card for each land hex around both of their buildings. Their first ship is already out at sea: they place it on any charted sea hex.
 - **R-VOY-115** With the mission `cures`, the fevers of the start lie on coasts of the home land that are chosen at random. The first one drawn counts as the oldest. Raiders start off the map, in hiding, with nothing.
 
 ## 5. Turn
@@ -399,7 +399,7 @@ The moves of Voyages go through the same codes in the same order. A base move th
 | `nothing_left` | `build_city` | R-VOY-101 |
 | | `build_wharf`, `build_ship`, `found`: no piece left | R-BLD-2 |
 | `illegal_target` | `place_settlement` in round 1: no charted sea there | R-VOY-113 |
-| | `place_road` in round 2. `place_ship`: not a sea hex at the own wharf | R-VOY-114 |
+| | `place_road` in round 2. `place_ship`: not a charted sea hex | R-VOY-114 |
 | | `build_wharf`: no own settlement at charted sea | R-VOY-132 |
 | | `build_ship`: as many ships as wharves, no charted sea hex at an own wharf, or a raider is there | R-VOY-133 |
 | | `build_ship`: an own ship is there | R-VOY-134 |
@@ -451,6 +451,7 @@ The genre has ships that carry cargo, hidden hexes and hostile ships, and so has
 
 - There is no currency. Trade gets better with wharves.
 - A ship has one number, its range, and its cargo pays for it. No card and no coin buys movement; only a favour, once, gives a ship its range again.
+- The first ship starts out at sea, wherever its player wants it, and not in a harbour.
 - Ships sail in the action phase, between building and trading. There is no part of a turn for them.
 - A wharf gives a ship and a better rate, and no point.
 - A den is held by one player and can be lost. Crews of several players never add up, and nobody gets a share.

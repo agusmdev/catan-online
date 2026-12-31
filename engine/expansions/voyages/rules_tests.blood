@@ -143,9 +143,10 @@ test "R-VOY-113, R-VOY-114: a wharf and a road first, then a settlement and a sh
     // Two land hexes at the wharf, and three inland.
     assert three.players[0].resources.total() == 5
     assert fixture_answer(three, 0, .Good(.PlaceRoad(edge))) == "illegal_target R-VOY-114"
-    assert sea_ask(three, .PlaceShip(36)) == "illegal_target R-VOY-114"
-    let four = sea_do(three, .PlaceShip(8))?.state
-    assert sea_ship(four) == VoyagesShip { hex: 8, cargo: [], sailed: 0 }
+    assert sea_ask(three, .PlaceShip(24)) == "illegal_target R-VOY-114" && sea_ask(three, .PlaceShip(0)) == "illegal_target R-VOY-114"
+    // Far from the wharf: it is out at sea already.
+    let four = sea_do(three, .PlaceShip(36))?.state
+    assert sea_ship(four) == VoyagesShip { hex: 36, cargo: [], sailed: 0 }
     assert four.phase is .Roll { .. }
 }
 

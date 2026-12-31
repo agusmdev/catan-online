@@ -5,7 +5,7 @@
     "event": {
       "type": "hoard_buried",
       "raider": 0,
-      "hoard": {"wood": 1, "brick": 2, "wool": 1, "wheat": 1, "ore": 3}
+      "hoard": {"wood": 2, "brick": 0, "wool": 1, "wheat": 4, "ore": 1}
     }
   }
 }

@@ -139,11 +139,11 @@ pub fn voyages_corner_at_sea(hexes: [HexContent], corner: u8) -> bool {
     false
 }
 
-/// The first ship goes beside the wharf of round 1 (R-VOY-114).
+/// The first ship is anywhere on the known sea (R-VOY-114).
 pub fn voyages_place_ship_check(view: SeatView, _game: VoyagesGame, hex: u8) -> Checks {
     let hexes = view.public.board.hexes
     if hex >= hexes.len() { return Checks { malformed_move: .Some("O-MOVE-1") } }
-    Checks { illegal_target: broken(hexes[hex] != .Sea || !voyages_by_own_wharf(view.public.buildings, view.seat, hex), "R-VOY-114") }
+    Checks { illegal_target: broken(hexes[hex] != .Sea, "R-VOY-114") }
 }
 
 pub fn voyages_place_ship(mut s: Step, mut part: VoyagesPart, hex: u8) {
