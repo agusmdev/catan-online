@@ -288,7 +288,7 @@ class Table:
         """Let one player do something: an answer to an offer, or the next move."""
         if self.rng.random() < 0.06:
             self._watch_again()
-        if self.rng.random() < 0.08 and self._bluff():
+        if self.rng.random() < 0.08 and self.bluff():
             return
         must_act = self.views[0]["public"]["must_act"]
         others = [seat for seat in self.views if seat not in must_act]
@@ -310,9 +310,9 @@ class Table:
         assert old.closing() == REPLACED
         old.close()
 
-    def _bluff(self) -> bool:
+    def bluff(self, *, always_confirm: bool = False) -> bool:
         """Offer what the seat does not have. Half of the time, confirm it too: the
-        server refuses, and nobody else may notice anything."""
+        server refuses, and nobody else may notice anything. False: not possible now."""
         phase = self.phase
         if phase["type"] != "main" or phase["trade"]["offer"] is not None:
             return False
@@ -338,7 +338,7 @@ class Table:
         times = self.cancel_after_nothing
         other = self.rng.choice([seat for seat in hands if seat != active])
         before = self.look(other) if self.look else ""
-        if self.rng.random() < 0.5:
+        if always_confirm or self.rng.random() < 0.5:
             times = self.cancel_after_refusal
             self._confirm_a_bluff(active, {"seat": partner, **terms})
         # Also after nothing, so that the time to cancel can be compared.
