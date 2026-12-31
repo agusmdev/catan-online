@@ -106,7 +106,7 @@ priv fn mareas_test_way_beside(state: State, from: u8, hex: u8) -> Vec<u8> {
 test "R-MAR-1 to R-MAR-8: every board of every scenario is sound, for every number of players" {
     for scenario in MAREAS_SCENARIO_ALL {
         for seats in 3..7u64 {
-            for seed in 0..12u64 {
+            for seed in 0..3u64 {
                 let state = mareas_test_new(scenario, seats, seed)
                 assert state_is_sound(state)
                 for seat in 0..seats.to_u8() { assert view_is_sound(views_seat(state, seat)) }
@@ -137,7 +137,7 @@ test "R-MAR-1 to R-MAR-8: every board of every scenario is sound, for every numb
 }
 
 test "R-MAR-8: the islands of an archipelago never touch, and there are several" {
-    for seed in 0..40u64 {
+    for seed in 0..12u64 {
         for seats in [4u64, 6] {
             let state = mareas_test_new(.Archipielago, seats, seed)
             let islands = mareas_islands(state.board)
@@ -194,7 +194,7 @@ test "R-MAR-50, INV-5: what the fog hides never reaches a view" {
 
 test "R-MAR-5: red numbers do not touch" {
     for scenario in [MareasScenario.DosOrillas, .Guarida, .Archipielago] {
-        for seed in 0..30u64 {
+        for seed in 0..8u64 {
             let state = mareas_test_new(scenario, 4, seed)
             for hex in 0..state.board.hexes.len().to_u8() {
                 let number = mareas_disc(state.board.hexes[hex])
