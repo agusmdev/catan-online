@@ -39,6 +39,7 @@ from app.engine.contract import (
     LegalMoves,
     LegalOutput,
     Move,
+    NewInput,
     NewOutput,
     SeatView,
     State,
