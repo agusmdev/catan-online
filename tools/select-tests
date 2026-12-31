@@ -75,7 +75,8 @@ AREAS = {
     "placing": Area(f"{GAME}placing/|{SRC}(i18n/es/placing|routes/dev/construir)", "placing placing-live expansion-pieces trade-robber"),
     "game screen": Area(f"{GAME}([^/]+$|screen/|hand/|status/)|{SRC}(i18n/es/(game|hand|status)|types/(game|play)|routes/(_authed/partida\\.\\$gameId\\.tsx|dev/(partida|-?paneles)))", "game-screen paneles leave-game six-players"),
     "chat": Area(f"{GAME}chat/|{SRC}(hooks/useChat|types/chat|i18n/es/chat|features/room/RoomChat)|backend/app/modules/(chat/|play/chat)", "chat", "chat"),
-    "trade and robber": Area(f"{GAME}(trade|robber)/|{SRC}(i18n/es/(trade|robber)|components/TradeOfferRow|routes/dev/-?tratos)", "trade-robber"),
+    # With the press guard: the double taps are tried where an offer changes under the finger.
+    "trade and robber": Area(f"{GAME}((trade|robber)/|settle\\.ts$|screen/ActionBar\\.tsx$)|{SRC}(i18n/es/(trade|robber)|components/TradeOfferRow|routes/dev/-?tratos)", "trade-robber"),
     "keyboard": Area(f"{GAME}(keyboard|aloud)/|{SRC}i18n/es/aloud", "keyboard"),
     "motion": Area(f"{GAME}motion/", "motion motion3d"),
     "sound": Area(f"{GAME}sound/|{SRC}(types/sound|i18n/es/sound|routes/dev/sonidos)", "sound sound-first-tap"),
