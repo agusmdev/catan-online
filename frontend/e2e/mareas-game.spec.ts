@@ -79,10 +79,17 @@ async function put(page: Page, key: string, confirm: string) {
   await button(page, confirm).click()
 }
 
-/** From the road or the robber that the phase asks for to what Mareas has in its place, or back. */
-async function swapTo(page: Page, key: string, label: string) {
+/**
+ * From what the phase asks for to what Mareas has in its place, or back. The button is there only while
+ * the other one is asked for. A place alone does not tell: on a coast both may go there.
+ */
+async function swapTo(page: Page, label: string) {
   await expect(gamePage(page).places.first()).toBeVisible()
-  if ((await at(page, key).count()) === 0) await button(page, label).click()
+  const swap = button(page, label)
+  if (await swap.isVisible()) {
+    await swap.click()
+    await expect(swap).toHaveCount(0)
+  }
 }
 
 const add = (scope: Page | Locator, resource: (typeof RESOURCES)[number]) =>
@@ -122,10 +129,10 @@ async function sail(page: Page, move: Extract<Move, { type: 'expansion' }>['move
       await expect(gamePage(page).asks(pieces['ship-to'].ask)).toBeVisible()
       return put(page, `edge-${own.edge}`, t.placing.here(pieces['ship-to'].confirm))
     case 'place_ship':
-      await swapTo(page, `edge-${own.edge}`, pieces['free-ship'].swap)
+      await swapTo(page, pieces['free-ship'].swap)
       return put(page, `edge-${own.edge}`, t.placing.here(pieces['free-ship'].confirm))
     case 'move_corsair':
-      await swapTo(page, `hex-${own.hex}`, pieces.corsair.swap)
+      await swapTo(page, pieces.corsair.swap)
       return put(page, `hex-${own.hex}`, t.placing.here(pieces.corsair.confirm))
     case 'steal_at_sea':
       return gamePage(page).steal.first().click()
@@ -149,10 +156,10 @@ async function perform(page: Page, move: Move): Promise<void> {
     case 'place_settlement':
       return put(page, `corner-${move.corner}`, confirmHere.settlement)
     case 'place_road':
-      await swapTo(page, `edge-${move.edge}`, swap.road)
+      await swapTo(page, swap.road)
       return put(page, `edge-${move.edge}`, confirmHere.road)
     case 'move_robber':
-      await swapTo(page, `hex-${move.hex}`, swap.robber)
+      await swapTo(page, swap.robber)
       return put(page, `hex-${move.hex}`, confirmHere.robber)
     case 'build_road':
     case 'build_settlement':
@@ -251,6 +258,7 @@ test('two people play Mareas by hand, with two bots', async ({ api, loginAs }) =
   for (const page of [desk, phone]) await expect(gamePage(page).board).toBeVisible()
 
   const pages = [desk, phone]
+  for (const page of pages) page.setDefaultTimeout(30_000)
   const done: Record<string, number> = {}
   const advice = adviser(room_id)
   try {
