@@ -45,14 +45,14 @@ const GOAL: Record<Scenario, number> = {
   river_mills: 11,
   lanterns: 12,
   coast_fires: 12,
-  workshops: 14,
+  workshops: 12,
 }
 /** CF-CHR-3, in the order of the wheel. */
 const WHEEL: Chronicle[] = [
   'fair_wind',
   'soft_rain',
   'road_crew',
-  'amnesty',
+  'pilgrims',
   'deep_vein',
   'merchantmen',
   'open_hand',
@@ -78,7 +78,7 @@ const armsOf = (game: PublicView) =>
 export const workshopsOf = (game: PublicView) =>
   isLarge(game) ? [12, 14, 34, 38, 60, 62] : [13, 17, 19, 34, 36]
 /** CF-SHOP-4 */
-const STRENGTH = [6, 8, 10]
+const STRENGTH = 8
 /** CF-DUEL-1: the free settlers, who are no player. */
 export const SETTLERS = 2
 
@@ -95,30 +95,30 @@ export function riverOf(game: PublicView): number[] {
 const isRiver = (game: PublicView, edge: number) =>
   !!tableOf(game, 'river_mills') && riverOf(game).includes(edge)
 
-/** Different ports with a building of this player (CF-GUILD-1). */
+/** Resources with a 2:1 port and a building of this player (CF-GUILD-1). */
 export const portsOf = (game: PublicView, seat: Seat) =>
-  game.board.ports.filter(({ edge }) =>
-    mapOf(game).edges[edge].corners.some(corner => game.buildings[corner]?.seat === seat)
-  ).length
+  new Set(
+    game.board.ports.flatMap(port =>
+      port.type === 'resource' &&
+      mapOf(game).edges[port.edge].corners.some(corner => game.buildings[corner]?.seat === seat)
+        ? [port.resource]
+        : []
+    )
+  ).size
 
 /** CF-LAN-8 */
-export const lanternsForPoint = (game: PublicView) => (isLarge(game) ? 3 : 6)
+export const lanternsForPoint = (game: PublicView) => (isLarge(game) ? 2 : 4)
 
 export const bridgesOf = (game: PublicView, seat: Seat) =>
   riverOf(game).filter(edge => game.roads[edge] === seat).length
 
-/** Whether the pairs link all the workshops (CF-SHOP-7). */
-export function isRound(game: PublicView, pairs: readonly Order[]): boolean {
-  const linked = new Set([0])
-  for (let before = 0; before < linked.size; ) {
-    before = linked.size
-    for (const { origin, destination } of pairs)
-      if (linked.has(origin) || linked.has(destination)) linked.add(origin).add(destination)
-  }
-  return linked.size === workshopsOf(game).length
+/** The workshops that a player has joined with a paved road of their own (CF-SHOP-9). */
+export function joinedBy(game: PublicView, seat: Seat, paved: readonly number[]): number[] {
+  const own = paved.filter(edge => game.roads[edge] === seat)
+  return workshopsOf(game).flatMap((corner, id) =>
+    mapOf(game).corners[corner].edges.some(edge => own.includes(edge)) ? [id] : []
+  )
 }
-const isSamePair = (a: Order, b: Order) =>
-  same([a.origin, a.destination].sort(), [b.origin, b.destination].sort())
 
 /** Edges on the shortest way between two corners. */
 function wayBetween(game: PublicView, from: number, to: number): number {
@@ -159,8 +159,8 @@ function pointsOf(game: PublicView, seat: Seat): number {
       case 'coast_fires':
         return table.beacons.filter(one => one === seat).length
       case 'workshops': {
-        const { joined } = table.wagons[seat]
-        return joined.length + (isRound(game, joined) ? 2 : 0)
+        const joined = joinedBy(game, seat, table.paved).length
+        return joined + (joined === workshopsOf(game).length ? 2 : 0)
       }
     }
   })()
@@ -195,9 +195,9 @@ function judgeTable(game: PublicView, check: Report) {
       const coast = hexes.map(({ corners: around }) =>
         around.some(corner => corners[corner].hexes.length < 3)
       )
-      table.raiders.forEach((count, hex) => {
+      table.bundles.forEach((count, hex) => {
         const isRight = count === 0 || (count <= 2 && coast[hex] && table.beacons[hex] === null)
-        check('CF-INV-3', isRight, () => `${count} raiders on hex ${hex}`)
+        check('CF-INV-3', isRight, () => `${count} bundles on hex ${hex}`)
       })
       const edges = new Set(table.riders.map(({ edge }) => edge))
       check('CF-INV-3', edges.size === table.riders.length, () => 'two riders on one edge')
@@ -207,6 +207,8 @@ function judgeTable(game: PublicView, check: Report) {
       for (const corner of workshopsOf(game))
         check('CF-SHOP-1', !game.buildings[corner], () => `a building on workshop ${corner}`)
       check('CF-INV-3', Math.min(...table.coins) >= 0, () => `coins ${table.coins}`)
+      for (const edge of table.paved)
+        check('CF-INV-3', game.roads[edge] !== null, () => `paving without a road on edge ${edge}`)
   }
 }
 
@@ -257,10 +259,8 @@ class Book implements Ledger {
     const { was, part, at } = this
     const base = isCity ? 2 : 1
     // CF-GEN-3
-    if (hex === at) return part.variants.gentle_robber && trails(was, seat) ? 1 : 0
+    if (hex === at) return part.variants.truce && trails(was, seat) ? 1 : 0
     const { table, event } = part
-    // CF-FIRE-3
-    if (table.type === 'coast_fires' && table.raiders[hex] >= 2) return 0
     const resource = yieldOf(was, hex)!.resource
     const isWet = event === 'soft_rain' && (resource === 'wheat' || resource === 'wool')
     const isDeep = event === 'deep_vein' && (resource === 'brick' || resource === 'ore')
@@ -288,11 +288,6 @@ class Book implements Ledger {
       }
     }
     if (event.type === 'turn_started') this.nextPart(event.seat, event.number)
-    if (event.type === 'settlement_built' && event.source === 'setup') {
-      const isSecond = this.was.buildings.some(one => one?.seat === event.seat)
-      if (part.table.type === 'workshops' && isSecond)
-        part.table.wagons[event.seat].corner = event.corner
-    }
     if (event.type === 'road_built' && part.table.type === 'river_mills')
       check('CF-MILL-2', !isRiver(this.was, event.edge), () => `a road on river ${event.edge}`)
   }
@@ -306,7 +301,7 @@ class Book implements Ledger {
     if (table.type === 'coast_fires') for (const rider of table.riders) rider.rode = false
     if (table.type === 'workshops')
       table.wagons.forEach((wagon, owner) => {
-        wagon.strength = owner === seat ? STRENGTH[wagon.level - 1] : 0
+        wagon.strength = owner === seat ? STRENGTH : 0
       })
     // A round starts with the first part of a turn of the first player.
     const isWhole = !isLarge(was) || number % 2 === 1
@@ -369,18 +364,11 @@ class Book implements Ledger {
         due.forEach((gain, seat) => take(seat, gain))
         return
       }
-      case 'robber_banished': {
-        const home = was.board.hexes.findIndex(({ type }) => type === 'desert')
-        check('CF-CHR-3', event.hex === home, () => `the robber goes to ${event.hex}, not ${home}`)
-        check('CF-DUEL-5', event.origin === this.at, () => `it was on ${this.at}`)
-        this.at = event.hex
-        if (event.seat !== null) {
-          this.isMine(event.seat, 'spends a favour')
-          this.spend(this.table('duel').favours, event.seat, 1, 'CF-DUEL-5')
-          check('CF-DUEL-5', event.origin !== home, () => 'it was there already')
-        } else check('CF-CHR-3', part.event === 'amnesty', () => `the robber in ${part.event}`)
-        return
-      }
+      case 'settlers_called':
+        this.isMine(event.seat, 'spends a favour')
+        this.spend(this.table('duel').favours, event.seat, 1, 'CF-DUEL-5')
+        this.isCalled = true
+        return check('CF-DUEL-5', this.canGrow(), () => 'the settlers have no place to grow')
       case 'gift_taken': {
         const { seat, resource, source } = event
         check('CF-GIFT-1', supply()[resource] > 0, () => `no ${resource} in the supply`)
@@ -464,7 +452,7 @@ class Book implements Ledger {
         this.isMine(seat, 'builds a bridge')
         const isLegal = isRiver(was, edge) && roadPlaces(was, seat).includes(edge)
         check('CF-MILL-2', isLegal, () => `seat ${seat} builds a bridge on edge ${edge}`)
-        return pay(seat, cards({ wood: 2, brick: 1 }), 'CF-MILL-2')
+        return pay(seat, cards({ wood: 1, brick: 1, ore: 1 }), 'CF-MILL-2')
       }
       case 'mill_built': {
         const { seat, corner } = event
@@ -525,7 +513,7 @@ class Book implements Ledger {
       case 'caravan_led': {
         const table = this.table('lanterns')
         const phase = phaseOf(was)
-        const { edge, corner, lantern, seat } = event
+        const { edge, corner, lanterns, seat } = event
         const isLegal =
           phase?.type === 'march' &&
           phase.guide === seat &&
@@ -535,9 +523,10 @@ class Book implements Ledger {
         check('CF-LAN-4', isLegal, () => `seat ${seat} leads the caravan along edge ${edge}`)
         const to = otherEnd(map, edge, table.caravan)
         check('CF-LAN-4', corner === to, () => `it goes to ${corner}, not ${to}`)
-        const owner = was.roads[edge]
-        check('CF-LAN-5', lantern === owner, () => `a lantern for ${lantern}, not ${owner}`)
-        if (owner !== null) table.lanterns[owner] += 1
+        const village = was.buildings[corner]
+        const due = !village || village.seat === seat ? 0 : village.piece === 'city' ? 2 : 1
+        check('CF-LAN-5', lanterns === due, () => `sells ${lanterns} on ${corner}, not ${due}`)
+        table.lanterns[seat] += due
         table.caravan = corner
         return
       }
@@ -545,18 +534,14 @@ class Book implements Ledger {
         const table = this.table('lanterns')
         const { caravan } = table
         check('CF-LAN-6', event.corner === caravan, () => `it camps on ${event.corner}`)
-        const near = map.corners[caravan].neighbours
-        const due = was.players.flatMap(({ seat }) => {
-          const count = this.count(seat, [caravan], [2, 3]) + this.count(seat, near, [1, 1])
-          return count > 0 ? [{ seat, count }] : []
-        })
+        const due = this.shares([caravan], [1, 2])
         const isRight = same(event.lanterns, due)
         check('CF-LAN-6', isRight, () => `${show(event.lanterns)}, not ${show(due)}`)
         for (const { seat, count } of due) table.lanterns[seat] += count
         return
       }
-      case 'raider_landed':
-        return this.land(event)
+      case 'ship_came':
+        return this.shipCame(event)
       case 'rider_recruited': {
         const table = this.table('coast_fires')
         const { seat, edge } = event
@@ -567,7 +552,7 @@ class Book implements Ledger {
           !table.riders.some(rider => rider.edge === edge) &&
           this.count(seat, map.edges[edge].corners, [1, 1]) > 0
         check('CF-FIRE-4', isLegal, () => `seat ${seat} recruits on edge ${edge}`)
-        pay(seat, cards({ wool: 1, ore: 1 }), 'CF-FIRE-4')
+        pay(seat, cards({ wool: 1, wheat: 1 }), 'CF-FIRE-4')
         table.riders.push({ edge, seat, rode: true })
         this.arrived = { seat, edge }
         return
@@ -587,20 +572,20 @@ class Book implements Ledger {
         this.arrived = { seat, edge: target }
         return
       }
-      case 'raider_driven': {
+      case 'cargo_taken': {
         const table = this.table('coast_fires')
-        const { seat, hex, raiders, resource, beacon } = event
+        const { seat, hex, bundles, resource, beacon } = event
         const isBeside = !!this.arrived && map.edges[this.arrived.edge].hexes.includes(hex)
-        check('CF-FIRE-6', isBeside && table.raiders[hex] > 0, () => `a raider of hex ${hex}`)
-        table.raiders[hex] -= 1
-        check('CF-FIRE-6', raiders === table.raiders[hex], () => `${raiders} raiders are left`)
+        check('CF-FIRE-6', isBeside && table.bundles[hex] > 0, () => `a bundle of hex ${hex}`)
+        table.bundles[hex] -= 1
+        check('CF-FIRE-6', bundles === table.bundles[hex], () => `${bundles} bundles are left`)
         const gain = yieldOf(was, hex)?.resource
         const due = gain && supply()[gain] > 0 ? gain : null
         check('CF-FIRE-6', resource === due, () => `gives ${resource}, not ${due}`)
         if (resource) take(seat, one(resource))
-        check('CF-FIRE-7', beacon === (raiders === 0), () => `beacon ${beacon}, ${raiders} left`)
+        check('CF-FIRE-7', beacon === (bundles === 0), () => `beacon ${beacon}, ${bundles} left`)
         if (beacon) table.beacons[hex] = seat
-        this.driven.push(hex)
+        this.picked.push(hex)
         return
       }
       case 'order_loaded': {
@@ -611,8 +596,7 @@ class Book implements Ledger {
         const at = table.open.findIndex(open => same(open, order))
         const isLegal = at >= 0 && wagon.corner === workshopsOf(was)[order.origin]
         check('CF-SHOP-6', isLegal, () => `seat ${seat} loads ${show(order)}`)
-        const room = wagon.level === 3 ? 2 : 1
-        check('CF-SHOP-6', wagon.load.length < room, () => `the wagon carries ${show(wagon.load)}`)
+        check('CF-SHOP-6', wagon.load.length < 2, () => `the wagon carries ${show(wagon.load)}`)
         wagon.load.push(order)
         table.open = table.open.filter((_, index) => index !== at)
         if (opened) {
@@ -631,7 +615,7 @@ class Book implements Ledger {
         const { seat, edge, corner } = event
         const wagon = table.wagons[seat]
         this.isMine(seat, 'drives')
-        const isAt = wagon.corner !== null && map.edges[edge].corners.includes(wagon.corner)
+        const isAt = map.edges[edge].corners.includes(wagon.corner)
         check('CF-SHOP-4', isAt, () => `the wagon on ${wagon.corner} goes along edge ${edge}`)
         const owner = was.roads[edge]
         const price = table.paved.includes(edge) ? 1 : owner === null ? 3 : 2
@@ -645,7 +629,7 @@ class Book implements Ledger {
       }
       case 'order_delivered': {
         const table = this.table('workshops')
-        const { seat, order, coins, joined, hosts } = event
+        const { seat, order, coins, hosts } = event
         const wagon = table.wagons[seat]
         const isThere = this.isDriven && wagon.corner === workshopsOf(was)[order.destination]
         const at = wagon.load.findIndex(one => same(one, order))
@@ -654,9 +638,6 @@ class Book implements Ledger {
         const due = payOf(was, order)
         check('CF-SHOP-2', coins === due, () => `${coins} coins, not ${due}`)
         this.earn(table.coins, seat, due)
-        const isNew = !wagon.joined.some(pair => isSamePair(pair, order))
-        check('CF-SHOP-7', joined === isNew, () => `joined ${joined}: ${show(wagon.joined)}`)
-        if (isNew) wagon.joined.push(order)
         const paid = [...hosts].sort()
         const owed = [...wagon.hosts].sort()
         check('CF-SHOP-5', same(paid, owed), () => `pays ${paid}, not ${owed}`)
@@ -664,67 +645,57 @@ class Book implements Ledger {
         wagon.hosts = []
         return
       }
-      case 'wagon_raised': {
-        const wagon = this.table('workshops').wagons[event.seat]
-        this.isMine(event.seat, 'raises the wagon')
-        const isLegal = event.level === wagon.level + 1 && event.level <= 3
-        check('CF-SHOP-8', isLegal, () => `from level ${wagon.level} to ${event.level}`)
-        wagon.level = event.level
-        return pay(event.seat, cards({ wood: 1, wool: 1, ore: 1 }), 'CF-SHOP-8')
-      }
       case 'road_paved': {
         const table = this.table('workshops')
-        const { seat, edge } = event
+        const { seat, edge, workshop, closed } = event
         this.isMine(seat, 'paves')
-        const isLegal = was.roads[edge] === seat && !table.paved.includes(edge)
+        const isBeside = map.edges[edge].corners.includes(table.wagons[seat].corner)
+        const isLegal = was.roads[edge] === seat && !table.paved.includes(edge) && isBeside
         check('CF-SHOP-8', isLegal, () => `seat ${seat} paves edge ${edge}`)
+        this.spend(table.coins, seat, 3, 'CF-SHOP-8')
+        const before = joinedBy(was, seat, table.paved)
         table.paved.push(edge)
-        return pay(seat, cards({ brick: 1 }), 'CF-SHOP-8')
+        const after = joinedBy(was, seat, table.paved)
+        const reached = after.find(id => !before.includes(id)) ?? null
+        check('CF-SHOP-9', workshop === reached, () => `joins ${workshop}, not ${reached}`)
+        const isClosed = reached !== null && after.length === workshopsOf(was).length
+        return check('CF-SHOP-9', closed === isClosed, () => `closed ${closed}: ${after}`)
       }
     }
   }
   private arrived: { seat: Seat; edge: number } | null = null
-  private readonly driven: number[] = []
+  private readonly picked: number[] = []
+  private isCalled = false
   private isMoved = false
   private isFavoured = false
 
   /** CF-FIRE-1, CF-FIRE-2 */
-  private land(event: Extract<CaravanasEvent, { type: 'raider_landed' }>) {
+  private shipCame(event: Extract<CaravanasEvent, { type: 'ship_came' }>) {
     const { was, check, map, dice } = this
     const table = this.table('coast_fires')
-    const { hex, raiders, beacon, lost } = event
+    const { hex, bundles, wrecked, beacon, gains } = event
     const isCoast = map.hexes[hex].corners.some(corner => map.corners[corner].hexes.length < 3)
     const isLand = was.board.hexes[hex].type !== 'desert'
-    check('CF-FIRE-1', isCoast && isLand, () => `a boat lands on hex ${hex}`)
+    check('CF-FIRE-1', isCoast && isLand, () => `a ship comes to hex ${hex}`)
     const total = dice ? dice[0] + dice[1] : 0
-    check('CF-FIRE-1', total <= 4 || total >= 10, () => `a boat after a ${total}`)
+    check('CF-FIRE-1', total <= 4 || total >= 10, () => `a ship after a ${total}`)
     this.isLanded = true
-    const due: { seat: Seat; cards: ResourceCounts }[] = []
-    if (table.beacons[hex] !== null) {
-      check('CF-FIRE-2', beacon === table.beacons[hex], () => `beacon of ${beacon}`)
-      table.beacons[hex] = null
-    } else if (table.raiders[hex] < 2) table.raiders[hex] += 1
-    else {
-      table.raiders[hex] = 0
-      for (const { seat } of was.players) {
-        const hand = this.cards.hands[seat]
-        if (sum(hand) === 0 || this.count(seat, map.hexes[hex].corners, [1, 1]) === 0) continue
-        const most = Math.max(...RESOURCES.map(one => hand[one]))
-        const taken = RESOURCES.find(one => hand[one] === most)!
-        due.push({ seat, cards: cards({ [taken]: 1 }) })
-      }
-    }
-    check(
-      'CF-FIRE-2',
-      raiders === table.raiders[hex],
-      () => `${raiders}, not ${table.raiders[hex]}`
-    )
-    check('CF-FIRE-2', same(lost, due), () => `lost ${show(lost)}, not ${show(due)}`)
-    for (const { seat, cards: gone } of due) this.cards.pay(seat, gone, 'CF-FIRE-2')
+    const keeper = table.beacons[hex]
+    check('CF-FIRE-2', beacon === keeper, () => `the beacon of ${beacon}, not of ${keeper}`)
+    const isWreck = keeper === null && table.bundles[hex] < 2
+    check('CF-FIRE-2', wrecked === isWreck, () => `wrecked ${wrecked}`)
+    if (isWreck) table.bundles[hex] += 1
+    table.beacons[hex] = null
+    check('CF-FIRE-2', bundles === table.bundles[hex], () => `${bundles} bundles on hex ${hex}`)
+    const resource = yieldOf(was, hex)?.resource
+    const count = keeper !== null && resource ? Math.min(2, this.cards.supply()[resource]) : 0
+    const due = count > 0 ? [{ seat: keeper!, cards: cards({ [resource!]: count }) }] : []
+    check('CF-FIRE-2', same(gains, due), () => `gives ${show(gains)}, not ${show(due)}`)
+    for (const gain of due) this.cards.take(gain.seat, gain.cards)
   }
   private isLanded = false
 
-  /** CF-FIRE-5: up to 2 edges across country, or up to 5 where each has a road. */
+  /** CF-FIRE-5: up to 2 edges across country, or up to 4 where each has a road. */
   private isNear(origin: number, target: number): boolean {
     const { edges, corners } = this.map
     const within = (most: number, isWay: (edge: number) => boolean) => {
@@ -737,7 +708,7 @@ class Book implements Ledger {
       }
       return reached.has(target)
     }
-    return within(2, () => true) || within(5, edge => this.was.roads[edge] !== null)
+    return within(2, () => true) || within(4, edge => this.was.roads[edge] !== null)
   }
 
   /** What must have happened after the last event, and the table of the engine against this one. */
@@ -759,10 +730,12 @@ class Book implements Ledger {
       check('CF-DUEL-4', this.isFavoured === (isDue && !isFull), () => `points ${me} and ${rival}`)
     }
     if (dice) this.closeRoll(is, dice)
+    if (this.isCalled)
+      check('CF-DUEL-5', phaseOf(is)?.type === 'settlers', () => `${is.phase.type} after a call`)
     if (this.arrived && table.type === 'coast_fires') {
-      const before = tableOf(was, 'coast_fires')!.raiders
+      const before = tableOf(was, 'coast_fires')!.bundles
       const due = this.map.edges[this.arrived.edge].hexes.filter(hex => before[hex] > 0)
-      check('CF-FIRE-6', same([...this.driven].sort(), due.sort()), () => `drives ${this.driven}`)
+      check('CF-FIRE-6', same([...this.picked].sort(), due.sort()), () => `picks up ${this.picked}`)
     }
     if (table.type === 'river_mills') {
       const count = (seat: Seat) => bridgesOf(is, seat)
@@ -784,16 +757,18 @@ class Book implements Ledger {
       if (one.type === 'river_mills') return { ...one, mills: inOrder(one.mills) }
       if (one.type === 'coast_fires') return { ...one, riders: inOrder(one.riders) }
       if (one.type !== 'workshops') return one
-      const pairs = (joined: Order[]) =>
-        inOrder(joined.map(({ origin, destination }) => [origin, destination].sort()))
-      const wagons = one.wagons.map(({ joined, ...wagon }) => ({
-        ...wagon,
-        hosts: inOrder(wagon.hosts),
-        joined: pairs(joined),
-      }))
+      const wagons = one.wagons.map(wagon => ({ ...wagon, hosts: inOrder(wagon.hosts) }))
       return { ...one, open: inOrder(one.open), paved: inOrder(one.paved), wagons }
     }
     compare('table', sorted(table), sorted(now.table))
+  }
+
+  /** Whether the free settlers have a place for a road or a settlement (CF-DUEL-3). */
+  private canGrow(): boolean {
+    const { was, map } = this
+    const isHome = ({ corner, edges }: (typeof map.corners)[number]) =>
+      isOpen(was, corner) && edges.some(edge => was.roads[edge] === SETTLERS)
+    return roadPlaces(was, SETTLERS).length > 0 || map.corners.some(isHome)
   }
 
   /** What the game waits for after a roll (section 10). */
@@ -806,23 +781,16 @@ class Book implements Ledger {
       check('CF-FIRE-1', this.isLanded === isLow, () => `a ${a + b}, landed: ${this.isLanded}`)
     const owed = was.players.map(({ seat }) => {
       // Who trails once the roll has produced: production changes no points.
-      const isLast = part.event === 'open_hand' && trails(was, seat) ? 1 : 0
-      if (table.type !== 'river_mills' || a !== b) return isLast
-      const lakes = map.hexes.filter(
-        ({ hex }) => was.board.hexes[hex].type === 'desert' && hex !== this.at
-      )
-      return isLast + lakes.reduce((all, { corners }) => all + this.count(seat, corners, [1, 2]), 0)
+      const isLast = part.event === 'open_hand' && trails(was, seat)
+      const isHost =
+        part.event === 'pilgrims' && this.count(seat, map.hexes[this.at].corners, [1, 1]) > 0
+      const gift = isLast || isHost ? 1 : 0
+      if (table.type !== 'river_mills' || a !== b) return gift
+      return gift + table.mills.filter(corner => was.buildings[corner]?.seat === seat).length
     })
     const due = owed.flatMap((count, seat) => (count > 0 ? [{ seat, count }] : []))
     const hasCards = sum(this.cards.supply()) > 0
-    const canGrow =
-      table.type === 'duel' &&
-      a === b &&
-      (roadPlaces(was, SETTLERS).length > 0 ||
-        map.corners.some(
-          ({ corner, edges }) =>
-            isOpen(was, corner) && edges.some(edge => was.roads[edge] === SETTLERS)
-        ))
+    const canGrow = table.type === 'duel' && a === b && this.canGrow()
     const phase = phaseOf(is)
     if (due.length > 0 && hasCards) {
       const said = phase?.type === 'gift' ? phase.owed : []
@@ -861,7 +829,7 @@ export const caravanasRules: HouseRules = {
   },
   canPave: (game, edge) => !isRiver(game, edge),
   canSettle: (game, corner) => !tableOf(game, 'workshops') || !workshopsOf(game).includes(corner),
-  isSafe: (game, seat) => partOf(game).variants.gentle_robber && trails(game, seat),
+  isSafe: (game, seat) => partOf(game).variants.truce && trails(game, seat),
   judgeState: judgeTable,
   open: (was, hands, check) => new Book(was, hands, check),
 }

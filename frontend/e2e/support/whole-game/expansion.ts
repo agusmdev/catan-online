@@ -50,13 +50,7 @@ export interface ExpansionPlay {
 
 /** What a page must show beside the base game. */
 export interface ExpansionScreen {
-  /** `later` is what happened between the event and `game`. */
-  sentence: (
-    event: GameEvent,
-    who: (seat: Seat) => Who,
-    game: PublicView,
-    later: GameEvent[]
-  ) => string
+  sentence: (event: GameEvent, who: (seat: Seat) => Who) => string
   actorOf: (event: GameEvent) => Seat | null
   prompt: (view: SeatView, names: string[]) => { own: string; other: string }
   dice: (game: PublicView) => [number, number] | null

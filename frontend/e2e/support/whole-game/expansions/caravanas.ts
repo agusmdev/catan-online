@@ -12,7 +12,7 @@ import {
   bridgesOf,
   caravanasRules,
   CHARTERS,
-  isRound,
+  joinedBy,
   lanternsForPoint,
   partOf,
   payOf,
@@ -24,7 +24,6 @@ import {
   tableOf,
   workshopsOf,
   type CaravanasEvent,
-  type Order,
   type Scenario,
 } from './caravanas-rules'
 
@@ -32,7 +31,7 @@ const text = t.caravanas
 type Caravanas = Extract<Choice, { type: 'caravanas' }>
 type OwnMove = Extract<Extract<Move, { type: 'expansion' }>['move'], { type: 'caravanas' }>['move']
 
-const VARIANTS = ['chronicles', 'gentle_robber', 'harbour_guild'] as const
+const VARIANTS = ['chronicles', 'truce', 'harbour_guild'] as const
 const choiceOf = (choice: Choice): Caravanas => {
   if (choice.type !== 'caravanas') throw new Error(`${choice.type} is not Caravanas`)
   return choice
@@ -44,12 +43,12 @@ const ownEvent = (event: GameEvent): CaravanasEvent | null =>
 
 const KINDS: Record<Scenario, OwnMove['type'][]> = {
   open_road: [],
-  duel: ['grow_road', 'grow_settlement', 'banish_robber', 'ask_favour'],
+  duel: ['grow_road', 'grow_settlement', 'call_settlers', 'ask_favour'],
   fair: ['sell', 'buy', 'buy_charter'],
   river_mills: ['build_bridge', 'build_mill', 'take_gift'],
   lanterns: ['place_bid', 'lead_caravan', 'camp'],
   coast_fires: ['recruit', 'ride'],
-  workshops: ['load_order', 'drive', 'raise_wagon', 'pave', 'buy_with_coins'],
+  workshops: ['load_order', 'drive', 'pave', 'buy_with_coins'],
 }
 
 // ------------------------------------------------------------------------- the hands
@@ -146,12 +145,10 @@ async function perform(hands: Hands, view: SeatView, all: Move): Promise<void> {
         t.placing.here(place.confirm.settlers),
         'settlers'
       )
-    case 'banish_robber':
-      return buy(hands, act.banish)
+    case 'call_settlers':
+      return buy(hands, act.settlers)
     case 'ask_favour':
       return buy(hands, act.askFavour(move.resource))
-    case 'raise_wagon':
-      return buy(hands, act.raise)
     case 'buy_with_coins':
       return buy(hands, act.buyWithCoins(move.resource))
     case 'buy_charter': {
@@ -199,7 +196,7 @@ const shares = (
   who: Parameters<ExpansionScreen['sentence']>[1]
 ) => list.map(({ seat, count }) => ({ who: who(seat), count }))
 
-const sentence: ExpansionScreen['sentence'] = (all, who, game, later) => {
+const sentence: ExpansionScreen['sentence'] = (all, who) => {
   const say = text.event
   const event = ownEvent(all)!
   const orNull = (seat: Seat | null) => (seat === null ? null : who(seat))
@@ -210,8 +207,6 @@ const sentence: ExpansionScreen['sentence'] = (all, who, game, later) => {
       return say.chronicle_drawn(text.chronicle[event.event ?? 'quiet'].name, event.shuffled)
     case 'cards_granted':
       return say.cards_granted(amounts(event.gains))
-    case 'robber_banished':
-      return say.robber_banished(orNull(event.seat), !!tableOf(game, 'river_mills'))
     case 'gift_taken':
       return say.gift_taken(who(event.seat), event.resource, event.source)
     case 'favours_gained':
@@ -231,36 +226,25 @@ const sentence: ExpansionScreen['sentence'] = (all, who, game, later) => {
     case 'bids_opened':
       return say.bids_opened(orNull(event.guide), Math.max(...event.counts))
     case 'caravan_led':
-      return say.caravan_led(orNull(event.lantern))
+      return say.caravan_led(who(event.seat), event.lanterns)
     case 'caravan_camped':
       return say.caravan_camped(shares(event.lanterns, who))
-    case 'raider_landed':
-      return say.raider_landed(event.raiders, orNull(event.beacon), amounts(event.lost))
-    case 'raider_driven':
-      return say.raider_driven(who(event.seat), event.resource, event.beacon)
+    case 'ship_came': {
+      const [gain] = event.gains
+      const brought = gain && t.game.resources(gain.cards)
+      return say.ship_came(event.wrecked, orNull(event.beacon), brought)
+    }
+    case 'cargo_taken':
+      return say.cargo_taken(who(event.seat), event.resource, event.beacon)
     case 'order_loaded':
       return say.order_loaded(who(event.seat), event.order.origin, event.order.destination)
-    case 'order_delivered': {
-      const { seat, order, coins, joined, hosts } = event
-      const isPair = (a: Order, b: Order) =>
-        [a.origin, a.destination].sort().join() === [b.origin, b.destination].sort().join()
-      const after = later.flatMap(one => {
-        const own = ownEvent(one)
-        return own?.type === 'order_delivered' && own.seat === seat && own.joined ? [own.order] : []
+    case 'order_delivered':
+      return say.order_delivered(who(event.seat), event.order.origin, event.order.destination, {
+        coins: event.coins,
+        hosts: event.hosts.map(who),
       })
-      const { joined: now } = tableOf(game, 'workshops')!.wagons[seat]
-      const then = now.filter(pair => !after.some(one => isPair(one, pair)))
-      const before = then.filter(pair => !isPair(pair, order))
-      const closed = joined && isRound(game, then) && !isRound(game, before)
-      return say.order_delivered(who(seat), order.origin, order.destination, {
-        coins,
-        joined,
-        closed,
-        hosts: hosts.map(who),
-      })
-    }
-    case 'wagon_raised':
-      return say.wagon_raised(who(event.seat), event.level)
+    case 'road_paved':
+      return say.road_paved(who(event.seat), event.workshop, event.closed)
     default:
       return say[event.type](who(event.seat))
   }
@@ -299,11 +283,10 @@ function factsOf(game: PublicView, seat: Seat): Fact[] {
         return [one(beacons, say.beacons(beacons)), one(riders, say.riders(riders))]
       }
       case 'workshops': {
-        const { joined, level } = table.wagons[seat]
+        const joined = joinedBy(game, seat, table.paved).length
         return [
           one(table.coins[seat], say.coins(table.coins[seat])),
-          one(joined.length, say.joined(joined.length)),
-          one(level, say.wagon(level)),
+          one(joined, say.joined(joined)),
         ]
       }
     }
@@ -367,20 +350,22 @@ function panel({ seat, public: game }: SeatView, names: string[]): string[] {
       }
       case 'coast_fires':
         return [
-          say.raidedHexes(table.raiders.filter(count => count > 0).length),
+          say.wrecks(table.bundles.filter(count => count > 0).length),
           say.ridersLeft(3 - mine(table.riders, seat)),
         ]
       case 'workshops': {
-        const { level, strength, joined, load } = table.wagons[seat]
+        const { strength, load } = table.wagons[seat]
+        const joined = joinedBy(game, seat, table.paved)
+        const all = workshopsOf(game).length
         return [
           ...[...table.open, ...load].map(order =>
             say.order(order.origin, order.destination, payOf(game, order))
           ),
           say.closedOrders(table.closed),
-          say.wagon(level),
           say.strength(strength),
-          ...joined.map(({ origin, destination }) => say.pair(origin, destination)),
-          ...(isRound(game, joined) ? [say.round] : []),
+          say.ofWorkshops(joined.length, all),
+          ...joined.map(say.workshop),
+          ...(joined.length === all ? [say.round] : []),
         ]
       }
     }
@@ -398,16 +383,15 @@ function panel({ seat, public: game }: SeatView, names: string[]): string[] {
 function strip({ seat, public: game }: SeatView): string[] {
   const { table, chronicles } = partOf(game)
   const say = text.panel
-  const hidden = [say.wagon(1), say.wagon(2), say.wagon(3), say.charters(0)]
   return [
     ...factsOf(game, seat)
-      .filter(({ label }) => !hidden.includes(label) && !/privilegio/.test(label))
+      .filter(({ label }) => !/privilegio/.test(label))
       .map(({ value, label }) => `${value}${label}.`),
     ...(table.type === 'fair'
       ? RESOURCES.map(one => `${table.prices[one]}${say.price(one, table.prices[one])}.`)
       : []),
     ...(table.type === 'coast_fires'
-      ? [`${say.raidedHexes(table.raiders.filter(count => count > 0).length)}.`]
+      ? [`${say.wrecks(table.bundles.filter(count => count > 0).length)}.`]
       : []),
     ...(chronicles ? [say.nextShort(text.chronicle[chronicles.next].name)] : []),
   ]
@@ -429,7 +413,7 @@ function things(game: PublicView): string[] {
         return ['caravan caravan']
       case 'coast_fires':
         return [
-          ...table.raiders.flatMap((n, hex) => (n > 0 ? [`raiders-${hex} raiders-${n}`] : [])),
+          ...table.bundles.flatMap((n, hex) => (n > 0 ? [`cargo-${hex} cargo-${n}`] : [])),
           ...table.beacons.flatMap((seat, hex) =>
             seat === null ? [] : [`beacon-${hex} beacon-${colour(seat)}`]
           ),
@@ -438,9 +422,7 @@ function things(game: PublicView): string[] {
       case 'workshops':
         return [
           ...workshopsOf(game).map((_, id) => `workshop-${id} workshop-${id + 1}`),
-          ...table.wagons.flatMap(({ corner }, seat) =>
-            corner === null ? [] : [`wagon-${seat} wagon-${colour(seat)}`]
-          ),
+          ...table.wagons.map((_, seat) => `wagon-${seat} wagon-${colour(seat)}`),
         ]
     }
   })()
@@ -485,7 +467,7 @@ function described(game: PublicView, colours: string[]): string[] {
         return [say.caravan(at('corner', table.caravan))]
       case 'coast_fires':
         return [
-          ...table.raiders.flatMap((n, hex) => (n > 0 ? [say.raiders(n, at('hex', hex))] : [])),
+          ...table.bundles.flatMap((n, hex) => (n > 0 ? [say.cargo(n, at('hex', hex))] : [])),
           ...table.beacons.flatMap((seat, hex) =>
             seat === null ? [] : [say.beacon(colours[seat], at('hex', hex))]
           ),
@@ -496,9 +478,9 @@ function described(game: PublicView, colours: string[]): string[] {
       case 'workshops':
         return [
           ...workshopsOf(game).map((corner, id) => say.workshop(id, at('corner', corner))),
-          ...table.wagons.flatMap(({ corner, load }, seat) => {
+          ...table.wagons.map(({ corner, load }, seat) => {
             const goods = load.map(one => say.goods(one.origin, one.destination))
-            return corner === null ? [] : [say.wagon(colours[seat], goods, at('corner', corner))]
+            return say.wagon(colours[seat], goods, at('corner', corner))
           }),
           ...table.paved.map(edge => say.paved(at('edge', edge))),
         ]
@@ -574,7 +556,7 @@ const TABLE: Record<Scenario, string[]> = {
   fair: ['coins', 'charters', 'prices', 'hex', 'deals'],
   river_mills: ['mills', 'keeper'],
   lanterns: ['caravan', 'lanterns', 'guide'],
-  coast_fires: ['raiders', 'beacons', 'riders'],
+  coast_fires: ['bundles', 'beacons', 'riders'],
   workshops: ['coins', 'wagons', 'open', 'closed', 'paved'],
 }
 
@@ -601,7 +583,7 @@ export const caravanas: ExpansionPlay = {
   start: {
     type: 'caravanas',
     scenario: 'open_road',
-    variants: { chronicles: true, gentle_robber: true, harbour_guild: true },
+    variants: { chronicles: true, truce: true, harbour_guild: true },
   },
   parse([scenario, variants = '']) {
     const on = variants.split(',').filter(Boolean)
@@ -615,7 +597,7 @@ export const caravanas: ExpansionPlay = {
       scenario: scenario as Scenario,
       variants: {
         chronicles: on.includes('chronicles'),
-        gentle_robber: on.includes('gentle_robber'),
+        truce: on.includes('truce'),
         harbour_guild: on.includes('harbour_guild'),
       },
     }

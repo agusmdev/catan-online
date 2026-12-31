@@ -331,7 +331,9 @@ function judgeMove(
         check('R-PROD-1', (total !== 7) === has('resources_produced'), () => `a ${total}`)
         if (total !== 7) break
         const owed = hands.flatMap((hand, seat) =>
-          sum(hand) > 7 ? [{ seat, count: Math.floor(sum(hand) / 2) }] : []
+          sum(hand) > 7 && !house?.isSafe(was, seat)
+            ? [{ seat, count: Math.floor(sum(hand) / 2) }]
+            : []
         )
         const said = is.phase.type === 'discard' ? is.phase.owed : []
         check('R-SEVEN-1', same(said, owed), () => `owed ${show(said)}, not ${show(owed)}`)

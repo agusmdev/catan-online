@@ -145,8 +145,7 @@ function sentence(
   names: string[],
   me: Seat,
   game: PublicView,
-  play: ExpansionPlay | null,
-  later: () => GameEvent[]
+  play: ExpansionPlay | null
 ): string {
   const say = t.status.event
   const who = (seat: Seat) => ({ name: names[seat], me: seat === me })
@@ -215,7 +214,7 @@ function sentence(
     }
     case 'expansion':
     case 'expansion_secret':
-      return play!.screen.sentence(event, who, game, later())
+      return play!.screen.sentence(event, who)
     default:
       return say[event.type](who(event.seat))
   }
@@ -463,13 +462,9 @@ export async function compareScreen(
     same('what to do now', screen.prompt, allowed[0])
   for (const dice of screen.dice) same('dice', dice, diceOf(view, play))
   const { byTimer, byBot } = t.status.log
-  const lines = log.flatMap(({ origin, events }, move) =>
+  const lines = log.flatMap(({ origin, events }) =>
     events.map((event, index) => {
-      const later = () => [
-        ...events.slice(index + 1),
-        ...log.slice(move + 1).flatMap(({ events: next }) => next),
-      ]
-      const text = sentence(event, names, me, game, play, later)
+      const text = sentence(event, names, me, game, play)
       // The line of a new turn is about the next player, not about who ended the last one.
       if (origin === 'player' || event.type === 'turn_started') return { text, note: text }
       const actor = players.find(({ seat }) => seat === actorOf(event, play))
