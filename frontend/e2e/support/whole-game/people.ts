@@ -27,7 +27,7 @@ const SCREENS = [
   { name: 'laptop', viewport: { width: 1280, height: 800 }, hasTouch: false },
   { name: 'tablet', viewport: { width: 768, height: 1024 }, hasTouch: false },
 ]
-const NAMES = ['Ana', 'Bruno', 'Carla', 'Diego']
+const NAMES = ['Ana', 'Bruno', 'Carla', 'Diego', 'Elsa', 'Fabio']
 export { PATIENCE }
 /** Pages open slowly where many share the machine. */
 const expect = expectSoon.configure({ timeout: PATIENCE })

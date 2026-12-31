@@ -17,6 +17,8 @@ import type {
 import type { ExpansionPlay } from './expansion'
 import type { Moment } from './referee'
 
+/** The page keeps so many moves (LOG_LENGTH of lib/socket/machine.ts). Long games have more. */
+const LOG_LENGTH = 400
 const TURN = ['number', 'first', 'active', 'development_played']
 const PHASE: Record<ViewPhase['type'], string[]> = {
   first_player: ['round'],
@@ -240,7 +242,7 @@ export class Watcher {
         this.players = players
         this.clocks = { message: clocks, at: performance.now() }
         const from = recent[0]?.seq ?? seq + 1
-        this.log = [...this.log.filter(move => move.seq < from), ...recent]
+        this.log = [...this.log.filter(move => move.seq < from), ...recent].slice(-LOG_LENGTH)
         this.show(seq, view)
         const last = recent.at(-1)
         if (last?.seq === seq) this.moments.set(seq, { events: last.events, view })
@@ -250,7 +252,7 @@ export class Watcher {
         const { seq, view, origin, events } = message
         // WS-SEQ-1: an old one is ignored, and after a gap the page asks for a snapshot.
         if (seq !== this.seq + 1) return
-        this.log.push({ seq, origin, events })
+        this.log = [...this.log, { seq, origin, events }].slice(-LOG_LENGTH)
         this.moments.set(seq, { view, events })
         this.clocks = { message: message.clocks, at: performance.now() }
         this.show(seq, view)
