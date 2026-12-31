@@ -161,6 +161,10 @@ test.describe('the panel says what the view says', () => {
   test('who only watches has the panel and the help too', async ({ page }) => {
     const view = read('engine/View/caravanas_workshops_main.spectator')
     const { game_id } = message('spectator_snapshot').message
+    // Nothing of the reader's own, and no chronicles: the strip has a name all the same.
+    view.public.expansion.chronicles = null
+    view.public.expansion.event = null
+    view.public.expansion.variants.chronicles = false
     await page.setViewportSize({ width: 390, height: 844 })
     await run(page, [
       { type: 'token', token: 'one' },
@@ -169,6 +173,7 @@ test.describe('the panel says what the view says', () => {
       message('welcome'),
       message('spectator_snapshot', { view, recent: [] }),
     ])
+    await seen(strip(page).getByText(text.scenarios.workshops.name))
     await strip(page).click()
     const sheet = page.getByRole('dialog', { name: text.name })
     await expect(sheet).toContainText(text.panel.closedOrders(view.public.expansion.table.closed))

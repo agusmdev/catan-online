@@ -90,10 +90,11 @@ function Brief({ view, me, expansion }: PartProps) {
   const wagon = table.type === 'workshops' && me !== null ? table.wagons[me] : null
   const wrecks = thingsOf(view).cargo.length
   // The strip is the way to the rules, so it is never empty.
-  const isEmpty = table.type === 'open_road' && facts.length === 0 && !chronicles
+  const isEmpty =
+    facts.length === 0 && !chronicles && table.type !== 'fair' && table.type !== 'coast_fires'
   return (
     <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
-      {isEmpty && t.caravanas.scenarios.open_road.name}
+      {isEmpty && t.caravanas.scenarios[table.type].name}
       {facts.map(({ icon, value, text: words, isAward }) => (
         <Number key={icon} icon={icon} value={value} words={words} isStrong={isAward} />
       ))}
