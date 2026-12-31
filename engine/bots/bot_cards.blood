@@ -76,9 +76,9 @@ priv fn bot_monopoly(b: BotSight, goals: [BotGoal], now: i64) -> Option<Move> {
 
 /// Whether two free roads lead somewhere (R-DEV-8).
 priv fn bot_roads_help(b: BotSight, view: SeatView, goals: [BotGoal]) -> bool {
-    if view.public.players[b.seat].roads_left < 2 { return false }
     for goal in goals {
-        if goal.roads > 0 && (goal.roads <= 2 || b.style.beginner) { return true }
+        let left = if goal.sails { expansion_ships_left(view) } else { view.public.players[b.seat].roads_left }
+        if left >= 2 && goal.roads > 0 && (goal.roads <= 2 || b.style.beginner) { return true }
     }
     false
 }

@@ -140,12 +140,13 @@ pub fn mareas_bot_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
         if all.board.hexes[hex] != .Fog { continue }
         for corner in hex_corners(b.frame, hex) {
             let far = b.paths.far[corner]
-            if far == 0 || far >= near.0 { continue }
+            let stock = if b.paths.sails[corner] { left } else { all.players[b.seat].roads_left }
+            if far == 0 || far >= near.0 || far > stock { continue }
             near = (far, b.paths.edge[corner])
             by_land = !b.paths.sails[corner]
         }
     }
-    if near.0 <= left {
+    if near.1 != BOT_NO_EDGE {
         let goal = mareas_bot_voyage(b, near, 0, 750)
         if by_land {
             goal.sails = false

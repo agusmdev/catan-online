@@ -586,3 +586,26 @@ test "R-MAR-1: the points of the scenario win, and not 10" {
     }
     assert expansion_points_to_win(fixture_main().choice()) == 10
 }
+
+test "R-BLD-2: the bot plans no road and no ship that it does not have" {
+    let state = mareas_test_main(.Bruma).0
+    let view = views_seat(state, 0)
+    let near = false
+    for hex in 0..state.board.hexes.len().to_u8() {
+        if state.board.hexes[hex] == .Fog || !state.board.hexes[hex].is_land() { continue }
+        // Fog on the home island, where a road goes.
+        let foggy = view.clone()
+        foggy.public.board.hexes[hex] = .Fog
+        near = near || mareas_test_plans_road(foggy)
+        foggy.public.players[0].roads_left = 0
+        assert !mareas_test_plans_road(foggy)
+    }
+    assert near
+}
+
+priv fn mareas_test_plans_road(view: SeatView) -> bool {
+    for goal in mareas_bot_goals(bot_sight(view, bot_style(.Hard)), view) {
+        if goal.roads > 0 && !goal.sails { return true }
+    }
+    false
+}
