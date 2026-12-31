@@ -24,7 +24,7 @@ Ships carry the players from the home islands to the far ones. This expansion is
 - **R-MAR-5** Two red numbers (6 and 8) do not touch: from the lowest hex up, a disc that breaks this changes places with that of the lowest hex of the same islands where neither breaks it. If there is none it stays.
 - **R-MAR-6** There are as many ports of each kind as in section 3, or R-BIG-4 with 5 or 6 players. They lie on the coast of the home islands, spread evenly from a random start, and no two share a corner. Which kind lies where is random.
 - **R-MAR-7** The robber starts on the desert with the lowest number.
-- **R-MAR-8** In `archipielago` chance also draws the islands. It takes a random order of all hexes. Along it, the first hexes that are at least three steps from each other become the seeds of 5 islands, or 7 with 5 or 6 players. Then it goes along the order again and again and adds each hex that touches exactly one island of fewer than 7 hexes, until there are 23 hexes of land, or 33. So islands never touch. All of them are home islands.
+- **R-MAR-8** In `archipielago` chance also draws the islands. It takes a random order of all hexes. Along it, the first hexes that are at least three steps from each other become the seeds of 5 islands, or 7 with 5 or 6 players. Then it goes along the order again and again and adds each hex that touches exactly one island of fewer than 7 hexes, until there are 23 hexes of land, or 33, or no hex fits. So islands never touch. All of them are home islands.
 - **R-MAR-9** An **island** is a group of land hexes that touch each other. Fog is not land until it lifts.
 
 ## Ships
@@ -62,7 +62,7 @@ Ships carry the players from the home islands to the far ones. This expansion is
 
 - **R-MAR-50** A hex under **fog** shows nothing: no terrain, no disc, not even whether it is sea. What it hides is drawn when the game starts and never leaves the server before it lifts.
 - **R-MAR-51** Fog lifts at once when a road, ship or building of a player comes to one of its corners. If there are several, the lowest number goes first.
-- **R-MAR-52** If the hex produces a resource, the player who lifted it takes one card of it, if the supply has one. A fair, a desert or the sea gives nothing.
+- **R-MAR-52** If the hex produces a resource, the player who lifted it takes one card of it, if the supply has one. A fair, a desert or the sea gives nothing, and neither does any hex in the placement rounds.
 - **R-MAR-53** While it lies there, fog counts as neither land nor sea: nobody builds on an edge or corner that has only fog and sea around it, except a ship on an edge with sea on one side. The robber and the corsair do not go there.
 
 ## Goals of the scenarios

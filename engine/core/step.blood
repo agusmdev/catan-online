@@ -15,6 +15,7 @@ pub fn Step.run(mut s: Step, move_: Move) {
     // O-TRADE-7. A rule that needs the open terms finds them in the move.
     if !order_is_answer(kind) && !(kind is .OfferTrade | .CancelOffer) { s.state.set_trade(Trade.none()) }
     s.perform(move_)
+    expansion_after_move(mut s, move_)
     longest_road_update(mut s)
     awards_army_update(mut s)
     awards_victory_update(mut s)

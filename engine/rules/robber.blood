@@ -51,7 +51,7 @@ pub fn robber_discard(mut s: Step, cards: ResourceCounts) {
 
 /// The hex.
 pub fn robber_move_check(view: SeatView, hex: u8) -> Checks {
-    Checks { illegal_target: broken(hex == view.public.robber || view.public.board.hexes[hex] == .Sea, "R-ROB-2") }
+    Checks { illegal_target: broken(hex == view.public.robber || !view.public.board.hexes[hex].is_land(), "R-ROB-2") }
 }
 
 /// Moves it. With one target it also steals (O-MOVE-4), with more it enters `steal`.
@@ -82,7 +82,7 @@ pub fn robber_steal(mut s: Step, victim: u8) {
 }
 
 /// The theft itself: one card, each equally likely, or none from an empty hand (R-ROB-5, R-ROB-7, O-RAND-5).
-priv fn robber_take(mut s: Step, victim: u8) {
+pub fn robber_take(mut s: Step, victim: u8) {
     let hand = s.state.players[victim].resources
     if hand.is_empty() { return s.log.tell(.TheftEmpty { thief: s.seat, victim }) }
     let resource = hand.nth(s.chance.draw(hand.total().to_u32()))

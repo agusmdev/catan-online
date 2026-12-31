@@ -80,9 +80,14 @@ pub fn development_free_road_check(view: SeatView, edge: u8) -> Checks {
 
 /// The road; then the second one if it can be built (R-DEV-9), or the return phase.
 pub fn development_free_road(mut s: Step, edge: u8) {
-    let .RoadBuilding { turn, remaining, resume } = s.state.phase else { return }
     s.state.roads[edge] = .Some(s.seat)
     s.log.tell(.RoadBuilt { seat: s.seat, edge, source: .RoadBuilding })
+    development_free_next(mut s)
+}
+
+/// After a free road, or what an expansion builds for it.
+pub fn development_free_next(mut s: Step) {
+    let .RoadBuilding { turn, remaining, resume } = s.state.phase else { return }
     let again = remaining == 2 && road_possible(s.state, s.seat)
     s.state.phase = if again { .RoadBuilding { turn, remaining: 1, resume } } else { resume.phase(turn) }
 }

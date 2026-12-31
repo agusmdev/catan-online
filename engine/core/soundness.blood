@@ -34,7 +34,7 @@ priv fn board_is_sound(choice: Option<ExpansionChoice>, board: Board, buildings:
     }
     if choice is .Some(one) { return expansion_board_is_sound(one, board, seats) }
     for hex in board.hexes {
-        if hex == .Sea || hex is .Fair { .. } { return false }
+        if !hex.is_land() || hex is .Fair { .. } { return false }
     }
     if large { return terrains == [6, 5, 6, 6, 5] && discs == [0, 0, 2, 3, 3, 3, 3, 0, 3, 3, 3, 3, 2] && kinds == [1, 1, 2, 1, 1] }
     terrains == [4, 3, 4, 4, 3] && discs == [0, 0, 1, 2, 2, 2, 2, 0, 2, 2, 2, 2, 1] && kinds == [1; 5]

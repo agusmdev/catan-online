@@ -46,7 +46,7 @@ pub fn setup_roll_first(mut s: Step) {
 /// The corner: empty, and with no building one edge away.
 pub fn setup_settlement_check(view: SeatView, corner: u8) -> Checks {
     let buildings = view.public.buildings
-    let taken = broken(buildings[corner].is_some() || !corner_on_land(view.public.board, corner), "R-SET-3")
+    let taken = broken(buildings[corner].is_some() || !corner_on_land(view.public.board, corner) || !expansion_starts_at(view.public, corner), "R-SET-3")
     Checks { illegal_target: if taken.is_some() { taken } else { broken(!corner_keeps_distance(buildings, corner), "R-BLD-6") } }
 }
 
@@ -75,6 +75,11 @@ pub fn setup_road_check(view: SeatView, edge: u8) -> Checks {
 pub fn setup_road(mut s: Step, edge: u8) {
     s.state.roads[edge] = .Some(s.seat)
     s.log.tell(.RoadBuilt { seat: s.seat, edge, source: .Setup })
+    setup_next(mut s)
+}
+
+/// After the road, or what an expansion places for it.
+pub fn setup_next(mut s: Step) {
     let .SetupRoad { first, round, active, .. } = s.state.phase else { return }
     let seats = s.state.seats()
     let after = seat_after(active, seats)

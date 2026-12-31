@@ -1,78 +1,137 @@
 /// Mareas: ships and islands (contracts/mareas.md). What expansions/dispatch.blood asks, and which file answers.
 namespace engine
 
-priv fn mareas_seen_ships(all: PublicView) -> Vec<Option<u8>> {
-    let .Some(part) = all.expansion else { return [] }
-    let .Mareas { ships, .. } = part else { return [] }
-    ships.clone()
-}
-
 /// Phase and seat, then the checks of the move, in the order of O-MOVE-1.
 pub fn mareas_check(view: SeatView, move_: MareasMove) fails { Refusal } {
+    let all = view.public
+    let tide = all.tide()
     let checks = match move_ {
         .BuildShip { edge } => {
             order_in_main(view)?
-            mareas_ship_check(view, mareas_seen_ships(view.public), edge)
+            if edge >= all.roads.len() { fail mareas_off_board() }
+            mareas_build_check(view, tide, edge)
+        }
+        .PlaceShip { edge } => {
+            match all.phase {
+                .SetupRoad { active, .. } => if active != view.seat { fail Refusal { code: .SeatMayNotAct, rule: "R-SET-1" } }
+                .RoadBuilding { turn, .. } => mareas_only(view, turn)?
+                _ => fail mareas_wrong_phase()
+            }
+            if edge >= all.roads.len() { fail mareas_off_board() }
+            mareas_place_check(view, tide, edge)
+        }
+        .MoveShip { origin, edge } => {
+            order_in_main(view)?
+            if origin >= all.roads.len() || edge >= all.roads.len() { fail mareas_off_board() }
+            mareas_move_check(view, tide, origin, edge)
+        }
+        .MoveCorsair { hex } => {
+            let .MoveRobber { turn, .. } = all.phase else { fail mareas_wrong_phase() }
+            mareas_only(view, turn)?
+            if hex >= all.board.hexes.len() { fail mareas_off_board() }
+            mareas_corsair_check(view, tide, hex)
+        }
+        .StealAtSea { seat } => {
+            let .Expansion { turn, phase } = all.phase else { fail mareas_wrong_phase() }
+            let .Mareas { phase: one } = phase else { fail mareas_wrong_phase() }
+            let .StealAtSea { targets, .. } = one else { fail mareas_wrong_phase() }
+            mareas_only(view, turn)?
+            Checks { illegal_target: broken(!targets.contains(seat), "R-MAR-43") }
         }
         .ChooseGood { resource } => {
-            let .Expansion { phase, .. } = view.public.phase else { fail Refusal { code: .WrongPhase, rule: "O-MOVE-1" } }
-            let .Mareas { phase: one } = phase else { fail Refusal { code: .WrongPhase, rule: "O-MOVE-1" } }
-            if mareas_owed_to(one, view.seat) == 0 { fail Refusal { code: .SeatMayNotAct, rule: "R-MAR-21" } }
-            Checks { supply_empty: broken(view.public.supply.by[resource.index()] == .None, "R-MAR-22") }
+            let .Expansion { phase, .. } = all.phase else { fail mareas_wrong_phase() }
+            let .Mareas { phase: one } = phase else { fail mareas_wrong_phase() }
+            let .ChooseGood { owed, .. } = one else { fail mareas_wrong_phase() }
+            if ![each.seat for each in owed].contains(view.seat) { fail Refusal { code: .SeatMayNotAct, rule: "R-MAR-21" } }
+            Checks { supply_empty: broken(all.supply.by[resource.index()] == .None, "R-MAR-22") }
+        }
+        .Strike => {
+            order_in_main(view)?
+            mareas_strike_check(view, tide)
         }
     }
     if checks.first() is .Some(refusal) { fail Refusal { code: refusal.code, rule: refusal.rule.clone() } }
+}
+
+priv fn mareas_wrong_phase() -> Refusal { Refusal { code: .WrongPhase, rule: "O-MOVE-1" } }
+
+priv fn mareas_off_board() -> Refusal { Refusal { code: .MalformedMove, rule: "O-MOVE-1" } }
+
+priv fn mareas_only(view: SeatView, turn: PublicTurn) fails { Refusal } {
+    if turn.active != view.seat { fail Refusal { code: .SeatMayNotAct, rule: "R-TURN-6" } }
 }
 
 pub fn mareas_apply(mut s: Step, move_: MareasMove) {
     match move_ {
         .BuildShip { edge } => {
             s.state.pay(s.seat, MAREAS_COST_SHIP)
-            let .Some(part) = s.state.expansion else { return }
-            let .Mareas { scenario, ships } = part else { return }
-            let after = ships.clone()
-            after[edge] = .Some(s.seat)
-            s.state.expansion = .Some(.Mareas { scenario, ships: after })
-            s.log.tell(.Expansion(.Mareas(.ShipBuilt { seat: s.seat, edge })))
+            mareas_put(mut s, edge, .Purchase)
         }
+        .PlaceShip { edge } => if s.state.phase is .SetupRoad { .. } {
+            mareas_put(mut s, edge, .Setup)
+            setup_next(mut s)
+        } else {
+            mareas_put(mut s, edge, .RoadBuilding)
+            development_free_next(mut s)
+        }
+        .MoveShip { origin, edge } => mareas_move_ship(mut s, origin, edge)
+        .MoveCorsair { hex } => mareas_corsair_move(mut s, hex)
+        .StealAtSea { seat } => mareas_steal(mut s, seat)
         .ChooseGood { resource } => mareas_choose(mut s, resource)
+        .Strike => mareas_strike(mut s)
     }
 }
 
+/// What follows a move of the base game or of Mareas, before the awards.
+pub fn mareas_after_move(mut s: Step, move_: Move) {
+    match move_ {
+        .EndTurn => mareas_turn_starts(mut s)
+        .BuildSettlement { corner } => {
+            mareas_flag(mut s, corner)
+            mareas_reach(mut s)
+        }
+        .PlaceSettlement { .. } | .PlaceRoad { .. } | .BuildRoad { .. } | .Expansion { .. } => mareas_reach(mut s)
+        _ => {}
+    }
+}
+
+/// Only edges and hexes that could do, so that order_check has less to look at.
 pub fn mareas_candidates(view: SeatView) -> Vec<MareasMove> {
+    let all = view.public
     let moves: Vec<MareasMove> = []
-    for edge in 0..view.public.roads.len().to_u8() { moves.push(.BuildShip(edge)) }
+    let tide = all.tide()
+    let wet: Vec<u8> = []
+    for edge in 0..all.roads.len().to_u8() {
+        if all.roads[edge].is_none() && tide.ships[edge].is_none() && mareas_edge_at_sea(all.board, edge) { wet.push(edge) }
+    }
+    for edge in wet { moves.push(.BuildShip(edge)) }
+    for edge in wet { moves.push(.PlaceShip(edge)) }
+    if all.phase is .Main { turn, .. } && turn.active == view.seat && !tide.moved {
+        for origin in 0..all.roads.len().to_u8() {
+            if tide.ships[origin] != .Some(view.seat) || !mareas_is_open(all.buildings, tide.ships, origin) { continue }
+            for edge in wet { moves.push(.MoveShip { origin, edge }) }
+        }
+    }
+    for hex in 0..all.board.hexes.len().to_u8() { moves.push(.MoveCorsair(hex)) }
+    for seat in 0..all.players.len().to_u8() { moves.push(.StealAtSea(seat)) }
     for resource in RESOURCE_ALL { moves.push(.ChooseGood(resource)) }
+    moves.push(.Strike)
     moves
 }
 
-/// The default at a fair: the resource the seat holds least of, the first on a tie (R-MAR-23).
+/// The defaults (R-MAR-23, R-MAR-44). A free ship is one only where no road can go, because roads come first.
 pub fn mareas_worth(view: SeatView, move_: MareasMove) -> u32 {
     match move_ {
-        .BuildShip { .. } => 0
         .ChooseGood { resource } => 200 - view.own.resources.of(resource).to_u32()
+        .StealAtSea { seat } => legal_worth(view, .Steal(seat))
+        .PlaceShip { .. } => 1
+        .BuildShip { .. } | .MoveShip { .. } | .MoveCorsair { .. } | .Strike => 0
     }
 }
 
-pub fn mareas_must_act(phase: MareasPhase) -> Vec<u8> {
+pub fn mareas_must_act(phase: MareasPhase, turn: Turn) -> Vec<u8> {
     match phase {
         .ChooseGood { owed, .. } => [one.seat for one in owed]
+        .StealAtSea { .. } => [turn.active]
     }
 }
-
-pub fn mareas_bot(_view: SeatView) -> Option<Move> { .None }
-
-/// Seats that play, no more than each has, and each where R-MAR-11 allows it.
-pub fn mareas_ships_are_sound(ships: [Option<u8>], board: Board, roads: [Option<u8>], seats: u64) -> bool {
-    if ships.len() != roads.len() { return false }
-    for edge in 0..ships.len().to_u8() {
-        let .Some(seat) = ships[edge] else { continue }
-        if seat >= seats || roads[edge].is_some() || !mareas_edge_at_sea(board.hexes, edge) { return false }
-    }
-    for seat in 0..seats.to_u8() {
-        if mareas_ships_built(ships, seat) > MAREAS_SHIPS { return false }
-    }
-    true
-}
-
-pub fn mareas_phase_is_sound(phase: MareasPhase, seats: u64) -> bool { seats_ascend(mareas_must_act(phase), seats) }

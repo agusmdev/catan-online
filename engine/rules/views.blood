@@ -51,7 +51,7 @@ priv fn views_player(state: State, seat: u8) -> PublicPlayer {
         roads_left: PIECES.roads - on.roads
         settlements_left: PIECES.settlements - on.settlements
         cities_left: PIECES.cities - on.cities
-        route_length: longest_road_length(state.buildings, state.roads, seat)
+        route_length: longest_road_of(state, seat)
         public_points: state.public_points(seat)
         rates: supply_trade_rates(state.board, state.buildings, seat)
     }
@@ -110,6 +110,6 @@ priv fn views_must_act(phase: Phase) -> Vec<u8> {
         .Steal { turn, .. } => [turn.active]
         .Main { turn, .. } => [turn.active]
         .RoadBuilding { turn, .. } => [turn.active]
-        .Expansion { phase: inner, .. } => expansion_must_act(inner)
+        .Expansion { turn, phase: inner } => expansion_must_act(inner, turn)
     }
 }

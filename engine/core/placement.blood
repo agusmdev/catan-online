@@ -9,10 +9,18 @@ pub fn corner_keeps_distance(buildings: [Option<Building>], corner: u8) -> bool 
     true
 }
 
+/// Not the sea, and not fog, which may hide it (R-MAR-53). Only boards of expansions have either.
+pub fn HexContent.is_land(content: HexContent) -> bool {
+    match content {
+        .Sea | .Fog => false
+        _ => true
+    }
+}
+
 /// Whether there is land on at least one side. Only boards of expansions have sea (O-EXP-6).
 pub fn edge_on_land(board: Board, edge: u8) -> bool {
     for hex in edge_hexes(frame_of(board.hexes.len()), edge) {
-        if board.hexes[hex] != .Sea { return true }
+        if board.hexes[hex].is_land() { return true }
     }
     false
 }
@@ -21,14 +29,14 @@ pub fn edge_on_land(board: Board, edge: u8) -> bool {
 pub fn edge_on_coast(board: Board, edge: u8) -> bool {
     let land: u8 = 0
     for hex in edge_hexes(frame_of(board.hexes.len()), edge) {
-        if board.hexes[hex] != .Sea { land += 1 }
+        if board.hexes[hex].is_land() { land += 1 }
     }
     land == 1
 }
 
 pub fn corner_on_land(board: Board, corner: u8) -> bool {
     for hex in corner_hexes(frame_of(board.hexes.len()), corner) {
-        if board.hexes[hex] != .Sea { return true }
+        if board.hexes[hex].is_land() { return true }
     }
     false
 }
@@ -65,8 +73,9 @@ pub fn edge_joins_network(buildings: [Option<Building>], roads: [Option<u8>], se
     false
 }
 
-/// Whether the player has a road left and an edge for it (R-DEV-9).
+/// Whether the player has a road left and an edge for it (R-DEV-9), or something of the expansion that goes for one.
 pub fn road_possible(state: State, seat: u8) -> bool {
+    if expansion_route_possible(state, seat) { return true }
     if pieces_on_board(state.buildings, state.roads, seat).roads >= PIECES.roads { return false }
     for edge in 0..state.roads.len().to_u8() {
         if state.takes_road(edge) && edge_joins_network(state.buildings, state.roads, seat, edge) { return true }
