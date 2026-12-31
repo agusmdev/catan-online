@@ -6,7 +6,6 @@ import type {
   GameEvent,
   PublicView,
   Resource,
-  ResourceCounts,
   Seat,
 } from '../../../../src/types/play'
 import { cards, isOpen, mapOf, NONE, otherEnd, RESOURCES, roadPlaces, sum, yieldOf } from '../board'
