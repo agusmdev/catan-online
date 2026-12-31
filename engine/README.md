@@ -71,7 +71,7 @@ A game lasts 77 turns and 340 moves on average, and 135 turns at most. `engine_b
 | `engine_apply`, 4 KB state, `end_turn` | 63 us median, 95 us p99. With keys in `jsonb` order: 174 and 666 us |
 | `engine_view`, four tangled networks of 15 roads | 0.13 ms median, 0.33 ms at worst |
 | `engine_apply`, whole games, processor time | 80 us median, 0.17 ms p99, 0.33 ms at worst |
-| `engine.wasm` | 537 KB, 140 KB with gzip. Mostly the readers and the tables of the frames |
+| `browser.wasm`, what the page of a real game downloads | 537 KB, 140 KB with gzip. Mostly the readers and the tables of the frames |
 
 `python3 parity/bench.py` repeats the timing.
 
