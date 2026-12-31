@@ -182,7 +182,13 @@ async function perform(page: Page, move: Move): Promise<void> {
         return question.locator('label').filter({ has: radio }).click()
       })
     case 'discard':
-      await expect(add(page, 'wood')).toBeVisible()
+      {
+        // It opens by itself, and this person has perhaps closed it after their own 7.
+        const again = button(page, t.game.screen.actions.discard)
+        await expect(add(page, 'wood').or(again).first()).toBeVisible()
+        if (!(await add(page, 'wood').isVisible())) await again.click()
+        await expect(add(page, 'wood')).toBeVisible()
+      }
       for (const resource of RESOURCES)
         for (let i = 0; i < move.cards[resource]; i++) await add(page, resource).click()
       return game.discard.click()
