@@ -141,6 +141,20 @@ pub fn expansion_cards(choice: Option<ExpansionChoice>, seats: u64) -> ResourceC
     }
 }
 
+/// Cards that are neither in the supply nor in a hand: the hoards of raiders (R-VOY-127).
+pub fn expansion_cards_aside(state: State) -> [u64; 8] {
+    let aside: [u64; 8] = [0; 8]
+    if state.expansion is .Some(part) && part is .Voyages { game, .. } {
+        for raider in game.raiders {
+            for i in 0..8u64 { aside[i] += raider.hoard.by[i].to_u64() }
+        }
+    }
+    aside
+}
+
+/// The most cards that a player has before the first turn: those of one corner, or of a wharf at the sea too (R-VOY-114).
+pub fn expansion_setup_cards(choice: Option<ExpansionChoice>) -> u8 { if choice is .Some(one) && one is .Voyages { .. } { 5 } else { 3 } }
+
 /// Whether a game has this kind of building.
 pub fn expansion_has_piece(choice: Option<ExpansionChoice>, piece: Piece) -> bool {
     let voyages = choice is .Some(one) && one is .Voyages { .. }

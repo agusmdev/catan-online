@@ -184,6 +184,8 @@ pub fn voyages_replaces(mut s: Step, move_: Move) -> bool {
         for one in 0..s.state.buildings.len().to_u8() {
             if s.state.buildings[one] is .Some(building) && building.seat == s.seat { cards = cards.plus(generation_starting_cards(s.state.board, one)) }
         }
+        // No map has so much of one terrain that the supply could run out here.
+        for i in 0..8u64 { cards.by[i] = std.num.min(cards.by[i], s.state.supply.by[i]) }
         s.state.receive(s.seat, cards)
         s.log.tell(.StartingResources { seat: s.seat, cards })
     }
