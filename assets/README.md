@@ -150,6 +150,7 @@ With `prefers-reduced-motion`, show the two final faces at once. The roll can be
 - `board/page`, `board/table`
 - `murallas/...` and `voyages/...`, the expansions: next sections
 - `pieces/ship-<colour>-<v|up|down>`, `pieces/corsair`, `pieces/flag-<colour>`, `tiles/fair-<a|b>`, `tiles/fog`, `tiles/shallows`, `tiles/shore`, `sea/...`, `board/page-mareas-<small|large>`: Mareas, the section after them
+- `board/page-voyages-<small|large>`: the sea of Aguas sin nombre
 
 ## Murallas y Estandartes
 
@@ -175,6 +176,7 @@ The scripts are in `src/voyages/`, and the rules in `contracts/voyages.md`. Cres
 - **A hex nobody has seen** is `voyages/uncharted-<a|b|c>`: bare vellum, pen lines and a broken edge. It has no pigment and no gold, so it is never a terrain or water. Choose the variant by the number of the hex, never by what lies there.
 - **Sites:** `voyages/den`, `voyages/grove`, `voyages/infirmary`, `voyages/village-<nerevi|oskani|veluma|tirrun>`. The four peoples are invented. A village shows homes and the craft that people teaches: keep it so.
 - **Pieces:** `voyages/<wharf|voyager|crew>-<colour>` with one `-selected` for all colours, `voyages/raider` and `voyages/raider-selected`.
+- **The sea:** `board/page-voyages-<small|large>` is the page with water only, for the frames of 6 to 9 and of 8 to 11 hexes in a row. `voyages/shallows` and then `voyages/shore` go under every hex that somebody has seen and that is not sea, in two rounds: see Mareas, which has the same shore. A hex nobody has seen has no shore.
 - **Places on a hex.** Every entry of `board.voyages` is `[x, y, scale]` from the centre of the hex, in W with y down. Draw the sprite at `scale` times its size.
 
 | Key | For |
