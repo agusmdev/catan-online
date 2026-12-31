@@ -37,16 +37,16 @@ The game does not play `murallas` or `voyages` yet: nothing imports their files.
 
 | Sound | When |
 |---|---|
-| `ship-build` | A ship is built or placed: `ship_built` |
+| `ship-build` | `ship_built`, also for a ship that is placed |
 | `ship-move` | `ship_moved` |
-| `corsair` | The corsair moves |
-| `good-chosen` | Somebody takes a card at a fair: `good_chosen` |
-| `flag` | A flag is won |
-| `fog-lifts` | Fog lifts from a hex |
-| `lighthouse` | Somebody lights a lighthouse |
-| `lair-strike` | A strike at the lair |
-| `lair-falls` | The last strike. Play it in place of `lair-strike` |
-| `prize` | The goal of a scenario is won |
+| `corsair` | `corsair_moved` |
+| `good-chosen` | `good_chosen`: a card at a fair |
+| `flag` | `flag_won` |
+| `fog-lifts` | `fog_lifted`. Once for a move that lifts several |
+| `lighthouse` | `light_lit` |
+| `lair-strike` | `lair_struck` |
+| `lair-falls` | `lair_fallen`, in place of `lair-strike` |
+| `prize` | `prize_won`: the goal of a scenario |
 
 ## Limits
 

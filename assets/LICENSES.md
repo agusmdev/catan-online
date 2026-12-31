@@ -22,11 +22,13 @@
 
 **Murallas y Estandartes, flat art.** The cards, backs, awards, icons and signs of goods and branches (`assets/src/cards/murallas*.py`, `assets/src/shared/murallas.py`) and the banners, ruins, walls, landmarks, raid marker and event die (`assets/src/murallas/`) are original drawings for this project, made by those scripts. They use no font, no downloaded file, and nothing from the cards, pieces or layout of any published game.
 
+**Mareas, flat art.** The ships, corsair, flags, fair, fog, shore, lighthouses and lair (`assets/src/mareas/`), the two pages of the sea (`assets/src/board/page.py`) and the icons (`assets/src/cards/mareas_icons.py`, `assets/src3d/icons/mareas.py`) are original drawings and models for this project, made by those scripts. They use no font, no downloaded file, and nothing from the pieces, tiles or illustrations of any published game.
+
 **Painted icons, crests and avatars.** The sheets of `assets/src3d/icons/` in `frontend/public/assets3d/art/` are original work, modelled and painted by the scripts in that folder. They use no downloaded file.
 
 **Surfaces of the hall.** The pictures of the pages (`frontend/public/assets3d/art/pages/`, from `assets/src3d/pages/`) use these photographed surfaces from [Poly Haven](https://polyhaven.com/textures), all [CC0](https://polyhaven.com/license), at 1k (colour and roughness). They are fetched when a picture is rendered and are not in Git: `medieval_blocks_05`, `oak_wood_planks`, `dark_wood`, `white_plaster_rough_01`, `velour_velvet`.
 
-**Sounds.** Everything in `frontend/src/features/game/sound/files/` is original work for this project, made by the program in `assets/sound/`. No recording, sample or instrument of others is used.
+**Sounds.** Everything in `frontend/src/features/game/sound/files/` is original work for this project, made by the program in `assets/sound/`, the packs of the expansions included. No recording, sample or instrument of others is used.
 
 **Fonts.** The images set their numerals in three free typefaces. They are the only third-party files here. Each one is under the SIL Open Font License 1.1, which allows use, embedding and redistribution. The licence texts are next to the files, in `assets/src/directions/fonts/`. The game sprites use only Grenze Gotisch, with its own copy in `assets/src/shared/fonts/`. The numbers of the 3D tokens (`frontend/public/assets3d/art/numbers.webp`) are drawn with that copy too.
 
