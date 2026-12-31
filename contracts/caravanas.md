@@ -18,7 +18,7 @@ An expansion of our own about trade, transport and the border. Nothing here come
 | `river_mills` | Molinos del río | 3 to 6 | 11 | A river to bridge, and mills that high water drives |
 | `lanterns` | Faroles en el camino | 3 to 6 | 12 | Sealed bids for leading one caravan through the villages of the others |
 | `coast_fires` | Fuegos en la costa | 3 to 6 | 12 | Merchant ships look for a light: beacons bring them in, and riders race for the cargo of those that run aground |
-| `workshops` | La ronda de los talleres | 3 to 6 | 12 | Wagons carry orders, and pave a way of one's own to every workshop with what they earn |
+| `workshops` | La ronda de los talleres | 3 to 6 | 14 | Wagons carry orders, and pave a way of one's own to every workshop with what they earn |
 
 - **CF-CFG-2** `open_road` needs at least one variant. The others take any number, none included.
 - **CF-CFG-3** With `harbour_guild` a game needs one point more to win.
@@ -115,7 +115,7 @@ An expansion of our own about trade, transport and the border. Nothing here come
 - **CF-SHOP-5** When a wagon delivers, each opponent whose roads it used since its player's last delivery, or since the start, receives 1 coin from the chest, however many roads those were.
 - **CF-SHOP-6** On the workshop where an open order starts, the player may load it. It is then theirs, and the next closed one opens. A wagon carries 2 orders.
 - **CF-SHOP-7** A wagon that arrives where an order it carries ends delivers it at once, for its coins and nothing else.
-- **CF-SHOP-8** The wagon paves: in the action phase its player may pay 3 coins to pave an own road that touches the corner where their wagon stands. 4 coins buy 1 card of the player's choice from the supply.
+- **CF-SHOP-8** The wagon paves: in the action phase its player may pay 4 coins to pave an own road that touches the corner where their wagon stands. 6 coins buy 1 card of the player's choice from the supply.
 - **CF-SHOP-9** A workshop is **joined** to a player when a paved road of theirs touches its corner. Each is worth 1 point. A player joined to all of them has closed the round: worth 2 points more. Several players may join the same one.
 
 ## 10. Phases
