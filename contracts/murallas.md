@@ -223,4 +223,17 @@ Checked after every move of every random game, with those of `rules.md` that sti
 
 ## 16. Measurements
 
-Filled in from games between bots when the engine plays this expansion.
+200 games for each number of players between bots of the level `medium`, on random boards, with the numbers above (`dist/arena mmmm 200 22 murallas`, 2026-12-31). With 5 and 6 players each part of a paired turn counts as a turn. Every game ended with a winner.
+
+| Players | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|
+| Turns: average, 95% of the games, longest | 70, 93, 131 | 82, 122, 207 | 140, 189, 227 | 158, 218, 564 |
+| Attacks in a game | 5.0 | 6.0 | 5.0 | 5.7 |
+| Attacks that the defence held | 39% | 40% | 34% | 38% |
+| Winners with points from settlements | 78% | 85% | 87% | 90% |
+| from standing cities | 100% | 100% | 100% | 100% |
+| from landmarks | 94% | 85% | 79% | 82% |
+| from laurels | 34% | 40% | 30% | 25% |
+| from `longest_road` | 77% | 76% | 73% | 69% |
+
+A long game can fill up: every branch at level 4, 4 banners of rank 3 for each player, and walls everywhere. No landmark can change hands then, the raid has at most 27 against shares of 16 each, and ties give no laurel. Bots that all rally for the tie did not end such a game in 3,000 turns, about once in 200 games. They stop rallying for a tie that brings nothing. People may not.

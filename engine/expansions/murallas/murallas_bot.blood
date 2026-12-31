@@ -228,6 +228,8 @@ priv fn murallas_bot_main(view: SeatView, all: MurallasView, style: BotStyle, tu
     // Before the turn ends, or waits for an answer.
     if murallas_bot_trade(b, view, goals, 1, 80) is .Some(move_) { return .Some(move_) }
     if b.hand.total() >= MURALLAS_BOT_RICH && murallas_bot_is_legal(view, .PlayAction(.SafeConduct)) { return .Some(.Expansion(.Murallas(.PlayAction(.SafeConduct)))) }
+    // Cheap roads use up what an offer brought, and then it would make a refused one again.
+    if all.turn.road_crew && next is .OfferTrade { .. } { return .Some(.EndTurn) }
     .Some(next)
 }
 
