@@ -55,6 +55,7 @@ interface Mareas {
   hidden: { hex: number; content: { type: string } }[]
 }
 type Prepared = Omit<State, 'board'> & {
+  config: { colours: (keyof typeof t.status.player.colour)[] }
   expansion: Mareas
   board: { hexes: { type: string; number?: number }[] }
   roads: (number | null)[]
@@ -222,9 +223,11 @@ test.describe('a person at a table of three, on a phone', () => {
   }) => {
     let hex = -1
     let edges: number[] = []
+    let colours: (keyof typeof t.status.player.colour)[] = []
     const { page, state } = await play(api, loginAs, 'dos_orillas', prepared => {
       ;[hex] = openSea(prepared)
       ;({ edges } = FRAME.hexes[hex])
+      colours = prepared.config.colours
       prepared.expansion.ships[edges[0]] = 1
       prepared.expansion.ships[edges[3]] = 2
       giveCards(prepared, 0, 0)
@@ -254,8 +257,11 @@ test.describe('a person at a table of three, on a phone', () => {
     await expect(gamePage(page).asks(text.pieces.capture.ask)).toBeVisible()
     await expect(gamePage(page).places).toHaveCount(2)
     // Each says whose it is, for who does not see the colours.
-    const ships = (await namesOf(page)).map(name => name.split('.')[0])
-    expect(new Set(ships).size).toBe(2)
+    const ships = (await namesOf(page)).map(name => name.split('. ')[0])
+    const owners = [1, 2].map(seat =>
+      text.pieces.capture.ofColour(t.status.player.colour[colours[seat]])
+    )
+    expect(ships.sort()).toEqual(owners.sort())
     // The roll that sent the corsair is still on the table. A phone has no room for it here.
     await page.setViewportSize({ width: 1440, height: 900 })
     const roll = { name: t.design.parts.dice(3, 4), exact: true }
@@ -268,6 +274,12 @@ test.describe('a person at a table of three, on a phone', () => {
     await expect.poll(() => state().phase.type).toBe('main')
     const { expansion, players } = state()
     expect([expansion.corsair, expansion.ships[edges[3]]]).toEqual([hex, null])
+    // The log says where it went.
+    const { row, column } = FRAME.places[hex]
+    await button(page, t.game.screen.tableTalk).click()
+    await expect(page.getByRole('region', { name: t.status.log.title })).toContainText(
+      `${t.terms.corsair.the} a la fila ${row}, hexágono ${column}.`
+    )
     // Nobody lost a card.
     expect(Object.values(players[1].resources).reduce((sum, count) => sum + count, 0)).toBe(5)
   })
