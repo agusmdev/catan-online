@@ -41,6 +41,13 @@ def board():
         "coast": [-2.7, R(-(2 * spec.ROW + spec.HALF_H + 0.17)), 2.7, R(2 * spec.ROW + spec.HALF_H + 0.17)],
         "fit": {"wholePageMinW": 110, "margin": 0.04},
         "ghost": {"opacity": 0.6, "hoverOpacity": 0.9},
+        "caravanas": {
+            "caravan": {at: [x, R(-y)] for at, (x, y) in spec.CARAVAN.items()},
+            "mill": {at: [x, R(-y)] for at, (x, y) in spec.MILL.items()},
+            "wagons": {at: [[x, R(-y)] for x, y in places] for at, places in spec.WAGONS.items()},
+            "onTile": {what: R(-y) for what, y in spec.ON_TILE.items()},
+            "rider": {run: [x, R(-y)] for run, (x, y) in spec.RIDER.items()},
+        },
         "variants": ["a", "b", "c"],
         "voyages": voyages(),
         "dice": {"frames": ["roll-1", "roll-2", "roll-3"], "frameMs": 70, "rollMs": 760, "settleMs": 220, "secondDelayMs": 90},
