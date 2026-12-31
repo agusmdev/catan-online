@@ -154,6 +154,17 @@ def coin(length, seed, pitch=2700, decay=0.1):
     return ring * 0.5 + tap(length, seed + 1, 1500, 6000, 0.003) * 0.5
 
 
+def steel(length, seed, pitch=1150, decay=0.09, strike=0.00035):
+    """A blade or the rim of a shield: a long bar, whose tones lie far apart and fit no chord.
+
+    Each tone is two that beat against each other, because no blade is the same on both sides.
+    """
+    partials = []
+    for ratio, fade, strength in ((0.36, 0.8, 0.5), (1, 1, 0.8), (1.93, 0.8, 0.7), (3.16, 0.55, 0.45), (4.4, 0.35, 0.2)):
+        partials += [(pitch * ratio, decay * fade, strength), (pitch * ratio * 1.035, decay * fade * 0.8, strength * 0.7)]
+    return modes(length, partials, seed, strike) * 0.4 + tap(length, seed + 1, 900, 5000, 0.004) * 0.5
+
+
 def bell(length, seed, pitch=620, decay=0.7, strike=0.0009):
     """A little bronze bell, struck with wood: hum, prime, tierce, quint, nominal."""
     return modes(
