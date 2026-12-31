@@ -74,7 +74,7 @@ export function measure(node: Node, rule: Rule | undefined): { shape: Shape; pro
       }
       radius = Math.max(radius, Math.hypot(point[0], point[2]))
     }
-    if (!rule?.tile) continue
+    if (!rule?.tile && !rule?.clear) continue
     // Corners alone would miss a roof that crosses a free place, so walk over each triangle.
     for (let i = 0; i < index.getCount(); i += 3) {
       const [a, b, c] = [0, 1, 2].map(k => index.getScalar(i + k) * 3)
@@ -152,8 +152,8 @@ const walk = (folder: string): string[] =>
 export async function check(only: string[] = []) {
   const io = await reader()
   const problems: string[] = []
-  /** What one table downloads. No game loads every family: `tables` in contract.json says what each leaves out. */
-  const tables = Object.entries(contract.tables).map(([name, { without }]) => ({ name, without, low: 0, high: 0 }))
+  /** What one table downloads. No game loads every family: `tables` in contract.json says what each leaves out, and why one has a limit of its own. */
+  const tables = Object.entries(contract.tables).map(([name, { without, ...own }]) => ({ name, without, limit: { ...contract.downloadKB, ...('high' in own && { high: own.high }) }, low: 0, high: 0 }))
   const add = (level: 'low' | 'high', kb: number, family?: string) => {
     for (const table of tables) if (!family || !table.without.includes(family)) table[level] += kb
   }
@@ -230,8 +230,8 @@ export async function check(only: string[] = []) {
   for (const [group, n] of together) if (n > 20000) problems.push(`${group}: ${n} triangles together, the limit is 20000`)
   for (const table of tables)
     for (const level of ['low', 'high'] as const) {
-      console.log(`  ${`${table.name}, ${level}`.padEnd(24)} ${table[level].toFixed(0).padStart(5)} KB of ${contract.downloadKB[level]}`)
-      if (table[level] > contract.downloadKB[level]) problems.push(`the table of ${table.name}, ${level} level: ${table[level].toFixed(0)} KB, the limit is ${contract.downloadKB[level]} KB`)
+      console.log(`  ${`${table.name}, ${level}`.padEnd(24)} ${table[level].toFixed(0).padStart(5)} KB of ${table.limit[level]}`)
+      if (table[level] > table.limit[level]) problems.push(`the table of ${table.name}, ${level} level: ${table[level].toFixed(0)} KB, the limit is ${table.limit[level]} KB`)
     }
   // Raw material from others must be named in the list of licences, with the word CC0 on its line.
   const licences = readFileSync(join(ROOT, 'assets/LICENSES.md'), 'utf8').split('\n')
