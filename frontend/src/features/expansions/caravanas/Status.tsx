@@ -44,11 +44,24 @@ export default function Status({ view, names, me, moves, brief, withSeats }: Sta
   if (!expansion) return null
   const part = { view, names, me, moves, expansion }
   if (brief) return <Brief {...part} />
+  const { table, chronicles } = expansion
+  const { nextFair } = thingsOf(view)
+  const fair =
+    nextFair !== null && text.nextFair(placeName(view.board, { at: 'hex', id: nextFair }))
   return (
     <div className="space-y-3">
-      {!withSeats && <Title scenario={expansion.table.type} />}
+      {!withSeats && (
+        <Title scenario={table.type}>
+          {fair && <p>{fair}</p>}
+          {/* Beside so many plates the panel is low, and the chapter is where it scrolls. */}
+          {chronicles && view.players.length > 4 && table.type !== 'open_road' && (
+            <p aria-hidden>{text.nextShort(t.caravanas.chronicle[chronicles.next].name)}</p>
+          )}
+        </Title>
+      )}
       <Scenario {...part} />
-      {expansion.chronicles && <Chapter expansion={expansion} withHint={withSeats} />}
+      {withSeats && fair && <Line icon="fair">{fair}</Line>}
+      {chronicles && <Chapter expansion={expansion} withHint={withSeats} />}
       {withSeats && (
         <section>
           <h3 className="font-bold">{text.players}</h3>
@@ -183,7 +196,6 @@ function Duel({ view, me, expansion }: PartProps) {
 function Fair({ view, me, expansion }: PartProps) {
   if (expansion.table.type !== 'fair') return null
   const { prices } = expansion.table
-  const { nextFair } = thingsOf(view)
   return (
     <div className="space-y-2">
       <section aria-label={text.prices}>
@@ -200,9 +212,6 @@ function Fair({ view, me, expansion }: PartProps) {
           ))}
         </ul>
       </section>
-      {nextFair !== null && (
-        <Line icon="fair">{text.nextFair(placeName(view.board, { at: 'hex', id: nextFair }))}</Line>
-      )}
       {me !== null && isOwnPart(view, me) && (
         <Line icon="coin">{text.deals(dealsLeft(view, me))}</Line>
       )}
@@ -464,12 +473,21 @@ function Chapter({ expansion, withHint }: Pick<PartProps, 'expansion'> & { withH
   )
 }
 
+interface TitleProps {
+  scenario: CaravanasView['table']['type']
+  /** What must be in view also where the panel is low. */
+  children: React.ReactNode
+}
+
 /** The emblem and the name of the scenario. In the sheet of a small screen the rules begin with them. */
-const Title = ({ scenario }: { scenario: CaravanasView['table']['type'] }) => (
-  <h2 className="flex items-center gap-2 font-sans">
+const Title = ({ scenario, children }: TitleProps) => (
+  <div className="flex items-center gap-2">
     <Emblem scenario={scenario} className="size-10" />
-    <span className="min-w-0 text-base leading-tight font-bold">
-      {t.caravanas.scenarios[scenario].name}
-    </span>
-  </h2>
+    <div className="min-w-0 text-sm leading-tight">
+      <h2 className="font-sans text-base leading-tight font-bold">
+        {t.caravanas.scenarios[scenario].name}
+      </h2>
+      {children}
+    </div>
+  </div>
 )

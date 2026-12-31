@@ -202,7 +202,36 @@ test.describe('the panel says what the view says', () => {
     const name =
       land.type === 'land' ? t.board.hex(land.terrain, land.number) : t.board.hex('desert')
     await expect(board.getByText(text.board.nextFair(name))).toBeAttached()
-    await expect(panel(page)).toContainText(text.panel.nextFair(name))
+    await expect(panel(page).getByText(text.panel.nextFair(name))).toBeInViewport({ ratio: 1 })
+  })
+
+  test('with text at 200% the signs of the plates and the cards to buy grow with it', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const view = viewOf('duel')
+    view.public.expansion.table.favours = [3, 3]
+    const turn = { ...view.public.phase.turn, active: view.seat }
+    view.public.phase = { type: 'main', turn, dice: [4, 4], trade: NO_TRADE }
+    view.public.must_act = [view.seat]
+    await show(page, view)
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%'
+    })
+    const plate = page.locator('[data-plate]').first()
+    const signOf = (name: string) => plate.locator(`svg:has(use[href$="#${name}"])`)
+    const [knight, favour] = [
+      await signOf('knight').boundingBox(),
+      await signOf('favour').boundingBox(),
+    ]
+    expect(favour!.width).toBeGreaterThan(knight!.width * 0.75)
+
+    await openShop(page)
+    const buy = button(page, text.act.askFavour('ore'))
+    await buy.scrollIntoViewIfNeeded()
+    const [box, sign] = [await buy.boundingBox(), await buy.locator('span').first().boundingBox()]
+    expect(sign!.y).toBeGreaterThanOrEqual(box!.y)
+    expect(sign!.y + sign!.height).toBeLessThanOrEqual(box!.y + box!.height)
   })
 
   test('the delivery that closes the round says all its points', async ({ page }) => {
@@ -291,7 +320,14 @@ async function prepare(api: APIRequestContext, user: TestUser, options: Prepare)
     giveCards(state, 0, cards)
     change?.(state as Prepared)
   })
+  // The dice of the start chose who begins, and the server still waits for them.
+  const { phase } = readState(game_id) as { phase: { phase?: { phase: { bids?: Bid[] } } } }
+  const awaited = phase.phase?.phase.bids?.map(({ seat }) => seat) ?? [0]
+  sql(`UPDATE games SET awaited_seats = '{${awaited.join()}}' WHERE id = '${game_id}'`)
   return game_id
+}
+interface Bid {
+  seat: number
 }
 
 const bought = { knight: 0, victory_point: 0, road_building: 0, year_of_plenty: 0, monopoly: 0 }
@@ -771,9 +807,12 @@ test.describe('on the large island', () => {
     // The river of the large board begins at corner 30 with edge 45 (CF-MILL-1).
     const { page } = await play(api, loginAs, {
       scenario: 'river_mills',
+      variants: { chronicles: true },
       players: 6,
       change: state => settle(state, 30),
     })
+    // The panel is low between so many plates, and what comes next is in view all the same.
+    await expect(panel(page).getByText(text.panel.nextShort(''))).toBeInViewport({ ratio: 1 })
     const { board } = gamePage(page)
     await expect(board.getByText(new RegExp(text.board.lakes(2)))).toHaveCount(1)
     await offer(page, confirm.build, text.act.bridge).click()

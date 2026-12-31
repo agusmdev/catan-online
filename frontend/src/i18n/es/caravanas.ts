@@ -197,7 +197,7 @@ export const caravanas = (terms: Terms) => {
       nextTitle: 'Próximo suceso',
       nextShort: (name: string) => `Próximo: ${name}`,
       amnestyAtLake: `${capitalize(terms.robber.the)} vuelve al lago.`,
-      nextFair: (place: string) => `En la próxima ronda va a ${place}`,
+      nextFair: (place: string) => `Próxima ronda: ${place}`,
       variantsOn: 'También se juega con',
       wheel: 'Los sucesos, en el orden de la rueda',
       coins,

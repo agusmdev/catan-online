@@ -103,7 +103,7 @@ function CardRow({
               key={resource}
               variant="secondary"
               size="icon"
-              className="w-full"
+              className="h-auto min-h-touch w-full py-1"
               aria-label={name(resource)}
               move={found.find(({ own }) => own.resource === resource)?.move ?? null}
               terms={have}
