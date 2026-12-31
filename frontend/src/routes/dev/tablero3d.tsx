@@ -12,7 +12,6 @@ import { scenarios, scenarioNames, withoutThings } from '@/features/expansions/c
 import { WithExpansion } from '@/features/expansions/WithExpansion'
 import type { Measure } from '@/features/board3d/measure'
 import { PLAYER } from '@/features/board3d/palette'
-import { WithExpansion } from '@/features/expansions/WithExpansion'
 import { t } from '@/i18n/es'
 import type { SeatView } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
