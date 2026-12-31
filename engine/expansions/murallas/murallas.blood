@@ -6,7 +6,7 @@
 namespace engine
 
 /// R-MWIN-2.
-pub const MURALLAS_POINTS_TO_WIN: u32 = 12
+pub const MURALLAS_POINTS_TO_WIN: u32 = 13
 /// The base game, and three edicts (O-MRAND-1).
 pub const MURALLAS_ENTROPY_NEW: u64 = 204
 /// O-MRAND-2.
@@ -137,7 +137,7 @@ pub fn murallas_candidates(view: SeatView, all: MurallasView) -> Vec<MurallasMov
     moves
 }
 
-/// The points that win now: 12, or once the raid has gone home the most public points that anybody has (R-MWIN-3).
+/// The points that win now: 13, or once the raid has gone home the most public points that anybody has (R-MWIN-3).
 pub fn murallas_points_to_win(state: State, mine: MurallasState) -> u32 {
     if mine.raid.campaign <= MURALLAS_CAMPAIGNS { return MURALLAS_POINTS_TO_WIN }
     let most: u32 = 0

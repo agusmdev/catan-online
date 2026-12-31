@@ -98,8 +98,8 @@ pub fn expansion_most_points(choice: Option<ExpansionChoice>) -> u32 {
         .Caravanas { .. } => 1200
         // 5 settlements, 4 wharves, and 3 points and a banner for each of 4 missions (R-VOY-75).
         .Voyages { .. } => 29
-        // 5 settlements, 4 thriving cities, both awards, 3 landmarks and 9 laurels (R-MWIN-1).
-        .Murallas => 36
+        // 5 settlements, 4 thriving cities, both awards, 3 landmarks and 9 laurels of 3 points (R-MWIN-1).
+        .Murallas => 54
     }
 }
 

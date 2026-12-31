@@ -78,8 +78,8 @@ FAULTS = {
                 if self.points(active) < POINTS_TO_WIN:
                     self.day()'''),
     "the strength counts campaigns": ('strength = min(STRENGTH + STRONGER * raid["attacks"], STRONGEST)', 'strength = min(STRENGTH + STRONGER * (raid["campaign"] - 1), STRONGEST)'),
-    "one stronger for each attack": ('STRENGTH, STRONGER, STRONGEST = 5, 2, 9', 'STRENGTH, STRONGER, STRONGEST = 5, 1, 9'),
-    "a first attack of 4": ('STRENGTH, STRONGER, STRONGEST = 5, 2, 9', 'STRENGTH, STRONGER, STRONGEST = 4, 2, 9'),
+    "one stronger for each attack": ('STRENGTH, STRONGER, STRONGEST = 6, 2, 9', 'STRENGTH, STRONGER, STRONGEST = 6, 1, 9'),
+    "a first attack of 5": ('STRENGTH, STRONGER, STRONGEST = 6, 2, 9', 'STRENGTH, STRONGER, STRONGEST = 5, 2, 9'),
     "strength without a limit": ('strength = min(STRENGTH + STRONGER * raid["attacks"], STRONGEST)', 'strength = STRENGTH + STRONGER * raid["attacks"]'),
     "an ambush of 1": ('AMBUSH = 2', 'AMBUSH = 1'),
     "an ambush comes before the limit": ('strength = min(STRENGTH + STRONGER * raid["attacks"], STRONGEST)', 'strength = min(STRENGTH + STRONGER * raid["attacks"], STRONGEST + AMBUSH * raid["ambushed"])'),
@@ -146,8 +146,8 @@ FAULTS = {
     "scouts twice in a campaign": ('self.does(not raid["scouted"] and raid', "self.does(raid"),
     "scouts bring day 6": ('min(origin + edict["days"], 5)', 'min(origin + edict["days"], 4)'),
     # Turns, points and the end
-    "13 points win": ('POINTS_TO_WIN = 12', 'POINTS_TO_WIN = 13'),
-    "always 12 points": ("return min(POINTS_TO_WIN, max(self.public_points(s) for s in range(self.seats)))", "return POINTS_TO_WIN"),
+    "12 points win": ('POINTS_TO_WIN = 13', 'POINTS_TO_WIN = 12'),
+    "always 13 points": ("return min(POINTS_TO_WIN, max(self.public_points(s) for s in range(self.seats)))", "return POINTS_TO_WIN"),
     "hidden points raise the bar": ("return min(POINTS_TO_WIN, max(self.public_points(s) for s in range(self.seats)))", "return min(POINTS_TO_WIN, max(self.points(s) for s in range(self.seats)))"),
     "a win waits for the discards": ("if self.turn() and self.won():", 'if self.turn() and self.won() and self.phase() != "discard":'),
     "a turn keeps its flags": ('        self.part["turn"] = new_turn_part()\n', '        self.part["turn"] = new_turn_part() | {"free_marches": self.part["turn"]["free_marches"]}\n'),
@@ -156,7 +156,7 @@ FAULTS = {
     "a bought card counts at once": ('need(held, "card_not_playable", "R-DEV-4")', "pass"),
     # Views, lists and defaults
     "the view tells the exact supply": ('"one" if count == 1 else "two_or_more"', '"one" if count == 1 else "two_or_more" if count < 9 else "many"'),
-    "the view shows no ambush": ('"strength": referee.strength()', '"strength": min(5 + 2 * part["raid"]["attacks"], 9)'),
+    "the view shows no ambush": ('"strength": referee.strength()', '"strength": min(6 + 2 * part["raid"]["attacks"], 9)'),
     "the default looks at every desert": ('places = [move["hex"] for move in moves]', 'places = [h for h in range(len(state["board"]["hexes"])) if h != state["robber"]]'),
     "goods first in the default discard": ("most = max(CARDS, key", "most = max(CARDS[::-1], key"),
     "scouts are listed days first": ('for way in ("back", "forward") for days in (1, 2)]', 'for days in (1, 2) for way in ("back", "forward")]'),

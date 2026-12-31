@@ -121,7 +121,7 @@
         "settlements_left": 5,
         "cities_left": 2,
         "route_length": 1,
-        "public_points": 5,
+        "public_points": 7,
         "rates": {
           "wood": [4],
           "brick": [4],
@@ -198,7 +198,7 @@
         "market_day": false,
         "free_marches": 0
       },
-      "points_to_win": 12
+      "points_to_win": 13
     }
   }
 }

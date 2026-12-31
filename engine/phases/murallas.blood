@@ -64,12 +64,12 @@ fn worlds() -> Vec<World> {
     falls.receive(1, engine.cards_of(.Tile, 9))
     falls.phase = main_of(turn_of(3, 2))
     falls.receive(2, engine.cards_of(.Wheat, 1))
-    // Seat 0 has 11 points and a city that holds: a 7 wins at once, whatever anybody owes.
+    // Seat 0 has 12 points and a city that holds: a 7 wins at once, whatever anybody owes.
     let laurel = table_of(3, [[31, 0], [40, 0], [39, 1], [19, 2]])
     laurel.robber = 8
     change(mut laurel, |mut mine| {
         mine.raid = engine.MurallasRaid { campaign: 5, day: 5, attacks: 0, target: .Some(40), ambushed: false, scouted: true }
-        mine.laurels = [2, 0, 0]
+        mine.laurels = [1, 0, 0]
         mine.quarters.by = [[31, 40], [40], [40]]
         mine.landmarks.by = [.Some(31), .Some(40), .None]
         mine.walls = [40]
@@ -163,12 +163,12 @@ fn dice_give(after: engine.State, sum: u8) -> bool {
     to == if owes { "discard" } else { "move_robber" }
 }
 
-/// R-MWIN-2 and R-MWIN-3, counted again: 12 points, or as many as the most public ones once the raid is at home.
+/// R-MWIN-2 and R-MWIN-3, counted again: 13 points, or as many as the most public ones once the raid is at home.
 fn wins(state: engine.State) -> bool {
     let .Some(turn) = state.phase.turn() else { return false }
     let target: u32 = 0
     for seat in 0..state.players.len().to_u8() { target = std.num.max(target, state.public_points(seat)) }
-    state.points(turn.active) >= if raid_of(state).campaign == 10 { std.num.min(target, 12) } else { 12 }
+    state.points(turn.active) >= if raid_of(state).campaign == 10 { std.num.min(target, 13) } else { 13 }
 }
 
 /// R-RAID-1, R-RAID-2 and R-RAID-8: whether the raid is where so many days bring it.

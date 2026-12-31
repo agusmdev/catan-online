@@ -710,10 +710,10 @@
     "remove": true
   },
   {
-    "why": "more points to win than 12 (R-MWIN-2)",
+    "why": "more points to win than 13 (R-MWIN-2)",
     "from": "View/murallas_main.owner.json",
     "at": "/public/expansion/points_to_win",
-    "set": 13
+    "set": 14
   },
   {
     "why": "a raid stronger than 9 (R-RAID-4)",
