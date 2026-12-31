@@ -106,7 +106,7 @@ test.describe('the panel says what the view says', () => {
         text.panel.price(resource, prices[resource])
       ),
     river_mills: () => [text.panel.noKeeper],
-    lanterns: ({ lanterns }, me) => [text.panel.ofLanterns(lanterns[me], 4)],
+    lanterns: ({ lanterns }, me) => [text.panel.ofLanterns(lanterns[me], 3)],
     coast_fires: ({ bundles }) => [text.panel.wrecks(bundles.filter(count => count > 0).length)],
     workshops: ({ closed, wagons }, me) => [
       text.panel.closedOrders(closed),
@@ -439,7 +439,11 @@ test.describe('a person against bots, on a phone', () => {
     await expect(page.getByRole('dialog')).not.toContainText(text.panel.emptyWagon)
     await page.keyboard.press('Escape')
     await openShop(page)
+    // Rich enough, but the wagon stands at no road of its player: the row says what to do.
+    const sheet = page.getByRole('dialog', { name: t.hand.buy.title })
+    await expect(sheet.getByText(text.act.needs.pave)).toBeVisible()
     await button(page, text.act.buyWithCoins('wheat')).click()
+    await expect(sheet.getByText(text.act.missingCoins(4))).toBeVisible()
     await expect(button(page, text.act.buyWithCoins('wheat'))).toHaveCount(0)
     expect(tableOf(game).wagons[0]).toMatchObject({ load: [order] })
     expect(tableOf(game).coins[0]).toBe(0)

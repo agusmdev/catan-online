@@ -93,10 +93,6 @@ fn total(cards: engine.ResourceCounts) -> u32 {
     sum
 }
 
-fn add_counts(mut to: Vec<u32>, counts: Vec<engine.CaravanasSeatCount>) {
-    for one in counts { to[one.seat] += one.count }
-}
-
 /// A purse holds 500 (CF-COIN-1).
 fn earn(mut coins: Vec<u32>, seat: u8, more: u32) { coins[seat] = std.num.min(coins[seat] + more, 500) }
 
@@ -161,12 +157,7 @@ fn Book.hear_own(mut b: Book, event: engine.CaravanasEvent) fails { Broken } {
             b.lanterns[seat] += lanterns.to_u32()
             b.caravan = corner
         }
-        .CaravanCamped { corner, lanterns } => {
-            must(corner == b.caravan, "BOOK: a camp elsewhere")?
-            let due: Vec<engine.CaravanasSeatCount> = if b.buildings[corner] is .Some(there) { [engine.CaravanasSeatCount { seat: there.seat, count: village(there).to_u32() }] } else { [] }
-            must(lanterns == due, "CF-LAN-6: the lanterns of the camp")?
-            add_counts(mut b.lanterns, lanterns)
-        }
+        .CaravanCamped { corner } => must(corner == b.caravan, "BOOK: a camp elsewhere")?
         .ShipCame { hex, bundles, wrecked, beacon, gains } => {
             must(beacon == b.beacons[hex], "BOOK: another beacon burnt down")?
             must(wrecked == (beacon.is_none() && b.bundles[hex] < 2), "CF-FIRE-2: a wreck by the light, or none in the dark")?

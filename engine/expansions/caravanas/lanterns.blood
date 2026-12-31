@@ -1,8 +1,8 @@
-/// Faroles en el camino (CF-LAN): sealed bids, the march and the camp.
+/// Vendedores de faroles (CF-LAN): sealed bids, the march and the camp.
 namespace engine
 
 /// Lanterns for a point (CF-LAN-8). More players have fewer rounds.
-pub fn lanterns_a_point(seats: u64) -> u32 { if seats_need_large(seats) { 2 } else { 4 } }
+pub fn lanterns_a_point(seats: u64) -> u32 { if seats_need_large(seats) { 2 } else { 3 } }
 const LANTERNS_MOST_BID: u8 = 5
 
 /// Where the caravan starts: it comes by sea (CF-LAN-1).
@@ -11,7 +11,7 @@ pub fn lanterns_start(board: Board) -> u8 {
     std.num.min(ends[0], ends[1])
 }
 
-/// Lanterns that a building buys from a guide who comes by, and earns with the camp (CF-LAN-5, CF-LAN-6).
+/// Lanterns that a building buys from a guide who comes by (CF-LAN-5).
 pub fn lanterns_wanted(building: Building) -> u8 { if building.piece == .City { 2 } else { 1 } }
 
 /// A round starts with the bids, before the roll (CF-LAN-2).
@@ -130,15 +130,10 @@ pub fn lanterns_camp(mut s: Step) {
     if s.state.phase.turn() is .Some(turn) { lanterns_settle(mut s, turn) }
 }
 
-/// The camp and its lanterns (CF-LAN-6), then the roll.
+/// The camp (CF-LAN-6), then the roll.
 priv fn lanterns_settle(mut s: Step, turn: Turn) {
     let .Some(part) = s.state.caravanas() else { return }
-    let .Lanterns { caravan, lanterns, guide } = part.table else { return }
-    let gained: Vec<u32> = Vec.filled(lanterns.len(), 0)
-    if s.state.buildings[caravan] is .Some(building) { gained[building.seat] += lanterns_wanted(building).to_u32() }
-    let after = lanterns.clone()
-    for seat in 0..after.len() { after[seat] += gained[seat] }
-    s.state.set_table(.Lanterns { caravan, lanterns: after, guide })
-    s.tell_caravanas(.CaravanCamped { corner: caravan, lanterns: caravanas_counts(gained) })
+    let .Lanterns { caravan, .. } = part.table else { return }
+    s.tell_caravanas(.CaravanCamped(caravan))
     s.state.phase = .Roll(turn)
 }

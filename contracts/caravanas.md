@@ -16,7 +16,7 @@ An expansion of our own about trade, transport and the border. Nothing here come
 | `duel` | Duelo de sendas | 2 | 10 | Two players, and free settlers that grow between them |
 | `fair` | La feria errante | 3 to 6 | 12 | Coins, prices that move, and charters |
 | `river_mills` | Molinos del río | 3 to 6 | 11 | A river to bridge, and mills that high water drives |
-| `lanterns` | Faroles en el camino | 3 to 6 | 12 | Sealed bids for leading one caravan through the villages of the others |
+| `lanterns` | Vendedores de faroles | 3 to 6 | 12 | Sealed bids for leading one caravan through the villages of the others |
 | `coast_fires` | Fuegos en la costa | 3 to 6 | 12 | Merchant ships look for a light: beacons bring them in, and riders race for the cargo of those that run aground |
 | `workshops` | La ronda de los talleres | 3 to 6 | 14 | Wagons carry orders, and pave a way of one's own to every workshop with what they earn |
 
@@ -58,7 +58,7 @@ An expansion of our own about trade, transport and the border. Nothing here come
 
 ### The harbour guild
 
-- **CF-GUILD-1** With `harbour_guild`, a player with buildings on 2:1 ports of two different resources has 1 more point, and of three or more, 2 more. Ports at 3:1 count for nothing. The points are public.
+- **CF-GUILD-1** With `harbour_guild`, a player with buildings on 2:1 ports of two different resources has 1 more point, and of four or more, 2 more. Ports at 3:1 count for nothing. The points are public.
 
 ## 4. Duel (`duel`)
 
@@ -67,6 +67,7 @@ An expansion of our own about trade, transport and the border. Nothing here come
 - **CF-DUEL-3** When the dice of a turn show doubles, the active player makes the settlers grow after production: one road next to a road or building of theirs, by the rule of R-BLD-4, or one settlement on a road of theirs, by R-BLD-5 and R-BLD-6. If neither is possible, nothing happens.
 - **CF-DUEL-4** A player whose public points are fewer than the rival's when their turn starts receives 1 favour, or 2 when they are 3 or more behind. Nobody holds more than 5. Favours are public. Nobody receives any in turns 1 and 2.
 - **CF-DUEL-5** In the action phase the active player may spend 1 favour to make the settlers grow at once, as in CF-DUEL-3 and if they can, or 2 favours to take 1 card of their choice from the supply.
+- **CF-DUEL-6** The settlers barter: a player with a road that touches one of their settlements trades any resource with the supply at 3:1.
 
 ## 5. The wandering fair (`fair`)
 
@@ -92,9 +93,9 @@ An expansion of our own about trade, transport and the border. Nothing here come
 - **CF-LAN-3** The most cards win. On a tie wins, among those tied, who has the fewest public points, and then who comes first clockwise after the last guide (at the beginning, from the first player on). The winner is the **guide** and pays the bid to the supply. The others keep their cards. Then everybody learns how many cards each one bid, and which cards the winner paid. If nobody bid a card, there is no guide and the caravan stays camped where it is.
 - **CF-LAN-4** The guide leads the caravan along edges, at least 1 and at most as many as cards were bid. It never uses an edge twice in one march. It may stop after the first step, and stops when it has no edge left.
 - **CF-LAN-5** The guide sells lanterns in the villages of the others. A step that ends at a building of another player gives the guide lanterns: 1 a settlement, 2 a city. Own buildings buy nothing, and roads do not matter.
-- **CF-LAN-6** Where the march ends the caravan camps. A building on that corner, of anybody, also earns its owner 1 lantern, or 2 with a city.
+- **CF-LAN-6** Where the march ends the caravan camps. A camp gives no lanterns.
 - **CF-LAN-7** While the caravan camps, the hexes that touch its corner give one more card for each building when they produce.
-- **CF-LAN-8** Every 4 lanterns are worth 1 point, or every 2 with 5 or 6 players, who have fewer rounds. Lanterns are public and are never lost.
+- **CF-LAN-8** Every 3 lanterns are worth 1 point, or every 2 with 5 or 6 players, who have fewer rounds. Lanterns are public and are never lost.
 
 ## 8. Fires on the coast (`coast_fires`)
 

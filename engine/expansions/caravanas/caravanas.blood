@@ -382,11 +382,11 @@ pub fn caravanas_due(state: State, part: CaravanasPart, hex: u8, building: Build
     cards + more
 }
 
-/// Better rates of a seat (CF-CHR-3, CF-MILL-3).
-pub fn caravanas_has_three(part: CaravanasPart, buildings: [Option<Building>], seat: u8, active: Option<u8>) -> bool {
+/// Better rates of a seat (CF-CHR-3, CF-DUEL-6, CF-MILL-3).
+pub fn caravanas_has_three(part: CaravanasPart, buildings: [Option<Building>], roads: [Option<u8>], seat: u8, active: Option<u8>) -> bool {
     if part.event == .Some(.FairWind) && active == .Some(seat) { return true }
     if part.table is .RiverMills { mills, .. } { return mills_of(buildings, mills, seat) > 0 }
-    false
+    part.table is .Duel { .. } && duel_barters(buildings, roads, seat)
 }
 
 /// A part of a turn starts: its phase is already set, and `turn_started` told.
@@ -465,7 +465,7 @@ pub fn guild_ports(board: Board, buildings: [Option<Building>], seat: u8) -> Vec
 }
 
 /// Points for ports of so many resources (CF-GUILD-1).
-pub fn guild_points(resources: u64) -> u32 { if resources >= 3 { 2 } else if resources == 2 { 1 } else { 0 } }
+pub fn guild_points(resources: u64) -> u32 { if resources >= 4 { 2 } else if resources >= 2 { 1 } else { 0 } }
 
 // ---- Counts by seat, for events ----
 

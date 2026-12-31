@@ -3156,15 +3156,8 @@ pub fn CaravanasEvent.read(mut r: Reader) -> CaravanasEvent fails { Bad } {
     if r.word("caravan_camped") {
         r.field(mut o, "corner")?
         let v_corner = r.count(0, 253)?.to_u8()
-        r.field(mut o, "lanterns")?
-        let v_lanterns: Vec<CaravanasSeatCount> = []
-        r.byte('[')?
-        while r.item(v_lanterns.len(), 6)? {
-            let v_lanterns_item = CaravanasSeatCount.read(mut r)?
-            v_lanterns.push(v_lanterns_item)
-        }
         r.close(o)?
-        return .CaravanCamped { corner: v_corner, lanterns: v_lanterns }
+        return .CaravanCamped { corner: v_corner }
     }
     if r.word("ship_came") {
         r.field(mut o, "hex")?

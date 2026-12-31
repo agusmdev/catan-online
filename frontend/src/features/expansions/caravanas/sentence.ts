@@ -48,7 +48,7 @@ export function sentence(event: CaravanasEvent, who: WhoIs): string {
     case 'caravan_led':
       return text.caravan_led(who(event.seat), event.lanterns)
     case 'caravan_camped':
-      return text.caravan_camped(shares(event.lanterns, who))
+      return text.caravan_camped
     case 'ship_came':
       return text.ship_came(
         event.wrecked,

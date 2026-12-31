@@ -1067,8 +1067,6 @@ export interface CaravanasEventCaravanCamped {
   type: 'caravan_camped'
   /** Where. */
   corner: Corner
-  /** Lanterns received. In ascending order of seat, without those with none. */
-  lanterns: CaravanasSeatCount[]
 }
 
 /** A merchant ship came to the coast (CF-FIRE-1, CF-FIRE-2). Audience: `everyone`. */

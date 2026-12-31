@@ -25,7 +25,7 @@ const coins = (value: number) => count(value, { one: 'moneda', other: 'monedas' 
 const lanterns = (value: number) => count(value, { one: 'farol', other: 'faroles' })
 const beacons = (value: number) => count(value, { one: 'fogata', other: 'fogatas' })
 const favours = (value: number) => count(value, { one: 'favor', other: 'favores' })
-const bundles = (value: number) => count(value, { one: 'fardo', other: 'fardos' })
+const bundles = (value: number) => count(value, { one: 'bulto', other: 'bultos' })
 const cards = (value: number) => count(value, { one: 'carta', other: 'cartas' })
 const steps = (value: number) => count(value, { one: 'paso', other: 'pasos' })
 const points = (value: number) => count(value, { one: 'punto', other: 'puntos' })
@@ -83,13 +83,13 @@ export const caravanas = (terms: Terms) => {
         about:
           'Para dos: colonos libres crecen entre ustedes, y quien va por detrás recibe favores.',
         help: [
-          'Los colonos libres no son de nadie, pero ocupan lugar.',
+          `Los colonos libres no son de nadie, pero ocupan lugar. Si ${terms.road.a} ${terms.road.agree('tuy')} llega a un ${terms.settlement.one} suyo, comercias 3 por 1.`,
           'Con dados iguales, quien tiene el turno coloca una pieza de los colonos.',
           'Desde el tercer turno, si empiezas con menos puntos que tu rival recibes 1 favor, o 2 si te lleva 3 o más. Puedes guardar 5.',
           `Con 1 favor haces crecer a los colonos cuando quieras. Con 2 tomas una carta ${terms.supply.ofThe}.`,
         ],
         start:
-          'Mira dónde están los colonos: puedes hacerlos crecer para cerrarle el paso a tu rival. Si vas por detrás, usa tus favores.',
+          'Mira dónde están los colonos: una ruta hasta ellos te abre el comercio 3 por 1, y puedes hacerlos crecer para cerrarle el paso a tu rival. Si vas por detrás, usa tus favores.',
       },
       fair: {
         name: `${capitalize(FAIR)} errante`,
@@ -115,7 +115,7 @@ export const caravanas = (terms: Terms) => {
         start: `Pon tu primer ${terms.settlement.one} en la orilla: ahí puedes levantar un molino y tender los puentes.`,
       },
       lanterns: {
-        name: 'Faroles en el camino',
+        name: 'Vendedores de faroles',
         about:
           'Una caravana vende faroles de pueblo en pueblo. Puja en secreto para guiarla y quédate con las ventas.',
         help: [
@@ -123,8 +123,8 @@ export const caravanas = (terms: Terms) => {
           'Con igual número de cartas gana quien tiene menos puntos a la vista, y luego quien sigue en la mesa a quien guio la última vez.',
           'Quien gana guía la caravana, un paso por cada carta que pujó como máximo.',
           `Cuando la caravana llega a un edificio de otra persona, quien guía gana faroles: 1 por ${terms.settlement.a} y 2 por ${terms.city.a}. Tus edificios no compran.`,
-          `Donde acampa, el edificio de esa ${terms.corner.one} da 1 farol a su dueño, o 2 si es ${terms.city.a}. Los hexágonos junto al campamento dan una carta más por edificio.`,
-          'Cada 4 faroles valen 1 punto. Con 5 o 6 jugadores, cada 2.',
+          'Donde la caravana acampa, los hexágonos vecinos dan una carta más por edificio.',
+          'Cada 3 faroles valen 1 punto. Con 5 o 6 jugadores, cada 2.',
         ],
         start:
           'Puja cuando la caravana esté a pocos pasos de los edificios de tus rivales. Si no te alcanza, deja que paguen los demás.',
@@ -136,16 +136,16 @@ export const caravanas = (terms: Terms) => {
         help: [
           'Con 4 o menos, o con 10 o más, un barco se acerca a un hexágono de la costa.',
           'Si ahí arde una fogata, llega a salvo: quien la encendió toma 2 cartas de esa tierra y la fogata se apaga.',
-          'Si está a oscuras, encalla y deja un fardo en la playa. Caben 2 en cada hexágono.',
+          'Si está a oscuras, encalla y deja un bulto en la playa. Caben 2 en cada hexágono.',
           `Un jinete cuesta ${terms.wool.count(1)} y ${terms.wheat.count(1)}. Tienes 3. En cada turno cada uno cabalga 2 tramos a campo abierto, o 4 si en todos hay ${terms.road.one}.`,
-          `Al llegar junto a un hexágono con carga, el jinete recoge un fardo y tomas una carta de esa tierra, si queda en ${terms.supply.the}.`,
-          'Quien recoge el último fardo de un hexágono enciende ahí su fogata: vale 1 punto mientras arde.',
+          `Al llegar junto a un hexágono con carga, el jinete recoge un bulto y tomas una carta de esa tierra, si queda en ${terms.supply.the}.`,
+          'Quien recoge el último bulto de un hexágono enciende ahí su fogata: vale 1 punto mientras arde.',
         ],
         start: `Recluta pronto un jinete en ${terms.settlement.a} de la costa. Tus ${terms.road.many} lo llevan más lejos.`,
       },
       workshops: {
         name: 'La ronda de los talleres',
-        about: `Tu carro lleva encargos y empiedra tus ${terms.road.many}. Llega con un camino empedrado a cada taller.`,
+        about: `Tu carro lleva encargos y empiedra tus ${terms.road.many}. Llega empedrando a cada taller.`,
         help: [
           `Un taller es tuyo cuando lo toca ${terms.road.a} ${terms.road.agree('tuy')} ${terms.road.agree('empedrad')}: vale 1 punto. Si llegas a todos cierras la ronda y ganas 2 más.`,
           `Tu carro empiedra: donde esté parado, paga 4 monedas por ${terms.road.a} ${terms.road.agree('tuy')} que toque esa ${terms.corner.one}.`,
@@ -169,7 +169,7 @@ export const caravanas = (terms: Terms) => {
       },
       harbour_guild: {
         name: `Gremio de ${terms.port.many}`,
-        about: `Tener ${terms.port.many} 2 por 1 de dos recursos distintos vale 1 punto, y de tres o más valen 2. Se gana con 1 punto más.`,
+        about: `Tener ${terms.port.many} 2 por 1 de dos recursos distintos vale 1 punto, y de cuatro o más valen 2. Se gana con 1 punto más.`,
       },
     },
 
@@ -293,6 +293,15 @@ export const caravanas = (terms: Terms) => {
       /** The same without the verb, beside the button. */
       orderTo: (destination: number, pay: number) => `Para ${workshop(destination)}: ${coins(pay)}`,
       pave: capitalize(terms.road.a),
+      /** Why a piece has no place now. */
+      needs: {
+        bridge: `Necesitas ${terms.road.a} o un edificio que llegue a la orilla.`,
+        mill: 'Necesitas un edificio tuyo en la orilla y sin molino.',
+        recruit: 'Necesitas un edificio con un lado sin jinete.',
+        ride: 'Tus jinetes ya cabalgaron en este turno.',
+        drive: 'A tu carro no le queda fuerza para otro paso.',
+        pave: `Lleva el carro hasta ${terms.road.a} ${terms.road.agree('tuy')} sin empedrar.`,
+      },
       buyWithCoins: (resource: ResourceCode) => `Comprar ${good(resource)} por 6 monedas`,
       settlers: 'Hacer crecer a los colonos (1 favor)',
       askFavour: (resource: ResourceCode) => `Pedir ${good(resource)} (2 favores)`,
@@ -438,10 +447,7 @@ export const caravanas = (terms: Terms) => {
         sold > 0
           ? `La caravana llegó a un pueblo: ${did(guide, 'vendes', 'vende')} ${lanterns(sold)}.`
           : 'La caravana avanzó.',
-      caravan_camped: (shares: Shares) =>
-        shares.length > 0
-          ? `La caravana acampó: ${shared(shares, lanterns)}.`
-          : 'La caravana acampó lejos de todos.',
+      caravan_camped: 'La caravana acampó. Las tierras vecinas dan una carta más por edificio.',
       /** `gain` is what the light brought, in words. */
       ship_came: (wrecked: boolean, keeper: Who | null, gain?: string) => {
         if (keeper) {
@@ -449,13 +455,13 @@ export const caravanas = (terms: Terms) => {
           return gain ? `${light} ${did(keeper, 'Recibes', 'recibe')} ${gain}.` : light
         }
         return wrecked
-          ? 'Un barco encalló a oscuras y dejó un fardo en la playa.'
+          ? 'Un barco encalló a oscuras y dejó un bulto en la playa.'
           : 'Un barco encalló a oscuras y su carga se perdió en el mar.'
       },
       rider_recruited: (who: Who) => `${did(who, 'Reclutaste', 'reclutó')} un jinete.`,
       rider_rode: (who: Who) => `${did(who, 'Moviste', 'movió')} un jinete.`,
       cargo_taken: (who: Who, resource: ResourceCode | null, lit: boolean) =>
-        `${did(who, 'Recogiste', 'recogió')} un fardo${resource ? ` y ${who.me ? 'ganaste' : 'ganó'} ${good(resource)}` : ''}.${lit ? ` Arde ${who.me ? 'tu' : 'su'} fogata.` : ''}`,
+        `${did(who, 'Recogiste', 'recogió')} un bulto${resource ? ` y ${who.me ? 'ganaste' : 'ganó'} ${good(resource)}` : ''}.${lit ? ` Arde ${who.me ? 'tu' : 'su'} fogata.` : ''}`,
       order_loaded: (who: Who, origin: number, destination: number) =>
         `${did(who, 'Cargaste', 'cargó')} ${GOODS[origin]} para ${workshop(destination)}.`,
       wagon_drove: (who: Who) => `${did(who, 'Moviste', 'movió')} ${who.me ? 'tu' : 'su'} carro.`,
