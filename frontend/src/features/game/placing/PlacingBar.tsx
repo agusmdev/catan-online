@@ -106,7 +106,7 @@ const freeRoads = ({ public: { players }, seat }: SeatView, { remaining }: ViewP
 /** What the bar says about a piece, from its question to its button. */
 function wordsOf(view: SeatView, piece: Piece) {
   if (isExpansionPiece(piece)) {
-    const { ask, trial, confirm } = textOf(view.public.expansion, piece)
+    const { ask, trial, confirm } = textOf(view.public, piece)
     return { ask, trial, confirm, sending: text.sendingMove, confirmHere: text.here(confirm) }
   }
   return {

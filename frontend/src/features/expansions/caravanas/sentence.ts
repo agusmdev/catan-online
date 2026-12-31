@@ -1,6 +1,15 @@
 import { t } from '@/i18n/es'
 import type { Who } from '@/i18n/es/status'
-import type { CaravanasEvent, CaravanasSeatCount, Gain, Seat } from '@/lib/engine/contract'
+import type {
+  CaravanasEvent,
+  CaravanasOrder,
+  CaravanasSeatCount,
+  Gain,
+  PublicView,
+  Seat,
+} from '@/lib/engine/contract'
+import type { Told } from '../parts'
+import { isRound, tableOf } from './rules'
 
 const text = t.caravanas.event
 
@@ -10,10 +19,42 @@ const shares = (counts: CaravanasSeatCount[], who: WhoIs) =>
   counts.map(({ seat, count }) => ({ who: who(seat), count }))
 const amounts = (gains: Gain[], who: WhoIs) =>
   gains.map(({ seat, cards }) => ({ who: who(seat), amounts: t.game.resources(cards) }))
+/** In that scenario the desert is a lake (CF-MILL-5). */
+const hasLake = (view?: PublicView) => !!view && tableOf(view, 'river_mills') !== null
 const maybe = (seat: Seat | null, who: WhoIs) => (seat === null ? null : who(seat))
 
 /** What happened, in one short text. */
-export function sentence(event: CaravanasEvent, who: WhoIs): string {
+/** Whether this delivery closed the round: what its player joined later does not count for it. */
+function closesRound(
+  { seat, order, joined }: Extract<CaravanasEvent, { type: 'order_delivered' }>,
+  { view, later }: Told
+): boolean {
+  const wagon = view && tableOf(view, 'workshops')?.wagons[seat]
+  if (!view || !wagon || !joined) return false
+  const after = (later?.() ?? []).flatMap(event =>
+    event.type === 'expansion' &&
+    event.event.type === 'caravanas' &&
+    event.event.event.type === 'order_delivered' &&
+    event.event.event.seat === seat &&
+    event.event.event.joined
+      ? [event.event.event.order]
+      : []
+  )
+  const then = wagon.joined.filter(pair => !after.some(other => isSamePair(pair, other)))
+  return (
+    isRound(view, then) &&
+    !isRound(
+      view,
+      then.filter(pair => !isSamePair(pair, order))
+    )
+  )
+}
+
+const isSamePair = (a: CaravanasOrder, b: CaravanasOrder) =>
+  (a.origin === b.origin && a.destination === b.destination) ||
+  (a.origin === b.destination && a.destination === b.origin)
+
+export function sentence(event: CaravanasEvent, who: WhoIs, told: Told): string {
   switch (event.type) {
     case 'chronicle_drawn':
       return text.chronicle_drawn(
@@ -23,7 +64,7 @@ export function sentence(event: CaravanasEvent, who: WhoIs): string {
     case 'cards_granted':
       return text.cards_granted(amounts(event.gains, who))
     case 'robber_banished':
-      return text.robber_banished(maybe(event.seat, who))
+      return text.robber_banished(maybe(event.seat, who), hasLake(told.view))
     case 'gift_taken':
       return text.gift_taken(who(event.seat), event.resource, event.source)
     case 'favours_gained':
@@ -61,6 +102,7 @@ export function sentence(event: CaravanasEvent, who: WhoIs): string {
       return text.order_delivered(who(event.seat), event.order.origin, event.order.destination, {
         coins: event.coins,
         joined: event.joined,
+        closed: closesRound(event, told),
         hosts: event.hosts.map(who),
       })
     case 'wagon_raised':

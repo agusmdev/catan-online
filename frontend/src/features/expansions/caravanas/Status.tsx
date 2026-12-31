@@ -1,4 +1,5 @@
 import { Crest } from '@/components/Crest'
+import { placeName } from '@/features/board/names'
 import { NumberToken } from '@/components/NumberToken'
 import { ResourceChip } from '@/components/ResourceChip'
 import { ResourceSign } from '@/features/game/trade/ResourceTiles'
@@ -17,8 +18,9 @@ import type { Expansion } from '../parts'
 import { factsOf } from './facts'
 import {
   caravanasOf,
+  chapterOf,
   dealsLeft,
-  hasClosedRound,
+  isRound,
   lanternsForPoint,
   MOST,
   payOf,
@@ -26,7 +28,7 @@ import {
   workshopsOf,
 } from './rules'
 import { SeatFacts } from './SeatNote'
-import { ChronicleCard, Emblem, Sign, type SignName } from './signs'
+import { aboutChronicle, ChronicleCard, Emblem, Sign, type SignName } from './signs'
 import { thingsOf } from './things'
 
 const text = t.caravanas.panel
@@ -103,9 +105,11 @@ function Brief({ view, me, expansion }: PartProps) {
       )}
       {chronicles && (
         <span className="inline-flex min-w-0 items-center gap-1">
-          <Sign name="wheel" className="size-4.5 text-muted-foreground" />
-          <span className="sr-only">{text.nextTitle}:</span>
-          <span className="truncate">{t.caravanas.chronicle[chronicles.next].name}</span>
+          <Sign name="wheel" className="hidden size-4.5 text-muted-foreground @min-[16rem]:block" />
+          {/* In a narrow column in two low lines, and whole: it must not read as what happens now. */}
+          <span className="text-xs leading-4 @min-[16rem]:text-sm">
+            {text.nextShort(t.caravanas.chronicle[chronicles.next].name)}
+          </span>
         </span>
       )}
     </span>
@@ -179,6 +183,7 @@ function Duel({ view, me, expansion }: PartProps) {
 function Fair({ view, me, expansion }: PartProps) {
   if (expansion.table.type !== 'fair') return null
   const { prices } = expansion.table
+  const { nextFair } = thingsOf(view)
   return (
     <div className="space-y-2">
       <section aria-label={text.prices}>
@@ -195,8 +200,11 @@ function Fair({ view, me, expansion }: PartProps) {
           ))}
         </ul>
       </section>
+      {nextFair !== null && (
+        <Line icon="fair">{text.nextFair(placeName(view.board, { at: 'hex', id: nextFair }))}</Line>
+      )}
       {me !== null && isOwnPart(view, me) && (
-        <Line icon="fair">{text.deals(dealsLeft(view, me))}</Line>
+        <Line icon="coin">{text.deals(dealsLeft(view, me))}</Line>
       )}
     </div>
   )
@@ -362,7 +370,7 @@ function Workshops({ view, me, expansion }: PartProps) {
             ))}
           </ul>
           {wagon.joined.length > 0 && <Joined view={view} pairs={wagon.joined} />}
-          {me !== null && hasClosedRound(view, me) && (
+          {me !== null && isRound(view, wagon.joined) && (
             <p className="font-bold text-gold-ink">{text.round}</p>
           )}
         </section>
@@ -417,7 +425,7 @@ const TOTALS = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12] as const satisfies DiscNumber[]
 function Chapter({ expansion, withHint }: Pick<PartProps, 'expansion'> & { withHint?: boolean }) {
   const { chronicles, event } = expansion
   if (!chronicles) return null
-  const drawn = new Set(chronicles.drawn.map(([a, b]) => a + b))
+  const drawn = new Set(chapterOf(chronicles.drawn))
   const seen = TOTALS.filter(total => drawn.has(total))
   const next = t.caravanas.chronicle[chronicles.next]
   return (
@@ -428,11 +436,11 @@ function Chapter({ expansion, withHint }: Pick<PartProps, 'expansion'> & { withH
       <div className="flex gap-3">
         <ChronicleCard event={chronicles.next} />
         <div className="min-w-0 flex-1">
-          <h3 className="font-bold">
-            <span className="sr-only">{text.nextTitle}: </span>
-            {next.name}
-          </h3>
-          <p className="text-sm leading-snug text-muted-foreground">{next.about}</p>
+          <p className="text-sm leading-4 text-muted-foreground">{text.nextTitle}</p>
+          <h3 className="font-bold">{next.name}</h3>
+          <p className="text-sm leading-snug text-muted-foreground">
+            {aboutChronicle(chronicles.next, expansion.table.type)}
+          </p>
         </div>
       </div>
       <p className="sr-only">

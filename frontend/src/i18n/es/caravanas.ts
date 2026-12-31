@@ -67,6 +67,9 @@ export const caravanas = (terms: Terms) => {
     variant: 'Variantes',
     /** With the variants of the room. */
     goal: (value: number) => `Gana quien tiene ${points(value)} en su turno.`,
+    /** The scenario and its variants, for who cannot change them. */
+    summary: (scenario: string, variants: string[]) =>
+      variants.length === 0 ? scenario : `${scenario}, con ${listAnd(variants)}`,
     needsVariant: 'Este escenario necesita al menos una variante.',
     scenarios: {
       open_road: {
@@ -91,7 +94,7 @@ export const caravanas = (terms: Terms) => {
         help: [
           'Vende una carta a su precio, o cómprala por una moneda más. Cada venta baja el precio y cada compra lo sube.',
           `Cada vez que te toca puedes hacer 3 tratos, o 5 si tienes un edificio en ${FAIR}.`,
-          `En cada ronda ${FAIR} pasa al siguiente hexágono: ahí cada ${terms.settlement.one} gana 2 monedas y cada ${terms.city.one}, 4.`,
+          `En cada ronda ${FAIR} pasa al siguiente hexágono de su recorrido, marcado en el tablero: ahí cada ${terms.settlement.one} gana 2 monedas y cada ${terms.city.one}, 4.`,
           'Una carta de privilegio vale 1 punto. La primera cuesta 14 monedas, la segunda 18 y la tercera 22.',
         ],
       },
@@ -110,6 +113,7 @@ export const caravanas = (terms: Terms) => {
         about: 'Una sola caravana recorre la isla. Puja en secreto para decidir su rumbo.',
         help: [
           'Desde la segunda ronda, antes de tirar todos pujan a la vez con 0 a 5 cartas. Solo paga quien gana.',
+          'Con igual número de cartas gana quien tiene menos puntos a la vista, y luego quien sigue en la mesa a quien guio la última vez.',
           'Quien gana guía la caravana, un paso por cada carta que pujó como máximo.',
           `Cada paso por ${terms.road.a} da 1 farol a su dueño. Al acampar, ${terms.settlement.the} de esa ${terms.corner.one} recibe 2 y ${terms.city.the} 3; los edificios a un paso reciben 1.`,
           'Los hexágonos junto al campamento dan una carta más por edificio.',
@@ -191,6 +195,9 @@ export const caravanas = (terms: Terms) => {
       happening: (name: string) => `Ahora: ${name}`,
       chapterHint: 'Si uno de estos números se repite, gira la rueda.',
       nextTitle: 'Próximo suceso',
+      nextShort: (name: string) => `Próximo: ${name}`,
+      amnestyAtLake: `${capitalize(terms.robber.the)} vuelve al lago.`,
+      nextFair: (place: string) => `En la próxima ronda va a ${place}`,
       variantsOn: 'También se juega con',
       wheel: 'Los sucesos, en el orden de la rueda',
       coins,
@@ -298,6 +305,8 @@ export const caravanas = (terms: Terms) => {
       drive: 'Elige por dónde sigue el carro',
       pave: `Elige qué ${terms.road.one} empiedras`,
       lead: 'Elige por dónde sigue la caravana',
+      leadLeft: (left: number) =>
+        `Elige por dónde sigue la caravana: ${plural(left, { one: 'queda', other: 'quedan' })} ${steps(left)}`,
       settlers: 'Elige dónde crecen los colonos',
       trial: {
         bridge: '¿Un puente aquí?',
@@ -361,7 +370,7 @@ export const caravanas = (terms: Terms) => {
       quiet: { name: 'Día tranquilo', about: 'No pasa nada más.' },
       fair_wind: {
         name: 'Viento a favor',
-        about: `En este turno puedes comerciar 3 por 1 con ${terms.supply.the}.`,
+        about: `Quien tiene el turno puede comerciar 3 por 1 con ${terms.supply.the}.`,
       },
       soft_rain: {
         name: 'Lluvia mansa',
@@ -395,10 +404,12 @@ export const caravanas = (terms: Terms) => {
         `${shuffled ? 'Se barajaron las crónicas. ' : ''}Crónica: ${name}.`,
       cards_granted: (shares: { who: Who; amounts: string }[]) =>
         `${capitalize(listAnd(shares.map(({ who, amounts }) => `${did(who, 'recibes', 'recibe')} ${amounts}`)))}.`,
-      robber_banished: (who: Who | null) =>
-        who
-          ? `${did(who, 'Gastaste', 'gastó')} 1 favor y ${terms.robber.the} se fue ${terms.desert.toThe}.`
-          : `${capitalize(terms.robber.the)} volvió ${terms.desert.toThe}.`,
+      robber_banished: (who: Who | null, toLake: boolean) => {
+        const home = toLake ? 'al lago' : terms.desert.toThe
+        return who
+          ? `${did(who, 'Gastaste', 'gastó')} 1 favor y ${terms.robber.the} se fue ${home}.`
+          : `${capitalize(terms.robber.the)} volvió ${home}.`
+      },
       gift_taken: (who: Who, resource: ResourceCode, source: 'gift' | 'favours' | 'coins') =>
         `${did(who, 'Tomaste', 'tomó')} ${good(resource)}${{ gift: ' de regalo', favours: ' por 2 favores', coins: ' por 4 monedas' }[source]}.`,
       favours_gained: (who: Who, value: number) =>
@@ -450,10 +461,16 @@ export const caravanas = (terms: Terms) => {
         who: Who,
         origin: number,
         destination: number,
-        { coins: paid, joined, hosts }: { coins: number; joined: boolean; hosts: Who[] }
+        {
+          coins: paid,
+          joined,
+          closed,
+          hosts,
+        }: { coins: number; joined: boolean; closed: boolean; hosts: Who[] }
       ) =>
         [
-          `${did(who, 'Entregaste', 'entregó')} ${GOODS[origin]} en ${workshop(destination)}: ${coins(paid)}${joined ? ` y ${points(1)}` : ''}.`,
+          `${did(who, 'Entregaste', 'entregó')} ${GOODS[origin]} en ${workshop(destination)}: ${coins(paid)}${joined ? ` y ${points(closed ? 3 : 1)}` : ''}.`,
+          ...(closed ? ['Con eso se cierra la ronda de los talleres.'] : []),
           ...(hosts.length > 0
             ? [
                 `${capitalize(
@@ -478,11 +495,15 @@ export const caravanas = (terms: Terms) => {
       settlersRoad: (place: string) => `${terms.road.title} de los colonos libres. ${place}`,
       river: (value: number) => `El río pasa por ${terms.edge.count(value)}:`,
       bridge: (name: string, place: string) => `Puente de color ${name}. ${place}`,
-      lake: `El lago ocupa el lugar ${terms.desert.ofThe}.`,
+      lakes: (value: number) =>
+        value === 1
+          ? `El lago ocupa el lugar ${terms.desert.ofThe}`
+          : `${number(value)} lagos ocupan el lugar de ${terms.desert.theMany}`,
       mill: (name: string, place: string) => `Molino de color ${name}. ${place}`,
       beacon: (name: string, place: string) => `Arde la fogata de color ${name}: ${place}`,
       caravan: (place: string) => `Aquí está la caravana. ${place}`,
       fair: (place: string) => `${capitalize(FAIR)} está en ${place}`,
+      nextFair: (place: string) => `En la próxima ronda ${FAIR} va a ${place}`,
       raiders: (value: number, place: string) =>
         `${capitalize(raiders(value))} en ${place}${value === 2 ? ', que no produce' : ''}`,
       rider: (name: string, rode: boolean, place: string) =>

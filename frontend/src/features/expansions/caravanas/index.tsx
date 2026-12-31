@@ -9,6 +9,7 @@ import { Guide, RoomGuide } from './Guide'
 import { pieces } from './pieces'
 import { PhaseButtons } from './PhaseButtons'
 import { RoomOptions } from './RoomOptions'
+import { caravanasOf, trails, VARIANTS } from './rules'
 import { SeatNote } from './SeatNote'
 import { actor, sentence } from './sentence'
 import { Shop } from './Shop'
@@ -31,7 +32,11 @@ export const caravanas: Expansion<'caravanas'> = {
   },
   RoomOptions,
   players: ({ scenario }) => (scenario === 'duel' ? [2] : [3, 4, 5, 6]),
-  summary: ({ scenario }) => text.scenarios[scenario].name,
+  summary: ({ scenario, variants }) =>
+    text.summary(
+      text.scenarios[scenario].name,
+      VARIANTS.filter(variant => variants[variant]).map(variant => text.variants[variant].name)
+    ),
   prompt({ phase }, { names, me, view }) {
     const prompt = text.prompt
     switch (phase.type) {
@@ -55,12 +60,16 @@ export const caravanas: Expansion<'caravanas'> = {
         return { own: prompt.settlers.own, other: prompt.settlers.other(names[view.must_act[0]]) }
     }
   },
-  sentence: ({ event }, who) => sentence(event, who),
+  sentence: ({ event }, who, told) => sentence(event, who, told),
   actor: ({ event }) => actor(event),
   EventIcon: ({ event: { event } }) => <Sign name={ICON[event.type]} />,
   Buttons: PhaseButtons,
   Guide,
   RoomGuide,
+  isSafeFromRobber: (view, seat) =>
+    !!caravanasOf(view)?.variants.gentle_robber && trails(view, seat),
+  // Neither is legal twice for the same question: the server refuses it (CF-LAN-2, CF-GIFT-1).
+  hasOwnTerms: ({ move }) => move.type === 'place_bid' || move.type === 'take_gift',
   MainButtons,
   Shop,
   SeatNote,

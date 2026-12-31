@@ -15,16 +15,22 @@ interface LayerProps {
   density: Density
 }
 
-/** The river with its banks, and the lake in place of the desert. */
+/** The river with its banks, the lake in place of the desert, and where the fair goes next. */
 function Ground({ view, density }: LayerProps) {
   const { edgeMiddles, edgeRuns, hexCentres } = layoutOf(view.board)
-  const { river, lakes } = thingsOf(view)
+  const { river, lakes, nextFair } = thingsOf(view)
   // All banks first, so that stretches which share a corner become one river.
   return (
     <>
       {lakes.map(hex => (
         <Sprite key={hex} name="caravanas/lake" {...hexCentres[hex]} density={density} />
       ))}
+      {nextFair !== null && (
+        // Pale and on the ground: it is not there yet, and what stands there is painted over it.
+        <div data-thing="next-fair" className="opacity-45">
+          <Picture name="caravanas/fair" {...hexCentres[nextFair]} density={density} />
+        </div>
+      )}
       {(['river-bank', 'river'] as const).map(part =>
         river.map(edge => (
           <Picture

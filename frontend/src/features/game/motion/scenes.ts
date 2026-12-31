@@ -92,7 +92,15 @@ export function produced(
     const cards = around(view, corner).filter(({ hex }) => hexes.includes(hex))
     return view.buildings[corner]?.piece === 'city' ? cards.flatMap(card => [card, card]) : cards
   })
-  return received(due, cards)
+  // An expansion may give more than the buildings do: the rest comes from the same hexes.
+  const left = { ...cards }
+  for (const { card } of due) left[card]--
+  const more = due.flatMap(({ card, hex }) => {
+    const extra = Math.max(0, left[card])
+    left[card] = 0
+    return Array.from({ length: extra }, () => ({ card, hex }))
+  })
+  return received([...due, ...more], cards)
 }
 
 /** The event does not name the second settlement: it is the one whose hexes give these cards. */
