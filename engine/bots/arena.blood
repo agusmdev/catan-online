@@ -1,6 +1,7 @@
 /// Bots against bots, through the real rules: who wins, how long it takes, and whether any move is illegal.
 ///
-///     arena LEVELS GAMES [SEED] [show] [NUMBER=VALUE ..] [caravanas=SCENARIO] [chronicles] [gentle] [guild]
+///     arena LEVELS GAMES [SEED] [show] [NUMBER=VALUE ..] [mareas=SCENARIO]
+///           [caravanas=SCENARIO] [chronicles] [gentle] [guild]
 ///
 /// LEVELS has one letter for each seat, as in `heee`: e, m, h, d for the default moves of O-TIME-2,
 /// or x for a trial: hard with the numbers of bots/bot_style.blood that you name. The seats
@@ -31,6 +32,10 @@ struct Tally {
     /// Wins of the seat that started.
     first: u64 = 0
     road: u64 = 0
+    /// Ships at the end, and points of the expansion: of everybody, and of the winners.
+    ships: u64 = 0
+    sea: u64 = 0
+    sea_won: u64 = 0
 }
 
 /// Chance for a whole tournament.
@@ -177,6 +182,9 @@ fn play(letters: [u8], choice: Option<engine.ExpansionChoice>, trial: engine.Bot
     }
     tally.turns.push(last.number.to_u64())
     if state.longest_road == .Some(last.active) { tally.road += 1 }
+    for seat in 0..state.seats() { tally.sea += engine.expansion_points(state, seat).to_u64() }
+    tally.sea_won += engine.expansion_points(state, last.active).to_u64()
+    if state.expansion is .Some(part) && part is .Mareas { ships, .. } { tally.ships += [one for one in ships if one.is_some()].len() }
     if state.largest_army == .Some(last.active) { tally.army += 1 }
     tally.extra_won += engine.expansion_points(state, last.active).to_u64()
     for seat in 0..seats.to_u8() { tally.extra_all += engine.expansion_points(state, seat).to_u64() }
@@ -236,6 +244,7 @@ fn set(mut style: engine.BotStyle, text: str) fails { std.Malformed, std.Overflo
     if parts[0] == "harmony" { return style.harmony = n }
     if parts[0] == "ports" { return style.ports = n }
     if parts[0] == "ore" { return style.ore = n }
+    if parts[0] == "sea" { return style.sea = n }
     if parts[0] == "loose" { return style.loose = n }
     if parts[0] == "depth" { return style.depth = n.to_u64() }
     if parts[0] == "worth_depth" { return style.worth_depth = n.to_u64() }
@@ -253,10 +262,15 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
         let trial = engine.bot_style(.Hard)
         let scenario: Option<engine.CaravanasScenario> = .None
         let variants = engine.CaravanasVariants { chronicles: false, gentle_robber: false, harbour_guild: false }
+        let mareas: Option<engine.MareasScenario> = .None
         for i in 3..args.len() {
             if args[i] == "show" { show = true } else if args[i] == "chronicles" { variants.chronicles = true } else if args[i] == "gentle" { variants.gentle_robber = true } else if args[i] == "guild" { variants.harbour_guild = true } else if args[i].starts_with("caravanas=") {
                 for one in engine.CARAVANAS_SCENARIO_ALL {
                     if args[i] == "caravanas=${one.code()}" { scenario = .Some(one) }
+                }
+            } else if args[i].starts_with("mareas=") {
+                for one in engine.MAREAS_SCENARIO_ALL {
+                    if args[i] == "mareas=${one.code()}" { mareas = .Some(one) }
                 }
             } else { set(mut trial, args[i])? }
         }
@@ -275,7 +289,7 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
         tally.turns.sort()
         tally.moves.sort()
         std.sys.Stdio.write_out("games ${tally.games} illegal ${tally.illegal} endless ${tally.endless} | turns x10 ${mean_tenths(tally.turns)} p5 ${at(tally.turns, 50)} p95 ${at(tally.turns, 950)} max ${at(tally.turns, 1000)} | moves x10 ${mean_tenths(tally.moves)} max ${at(tally.moves, 1000)} longest turn ${tally.longest_turn}\n")?
-        std.sys.Stdio.write_out("offers ${tally.offers} repeated ${tally.repeated} trades ${tally.trades} supply ${tally.supply_trades} | winners with road ${tally.road} army ${tally.army} | expansion points x100: winner ${tally.extra_won * 100 / std.num.max(tally.games, 1)} everybody ${tally.extra_all * 100 / std.num.max(tally.games * letters.len(), 1)} | first seat won ${tally.first}\n")?
+        std.sys.Stdio.write_out("offers ${tally.offers} repeated ${tally.repeated} trades ${tally.trades} supply ${tally.supply_trades} | winners with road ${tally.road} army ${tally.army} | expansion points x100: winner ${tally.extra_won * 100 / std.num.max(tally.games, 1)} everybody ${tally.extra_all * 100 / std.num.max(tally.games * letters.len(), 1)} | first seat won ${tally.first} | ships ${tally.ships}, points of the expansion ${tally.sea}, of winners ${tally.sea_won}\n")?
         if tally.illegal + tally.endless + tally.repeated > 0 { fail std.Malformed { at: tally.illegal } }
     }
 }

@@ -63,16 +63,29 @@ The moves of Mareas go through the same codes in the same order:
 
 | Code | Case | Rule |
 |---|---|---|
-| `wrong_phase` | `build_ship` in `roll`, `discard`, `move_robber`, `steal` or a phase of the expansion | R-TURN-3 |
+| `wrong_phase` | `build_ship`, `move_ship` or `strike` in `roll`, `discard`, `move_robber`, `steal` or a phase of the expansion | R-TURN-3 |
 | | Any other move outside its phase | O-MOVE-1 |
-| `seat_may_not_act` | `build_ship`: an opponent | R-TURN-6 |
-| | `choose_good`: no fair owes this seat a card | R-MAR-21 |
-| `malformed_move` | An edge that the board of this game does not have | O-MOVE-1 |
-| `nothing_left` | No ship left | R-MAR-10 |
-| `illegal_target` | `build_ship`: the edge is taken or has no sea | R-MAR-11 |
-| | `build_ship`: not connected | R-MAR-12 |
+| `seat_may_not_act` | `choose_good`: no fair owes this seat a card | R-MAR-21 |
+| | `place_ship` in setup: it is another seat's turn | R-SET-1 |
+| | Any other: an opponent of the active player | R-TURN-6 |
+| `malformed_move` | An edge or hex that the board of this game does not have | O-MOVE-1 |
+| `nothing_left` | `build_ship`, `place_ship`: no ship left | R-MAR-10 |
+| | `place_road` from `road_building`: no road left, which only a game with ships can meet | R-BLD-2 |
+| | `strike`: this game has no lair, or it has fallen | R-MAR-74 |
+| `illegal_target` | A ship: the edge is taken or has no sea | R-MAR-11 |
+| | `place_ship` in setup: the edge does not touch the new settlement | R-MAR-14 |
+| | A ship: the corsair is there | R-MAR-42 |
+| | A ship: not connected | R-MAR-12 |
+| | `move_ship`: the seat has no open ship there, or already moved one this turn | R-MAR-15 |
+| | `move_ship`: the ship was built this turn | R-MAR-16 |
+| | `move_corsair`: no sea, the hex it is on, or no corsair is left | R-MAR-41 |
+| | `steal_at_sea`: not a target | R-MAR-43 |
+| | `strike`: no ship there, or a strike this turn already | R-MAR-74 |
 | `not_enough_cards` | `build_ship` | R-MAR-10 |
+| | `strike` | R-MAR-74 |
 | `supply_empty` | `choose_good` | R-MAR-22 |
+
+For `move_ship` the rows of the ship that moves come before those of the edge it goes to.
 
 The moves of Caravanas do too: [caravanas.md](caravanas.md), section 16.
 
@@ -103,7 +116,19 @@ Each accepted move gives these events, in this order. "?" means only if it happe
 | `propose_trade`, `withdraw_proposal` | `proposal_made`, `proposal_withdrawn` |
 | `end_turn` | `turn_started` with the new number, also for the second part of a paired turn (R-BIG-8); `game_finished` follows it when R-WIN-5 applies |
 
-Mareas: `build_ship` gives `ship_built`, and `choose_good` gives `good_chosen`. Both are of the type `expansion`. After `resources_produced` no event tells that a fair owes cards: the phase in the view shows it.
+Mareas, all of the type `expansion`:
+
+| Move | Events |
+|---|---|
+| `build_ship`, `place_ship` | `ship_built`, then what it reaches |
+| `move_ship` | `ship_moved`, then what it reaches |
+| `move_corsair` | `corsair_moved`. With one opponent there, the theft of the base game |
+| `steal_at_sea` | The theft of the base game |
+| `choose_good` | `good_chosen` |
+| `strike` | `lair_struck`, `lair_fallen`? |
+| `build_settlement` | After `settlement_built`: `flag_won`?, then what it reaches |
+
+What a piece reaches, roads and settlements included: a `fog_lifted` for each hex in ascending order, then a `light_lit` for each lighthouse, then `prize_won`. `award_changed` comes after them. After `resources_produced` no event tells that a fair owes cards: the phase in the view shows it.
 
 Caravanas: [caravanas.md](caravanas.md), section 17.
 

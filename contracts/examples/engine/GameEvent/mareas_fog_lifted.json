@@ -1,0 +1,13 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "mareas",
+    "event": {
+      "type": "fog_lifted",
+      "seat": 0,
+      "hex": 30,
+      "content": {"type": "land", "terrain": "pasture", "number": 4},
+      "card": "wool"
+    }
+  }
+}

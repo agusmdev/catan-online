@@ -21,6 +21,8 @@ together() { local bad=0; for step in "${steps[@]}"; do wait "$step" || bad=1; d
 wasm="--target wasm32-unknown-unknown --opt z"
 quick_games() { # play/: every check after every move. The long run is play/play.py.
   dist/play run 1 40 >dist/play.txt || { grep '^broken' dist/play.txt || tail -1 dist/play.txt; return 1; }
+  dist/play mareas 0 7 >dist/mareas.txt || { grep '^broken' dist/mareas.txt || tail -1 dist/mareas.txt; return 1; }
+  echo "mareas: $(grep -c '^seed' dist/mareas.txt) games, $(sed -n 's/^count \(.*\) mareas moves$/\1/p' dist/mareas.txt) moves, every promise holds"
   echo "play: $(grep -c '^seed' dist/play.txt) games, $(sed -n 's/^count \(.*\) moves$/\1/p' dist/play.txt) moves, every promise holds"
 }
 caravanas_games() { # play/caravanas: two games of each scenario, with every promise checked after every move

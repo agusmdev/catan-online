@@ -18,6 +18,9 @@ pub fn longest_road_length(buildings: [Option<Building>], roads: [Option<u8>], s
     best
 }
 
+/// The same in this game: an expansion may have more than roads.
+pub fn longest_road_of(state: State, seat: u8) -> u8 { expansion_route_length(state, seat) ?? longest_road_length(state.buildings, state.roads, seat) }
+
 /// The most unused roads in a line that goes on from this corner.
 priv fn longest_road_from(buildings: [Option<Building>], roads: [Option<u8>], seat: u8, corner: u8, mut used: [bool]) -> u8 {
     if buildings[corner] is .Some(building) && building.seat != seat { return 0 }
@@ -40,7 +43,7 @@ pub fn longest_road_update(mut s: Step) {
     let holder_length: u8 = 0
     let previous = s.state.longest_road
     for seat in 0..s.state.seats() {
-        let length = longest_road_length(s.state.buildings, s.state.roads, seat)
+        let length = longest_road_of(s.state, seat)
         if previous == .Some(seat) { holder_length = length }
         if length > longest {
             longest = length

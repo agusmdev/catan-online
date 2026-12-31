@@ -1,0 +1,207 @@
+/// New islands, fog and the goals of the scenarios (R-MAR-30, R-MAR-50 to R-MAR-76).
+namespace engine
+
+/// The strength of the lair when the game starts (R-MAR-74).
+pub fn mareas_strength(seats: u64) -> u8 { if seats_need_large(seats) { 9 } else { 6 } }
+
+/// The island of each hex: the lowest hex of its group, or 255 for sea and fog (R-MAR-9).
+pub fn mareas_islands(board: Board) -> Vec<u8> {
+    let frame = frame_of(board.hexes.len())
+    let island: Vec<u8> = [255 for _hex in board.hexes]
+    for start in 0..board.hexes.len().to_u8() {
+        if island[start] != 255 || !board.hexes[start].is_land() { continue }
+        island[start] = start
+        let open: Vec<u8> = [start]
+        while !open.is_empty() {
+            let hex = open.pop() ?? start
+            for near in hex_neighbours(frame, hex) {
+                if island[near] == 255 && board.hexes[near].is_land() {
+                    island[near] = start
+                    open.push(near)
+                }
+            }
+        }
+    }
+    island
+}
+
+/// The island that a corner belongs to. Two never share one.
+priv fn mareas_island_at(islands: Vec<u8>, frame: Frame, corner: u8) -> u8 {
+    for hex in corner_hexes(frame, corner) {
+        if islands[hex] != 255 { return islands[hex] }
+    }
+    255
+}
+
+/// The different islands where the seat has a building. `without`: a corner that does not count.
+pub fn mareas_settled(board: Board, buildings: [Option<Building>], seat: u8, without: Option<u8>) -> Vec<u8> {
+    let islands = mareas_islands(board)
+    let frame = frame_of(buildings.len())
+    let found: Vec<u8> = []
+    for corner in 0..buildings.len().to_u8() {
+        if without == .Some(corner) || !(buildings[corner] is .Some(building) && building.seat == seat) { continue }
+        let one = mareas_island_at(islands, frame, corner)
+        if !found.contains(one) { found.push(one) }
+    }
+    found
+}
+
+/// A flag for a settlement on an island where its owner has nothing else (R-MAR-30).
+pub fn mareas_flag(mut s: Step, corner: u8) {
+    let here = mareas_island_at(mareas_islands(s.state.board), frame_of(s.state.buildings.len()), corner)
+    if mareas_settled(s.state.board, s.state.buildings, s.seat, .Some(corner)).contains(here) { return }
+    let tide = s.state.tide()
+    tide.flags[s.seat] += 1
+    s.state.set_tide(tide)
+    s.log.tell(.Expansion(.Mareas(.FlagWon { seat: s.seat, corner })))
+}
+
+/// Whether a road, ship or building of the seat is at the corner.
+priv fn mareas_is_at(state: State, tide: Tide, seat: u8, corner: u8) -> bool {
+    if state.buildings[corner] is .Some(building) && building.seat == seat { return true }
+    corner_on_own_road(state.roads, seat, corner) || corner_on_own_road(tide.ships, seat, corner)
+}
+
+/// What the player who placed something has reached: fog, lighthouses, and the prize of the scenario.
+/// Fog gives a card only in a turn (R-MAR-52).
+pub fn mareas_reach(mut s: Step, in_turn: bool) {
+    let tide = s.state.tide()
+    let frame = frame_of(s.state.board.hexes.len())
+    let left: Vec<HiddenHex> = []
+    for one in tide.hidden {
+        let found = false
+        for corner in hex_corners(frame, one.hex) { found = found || mareas_is_at(s.state, tide, s.seat, corner) }
+        if !found {
+            left.push(one)
+            continue
+        }
+        s.state.board.hexes[one.hex] = one.content
+        let card: Option<Resource> = .None
+        if in_turn && one.content is .Land { terrain, .. } && s.state.supply.of(terrain.resource()) > 0 {
+            s.state.receive(s.seat, cards_of(terrain.resource(), 1))
+            card = .Some(terrain.resource())
+        }
+        if tide.scene is .Bruma { lifted } {
+            let counts = lifted.clone()
+            counts[s.seat] += 1
+            tide.scene = .Bruma(counts)
+        }
+        s.log.tell(.Expansion(.Mareas(.FogLifted { seat: s.seat, hex: one.hex, content: one.content, card })))
+    }
+    tide.hidden = left
+    match tide.scene {
+        .Faros { lights } => {
+            let after: Vec<Lighthouse> = []
+            for one in lights {
+                let lit = one
+                if one.seat.is_none() && mareas_sails_at(tide.ships, s.seat, one.hex) {
+                    lit.seat = .Some(s.seat)
+                    s.log.tell(.Expansion(.Mareas(.LightLit { seat: s.seat, hex: one.hex })))
+                }
+                after.push(lit)
+            }
+            tide.scene = .Faros(after)
+        }
+        .DosOrillas { prize } => if prize.is_none() && mareas_colony(s.state, s.seat) >= 3 {
+            tide.scene = .DosOrillas(.Some(s.seat))
+            s.log.tell(.Expansion(.Mareas(.PrizeWon(s.seat))))
+        }
+        .Collar { prize } => if prize.is_none() && mareas_settled(s.state.board, s.state.buildings, s.seat, .None).len() >= 4 {
+            tide.scene = .Collar(.Some(s.seat))
+            s.log.tell(.Expansion(.Mareas(.PrizeWon(s.seat))))
+        }
+        _ => {}
+    }
+    s.state.set_tide(tide)
+}
+
+/// Whether the seat has a ship on an edge of the hex.
+pub fn mareas_sails_at(ships: [Option<u8>], seat: u8, hex: u8) -> bool {
+    for edge in hex_edges(frame_of(ships.len()), hex) {
+        if ships[edge] == .Some(seat) { return true }
+    }
+    false
+}
+
+/// Buildings of the seat on the far islands (R-MAR-70).
+priv fn mareas_colony(state: State, seat: u8) -> u8 {
+    let count: u8 = 0
+    let frame = frame_of(state.buildings.len())
+    for corner in 0..state.buildings.len().to_u8() {
+        if !(state.buildings[corner] is .Some(building) && building.seat == seat) { continue }
+        let home = false
+        for hex in corner_hexes(frame, corner) { home = home || mareas_is_home_hex(.DosOrillas, state.players.len(), hex) }
+        if !home { count += 1 }
+    }
+    count
+}
+
+pub fn mareas_strike_check(view: SeatView, tide: Tide) -> Checks {
+    let .Guarida { lair, left, struck, .. } = tide.scene else { return Checks { nothing_left: .Some("R-MAR-74") } }
+    Checks {
+        nothing_left: broken(left == 0, "R-MAR-74")
+        illegal_target: broken(struck || !mareas_sails_at(tide.ships, view.seat, lair), "R-MAR-74")
+        not_enough_cards: broken(!view.own.resources.holds(MAREAS_COST_STRIKE), "R-MAR-74")
+    }
+}
+
+pub fn mareas_strike(mut s: Step) {
+    let tide = s.state.tide()
+    let .Guarida { lair, left, hits, .. } = tide.scene else { return }
+    s.state.pay(s.seat, MAREAS_COST_STRIKE)
+    let after = hits.clone()
+    after[s.seat] += 1
+    s.log.tell(.Expansion(.Mareas(.LairStruck { seat: s.seat, left: left - 1 })))
+    if left == 1 {
+        tide.corsair = .None
+        s.log.tell(.Expansion(.Mareas(.LairFallen(mareas_hero(after)))))
+    }
+    tide.scene = .Guarida { lair, left: left - 1, hits: after, struck: true }
+    s.state.set_tide(tide)
+}
+
+/// The seat with more strikes than any other, if there is one.
+priv fn mareas_hero(hits: Vec<u8>) -> Option<u8> {
+    let most: u8 = 0
+    let hero: Option<u8> = .None
+    for seat in 0..hits.len().to_u8() {
+        if hits[seat] > most {
+            most = hits[seat]
+            hero = .Some(seat)
+        } else if hits[seat] == most { hero = .None }
+    }
+    hero
+}
+
+/// Points of flags and of the goal (R-MAR-76).
+pub fn mareas_points(state: State, seat: u8) -> u32 {
+    let tide = state.tide()
+    let flags = tide.flags[seat].to_u32() * mareas_flag_points(tide.scene.scenario())
+    flags + match tide.scene {
+        .DosOrillas { prize } => if prize == .Some(seat) { 2u32 } else { 0 }
+        .Collar { prize } => if prize == .Some(seat) { 2u32 } else { 0 }
+        .Bruma { lifted } => lifted[seat].to_u32() / 3
+        .Faros { lights } => {
+            let lit: u32 = 0
+            for one in lights {
+                if one.seat == .Some(seat) { lit += 1 }
+            }
+            lit
+        }
+        .Guarida { left, hits, .. } => hits[seat].to_u32() + if left == 0 && mareas_hero(hits) == .Some(seat) { 2 } else { 0 }
+        .Ferias => {
+            let seals: u32 = 0
+            for hex in 0..state.board.hexes.len().to_u8() {
+                if !(state.board.hexes[hex] is .Fair { .. }) { continue }
+                for corner in hex_corners(frame_of(state.board.hexes.len()), hex) {
+                    if state.buildings[corner] is .Some(building) && building.seat == seat {
+                        seals += 1
+                        break
+                    }
+                }
+            }
+            seals
+        }
+        .Archipielago => 0
+    }
+}
