@@ -63,6 +63,7 @@ The origin of the pen is the anchor: the point the app puts on the board.
 | `sprites.<name>` | `layer`, `size` and `anchor` in px at 1x and 2x, `box` in W, `kb`, and `shadow` if it has one |
 | `board.grid` | Turns the integer `x`, `y` of `contracts/board.json` into W: `(x - origin[0]) * step[0]`, `(y - origin[1]) * step[1]` |
 | `board.hex`, `board.token`, `board.robber` | Tile corners, and where the shield and the robber go, from the tile centre |
+| `board.corsair` | Where the corsair of Mareas goes, from the tile centre: `alone` or `beside` something |
 | `board.ports.<side>` | Middle of the coast edge from the tile centre, and the ship from that point |
 | `board.variants` | Variants of a terrain, in order. The first forest is `a`, the next `b`, then `c`, then `a`. The desert has only `a` |
 | `board.layers`, `blocked`, `ghost`, `fit`, `dice`, `coast` | Explained below |
@@ -77,7 +78,7 @@ left = X + box[0] * W;  top = Y + box[1] * W;  width = (box[2] - box[0]) * W;  h
 
 ## Layers, bottom to top
 
-`table`, `board`, `tile`, `blocked`, `pier`, `road`, `ship`, `token`, `piece`, `robber`. `die`, `card` and `icon` are for interface art and are not on the board. Inside a layer, paint the highest on screen first.
+`table`, `board`, `shallows`, `shore`, `tile`, `blocked`, `pier`, `road`, `ship`, `token`, `piece`, `robber`. `die`, `card` and `icon` are for interface art and are not on the board. Inside a layer, paint the highest on screen first.
 
 - **Shadow:** `shadow=True` writes a second sprite, `<name>-shadow`, with its own box. Paint it just before its owner. It is 30% ink and falls 0.07 W to the lower right.
 - **Blocked tile:** no image. The app draws the hexagon at 0.90 size in `spec.BLOCKED`.
@@ -123,6 +124,7 @@ With `prefers-reduced-motion`, show the two final faces at once. The roll can be
 - `resources/<wood|brick|wool|wheat|ore>`, as WebP and as SVG. The app gets the SVG
 - `board/page`, `board/table`
 - `murallas/...`, the expansion: next section
+- `pieces/ship-<colour>-<v|up|down>`, `pieces/corsair`, `pieces/flag-<colour>`, `tiles/fair-<a|b>`, `tiles/fog`, `tiles/shallows`, `tiles/shore`, `sea/...`, `board/page-mareas-<small|large>`: Mareas, the section after it
 
 ## Murallas y Estandartes
 
@@ -141,6 +143,28 @@ The scripts are in `src/murallas/`, and the signs they share with the cards in `
 
 A stack is: shadow of the landmark, landmark, shadow of the city, city, wall. `uv run --script src/murallas/proof.py --out DIR` paints all of them on a late board at 360 px, and fails when one covers a number.
 
+## Mareas
+
+The scripts are in `src/mareas/`, and the pages in `src/board/page.py`. Icons: [`src/cards/README.md`](src/cards/README.md) and [`src3d/icons/README.md`](src3d/icons/README.md).
+
+| Name | What | Anchor and order |
+|---|---|---|
+| `board/page-mareas-<small, large>` | The page with water only, for the frames of 5 to 8 and of 7 to 10 hexes in a row. Thin lines show the hexes of the sea | The middle of the frame |
+| `tiles/shallows`, then `tiles/shore` | Shallow water, then sand and foam, around one hex of land | The centre of the hex |
+| `tiles/fair-<a, b>` | The market. The first fair gets `a`, the next `b`, then `a` | The centre |
+| `tiles/fog` | A hex that nobody has seen. It has no shore, and no hex next to it shows one for it | The centre |
+| `pieces/ship-<colour>-<v, up, down>`, `pieces/ship-selected-<v, up, down>` | A ship, and its halo. Named by how the edge runs, as a road, in the layer of the roads | The middle of the edge |
+| `pieces/flag-<colour>` | The pennant of a new island. Paint it just after the settlement or city. It has no shadow | The corner |
+| `pieces/corsair`, `pieces/corsair-selected` | The corsair, in the layer of the robber | The centre, or `board.corsair.beside` from it |
+| `sea/lighthouse-dark`, `sea/lighthouse-<colour>` | Nobody lit it, or this player did | The centre |
+| `sea/lair`, `sea/lair-fallen` | The den of the corsair, and what is left of it | The centre |
+
+**The shore takes two rounds.** First paint `tiles/shallows` for every hex of land, then `tiles/shore` for every hex of land, then the tiles. In one round, hex by hex, the shallow water of a hex would cover the sand of its neighbour. Within a round the order does not matter. A fair and a desert are land; fog and sea are not.
+
+**The corsair has two places.** Alone it lies in the middle of its hex. If a harbour ship, a lighthouse or the lair is there, move it by `board.corsair.beside`.
+
+`uv run --script src/mareas/proof.py --out proof/mareas` paints all of this on an archipelago: the whole frame at 360 px (W = 42 px), a part of it at W = 61 px, and every piece in every colour. It fails when a ship or a flag covers a number.
+
 ## Size limits
 
 `render.sh` lowers the quality step by step, and fails if a sprite is still too big. Limits in KB:
@@ -148,6 +172,8 @@ A stack is: shadow of the landmark, landmark, shadow of the city, city, wall. `u
 | Layer | 1x | 2x |
 |---|---|---|
 | tile | 14 | 34 |
+| shallows | 4 | 9 |
+| shore | 9 | 22 |
 | token, piece, robber, icon | 6 | 14 |
 | card | 30 | 75 |
 | road, pier | 4 | 9 |
@@ -172,7 +198,7 @@ App code imports from `@/lib/art` and never writes a path:
 | `BOARD_ART` | `board` of the manifest |
 | `pictureUrl(name)`, `isPicture(name)` | SVG art for an `<img>`: `cards/`, `awards/`, `crests/`, `avatars/`, `resources/`, `emblem/` |
 | `iconUrl(name)` | `<svg><use href={iconUrl('dice')} /></svg>`. Icons of an expansion have its name first: `murallas/banner` |
-| `boardPreload(density)`, `gamePreload(density)` | What to load before the board, and just after it |
+| `boardPreload(density, isLarge, expansion)`, `gamePreload(density)` | What to load before the board, and just after it. With `'mareas'` it has the page of that frame in place of the one of the base game |
 | `expansionPreload(name, density)` | What a game of an expansion loads too |
 
 A sprite is part of a sheet, so paint it as a background. The box gives the place and the size:
@@ -182,7 +208,7 @@ const { box: [left, top, right, bottom], style } = sprite('pieces/city-blue', de
 <div style={{ position: 'absolute', left: (x + left) * W, top: (y + top) * W, width: (right - left) * W, height: (bottom - top) * W, ...style }} />
 ```
 
-**An expansion loads its own art.** `EXPANSIONS` in `assets/pack` lists it: a sheet with the name of the expansion, and its pictures. None of it is in `boardPreload` or `gamePreload`, so the first view of the base game stays as it is. A game of the expansion also loads `expansionPreload('murallas', density)`. It has a limit of its own, `EXPANSION_LIMIT`.
+**An expansion loads its own art.** `assets/pack` lists it: `EXPANSION_SPRITES` has the sprites of its sheet, wherever their names begin, and `EXPANSIONS` its pictures. None of it is in `boardPreload` or `gamePreload`, so the first view of the base game stays as it is. A game of the expansion also loads `expansionPreload('murallas', density)`. It has a limit of its own, `EXPANSION_LIMIT`. A page of an expansion is a file of its own, `page_<name>_<small|large>`, with the limit of its layer.
 
 **Why sheets.** Measured in Chromium with a cold cache, best of the runs. Our server speaks HTTP/1.1, where a browser asks for six files at a time.
 
