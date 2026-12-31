@@ -1,9 +1,9 @@
 /**
  * Caravanas y Fronteras: the screen, and every move on both boards. First the panel of each scenario
  * beside the contract's own views, then every kind of move, made by a person against bots on the real
- * server, and those with a place on the board once on each board. Dice, cards
- * and the order of the deck decide when a move is possible, so the state of those games is prepared in
- * the database: `deal` of support/game-state.ts. The server and its engine judge every move.
+ * server, and those with a place on the board once on each board. Dice, cards and the order of the deck
+ * decide when a move is possible, so the state of those games is prepared in the database: `deal` of
+ * support/game-state.ts. The server and its engine judge every move.
  */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -517,6 +517,15 @@ const settle = (state: Prepared, corner: number) => {
   state.buildings[corner] = { seat: 0, piece: 'settlement' }
 }
 
+async function bidTwo(page: Page) {
+  const sheet = page.getByRole('dialog', { name: text.bid.title })
+  for (let chosen = 0; chosen < 2; chosen++)
+    await sheet
+      .getByRole('button', { name: t.hand.picker.add('wood', chosen, RICH) })
+      .press('Enter')
+  await button(page, text.bid.send(2)).press('Enter')
+}
+
 const BOARDS = [
   { boardView: 'flat', viewport: { width: 1440, height: 900 } },
   // Small: these browsers draw the table with the processor.
@@ -540,9 +549,8 @@ for (const { boardView, viewport } of BOARDS) {
       if (isFlat) return
       await expect(page.locator('canvas')).toBeVisible({ timeout: 60_000 })
       await expect(page.getByText(t.board.view.loading)).toHaveCount(0)
-      await expect(gamePage(page).board).toHaveAttribute('data-view', boardView, {
-        timeout: 30_000,
-      })
+      // Also behind an open sheet, where it has no role.
+      await expect(page.locator(`[data-view=${boardView}]`)).toBeVisible({ timeout: 30_000 })
     }
 
     test('river_mills: a bridge and a mill', async ({ api, loginAs }) => {
@@ -623,19 +631,18 @@ for (const { boardView, viewport } of BOARDS) {
     test('lanterns: the guide leads the caravan and camps', async ({ api, loginAs }) => {
       const { game, page } = await play(api, loginAs, {
         scenario: 'lanterns',
-        // It begins with the bid: while a place is asked for, no table takes that of the flat board.
         change: state => {
+          state.expansion.table.guide = 0
           const bids = [0, 1, 2, 3].map(seat => ({ seat, cards: null }))
-          state.phase = phaseOf({ type: 'bid', bids })
+          // While a place is asked for, no table takes that of the flat board. So there it begins
+          // with the bid.
+          state.phase = isFlat
+            ? phaseOf({ type: 'march', guide: 0, steps: 2, used: [] })
+            : phaseOf({ type: 'bid', bids })
         },
       })
       await isThere(page)
-      const sheet = page.getByRole('dialog', { name: text.bid.title })
-      for (let chosen = 0; chosen < 2; chosen++)
-        await sheet
-          .getByRole('button', { name: t.hand.picker.add('wood', chosen, RICH) })
-          .press('Enter')
-      await button(page, text.bid.send(2)).press('Enter')
+      if (!isFlat) await bidTwo(page)
       const { caravan } = tableOf(game)
       const [edge] = BOARD.corners[caravan].edges
       await put(page, confirm.lead, `edge-${edge}`)
@@ -651,13 +658,15 @@ for (const { boardView, viewport } of BOARDS) {
       const { game, page } = await play(api, loginAs, {
         scenario: 'duel',
         change: state => {
-          // After the gift they grow (CF-DUEL-3).
           const owed = [{ seat: 0, count: 1 }]
-          state.phase = phaseOf({ type: 'gift', dice: [2, 2], owed, grow: true })
+          // After a gift they grow too: the table comes before they do.
+          state.phase = isFlat
+            ? phaseOf({ type: 'settlers', dice: [2, 2] })
+            : phaseOf({ type: 'gift', dice: [2, 2], owed, grow: true })
         },
       })
       await isThere(page)
-      await button(page, text.prompt.gift.take('brick')).press('Enter')
+      if (!isFlat) await button(page, text.prompt.gift.take('brick')).press('Enter')
       const { places, board } = gamePage(page)
       const place = await places.first().getAttribute('data-target')
       await put(page, confirm.settlers, place ?? '')
@@ -863,7 +872,7 @@ test.describe('on the large island', () => {
     await expect(panel(page).getByText(text.panel.nextShort(''))).toBeInViewport({ ratio: 1 })
     const { board } = gamePage(page)
     await expect(board.getByText(new RegExp(text.board.lakes(2)))).toHaveCount(1)
-    await offer(page, confirm.build, text.act.bridge).click()
+    await (await offer(page, confirm.build, text.act.bridge)).click()
     await put(page, confirm.build, 'edge-45')
     await expect(board.locator('[data-piece="edge-45"]')).toBeAttached()
   })

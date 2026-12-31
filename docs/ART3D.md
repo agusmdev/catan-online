@@ -105,7 +105,7 @@ The workshops are 1 potter, 2 weaver, 3 bookbinder, 4 cooper, 5 glazier, 6 smith
 | Load | in the wagon, Y = 0.068, at X = -0.024 for one, and at X = -0.070 and 0.022 for two |
 | Wagon on an empty corner | (0, 0) |
 | Rider | the middle of the edge, 0.13 to the side that looks at the player, turned as the edge. On an edge without a road (0, 0) |
-| Raiders and beacon on a tile | raiders (-0.25, 0.55) and (0.02, 0.62), beacon (0.34, 0.56): the ground is lowest there on all twelve tiles. On the far tiles a beacon nearer to the middle touches the number |
+| Raiders and beacon on a tile | raiders (-0.25, 0.55) and (0.02, 0.62), beacon (0.38, 0.52): the ground is lowest there on all twelve tiles. On the far tiles a beacon nearer to the middle touches the number |
 
 The raiders, the mill and the caravan have the pale edge that the code draws around the robber (`Rimmed.tsx`): without it they are lost on a crowded land.
 

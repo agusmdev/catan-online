@@ -73,7 +73,7 @@ const ON_TILE = {
     [-0.25, 0.55],
     [0.02, 0.62],
   ],
-  beacon: [0.34, 0.56],
+  beacon: [0.38, 0.52],
 } as const
 export const raiderStands = (view: PublicView, hex: Hex, count: number): Stand[] =>
   ON_TILE.raiders.slice(0, count).map(place => from(worldOf(view.board).hexSpots[hex], place))

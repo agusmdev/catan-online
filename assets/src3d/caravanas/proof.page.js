@@ -232,7 +232,7 @@ const SCENES = {
       island(s)
       const places = [[-0.25, 0.55], [0.02, 0.62]]
       for (const [h, n] of [[12, 2], [16, 2], [18, 1], [17, 2], [7, 2], [11, 1]]) for (const [dx, dz] of places.slice(0, n)) put(s, 'coast_raider', hex(h)[0] + dx, hex(h)[1] + dz)
-      for (const [h, player] of [[12, 'orange'], [16, 'red'], [18, 'blue'], [7, 'white']]) put(s, 'beacon', hex(h)[0] + 0.34, hex(h)[1] + 0.56, { player })
+      for (const [h, player] of [[12, 'orange'], [16, 'red'], [18, 'blue'], [7, 'white']]) put(s, 'beacon', hex(h)[0] + 0.38, hex(h)[1] + 0.52, { player })
       const [rx, rz] = hex(16)
       put(s, 'robber', rx - 0.42, rz)
       for (const [a, b, p] of [[40, 45, 'red'], [40, 44, 'blue'], [39, 44, 'orange'], [36, 41, 'white']]) along(s, 'road', a, b, { player: p })
