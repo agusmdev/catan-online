@@ -30,7 +30,10 @@ const fromDraft = new Set(draft ? list(DRAFTS).filter(f => families.includes(f))
 const all = [...new Set([...list(FILES), ...fromDraft])]
 for (const f of families) if (!all.includes(f)) throw new Error(`there is no ${f}${suffix}: run assets/pack3d ${f}`)
 if (!families.length) families.push(...all)
-const shown = alone ? families : all.filter(f => f !== 'sample' || families.includes(f))
+/** The things of the voyages do not belong on the island of the rules: they get a table of their own. */
+const map = families.join() === 'voyages' ? 'voyages' : undefined
+const neighbours = map ? /^(terrain_|pieces$|dice$)/ : /^(?!(sample|voyages)$)/
+const shown = alone ? families : all.filter(f => neighbours.test(f) || families.includes(f))
 
 const PAGE = `<!doctype html><script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
 <body style="margin:0"><script type="module" src="/look/page.js"></script>`
@@ -67,7 +70,7 @@ try {
     { width: 360, height: 640, ratio: 2 },
     { width: 700, height: 520, zoom: 3.4, at: [0.1, 0, 0.3] },
   ]
-  const [day, night] = [await page.evaluate(v => (window as any).look.board3d('day', ...v), [views, low] as const), await page.evaluate(v => (window as any).look.board3d('night', ...v), [views, low] as const)]
+  const [day, night] = [await page.evaluate(v => (window as any).look.board3d('day', ...v), [views, low, map] as const), await page.evaluate(v => (window as any).look.board3d('night', ...v), [views, low, map] as const)]
   const turns: string[] = []
   for (const { name, triangles, size } of mine.filter(n => !/^(table|hall)/.test(n.name))) {
     const pictures: string[] = await page.evaluate(n => (window as any).look.turntable(n, 'day', 300), name)
