@@ -91,9 +91,9 @@ VOYAGES = {
     "raider": (0, 0, 1),
     "raiderAmongShips": (0, 0.19, 0.8),
     "shipsUnderRaider": {1: [(0, -0.20, 0.8)], 2: _rows(2, -0.19, 0.72), 3: _rows(3, -0.18, 0.72), **{n: [(x * 0.78, -0.08, 0.6) for x, _, _ in _rows(3, 0, 1)] + [(x * 0.78, -0.29, 0.6) for x, _, _ in _rows(n - 3, 0, 1)] for n in (4, 5, 6)}},
-    # A den: its disc, and the feet of its crews, one place for each point of its strength.
+    # A den: its disc, and the feet of its crews, by how many there are.
     "denToken": (0, 0.11, 0.85),
-    "crews": {n: [((i - (n - 1) / 2) * 0.195, -0.335 + 0.06 * (abs(i - (n - 1) / 2) > 1), 0.95) for i in range(n)] for n in (2, 3, 4)},
+    "crews": {n: [((i - (n - 1) / 2) * 0.195, -0.335 + 0.06 * (abs(i - (n - 1) / 2) > 1), 0.95) for i in range(n)] for n in (1, 2, 3, 4)},
     # The plaque of a village, for the sign of its resource, and of a grove, for the blooms that are left.
     "plaque": (0, -0.282, 0.19),
 }
