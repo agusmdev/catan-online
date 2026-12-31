@@ -9,6 +9,7 @@ import { GameBoard } from '@/features/board3d/GameBoard'
 import { useIsLargeText } from '@/hooks/useSize'
 import { GameNewsButton, GameNewsList, WaitingMark } from '@/features/friends/GameNews'
 import { useWaitingCount } from '@/hooks/useFriends'
+import type { Expansion, ExpansionType } from '@/features/expansions/parts'
 import { partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import type { Move } from '@/lib/engine/contract'
@@ -66,6 +67,8 @@ import { diceOf, movesOf, movesWithoutRules, type Play } from './table'
 import { askedTask, taskTitle, type TaskName } from './tasks'
 import { TaskPanel } from './TaskPanel'
 import { useGameLayout, type GameLayout } from './useLayout'
+
+const NO_PARTS: Partial<Expansion<ExpansionType>> = {}
 
 /** So long after the costs opened by themselves a press on their button does not close them. */
 const COSTS_ALONE_MS = 1500
@@ -403,6 +406,15 @@ export function Table({
   const lastNote = lastMove && lastEvent && noteOf(lastMove.origin, lastEvent, players)
   const sentence = { names, me, board: view.public.board }
 
+  const { MainButtons, Shop } = view.public.expansion ? partsOf(view.public.expansion) : NO_PARTS
+  const hasMainButtons =
+    !!MainButtons && phase.type === 'main' && phase.turn.active === me && !isPlacing
+  // Its buttons come and go with its moves, so the bar has to hear of them: see ActionBar.
+  const extraMoves = hasMainButtons
+    ? [...new Set(play?.legal?.expansion.map(({ move }) => move.move.type))].join()
+    : ''
+  const shop = Shop && play && <Shop play={play} />
+
   /** The buttons near the thumb, with a name for each set of them: see ActionBar. */
   const { shows, buttons } = ((): { shows: string; buttons: React.ReactNode } => {
     if (isOver) {
@@ -498,7 +510,7 @@ export function Table({
               ),
             }
     return {
-      shows: `${layout} ${main.shows} ${phase.type === 'main'} ${isPlacing}`,
+      shows: `${layout} ${main.shows} ${phase.type === 'main'} ${isPlacing} ${extraMoves}`,
       buttons: (
         <>
           <Button
@@ -538,6 +550,7 @@ export function Table({
               {text.actions.cards(view.public.players[play.view.seat].development_cards)}
             </Button>
           )}
+          {hasMainButtons && <MainButtons play={play} className={actionClass} />}
           {main.buttons}
         </>
       ),
@@ -707,14 +720,17 @@ export function Table({
                   name: costs?.open ? 'costs' : undefined,
                   title: t.hand.buy.title,
                   content: (
-                    <CostBoard
-                      view={play.view}
-                      legal={play.moves}
-                      placing={null}
-                      busy={play.busy}
-                      onPlace={place}
-                      onMove={play.send}
-                    />
+                    <>
+                      <CostBoard
+                        view={play.view}
+                        legal={play.moves}
+                        placing={null}
+                        busy={play.busy}
+                        onPlace={place}
+                        onMove={play.send}
+                      />
+                      {shop}
+                    </>
                   ),
                   onClose: () => setCosts({ at: momentKey, open: false }),
                 }
@@ -776,6 +792,7 @@ export function Table({
                 onPlace={place}
                 onMove={play.send}
               />
+              {shop}
             </SheetContent>
           </Sheet>
           <Sheet open={sheet === 'cards'} onOpenChange={closeSheet}>

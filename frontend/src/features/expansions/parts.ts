@@ -153,6 +153,18 @@ export interface Expansion<Type extends ExpansionType> {
   EventIcon: ComponentType<{ event: Of<ExpansionEvent, Type> }>
   /** The buttons near the thumb in a phase of the expansion, for who must act. */
   Buttons?: ComponentType<{ play: Play; className?: string }>
+  /** More buttons beside "Terminar turno", for the player whose `main` it is. */
+  MainButtons?: ComponentType<{ play: Play; className?: string }>
+  /**
+   * What the player buys without a place on the board, under the prices of the pieces. It lists also
+   * what they cannot pay now, and says why, as the prices do.
+   */
+  Shop?: ComponentType<{ play: Play }>
+  /**
+   * What a player has beyond cards and pieces, such as coins: one or two signs in the row of their
+   * numbers. Everybody sees them, so only what is public. Use `Stat` of features/game/status.
+   */
+  SeatNote?: ComponentType<{ view: PublicView; seat: Seat }>
   /** Painted over the roads of the flat board, and under its buildings. */
   Layer?: ComponentType<{
     view: PublicView

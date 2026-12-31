@@ -61,7 +61,7 @@ The choice goes from the room (`RoomSettings.expansion`) to `games.expansion` an
 1. Rules: a file of its own, `contracts/<name>.md`, with new IDs. Section 18 of `rules.md` holds for all of them.
 2. Contract: one member in each union of the table, a frame if it needs one, examples, and the errors in `contracts/engine.md`. Then `tools/contracts` and `engine/generate`.
 3. Engine: the compiler names every function of `dispatch.blood` that needs an arm. The functions are setup (`expansion_setup`), checks and moves (`expansion_check`, `expansion_apply`), legal moves and defaults (`expansion_candidates`, `expansion_worth`), views, points (`expansion_points`, `expansion_points_to_win`), bots (`expansion_bot`), entropy and soundness. Where a base rule must ask something new, add a hook there: a function that answers for the base game what the base game does.
-4. Browser: a folder and an entry in the registry. TypeScript names what is missing.
+4. Browser: a folder and an entry in the registry. TypeScript names what is missing. The optional parts of `parts.ts` are places on the screen: layers of the board, buttons (`Buttons`, `MainButtons`), what is bought without a place on the board (`Shop`) and the numbers of a player (`SeatNote`).
 5. Tests: `backend/tests/e2e/test_<name>.py`, `frontend/e2e/<name>.spec.ts` and an entry in `tools/select-tests`.
 6. While it is not complete, `isComplete` is false and rooms do not offer it. The test suites and a server with `UNFINISHED_EXPANSIONS=true` accept it. The change that completes it sets `isComplete`, adds it to `COMPLETE` in `rooms/expansions.py` and raises `ProtocolVersion` (WS-VER-3), because an open page of before cannot draw it.
 

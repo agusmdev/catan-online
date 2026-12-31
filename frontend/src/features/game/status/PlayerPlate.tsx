@@ -12,6 +12,8 @@ import { ClockBadge } from './ClockBadge'
 import { clockText, useSecondsUntil, type ArrivedClocks } from './clocks'
 import { pointsOf } from './points'
 import { ReactionBubble } from './Reactions'
+import { SeatNote } from './SeatNote'
+import { Stat } from './Stat'
 
 export interface PlayerPlateProps {
   view: PublicView
@@ -33,37 +35,6 @@ export const isBot = (player: GamePlayer) => player.type === 'bot' || player.con
 
 const graceOf = (player: GamePlayer) =>
   player.type === 'person' && player.control.type === 'grace' ? player.control : null
-
-function Stat({
-  icon,
-  value,
-  label,
-  award,
-}: {
-  icon: React.ReactNode
-  value: number
-  label: string
-  /** The name of the award this number holds. */
-  award?: string | false
-}) {
-  return (
-    <span
-      className={cn(
-        'inline-flex h-6 items-center gap-0.5 rounded-sm text-sm',
-        award && 'art border border-quill bg-gold px-1 font-bold text-ink @max-[13rem]:px-0.5'
-      )}
-    >
-      {award && <SheetIcon name="host" className="size-3.5 @max-[13rem]:hidden" />}
-      <span className={cn('*:size-4.5 @max-[13rem]:*:size-4', !award && 'text-muted-foreground')}>
-        {icon}
-      </span>
-      <span aria-hidden>{value}</span>
-      <span className="sr-only">
-        {label}. {award && `${award}.`}
-      </span>
-    </span>
-  )
-}
 
 /** Away, but no bot is coming yet (WS-CLOCK-4). */
 export function Offline() {
@@ -233,6 +204,7 @@ export function PlayerPlate({
           label={text.routeLength(facts.route_length)}
           award={view.longest_road === seat && t.game.award.longest_road}
         />
+        <SeatNote view={view} seat={seat} />
       </div>
       <button
         type="button"
