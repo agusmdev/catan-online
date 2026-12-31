@@ -23,6 +23,7 @@ from app.engine.contract import (
 from app.modules.history.schemas import (
     CardsReceived,
     DiceCount,
+    MurallasCounts,
     PointsAt,
     PointSources,
     ResourceTotals,
@@ -214,13 +215,23 @@ def _count_points(points: list[int], event: PublicEvent) -> None:
             points[:] = [result["points"] for result in event["results"]]
 
 
-def _ruins_of(seat: int, end: PublicView) -> int:
-    """The cities that are worth 1 point less (R-RUIN-1)."""
+def _murallas_counts(seat: int, end: PublicView) -> MurallasCounts | None:
     part = end.get("expansion")
     if part is None or part["type"] != "murallas":
-        return 0
-    owners = [end["buildings"][corner] for corner in part["ruins"]]
-    return sum(owner is not None and owner["seat"] == seat for owner in owners)
+        return None
+    own = {
+        corner
+        for corner, building in enumerate(end["buildings"])
+        if building and building["seat"] == seat
+    }
+    standing = own - {*part["ruins"]}
+    works, fair, watch = part["quarters"].values()
+    return MurallasCounts(
+        laurels=part["laurels"][seat],
+        landmarks=len(standing & {*part["landmarks"].values()}),
+        thriving=len(standing.intersection(works, fair, watch)),
+        ruins=len(own) - len(standing),
+    )
 
 
 def _seat_statistics(number: int, seat: _Seat, end: PublicView) -> SeatStatistics:
@@ -233,7 +244,9 @@ def _seat_statistics(number: int, seat: _Seat, end: PublicView) -> SeatStatistic
     if phase["type"] != "finished":
         raise ValueError("The game has not finished")
     result = phase["results"][number]
-    cities = 2 * pieces["city"] - _ruins_of(number, end)
+    murallas = _murallas_counts(number, end)
+    # A ruin is worth 1 point less (R-RUIN-1).
+    cities = 2 * pieces["city"] - (murallas.ruins if murallas else 0)
     # What pieces, awards and cards of the base game do not explain.
     base = (
         pieces["settlement"]
@@ -273,4 +286,5 @@ def _seat_statistics(number: int, seat: _Seat, end: PublicView) -> SeatStatistic
             expansion=result["points"] - base,
             total=result["points"],
         ),
+        murallas=murallas,
     )
