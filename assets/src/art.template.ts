@@ -92,12 +92,19 @@ export type PictureName = keyof typeof PICTURES
 export const isPicture = (name: string): name is PictureName => Object.hasOwn(PICTURES, name)
 export const pictureUrl = (name: PictureName): string => PICTURES[name]
 
-const ICON_SHEET = '__ICON_SHEET__'
+// prettier-ignore
+const ICON_SHEETS = {
+__ICON_SHEETS__
+} as const
 // prettier-ignore
 export type IconName = __ICONS__
 
 /** For `<svg><use href={iconUrl('dice')} /></svg>`. The icon takes the text colour. */
-export const iconUrl = (name: IconName): string => `${ICON_SHEET}#${name}`
+export function iconUrl(name: IconName): string {
+  const [first, second] = name.split('/') // 'dice', or 'murallas/banner' from the sheet of an expansion
+  if (!second) return `${ICON_SHEETS.sheet}#${first}`
+  return `${ICON_SHEETS[first as keyof typeof ICON_SHEETS]}#${second}`
+}
 
 /** What the first board view needs. Start these downloads before the board is on screen. */
 // prettier-ignore
@@ -113,4 +120,17 @@ export const boardPreload = (density: Density, isLarge = false): string[] => [
 export const gamePreload = (density: Density): string[] => [
   SHEETS.dice[density],
   __LATER_ART__,
+]
+
+// prettier-ignore
+const EXPANSION_ART = {
+__EXPANSIONS__
+} as const
+
+export type ArtExpansion = keyof typeof EXPANSION_ART
+
+/** All the flat art of an expansion. Only its games load it, together with `boardPreload`. */
+export const expansionPreload = (name: ArtExpansion, density: Density): string[] => [
+  SHEETS[name][density],
+  ...EXPANSION_ART[name],
 ]
