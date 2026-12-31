@@ -62,7 +62,7 @@ pub fn chronicles_event(mut s: Step, event: ChronicleEvent) {
         .RoadCrew => {
             let cards = NO_CARDS
             for resource in [Resource.Wood, .Brick] {
-                if s.state.supply.of(resource) > 0 { cards.by[resource.index()] = 1 }
+                if s.state.supply.of(resource.card()) > 0 { cards.by[resource.index()] = 1 }
             }
             if cards.is_empty() { return }
             s.state.receive(s.seat, cards)
@@ -84,9 +84,9 @@ priv fn chronicles_merchantmen(mut s: Step) {
             for corner in edge_corners(frame_of(s.state.buildings.len()), edge) {
                 if s.state.buildings[corner] is .Some(building) && building.seat == seat { owned = true }
             }
-            if !owned || s.state.supply.of(resource) == 0 { continue }
-            s.state.receive(seat, cards_of(resource, 1))
-            gained[seat] = gained[seat].plus(cards_of(resource, 1))
+            if !owned || s.state.supply.of(resource.card()) == 0 { continue }
+            s.state.receive(seat, cards_of(resource.card(), 1))
+            gained[seat] = gained[seat].plus(cards_of(resource.card(), 1))
         }
     }
     let gains: Vec<Gain> = []
@@ -141,7 +141,7 @@ pub fn gifts_take(mut s: Step, resource: Resource) {
     let .Expansion { turn, phase: outer } = s.state.phase else { return }
     let .Caravanas { phase } = outer else { return }
     let .Gift { dice, owed, grow } = phase else { return }
-    s.state.receive(s.seat, cards_of(resource, 1))
+    s.state.receive(s.seat, cards_of(resource.card(), 1))
     s.tell_caravanas(.GiftTaken { seat: s.seat, resource, source: .Gift })
     let left: Vec<CaravanasGiftOwed> = []
     for one in owed {

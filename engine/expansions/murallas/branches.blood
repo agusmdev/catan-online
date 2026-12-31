@@ -1,0 +1,48 @@
+/// The three branches and their landmarks (R-BRANCH, R-MARK).
+namespace engine
+
+/// Goods of its branch that levels 1 to 4 cost (R-BRANCH-2).
+pub const MURALLAS_LEVEL_COST: [u8; 4] = [1, 2, 3, 5]
+/// From this level a branch gives its ability (R-BRANCH-3).
+const MURALLAS_ABILITY_LEVEL: u8 = 2
+
+pub fn murallas_level(levels: Vec<MurallasLevels>, seat: u8, branch: MurallasBranch) -> u8 { levels[seat].by[branch.index()] }
+
+/// Whether the seat has the ability of the branch (R-BRANCH-3).
+pub fn murallas_has_ability(levels: Vec<MurallasLevels>, seat: u8, branch: MurallasBranch) -> bool { murallas_level(levels, seat, branch) >= MURALLAS_ABILITY_LEVEL }
+
+/// The good that pays for a branch (contracts/murallas.md section 1).
+pub fn murallas_good(branch: MurallasBranch) -> CardKind {
+    match branch {
+        .Works => .Tile
+        .Fair => .Ale
+        .Watch => .Steel
+    }
+}
+
+/// The rates of a player: goods trade like resources, but no 2:1 port serves them (R-GOOD-4). With the ability of `fair`
+/// each rate is there 1 lower too, never under 2 (R-BRANCH-3, R-BRANCH-4).
+pub fn murallas_rates(levels: Vec<MurallasLevels>, seat: u8, base: TradeRates) -> TradeRates {
+    let haggles = murallas_has_ability(levels, seat, .Fair)
+    // Only a 3:1 port gives the rate 3, and it gives it for every resource.
+    let any = base.by[0].contains(3)
+    let rates = TradeRates { by: [[], [], [], [], [], [], [], []] }
+    for kind in 0..8u64 {
+        for rate in 2..5u8 {
+            let plain = if kind < 5 { base.by[kind].contains(rate) } else { rate == 4 || (rate == 3 && any) }
+            let above = if kind < 5 { base.by[kind].contains(rate + 1) } else { rate == 3 || (rate == 2 && any) }
+            if plain || (haggles && above) { rates.by[kind].push(rate) }
+        }
+    }
+    rates
+}
+
+/// The level, the cards, and the site when this level takes the landmark (R-BRANCH-2, R-MARK-1 to R-MARK-4, O-MMOVE-2).
+///
+/// To do.
+pub fn murallas_improve_check(_view: SeatView, _all: MurallasView, _branch: MurallasBranch, _site: Option<u8>) -> Checks { murallas_unfinished() }
+
+/// Pays, raises the branch and moves the landmark, all at once (R-MARK-3). Events: `branch_raised`, `landmark_taken`.
+///
+/// To do.
+pub fn murallas_improve(mut _s: Step, _branch: MurallasBranch, _site: Option<u8>) { murallas_unreachable() }

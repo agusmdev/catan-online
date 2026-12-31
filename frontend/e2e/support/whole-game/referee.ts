@@ -384,8 +384,12 @@ function judgeMove(before: SeatView[], after: SeatView[], events: GameEvent[], c
         const { seat, give, rate, get } = event
         mine(seat, 'trades with the supply')
         check('R-TRADE-8', give !== get, () => `${give} for ${get}`)
-        check('R-TRADE-11', was.players[seat].rates[give].includes(rate), () => `${rate}:1`)
-        check('R-TRADE-12', supplyOf(before)[get] > 0, () => `no ${get} in the supply`)
+        check(
+          'R-TRADE-11',
+          was.players[seat].rates[give]?.includes(rate) ?? false,
+          () => `${rate}:1`
+        )
+        check('R-TRADE-12', (supplyOf(before)[get] ?? 0) > 0, () => `no ${get} in the supply`)
         pay(seat, { ...NONE, [give]: rate }, 'R-TRADE-8')
         take(seat, { ...NONE, [get]: 1 })
         break

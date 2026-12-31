@@ -17,7 +17,7 @@ pub fn VoyagesGoods.cost(goods: VoyagesGoods) -> ResourceCounts {
     match goods {
         .Settlers => VOYAGES_COST_SETTLERS
         .Crew => VOYAGES_COST_CREW
-        .Crate { resource } => cards_of(resource, VOYAGES_CRATE_CARDS)
+        .Crate { resource } => cards_of(resource.card(), VOYAGES_CRATE_CARDS)
     }
 }
 
@@ -151,7 +151,7 @@ pub fn voyages_buy_card_check(view: SeatView, game: VoyagesGame, resource: Resou
 pub fn voyages_buy_card(mut s: Step, mut part: VoyagesPart, resource: Resource) {
     part.game.players[s.seat].silver -= VOYAGES_CARD_PRICE
     part.game.cards_bought += 1
-    s.state.receive(s.seat, cards_of(resource, 1))
+    s.state.receive(s.seat, cards_of(resource.card(), 1))
     voyages_tell(mut s, .CardBought { seat: s.seat, resource })
 }
 

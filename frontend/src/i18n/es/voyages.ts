@@ -158,7 +158,7 @@ export const voyages = (terms: Terms) => {
           ? `${did(who, 'Ahuyentaste', 'ahuyentó')} ${terms.raider.toThe}.`
           : `${capitalize(terms.raider.the)} escapó de ${who.me ? 'ti' : who.name}.`,
       banner_taken: (who: Who, mission: MissionCode) =>
-        `${did(who, 'Tomaste', 'tomó')} el estandarte de «${missions[mission].name}».`,
+        `${did(who, 'Tomaste', 'tomó')} ${terms.banner.the} de «${missions[mission].name}».`,
     },
   }
 }

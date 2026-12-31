@@ -1,8 +1,8 @@
 /// E7. Trades with the supply (R-TRADE-8 to R-TRADE-12).
 namespace engine
 
-/// Every rate a player is entitled to, by resource, lowest first (R-TRADE-8 to R-TRADE-11).
-/// `three` says that an expansion gives the rate 3 for everything.
+/// Every rate a player is entitled to, by kind of card, lowest first (R-TRADE-8 to R-TRADE-11).
+/// `granted` says that an expansion gives the rate 3 for everything.
 pub fn supply_trade_rates(board: Board, buildings: [Option<Building>], seat: u8, granted: bool = false) -> TradeRates {
     let three = granted
     let two: [bool; 5] = [false; 5]
@@ -17,7 +17,7 @@ pub fn supply_trade_rates(board: Board, buildings: [Option<Building>], seat: u8,
             .Resource { resource, .. } => two[resource.index()] = true
         }
     }
-    let rates = TradeRates { by: [[], [], [], [], []] }
+    let rates = TradeRates { by: [[], [], [], [], [], [], [], []] }
     for i in 0..5u64 {
         if two[i] { rates.by[i].push(2) }
         if three { rates.by[i].push(3) }
@@ -27,7 +27,7 @@ pub fn supply_trade_rates(board: Board, buildings: [Option<Building>], seat: u8,
 }
 
 /// The rate (view.public.players[seat].rates), the cards and the supply.
-pub fn supply_trade_check(view: SeatView, give: Resource, rate: u8, get: Resource) -> Checks {
+pub fn supply_trade_check(view: SeatView, give: CardKind, rate: u8, get: CardKind) -> Checks {
     let entitled = view.public.players[view.seat].rates.by[give.index()].contains(rate)
     Checks {
         illegal_target: broken(!entitled, if rate == 3 { "R-TRADE-9" } else { "R-TRADE-10" })
@@ -36,9 +36,10 @@ pub fn supply_trade_check(view: SeatView, give: Resource, rate: u8, get: Resourc
     }
 }
 
-/// Exchanges the cards.
-pub fn supply_trade(mut s: Step, give: Resource, rate: u8, get: Resource) {
+/// Exchanges the cards. An expansion may give more than 1.
+pub fn supply_trade(mut s: Step, give: CardKind, rate: u8, get: CardKind) {
     s.state.pay(s.seat, cards_of(give, rate))
-    s.state.receive(s.seat, cards_of(get, 1))
-    s.log.tell(.SupplyTraded { seat: s.seat, give, rate, get })
+    let count = expansion_trade_gives(mut s, get)
+    s.state.receive(s.seat, cards_of(get, count))
+    s.log.tell(.SupplyTraded { seat: s.seat, give, rate, get, count: if count == 1 { .None } else { .Some(count) } })
 }

@@ -338,7 +338,7 @@ pub fn caravanas_worth(view: SeatView, move_: CaravanasMove) -> u32 {
         .PlaceBid { cards } => if cards.is_empty() { 1 } else { 0 }
         .Camp => 2
         .LeadCaravan { .. } => 1
-        .TakeGift { resource } => 200 - view.own.resources.of(resource).to_u32()
+        .TakeGift { resource } => 200 - view.own.resources.of(resource.card()).to_u32()
         .GrowRoad { .. } => 2
         .GrowSettlement { .. } => 1
         _ => 0

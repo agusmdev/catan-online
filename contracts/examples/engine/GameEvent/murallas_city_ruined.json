@@ -1,0 +1,4 @@
+{
+  "type": "expansion",
+  "event": {"type": "murallas", "event": {"type": "city_ruined", "seat": 1, "corner": 12}}
+}

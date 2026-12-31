@@ -67,7 +67,7 @@ export function eventSentence(event: GameEvent, { names, me, board }: SentenceCo
         event.losses.map(({ seat, count }) => ({ who: who(seat), count }))
       )
     case 'supply_traded':
-      return say.supply_traded(who(event.seat), event.give, event.rate, event.get)
+      return say.supply_traded(who(event.seat), event.give, event.rate, event.get, event.count)
     case 'offer_made':
     case 'proposal_made':
       return say[event.type](who(event.seat), event.give, event.get)
@@ -81,6 +81,7 @@ export function eventSentence(event: GameEvent, { names, me, board }: SentenceCo
         event.results.find(({ seat }) => seat === event.winner)?.points ?? 0
       )
     case 'expansion':
+    case 'expansion_secret':
       return partsOf(event.event).sentence(event.event, who)
     case 'first_player_chosen':
     case 'city_built':
@@ -109,6 +110,7 @@ export function eventActor(event: GameEvent): Seat | null {
     case 'game_finished':
       return event.winner
     case 'expansion':
+    case 'expansion_secret':
       return partsOf(event.event).actor(event.event)
     default:
       return event.seat

@@ -12,10 +12,11 @@ pub fn must(holds: bool, what: str, detail: str) fails { Broken } {
 /// INV-1, INV-2, INV-3, INV-8, INV-9 and INV-10. They ask nothing of book.blood: a mistake that it shares with the
 /// engine still shows here.
 pub fn state_holds(map: Island, state: engine.State, routes: [u8; 6]) fails { Broken } {
-    for i in 0..5u64 {
+    let all = stacks(many(state))
+    for i in 0..8u64 {
         let n = state.supply.by[i].to_u32()
         for player in state.players { n += player.resources.by[i].to_u32() }
-        must(n == stack(many(state)), "INV-1", "resource cards do not add up")?
+        must(n == all[i], "INV-1", "resource cards do not add up")?
     }
     let bought: [u8; 5] = [0; 5]
     if turn_of(state.phase) is .Some(turn) { bought = turn.bought.by }
@@ -93,7 +94,7 @@ priv fn public_holds(map: Island, state: engine.State, routes: [u8; 6], view: en
     must(view.buildings == state.buildings && view.roads == state.roads, "VIEW", "pieces")?
     must(view.longest_road == state.longest_road && view.largest_army == state.largest_army, "VIEW", "awards")?
     must(view.deck_cards.to_u64() == state.deck.len() && view.players.len() == state.players.len(), "VIEW", "deck or players")?
-    for i in 0..5u64 {
+    for i in 0..8u64 {
         let level: engine.SupplyLevel = match state.supply.by[i] {
             0 => .None
             1 => .One
@@ -114,8 +115,9 @@ priv fn public_holds(map: Island, state: engine.State, routes: [u8; 6], view: en
         must(left, "INV-2", "pieces left and on the board")?
         must(shown.route_length == routes[seat], "VIEW", "route length")?
         must(shown.public_points == open_points(state, seat), "VIEW", "points without hidden cards")?
-        for i in 0..5u8 {
-            let rates = [rate for rate in 2..5u8 if has_rate(map, state, seat, i, rate)]
+        for i in 0..8u8 {
+            // A kind that the game does not have has no rate.
+            let rates = [rate for rate in 2..5u8 if i < 5 && has_rate(map, state, seat, i, rate)]
             must(shown.rates.by[i] == rates, "VIEW", "rates")?
         }
     }

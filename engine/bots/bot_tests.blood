@@ -107,10 +107,12 @@ test "O-BOT-2 and INV-5: hidden cards of others change nothing in what a bot doe
 }
 
 /// Seat 1 answers an offer of seat 0.
+priv fn bot_test_five(cards: ResourceCounts) -> [u8; 5] { [cards.by[0], cards.by[1], cards.by[2], cards.by[3], cards.by[4]] }
+
 priv fn bot_test_offer(points: u8, hand: [u8; 5], give: [u8; 5], get: [u8; 5], level: BotLevel) -> Option<Move> {
     let state = fixture_main()
-    state.receive(1, ResourceCounts { by: hand })
-    state.receive(0, ResourceCounts { by: [2, 2, 2, 2, 2] })
+    state.receive(1, fixture_cards(hand))
+    state.receive(0, fixture_cards([2, 2, 2, 2, 2]))
     // Cities, for the points that everybody sees (R-WIN-1).
     let left = points - 2
     for corner in 0..54u64 {
@@ -121,7 +123,7 @@ priv fn bot_test_offer(points: u8, hand: [u8; 5], give: [u8; 5], get: [u8; 5], l
     }
     if left > 0 { state.longest_road = .Some(0) }
     if left > 2 { state.largest_army = .Some(0) }
-    state.set_trade(Trade { offer: .Some(.Offer { give: ResourceCounts { by: give }, get: ResourceCounts { by: get }, answers: [] }), proposals: [] })
+    state.set_trade(Trade { offer: .Some(.Offer { give: fixture_cards(give), get: fixture_cards(get), answers: [] }), proposals: [] })
     bot_choose(views_seat(state, 1), bot_style(level), [0u8; 8])
 }
 
@@ -140,8 +142,8 @@ test "O-BOT-2: nobody with 8 points on the table gets a card from a bot" {
 
 test "O-TRADE-9: asked for a card without a price, a bot names one" {
     let state = fixture_main()
-    state.receive(1, ResourceCounts { by: [3, 0, 0, 2, 2] })
-    state.receive(0, ResourceCounts { by: [0, 0, 0, 0, 4] })
+    state.receive(1, fixture_cards([3, 0, 0, 2, 2]))
+    state.receive(0, fixture_cards([0, 0, 0, 0, 4]))
     state.set_trade(Trade { offer: .Some(.Request { give: NO_CARDS, get: cards_of(.Wood, 1) }), proposals: [] })
     for level in BOT_LEVEL_ALL {
         assert bot_choose(views_seat(state, 1), bot_style(level), [0u8; 8]) is .Some(move_) && move_ is .ProposeTrade { give, get, .. } && give == cards_of(.Wood, 1) && get.total() == 1
@@ -162,7 +164,7 @@ test "R-TRADE-2: a chain of one-for-one offers cannot drain a bot" {
                 give.by[luck.below(5)] = 1
                 get.by[luck.below(5)] = 1
                 if give == get { continue }
-                if bot_test_offer(2, hand.by, give.by, get.by, level) is .Some(move_) && move_ is .AcceptTrade { .. } {
+                if bot_test_offer(2, bot_test_five(hand), bot_test_five(give), bot_test_five(get), level) is .Some(move_) && move_ is .AcceptTrade { .. } {
                     hand = hand.minus(get).plus(give)
                     taken += 1
                 }
@@ -185,7 +187,7 @@ test "R-WIN-2: with 9 points, every bot takes the city that wins at once" {
 
 test "R-SEVEN-1: a bot keeps the cards of its city and puts back the heap" {
     let state = fixture_state(.Discard { turn: fixture_turn(), dice: [3, 4], pending: [0] })
-    state.receive(0, ResourceCounts { by: [0, 0, 5, 2, 3] })
+    state.receive(0, fixture_cards([0, 0, 5, 2, 3]))
     for level in BOT_LEVEL_ALL {
         assert bot_choose(views_seat(state, 0), bot_style(level), [0u8; 8]) is .Some(move_) && move_ is .Discard { cards } && cards == cards_of(.Wool, 5)
     }
@@ -193,6 +195,6 @@ test "R-SEVEN-1: a bot keeps the cards of its city and puts back the heap" {
 
 test "O-TRADE-1: no offer that a counteroffer could lead back to" {
     // One ore short of a card, with wool for it. After a trade for brick and the card, the same offer would be next.
-    assert bot_trade_returns(ResourceCounts { by: [0, 0, 3, 1, 0] }, cards_of(.Wool, 1), cards_of(.Ore, 1))
-    assert !bot_trade_returns(ResourceCounts { by: [2, 0, 0, 0, 0] }, cards_of(.Wood, 1), cards_of(.Ore, 1))
+    assert bot_trade_returns(fixture_cards([0, 0, 3, 1, 0]), cards_of(.Wool, 1), cards_of(.Ore, 1))
+    assert !bot_trade_returns(fixture_cards([2, 0, 0, 0, 0]), cards_of(.Wood, 1), cards_of(.Ore, 1))
 }

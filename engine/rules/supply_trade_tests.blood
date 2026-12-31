@@ -16,58 +16,59 @@ priv fn supply_trade_settle(mut state: State, seat: u8, edge: u8, end: u64) {
     state.buildings[EDGE_CORNERS[edge][end]] = .Some(Building { seat, piece: .Settlement })
 }
 
-priv fn supply_trade_ask(state: State, give: Resource, rate: u8, get: Resource) -> str { fixture_answer(state, 0, .Good(.TradeSupply { give, rate, get })) }
+priv fn supply_trade_ask(state: State, give: CardKind, rate: u8, get: CardKind) -> str { fixture_answer(state, 0, .Good(.TradeSupply { give, rate, get })) }
 
 test "R-TRADE-8 and O-MOVE-6: 4 cards for 1, which moves between hand and supply" {
-    let state = supply_trade_state(ResourceCounts { by: [5, 0, 0, 0, 0] })
+    let state = supply_trade_state(fixture_cards([5, 0, 0, 0, 0]))
     let s = fixture_play(state, 0, .TradeSupply { give: .Wood, rate: 4, get: .Ore }, SUPPLY_TRADE_CHANCE.to_vec())?
-    assert s.state.players[0].resources == ResourceCounts { by: [1, 0, 0, 0, 1] }
-    assert s.state.supply == ResourceCounts { by: [18, 19, 19, 19, 18] }
-    assert s.log.deliveries(4)[4] == .Spectator([.SupplyTraded { seat: 0, give: .Wood, rate: 4, get: .Ore }])
+    assert s.state.players[0].resources == fixture_cards([1, 0, 0, 0, 1])
+    assert s.state.supply == fixture_cards([18, 19, 19, 19, 18])
+    assert s.log.deliveries(4)[4] == .Spectator([.SupplyTraded { seat: 0, give: .Wood, rate: 4, get: .Ore, count: .None }])
     assert state_is_sound(s.state)
     assert supply_trade_ask(s.state, .Wood, 4, .Ore) == "not_enough_cards R-TRADE-8"
 }
 
 test "R-TRADE-8: every pair of different resources" {
-    let state = supply_trade_state(ResourceCounts { by: [4, 4, 4, 4, 4] })
+    let state = supply_trade_state(fixture_cards([4, 4, 4, 4, 4]))
     for give in RESOURCE_ALL {
         for get in RESOURCE_ALL {
             if give == get { continue }
-            assert supply_trade_ask(state, give, 4, get) == "ok"
+            assert supply_trade_ask(state, give.card(), 4, get.card()) == "ok"
         }
     }
 }
 
 test "R-TRADE-9: a 3:1 port serves every resource, and 4 stays available" {
-    let state = supply_trade_state(ResourceCounts { by: [4, 4, 4, 4, 4] })
+    let state = supply_trade_state(fixture_cards([4, 4, 4, 4, 4]))
     assert supply_trade_ask(state, .Wool, 3, .Ore) == "illegal_target R-TRADE-9"
     supply_trade_settle(mut state, 0, 17, 0)
-    for give in RESOURCE_ALL {
-        let get: Resource = if give == .Ore { .Wood } else { .Ore }
+    for resource in RESOURCE_ALL {
+        let give = resource.card()
+        let get: CardKind = if give == .Ore { .Wood } else { .Ore }
         assert supply_trade_ask(state, give, 4, get) == "ok"
         assert supply_trade_ask(state, give, 3, get) == "ok"
         assert supply_trade_ask(state, give, 2, get) == "illegal_target R-TRADE-10"
     }
     let s = fixture_play(state, 0, .TradeSupply { give: .Wool, rate: 3, get: .Ore }, SUPPLY_TRADE_CHANCE.to_vec())?
-    assert s.state.players[0].resources == ResourceCounts { by: [4, 4, 1, 4, 5] }
+    assert s.state.players[0].resources == fixture_cards([4, 4, 1, 4, 5])
     let four = fixture_play(state, 0, .TradeSupply { give: .Wool, rate: 4, get: .Ore }, SUPPLY_TRADE_CHANCE.to_vec())?
-    assert four.state.players[0].resources == ResourceCounts { by: [4, 4, 0, 4, 5] }
+    assert four.state.players[0].resources == fixture_cards([4, 4, 0, 4, 5])
 }
 
 test "R-TRADE-10: a 2:1 port serves only its own resource, and gives no rate of 3" {
-    let state = supply_trade_state(ResourceCounts { by: [4, 4, 4, 4, 4] })
+    let state = supply_trade_state(fixture_cards([4, 4, 4, 4, 4]))
     supply_trade_settle(mut state, 0, 18, 0)
     assert supply_trade_ask(state, .Ore, 2, .Wood) == "ok"
     assert supply_trade_ask(state, .Ore, 4, .Wood) == "ok"
     assert supply_trade_ask(state, .Ore, 3, .Wood) == "illegal_target R-TRADE-9"
     assert supply_trade_ask(state, .Wood, 2, .Ore) == "illegal_target R-TRADE-10"
     let s = fixture_play(state, 0, .TradeSupply { give: .Ore, rate: 2, get: .Wood }, SUPPLY_TRADE_CHANCE.to_vec())?
-    assert s.state.players[0].resources == ResourceCounts { by: [5, 4, 4, 4, 2] }
+    assert s.state.players[0].resources == fixture_cards([5, 4, 4, 4, 2])
 }
 
 test "R-TRADE-11: either corner, settlement or city, from the moment it stands; an opponent's port gives nothing" {
     for end in 0..2u64 {
-        let state = supply_trade_state(ResourceCounts { by: [0, 2, 0, 0, 0] })
+        let state = supply_trade_state(fixture_cards([0, 2, 0, 0, 0]))
         assert supply_trade_ask(state, .Brick, 2, .Wood) == "illegal_target R-TRADE-10"
         supply_trade_settle(mut state, 1, 61, end)
         assert supply_trade_ask(state, .Brick, 2, .Wood) == "illegal_target R-TRADE-10"
@@ -91,7 +92,7 @@ test "R-TRADE-9 and R-TRADE-10: both kinds of port give all three rates" {
 }
 
 test "R-TRADE-12: the supply must hold the card taken" {
-    let state = supply_trade_state(ResourceCounts { by: [4, 0, 0, 0, 0] })
+    let state = supply_trade_state(fixture_cards([4, 0, 0, 0, 0]))
     state.receive(1, cards_of(.Ore, 18))
     assert supply_trade_ask(state, .Wood, 4, .Ore) == "ok"
     state.receive(1, cards_of(.Ore, 1))
@@ -124,13 +125,14 @@ test "R-TRADE-1 and R-TURN-6: opponents do not trade with the supply" {
 test "R-TRADE-11: both corners of all nine ports give the rate, and no other corner gives any" {
     let state = supply_trade_state(NO_CARDS)
     for corner in 0..54u8 {
-        let want: [Vec<u8>; 5] = [[4], [4], [4], [4], [4]]
+        // The base game has no goods, so nobody has a rate for them.
+        let want: [Vec<u8>; 8] = [[4], [4], [4], [4], [4], [], [], []]
         for port in state.board.ports {
             let ends = EDGE_CORNERS[port.edge()]
             if ends[0] != corner && ends[1] != corner { continue }
             // No two ports share a corner.
             match port {
-                .Any { .. } => want = [[3, 4], [3, 4], [3, 4], [3, 4], [3, 4]]
+                .Any { .. } => want = [[3, 4], [3, 4], [3, 4], [3, 4], [3, 4], [], [], []]
                 .Resource { resource, .. } => want[resource.index()] = [2, 4]
             }
         }

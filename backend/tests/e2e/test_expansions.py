@@ -27,12 +27,17 @@ if TYPE_CHECKING:
     from tests.e2e.stack import Database
 
 MAREAS = {"type": "mareas", "scenario": "dos_orillas"}
+MURALLAS = {"type": "murallas"}
+EVERY = pytest.mark.parametrize("choice", [MAREAS, MURALLAS], ids=lambda c: c["type"])
 
 
-def test_a_room_keeps_its_expansion(new_guest: Callable[..., Guest]) -> None:
+@EVERY
+def test_a_room_keeps_its_expansion(
+    new_guest: Callable[..., Guest], choice: Any
+) -> None:
     host = new_guest()
-    room = create_room(host.client, expansion=MAREAS, bots="easy")
-    assert room["settings"]["expansion"] == MAREAS
+    room = create_room(host.client, expansion=choice, bots="easy")
+    assert room["settings"]["expansion"] == choice
 
     base = {**room["settings"], "expansion": None}
     path = f"/rooms/{room['room_id']}/settings"
@@ -51,6 +56,7 @@ def test_a_room_keeps_its_expansion(new_guest: Callable[..., Guest]) -> None:
         {"type": "mareas"},
         {**MAREAS, "scenario": "atlantis"},
         {**MAREAS, "second": MAREAS},
+        {**MURALLAS, "scenario": "dos_orillas"},
         [MAREAS, MAREAS],
     ],
 )
@@ -90,11 +96,12 @@ def test_a_server_offers_only_what_is_complete(db: Database) -> None:
         server.stop()
 
 
+@EVERY
 def test_a_game_with_an_expansion_starts_from_its_room(
-    new_guest: Callable[..., Guest], db: Database
+    new_guest: Callable[..., Guest], db: Database, choice: Any
 ) -> None:
     host = new_guest()
-    room = create_room(host.client, expansion=MAREAS, bots="easy")
+    room = create_room(host.client, expansion=choice, bots="easy")
     for seat in (1, 2, 3):
         host.client.put(f"/rooms/{room['room_id']}/seats/{seat}/bot", json={})
     response = host.client.post(f"/rooms/{room['room_id']}/start")
@@ -104,12 +111,15 @@ def test_a_game_with_an_expansion_starts_from_its_room(
         "SELECT expansion, config, state, initial_entropy FROM games WHERE id = %s",
         (room["room_id"],),
     )
-    assert expansion == MAREAS
+    assert expansion == choice
     assert "expansion" not in config
-    assert state["expansion"]["scene"]["type"] == MAREAS["scenario"]
+    part = state["expansion"]
+    assert part["type"] == choice["type"]
+    if choice == MAREAS:
+        assert part["scene"]["type"] == MAREAS["scenario"]
     first = engine.new_game(config, bytes(entropy), expansion)
     assert first["board"] == state["board"]
-    assert engine.view(state, None)["public"]["expansion"]["type"] == "mareas"
+    assert engine.view(state, None)["public"]["expansion"]["type"] == choice["type"]
 
 
 def test_ranked_games_are_the_base_game(db: Database) -> None:

@@ -12,7 +12,8 @@ How the schema becomes Blood:
                                { Public(PublicEvent), Secret(SecretEvent) }: a secret variant does not fit in
                                the public type
   anyOf X or null              Option<X>
-  a key that is not `required` Option<X> that is .None unless it is given, and is not written then
+  a key that is not `required` Option<X> that is .None unless it is given, and is not written then. In an
+                               object indexed by an enum: 0, `none` or an empty list, which the text cannot say
   array of fixed length        [T; N], else Vec<T>
   integer                      u8 when the maximum fits, else u32
 Each type gets `T.read(mut r) fails { Bad }` and `T.write(v, mut w)`.
@@ -57,6 +58,9 @@ INLINE_ENUMS = {
     ("PhaseMoveRobber", "cause"): "RobberCause",
     ("ViewPhaseMoveRobber", "cause"): "RobberCause",
 }
+# Members of a union that the engine passes on and changes as one value: a struct of their own. Data inside an enum
+# cannot change in place.
+STRUCTS = {"MurallasState", "MurallasView"}
 UNBOUNDED = 1_000_000_000  # largest value read for an integer with no maximum: adding to it cannot overflow
 KEYWORDS = {"type", "move", "mut", "view", "in", "is", "if", "for", "match", "where"}
 
@@ -120,11 +124,12 @@ def members(name):
     return found
 
 
-# Objects with a small number for each resource: one Blood type, a reader for the limits of each.
+# Objects with a small number for each resource: one Blood type, a reader for the limits of each. ResourceCounts has the
+# goods too, which are 0 where an object has no key for them.
 SAME_TYPE = {
     name: "ResourceCounts"
     for name, d in DEFS.items()
-    if name != "ResourceCounts" and keyed_by(d) == "Resource" and all(p.get("maximum", 256) < 256 for p in d["properties"].values())
+    if keyed_by(d) == "Resource" and all(p.get("maximum", 256) < 256 for p in d["properties"].values())
 }
 UNIONS = {name: members(name) for name, d in DEFS.items() if "oneOf" in d}
 SPLIT = {
@@ -165,7 +170,7 @@ def blood_type(schema):
 
 # ---- What is reachable, and which union members also need a type of their own ----
 
-reachable, alone = [], set()
+reachable, alone = [], set(STRUCTS)
 
 
 def visit(schema, in_union=False):
@@ -278,11 +283,30 @@ def read_value(schema, var, pad):
     fail(f"cannot read {json.dumps(schema)[:200]}")
 
 
+def missing(prop):
+    """What a missing key means in an object indexed by an enum. The schema refuses it as a value, so it has one form."""
+    d = DEFS[target(prop)] if target(prop) else prop
+    if d.get("type") == "integer" and d.get("minimum") == 1:
+        return "0"
+    if d.get("type") == "array" and d.get("minItems") == 1:
+        return "[]"
+    if strings(d) and prop.get("not") == {"const": d["enum"][0]}:
+        return f".{camel(d['enum'][0])}"
+    fail(f"a key that can be missing has no value for that in {json.dumps(prop)}")
+
+
 def read_fields(schema, pad, owner=None, tagged=False):
     """The properties after `type`, the closing brace and the checks of `not`."""
     lines = []
     for key, prop in schema["properties"].items():
         if tagged and key == "type":
+            continue
+        if optional(schema, key) and keyed_by(schema):
+            lines += [f"{pad}let v_{key}: {blood_type(prop)} = {missing(prop)}", f'{pad}if r.has_field(mut o, "{key}")? {{']
+            lines += read_value(prop, f"some_{key}", pad + "    ")
+            if "not" in prop:
+                lines.append(f"{pad}    if some_{key} == {missing(prop)} {{ fail Bad {{}} }}")
+            lines += [f"{pad}    v_{key} = some_{key}", f"{pad}}}"]
             continue
         if optional(schema, key):
             lines += [f"{pad}let v_{key}: Option<{blood_type(prop)}> = .None", f'{pad}if r.has_field(mut o, "{key}")? {{']
@@ -420,22 +444,30 @@ def emit_enum(name, values):
 def emit_counts(name, schema, enum):
     values = ENUMS[enum]
     props = list(schema["properties"].values())
-    if any(p != props[0] for p in props) and blood_type(props[0]) != "u8":
+    if any(blood_type(p) != blood_type(props[0]) for p in props):
         fail(f"{name}: the keys have different types")
     item = blood_type(props[0])
     reader = f"{snake(name)}_read" if name in SAME_TYPE else f"{name}.read"
     result = SAME_TYPE.get(name, name)
     lines = [f"pub fn {reader}(mut r: Reader) -> {result} fails {{ Bad }} {{"]
     lines += ["    let o = r.open()?", *read_fields(schema, "    ")]
-    lines += [f"    {result} {{ by: [{', '.join('v_' + v for v in values)}] }}", "}"]
+    rest = ENUMS[keyed_by(DEFS[result])][len(values) :]
+    lines += [f"    {result} {{ by: [{', '.join(['v_' + v for v in values] + ['0' for _ in rest])}] }}", "}"]
     readers.append("\n".join(lines))
     if name in SAME_TYPE:
         return
     types.append("\n".join([doc(name) + f" Indexed by `{enum}.index()`.", derive(name), f"pub struct {name} {{ pub by: [{item}; {len(values)}] }}"]))
     out = Out()
     for i, v in enumerate(values):
+        if optional(schema, v):  # never the first key
+            out.code("    ", f"if v.by[{i}] != {missing(props[i])} {{")
+            out.lit(f',"{v}":')
+            write_value(out, props[i], f"v.by[{i}]", "        ")
+            out.flush("        ")
+            out.code("    ", "}")
+            continue
         out.lit(("{" if i == 0 else ",") + f'"{v}":')
-        write_value(out, props[0], f"v.by[{i}]", "    ")
+        write_value(out, props[i], f"v.by[{i}]", "    ")
     out.lit("}")
     out.flush("    ")
     writers.append("\n".join([f"pub fn {name}.write(v: {name}, mut w: std.bytes.Bytes) {{", *out.lines, "}"]))
@@ -469,7 +501,7 @@ def emit_union(name, variants, comment):
             read.append(f"        return .{case}({snake(variant)}_rest(mut r, mut o)?)")
             write.append(f"        .{case}(some) => some.write(mut w)")
         else:
-            inner = [f"{field}: {blood_type(prop)}" for _, field, prop in fields(d)]
+            inner = [f"{field}: " + (f"Option<{blood_type(prop)}>" if optional(d, key) else blood_type(prop)) for key, field, prop in fields(d)]
             lines.append(f"    {case}" + (f" {{ {', '.join(inner)} }}" if inner else ""))
             read += read_fields(d, "        ", owner=variant, tagged=True)
             read.append(f"        return .{build(case, d)}")
@@ -592,7 +624,7 @@ def geometry(of, prefix, where):
 
 
 def board():
-    counts = lambda cards: f"ResourceCounts {{ by: [{', '.join(str(cards[r]) for r in ENUMS['Resource'])}] }}"
+    counts = lambda cards: f"ResourceCounts {{ by: [{', '.join(str(cards.get(r, 0)) for r in ENUMS['CardKind'])}] }}"
     large = BOARD["large"]
     parts = [
         *frames(),

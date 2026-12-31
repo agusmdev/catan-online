@@ -1,9 +1,9 @@
 import { count, listOr } from '../format'
-import type { ResourceCode, Terms } from '../terms'
+import type { CardCode, Terms } from '../terms'
 import { resourceList } from './game'
 
-type Amounts = Partial<Record<ResourceCode, number>>
-type Cause = 'seven' | 'knight'
+type Amounts = Partial<Record<CardCode, number>>
+type Cause = 'seven' | 'knight' | 'chase'
 
 const cards = (value: number) => count(value, { one: 'carta', other: 'cartas' })
 
@@ -31,7 +31,9 @@ export const robber = (terms: Terms) => ({
     moves: (name: string, cause: Cause) =>
       cause === 'seven'
         ? `Salió un 7. ${name} mueve ${terms.robber.the}.`
-        : `${name} jugó ${terms.knight.a} y mueve ${terms.robber.the}.`,
+        : cause === 'chase'
+          ? `${name} ahuyentó ${terms.robber.toThe} y elige a dónde va.`
+          : `${name} jugó ${terms.knight.a} y mueve ${terms.robber.the}.`,
     steals: (name: string, targets: string[]) =>
       `${name} elige a quién robarle: ${listOr(targets.map(target => `a ${target}`))}.`,
     bot: (name: string) => `Un bot juega por ${name}.`,
@@ -41,7 +43,9 @@ export const robber = (terms: Terms) => ({
     ask: (cause: Cause) =>
       cause === 'seven'
         ? `Salió un 7. Toca a dónde va ${terms.robber.the}.`
-        : `Jugaste ${terms.knight.a}. Toca a dónde va ${terms.robber.the}.`,
+        : cause === 'chase'
+          ? `Ahuyentaste ${terms.robber.toThe}. Toca a dónde va.`
+          : `Jugaste ${terms.knight.a}. Toca a dónde va ${terms.robber.the}.`,
     canSteal: 'Puedes robarle a',
     willSteal: 'Le robas a',
     /** The only rival there has no cards: nothing is stolen (R-ROB-5). */

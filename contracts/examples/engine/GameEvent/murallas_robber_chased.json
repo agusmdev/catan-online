@@ -1,0 +1,4 @@
+{
+  "type": "expansion",
+  "event": {"type": "murallas", "event": {"type": "robber_chased", "seat": 1, "corner": 12}}
+}

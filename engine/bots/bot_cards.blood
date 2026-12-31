@@ -65,7 +65,7 @@ priv fn bot_monopoly(b: BotSight, goals: [BotGoal], now: i64) -> Option<Move> {
         }
         let count = std.num.min(tenths / 10, cards_of_each(seats_need_large(b.seats.to_u64())).to_i64() - b.hand.by[i].to_i64())
         if count < 2 { continue }
-        let worth = bot_worth(b, goals, b.hand.plus(cards_of(resource, count.to_u8())))
+        let worth = bot_worth(b, goals, b.hand.plus(cards_of(resource.card(), count.to_u8())))
         if worth > best {
             best = worth
             pick = .Some(.PlayMonopoly(resource))
@@ -99,7 +99,7 @@ pub fn bot_free_road(b: BotSight, view: SeatView) -> Move {
     if pick is .Some(goal) { return if goal.sails { .Expansion(.Mareas(.PlaceShip(goal.edge))) } else { .PlaceRoad(goal.edge) } }
     // Nowhere to go. A road that can be built must be built (R-DEV-9).
     for edge in 0..edges_on(b.frame) {
-        if view.public.players[b.seat].roads_left > 0 && b.roads[edge].is_none() && edge_joins_network(b.buildings, b.roads, b.seat, edge) { return .PlaceRoad(edge) }
+        if view.public.players[b.seat].roads_left > 0 && b.roads[edge].is_none() && edge_joins_network(b.buildings, b.roads, b.seat, edge, b.barred) { return .PlaceRoad(edge) }
     }
     legal_moves(view).default ?? .PlaceRoad(0)
 }

@@ -1,0 +1,220 @@
+{
+  "type": "seat",
+  "seat": 0,
+  "own": {
+    "resources": {"wood": 1, "brick": 1, "wool": 2, "wheat": 0, "ore": 2, "tile": 2, "ale": 1},
+    "development": {"knight": 0, "victory_point": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
+    "development_new": {
+      "knight": 0,
+      "victory_point": 0,
+      "road_building": 0,
+      "year_of_plenty": 0,
+      "monopoly": 0
+    },
+    "points": 7,
+    "expansion": {
+      "type": "murallas",
+      "actions": {
+        "road_crew": 0,
+        "masons": 1,
+        "good_seam": 0,
+        "new_route": 0,
+        "full_kilns": 0,
+        "market_day": 0,
+        "toll": 1,
+        "forced_barter": 0,
+        "town_feast": 0,
+        "caravan": 0,
+        "alarm_bell": 0,
+        "levy": 0,
+        "ambush": 0,
+        "scouts": 0,
+        "safe_conduct": 0
+      }
+    }
+  },
+  "public": {
+    "rules_version": 1,
+    "mode": "variable",
+    "board": {
+      "hexes": [
+        {"type": "land", "terrain": "forest", "number": 9},
+        {"type": "land", "terrain": "fields", "number": 10},
+        {"type": "land", "terrain": "hills", "number": 8},
+        {"type": "land", "terrain": "pasture", "number": 12},
+        {"type": "land", "terrain": "pasture", "number": 5},
+        {"type": "land", "terrain": "mountains", "number": 4},
+        {"type": "land", "terrain": "hills", "number": 3},
+        {"type": "land", "terrain": "fields", "number": 11},
+        {"type": "land", "terrain": "forest", "number": 6},
+        {"type": "land", "terrain": "forest", "number": 11},
+        {"type": "land", "terrain": "fields", "number": 9},
+        {"type": "land", "terrain": "mountains", "number": 6},
+        {"type": "desert"},
+        {"type": "land", "terrain": "pasture", "number": 3},
+        {"type": "land", "terrain": "forest", "number": 10},
+        {"type": "land", "terrain": "mountains", "number": 2},
+        {"type": "land", "terrain": "pasture", "number": 4},
+        {"type": "land", "terrain": "hills", "number": 8},
+        {"type": "land", "terrain": "fields", "number": 5}
+      ],
+      "ports": [
+        {"type": "any", "edge": 2},
+        {"type": "any", "edge": 5},
+        {"type": "resource", "edge": 10, "resource": "wheat"},
+        {"type": "resource", "edge": 22, "resource": "brick"},
+        {"type": "any", "edge": 33},
+        {"type": "resource", "edge": 49, "resource": "wool"},
+        {"type": "resource", "edge": 53, "resource": "wood"},
+        {"type": "any", "edge": 66},
+        {"type": "resource", "edge": 69, "resource": "ore"}
+      ]
+    },
+    "robber": 12,
+    "buildings": [
+      null, null, null, null, null, null, null, null, {"seat": 1, "piece": "city"},
+      {"seat": 2, "piece": "city"}, null, null, null, null, null, null, null, null, null, null, null, null,
+      null, {"seat": 2, "piece": "city"}, null, {"seat": 1, "piece": "city"}, null, null, null, null, null,
+      null, null, null, null, null, null, null, null, null, null, null, null, null,
+      {"seat": 0, "piece": "city"}, {"seat": 0, "piece": "city"}, null, null, null, null, null, null, null,
+      null
+    ],
+    "roads": [
+      null, null, null, null, null, null, null, 1, 2, null, null, null, null, null, null, null, null, null,
+      null, null, null, null, null, null, null, null, 2, null, null, null, 1, null, null, null, null, null,
+      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+      null, null, null, 0, null, 0, null, null, null, null, null, null, null, null, null, null, null, null,
+      null
+    ],
+    "players": [
+      {
+        "seat": 0,
+        "colour": "blue",
+        "resource_cards": 9,
+        "development_cards": 0,
+        "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
+        "roads_left": 13,
+        "settlements_left": 5,
+        "cities_left": 2,
+        "route_length": 1,
+        "public_points": 7,
+        "rates": {
+          "wood": [4],
+          "brick": [4],
+          "wool": [4],
+          "wheat": [4],
+          "ore": [4],
+          "tile": [4],
+          "ale": [4],
+          "steel": [4]
+        }
+      },
+      {
+        "seat": 1,
+        "colour": "red",
+        "resource_cards": 7,
+        "development_cards": 0,
+        "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
+        "roads_left": 13,
+        "settlements_left": 5,
+        "cities_left": 2,
+        "route_length": 1,
+        "public_points": 5,
+        "rates": {
+          "wood": [3, 4],
+          "brick": [3, 4],
+          "wool": [3, 4],
+          "wheat": [3, 4],
+          "ore": [3, 4],
+          "tile": [3, 4],
+          "ale": [3, 4],
+          "steel": [3, 4]
+        }
+      },
+      {
+        "seat": 2,
+        "colour": "orange",
+        "resource_cards": 5,
+        "development_cards": 0,
+        "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
+        "roads_left": 13,
+        "settlements_left": 5,
+        "cities_left": 2,
+        "route_length": 1,
+        "public_points": 4,
+        "rates": {
+          "wood": [4],
+          "brick": [4],
+          "wool": [4],
+          "wheat": [4],
+          "ore": [4],
+          "tile": [4],
+          "ale": [4],
+          "steel": [4]
+        }
+      }
+    ],
+    "supply": {
+      "wood": "two_or_more",
+      "brick": "two_or_more",
+      "wool": "two_or_more",
+      "wheat": "two_or_more",
+      "ore": "two_or_more",
+      "tile": "two_or_more",
+      "ale": "two_or_more",
+      "steel": "two_or_more"
+    },
+    "deck_cards": 0,
+    "longest_road": null,
+    "largest_army": null,
+    "phase": {
+      "type": "expansion",
+      "turn": {"number": 7, "first": 0, "active": 0, "development_played": false},
+      "phase": {
+        "type": "murallas",
+        "phase": {"type": "retreat", "dice": [4, 6], "seat": 1, "rank": 1, "origin": 4}
+      }
+    },
+    "must_act": [1],
+    "expansion": {
+      "type": "murallas",
+      "levels": [
+        {"works": 3, "fair": 0, "watch": 1}, {"works": 1, "fair": 4, "watch": 0},
+        {"works": 0, "fair": 1, "watch": 2}
+      ],
+      "landmarks": {"works": {"seat": 0, "corner": 44}, "fair": {"seat": 1, "corner": 25}, "watch": null},
+      "walls": [9, 44],
+      "ruins": [8],
+      "banners": [
+        {"corner": 4, "seat": 0, "rank": 2, "ready": false, "today": "acted"},
+        {"corner": 5, "seat": 2, "rank": 3, "ready": true, "today": "idle"}
+      ],
+      "raid": {"day": 4, "attacks": 1, "strength": 6, "shares": [1, 0, 4]},
+      "laurels": [1, 0, 0],
+      "deck_left": {"works": 14, "fair": 14, "watch": 13},
+      "played": {
+        "road_crew": 1,
+        "masons": 0,
+        "good_seam": 0,
+        "new_route": 0,
+        "full_kilns": 0,
+        "market_day": 0,
+        "toll": 0,
+        "forced_barter": 0,
+        "town_feast": 0,
+        "caravan": 0,
+        "alarm_bell": 0,
+        "levy": 0,
+        "ambush": 0,
+        "scouts": 1,
+        "safe_conduct": 0
+      },
+      "held": [
+        {"works": 1, "fair": 1, "watch": 0}, {"works": 0, "fair": 0, "watch": 2},
+        {"works": 0, "fair": 1, "watch": 0}
+      ],
+      "safe": [2],
+      "turn": {"actions_played": 1, "free_rally_used": false, "road_crew": true, "market_day": false}
+    }
+  }
+}

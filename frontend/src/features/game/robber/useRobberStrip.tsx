@@ -6,6 +6,7 @@ import type { LoggedMove } from '@/lib/socket/machine'
 import type { GamePlayer } from '@/lib/socket/messages'
 import { cn } from '@/lib/utils'
 import { SheetIcon } from '../hand/art'
+import { isResource } from '../hand/resources'
 import { eventSentence } from '../status/event-sentence'
 import { ResourceSign } from '../trade/ResourceTiles'
 import { useRecent } from '../trade/useRecent'
@@ -133,7 +134,9 @@ export function useRobberStrip(props: RobberStripProps): React.ReactNode {
     return (
       <>
         <SheetIcon name="robber" className="size-6" />
-        {event.type === 'theft_seen' && <ResourceSign resource={event.resource} />}
+        {event.type === 'theft_seen' && isResource(event.resource) && (
+          <ResourceSign resource={event.resource} />
+        )}
         <Line className={cn((event.thief === me || event.victim === me) && 'font-bold')}>
           {eventSentence(event, { names, me, board })}
         </Line>

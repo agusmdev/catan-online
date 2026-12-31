@@ -104,9 +104,9 @@ priv fn bot_paid(side: BotSide, cost: ResourceCounts, ticks: i64) -> BotSide {
 pub fn bot_speed(income: [i64; 5], rates: [i64; 5]) -> i64 {
     let side = BotSide { cards: [0; 5], income, rates, points: 0 }
     let ways: [(ResourceCounts, i64); 3] = [
-        (ResourceCounts { by: [3, 3, 2, 4, 4] }, 2900)
-        (ResourceCounts { by: [0, 0, 2, 4, 5] }, 2150)
-        (ResourceCounts { by: [5, 5, 2, 2, 0] }, 2500)
+        (ResourceCounts { by: [3, 3, 2, 4, 4, 0, 0, 0] }, 2900)
+        (ResourceCounts { by: [0, 0, 2, 4, 5, 0, 0, 0] }, 2150)
+        (ResourceCounts { by: [5, 5, 2, 2, 0, 0, 0, 0] }, 2500)
     ]
     let best: i64 = 0
     for way in ways { best = std.num.max(best, way.1 * 64 / (bot_wait(side, way.0) + 4)) }

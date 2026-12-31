@@ -8,10 +8,17 @@ pub struct Refused { pub code: engine.ErrorCode, pub rule: str, pub why: str }
 
 priv fn no(code: engine.ErrorCode, rule: str, why: str) -> Option<Refused> { .Some(Refused { code, rule: rule.clone(), why: why.clone() }) }
 
-pub fn sum(by: [u8; 5]) -> u32 { by[0].to_u32() + by[1].to_u32() + by[2].to_u32() + by[3].to_u32() + by[4].to_u32() }
+pub fn sum(by: [u8]) -> u32 {
+    let n: u32 = 0
+    for one in by { n += one.to_u32() }
+    n
+}
 
-pub fn covers(have: [u8; 5], want: [u8; 5]) -> bool {
-    have[0] >= want[0] && have[1] >= want[1] && have[2] >= want[2] && have[3] >= want[3] && have[4] >= want[4]
+pub fn covers(have: [u8; 8], want: [u8; 8]) -> bool {
+    for i in 0..8u64 {
+        if have[i] < want[i] { return false }
+    }
+    true
 }
 
 pub fn seats_of(state: engine.State) -> u8 { state.players.len().to_u8() }
@@ -27,6 +34,7 @@ pub fn judge(map: Island, state: engine.State, seat: u8, move_: engine.Move) -> 
     if wrong_phase(state.phase, move_) is .Some(refused) { return .Some(refused) }
     if wrong_seat(state, seat, move_) is .Some(refused) { return .Some(refused) }
     if malformed(move_) is .Some(refused) { return .Some(refused) }
+    if has_goods(move_) { return no(.MalformedMove, "O-EXP-3", "a good, which this game does not have") }
     if off_board(state, move_) { return no(.MalformedMove, "O-MOVE-1", "a place or number that this game does not have") }
     let hand = state.players[seat].resources.by
     match move_ {
@@ -188,6 +196,19 @@ priv fn off_board(state: engine.State, m: engine.Move) -> bool {
     }
 }
 
+/// O-EXP-3.
+priv fn has_goods(m: engine.Move) -> bool {
+    match m {
+        .TradeSupply { give, get, .. } => give.index() > 4 || get.index() > 4
+        .PlayYearOfPlenty { cards } | .Discard { cards } => goods(cards)
+        .OfferTrade { give, get } | .ConfirmTrade { give, get, .. } => goods(give) || goods(get)
+        .AcceptTrade { give, get, .. } | .DeclineTrade { give, get, .. } | .ProposeTrade { give, get, .. } => goods(give) || goods(get)
+        _ => false
+    }
+}
+
+priv fn goods(c: engine.ResourceCounts) -> bool { c.by[5] + c.by[6] + c.by[7] > 0 }
+
 priv fn over_19(c: engine.ResourceCounts) -> bool { c.by[0] > 19 || c.by[1] > 19 || c.by[2] > 19 || c.by[3] > 19 || c.by[4] > 19 }
 
 /// What the values of a Move can still have wrong.
@@ -213,7 +234,7 @@ priv fn two_sided(give: engine.ResourceCounts, get: engine.ResourceCounts) -> Op
 }
 
 priv fn both_sides(give: engine.ResourceCounts, get: engine.ResourceCounts) -> Option<Refused> {
-    for i in 0..5u64 {
+    for i in 0..8u64 {
         if give.by[i] != 0 && get.by[i] != 0 { return no(.MalformedMove, "R-TRADE-5", "one resource on both sides") }
     }
     .None
@@ -251,7 +272,7 @@ pub fn can_lay_road(map: Island, state: engine.State, seat: u8) -> bool {
     false
 }
 
-priv fn unpaid(hand: [u8; 5], price: [u8; 5], what: str) -> Option<Refused> { if covers(hand, price) { .None } else { no(.NotEnoughCards, "R-BLD-1", what) } }
+priv fn unpaid(hand: [u8; 8], price: [u8; 8], what: str) -> Option<Refused> { if covers(hand, price) { .None } else { no(.NotEnoughCards, "R-BLD-1", what) } }
 
 priv fn unplayable(state: engine.State, seat: u8, kind: u64) -> Option<Refused> {
     let .Some(turn) = turn_of(state.phase) else { return .None }

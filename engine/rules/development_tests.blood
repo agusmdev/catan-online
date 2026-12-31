@@ -30,7 +30,7 @@ priv fn development_done() -> Turn { Turn { development_played: true, ..fixture_
 priv fn development_main_done() -> Phase { .Main { turn: development_done(), dice: [3, 5], trade: Trade.none() } }
 
 priv fn development_plays() -> [Move; 4] {
-    [.PlayKnight, .PlayRoadBuilding, .PlayYearOfPlenty(ResourceCounts { by: [2, 0, 0, 0, 0] }), .PlayMonopoly(.Ore)]
+    [.PlayKnight, .PlayRoadBuilding, .PlayYearOfPlenty(fixture_cards([2, 0, 0, 0, 0])), .PlayMonopoly(.Ore)]
 }
 
 priv fn development_edge(a: u8, b: u8) -> u8 { edge_between(.Small, a, b) ?? 99 }
@@ -57,7 +57,7 @@ test "R-DEV-1 and O-VIEW-6: buying takes the top card, and only the buyer sees i
     state.deck[23] = .Knight
     let s = fixture_play(state, 0, .BuyDevelopment, b"")?
     assert state_is_sound(s.state) && s.state.deck.len() == 24
-    assert s.state.players[0].resources == ResourceCounts { by: [0, 0, 1, 1, 1] } && s.state.supply == ResourceCounts { by: [19, 19, 18, 18, 18] }
+    assert s.state.players[0].resources == fixture_cards([0, 0, 1, 1, 1]) && s.state.supply == fixture_cards([19, 19, 18, 18, 18])
     assert s.state.players[0].development == NO_DEVELOPMENT && s.state.bought_by(0).of(.Monopoly) == 1 && s.state.bought_by(0).total() == 1
     let hidden = PublicEvent.DevelopmentBoughtHidden(0)
     assert s.log.deliveries(4) == [
@@ -256,12 +256,12 @@ test "R-DEV-9: with no legal edge the card is legal, spent and without effect" {
     assert early.state.phase == .Roll(development_done())
 }
 
-priv fn development_plenty(by: [u8; 5]) -> SentMove { .Good(.PlayYearOfPlenty(ResourceCounts { by })) }
+priv fn development_plenty(by: [u8; 5]) -> SentMove { .Good(.PlayYearOfPlenty(fixture_cards(by))) }
 
 test "R-DEV-10: any two cards, the same or different" {
     let state = development_before_roll(development_state([PRODUCTION_NONE; 4], [.YearOfPlenty]))
     for by in [[2u8, 0, 0, 0, 0], [0, 0, 1, 0, 1]] {
-        let cards = ResourceCounts { by }
+        let cards = fixture_cards(by)
         let s = fixture_play(state, 0, .PlayYearOfPlenty(cards), b"")?
         assert production_told(s) == [.DevelopmentPlayed { seat: 0, card: .YearOfPlenty }, .YearOfPlentyTaken { seat: 0, cards }]
         assert s.state.players[0].resources == cards && s.state.phase == .Roll(development_done()) && state_is_sound(s.state)

@@ -16,6 +16,7 @@ import { partsOf } from '@/features/expansions/registry'
 import type { Paper } from '@/features/board3d/motion/story'
 import type { PictureName } from '@/lib/art'
 import type { GameStep } from '@/lib/socket/hooks'
+import { isResource } from '../hand/resources'
 
 /** In ms. With the longest row of cards, a roll and what it gives take 1.2 s. */
 export const TIME = {
@@ -147,6 +148,8 @@ export function scenesOf({ events, origin, view }: MoveStep, me: Seat | null): S
         return give(event.seat, started(table, event.seat, event.cards, built))
       case 'theft_seen': {
         const { resource, victim, thief } = event
+        // Goods have no picture yet: they pass face down.
+        if (!isResource(resource)) return card(null, { seat: victim }, { seat: thief })
         return card(resource, { seat: victim, card: resource }, { seat: thief, card: resource })
       }
       case 'theft_hidden':

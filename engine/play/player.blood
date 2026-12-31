@@ -158,12 +158,12 @@ pub fn pips(map: Island, state: engine.State, corner: u8) -> u32 {
 }
 
 /// `n` cards of a hand, each with the same chance.
-priv fn some_of(hand: [u8; 5], n: u32, mut luck: Luck) -> [u8; 5] {
+priv fn some_of(hand: [u8; 8], n: u32, mut luck: Luck) -> [u8; 8] {
     let left = hand
-    let taken: [u8; 5] = [0; 5]
+    let taken: [u8; 8] = [0; 8]
     for _i in 0..n {
         let at = luck.below(sum(left).to_u64())
-        for k in 0..5u64 {
+        for k in 0..8u64 {
             if at < left[k].to_u64() {
                 left[k] -= 1
                 taken[k] += 1
@@ -176,8 +176,8 @@ priv fn some_of(hand: [u8; 5], n: u32, mut luck: Luck) -> [u8; 5] {
 }
 
 /// Something to ask for that is not on the other side.
-priv fn wish(other: [u8; 5], mut luck: Luck) -> [u8; 5] {
-    let cards: [u8; 5] = [0; 5]
+priv fn wish(other: [u8; 8], mut luck: Luck) -> [u8; 8] {
+    let cards: [u8; 8] = [0; 8]
     for _i in 0..1 + luck.below(2) {
         let k = luck.below(5)
         if other[k] == 0 { cards[k] += 1 }
@@ -201,8 +201,8 @@ priv fn inside(state: engine.State, seat: u8, limit: engine.Limit, mut luck: Luc
             if luck.percent(3) { give[luck.below(5)] = stack(many(state)) }
             let get = wish(give, mut luck)
             match luck.below(12) {
-                0 => give = [0; 5]
-                1 => get = [0; 5]
+                0 => give = [0; 8]
+                1 => get = [0; 8]
                 _ => {}
             }
             .Some(.OfferTrade { give: engine.ResourceCounts { by: give }, get: engine.ResourceCounts { by: get } })
@@ -217,10 +217,10 @@ priv fn inside(state: engine.State, seat: u8, limit: engine.Limit, mut luck: Luc
 /// Any move with any data, legal or not, and sometimes malformed.
 pub fn wild(state: engine.State, seat: u8, mut luck: Luck) -> engine.Move {
     let hand = state.players[seat].resources.by
-    let give = if sum(hand) > 0 && luck.percent(60) { some_of(hand, 1 + luck.below(std.num.min(sum(hand), 3).to_u64()).to_u32(), mut luck) } else { wish([0; 5], mut luck) }
-    let get = wish(if luck.percent(90) { give } else { [0; 5] }, mut luck)
-    if luck.percent(5) { give = [0; 5] }
-    if luck.percent(5) { get = [0; 5] }
+    let give = if sum(hand) > 0 && luck.percent(60) { some_of(hand, 1 + luck.below(std.num.min(sum(hand), 3).to_u64()).to_u32(), mut luck) } else { wish([0; 8], mut luck) }
+    let get = wish(if luck.percent(90) { give } else { [0; 8] }, mut luck)
+    if luck.percent(5) { give = [0; 8] }
+    if luck.percent(5) { get = [0; 8] }
     let partner = luck.below(4).to_u8()
     // Often the terms that are open, so that the checks behind the first one get their turn.
     let open = table(state)
@@ -268,13 +268,13 @@ pub fn wild(state: engine.State, seat: u8, mut luck: Luck) -> engine.Move {
         3 => .RollDice
         4 => .PlayKnight
         5 => .PlayRoadBuilding
-        6 => .PlayYearOfPlenty(if luck.percent(50) { q } else { engine.ResourceCounts { by: some_of([2; 5], luck.below(4).to_u32(), mut luck) } })
+        6 => .PlayYearOfPlenty(if luck.percent(50) { q } else { engine.ResourceCounts { by: some_of([2, 2, 2, 2, 2, 0, 0, 0], luck.below(4).to_u32(), mut luck) } })
         7 => .PlayMonopoly(engine.RESOURCE_ALL[luck.below(5)])
         8 => {
             let owed = sum(hand) / 2
             // The right number, or one more or less, of cards that the hand has or not.
             let n = if luck.percent(4) { 0 } else if luck.percent(60) { owed } else { owed + luck.below(3).to_u32() }
-            let from: [u8; 5] = if luck.percent(70) && n <= sum(hand) { hand } else { [19; 5] }
+            let from: [u8; 8] = if luck.percent(70) && n <= sum(hand) { hand } else { [19, 19, 19, 19, 19, 0, 0, 0] }
             .Discard(engine.ResourceCounts { by: some_of(from, n, mut luck) })
         }
         9 => .MoveRobber(if luck.percent(20) { state.robber } else { luck.below(if luck.percent(5) { 30 } else { state.board.hexes.len() }).to_u8() })
@@ -290,7 +290,7 @@ pub fn wild(state: engine.State, seat: u8, mut luck: Luck) -> engine.Move {
             .BuildCity(corner)
         }
         14 => .BuyDevelopment
-        15 => .TradeSupply { give: engine.RESOURCE_ALL[luck.below(5)], rate: 2 + luck.below(if luck.percent(10) { 4 } else { 3 }).to_u8(), get: engine.RESOURCE_ALL[luck.below(5)] }
+        15 => .TradeSupply { give: engine.CARD_KIND_ALL[luck.below(5)], rate: 2 + luck.below(if luck.percent(10) { 4 } else { 3 }).to_u8(), get: engine.CARD_KIND_ALL[luck.below(5)] }
         16 => .OfferTrade { give: g, get: q }
         17 => .CancelOffer
         18 => .ConfirmTrade { seat: partner, give: g, get: q }

@@ -77,9 +77,9 @@ test "fixed: pieces and hands follow the colour, not the seat (R-FIX-5, R-FIX-7)
         assert pieces_on_board(state.buildings, state.roads, seat) == Pieces { roads: 2, settlements: 2, cities: 0 }
         for corner in settlements[seat] { assert state.buildings[corner] == .Some(Building { seat, piece: .Settlement }) }
         for ends in roads[seat] { assert state.roads[edge_between(.Small, ends[0], ends[1]) ?? 0] == .Some(seat) }
-        assert state.players[seat].resources.by == hands[seat]
+        assert state.players[seat].resources == fixture_cards(hands[seat])
     }
-    assert state.supply.by == [18, 15, 17, 15, 18]
+    assert state.supply == fixture_cards([18, 15, 17, 15, 18])
 }
 
 test "fixed with 3 players has no white pieces (R-FIX-6)" {
@@ -96,7 +96,7 @@ test "fixed with 3 players has no white pieces (R-FIX-6)" {
         if road.is_some() { roads += 1 }
     }
     assert buildings == 6 && roads == 6
-    assert state.supply.by == [18, 17, 17, 16, 18]
+    assert state.supply == fixture_cards([18, 17, 17, 16, 18])
 }
 
 test "fixed uses chance only for the deck (O-RAND-3, O-RAND-4)" {
@@ -205,7 +205,7 @@ test "300 random boards have the right tiles, discs, ports and cards (R-COMP-2, 
             }
         }
         assert any == 4 && kinds == [1; 5]
-        assert state.supply.by == [19; 5]
+        assert state.supply == fixture_cards([19; 5])
         for spot in state.buildings { assert spot.is_none() }
         for road in state.roads { assert road.is_none() }
         desert_on[state.robber] = true

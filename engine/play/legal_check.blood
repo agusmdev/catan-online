@@ -22,7 +22,7 @@ priv fn all_legal(map: Island, state: engine.State, seat: u8) -> Vec<engine.Move
     if state.phase is .Roll { .. } | .Main { .. } && active_of(state) == seat {
         // Ascending by wood, then brick, and so on.
         for wood in 0..3u8 { for brick in 0..3 - wood { for wool in 0..3 - wood - brick { for wheat in 0..3 - wood - brick - wool { for ore in 0..3 - wood - brick - wool - wheat {
-            add(mut list, map, state, seat, .PlayYearOfPlenty(engine.ResourceCounts { by: [wood, brick, wool, wheat, ore] }))
+            add(mut list, map, state, seat, .PlayYearOfPlenty(engine.ResourceCounts { by: [wood, brick, wool, wheat, ore, 0, 0, 0] }))
         } } } } }
         for resource in engine.RESOURCE_ALL { add(mut list, map, state, seat, .PlayMonopoly(resource)) }
     }
@@ -45,10 +45,10 @@ priv fn all_legal(map: Island, state: engine.State, seat: u8) -> Vec<engine.Move
         for corner in 0..state.buildings.len().to_u8() { add(mut list, map, state, seat, .BuildCity(corner)) }
     }
     add(mut list, map, state, seat, .BuyDevelopment)
-    for give in engine.RESOURCE_ALL {
+    for give in engine.CARD_KIND_ALL {
         if hand[give.index()] < 2 { continue }
         for rate in 2..5u8 {
-            for get in engine.RESOURCE_ALL { add(mut list, map, state, seat, .TradeSupply { give, rate, get }) }
+            for get in engine.CARD_KIND_ALL { add(mut list, map, state, seat, .TradeSupply { give, rate, get }) }
         }
     }
     add(mut list, map, state, seat, .CancelOffer)
@@ -98,10 +98,11 @@ priv fn default_of(map: Island, state: engine.State, seat: u8) -> Option<engine.
         .Roll { .. } => .Some(.RollDice)
         .Discard { .. } => {
             let hand = state.players[seat].resources.by
-            let given: [u8; 5] = [0; 5]
+            let given: [u8; 8] = [0; 8]
             for _i in 0..sum(hand) / 2 {
-                let top = std.num.max(hand[0], std.num.max(hand[1], std.num.max(hand[2], std.num.max(hand[3], hand[4]))))
-                for k in 0..5u64 {
+                let top: u8 = 0
+                for one in hand { top = std.num.max(top, one) }
+                for k in 0..8u64 {
                     if hand[k] == top {
                         hand[k] -= 1
                         given[k] += 1
@@ -157,7 +158,7 @@ pub fn legal_holds(map: Island, state: engine.State, seat: u8, legal: engine.Leg
     let hand = state.players[seat].resources
     let limit: Option<engine.Limit> = match state.phase {
         .Discard { .. } => if waits_for(state, seat) { .Some(.Discard { count: (sum(hand.by) / 2).to_u8(), cards: hand }) } else { .None }
-        .Main { turn, .. } => if is_partner(state, turn.number) { .None } else if turn.active == seat { .Some(.OfferTrade(stack(many(state)))) } else if sum(hand.by) > 0 { .Some(.ProposeTrade { cards: hand, max_each: stack(many(state)) }) } else { .None }
+        .Main { turn, .. } => if is_partner(state, turn.number) { .None } else if turn.active == seat { .Some(.OfferTrade { max_each: stack(many(state)), max_each_good: .None }) } else if sum(hand.by) > 0 { .Some(.ProposeTrade { cards: hand, max_each: stack(many(state)), max_each_good: .None }) } else { .None }
         _ => .None
     }
     must(legal.limit == limit, "INV-4", "limits")?

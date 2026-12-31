@@ -552,5 +552,227 @@
     "from": "NewInput/voyages_first_light.json",
     "at": "/expansion/scenario",
     "set": "dos_orillas"
+  },
+  {
+    "why": "a good that is written although there is none",
+    "from": "State/main.json",
+    "at": "/players/0/resources/tile",
+    "set": 0
+  },
+  {
+    "why": "more cards of a good than any game has (R-MUR-3)",
+    "from": "Move/offer_trade.goods.json",
+    "at": "/give/ale",
+    "set": 21
+  },
+  {
+    "why": "goods before the resources",
+    "from": "Move/offer_trade.goods.json",
+    "at": "/give/wood",
+    "move_last": true
+  },
+  {
+    "why": "an offer with one good on both sides (R-TRADE-5)",
+    "from": "Move/offer_trade.goods.json",
+    "at": "/get/ale",
+    "set": 1
+  },
+  {
+    "why": "a supply trade of a good for itself (R-TRADE-8)",
+    "from": "Move/trade_supply.goods.json",
+    "at": "/give",
+    "set": "tile"
+  },
+  {
+    "why": "a good from Monopoly, which names a resource (R-DEV-12)",
+    "from": "Move/play_monopoly.json",
+    "at": "/resource",
+    "set": "steel"
+  },
+  {
+    "why": "a good from Invention (R-DEV-10)",
+    "from": "Move/play_year_of_plenty.json",
+    "at": "/cards/tile",
+    "set": 1
+  },
+  {
+    "why": "the level `none` of a good, which is a missing key",
+    "from": "View/main.spectator.json",
+    "at": "/public/supply/tile",
+    "set": "none"
+  },
+  {
+    "why": "rates for a good that has none",
+    "from": "View/main.spectator.json",
+    "at": "/public/players/0/rates/tile",
+    "set": []
+  },
+  {
+    "why": "a trade that says that it gave 1 card, which is a missing key",
+    "from": "GameEvent/supply_traded.goods.json",
+    "at": "/count",
+    "set": 1
+  },
+  {
+    "why": "options of another expansion in the choice (O-EXP-1)",
+    "from": "NewInput/murallas.json",
+    "at": "/expansion/scenario",
+    "set": "dos_orillas"
+  },
+  {
+    "why": "a level over 4 (R-BRANCH-1)",
+    "from": "State/murallas_main.json",
+    "at": "/expansion/levels/0/works",
+    "set": 5
+  },
+  {
+    "why": "a landmark without its corner (R-MARK-3)",
+    "from": "State/murallas_main.json",
+    "at": "/expansion/landmarks/works/corner",
+    "remove": true
+  },
+  {
+    "why": "a banner of rank 4 (R-BAN-2)",
+    "from": "State/murallas_main.json",
+    "at": "/expansion/banners/0/rank",
+    "set": 4
+  },
+  {
+    "why": "the raid on day 6 between two moves (INV-M6)",
+    "from": "State/murallas_main.json",
+    "at": "/expansion/raid/day",
+    "set": 6
+  },
+  {
+    "why": "a fourth laurel (R-RAID-5)",
+    "from": "State/murallas_main.json",
+    "at": "/expansion/laurels/0",
+    "set": 4
+  },
+  {
+    "why": "three action cards in a turn (R-DECK-3)",
+    "from": "State/murallas_main.json",
+    "at": "/expansion/turn/actions_played",
+    "set": 3
+  },
+  {
+    "why": "more action cards of a kind than there are",
+    "from": "State/murallas_main.json",
+    "at": "/expansion/deck/safe_conduct",
+    "set": 3
+  },
+  {
+    "why": "what is derived has no place in the state",
+    "from": "State/murallas_main.json",
+    "at": "/expansion/raid/strength",
+    "set": 3
+  },
+  {
+    "why": "the decks in a view (O-MVIEW-2)",
+    "from": "View/murallas_main.owner.json",
+    "at": "/public/expansion/deck",
+    "set": {}
+  },
+  {
+    "why": "the hands of action cards in a view (O-MVIEW-2)",
+    "from": "View/murallas_main.owner.json",
+    "at": "/public/expansion/hands",
+    "set": []
+  },
+  {
+    "why": "the own action cards in a spectator view",
+    "from": "View/murallas_main.spectator.json",
+    "at": "/expansion",
+    "set": {"type": "murallas"}
+  },
+  {
+    "why": "nobody left to choose in a sack (R-RAID-8)",
+    "from": "State/murallas_sack.json",
+    "at": "/phase/phase/phase/pending",
+    "set": []
+  },
+  {
+    "why": "a retreat that does not say from where (R-BAN-7)",
+    "from": "State/murallas_retreat.json",
+    "at": "/phase/phase/phase/origin",
+    "set": null
+  },
+  {
+    "why": "a level without the key for its landmark (O-MMOVE-2)",
+    "from": "Move/murallas_improve.json",
+    "at": "/move/move/site",
+    "remove": true
+  },
+  {
+    "why": "an action card without its target",
+    "from": "Move/murallas_play_masons.json",
+    "at": "/move/move/action/corner",
+    "remove": true
+  },
+  {
+    "why": "a target for an action card that has none",
+    "from": "Move/murallas_play_toll.json",
+    "at": "/move/move/action/seat",
+    "set": 1
+  },
+  {
+    "why": "a barter of a kind for itself (R-CARD-8)",
+    "from": "Move/murallas_play_forced_barter.json",
+    "at": "/move/move/action/give",
+    "set": "ale"
+  },
+  {
+    "why": "three goods from a town feast (R-CARD-9)",
+    "from": "Move/murallas_play_town_feast.json",
+    "at": "/move/move/action/cards",
+    "set": ["tile", "ale", "steel"]
+  },
+  {
+    "why": "a resource from a town feast (R-CARD-9)",
+    "from": "Move/murallas_play_town_feast.json",
+    "at": "/move/move/action/cards",
+    "set": ["wood", "tile"]
+  },
+  {
+    "why": "scouts to the side (R-CARD-14)",
+    "from": "Move/murallas_play_scouts.json",
+    "at": "/move/move/action/direction",
+    "set": "left"
+  },
+  {
+    "why": "the kind of a card that is drawn, for everybody (O-MVIEW-4)",
+    "from": "GameEvent/murallas_action_drawn_hidden.json",
+    "at": "/event/event/card",
+    "set": "toll"
+  },
+  {
+    "why": "an event of one seat among those for everybody (O-MVIEW-4)",
+    "from": "GameEvent/murallas_action_drawn.json",
+    "at": "/type",
+    "set": "expansion"
+  },
+  {
+    "why": "a day after the attack (R-RAID-1)",
+    "from": "GameEvent/murallas_raid_moved.json",
+    "at": "/event/event/day",
+    "set": 7
+  },
+  {
+    "why": "cards taken that are none",
+    "from": "GameEvent/murallas_cards_taken.json",
+    "at": "/event/event/cards",
+    "set": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}
+  },
+  {
+    "why": "three cards in a barter (R-CARD-8)",
+    "from": "GameEvent/murallas_bartered.json",
+    "at": "/event/event/count",
+    "set": 3
+  },
+  {
+    "why": "a good in a bid: only Murallas has them (O-EXP-3)",
+    "from": "Move/caravanas_place_bid.json",
+    "at": "/move/move/cards/tile",
+    "set": 1
   }
 ]

@@ -1,0 +1,6 @@
+{
+  "seat": 0,
+  "moves": [{"type": "trade_supply", "give": "tile", "rate": 4, "get": "ore"}, {"type": "end_turn"}],
+  "limit": {"type": "offer_trade", "max_each": 24, "max_each_good": 20},
+  "default": {"type": "end_turn"}
+}

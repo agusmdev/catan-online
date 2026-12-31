@@ -7,6 +7,7 @@ import type {
   ExpansionChoice,
   ExpansionEvent,
   ExpansionMove,
+  ExpansionSecret,
   ExpansionView,
   ExpansionViewPhase,
   Corner,
@@ -158,6 +159,8 @@ export interface Ghost3DProps {
   /** Under the mouse, on trial or on its way: draw it as it will stand. */
   whole: readonly PieceSpot[]
 }
+/** What happened, for everybody or only for the reader. */
+type Happening<Type> = Of<ExpansionEvent | ExpansionSecret, Type>
 
 /** Everything the pages ask of an expansion. Each lives in a folder of its own beside this file. */
 export interface Expansion<Type extends ExpansionType> {
@@ -185,10 +188,10 @@ export interface Expansion<Type extends ExpansionType> {
     input: { view: PublicView; names: string[]; me: Seat | null }
   ): { own: string; other: string }
   /** What happened, in one short text, and the seat that it is about. */
-  sentence(event: Of<ExpansionEvent, Type>, who: (seat: Seat) => Who): string
-  actor(event: Of<ExpansionEvent, Type>): Seat | null
+  sentence(event: Happening<Type>, who: (seat: Seat) => Who): string
+  actor(event: Happening<Type>): Seat | null
   /** The sign beside it in the log. */
-  EventIcon: ComponentType<{ event: Of<ExpansionEvent, Type> }>
+  EventIcon: ComponentType<{ event: Happening<Type> }>
   /** The buttons near the thumb in a phase of the expansion, for who must act. */
   Buttons?: ComponentType<{ play: Play; className?: string }>
   /** More buttons beside "Terminar turno", for the player whose `main` it is. */
