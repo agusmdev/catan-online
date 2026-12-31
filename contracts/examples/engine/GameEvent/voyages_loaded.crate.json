@@ -2,6 +2,6 @@
   "type": "expansion",
   "event": {
     "type": "voyages",
-    "event": {"type": "loaded", "seat": 2, "ship": 0, "cargo": {"type": "crate", "resource": "ore"}}
+    "event": {"type": "loaded", "seat": 1, "ship": 0, "cargo": {"type": "crate", "resource": "wool"}}
   }
 }

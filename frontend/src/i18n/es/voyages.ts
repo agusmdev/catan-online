@@ -241,7 +241,7 @@ export const voyages = (terms: Terms) => {
         other: (name: string) => `${name} coloca su ${terms.wharf.one}`,
       },
       setup_road: {
-        own: `Coloca tu primer ${terms.voyager.one} junto a ese ${terms.wharf.one}`,
+        own: `Coloca tu primer ${terms.voyager.one} donde quieras del mar conocido`,
         other: (name: string) => `${name} coloca su primer ${terms.voyager.one}`,
       },
       raider: {

@@ -502,7 +502,7 @@ class Referee:
         return self.ships(seat)[move["ship"]]
 
     def check_place_ship(self, seat, move):
-        need(self.kind(move["hex"]) == "sea" and self.wharf_at(seat, move["hex"]), "illegal_target", "R-VOY-114")
+        need(self.kind(move["hex"]) == "sea", "illegal_target", "R-VOY-114")
 
     def check_build_wharf(self, seat, move):
         own = self.state["buildings"][move["corner"]] == {"seat": seat, "piece": "settlement"}

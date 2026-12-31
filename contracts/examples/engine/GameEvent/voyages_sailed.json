@@ -2,6 +2,6 @@
   "type": "expansion",
   "event": {
     "type": "voyages",
-    "event": {"type": "sailed", "seat": 2, "ship": 0, "way": [41, 42, 43, 36, 28]}
+    "event": {"type": "sailed", "seat": 2, "ship": 0, "way": [7, 8, 9, 10, 11, 19, 28]}
   }
 }

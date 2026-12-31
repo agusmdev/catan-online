@@ -2,6 +2,6 @@
   "type": "expansion",
   "event": {
     "type": "voyages",
-    "event": {"type": "thrown_away", "seat": 2, "ship": 0, "cargo": {"type": "bloom"}}
+    "event": {"type": "thrown_away", "seat": 1, "ship": 0, "cargo": {"type": "bloom"}}
   }
 }
