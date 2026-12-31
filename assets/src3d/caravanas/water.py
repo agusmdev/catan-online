@@ -181,7 +181,12 @@ def mouth_line(k, side, t):
 def river_mouth():
     m = Model("river_mouth", 73)
     quiet = lambda x: max(0.0, min(1.0, (x - 0.09) / 0.10))
-    co = lambda x, y, z: (x, min(1.0, math.hypot(x, y) / POOL[0]) if x < 0.05 else min(1.0, 0.75 * abs(y) / 0.09 + 0.6 * max(0, x - 0.24) / 0.16), quiet(x))
+    def co(x, y, z):
+        """The paint of the pool at the cut, that of the channel from 0.12 on, and between them no line."""
+        pool = min(1.0, math.hypot(x, y) / POOL[0])
+        channel = min(1.0, 0.75 * abs(y) / 0.09 + 0.6 * max(0.0, x - 0.24) / 0.16)
+        t = max(0.0, min(1.0, x / 0.12))
+        return x, pool + (channel - pool) * t * t * (3 - 2 * t), quiet(x)
     top = lambda x, k: fall(x) + (0, CREST - LEVEL, -0.022)[k]
     # The column that crosses the corner itself: there the notch ends.
     middle = 0.42 * 30 / 70
