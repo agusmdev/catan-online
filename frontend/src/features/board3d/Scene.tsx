@@ -8,7 +8,15 @@ import {
 } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { PlaneGeometry, PerspectiveCamera, type BufferGeometry, type Material } from 'three'
-import { sameTarget, type BoardTarget } from '@/features/board/aim'
+import {
+  isExpansionTarget,
+  isTaken,
+  pieceName,
+  placingOf,
+  sameTarget,
+  type BoardTarget,
+  type ExpansionTarget,
+} from '@/features/board/aim'
 import { placeKey } from '@/features/board/geometry'
 import type { Board, Colour, PublicView } from '@/lib/engine/contract'
 import type { TableCamera } from './camera'
@@ -62,6 +70,7 @@ export function Scene(props: SceneProps) {
   const { camera, models, lifts, show, level, isNight } = props
   useSyncExternalStore(models.subscribe, models.getVersion, models.getVersion)
   const world = worldOf(view.board)
+  const OwnLayer = models.own?.Layer
   return (
     <>
       <Eye camera={camera} />
@@ -71,8 +80,14 @@ export function Scene(props: SceneProps) {
       <Tokens board={view.board} robber={view.robber} {...{ models, camera, lifts }} />
       <Sails board={view.board} models={models} camera={camera} isNight={isNight} />
       <Pieces {...{ view, models, lifts, targets, selection, pending, isNight, camera }} />
+      {OwnLayer && (
+        <OwnLayer
+          {...{ view, models, lifts, camera, level, isNight }}
+          placing={placingOf(targets, pending)}
+        />
+      )}
       <Motion {...{ show, view, models, lifts, camera, level, isNight }} />
-      <Offers {...{ world, targets, quiet, selection, pending, aimed, colour, models }} />
+      <Offers {...{ view, world, targets, quiet, selection, pending, aimed, colour, models }} />
     </>
   )
 }
@@ -278,9 +293,11 @@ function RobberRim({
 
 const markItem = ({ edgeSpots, placeSpot }: World, target: BoardTarget): Item => {
   const key = `mark-${placeKey(target)}`
-  if (target.at !== 'edge') return { key, ...placeSpot(target), y: 0.012 }
+  // Around what stands there: a city is wider than the mark of an empty corner.
+  const scale = target.at !== 'hex' && isTaken(target) ? 1.5 : 1
+  if (target.at !== 'edge') return { key, ...placeSpot(target), y: 0.012, scale }
   const { x, z, turn } = edgeSpots[target.id]
-  return { key, x, z, turn, y: 0.012 }
+  return { key, x, z, turn, y: 0.012, scale }
 }
 
 function pieceItem(world: World, target: BoardTarget, colour: Colour): Item {
@@ -294,30 +311,46 @@ function pieceItem(world: World, target: BoardTarget, colour: Colour): Item {
 
 type OffersProps = Pick<
   SceneProps,
-  'targets' | 'quiet' | 'selection' | 'pending' | 'aimed' | 'colour' | 'models'
+  'view' | 'targets' | 'quiet' | 'selection' | 'pending' | 'aimed' | 'colour' | 'models'
 > & { world: World }
 const PIECES = ['road', 'settlement', 'city', 'robber'] as const
 
 /** Pale pieces where they may go, the whole piece under the mouse, a gold mark on the choice. */
 function Offers(props: OffersProps) {
-  const { world, targets, quiet, selection, pending, aimed, colour, models } = props
+  const { view, world, targets, quiet, selection, pending, aimed, colour, models } = props
   const chosen = pending ?? selection
   const { pale, whole, marks } = useMemo(() => {
     const isWhole = (target: BoardTarget) =>
       sameTarget(target, chosen) || (target.at !== 'hex' && placeKey(target) === aimed)
-    const offered = targets.filter(target => target.at !== 'hex')
+    const offered: BoardTarget[] = targets.filter(target => target.at !== 'hex')
     const pieces = [...targets, ...quiet].filter(isWhole)
     if (chosen && !pieces.some(target => sameTarget(target, chosen))) pieces.push(chosen)
     const marked: BoardTarget[] = targets.filter(target => target.at === 'hex')
     // On a phone a pale house is a few pixels, so a corner always has its mark.
-    marked.push(...offered.filter(({ at }) => at === 'corner' || offered.length <= FEW))
+    marked.push(
+      ...offered.filter(
+        target => target.at === 'corner' || offered.length <= FEW || isTaken(target)
+      )
+    )
     // The piece the robber leaves for stands beside the number, and the mark goes around its foot.
     if (chosen && !marked.some(target => sameTarget(target, chosen))) marked.push(chosen)
     return { pale: offered.filter(target => !isWhole(target)), whole: pieces, marks: marked }
   }, [targets, quiet, chosen, aimed])
 
+  const OwnGhost = models.own?.Ghost
+  const ownPale = pale.filter(isExpansionTarget)
+  const ownWhole = whole.filter(isExpansionTarget)
   return (
     <>
+      {OwnGhost && ownPale.length + ownWhole.length > 0 && (
+        <OwnGhost
+          view={view}
+          models={models}
+          colour={colour}
+          pale={ownPale.map(spotOf)}
+          whole={ownWhole.map(spotOf)}
+        />
+      )}
       {PIECES.map(piece => (
         <OfferedPieces
           key={piece}
@@ -335,6 +368,8 @@ function Offers(props: OffersProps) {
     </>
   )
 }
+
+const spotOf = ({ at, id, as }: ExpansionTarget) => ({ at, id, piece: pieceName(as) })
 
 interface OfferedPiecesProps {
   world: World
@@ -404,17 +439,23 @@ function Choice({
   const invalidate = useThree(state => state.invalidate)
   const start = useRef(0)
   const isStill = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, [])
-  const mark = MARKS[target.at === 'hex' ? 'robber' : target.at]
-  const { x, z, y, turn } =
-    target.at === 'hex'
-      ? { ...markItem(world, target), ...world.robberSpot(target.id) }
-      : markItem(world, target)
+  const isRobber = target.as === 'robber'
+  const mark = MARKS[isRobber ? 'robber' : target.at]
+  const {
+    x,
+    z,
+    y,
+    turn,
+    scale = 1,
+  } = isRobber
+    ? { ...markItem(world, target), ...world.robberSpot(target.id) }
+    : markItem(world, target)
   const group = useRef<{ scale: { setScalar: (scale: number) => void } }>(null)
   useFrame(({ clock }) => {
-    if (!isPending || isStill) return group.current?.scale.setScalar(1.12)
+    if (!isPending || isStill) return group.current?.scale.setScalar(1.12 * scale)
     if (!start.current) start.current = clock.elapsedTime
     const beat = Math.sin((clock.elapsedTime - start.current) * 4)
-    group.current?.scale.setScalar(1.12 + beat * 0.08)
+    group.current?.scale.setScalar((1.12 + beat * 0.08) * scale)
     invalidate()
   })
   return (

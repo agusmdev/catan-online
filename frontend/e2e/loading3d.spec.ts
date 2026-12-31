@@ -89,6 +89,8 @@ test('a file that breaks off is asked for again, and until then nobody sees the 
     new Set(['dice', 'pieces', 'terrain_a', 'terrain_b'])
   )
   expect(order.slice(first).filter(name => !['sea', 'hall'].includes(name))).toEqual([])
+  // Nor the pieces of any expansion: this game has none.
+  expect(line.asked.filter(path => path.includes('Scene3D'))).toEqual([])
 })
 
 test('without a part of the island the game goes on, flat', async ({ page, line }) => {

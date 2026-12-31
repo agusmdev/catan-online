@@ -7,6 +7,8 @@ export const placing = (terms: Terms) => {
   return {
     cancel: 'Cancelar',
     close: 'Cerrar',
+    /** To the step before, in a move of several. */
+    back: 'Volver',
     confirm: { road: 'Construir', settlement: 'Construir', city: 'Construir', robber: 'Mover' },
     confirmHere: {
       road: `Construir aquí ${road.the}`,
@@ -53,6 +55,9 @@ export const placing = (terms: Terms) => {
       city: `Construyendo ${city.the}…`,
       robber: `Moviendo ${robber.the}…`,
     },
+    /** For the pieces of an expansion. `action` is the button: "Construir aquí". */
+    here: (action: string) => `${action} aquí`,
+    sendingMove: 'Enviando tu jugada…',
     free: 'Gratis',
     cost: 'Cuesta',
     yields: 'Produce',

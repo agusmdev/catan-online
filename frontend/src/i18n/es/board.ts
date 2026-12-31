@@ -34,6 +34,18 @@ const sides = {
   nw: 'noroeste',
 }
 
+const runs = {
+  v: 'de norte a sur',
+  up: 'de suroeste a noreste',
+  down: 'de noroeste a sureste',
+}
+
+interface AtSea {
+  /** The nearest land, from `hex`, and where the place lies from it. */
+  hex: string
+  side: keyof typeof sides
+}
+
 interface Surroundings {
   /** Names of the hexes it touches, from `hex`. */
   hexes: string[]
@@ -77,9 +89,17 @@ export const board = (terms: Terms) => {
     corner: (place: Surroundings) => `${terms.corner.title} entre ${surroundings(place)}`,
     /** "Camino entre bosque 11 y mar, al noreste" */
     edge: (place: Surroundings) => `${terms.edge.title} entre ${surroundings(place)}`,
+    /** With no land beside it: "Camino en el mar, al sur de bosque 11". Takes the name of the hex. */
+    cornerAtSea: ({ hex, side }: AtSea) =>
+      `${terms.corner.title} en el mar, al ${sides[side]} de ${hex}`,
+    /** `run`: how it lies on the page. Beside the same land there may be several. */
+    edgeAtSea: ({ hex, side, run }: AtSea & { run: keyof typeof runs }) =>
+      `${terms.edge.title} en el mar, al ${sides[side]} de ${hex}, ${runs[run]}`,
     /** The name of a group of places the player may choose. */
     places: (piece: 'settlement' | 'city' | 'road' | 'robber') =>
       `Lugares para ${piece === 'robber' ? terms.robber.the : terms[piece].a}`,
+    /** The same for a piece of an expansion, with what it asks. */
+    placesFor: (ask: string) => `Lugares. ${ask}`,
     /** For the keyboard, with the group of places. */
     placesHint: 'Muévete con las flechas y elige con Enter.',
     /** How the board is drawn: the setting, and what happens when a device cannot do it. */

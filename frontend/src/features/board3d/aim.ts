@@ -1,10 +1,7 @@
-import { TOUCH, type BoardTarget } from '@/features/board/aim'
+import { reachOf, TOUCH, type BoardTarget } from '@/features/board/aim'
 import type { Point } from '@/features/board/geometry'
 import type { TableCamera } from './camera'
 import { placeHeight, type World } from './world'
-
-/** Part of the width of a hexagon within which a corner or an edge is meant. */
-const REACH = 0.24
 
 /** How far a point of the screen is from a target, in CSS pixels, or Infinity if it means another. */
 function distance(world: World, target: BoardTarget, at: Point, camera: TableCamera): number {
@@ -28,7 +25,7 @@ function distance(world: World, target: BoardTarget, at: Point, camera: TableCam
     const near = Math.min(0.75, Math.max(0.25, share))
     away = Math.hypot(at.x - a.x - near * along.x, at.y - a.y - near * along.y)
   }
-  return away <= Math.max(REACH * middle.w, TOUCH / 2) ? away : Infinity
+  return away <= Math.max(reachOf(target) * middle.w, TOUCH / 2) ? away : Infinity
 }
 
 /** The offered target nearest to a point of the screen, if the point is on or beside one. */

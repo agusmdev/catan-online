@@ -1,12 +1,20 @@
 import { memo, useId } from 'react'
 import { t } from '@/i18n/es'
-import type { Board, Colour, Hex } from '@/lib/engine/contract'
+import type { Board, Colour, Edge, Hex, PublicView } from '@/lib/engine/contract'
+import { partsOf } from '@/features/expansions/registry'
 import { cn } from '@/lib/utils'
 import { shadowOf, type Density, type SpriteName } from '@/lib/art'
 import { hexPath, layoutOf, placeKey, type Layout } from './geometry'
-import { placeName } from './names'
+import { placeName, placesLabel } from './names'
 import { boardStyle, Picture, Sprite, UNIT } from './Sprite'
-import { sameTarget, type BoardTarget } from './aim'
+import {
+  isExpansionTarget,
+  isTaken,
+  pieceName,
+  sameTarget,
+  type BoardTarget,
+  type ExpansionTarget,
+} from './aim'
 import { inReadingOrder, useTabStop } from './arrows'
 
 interface TargetsProps {
@@ -19,6 +27,8 @@ interface TargetsProps {
   /** Colour of the player who chooses. */
   colour: Colour
   density: Density
+  /** Only in a game with an expansion, which draws its own pieces. */
+  expanded: PublicView | null
 }
 
 const KINDS = ['settlement', 'city', 'road', 'robber'] as const
@@ -34,11 +44,12 @@ const LIFT = 0.06
  * group is one stop of the Tab key, and the arrows go from place to place: see ./arrows.
  */
 export const Targets = memo(function Targets(props: TargetsProps) {
-  const { board, targets, quiet, selection, pending, colour, density } = props
+  const { board, targets, quiet, selection, pending, colour, density, expanded } = props
   const hint = useId()
   const island = layoutOf(board)
   const { stopOf, handlers } = useTabStop(selection)
-  const groups = KINDS.map(kind => {
+  const kinds = new Set([...KINDS, ...targets.map(({ as }) => as)])
+  const groups = [...kinds].map(kind => {
     const offered = inReadingOrder(
       island,
       targets.filter(target => target.as === kind)
@@ -49,7 +60,7 @@ export const Targets = memo(function Targets(props: TargetsProps) {
       <div
         key={kind}
         role="group"
-        aria-label={t.board.places(kind)}
+        aria-label={placesLabel(expanded, kind)}
         aria-describedby={hint}
         className="animate-fade-in"
         {...handlers}
@@ -62,9 +73,10 @@ export const Targets = memo(function Targets(props: TargetsProps) {
             name={placeName(board, target)}
             selected={sameTarget(target, selection)}
             isStop={target === stop}
-            lit={offered.length <= FEW}
+            lit={offered.length <= FEW || isTaken(target)}
             colour={colour}
             density={density}
+            expanded={expanded}
           />
         ))}
       </div>
@@ -79,7 +91,14 @@ export const Targets = memo(function Targets(props: TargetsProps) {
             data-mark={placeKey(target)}
             className="group"
           >
-            <Mark island={island} target={target} state="quiet" colour={colour} density={density} />
+            <Mark
+              island={island}
+              target={target}
+              state="quiet"
+              colour={colour}
+              density={density}
+              expanded={expanded}
+            />
           </div>
         ))}
       </div>
@@ -95,6 +114,7 @@ export const Targets = memo(function Targets(props: TargetsProps) {
             state="pending"
             colour={colour}
             density={density}
+            expanded={expanded}
           />
         </div>
       )}
@@ -112,11 +132,12 @@ interface TargetProps {
   lit: boolean
   colour: Colour
   density: Density
+  expanded: PublicView | null
 }
 
 const Target = memo(
   function Target(props: TargetProps) {
-    const { island, target, name, selected, isStop, lit, colour, density } = props
+    const { island, target, name, selected, isStop, lit, colour, density, expanded } = props
     const { x, y } = island.placePoint(target)
     const size = CONTROL[target.at]
     return (
@@ -145,6 +166,7 @@ const Target = memo(
           state={selected ? 'selected' : lit ? 'lit' : 'offered'}
           colour={colour}
           density={density}
+          expanded={expanded}
         />
       </div>
     )
@@ -157,7 +179,9 @@ const Target = memo(
     a.lit === b.lit &&
     a.colour === b.colour &&
     a.density === b.density &&
+    a.expanded === b.expanded &&
     a.target.as === b.target.as &&
+    isTaken(a.target) === isTaken(b.target) &&
     sameTarget(a.target, b.target)
 )
 
@@ -169,7 +193,10 @@ interface MarkProps extends Omit<TargetProps, 'name' | 'selected' | 'isStop' | '
  * A pale piece where it may go, the whole piece under the mouse, and with a halo where the player
  * chose. While its move is on its way the piece already looks built and only the halo breathes.
  */
-function Mark({ island, target, state, colour, density }: MarkProps) {
+function Mark({ island, target, state, colour, density, expanded }: MarkProps) {
+  if (isExpansionTarget(target)) {
+    return <ExpansionMark {...{ island, target, state, colour, density, expanded }} />
+  }
   const { edgeRuns, placePoint, robberPoint } = island
   const isWhole = state === 'selected' || state === 'pending'
   const breath = state === 'pending' ? 'animate-breathe [animation-delay:400ms]' : undefined
@@ -219,6 +246,83 @@ function Mark({ island, target, state, colour, density }: MarkProps) {
       />
     </>
   )
+}
+
+/** The piece as its expansion draws it, and a gold line around its place where the base has a halo. */
+function ExpansionMark(props: Omit<MarkProps, 'target'> & { target: ExpansionTarget }) {
+  const { island, target, state, colour, density, expanded } = props
+  const Ghost = expanded?.expansion && partsOf(expanded.expansion).pieces?.Ghost
+  const isWhole = state === 'selected' || state === 'pending'
+  // HexMarks paints the offer of a hex, under the pieces.
+  if (!Ghost || (target.at === 'hex' && !isWhole)) return null
+  const { at, id } = target
+  return (
+    <>
+      {(isWhole || state === 'lit') && (
+        <Around
+          island={island}
+          target={target}
+          className={cn(!isWhole && 'opacity-60', state === 'pending' && 'animate-breathe')}
+        />
+      )}
+      <div
+        className={cn(
+          'transition-opacity duration-press group-data-aimed:opacity-100',
+          !isWhole && (state === 'quiet' ? 'opacity-0' : 'opacity-60')
+        )}
+      >
+        <Ghost
+          spot={{ at, id, piece: pieceName(target.as) }}
+          view={expanded}
+          colour={colour}
+          density={density}
+        />
+      </div>
+    </>
+  )
+}
+
+/** A gold line with ink on both sides, which shows on every terrain and on the sea. */
+function Around({
+  island,
+  target,
+  className,
+}: {
+  island: Layout
+  target: ExpansionTarget
+  className?: string
+}) {
+  const { at, id } = target
+  const wider = isTaken(target) ? 1.4 : 1
+  const shape = at === 'hex' ? outline(island, id, 0.83) : { d: roundPath(island, at, id, wider) }
+  return (
+    <svg
+      className={cn('absolute top-0 left-0 size-px overflow-visible fill-none', className)}
+      strokeLinejoin="round"
+    >
+      <path {...shape} className="stroke-ink" strokeWidth={14} />
+      <path {...shape} className="stroke-gold" strokeWidth={7} />
+    </svg>
+  )
+}
+
+/** Around a corner, or along an edge, in the pixels of the world. */
+function roundPath(
+  { cornerPoints, edgeEnds }: Layout,
+  at: 'corner' | 'edge',
+  id: Edge,
+  wider: number
+): string {
+  const [from, to] = at === 'corner' ? [cornerPoints[id], cornerPoints[id]] : edgeEnds[id]
+  const radius = (at === 'corner' ? 0.25 : 0.14) * wider * UNIT
+  const turn = at === 'corner' ? 0 : Math.atan2(to.y - from.y, to.x - from.x)
+  const side = { x: -Math.sin(turn) * radius, y: Math.cos(turn) * radius }
+  // The middle of an edge: its ends belong to the corners.
+  const point = (share: number, way: 1 | -1) =>
+    `${((from.x + (to.x - from.x) * share) * UNIT + side.x * way).toFixed(2)} ` +
+    ((from.y + (to.y - from.y) * share) * UNIT + side.y * way).toFixed(2)
+  const arc = `A${radius} ${radius} 0 0 0`
+  return `M${point(0.65, 1)} ${arc} ${point(0.65, -1)} L${point(0.35, -1)} ${arc} ${point(0.35, 1)} Z`
 }
 
 const outline = ({ hexCentres }: Layout, hex: Hex, scale: number) => ({

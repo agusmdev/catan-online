@@ -1,5 +1,10 @@
 /** Small questions about placing. The rules engine says what may go where: nothing here decides it. */
-import type { BoardTarget } from '@/features/board/aim'
+import {
+  isExpansionPiece,
+  isExpansionTarget,
+  type BoardTarget,
+  type ExpansionPiece,
+} from '@/features/board/aim'
 import { layoutOf } from '@/features/board/geometry'
 import { mapResources, totalOf } from '@/features/game/hand/resources'
 import { t } from '@/i18n/es'
@@ -10,15 +15,18 @@ import {
   type Move,
   type Resource,
   type SeatView,
-  type ViewPhase,
 } from '@/lib/engine/contract'
 import type { LegalLookup } from '@/lib/engine/legal-lookup'
+import { askedOf, expansionMove, expansionTargets, offersOf } from './expansion'
 
 export type BuildPiece = 'road' | 'settlement' | 'city'
-export type Piece = BuildPiece | 'robber'
+/** What a player may ask for in their turn. */
+export type WantedPiece = BuildPiece | ExpansionPiece
+export type Piece = WantedPiece | 'robber'
 
 /** The places the engine offers for a piece. */
-export function targetsFor(legal: LegalLookup, piece: Piece): BoardTarget[] {
+export function targetsFor(view: SeatView, legal: LegalLookup, piece: Piece): BoardTarget[] {
+  if (isExpansionPiece(piece)) return expansionTargets(view, legal.expansion, piece)
   switch (piece) {
     case 'road':
       return [...legal.roads.keys()].map(id => ({ at: 'edge', id, as: 'road' }))
@@ -32,14 +40,15 @@ export function targetsFor(legal: LegalLookup, piece: Piece): BoardTarget[] {
 }
 
 /** The move that puts the piece there, as the engine wrote it. */
-export function moveTo(legal: LegalLookup, target: BoardTarget): Move | undefined {
+export function moveTo(view: SeatView, legal: LegalLookup, target: BoardTarget): Move | undefined {
+  if (isExpansionTarget(target)) return expansionMove(view, legal.expansion, target)
   if (target.as === 'road') return legal.roads.get(target.id)
   if (target.as === 'settlement') return legal.settlements.get(target.id)
   if (target.as === 'city') return legal.cities.get(target.id)
   return legal.robberHexes.get(target.id)
 }
 
-/** Where a move puts a piece, or null for any other move. */
+/** Where a move of the base game puts a piece, or null for any other move. */
 export function targetOf(move: Move | null): BoardTarget | null {
   switch (move?.type) {
     case 'place_settlement':
@@ -57,7 +66,7 @@ export function targetOf(move: Move | null): BoardTarget | null {
   }
 }
 
-/** Whether the piece already stands there. */
+/** Whether the piece of the base game already stands there. */
 export function isOnBoard({ public: { buildings, roads, robber } }: SeatView, target: BoardTarget) {
   if (target.as === 'road') return roads[target.id] !== null
   if (target.as === 'robber') return robber === target.id
@@ -65,8 +74,8 @@ export function isOnBoard({ public: { buildings, roads, robber } }: SeatView, ta
 }
 
 /** The piece that the rules ask for in this phase, with no choice, or null. */
-export function askedPiece(phase: ViewPhase): Piece | null {
-  switch (phase.type) {
+export function askedPiece(view: SeatView): Piece | null {
+  switch (view.public.phase.type) {
     case 'setup_settlement':
       return 'settlement'
     case 'setup_road':
@@ -74,6 +83,8 @@ export function askedPiece(phase: ViewPhase): Piece | null {
       return 'road'
     case 'move_robber':
       return 'robber'
+    case 'expansion':
+      return askedOf(view)
     default:
       return null
   }
@@ -83,7 +94,7 @@ export function askedPiece(phase: ViewPhase): Piece | null {
  * Changes when the moment in which the player chose is over: another turn, phase or round, or one
  * of their pieces stands on the board. Trades and answers of others do not change it.
  */
-export function momentOf({ public: { phase, players, robber }, seat }: SeatView): string {
+export function momentOf({ public: { phase, players, robber, must_act }, seat }: SeatView): string {
   const { roads_left, settlements_left, cities_left } = players[seat]
   const turn =
     'turn' in phase
@@ -91,12 +102,25 @@ export function momentOf({ public: { phase, players, robber }, seat }: SeatView)
       : 'active' in phase
         ? `${phase.round}-${phase.active}`
         : 'start'
-  return [phase.type, turn, roads_left, settlements_left, cities_left, robber].join(' ')
+  const step = phase.type === 'expansion' ? [phase.phase.phase.type, must_act.includes(seat)] : []
+  return [phase.type, turn, roads_left, settlements_left, cities_left, robber, ...step].join(' ')
 }
 
+/**
+ * Changes when a move about a piece of the expansion is done: every such move shows in the part of the
+ * view that belongs to the expansion.
+ */
+export const expansionStateOf = ({ public: { expansion } }: SeatView) =>
+  expansion ? JSON.stringify(expansion) : ''
+
 /** Why a piece cannot be built now, in the words of the buy panel, or null when it can. */
-export function whyNot(view: SeatView, legal: LegalLookup, piece: BuildPiece): string | null {
-  if (targetsFor(legal, piece).length > 0) return null
+export function whyNot(view: SeatView, legal: LegalLookup, piece: Piece): string | null {
+  if (targetsFor(view, legal, piece).length > 0) return null
+  if (piece === 'robber') return null
+  if (isExpansionPiece(piece)) {
+    const offer = offersOf(view, legal.expansion).find(({ piece: offered }) => offered === piece)
+    return offer?.reason ?? t.hand.buy.noPlaceForIt
+  }
   const { roads_left, settlements_left, cities_left } = view.public.players[view.seat]
   const left = { road: roads_left, settlement: settlements_left, city: cities_left }
   const missing = mapResources(resource =>
