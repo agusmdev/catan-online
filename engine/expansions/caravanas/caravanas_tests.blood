@@ -501,7 +501,12 @@ priv fn nearly(mut state: State, points: u32) {
             state.buildings[corner] = .Some(Building { seat: 0, piece: .City })
         }
     }
-    state.longest_road = if state.public_points(0) + 2 <= points { .Some(0) } else { .None }
+    if state.public_points(0) + 2 <= points {
+        // The deck of the fixture starts with its knights.
+        for _i in 0..3u64 { let _ = state.deck.remove(0) ?? .Knight }
+        state.players[0].played.by[PlayableCard.Knight.index()] = 3
+        state.largest_army = .Some(0)
+    }
     for corner in 0..54u8 {
         if state.public_points(0) < points && state.buildings[corner].is_none() && corner_keeps_distance(state.buildings, corner) { state.buildings[corner] = .Some(Building { seat: 0, piece: .Settlement }) }
     }
