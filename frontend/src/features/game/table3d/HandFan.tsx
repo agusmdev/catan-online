@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { GameIcon } from '@/components/GameIcon'
 import { t } from '@/i18n/es'
 import {
   CARD_KIND_VALUES,
@@ -28,9 +29,11 @@ interface GroupProps {
   count?: number
   /** Its place in the fan, from the middle. */
   at: number
+  /** More kinds than five: where no name fits any more, on a phone, the sign takes its place. */
+  isCrowded?: boolean
 }
 
-function Group({ card, name, count, at }: GroupProps) {
+function Group({ card, name, count, at, isCrowded }: GroupProps) {
   const isResource = CARD_KIND_VALUES.some(kind => kind === card)
   const behind = Math.max(0, Math.min(BEHIND, (count ?? 1) - 1))
   return (
@@ -56,7 +59,7 @@ function Group({ card, name, count, at }: GroupProps) {
           count === 0 && '[&>img]:opacity-30 [&>img]:grayscale'
         )}
       >
-        <CardFace card={card} name={name} />
+        <CardFace card={card} name={name} isCrowded={isCrowded} />
       </span>
       {count !== undefined && (
         <span
@@ -73,11 +76,26 @@ function Group({ card, name, count, at }: GroupProps) {
 }
 
 /** The name is real text on a band of the frame's enamel; no picture holds words. */
-function CardFace({ card, name }: Pick<GroupProps, 'card'> & { name?: string }) {
+function CardFace({
+  card,
+  name,
+  isCrowded,
+}: Pick<GroupProps, 'card' | 'isCrowded'> & { name?: string }) {
   return (
     <>
       {isPicture(card) ? <PlainCard name={card} /> : <CardPicture card={card} />}
-      {name && <span className="t3-title text-sm leading-[1.1rem] tracking-tight">{name}</span>}
+      {name && (
+        <span className="t3-title text-sm leading-[1.1rem] tracking-tight">
+          {isCrowded ? (
+            <>
+              <span className="@max-[34rem]:hidden">{name}</span>
+              <GameIcon name={card as CardKind} className="mx-auto size-5 @min-[34rem]:hidden" />
+            </>
+          ) : (
+            name
+          )}
+        </span>
+      )}
     </>
   )
 }
@@ -185,6 +203,7 @@ export function HandFan({
                   card={resource}
                   name={t.game.resource[resource]}
                   count={countOf(resources, resource)}
+                  isCrowded={kinds.length > 5}
                   at={at(index)}
                 />
               </button>

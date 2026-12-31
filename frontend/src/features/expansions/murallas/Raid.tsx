@@ -23,7 +23,7 @@ export function Status({ view, names, me, brief, withSeats }: StatusProps) {
   const part = { view, names, me, all }
   if (brief) return <Brief {...part} />
   return (
-    <div className="space-y-3">
+    <div className={withSeats ? 'space-y-4' : 'space-y-2'}>
       {!withSeats && (
         <h2 className="flex items-center gap-2 font-sans text-base font-bold">
           <Sign name="raid" className="size-6" />
@@ -31,7 +31,7 @@ export function Status({ view, names, me, brief, withSeats }: StatusProps) {
         </h2>
       )}
       <Days day={all.raid.day} />
-      <Balance {...part} />
+      <Balance {...part} isWhole={withSeats} />
       <Shares {...part} />
       {me !== null && <Own {...part} me={me} />}
       {withSeats && (
@@ -120,27 +120,28 @@ const Number = ({
 )
 
 /** Strength against defence, and in words who would win. */
-function Balance({ all, view }: PartProps) {
+function Balance({ all, view, isWhole }: PartProps & { isWhole?: boolean }) {
   const { strength, attacks } = all.raid
   const defence = defenceOf(all)
   const holds = outcomeOf(view)?.holds ?? false
   return (
     <div>
       <p className="sr-only">{text.versus(strength, defence)}</p>
-      <div aria-hidden className="grid grid-cols-[1fr_auto_1fr] items-start gap-2">
-        <Number icon="raid" label={text.strength} value={strength} isStrong={!holds} />
-        <span className="pt-1 text-lg text-muted-foreground">{holds ? '≤' : '>'}</span>
-        <Number icon="wall" label={text.defence} value={defence} isStrong={holds} />
-      </div>
-      <p
-        className={cn(
-          'mt-1.5 rounded-sm border px-2 py-1 text-center font-bold',
-          holds ? 'border-success text-success' : 'border-link text-link'
-        )}
+      <div
+        className={cn('rounded-md border-2 px-2 py-1.5', holds ? 'border-success' : 'border-link')}
       >
-        {holds ? text.safe : text.danger}
-      </p>
-      <p className="mt-1 text-sm text-muted-foreground">{text.strengthOf(strength, attacks)}</p>
+        <div aria-hidden className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <Number icon="raid" label={text.strength} value={strength} isStrong={!holds} />
+          <span className="text-sm text-muted-foreground">{text.against}</span>
+          <Number icon="wall" label={text.defence} value={defence} isStrong={holds} />
+        </div>
+        <p className={cn('mt-0.5 text-center font-bold', holds ? 'text-success' : 'text-link')}>
+          {holds ? text.safe : text.danger}
+        </p>
+      </div>
+      {isWhole && (
+        <p className="mt-1 text-sm text-muted-foreground">{text.strengthOf(strength, attacks)}</p>
+      )}
     </div>
   )
 }
@@ -248,13 +249,17 @@ function Brief({ all, view, me }: PartProps) {
       >
         <Sign name="raid" className="size-4.5" />
         {strength}
-        <span className="px-0.5 font-normal">{holds ? '≤' : '>'}</span>
-        <Sign name="wall" className="size-4.5" />
+        <Sign name="wall" className="ml-1 size-4.5" />
         {defence}
+        <span className="ml-1">{holds ? text.holds : text.falls}</span>
       </span>
       {me !== null && (
-        <span aria-hidden className={cn('truncate', isSacked && 'font-bold text-link')}>
-          {text.ownShare(shares[me])}
+        <span
+          aria-hidden
+          className={cn('inline-flex items-center gap-1', isSacked && 'font-bold text-link')}
+        >
+          <Sign name="banner" className="size-4.5" />
+          {text.mine(shares[me])}
         </span>
       )}
     </span>

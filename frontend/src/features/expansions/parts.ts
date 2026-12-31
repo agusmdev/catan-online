@@ -257,6 +257,8 @@ export interface Expansion<Type extends ExpansionType> {
    * what they cannot pay now, and says why, as the prices do. `onPlace`: see `OwnCards`.
    */
   Shop?: ComponentType<{ play: Play; onPlace: (piece: string) => void }>
+  /** With it `Shop` has a tab of its own beside the pieces, for one that is as long as they are. */
+  shopTitle?: string
   cards?: CardParts
   ownCards?: OwnCards
   /** A die of its own, beside the two, if this event rolled it. */

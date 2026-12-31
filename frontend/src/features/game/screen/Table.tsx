@@ -441,6 +441,21 @@ export function Table({
     ? [...new Set(play?.legal?.expansion.map(({ move }) => move.move.type))].join()
     : ''
   const shop = Shop && play && <Shop play={play} onPlace={placeOwn} />
+  const withShop = (pieces: React.ReactNode) =>
+    shop && parts?.shopTitle ? (
+      <Tabs
+        label={t.hand.buy.title}
+        items={[
+          { value: 'pieces', label: t.hand.buy.pieces, content: pieces },
+          { value: 'shop', label: parts.shopTitle, content: shop },
+        ]}
+      />
+    ) : (
+      <>
+        {pieces}
+        {shop}
+      </>
+    )
 
   /** The buttons near the thumb, with a name for each set of them: see ActionBar. */
   const { shows, buttons } = ((): { shows: string; buttons: React.ReactNode } => {
@@ -802,18 +817,15 @@ export function Table({
                 ? {
                     name: costs?.open ? 'costs' : undefined,
                     title: t.hand.buy.title,
-                    content: (
-                      <>
-                        <CostBoard
-                          view={play.view}
-                          legal={play.moves}
-                          placing={null}
-                          busy={play.busy}
-                          onPlace={place}
-                          onMove={play.send}
-                        />
-                        {shop}
-                      </>
+                    content: withShop(
+                      <CostBoard
+                        view={play.view}
+                        legal={play.moves}
+                        placing={null}
+                        busy={play.busy}
+                        onPlace={place}
+                        onMove={play.send}
+                      />
                     ),
                     onClose: () => setCosts({ at: momentKey, open: false }),
                   }
@@ -883,14 +895,15 @@ export function Table({
         <>
           <Sheet open={sheet === 'build'} onOpenChange={closeSheet}>
             <SheetContent note={newsLine} title={t.hand.buy.title} description={guide?.task}>
-              <BuyPanel
-                view={play.view}
-                legal={play.moves}
-                busy={play.busy}
-                onPlace={place}
-                onMove={play.send}
-              />
-              {shop}
+              {withShop(
+                <BuyPanel
+                  view={play.view}
+                  legal={play.moves}
+                  busy={play.busy}
+                  onPlace={place}
+                  onMove={play.send}
+                />
+              )}
             </SheetContent>
           </Sheet>
           <Sheet open={sheet === 'cards'} onOpenChange={closeSheet}>

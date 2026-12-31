@@ -154,7 +154,7 @@ export const PLACED = ['masons', 'good_seam', 'new_route', 'levy', 'ambush'] as 
 
 function wordsOf(piece: string): PieceText {
   if (piece.startsWith(FROM)) return { ...text.march, ask: text.march.askTo }
-  if (piece.startsWith(ROUTE)) return { ...text.route, ask: text.route.askTo }
+  if (piece.startsWith(ROUTE)) return { ...text.newRoute, ask: text.newRoute.askTo }
   const branch = BRANCHES.find(other => siteOf(other) === piece)
   if (branch) return text.site(branch)
   switch (piece) {
@@ -163,7 +163,7 @@ function wordsOf(piece: string): PieceText {
     case 'good_seam':
       return text.seam
     case 'new_route':
-      return text.route
+      return text.newRoute
     default:
       return text[piece as keyof typeof ICON | 'yield' | 'withdraw' | 'masons' | 'levy' | 'ambush']
   }

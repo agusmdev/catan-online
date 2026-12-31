@@ -6,9 +6,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { words as text } from '../src/features/expansions/murallas/texts'
-import { t } from '../src/i18n/es'
-import { murallasSounds } from '../src/i18n/es/murallas-sounds'
+import { later, t } from '../src/i18n/es'
 import {
   authHeaders,
   createGuest,
@@ -24,6 +22,7 @@ import {
 } from './fixtures'
 import { deal, readState, sql, type State } from './support/game-state'
 
+const text = await later.murallas()
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: true })
 const actions = t.game.screen.actions
@@ -31,6 +30,11 @@ const actions = t.game.screen.actions
 const strip = (page: Page) =>
   page.getByRole('button', { name: new RegExp(`^${t.game.screen.guide(text.name)}`) })
 const openCards = (page: Page) => button(page, new RegExp(`^${text.hand.title}`)).click()
+
+const openBranches = async (page: Page) => {
+  await button(page, actions.build).click()
+  await page.getByRole('tab', { name: text.branch.title }).click()
+}
 
 // ---- Over the examples of the contract -------------------------------------------------------------
 
@@ -129,8 +133,8 @@ test.describe('every way through a screen ends in the move of the contract', () 
     page,
   }) => {
     await open(page, 'turno')
-    await button(page, actions.build).click()
     const { branch } = text
+    await openBranches(page)
     await button(page, branch.raiseNamed('fair', 1)).click()
     expect(await sent(page)).toEqual({ type: 'improve', branch: 'fair', site: null })
     await expect(page.getByText(branch.takes('watch'))).toBeVisible()
@@ -143,7 +147,7 @@ test.describe('every way through a screen ends in the move of the contract', () 
 
   test('a branch says why it cannot be raised', async ({ page }) => {
     await open(page, 'espera')
-    await button(page, actions.build).click()
+    await openBranches(page)
     await expect(page.getByText(text.branch.waits)).toHaveCount(3)
     await expect(button(page, text.branch.raiseNamed('fair', 1))).toBeDisabled()
   })
@@ -172,8 +176,8 @@ test.describe('every way through a screen ends in the move of the contract', () 
     const { places, asks } = gamePage(page)
     const origin = Number((await places.first().getAttribute('data-target'))?.split('-')[1])
     await places.first().press('Enter')
-    await expect(asks(text.piece.route.askTo)).toBeVisible()
-    await choose(page, text.piece.route.confirm)
+    await expect(asks(text.piece.newRoute.askTo)).toBeVisible()
+    await choose(page, text.piece.newRoute.confirm)
     expect(await sent(page)).toEqual({
       type: 'play_action',
       action: { type: 'new_route', origin, to: expect.any(Number) },
@@ -366,7 +370,7 @@ test.describe('what the screen shows', () => {
   }) => {
     const asked: string[] = []
     page.on('request', request => asked.push(request.url()))
-    const { names } = murallasSounds(t.terms)
+    const { names } = await later.murallasSounds()
     await page.goto('/dev/sonidos')
     await expect(button(page, t.sound.dev.play(t.sound.dev.names.road))).toBeVisible()
     expect(asked.filter(url => /murallas.*\.mp3/.test(url))).toEqual([])

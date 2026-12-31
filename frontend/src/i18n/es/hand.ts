@@ -38,6 +38,8 @@ export const hand = (terms: Terms) => ({
 
   buy: {
     title: 'Construir y comprar',
+    /** The tab of what goes on the board, when an expansion has another beside it. */
+    pieces: 'Piezas',
     action: {
       road: 'Construir',
       settlement: 'Construir',

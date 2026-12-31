@@ -1,4 +1,3 @@
-import { lazy } from 'react'
 import { SheetIcon } from '@/features/game/hand/art'
 import type { MurallasRank } from '@/lib/engine/contract'
 import type { Expansion } from '../parts'
@@ -8,6 +7,8 @@ import { describe } from './describe'
 import { cardsOf, ICONS, isMinor, placeOf, soundOf } from './events'
 import { cardParts, murallasOf } from './facts'
 import { flat } from './flat'
+import { Guide } from './Guide'
+import { Status } from './Raid'
 import { pieces } from './pieces'
 import { SeatNote } from './SeatNote'
 import { DIE_FRAMES, faceSprite } from './signs'
@@ -15,9 +16,6 @@ import { pack } from './sounds'
 import { words } from './texts'
 
 const text = words
-/** Only its games and its rooms download them. */
-const Status = lazy(async () => ({ default: (await import('./Raid')).Status }))
-const Guide = lazy(async () => ({ default: (await import('./Guide')).Guide }))
 
 /**
  * Cities and their defence (contracts/murallas.md). The engine does not play it yet, so a game stops
@@ -82,6 +80,7 @@ export const murallas: Expansion<'murallas'> = {
   actor: ({ event }) => ('seat' in event ? event.seat : null),
   EventIcon: ({ event: { event } }) => <SheetIcon name={ICONS[event.type]} />,
   Shop: Branches,
+  shopTitle: text.branch.title,
   ownCards,
   cards: cardParts(text.branch.rate),
   isSpared: (view, seat) => !!murallasOf(view)?.safe.includes(seat),

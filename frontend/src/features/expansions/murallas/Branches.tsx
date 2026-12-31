@@ -19,7 +19,7 @@ import {
   takesLandmark,
 } from './facts'
 import { siteOf } from './pieces'
-import { Medal, Sign } from './signs'
+import { Medal } from './signs'
 import { words } from './texts'
 
 const text = words.branch
@@ -156,11 +156,7 @@ function Branch({
 /** The three branches: how far, what the next level costs and gives, and who holds the landmark. */
 export function Branches({ play, onPlace }: { play: Play; onPlace: (piece: string) => void }) {
   return (
-    <section aria-label={text.title} className="mt-2 border-t border-line-strong pt-2">
-      <h3 className="flex items-center gap-2 font-bold">
-        <Sign name="improve" className="text-muted-foreground" />
-        {text.title}
-      </h3>
+    <section aria-label={text.title}>
       <ul className="divide-y divide-line">
         {BRANCHES.map(branch => (
           <Branch key={branch} play={play} branch={branch} onPlace={onPlace} />

@@ -30,6 +30,7 @@ import { hand } from './es/hand'
 import { history } from './es/history'
 import { home } from './es/home'
 import { mareas } from './es/mareas'
+import { murallas } from './es/murallas'
 import { matchmaking } from './es/matchmaking'
 import { moderation } from './es/moderation'
 import { phrases } from './es/phrases'
@@ -68,6 +69,7 @@ export function createCatalogue(words: TermWords) {
     history: history(terms),
     home: home(terms),
     mareas: mareas(terms),
+    murallas: murallas(terms),
     matchmaking: matchmaking(terms),
     moderation: moderation(terms),
     phrases: phrases(terms),
@@ -85,3 +87,9 @@ export function createCatalogue(words: TermWords) {
 }
 
 export const t = createCatalogue(termWords)
+
+/** Parts of the catalogue that only some pages need. Each is a file that comes when it is asked for. */
+export const later = {
+  murallas: async () => (await import('./es/murallas-game')).wallsAndBanners(t.terms),
+  murallasSounds: async () => (await import('./es/murallas-sounds')).murallasSounds(t.terms),
+}
