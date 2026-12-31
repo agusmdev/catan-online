@@ -60,7 +60,9 @@ The choice goes from the room (`RoomSettings.expansion`) to `games.expansion` an
 | `SeatNote` | What belongs to a player, on their plate and in its details |
 | `cards` | Kinds of card beyond the resources, and what changes about cards: the price of a road, what a building gives, rates with the supply. The hand, the bank, the trades, the discard and the log show every kind that `kindsOf` names |
 | `Layer`, `flat` | The flat board: what lies on the tiles and on the roads, what stands among the buildings or over them (`Above`), and other pictures for a road or a building. `flat.art` names its sheet in `assets/pack` |
-| `describe`, `placeOf`, `cardsOf`, `drawnOf`, `isNews`, `isMinor`, `sound` | The board in words, the ring of the replay, cards that fly, a card in place of the dice, news for the line over the hand, news that can wait, and its sounds |
+| `describe`, `placeOf`, `cardsOf`, `drawnOf`, `isMinor`, `sound` | The board in words, the ring of the replay, cards that fly, a card in place of the dice, news that can wait, and its sounds |
+| `newsOf` | What one move meant for the reader, in one text made from all its events: the line over the hand says it for some seconds. That line is about the robber after a 7, so what must not be missed also stands in `Status` for a while, as the last attack of Murallas does |
+| `resultOf` | What a player had at the end beside their points, in the results. The page of a finished game has only the statistics of the server and loads no expansion: `features/game/end/` |
 
 What a board needs to know is plain data in one place (`thingsOf` in `caravanas/things.ts`), so that the flat board, the 3D board and the words cannot disagree. An expansion with `flat` and no 3D board is always played flat. What takes the place of a tile, a road or a building of the base game is `flat.road` and `flat.building` on the flat board, and `land`, `road` and `building` of `Scene3D` on the table.
 

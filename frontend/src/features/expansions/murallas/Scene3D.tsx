@@ -21,7 +21,6 @@ import { worldOf } from '@/features/board3d/world'
 import type { PublicView, Seat } from '@/lib/engine/contract'
 import type { Ghost3DProps, Layer3DProps, PieceSpot, Scene3D } from '../parts'
 import { citiesOf, isHome, murallasOf, siegeOf } from './facts'
-import { FROM } from './flat'
 import {
   bannerKey,
   changedBanners,
@@ -32,6 +31,7 @@ import {
   waveOf,
 } from './movements3d'
 import { offeredRank } from './pieces'
+import { FROM } from './places'
 import {
   bannerStand,
   clearedOf,

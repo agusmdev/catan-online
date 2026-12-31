@@ -79,6 +79,8 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
     scouts: 'Exploradores',
   }
   const rankName = (rank: number) => ['', 'patrulla', 'compañía', 'hueste'][rank] ?? ''
+  /** "tu ciudad" or "la ciudad de Ana" */
+  const cityOf = (who: Who) => (who.me ? `tu ${city.one}` : `la ${city.one} de ${who.name}`)
   /** "de Ana" or "tuyo" */
   const of = (who: Who) => (who.me ? 'tuyo' : `de ${who.name}`)
   const raidName = capitalize(raid.the)
@@ -123,14 +125,19 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
       /** What another round or a 7 does. */
       next: (left: number, hasTarget: boolean) =>
         left > 1
-          ? `Faltan ${number(left)}. Avanza por ronda y con un 7.`
+          ? `Ataca en ${days(left)}: 1 por ronda o 7.`
           : hasTarget
             ? 'Con otra ronda o un 7, ataca.'
             : 'Con otra ronda o un 7, pasa de largo.',
       nextShort: (left: number, hasTarget: boolean) =>
         left > 1 ? 'Ronda o 7: +1' : `Ronda o 7: ${hasTarget ? 'ataca' : 'pasa'}`,
-      goesFor: (who: Who) =>
-        `Va por ${who.me ? `tu ${city.one}` : `la ${city.one} de ${who.name}`}`,
+      goesFor: (who: Who) => `Va por ${cityOf(who)}`,
+      last: 'Último ataque',
+      /** On a phone, for some seconds after it. A long name is cut at its end, and never the numbers. */
+      resultShort: (who: Who, held: boolean, strength: number, value: number) =>
+        `${held ? 'Resistió' : 'Cayó'} (${number(strength)} contra ${number(value)}) ${cityOf(who)}`,
+      result: (who: Who, held: boolean, strength: number, value: number) =>
+        `${held ? 'Resistió' : 'Cayó'} ${cityOf(who)}: ${number(strength)} contra ${number(value)}`,
       nobody: `No señaló ninguna ${city.one}: pasa de largo.`,
       nobodyShort: `Sin ${city.one} señalada`,
       home: `${raidName} se fue a casa.`,
@@ -158,6 +165,45 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
       strengthNote: `Su fuerza empieza en ${number(rules.firstStrength)} y sube 1 con cada ataque, hasta ${number(rules.topStrength)}.`,
       ambushed: `Le espera una emboscada: ${number(rules.ambush)} menos de fuerza.`,
       ground: `La ${city.one} está marcada con un cuervo, y su terreno con una línea roja. Ahí defienden los ${banner.many} de cualquiera.`,
+    },
+
+    /** What a move meant for the reader: the line over the hand says it for some seconds. */
+    news: {
+      attack: ({
+        owner,
+        laurel,
+        held,
+        strength,
+        defence: value,
+      }: {
+        owner: Who
+        laurel: Who | null
+        held: boolean
+        strength: number
+        defence: number
+      }) => {
+        const sum = `fuerza ${number(strength)} contra defensa ${number(value)}`
+        if (!held) {
+          const ruined = owner.me ? ' Queda en ruinas hasta que la repares.' : ''
+          return `Cayó ${cityOf(owner)}: ${sum}.${ruined}`
+        }
+        if (!laurel) return `Resistió ${cityOf(owner)}: ${sum}.`
+        const isOwn = laurel.me === owner.me && laurel.name === owner.name
+        const saved = isOwn ? '' : did(laurel, 'La salvaste tú y ', 'la salvó y ')
+        const wins = `${laurel.me ? 'ganas' : 'gana'} el laurel${laurel.me ? `: +${points(rules.laurelPoints)}` : ''}.`
+        const who = isOwn && !laurel.me ? `${laurel.name} ` : ''
+        return `Resistió ${cityOf(owner)}: ${sum}. ${capitalize(`${who}${saved}${wins}`)}`
+      },
+      named: `Ahora ${raid.the} va por tu ${city.one}.`,
+      bannerHome: `Tu ${banner.one} vuelve a tu ${supply.one}.`,
+      ended: (value: number) =>
+        `${raidName} se fue a casa. Ahora gana quien tenga ${points(value)} en su turno.`,
+      scouts: (who: Who, day: number) =>
+        `${who.name} proclamó ${edicts.scouts}: ${raid.the} pasa a la jornada ${number(day)}.`,
+      ambush: (who: Who, value: number) =>
+        `${who.name} proclamó ${edicts.ambush}: el ataque tendrá ${number(value)} menos de fuerza.`,
+      gift: (who: Who, card: Edict, taken: Amounts) =>
+        `${who.name} proclamó ${edicts[card]}: recibes ${resourceList(terms, taken)}.`,
     },
 
     /** What an edict left for the rest of the turn. */
@@ -293,10 +339,22 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
     seat: {
       title: 'Jugadores',
       laurels: (value: number) => count(value, { one: 'laurel', other: 'laureles' }),
-      bannersLeft: (value: number) =>
-        value > 0
-          ? `Le quedan ${banner.count(value)} por reclutar`
-          : `No le quedan ${banner.many} por reclutar`,
+      banners: (value: number) => `${banner.count(value)} en el tablero`,
+      /** For the results: "1 laurel, 1 ciudad próspera y 1 ciudad en ruinas". */
+      result: (had: { laurels: number; landmarks: number; thriving: number; ruins: number }) =>
+        listAnd([
+          ...(had.laurels ? [count(had.laurels, { one: 'laurel', other: 'laureles' })] : []),
+          ...(had.landmarks ? [landmark.count(had.landmarks)] : []),
+          ...(had.thriving
+            ? [
+                count(had.thriving, {
+                  one: `${city.one} próspera`,
+                  other: `${city.many} prósperas`,
+                }),
+              ]
+            : []),
+          ...(had.ruins ? [ruin.count(had.ruins)] : []),
+        ]),
       thriving: (value: number) =>
         count(value, { one: `${city.one} próspera`, other: `${city.many} prósperas` }),
       cities: `Las ${city.many}`,
@@ -353,16 +411,14 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
           ? `${raidName} llega a la jornada ${number(day)}.`
           : `${raidName} ${day < from ? 'retrocede' : 'avanza'} a la jornada ${number(day)} de ${number(rules.attackDay)}.`,
       raid_attacked: (who: Who, strength: number, value: number, held: boolean) =>
-        `${raidName} atacó ${who.me ? `tu ${city.one}` : `la ${city.one} de ${who.name}`}: fuerza ${number(strength)} contra defensa ${number(value)}. ${held ? 'Resistió' : 'Cayó'}.`,
+        `${raidName} atacó ${cityOf(who)}: fuerza ${number(strength)} contra defensa ${number(value)}. ${held ? 'Resistió' : 'Cayó'}.`,
       laurel_won: (who: Who) =>
         `${did(who, 'Ganaste', 'ganó')} un laurel por la defensa: ${points(rules.laurelPoints)}.`,
       city_ruined: (who: Who) =>
         `${who.me ? `Tu ${city.one}` : `La ${city.one} de ${who.name}`} quedó en ruinas.`,
       campaign_started: (campaign: number, target: Who | null) =>
         `Empieza la campaña ${number(campaign)}. ${raidName} ${
-          target === null
-            ? `no señala ninguna ${city.one}`
-            : `va por ${target.me ? `tu ${city.one}` : `la ${city.one} de ${target.name}`}`
+          target === null ? `no señala ninguna ${city.one}` : `va por ${cityOf(target)}`
         }.`,
       raid_ended: (value: number) =>
         `${raidName} se fue a casa. Ahora gana quien tenga ${points(value)} en su turno.`,
@@ -375,7 +431,7 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
       ideas: {
         workshops: {
           title: 'Los talleres hacen cartas nuevas',
-          text: `Cada ${city.one} hace 1 ${good.one} por turno. Pagas 1 de ${terms.wood.one} y 1 carta de su terreno: ${terms.brick.one} da ${terms.tile.one}, ${terms.wheat.one} da ${terms.ale.one} y ${terms.ore.one} da ${terms.steel.one}.`,
+          text: `Cada ${city.one} hace 1 ${good.one} por turno. Pagas 1 de ${terms.wood.one} y 1 carta de su terreno: ${terms.brick.one} da ${terms.tile.one}, ${terms.wheat.one} da ${terms.ale.one} y ${terms.ore.one} da ${terms.steel.one}. Las que tu terreno no da se consiguen con cambios.`,
         },
         quarters: {
           title: `Cada ${city.one} crece por su lado`,

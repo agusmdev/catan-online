@@ -101,20 +101,6 @@ export function cardsOf(event: MurallasEvent): { seat: Seat; card: CardKind }[] 
   )
 }
 
-/** What the raid did, and whom it goes for next. */
-export function isNews(event: MurallasEvent, me: Seat): boolean {
-  switch (event.type) {
-    case 'raid_attacked':
-    case 'raid_ended':
-      return true
-    case 'laurel_won':
-    case 'city_ruined':
-      return event.seat === me
-    default:
-      return false
-  }
-}
-
 /** Said aloud only when there is time: another event of the same move says what counts. */
 const MINOR = new Set<MurallasEvent['type']>([
   'edict_opened',

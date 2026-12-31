@@ -1,6 +1,8 @@
 import { Crest } from '@/components/Crest'
 import { hexName } from '@/features/board/names'
 import { whoIs } from '@/features/game/status/names'
+import { useRecent } from '@/features/game/trade/useRecent'
+import { useIsLargeText } from '@/hooks/useSize'
 import type { MurallasView, PublicView } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 import type { Expansion } from '../parts'
@@ -14,6 +16,7 @@ import {
   type City,
   type Siege,
 } from './facts'
+import { lastAttack, type LastAttack } from './news'
 import { SeatFacts } from './SeatNote'
 import { QuarterSign, Sign } from './signs'
 import { RULES } from './rules'
@@ -24,17 +27,24 @@ const text = words.siege
 type StatusProps = React.ComponentProps<NonNullable<Expansion<'murallas'>['Status']>>
 interface PartProps extends Pick<StatusProps, 'view' | 'names' | 'me'> {
   all: MurallasView
+  /** The attack to tell about, or null when it is old news. */
+  last: LastAttack | null
 }
+/** So long the result of an attack stays beside the board. */
+const NEWS_MS = 12_000
 
 /** The raid beside the board: how near it is, for which city it comes, and what it would do today. */
-export function Status({ view, names, me, brief, withSeats }: StatusProps) {
+export function Status({ view, names, me, moves, brief, withSeats }: StatusProps) {
   const all = murallasOf(view)
+  const last = lastAttack(moves)
+  // A 7 may bring the attack, and then the line over the hand is about the robber.
+  const fresh = useRecent(last, NEWS_MS)
   if (!all) return null
-  const part = { view, names, me, all }
+  const part = { view, names, me, all, last: withSeats ? last : fresh }
   if (brief) return <Brief {...part} />
   const siege = siegeOf(view)
   return (
-    <div className="space-y-1.5">
+    <div className={withSeats || view.players.length <= 4 ? 'space-y-1.5' : 'space-y-0.5'}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h2 className="font-sans text-base font-bold">{text.title}</h2>
         {!isHome(all) && (
@@ -54,6 +64,7 @@ export function Status({ view, names, me, brief, withSeats }: StatusProps) {
           {siege ? <Attack {...part} siege={siege} isWhole={withSeats} /> : <p>{text.nobody}</p>}
         </>
       )}
+      {part.last && <Last {...part} last={part.last} />}
       <Now {...part} />
       {withSeats && <Everybody {...part} />}
     </div>
@@ -62,12 +73,15 @@ export function Status({ view, names, me, brief, withSeats }: StatusProps) {
 
 const isNear = (day: number) => day >= RULES.attackDay - 2
 
-/** The way of the raid: six days, and the raven on the one it is on. Day 0 is before the first. */
+/** The way of the raid: six days, and the raven, which walks to the one it is on. Day 0 is before the first. */
 function Track({ day, small }: { day: number; small?: boolean }) {
+  const tone = isNear(day) ? 'bg-vermilion text-on-vermilion' : 'bg-gold text-ink'
   return (
-    <span aria-hidden className={cn('flex items-center', small ? 'gap-[2px]' : 'gap-1')}>
+    <span
+      aria-hidden
+      className={cn('relative flex items-center', small ? 'h-[17px] gap-[2px] px-1' : 'gap-1')}
+    >
       {Array.from({ length: RULES.attackDay + 1 }, (_, step) => {
-        const isHere = step === day
         const isPast = step < day
         const isLast = step === RULES.attackDay
         return (
@@ -76,21 +90,30 @@ function Track({ day, small }: { day: number; small?: boolean }) {
             className={cn(
               'art grid shrink-0 place-items-center rounded-full border-[1.5px] border-quill',
               small ? 'size-[9px]' : 'h-7 min-w-0 flex-1',
-              (isPast || isHere) &&
-                (isNear(day) ? 'bg-vermilion text-on-vermilion' : 'bg-gold text-ink'),
-              small && isHere && 'size-[17px]',
+              isPast && tone,
               // The day of the attack has a mark of its own.
               isLast && 'rounded-[3px] border-link'
             )}
           >
-            {isHere ? (
-              <Sign name="raid" className={small ? 'size-[12px]' : 'size-5'} />
-            ) : (
-              !small && <span className={cn('text-sm', !isPast && 'text-foreground')}>{step}</span>
-            )}
+            {!small && <span className={cn('text-sm', !isPast && 'text-foreground')}>{step}</span>}
           </span>
         )
       })}
+      <span
+        className={cn(
+          'art absolute grid place-items-center rounded-full border-[1.5px] border-quill transition-transform duration-[450ms] ease-in-out motion-reduce:transition-none',
+          tone,
+          // As wide as one of the seven, and the gap between them is in the step.
+          small ? 'left-0 size-[17px]' : 'inset-y-0 left-0 w-[calc((100%-6*var(--spacing))/7)]'
+        )}
+        style={{
+          transform: small
+            ? `translateX(${day * 11}px)`
+            : `translateX(calc(${day} * (100% + var(--spacing))))`,
+        }}
+      >
+        <Sign name="raid" className={small ? 'size-[12px]' : 'size-5'} />
+      </span>
     </span>
   )
 }
@@ -131,17 +154,23 @@ function Attack({
 }: PartProps & { siege: Siege; isWhole?: boolean }) {
   const { city, strength, defence, holds, laurel } = siege
   const owner = whoIs(names, me, city.seat)
+  // Beside six plates there is no room: the end of the panel is what counts most, so it must fit.
+  const isTight = !isWhole && view.players.length > 4
   return (
     <div>
       <p className={cn('flex items-center gap-1.5 leading-tight font-bold', !isWhole && 'text-sm')}>
         <Crest colour={view.players[city.seat].colour} seal className="h-6" />
-        <span className="min-w-0 wrap-anywhere">{text.goesFor(owner)}</span>
+        {/* Beside the board every line counts, and the crest says who it is too. */}
+        <span className={cn('min-w-0', isWhole ? 'wrap-anywhere' : 'truncate')}>
+          {text.goesFor(owner)}
+        </span>
       </p>
-      {/* Beside six plates there is no room, and the board marks the city. */}
-      {(isWhole || view.players.length <= 4) && <Ground view={view} corner={city.corner} />}
+      {/* The board marks the city too. */}
+      {!isTight && <Ground view={view} corner={city.corner} />}
       <div
         className={cn(
-          'mt-1 rounded-md border-2 px-1.5 py-1',
+          'rounded-md border-2 px-1.5',
+          isTight ? 'mt-0.5' : 'mt-1 py-1',
           holds ? 'border-success' : 'border-link'
         )}
       >
@@ -152,7 +181,8 @@ function Attack({
         </div>
         <p
           className={cn(
-            'mt-1 text-center text-sm leading-tight font-bold',
+            'text-center text-sm leading-tight font-bold',
+            isTight ? 'truncate' : 'mt-1',
             holds ? 'text-success' : 'text-link'
           )}
         >
@@ -174,7 +204,12 @@ export const Ground = ({ view, corner }: { view: PublicView; corner: number }) =
 )
 
 /** Where the defence comes from, for who wants to know how to change it. */
-function Defence({ view, names, me, siege }: Omit<PartProps, 'all'> & { siege: Siege }) {
+function Defence({
+  view,
+  names,
+  me,
+  siege,
+}: Pick<PartProps, 'view' | 'names' | 'me'> & { siege: Siege }) {
   const { city, shares } = siege
   const all = murallasOf(view)
   const rows = [
@@ -207,6 +242,18 @@ function Defence({ view, names, me, siege }: Omit<PartProps, 'all'> & { siege: S
     </section>
   )
 }
+
+/** How the attack before this campaign went, and why. */
+const Last = ({ names, me, last }: Pick<PartProps, 'names' | 'me'> & { last: LastAttack }) => (
+  <p className="border-t border-line pt-1.5 text-sm leading-tight">
+    <span className="font-bold">{text.last}:</span>{' '}
+    {words.news.attack({
+      ...last,
+      owner: whoIs(names, me, last.seat),
+      laurel: last.laurel === null ? null : whoIs(names, me, last.laurel),
+    })}
+  </p>
+)
 
 /** What the edicts of the reader left for the rest of their turn. */
 function Now({ all, view, me }: PartProps) {
@@ -293,8 +340,9 @@ function CityLine({ view, city }: { view: PublicView; city: City }) {
 }
 
 /** Two lines for a phone: how near it is, and whose city would hold or fall. */
-function Brief({ all, view, names, me }: PartProps) {
+function Brief({ all, view, names, me, last }: PartProps) {
   const { campaign, day } = all.raid
+  const isLargeText = useIsLargeText()
   const siege = siegeOf(view)
   const left = RULES.attackDay - day
   if (isHome(all)) {
@@ -321,29 +369,45 @@ function Brief({ all, view, names, me }: PartProps) {
         <Track day={day} small />
         <span className="whitespace-nowrap">{text.brief(campaign, day)}</span>
       </span>
-      <span aria-hidden className="flex flex-wrap items-center gap-x-1.5">
-        {siege ? (
-          <span className={cn('inline-flex flex-wrap items-center gap-x-1 font-bold', tone)}>
-            <Crest colour={view.players[siege.city.seat].colour} seal className="h-4" />
-            <Sign name="raid" className="size-4" />
-            {siege.strength}
-            <Sign name="wall" className="size-4" />
-            {siege.defence}
-            <span>{siege.holds ? text.holds : text.falls}</span>
-            {siege.laurel !== null && (
-              <>
-                <Sign name="laurel" className="size-4" />
-                <Crest colour={view.players[siege.laurel].colour} seal className="h-4" />
-              </>
-            )}
-          </span>
-        ) : (
-          <span>{text.nobodyShort}</span>
-        )}
-        <span className={cn('whitespace-nowrap', left === 1 && 'font-bold text-link')}>
-          {text.nextShort(left, !!siege)}
+      {last ? (
+        <span
+          aria-hidden
+          className={cn('block truncate font-bold', last.held ? 'text-success' : 'text-link')}
+        >
+          {text.resultShort(whoIs(names, me, last.seat), last.held, last.strength, last.defence)}
         </span>
-      </span>
+      ) : (
+        // One line: when to expect it gives way, because the track over it says that too.
+        <span
+          aria-hidden
+          className={cn(
+            'flex flex-wrap items-center gap-x-1.5',
+            !isLargeText && 'h-[1.2rem] overflow-clip'
+          )}
+        >
+          {siege ? (
+            <span className={cn('inline-flex flex-wrap items-center gap-x-1 font-bold', tone)}>
+              <Crest colour={view.players[siege.city.seat].colour} seal className="h-4" />
+              <Sign name="raid" className="size-4" />
+              {siege.strength}
+              <Sign name="wall" className="size-4" />
+              {siege.defence}
+              <span>{siege.holds ? text.holds : text.falls}</span>
+              {siege.laurel !== null && (
+                <>
+                  <Sign name="laurel" className="size-4" />
+                  <Crest colour={view.players[siege.laurel].colour} seal className="h-4" />
+                </>
+              )}
+            </span>
+          ) : (
+            <span>{text.nobodyShort}</span>
+          )}
+          <span className={cn('whitespace-nowrap', left === 1 && 'font-bold text-link')}>
+            {text.nextShort(left, !!siege)}
+          </span>
+        </span>
+      )}
     </span>
   )
 }

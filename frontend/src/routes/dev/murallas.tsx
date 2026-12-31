@@ -1,14 +1,14 @@
 import { useRef, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
-import { goneOn, liveOf, loadExamples, stepsFor } from '@/features/expansions/murallas/dev/cases'
+import { goneOn, liveOf, stepsFor } from '@/features/expansions/murallas/dev/cases'
 import { MOMENTS, type Moment } from '@/features/expansions/murallas/dev/moments'
 import { RoomGuide } from '@/features/expansions/murallas/Guide'
+import { RULES } from '@/features/expansions/murallas/rules'
 import { LocalSteps, LocalStepsContext } from '@/features/game/motion/source'
 import { GameScreen, type GameActions } from '@/features/game/screen/GameScreen'
 import { t } from '@/i18n/es'
 import type { Move } from '@/lib/engine/contract'
-import { EngineContext } from '@/lib/engine/useLegalMoves'
 
 const text = t.dev.walls
 
@@ -54,6 +54,10 @@ function MurallasPage() {
       <div className="surface-vellum mt-6 rounded-md p-4">
         <RoomGuide />
       </div>
+      {/* For the spec that compares them with the engine. */}
+      <pre hidden data-testid="rules">
+        {JSON.stringify(RULES)}
+      </pre>
     </div>
   )
 }
@@ -80,23 +84,21 @@ function Sample({ moment, bare }: { moment: Moment; bare?: boolean }) {
     setLive({ ...live, game: { ...game, view, seq: step.seq, log: [...game.log, step] } })
   }
   return (
-    <EngineContext value={loadExamples}>
-      <LocalStepsContext value={steps}>
-        <GameScreen
-          live={live}
-          actions={actions}
-          corner={
-            !bare && (
-              <Button size="sm" variant="secondary" onClick={next}>
-                {text.next}
-              </Button>
-            )
-          }
-        />
-        <pre hidden data-testid="sent">
-          {JSON.stringify(sent)}
-        </pre>
-      </LocalStepsContext>
-    </EngineContext>
+    <LocalStepsContext value={steps}>
+      <GameScreen
+        live={live}
+        actions={actions}
+        corner={
+          !bare && (
+            <Button size="sm" variant="secondary" onClick={next}>
+              {text.next}
+            </Button>
+          )
+        }
+      />
+      <pre hidden data-testid="sent">
+        {JSON.stringify(sent)}
+      </pre>
+    </LocalStepsContext>
   )
 }

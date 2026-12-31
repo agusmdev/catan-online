@@ -99,7 +99,7 @@ Many players read with text at 200%. Every component and screen must work like t
 | `ease-out` | strong ease-out | Anything that enters or leaves |
 | `ease-in-out` | strong ease-in-out | Anything that moves across the screen |
 
-- Ready to use: `animate-fade-in`, `animate-pop-in`, `animate-sheet-in` and their `-out` pairs.
+- Ready to use: `animate-fade-in`, `animate-pop-in`, `animate-sheet-in` and their `-out` pairs. For a piece on the flat board: `animate-rise` when it gets stronger and `animate-go-home` when it leaves.
 - Common movement stays under 300 ms, toasts too (220 ms).
 - Animate only `transform` and `opacity`. Name the properties; never `transition-all`. Never `ease-in`.
 - Hover, tabs, counters and keyboard actions do not move.

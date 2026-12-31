@@ -1,16 +1,6 @@
-/**
- * Moments of a game of Murallas for /dev/murallas. The views and their legal moves in `examples.json`
- * follow contracts/murallas.md: they were made before the engine plays the expansion.
- */
+/** Moments of a game of Murallas for /dev/murallas. The rules engine says what may be done in each. */
 import { t } from '@/i18n/es'
-import type {
-  GameEvent,
-  LegalMoves,
-  MurallasEvent,
-  PublicView,
-  SeatView,
-  View,
-} from '@/lib/engine/contract'
+import type { GameEvent, MurallasEvent, PublicView, View } from '@/lib/engine/contract'
 import type { LiveGame } from '@/lib/socket/hooks'
 import type { GamePlayer, SeatMoveEvents } from '@/lib/socket/messages'
 import { murallasOf } from '../facts'
@@ -18,21 +8,7 @@ import { RULES } from '../rules'
 import json from './examples.json'
 import type { Moment } from './moments'
 
-const examples = json as unknown as Record<Moment, { view: View; legal: LegalMoves | null }>
-
-/** The example that a view goes on from. */
-const starts = new WeakMap<View, View>()
-
-/** In place of the rules engine: the moves that the example brings for its own view. */
-export const loadExamples = async () => ({
-  legal(view: SeatView) {
-    const start = starts.get(view) ?? view
-    const example = Object.values(examples).find(one => one.view === start)
-    return example?.legal
-      ? { type: 'ok' as const, legal: example.legal }
-      : { type: 'error' as const, error: { code: 'invalid_input' as const, rule: null } }
-  },
-})
+const views = json as unknown as Record<Moment, View>
 
 const AVATARS = ['lion', 'ship', 'oak', 'wolf', 'fox', 'owl'] as const
 
@@ -119,7 +95,6 @@ export function stepsFor(view: PublicView): GameEvent[][] {
 /** What these events leave on the table, for who looks at how it moves there. No rule is checked. */
 export function goneOn<Shown extends View>(before: Shown, events: readonly GameEvent[]): Shown {
   const view = structuredClone(before)
-  starts.set(view, starts.get(before) ?? before)
   const walls = murallasOf(view.public)
   if (!walls) return view
   const { quarters, landmarks, raid } = walls
@@ -187,7 +162,7 @@ export function goneOn<Shown extends View>(before: Shown, events: readonly GameE
 const SERVER_TIME = 1798394400000
 
 export function liveOf(moment: Moment, arrivedAt: number): LiveGame {
-  const { view } = examples[moment]
+  const view = views[moment]
   const log = (moment === 'tranquila' ? [] : stepsFor(view.public)).map(
     (events, index): SeatMoveEvents => ({ seq: index + 1, origin: 'player', events })
   )
