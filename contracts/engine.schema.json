@@ -2232,7 +2232,7 @@
         "results": {
           "type": "array",
           "items": {"$ref": "#/$defs/PlayerResult"},
-          "minItems": 3,
+          "minItems": 2,
           "maxItems": 6,
           "description": "Every player, in ascending order of seat (O-VIEW-7)."
         }
@@ -3473,7 +3473,7 @@
         "results": {
           "type": "array",
           "items": {"$ref": "#/$defs/PlayerResult"},
-          "minItems": 3,
+          "minItems": 2,
           "maxItems": 6,
           "description": "Every player, in ascending order of seat (O-VIEW-7)."
         }
@@ -3815,7 +3815,7 @@
         "deliveries": {
           "type": "array",
           "items": {"$ref": "#/$defs/Delivery"},
-          "minItems": 4,
+          "minItems": 3,
           "maxItems": 7,
           "description": "One per seat, ascending, then one for spectators. Send each only to the audience it names. There is no unredacted list. All have the same length, and the same item describes the same thing."
         }

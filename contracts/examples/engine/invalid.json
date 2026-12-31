@@ -505,19 +505,19 @@
   },
   {
     "why": "the order of the closed orders in a view (CF-INFO-1)",
-    "from": "View/caravanas_workshops.main.spectator.json",
+    "from": "View/caravanas_workshops_main.spectator.json",
     "at": "/public/expansion/table/closed",
     "set": []
   },
   {
     "why": "a rate of 6 coins as a price (CF-FAIR-1)",
-    "from": "State/caravanas_fair.main.json",
+    "from": "State/caravanas_fair_main.json",
     "at": "/expansion/table/prices/ore",
     "set": 6
   },
   {
     "why": "three raiders on a hex (CF-FIRE-2)",
-    "from": "State/caravanas_coast_fires.main.json",
+    "from": "State/caravanas_coast_fires_main.json",
     "at": "/expansion/table/raiders/0",
     "set": 3
   }

@@ -429,6 +429,23 @@ fn wild(mut luck: Luck) -> engine.CaravanasMove {
     }
 }
 
+/// What the server stores and what the browser gets survive the way through JSON, with the limits of the contract.
+fn reads_back(state: engine.State) fails { Broken } {
+    let text = text_of(state)
+    let r = engine.Reader { src: text }
+    let back = engine.State.read(mut r) catch { engine.Bad { .. } => fail Broken { what: "JSON: a state that cannot be read back" } }
+    must(back == state, "JSON: a state changes on the way")?
+    for seat in 0..state.players.len().to_u8() {
+        let view = engine.views_seat(state, seat)
+        let w = std.bytes.Bytes.with_capacity(8192)
+        view.write(mut w)
+        let written = w.to_str() ?? ""
+        let q = engine.Reader { src: written }
+        let seen = engine.SeatView.read(mut q) catch { engine.Bad { .. } => fail Broken { what: "JSON: a view that cannot be read back" } }
+        must(seen == view, "JSON: a view changes on the way")?
+    }
+}
+
 struct Played { seat: u8, move_: engine.Move, bytes: Vec<u8> }
 
 fn step(state: engine.State, one: Played) -> engine.Step {
@@ -545,12 +562,7 @@ fn game(seed: u64, only: Option<engine.CaravanasScenario>, shows: bool, traces: 
         book.agrees(engine.views_public(state))?
         let target = engine.expansion_points_to_win(choice)
         if state.phase.turn() is .Some(turn) { must((state.points(turn.active) >= target) == (state.phase is .Finished { .. }), "CF-WIN-2: the end and the points")? }
-        if log.len() % 40 == 0 {
-            let text = text_of(state)
-            let r = engine.Reader { src: text }
-            let back = engine.State.read(mut r) catch { engine.Bad { .. } => fail Broken { what: "JSON: a state that cannot be read back" } }
-            must(back == state, "JSON: a state changes on the way")?
-        }
+        if log.len() % 40 == 0 || state.phase is .Finished { .. } { reads_back(state)? }
     }
     let again = start
     for one in log { again = step(again, one).state.clone() }

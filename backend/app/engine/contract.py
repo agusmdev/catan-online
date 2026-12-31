@@ -1598,7 +1598,7 @@ class ViewPhaseFinished(TypedDict):
     # The winner (R-WIN-2).
     winner: Seat
     # Every player, in ascending order of seat (O-VIEW-7).
-    results: Annotated[list[PlayerResult], Field(min_length=3, max_length=6)]
+    results: Annotated[list[PlayerResult], Field(min_length=2, max_length=6)]
 
 
 # The phase in the state. Each one carries only its own data (rules.md section 14). Audience:
@@ -2522,7 +2522,7 @@ class EventGameFinished(TypedDict):
     # The winner.
     winner: Seat
     # Every player, in ascending order of seat (O-VIEW-7).
-    results: Annotated[list[PlayerResult], Field(min_length=3, max_length=6)]
+    results: Annotated[list[PlayerResult], Field(min_length=2, max_length=6)]
 
 
 # Every event that a spectator may receive. No variant can hold a hidden card. Audience:
@@ -2791,7 +2791,7 @@ class ApplyOk(TypedDict):
     # One per seat, ascending, then one for spectators. Send each only to the audience it names.
     # There is no unredacted list. All have the same length, and the same item describes the
     # same thing.
-    deliveries: Annotated[list[Delivery], Field(min_length=4, max_length=7)]
+    deliveries: Annotated[list[Delivery], Field(min_length=3, max_length=7)]
 
 
 # engine_view succeeded. Audience: `seat`.

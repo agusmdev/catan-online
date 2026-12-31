@@ -1518,7 +1518,7 @@ pub fn ApplyOutput.read(mut r: Reader) -> ApplyOutput fails { Bad } {
             let v_deliveries_item = Delivery.read(mut r)?
             v_deliveries.push(v_deliveries_item)
         }
-        if v_deliveries.len() < 4 { fail Bad {} }
+        if v_deliveries.len() < 3 { fail Bad {} }
         r.close(o)?
         return .Ok { state: v_state, deliveries: v_deliveries }
     }
@@ -2349,7 +2349,7 @@ pub fn PublicEvent.read(mut r: Reader) -> PublicEvent fails { Bad } {
             let v_results_item = PlayerResult.read(mut r)?
             v_results.push(v_results_item)
         }
-        if v_results.len() < 3 { fail Bad {} }
+        if v_results.len() < 2 { fail Bad {} }
         r.close(o)?
         return .GameFinished { winner: v_winner, results: v_results }
     }
@@ -2768,7 +2768,7 @@ pub fn ViewPhase.read(mut r: Reader) -> ViewPhase fails { Bad } {
             let v_results_item = PlayerResult.read(mut r)?
             v_results.push(v_results_item)
         }
-        if v_results.len() < 3 { fail Bad {} }
+        if v_results.len() < 2 { fail Bad {} }
         r.close(o)?
         return .Finished { turn: v_turn, winner: v_winner, results: v_results }
     }

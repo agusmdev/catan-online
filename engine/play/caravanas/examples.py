@@ -32,38 +32,46 @@ def traits(value, key=""):
 def name_of(kind, value):
     if kind in ("Move", "GameEvent"):
         return value[kind.removeprefix("Game").lower()][kind.removeprefix("Game").lower()]["type"]
-    shown = value if kind == "State" else value["public"]
-    phase = shown["phase"]
+    phase = value["phase"]
     place = phase["phase"]["phase"]["type"] if phase["type"] == "expansion" else phase["type"]
-    who = {"State": "", "View": ".spectator" if value.get("type") == "spectator" else ".owner"}[kind]
-    return f"{shown['expansion']['table']['type']}.{place}{who}"
+    return f"{value['expansion']['table']['type']}_{place}"
 
 
 def main():
-    seen, taken = {"Move": set(), "GameEvent": set(), "State": set(), "View": set()}, {}
+    seen, taken = {"Move": set(), "GameEvent": set(), "State": set()}, {}
+    owner, views = None, 0  # the state whose views come next
     for old in EXAMPLES.glob("*/caravanas_*.json"):
         old.unlink()
     for scenario in SCENARIOS:
         games = subprocess.run([ENGINE / "dist/play-caravanas", "1", "3", scenario, "show"], capture_output=True, text=True, check=True)
         for line in games.stdout.splitlines():
             kind, _, text = line.partition(" ")
-            if kind not in seen:
+            if kind not in (*seen, "View"):
                 continue
             value = json.loads(text)
-            if kind in ("State", "View"):
-                shown = value if kind == "State" else value["public"]
-                if shown["phase"]["type"] not in ("main", "expansion"):
+            if kind == "View":
+                # The two views of a state follow it: who must act, then a spectator.
+                if owner:
+                    who = "spectator" if value["type"] == "spectator" else "owner"
+                    # What a phase shows to who acts, and the table to everybody.
+                    if (who == "owner") == ("_main" not in owner and "_finished" not in owner):
+                        (EXAMPLES / "View" / f"caravanas_{owner}.{who}.json").write_text(text)
+                        views += 1
+                continue
+            if kind == "State":
+                owner = None
+                name = name_of(kind, value)
+                # The end of a duel is the only list of two results.
+                if value["phase"]["type"] not in ("main", "expansion") and name != "duel_finished":
                     continue
-                found = {name_of(kind, value).removesuffix(".owner").removesuffix(".spectator") if kind == "View" else name_of(kind, value)}
-                if kind == "View":  # what a phase shows to who acts, and the table to everybody
-                    acts = shown["phase"]["type"] == "expansion"
-                    if acts != (value["type"] == "seat"):
-                        continue
+                found = {name}
             else:
                 found = set(traits(value))
             if found <= seen[kind]:
                 continue
             seen[kind] |= found
+            if kind == "State":
+                owner = name
             taken.setdefault((kind, name_of(kind, value)), []).append(value)
     for (kind, name), values in taken.items():
         for i, value in enumerate(values):
@@ -78,7 +86,7 @@ def main():
             "expansion": {"type": "caravanas", "scenario": scenario, "variants": variants},
         }
         (EXAMPLES / "NewInput" / f"caravanas_{scenario}.json").write_text(json.dumps(call))
-    print(f"{sum(map(len, taken.values())) + len(SCENARIOS)} examples. Now run tools/contracts")
+    print(f"{sum(map(len, taken.values())) + views + len(SCENARIOS)} examples. Now run tools/contracts")
 
 
 main()
