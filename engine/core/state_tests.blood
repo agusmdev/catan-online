@@ -2,12 +2,12 @@ namespace engine
 
 test "cards that move keep the total (INV-1)" {
     let state = fixture_main()
-    state.receive(1, ResourceCounts { by: [1, 2, 0, 0, 3] })
+    state.receive(1, fixture_cards([1, 2, 0, 0, 3]))
     state.hand_over(1, 2, cards_of(.Ore, 2))
     state.pay(1, cards_of(.Brick, 1))
-    assert state.players[1].resources == ResourceCounts { by: [1, 1, 0, 0, 1] }
+    assert state.players[1].resources == fixture_cards([1, 1, 0, 0, 1])
     assert state.players[2].resources == cards_of(.Ore, 2)
-    assert state.supply == ResourceCounts { by: [18, 18, 19, 19, 16] }
+    assert state.supply == fixture_cards([18, 18, 19, 19, 16])
     assert state_is_sound(state)
 }
 
@@ -34,6 +34,16 @@ test "placement: the distance rule and connections (R-BLD-4 to R-BLD-6)" {
     state.roads[on] = .Some(0)
     assert !edge_joins_network(state.buildings, state.roads, 0, edge_between(.Small, 41, 46) ?? 99)
     assert road_possible(state, 0)
+}
+
+test "placement: no road goes on past a corner that is barred (R-BLD-4, R-BAN-9)" {
+    let state = fixture_main()
+    let on = edge_between(.Small, 36, 41) ?? 99
+    assert !edge_joins_network(state.buildings, state.roads, 0, on, [36]) && edge_joins_network(state.buildings, state.roads, 0, on, [41])
+    // An own building counts, whatever is barred.
+    assert edge_joins_network(state.buildings, state.roads, 0, edge_between(.Small, 31, 37) ?? 99, [31, 37])
+    // The base game bars nothing.
+    assert state.barred(0).is_empty() && views_public(state).barred(0).is_empty() && !state.takes_corner(36) && !state.takes_corner(36, .Some(1))
 }
 
 test "impossible states are refused, not trusted" {

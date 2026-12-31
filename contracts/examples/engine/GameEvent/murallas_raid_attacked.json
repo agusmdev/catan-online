@@ -1,0 +1,7 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "murallas",
+    "event": {"type": "raid_attacked", "strength": 7, "shares": [4, 2, 0], "held": false}
+  }
+}

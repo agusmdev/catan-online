@@ -14,7 +14,7 @@ pub fn production_told(s: Step) -> Vec<PublicEvent> {
 /// The fixture before the roll, with hands dealt from the supply.
 pub fn production_state(hands: [[u8; 5]; 4]) -> State {
     let state = fixture_state(.Roll(fixture_turn()))
-    for seat in 0..4u8 { state.receive(seat, ResourceCounts { by: hands[seat] }) }
+    for seat in 0..4u8 { state.receive(seat, fixture_cards(hands[seat])) }
     state
 }
 
@@ -40,14 +40,14 @@ test "R-PROD-1, R-PROD-3 and R-PROD-8: the total pays every player at once and t
     ]
     assert s.state.players[0].resources == cards_of(.Wood, 1) && s.state.players[1].resources == cards_of(.Wheat, 1)
     assert s.state.players[2].resources == NO_CARDS && s.state.players[3].resources == cards_of(.Wood, 1)
-    assert s.state.supply == ResourceCounts { by: [17, 19, 19, 18, 19] }
+    assert s.state.supply == fixture_cards([17, 19, 19, 18, 19])
     assert s.state.phase == .Main { turn: fixture_turn(), dice: [3, 5], trade: Trade.none() }
 }
 
 test "R-PROD-1: a 7 produces nothing" {
     let s = production_rolled(production_state([PRODUCTION_NONE; 4]), [6, 1])?
     assert production_told(s) == [.DiceRolled { seat: 0, dice: [6, 1] }]
-    assert s.state.supply == ResourceCounts { by: [19; 5] }
+    assert s.state.supply == fixture_cards([19; 5])
     assert s.state.phase == .MoveRobber { turn: fixture_turn(), cause: .Seven, resume: .Main([6, 1]) }
 }
 

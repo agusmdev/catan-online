@@ -34,7 +34,7 @@ SPRITES = ROOT / "assets/sprites"
 OUT = ROOT / "frontend/public/assets/art"
 MODULE = ROOT / "frontend/src/lib/art.ts"
 FONTS = ROOT / "frontend/public/fonts"
-ENGINE = ROOT / "engine/dist/engine.wasm"  # engine/verify.sh builds it
+ENGINE = ROOT / "engine/dist/browser.wasm"  # what a real game downloads. engine/verify.sh builds it
 BUILD = ROOT / "frontend/.output/public/assets"
 URL = "/assets/art"
 
@@ -60,7 +60,7 @@ AFTER_FIRST_VIEW = ["cards/*", "awards/*"]  # plus the dice
 SVG_LIMIT = {"cards": 4, "awards": 3, "avatars": 2.5, "crests": 2, "emblem": 1.5, "resources": 1, "icons": 4, "murallas": 4, "voyages": 2, "scenarios": 2.5}
 ART_LIMIT = {"1x": 380, "2x": 750}
 EXPANSION_LIMIT = {"1x": 230, "2x": 420}  # its sheet and its pictures, on top of the first view
-PART_LIMIT = {"fonts": 80, "engine.wasm": 300, "JavaScript and CSS": 700}
+PART_LIMIT = {"fonts": 80, "engine.wasm": 180, "JavaScript and CSS": 700}
 TOTAL_LIMIT = 3000
 
 

@@ -9,11 +9,13 @@ the points at the end and not when they were bought (O-VIEW-6, O-VIEW-7).
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from typing import Any, get_args
+from typing import Any, cast, get_args
 
 from app.engine.contract import (
     CaravanasEvent,
+    CardKind,
     ExpansionEvent,
+    MurallasEvent,
     PublicEvent,
     PublicView,
     Resource,
@@ -67,7 +69,13 @@ class _Seat:
 
     def total(self, kind: str) -> ResourceTotals:
         counts = self.cards[kind]
-        return ResourceTotals(**{resource: counts[resource] for resource in _RESOURCES})
+        # Goods without cards have no key, as in ``ResourceCounts``.
+        totals = {
+            kind: counts[kind]
+            for kind in get_args(CardKind)
+            if kind in _RESOURCES or counts[kind]
+        }
+        return cast("ResourceTotals", totals)
 
 
 def count(
@@ -139,7 +147,7 @@ def _count_cards(seats: list[_Seat], event: PublicEvent) -> None:
             seat = seats[event["seat"]]
             seat.supply_trades += 1
             seat.add("given_to_supply", {event["give"]: event["rate"]})
-            seat.add("got_from_supply", {event["get"]: 1})
+            seat.add("got_from_supply", {event["get"]: event.get("count", 1)})
         case "expansion":
             _count_expansion_cards(seats, event["event"])
 
@@ -161,6 +169,8 @@ def _count_expansion_cards(seats: list[_Seat], event: ExpansionEvent) -> None:
                 bought = event["event"]
                 card = {bought["resource"]: 1}
                 seats[bought["seat"]].add("got_from_supply", card)
+        case "murallas":
+            _count_murallas_cards(seats, event["event"])
 
 
 def _count_caravanas_cards(seats: list[_Seat], event: CaravanasEvent) -> None:
@@ -181,6 +191,20 @@ def _count_caravanas_cards(seats: list[_Seat], event: CaravanasEvent) -> None:
             seats[event["seat"]].add("given_to_supply", {event["resource"]: 1})
 
 
+def _count_murallas_cards(seats: list[_Seat], event: MurallasEvent) -> None:
+    match event["type"]:
+        case "cards_taken":
+            seats[event["seat"]].add("produced", event["cards"])
+        case "bartered":
+            got, gave = {event["get"]: event["count"]}, {event["give"]: event["count"]}
+            for number, given, received in (
+                (event["seat"], gave, got),
+                (event["victim"], got, gave),
+            ):
+                seats[number].add("given_to_players", given)
+                seats[number].add("got_from_players", received)
+
+
 def _count_points(points: list[int], event: PublicEvent) -> None:
     match event["type"]:
         # A city takes the place of a settlement, so each adds one.
@@ -195,6 +219,15 @@ def _count_points(points: list[int], event: PublicEvent) -> None:
             points[:] = [result["points"] for result in event["results"]]
 
 
+def _ruins_of(seat: int, end: PublicView) -> int:
+    """The cities that are worth 1 point less (R-RUIN-1)."""
+    part = end.get("expansion")
+    if part is None or part["type"] != "murallas":
+        return 0
+    owners = [end["buildings"][corner] for corner in part["ruins"]]
+    return sum(owner is not None and owner["seat"] == seat for owner in owners)
+
+
 def _seat_statistics(number: int, seat: _Seat, end: PublicView) -> SeatStatistics:
     pieces = Counter(
         building["piece"]
@@ -205,10 +238,11 @@ def _seat_statistics(number: int, seat: _Seat, end: PublicView) -> SeatStatistic
     if phase["type"] != "finished":
         raise ValueError("The game has not finished")
     result = phase["results"][number]
+    cities = 2 * pieces["city"] - _ruins_of(number, end)
     # What pieces, awards and cards of the base game do not explain.
     base = (
         pieces["settlement"]
-        + 2 * pieces["city"]
+        + cities
         + _AWARD_POINTS * (end["longest_road"] == number)
         + _AWARD_POINTS * (end["largest_army"] == number)
         + result["victory_point_cards"]
@@ -237,7 +271,7 @@ def _seat_statistics(number: int, seat: _Seat, end: PublicView) -> SeatStatistic
         ),
         points=PointSources(
             settlements=pieces["settlement"],
-            cities=2 * pieces["city"],
+            cities=cities,
             longest_road=_AWARD_POINTS if end["longest_road"] == number else 0,
             largest_army=_AWARD_POINTS if end["largest_army"] == number else 0,
             victory_point_cards=result["victory_point_cards"],

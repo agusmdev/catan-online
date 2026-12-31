@@ -1,0 +1,85 @@
+/// Banners (R-BAN).
+namespace engine
+
+/// Each player has this many (R-MUR-4).
+pub const MURALLAS_BANNERS: u8 = 4
+
+/// Whether a banner stands on the corner, where nobody settles then (R-BAN-10). With `against`: whether it blocks that
+/// seat, as it does everybody but its owner (R-BAN-9).
+pub fn murallas_takes_corner(banners: Vec<MurallasBanner>, corner: u8, against: Option<u8>) -> bool {
+    for one in banners {
+        if one.corner == corner { return against != .Some(one.seat) }
+    }
+    false
+}
+
+/// The banners of a player on the board.
+pub fn murallas_banners_of(banners: Vec<MurallasBanner>, seat: u8) -> u8 {
+    let count: u8 = 0
+    for one in banners {
+        if one.seat == seat { count += 1 }
+    }
+    count
+}
+
+/// The reserve, the corner and the cards (R-BAN-1). `levy` asks too, without the cards (R-CARD-12).
+///
+/// To do.
+pub fn murallas_recruit_check(_view: SeatView, _all: MurallasView, _corner: u8) -> Checks { murallas_unfinished() }
+
+/// Event: `banner_recruited`.
+///
+/// To do.
+pub fn murallas_recruit(mut _s: Step, _corner: u8) { murallas_unreachable() }
+
+/// The banner, its rank and the cards (R-BAN-2). `levy` asks too, without the cards (R-CARD-12).
+///
+/// To do.
+pub fn murallas_promote_check(_view: SeatView, _all: MurallasView, _corner: u8) -> Checks { murallas_unfinished() }
+
+/// Event: `banner_promoted`.
+///
+/// To do.
+pub fn murallas_promote(mut _s: Step, _corner: u8) { murallas_unreachable() }
+
+/// The resting banner and the card, which the first one in a turn does not cost with the ability of `watch` (R-BAN-3,
+/// R-BRANCH-3).
+///
+/// To do.
+pub fn murallas_rally_check(_view: SeatView, _all: MurallasView, _corner: u8) -> Checks { murallas_unfinished() }
+
+/// Event: `banner_rallied`.
+///
+/// To do.
+pub fn murallas_rally(mut _s: Step, _corner: u8) { murallas_unreachable() }
+
+/// The banner that can act, the way and the end (R-BAN-4 to R-BAN-6).
+///
+/// To do.
+pub fn murallas_march_check(_view: SeatView, _all: MurallasView, _origin: u8, _to: u8) -> Checks { murallas_unfinished() }
+
+/// Moves it. A displaced banner goes back to its owner, or withdraws, at once if it has one place and else after the
+/// phase `retreat` (R-BAN-7). Events: `banner_marched`, `banner_displaced`, `banner_dismissed` or `banner_retreated`.
+///
+/// To do.
+pub fn murallas_march(mut _s: Step, _origin: u8, _to: u8) { murallas_unreachable() }
+
+/// The banner that can act, on a corner of the robber's hex (R-BAN-8).
+///
+/// To do.
+pub fn murallas_chase_check(_view: SeatView, _all: MurallasView, _corner: u8) -> Checks { murallas_unfinished() }
+
+/// The banner rests, and `move_robber` follows with the cause `chase` and a return to `main`. Event: `robber_chased`.
+///
+/// To do.
+pub fn murallas_chase(mut _s: Step, _corner: u8) { murallas_unreachable() }
+
+/// The corner that the displaced banner can reach (R-BAN-7).
+///
+/// To do.
+pub fn murallas_retreat_check(_view: SeatView, _all: MurallasView, _corner: u8) -> Checks { murallas_unfinished() }
+
+/// It withdraws, and `main` goes on. Event: `banner_retreated`.
+///
+/// To do.
+pub fn murallas_retreat(mut _s: Step, _corner: u8) { murallas_unreachable() }

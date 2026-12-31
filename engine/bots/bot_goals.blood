@@ -22,7 +22,7 @@ pub fn bot_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
     sites.sort_by_key(|g| 0 - g.value * 12 / (12 + g.roads.to_i64() * 4))
     sites.truncate(BOT_SITES)
     let cities: Vec<BotGoal> = []
-    let extras = expansion_has_base_extras(view.public.choice())
+    let extras = expansion_has_base_extra(view.public.choice(), .LongestRoad)
     if me.cities_left > 0 && extras {
         for corner in 0..corners_on(b.frame) {
             if b.buildings[corner] != .Some(Building { seat: b.seat, piece: .Settlement }) { continue }
@@ -162,7 +162,7 @@ priv fn bot_route_goal(b: BotSight, view: SeatView) -> Option<BotGoal> {
         let best: u8 = 0
         let pick: u8 = 0
         for edge in 0..edges_on(b.frame) {
-            if net.roads[edge].is_some() || !edge_joins_network(b.buildings, net.roads, b.seat, edge) { continue }
+            if net.roads[edge].is_some() || !edge_joins_network(b.buildings, net.roads, b.seat, edge, b.barred) { continue }
             let length = bot_route_through(b, mut net, edge)
             if length > best {
                 best = length
@@ -177,7 +177,7 @@ priv fn bot_route_goal(b: BotSight, view: SeatView) -> Option<BotGoal> {
                 aim: .Route
                 roads: built
                 edge: first ?? pick
-                cost: ResourceCounts { by: [built, built, 0, 0, 0] }
+                cost: ResourceCounts { by: [built, built, 0, 0, 0, 0, 0, 0] }
                 points: 2
                 value: b.style.route_value
                 patience: bot_patience(b)

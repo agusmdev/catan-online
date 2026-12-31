@@ -28,7 +28,7 @@ priv fn mareas_test_main(scenario: MareasScenario) -> (State, u8) {
     let coast: u8 = 0
     while !(corner_on_land(state.board, coast) && expansion_starts_at(views_public(state), coast) && mareas_test_wet_edge(state, coast).is_some()) { coast += 1 }
     state.buildings[coast] = .Some(Building { seat: 0, piece: .Settlement })
-    state.receive(0, ResourceCounts { by: [5; 5] })
+    state.receive(0, fixture_cards([5; 5]))
     state.phase = .Main { turn: fixture_turn(), dice: [3, 5], trade: Trade.none() }
     (state, coast)
 }
@@ -235,7 +235,7 @@ test "R-MAR-10 to R-MAR-12: a ship leaves from a building, and the next one goes
     let state = made.0
     let edge = mareas_test_wet_edge(state, made.1) ?? 0
     let after = mareas_test_play(state, 0, .BuildShip(edge))?.state
-    assert after.players[0].resources == ResourceCounts { by: [4, 5, 4, 5, 5] }
+    assert after.players[0].resources == fixture_cards([4, 5, 4, 5, 5])
     assert after.tide().ships[edge] == .Some(0) && after.tide().fresh == [edge] && state_is_sound(after)
     assert fixture_answer(after, 0, mareas_test_do(.BuildShip(edge))) == "illegal_target R-MAR-11"
     let frame = frame_of(state.roads.len())
@@ -260,7 +260,7 @@ test "R-MAR-10 to R-MAR-42: the errors of build_ship come in the order of O-MOVE
     assert fixture_answer(state, 1, build) == "seat_may_not_act R-TURN-6"
     assert fixture_answer(state, 0, mareas_test_do(.BuildShip(200))) == "malformed_move O-MOVE-1"
     let poor = state.clone()
-    poor.pay(0, ResourceCounts { by: [5; 5] })
+    poor.pay(0, fixture_cards([5; 5]))
     assert fixture_answer(poor, 0, build) == "not_enough_cards R-MAR-10"
     let early = state.clone()
     early.phase = .Roll(fixture_turn())
@@ -400,8 +400,8 @@ test "R-MAR-41 to R-MAR-44: the corsair moves in place of the robber, guards its
     let made = mareas_test_main(.DosOrillas)
     let state = made.0
     state.phase = .MoveRobber { turn: fixture_turn(), cause: .Knight, resume: .Roll }
-    state.receive(1, ResourceCounts { by: [1, 0, 0, 0, 0] })
-    state.receive(2, ResourceCounts { by: [0, 2, 0, 0, 0] })
+    state.receive(1, fixture_cards([1, 0, 0, 0, 0]))
+    state.receive(2, fixture_cards([0, 2, 0, 0, 0]))
     let hex: u8 = 0
     while state.board.hexes[hex] != .Sea || state.tide().corsair == .Some(hex) { hex += 1 }
     let sides: Vec<u8> = [edge for edge in hex_edges(frame_of(state.roads.len()), hex)]
@@ -463,12 +463,12 @@ test "R-MAR-22: a fair gives what the supply has, and no more" {
     let made = mareas_test_fair()
     let state = made.0
     // Two ores are left; seat 3 holds the rest of the cards.
-    state.supply = ResourceCounts { by: [0, 0, 0, 0, 2] }
-    state.players[3].resources = ResourceCounts { by: [19, 19, 19, 19, 17] }
+    state.supply = fixture_cards([0, 0, 0, 0, 2])
+    state.players[3].resources = fixture_cards([19, 19, 19, 19, 17])
     state = fixture_play(state, 0, .RollDice, made.1.clone())?.state
     assert fixture_answer(state, 0, mareas_test_do(.ChooseGood(.Wood))) == "supply_empty R-MAR-22"
     let without = state.clone()
-    without.players[3].resources = ResourceCounts { by: [19; 5] }
+    without.players[3].resources = fixture_cards([19; 5])
     without.supply = NO_CARDS
     assert state_is_sound(state) && !state_is_sound(without)
     state = mareas_test_play(state, 0, .ChooseGood(.Ore))?.state
@@ -479,7 +479,7 @@ test "R-MAR-22: a fair gives what the supply has, and no more" {
 test "R-MAR-23: the default takes what the seat has least of" {
     let made = mareas_test_fair()
     let state = made.0
-    state.receive(0, ResourceCounts { by: [9, 9, 1, 9, 9] })
+    state.receive(0, fixture_cards([9, 9, 1, 9, 9]))
     state = fixture_play(state, 0, .RollDice, made.1.clone())?.state
     let list = legal_moves(views_seat(state, 0))
     assert list.moves.len() == 5 && list.default == .Some(.Expansion(.Mareas(.ChooseGood(.Wool))))

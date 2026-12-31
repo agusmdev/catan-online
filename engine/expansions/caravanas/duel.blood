@@ -72,7 +72,7 @@ pub fn duel_banish(mut s: Step) {
 
 pub fn duel_ask(mut s: Step, resource: Resource) {
     duel_spend(mut s, DUEL_COST_CARD)
-    s.state.receive(s.seat, cards_of(resource, 1))
+    s.state.receive(s.seat, cards_of(resource.card(), 1))
     s.tell_caravanas(.GiftTaken { seat: s.seat, resource, source: .Favours })
 }
 

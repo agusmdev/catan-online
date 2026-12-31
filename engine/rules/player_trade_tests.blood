@@ -1,9 +1,9 @@
 namespace engine
 
-priv const PLAYER_TRADE_WOOD: ResourceCounts = ResourceCounts { by: [1, 0, 0, 0, 0] }
-priv const PLAYER_TRADE_BRICK: ResourceCounts = ResourceCounts { by: [0, 1, 0, 0, 0] }
-priv const PLAYER_TRADE_TWO_ORE: ResourceCounts = ResourceCounts { by: [0, 0, 0, 0, 2] }
-priv const PLAYER_TRADE_TWO_KINDS: ResourceCounts = ResourceCounts { by: [2, 0, 1, 0, 0] }
+priv const PLAYER_TRADE_WOOD: ResourceCounts = fixture_cards([1, 0, 0, 0, 0])
+priv const PLAYER_TRADE_BRICK: ResourceCounts = fixture_cards([0, 1, 0, 0, 0])
+priv const PLAYER_TRADE_TWO_ORE: ResourceCounts = fixture_cards([0, 0, 0, 0, 2])
+priv const PLAYER_TRADE_TWO_KINDS: ResourceCounts = fixture_cards([2, 0, 1, 0, 0])
 
 /// Turn 1 of seat 0, who holds 1 wood. Seats 1 and 2 hold 2 ore and 1 brick each, and seat 3 nothing.
 priv fn player_trade_test_table() -> State {
@@ -144,7 +144,7 @@ test "O-TRADE-4 and R-TRADE-3: acceptances and proposals need the cards, offers 
     assert player_trade_test_ask(state, 3, .ProposeTrade { turn: 1, give: PLAYER_TRADE_BRICK, get: PLAYER_TRADE_WOOD }) == "not_enough_cards O-TRADE-4"
     assert player_trade_test_ask(state, 1, .ProposeTrade { turn: 1, give: PLAYER_TRADE_BRICK.plus(PLAYER_TRADE_BRICK), get: PLAYER_TRADE_WOOD }) == "not_enough_cards O-TRADE-4"
     assert player_trade_test_ask(state, 1, .ProposeTrade { turn: 1, give: PLAYER_TRADE_BRICK, get: cards_of(.Wood, 19) }) == "ok"
-    assert player_trade_test_ask(state, 0, .OfferTrade { give: ResourceCounts { by: [19, 19, 19, 0, 0] }, get: ResourceCounts { by: [0, 0, 0, 19, 19] } }) == "ok"
+    assert player_trade_test_ask(state, 0, .OfferTrade { give: fixture_cards([19, 19, 19, 0, 0]), get: fixture_cards([0, 0, 0, 19, 19]) }) == "ok"
 }
 
 test "O-MOVE-1: the turn and the terms come before the hand" {
@@ -225,7 +225,7 @@ test "O-TRADE-10: opponents and spectators get the same view and errors whether 
     let can = player_trade_test_accepted(player_trade_test_offered(player_trade_test_table(), PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?, 1, PLAYER_TRADE_WOOD, PLAYER_TRADE_BRICK)?
     let cannot = can.clone()
     cannot.players[0].resources = cards_of(.Wheat, 1)
-    cannot.supply = ResourceCounts { by: [19, 17, 19, 18, 15] }
+    cannot.supply = fixture_cards([19, 17, 19, 18, 15])
     assert state_is_sound(cannot)
     assert views_public(can) == views_public(cannot)
     for seat in [1u8, 2, 3] {

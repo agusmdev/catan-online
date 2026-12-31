@@ -59,6 +59,8 @@ start phases/run
 # Each build has a slot of its own: two in one slot cancel each other.
 start blood build engine --slot native --release --emit cdylib -o dist/libengine.so
 start blood build engine --slot wasm --release $wasm --emit cdylib -o dist/engine.wasm
+# What the page of a real game downloads. assets/pack --check weighs it.
+start blood build browser --slot verify-browser --release $wasm --emit cdylib -o dist/browser.wasm
 start blood build parity --slot parity-native --dev --emit cdylib -o dist/libparity.so
 start blood build parity --slot parity-wasm --release $wasm --emit cdylib -o dist/parity.wasm
 start blood build play.main --slot play --release -o dist/play
@@ -73,4 +75,6 @@ start recorded_games
 start voyages_games 1 3
 start voyages_games 4 3
 together
-echo "engine.wasm: $(stat -c %s dist/engine.wasm) bytes, $(gzip -9c dist/engine.wasm | wc -c) with gzip"
+for file in engine browser; do
+  echo "$file.wasm: $(stat -c %s "dist/$file.wasm") bytes, $(gzip -9c "dist/$file.wasm" | wc -c) with gzip"
+done

@@ -10,6 +10,7 @@ const EXPANSIONS: { [Type in ExpansionType]: () => Promise<Expansion<Type>> } = 
   mareas: async () => (await import('./mareas')).mareas,
   caravanas: async () => (await import('./caravanas')).caravanas,
   voyages: async () => (await import('./voyages')).voyages,
+  murallas: async () => (await import('./murallas')).murallas,
 }
 
 /** What a room may choose: the complete ones. See backend/app/modules/rooms/expansions.py. */

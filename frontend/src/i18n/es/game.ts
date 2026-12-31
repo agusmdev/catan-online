@@ -1,5 +1,5 @@
 import { listAnd, number, plural } from '../format'
-import type { ResourceCode, Terms } from '../terms'
+import type { CardCode, Terms } from '../terms'
 
 /** The game in progress: resources, pieces, cards, awards and turns. */
 export const game = (terms: Terms) => ({
@@ -31,7 +31,7 @@ export const game = (terms: Terms) => ({
     largest_army: terms.largest_army.title,
   },
   /** "2 de madera, 1 de lana y 3 de cereales" */
-  resources: (amounts: Partial<Record<ResourceCode, number>>) => resourceList(terms, amounts),
+  resources: (amounts: Partial<Record<CardCode, number>>) => resourceList(terms, amounts),
   screen: gameScreen(terms),
 })
 
@@ -99,12 +99,12 @@ const gameScreen = (terms: Terms) => ({
   },
 })
 
-const RESOURCE_ORDER: ResourceCode[] = ['wood', 'brick', 'wool', 'wheat', 'ore']
+const CARD_ORDER: CardCode[] = ['wood', 'brick', 'wool', 'wheat', 'ore', 'tile', 'ale', 'steel']
 
 /** "2 de madera y 1 de lana", in the usual order and without the zeros. */
-export function resourceList(terms: Terms, amounts: Partial<Record<ResourceCode, number>>) {
+export function resourceList(terms: Terms, amounts: Partial<Record<CardCode, number>>) {
   return listAnd(
-    RESOURCE_ORDER.filter(code => amounts[code]).map(
+    CARD_ORDER.filter(code => amounts[code]).map(
       code => `${number(amounts[code] ?? 0)} de ${terms[code].one}`
     )
   )

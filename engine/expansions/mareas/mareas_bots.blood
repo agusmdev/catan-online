@@ -191,7 +191,7 @@ priv fn mareas_bot_good(b: BotSight, view: SeatView) -> Resource {
     let pick: Resource = .Wood
     for resource in RESOURCE_ALL {
         if view.public.supply.by[resource.index()] == .None { continue }
-        let worth = bot_worth(b, goals, b.hand.plus(cards_of(resource, 1)))
+        let worth = bot_worth(b, goals, b.hand.plus(cards_of(resource.card(), 1)))
         if worth > best {
             best = worth
             pick = resource

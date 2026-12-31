@@ -37,6 +37,15 @@ pub fn corner_on_land(board: Board, corner: u8) -> bool {
     false
 }
 
+/// The pips of the numbers around a corner (O-TIME-2).
+pub fn corner_pips(board: Board, corner: u8) -> u32 {
+    let pips: u32 = 0
+    for hex in corner_hexes(frame_of(board.hexes.len()), corner) {
+        if board.hexes[hex] is .Land { number, .. } { pips += PIPS[number].to_u32() }
+    }
+    pips
+}
+
 /// Whether the edge has room for a road (R-BLD-3): nothing lies on it, and it is on land.
 pub fn State.takes_road(state: State, edge: u8) -> bool {
     state.roads[edge].is_none() && edge_on_land(state.board, edge) && !(state.expansion is .Some(part) && part.takes_edge(state.roads.len(), edge))
@@ -44,6 +53,17 @@ pub fn State.takes_road(state: State, edge: u8) -> bool {
 
 pub fn PublicView.takes_road(all: PublicView, edge: u8) -> bool {
     all.roads[edge].is_none() && edge_on_land(all.board, edge) && !(all.expansion is .Some(part) && part.takes_edge(all.roads.len(), edge))
+}
+
+/// The corners where something of an expansion stops the roads and routes of this seat, as a building of an opponent does.
+pub fn State.barred(state: State, seat: u8) -> Vec<u8> {
+    if state.expansion.is_none() { return [] }
+    [corner for corner in 0..state.buildings.len().to_u8() if state.takes_corner(corner, .Some(seat))]
+}
+
+pub fn PublicView.barred(all: PublicView, seat: u8) -> Vec<u8> {
+    if all.expansion.is_none() { return [] }
+    [corner for corner in 0..all.buildings.len().to_u8() if all.takes_corner(corner, .Some(seat))]
 }
 
 /// Whether one of the player's roads touches the corner (R-BLD-5).
@@ -55,14 +75,15 @@ pub fn corner_on_own_road(roads: [Option<u8>], seat: u8, corner: u8) -> bool {
 }
 
 /// Whether a road on the edge would join the player's own network (R-BLD-4). It does not look at the edge itself.
-pub fn edge_joins_network(buildings: [Option<Building>], roads: [Option<u8>], seat: u8, edge: u8) -> bool {
+/// `barred` has the corners where an expansion stops this seat.
+pub fn edge_joins_network(buildings: [Option<Building>], roads: [Option<u8>], seat: u8, edge: u8, barred: Vec<u8> = []) -> bool {
     for end in edge_corners(frame_of(roads.len()), edge) {
         let open = match buildings[end] {
             .Some(building) => {
                 if building.seat == seat { return true }
                 false
             }
-            .None => true
+            .None => !barred.contains(end)
         }
         if open && corner_on_own_road(roads, seat, end) { return true }
     }
@@ -73,8 +94,9 @@ pub fn edge_joins_network(buildings: [Option<Building>], roads: [Option<u8>], se
 pub fn road_possible(state: State, seat: u8) -> bool {
     if expansion_route_possible(state, seat) { return true }
     if pieces_on_board(state.buildings, state.roads, seat).roads >= PIECES.roads { return false }
+    let barred = state.barred(seat)
     for edge in 0..state.roads.len().to_u8() {
-        if state.takes_road(edge) && edge_joins_network(state.buildings, state.roads, seat, edge) { return true }
+        if state.takes_road(edge) && edge_joins_network(state.buildings, state.roads, seat, edge, barred) { return true }
     }
     false
 }

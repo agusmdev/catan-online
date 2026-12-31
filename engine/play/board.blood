@@ -17,11 +17,11 @@ pub const HEX_AT: [[u8; 6]; 19] = [
 /// Section 3: the coast, clockwise.
 const COAST: [u8; 30] = [3, 0, 4, 1, 5, 2, 6, 10, 15, 20, 26, 32, 37, 42, 46, 50, 53, 49, 52, 48, 51, 47, 43, 38, 33, 27, 21, 16, 11, 7]
 
-/// R-BLD-1, in the order wood, brick, wool, wheat, ore.
-pub const PRICE_ROAD: [u8; 5] = [1, 1, 0, 0, 0]
-pub const PRICE_SETTLEMENT: [u8; 5] = [1, 1, 1, 1, 0]
-pub const PRICE_CITY: [u8; 5] = [0, 0, 0, 2, 3]
-pub const PRICE_CARD: [u8; 5] = [0, 0, 1, 1, 1]
+/// R-BLD-1, in the order wood, brick, wool, wheat, ore, tile, ale, steel.
+pub const PRICE_ROAD: [u8; 8] = [1, 1, 0, 0, 0, 0, 0, 0]
+pub const PRICE_SETTLEMENT: [u8; 8] = [1, 1, 1, 1, 0, 0, 0, 0]
+pub const PRICE_CITY: [u8; 8] = [0, 0, 0, 2, 3, 0, 0, 0]
+pub const PRICE_CARD: [u8; 8] = [0, 0, 1, 1, 1, 0, 0, 0]
 
 /// R-BIG-1: whether this many players have the large board.
 pub fn many(state: engine.State) -> bool { state.players.len() > 4 }
@@ -183,7 +183,7 @@ const FIRST_PORTS: [[u8; 3]; 9] = [[0, 3, 255], [10, 15, 255], [26, 32, 255], [4
 
 /// R-FIX-5 for blue, red, orange and white: settlement, far end of its road, second settlement, far end of its road.
 const FIRST_PIECES: [[u8; 4]; 4] = [[31, 36, 40, 44], [39, 43, 9, 13], [19, 14, 17, 22], [41, 45, 29, 34]]
-const FIRST_HANDS: [[u8; 5]; 4] = [[0, 1, 0, 1, 1], [1, 0, 1, 1, 0], [0, 1, 1, 1, 0], [0, 2, 0, 1, 0]]
+const FIRST_HANDS: [[u8; 8]; 4] = [[0, 1, 0, 1, 1, 0, 0, 0], [1, 0, 1, 1, 0, 0, 0, 0], [0, 1, 1, 1, 0, 0, 0, 0], [0, 2, 0, 1, 0, 0, 0, 0]]
 
 priv fn land(terrain: u8, disc: u8) -> engine.HexContent {
     if terrain == 5 { .Desert } else { .Land { terrain: engine.RESOURCE_TERRAIN_ALL[terrain], number: disc } }
@@ -247,11 +247,11 @@ pub fn new_game(map: Island, config: engine.Config, entropy: Vec<u8>) -> engine.
     for _corner in map.roads_at { buildings.push(.None) }
     let roads: Vec<Option<u8>> = []
     for _edge in map.ends { roads.push(.None) }
-    let supply: [u8; 5] = [stack(large); 5]
+    let supply = stacks(large)
     let players: Vec<engine.PlayerState> = []
     let round: Vec<engine.FirstPlayerRoll> = []
     for seat in 0..config.colours.len().to_u8() {
-        let hand: [u8; 5] = [0; 5]
+        let hand: [u8; 8] = [0; 8]
         if fixed {
             let colour = config.colours[seat].index()
             let at = FIRST_PIECES[colour]
@@ -276,6 +276,12 @@ pub fn cards_of_kind(large: bool) -> [u8; 5] { if large { [20, 5, 3, 3, 3] } els
 
 /// R-COMP-5 and R-BIG-3.
 pub fn stack(large: bool) -> u8 { if large { 24 } else { 19 } }
+
+/// The full supply. These games have no goods (O-EXP-3).
+pub fn stacks(large: bool) -> [u8; 8] {
+    let each = stack(large)
+    [each, each, each, each, each, 0, 0, 0]
+}
 
 /// R-BIG-4: the coast of the large board, clockwise, and the positions that have a port.
 const LARGE_COAST: [u8; 38] = [

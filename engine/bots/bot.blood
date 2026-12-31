@@ -82,8 +82,8 @@ pub fn bot_step(goal: BotGoal) -> (Move, ResourceCounts) {
 
 /// The first of the trades with the supply that pay for something, if they do (R-TRADE-8 to R-TRADE-12).
 priv fn bot_supply_trade(b: BotSight, view: SeatView, cost: ResourceCounts) -> Option<Move> {
-    let get: Option<Resource> = .None
-    for resource in RESOURCE_ALL {
+    let get: Option<CardKind> = .None
+    for resource in BOT_KINDS {
         if b.hand.of(resource) < cost.of(resource) {
             if view.public.supply.by[resource.index()] == .None { return .None }
             get = .Some(resource)
@@ -91,9 +91,9 @@ priv fn bot_supply_trade(b: BotSight, view: SeatView, cost: ResourceCounts) -> O
     }
     let .Some(wanted) = get else { return .None }
     let rates = b.sides[b.seat].rates
-    let give: Option<Resource> = .None
+    let give: Option<CardKind> = .None
     let best: i64 = 0
-    for resource in RESOURCE_ALL {
+    for resource in BOT_KINDS {
         if resource == wanted { continue }
         let left = b.hand.of(resource).to_i64() - cost.of(resource).to_i64()
         let rate = rates[resource.index()]
@@ -115,10 +115,10 @@ priv fn bot_spare_card(b: BotSight, view: SeatView, goals: [BotGoal], goal: BotG
     let best = bot_worth(b, goals, b.hand) + 20
     let pick: Option<Move> = .None
     let rates = b.sides[b.seat].rates
-    for give in RESOURCE_ALL {
+    for give in BOT_KINDS {
         let rate = rates[give.index()].to_u8()
         if b.hand.of(give) < goal.cost.of(give) + rate { continue }
-        for get in RESOURCE_ALL {
+        for get in BOT_KINDS {
             if b.hand.of(get) >= goal.cost.of(get) || view.public.supply.by[get.index()] == .None { continue }
             let worth = bot_worth(b, goals, b.hand.minus(cards_of(give, rate)).plus(cards_of(get, 1)))
             if worth > best {

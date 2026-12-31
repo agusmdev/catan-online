@@ -3,6 +3,7 @@
  * nothing here knows more than the events that this viewer got.
  */
 import type {
+  CardKind,
   Award,
   Corner,
   DevelopmentCard,
@@ -15,6 +16,7 @@ import type {
   Seat,
 } from '@/lib/engine/contract'
 import { RESOURCE_VALUES } from '@/lib/engine/contract'
+import { isResource } from '@/features/game/hand/resources'
 import { produced, started, type Harvest, type MoveStep } from '@/features/game/motion/scenes'
 
 /** Something outside the island: a player (with a card: that pile of theirs), the bank, the deck. */
@@ -198,7 +200,9 @@ export function storyOf({ events, origin, view }: MoveStep, me: Seat | null) {
       }
       case 'theft_seen':
       case 'theft_hidden': {
-        const card = event.type === 'theft_seen' ? event.resource : null
+        // Goods have no picture yet: they pass face down.
+        const card =
+          event.type === 'theft_seen' && isResource(event.resource) ? event.resource : null
         const from: Anchor = { seat: event.victim, card: card ?? undefined }
         const to: Anchor = { seat: event.thief, card: card ?? undefined }
         papers.push({ kind: 'card', at, card, from, to, side: 1 })
@@ -208,15 +212,14 @@ export function storyOf({ events, origin, view }: MoveStep, me: Seat | null) {
       case 'cards_discarded':
         deal(cardsOf(event.cards), event.seat, null, 1)
         break
-      case 'supply_traded':
-        deal(
-          Array.from({ length: event.rate }, () => event.give),
-          event.seat,
-          null,
-          1
-        )
-        deal([event.get], null, event.seat, 1, 260)
+      case 'supply_traded': {
+        const { give, rate, get, count = 1 } = event
+        const some = (kind: CardKind, length: number) =>
+          isResource(kind) ? Array.from({ length }, () => kind) : []
+        deal(some(give, rate), event.seat, null, 1)
+        deal(some(get, count), null, event.seat, 1, 260)
         break
+      }
       case 'trade_completed':
         deal(cardsOf(event.give), event.seat, event.partner, 1)
         deal(cardsOf(event.get), event.partner, event.seat, 1, 110)

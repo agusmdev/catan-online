@@ -19,30 +19,30 @@ pub fn Book.of(state: engine.State, routes: [u8; 6]) -> Book { Book { state: sta
 priv fn Book.say(mut b: Book, move event: engine.PublicEvent) { b.heard.push(.All(event)) }
 
 /// Cards from the supply to a hand.
-priv fn Book.take(mut b: Book, seat: u8, cards: [u8; 5]) {
-    for i in 0..5u64 {
+priv fn Book.take(mut b: Book, seat: u8, cards: [u8; 8]) {
+    for i in 0..8u64 {
         b.state.supply.by[i] -= cards[i]
         b.state.players[seat].resources.by[i] += cards[i]
     }
 }
 
 /// Cards from a hand to the supply.
-priv fn Book.pay(mut b: Book, seat: u8, cards: [u8; 5]) {
-    for i in 0..5u64 {
+priv fn Book.pay(mut b: Book, seat: u8, cards: [u8; 8]) {
+    for i in 0..8u64 {
         b.state.players[seat].resources.by[i] -= cards[i]
         b.state.supply.by[i] += cards[i]
     }
 }
 
-priv fn Book.pass_on(mut b: Book, giver: u8, taker: u8, cards: [u8; 5]) {
-    for i in 0..5u64 {
+priv fn Book.pass_on(mut b: Book, giver: u8, taker: u8, cards: [u8; 8]) {
+    for i in 0..8u64 {
         b.state.players[giver].resources.by[i] -= cards[i]
         b.state.players[taker].resources.by[i] += cards[i]
     }
 }
 
-pub fn one_of(resource: u64) -> [u8; 5] {
-    let cards: [u8; 5] = [0; 5]
+pub fn one_of(resource: u64) -> [u8; 8] {
+    let cards: [u8; 8] = [0; 8]
     cards[resource] = 1
     cards
 }
@@ -72,7 +72,7 @@ pub fn Book.play(mut b: Book, map: Island, seat: u8, move_: engine.Move, entropy
             b.state.buildings[corner] = .Some(engine.Building { seat, piece: .Settlement })
             b.say(.SettlementBuilt { seat, corner, source: .Setup })
             if round == 2 {
-                let cards: [u8; 5] = [0; 5]
+                let cards: [u8; 8] = [0; 8]
                 for hex in map.hexes_at[corner] {
                     if hex != NOWHERE && yields(b.state.board.hexes[hex]) != NOWHERE { cards[yields(b.state.board.hexes[hex])] += 1 }
                 }
@@ -180,11 +180,11 @@ pub fn Book.play(mut b: Book, map: Island, seat: u8, move_: engine.Move, entropy
             b.heard.push(.Secret(.DevelopmentBoughtSeen { seat, card }))
         }
         .TradeSupply { give, rate, get } => {
-            let cards: [u8; 5] = [0; 5]
+            let cards: [u8; 8] = [0; 8]
             cards[give.index()] = rate
             b.pay(seat, cards)
             b.take(seat, one_of(get.index().to_u64()))
-            b.say(.SupplyTraded { seat, give, rate, get })
+            b.say(.SupplyTraded { seat, give, rate, get, count: .None })
         }
         .ConfirmTrade { seat: partner, give, get } => {
             b.pass_on(seat, partner, give.by)
@@ -253,7 +253,7 @@ priv fn Book.roll(mut b: Book, seat: u8, dice: [u8; 2]) {
         b.state.phase = if pending.len() == 0 { .MoveRobber { turn, cause: .Seven, resume: .Main(dice) } } else { .Discard { turn, dice, pending } }
         return
     }
-    let due: [[u8; 5]; 6] = [[0; 5]; 6]
+    let due: [[u8; 8]; 6] = [[0; 8]; 6]
     let hexes: Vec<u8> = []
     for hex in 0..b.state.board.hexes.len().to_u8() {
         let rolled = if b.state.board.hexes[hex] is .Land { number, .. } { number == total } else { false }
@@ -264,7 +264,7 @@ priv fn Book.roll(mut b: Book, seat: u8, dice: [u8; 2]) {
         }
     }
     let shortages: Vec<engine.Shortage> = []
-    for i in 0..5u64 {
+    for i in 0..8u64 {
         let all = due[0][i] + due[1][i] + due[2][i] + due[3][i] + due[4][i] + due[5][i]
         let there = b.state.supply.by[i]
         if all <= there { continue }
@@ -274,7 +274,7 @@ priv fn Book.roll(mut b: Book, seat: u8, dice: [u8; 2]) {
             if due[one][i] == all { only = .Some(one) }
             due[one][i] = if only == .Some(one) { there } else { 0 }
         }
-        shortages.push(engine.Shortage { resource: engine.RESOURCE_ALL[i], supply: there, receiver: only })
+        shortages.push(engine.Shortage { resource: engine.CARD_KIND_ALL[i], supply: there, receiver: only })
     }
     let gains: Vec<engine.Gain> = []
     for one in 0..seats_of(b.state) {
@@ -302,7 +302,7 @@ priv fn Book.card_played(mut b: Book, seat: u8, card: engine.PlayableCard, kind:
 /// O-RAND-5: the victim's cards in order, and the one that is drawn.
 priv fn Book.steal(mut b: Book, thief: u8, victim: u8, mut dice: Dice) {
     let cards: Vec<u64> = []
-    for i in 0..5u64 {
+    for i in 0..8u64 {
         for _n in 0..b.state.players[victim].resources.by[i] { cards.push(i) }
     }
     if cards.is_empty() {
@@ -311,7 +311,7 @@ priv fn Book.steal(mut b: Book, thief: u8, victim: u8, mut dice: Dice) {
     }
     let taken = cards[dice.draw(cards.len())]
     b.pass_on(victim, thief, one_of(taken))
-    b.heard.push(.Secret(.TheftSeen { thief, victim, resource: engine.RESOURCE_ALL[taken] }))
+    b.heard.push(.Secret(.TheftSeen { thief, victim, resource: engine.CARD_KIND_ALL[taken] }))
 }
 
 /// O-TRADE-1 to O-TRADE-3 and O-TRADE-9.
@@ -435,6 +435,8 @@ pub fn Book.deliveries(b: Book) -> Vec<engine.Delivery> {
                     let mine = match event {
                         .TheftSeen { thief, victim, .. } => seat == thief || seat == victim
                         .DevelopmentBoughtSeen { seat: buyer, .. } => seat == buyer
+                        .ExpansionSecret { event: .Murallas { event: .ActionDrawn { seat: owner, .. } } } => seat == owner
+                        .ExpansionSecret { event: .Murallas { event: .ActionSold { seat: owner, .. } } } => seat == owner
                     }
                     if mine { .Secret(event) } else { .Public(for_others(event)) }
                 }
@@ -453,5 +455,10 @@ priv fn for_others(event: engine.SecretEvent) -> engine.PublicEvent {
     match event {
         .TheftSeen { thief, victim, .. } => .TheftHidden { thief, victim }
         .DevelopmentBoughtSeen { seat, .. } => .DevelopmentBoughtHidden(seat)
+        .ExpansionSecret { event: .Murallas { event: .ActionDrawn { seat, card } } } => .Expansion(.Murallas(.ActionDrawnHidden { seat, branch: branch_of(card) }))
+        .ExpansionSecret { event: .Murallas { event: .ActionSold { seat, card } } } => .Expansion(.Murallas(.ActionSoldHidden { seat, branch: branch_of(card) }))
     }
 }
+
+/// Five kinds of each branch, in the order of the contract (murallas.md section 9).
+priv fn branch_of(card: engine.MurallasActionCard) -> engine.MurallasBranch { if card.index() < 5 { .Works } else if card.index() < 10 { .Fair } else { .Watch } }

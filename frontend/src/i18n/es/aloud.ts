@@ -1,8 +1,8 @@
 import { count } from '../format'
-import type { ResourceCode, Terms } from '../terms'
+import type { CardCode, Terms } from '../terms'
 import { resourceList } from './game'
 
-type Amounts = Partial<Record<ResourceCode, number>>
+type Amounts = Partial<Record<CardCode, number>>
 
 /** What only a screen reader says during a game: features/game/aloud/. The rest is in `status.event`. */
 export const aloud = (terms: Terms) => {
