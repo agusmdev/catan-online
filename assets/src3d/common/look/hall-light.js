@@ -8,9 +8,10 @@ export const CAMERA = { fov: 32, tilt: 40 } // degrees; tilt 0 looks straight do
 /**
  * data: the content of hall_light.json. environment: an equirectangular texture, the .hdr that it names.
  * shadow: side of the shadow picture, 0 for none. level 'low' leaves out the lights marked 'high'.
- * reach: narrows the shadow to a small scene, for close pictures. Returns the lights by name.
+ * reach: narrows the shadow to a small scene, for close pictures. wide: a board so many times wider than the island
+ * of 3 and 4 needs its lamps so many times further away, or its ends are dark. Returns the lights by name.
  */
-export function lightHall(THREE, renderer, scene, time, { data, environment, shadow = 2048, level = 'high', reach }) {
+export function lightHall(THREE, renderer, scene, time, { data, environment, shadow = 2048, level = 'high', reach, wide = 1 }) {
   const l = data[time]
   renderer.toneMapping = THREE[`${l.toneMapping}ToneMapping`]
   renderer.toneMappingExposure = l.exposure
@@ -30,6 +31,7 @@ export function lightHall(THREE, renderer, scene, time, { data, environment, sha
       : d.type === 'point' ? new THREE.PointLight(d.color, d.intensity, d.distance, d.decay)
       : new THREE.DirectionalLight(d.color, d.intensity)
     if (d.position) light.position.set(...d.position)
+    if (light.isSpotLight) light.position.multiplyScalar(wide)
     if (d.target) {
       light.target.position.set(...d.target)
       scene.add(light.target)
@@ -38,7 +40,7 @@ export function lightHall(THREE, renderer, scene, time, { data, environment, sha
       const { mapSize, near, far, ...rest } = d.shadow
       light.castShadow = true
       light.shadow.mapSize.setScalar(Math.min(mapSize, shadow))
-      Object.assign(light.shadow.camera, { near, far })
+      Object.assign(light.shadow.camera, { near: near * wide, far: far * wide })
       Object.assign(light.shadow, rest)
       if (reach && light.isSpotLight) {
         light.angle = Math.atan(reach / light.position.length()) * 2 // a close picture needs a finer shadow

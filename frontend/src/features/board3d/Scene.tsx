@@ -75,11 +75,19 @@ export function Scene(props: SceneProps) {
   const world = worldOf(view.board)
   const OwnLayer = models.own?.Layer
   const robber = hasBaseExtras(view) ? view.robber : null
+  // The board is another object after each update, and the room is not laid again for that.
+  const isLaid = !!models.own
+  const frame = view.board.hexes.length
+  const stage = useMemo(
+    () => models.own?.stage?.(view.board) ?? null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a frame has its number of hexes
+    [models, isLaid, frame]
+  )
   return (
     <>
       <Eye camera={camera} />
       <Painter models={models} />
-      <Room isNight={isNight} level={level} models={models} onHall={props.onHall} />
+      <Room {...{ isNight, level, models, stage }} onHall={props.onHall} />
       <Island board={view.board} robber={robber} models={models} lifts={lifts} />
       <Tokens board={view.board} robber={robber} {...{ models, camera, lifts }} />
       <Sails board={view.board} models={models} camera={camera} isNight={isNight} />

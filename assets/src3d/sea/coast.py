@@ -231,13 +231,20 @@ def sea():
 
 # ---- the rim
 
-def frame(lo=False):
-    """An oak rim: gilt lip, rope, carved braid, rope, and a moulding down to the table at -0.26."""
+def even_corner(k, d):
+    """Corner k of a rim with six equal sides, d outside of its inner face."""
+    a = math.radians(60 * k)
+    return (RIM + d) / H * math.cos(a), (RIM + d) / H * math.sin(a)
+
+
+def frame(lo=False, corner=even_corner, cuts=4, petals=32):
+    """An oak rim: gilt lip, rope, carved braid, rope, and a moulding down to the table at -0.26.
+    cuts: pieces of one long side. petals: points around a rose, a multiple of 16."""
     from shape import v_of
     s = Shape(seed=9)
     oak, gilt = lin("#8d6845"), WHITE
-    # apothem, height, strip, place on the strip, tint: pairs, one for each long face
-    at = lambda d, y: (RIM + d, y)
+    # distance from the inner face, height, strip, place on the strip, tint: pairs, one for each long face
+    at = lambda d, y: (d, y)
     if lo:
         faces = [
             (at(0, -0.16), at(0.02, 0.01), "oak", 0.1, 0.5, shade(oak, 0.5)), (at(0.02, 0.01), at(0.08, 0.04), "rope", 0.0, 1.0, oak),
@@ -252,30 +259,29 @@ def frame(lo=False):
             (at(0.311, 0.015), at(0.335, 0.0), "gilt", 0.1, 0.9, gilt),
             (at(0.335, 0.0), at(0.38, -0.09), "oak", 0.0, 0.35, shade(oak, 0.8)), (at(0.38, -0.09), at(0.37, -0.17), "oak", 0.35, 0.6, shade(oak, 0.6)), (at(0.37, -0.17), at(0.43, -0.26), "oak", 0.6, 1.0, shade(oak, 0.7)),
         ]
+    fs = (0, 1) if lo else [i / cuts for i in range(cuts + 1)]
     for side in range(6):
-        a0, a1 = math.radians(60 * side), math.radians(60 * side + 60)
         for (ra, ya), (rb, yb), strip, t0, t1, tint in faces:
-            grid = []
-            for r, y in ((rb, yb), (ra, ya)):
-                p, q = (r / H * math.cos(a0), r / H * math.sin(a0)), (r / H * math.cos(a1), r / H * math.sin(a1))
-                grid.append([(p[0] + (q[0] - p[0]) * f, y, p[1] + (q[1] - p[1]) * f) for f in ((0, 1) if lo else (0, 0.25, 0.5, 0.75, 1))])
-            half = [r / H / 2 / U for r in (rb, ra)]
-            fs = (0, 1) if lo else (0, 0.25, 0.5, 0.75, 1)
+            grid, half = [], []
+            for d, y in ((rb, yb), (ra, ya)):
+                p, q = corner(side, d), corner(side + 1, d)
+                half.append(math.hypot(q[0] - p[0], q[1] - p[1]) / 2 / U)
+                grid.append([(p[0] + (q[0] - p[0]) * f, y, p[1] + (q[1] - p[1]) * f) for f in fs])
             s.sheet(grid, lambda r, k: ((fs[k] * 2 - 1) * half[r] + side * 0.37, v_of(strip, t0 if r else t1)), tint, soft=False)
     for k in range(6):  # a carved rose with a gilt heart on each corner
-        a = math.radians(60 * k)
-        s.at((RIM + 0.17) / H * math.cos(a), 0, (RIM + 0.17) / H * math.sin(a), turn=-math.degrees(a))
-        rose(s, 0.23, lo, oak, gilt)
+        x, z = corner(k, 0.17)
+        s.at(x, 0, z, turn=-60 * k)
+        rose(s, 0.23, lo, oak, gilt, petals)
     s.at()
     if not lo:
         s.occlude(reach=0.12, rays=20, depth=0.5)
     return s
 
 
-def rose(s, r, lo, oak, gilt):
+def rose(s, r, lo, oak, gilt, petals=32):
     """Eight petals around a gilt heart, in a turned ring."""
     from shape import v_of
-    n = 8 if lo else 32
+    n = 8 if lo else petals
     s.lathe([(r * 1.06, -0.26), (r * 1.0, 0.03), (r, 0.078), (r * 0.93, 0.094), (r * 0.84, 0.080), (r * 0.80, 0.052)], n, "oak", oak, soft=False)
     if lo:
         s.lathe([(r * 0.80, 0.052), (0, 0.085)], n, "oak", oak)
@@ -454,6 +460,69 @@ def whale(s, lo):
         s.m = s.m @ Matrix.Translation((tx + 0.03, 0, 0))
         splash(s, 0.05, 0.05, lo, 0.022)
     s.at()
+
+
+# ---- the frames of Mareas
+
+# Hexagons with six equal angles but not six equal sides. How far the inner face of the rim is from the middle of
+# the board: of the near and the far side, and of the four slanted ones. Harbours stay 0.11 inside, as in the others.
+MAREAS = {"small": (6.16, 6.91), "large": (6.16, 8.41)}
+
+
+def mareas_corner(size):
+    """Like even_corner(). Corner 0 is the right end, and they go on towards the player."""
+    flat, slant = MAREAS[size]
+
+    def corner(k, d):
+        f, g = flat + d, slant + d
+        end, side = (g / H, 0.0), ((g - f / 2) / H, f)
+        x, z = (end, side, (-side[0], f), (-end[0], 0.0), (-side[0], -f), (side[0], -f))[k % 6]
+        return x, z
+
+    return corner
+
+
+def clip(polygon, corners):
+    """The part of a polygon of (x, z, ...) points inside a convex outline, with everything else on them in between."""
+    for i, (ax, az) in enumerate(corners):
+        bx, bz = corners[(i + 1) % len(corners)]
+        inside = lambda p: (bx - ax) * (p[1] - az) - (bz - az) * (p[0] - ax)
+        out = []
+        for p, q in zip(polygon, polygon[1:] + polygon[:1]):
+            a, b = inside(p), inside(q)
+            if a >= 0:
+                out.append(p)
+            if (a > 0) != (b > 0) and a != b:
+                t = a / (a - b)
+                out.append(tuple(u + (w - u) * t for u, w in zip(p, q)))
+        polygon = out
+        if not polygon:
+            break
+    return polygon
+
+
+def open_sea(size):
+    """Deep water from rim to rim: any hex of these boards may be land, so the shallows come with each `shore`."""
+    from shape import v_of
+    s = Shape(seed=1)
+    corners = [mareas_corner(size)(k, 0.06) for k in range(6)]
+    wide, deep = max(x for x, _ in corners), max(z for _, z in corners)
+    across, long = 0.62, 0.9  # one band of swells, and one step along it
+    rows, cols = math.ceil(deep / across) + 1, math.ceil(wide / long) + 1
+
+    def at(r, c):
+        """x, z, U, V, and how light the paint is. The bands lie in slow bends; every second one is mirrored."""
+        x, z = c * long, r * across + 0.20 * math.sin(c * long * 0.75 + r * 0.45) + 0.09 * math.sin(c * long * 1.9 + r)
+        light = 0.90 + 0.17 * math.sin(x * 0.83 + z * 0.52 + 1) * math.sin(z * 0.9 - x * 0.31) + 0.07 * math.sin(x * 2.3 + z * 1.7)
+        return x, z, (x + 0.8 * math.sin(r * 2.4)) / U, v_of("water", 0.70 if r % 2 else 0.97), light
+
+    for r in range(-rows, rows):
+        for c in range(-cols, cols):
+            for tri in ((at(r, c), at(r + 1, c), at(r + 1, c + 1)), (at(r, c), at(r + 1, c + 1), at(r, c + 1))):
+                p = clip(list(tri), corners)
+                if len(p) > 2:
+                    s.add([(x, WATER, z) for x, z, *_ in p], [list(range(len(p)))], [[(q[2], q[3]) for q in p]], [[shade(WHITE, q[4]) for q in p]], True)
+    return s
 
 
 def use(large):

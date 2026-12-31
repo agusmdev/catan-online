@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # The 3D models: from assets/src3d/<family>/build.py to frontend/public/assets3d/<family>.glb.
 #   assets/pack3d <family>... [--draft] [--only NODE,...] [--look] [--cycles]    build, bake and pack
-#   assets/pack3d --look [<family>...] [--draft] [--low] [--alone] [--only NODE,...] [--out FOLDER]
+#   assets/pack3d --look [<family>...] [--draft] [--low] [--alone] [--only NODE,...] [--views NAME,...] [--out FOLDER]
 #   assets/pack3d --check [<family>...]    prove docs/ART3D.md on the finished files, without Blender
 # --draft: half the pixels. --draft and --only write to assets/src3d/.build/draft, not to the game.
 # --look: pictures from the game's camera on one sheet. With a build it uses the same turn of the machine.
-# --cycles: a soft render of the baked models too, to compare. --low: the low level. --alone: without the other families. assets/src3d/README.md explains it all.
+# --cycles: a soft render of the baked models too, to compare. --low: the low level. --alone: without the other families.
+# --large: mareas on its board for 5 and 6 players. assets/src3d/README.md explains it all.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMMON="$ROOT/assets/src3d/common"
@@ -21,15 +22,15 @@ while [ $# -gt 0 ]; do
     --draft) draft=1; words+=("$1") ;;
     --look) look=1 ;;
     --cycles) cycles=1 ;;
-    --low | --alone) words+=("$1") ;;
+    --low | --alone | --large) words+=("$1") ;;
     --only) only="$2"; words+=("$1" "$2"); shift ;;
-    --out) words+=("$1" "$2"); shift ;;
+    --out | --views) words+=("$1" "$2"); shift ;;
     -*) echo "assets/pack3d: unknown option $1" >&2; exit 2 ;;
     *) families+=("$1"); words+=("$1") ;;
   esac
   shift
 done
-if [ "$build$look" = 10 ] && [ ${#families[@]} = 0 ]; then sed -n '2,9p' "$0" >&2; exit 2; fi
+if [ "$build$look" = 10 ] && [ ${#families[@]} = 0 ]; then sed -n '2,10p' "$0" >&2; exit 2; fi
 for family in ${families[@]+"${families[@]}"}; do
   [ -f "$ROOT/assets/src3d/$family/build.py" ] || { echo "assets/pack3d: there is no assets/src3d/$family/build.py" >&2; exit 2; }
 done

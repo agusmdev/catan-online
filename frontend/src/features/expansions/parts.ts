@@ -23,6 +23,7 @@ import type { Level } from '@/features/board3d/level'
 import type { Lifts } from '@/features/board3d/lift'
 import type { Models } from '@/features/board3d/models'
 import type { Terrain } from '@/features/board3d/palette'
+import type { Spot } from '@/features/board3d/world'
 import type { Play } from '@/features/game/screen/table'
 
 export type ExpansionType = ExpansionChoice['type']
@@ -115,6 +116,8 @@ export interface ExpansionPieces<Type extends ExpansionType> {
 export interface Scene3D {
   /** What lies on it. */
   Layer: ComponentType<Layer3DProps>
+  /** For a frame that the base game does not have: its sea, its rim, and how the room makes way for them. */
+  stage?(board: Board): Stage3D
   /** Like `Ghost`, for all places at once. The marks on the ground are there already. */
   Ghost: ComponentType<Ghost3DProps>
   /** Whether this piece goes in place of the settlement on its corner, which then makes room for it. */
@@ -124,6 +127,17 @@ export interface Scene3D {
    * hexes each is small on the screen, and all of them with every tree cost more than docs/ART3D.md allows.
    */
   plain?(board: Board): readonly Terrain[]
+}
+export interface Stage3D {
+  /** The models of the water and of the rim. The shore is up to the `Layer`. */
+  sea: string
+  rim: string
+  /** Corners of the plain water that lies there until the finished one comes, clockwise. */
+  corners: readonly Spot[]
+  /** How much farther away the lamps are than over the island of 3 and 4 players. */
+  light: number
+  /** How far each thing on the table steps aside, by its node. */
+  aside: Readonly<Record<string, Spot>>
 }
 export interface Layer3DProps {
   view: PublicView

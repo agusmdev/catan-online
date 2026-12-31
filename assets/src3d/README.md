@@ -96,7 +96,7 @@ A family that needs more than `family()` may call the steps of [`bake.py`](commo
 
 | File | Content |
 |---|---|
-| `/assets3d/<family>.glb` | Every node, and the colour picture at the full size. For high and medium |
+| `/assets3d/<family>.glb` | Every node (a family with `low_apart=True` leaves out its `_low`), and the colour picture at the full size. For high and medium |
 | `/assets3d/<family>.low.glb` | For low: `x_low` in place of `x` where there is one, nothing that `notLow` in family.json names, and pictures of half the size, compressed more. Load one or the other, never both |
 
 ```ts
