@@ -227,7 +227,8 @@ test.describe('the panel says what the view says', () => {
     const say = (destination: number, closed: boolean) =>
       text.event.order_delivered(who, 0, destination, { coins: 3, joined: true, closed, hosts: [] })
     await page.getByRole('button', { name: new RegExp(`^${t.game.screen.log}`) }).click()
-    const log = page.getByRole('region', { name: t.status.log.title })
+    // The scroll and the list in it have the same name.
+    const log = page.getByRole('region', { name: t.status.log.title }).last()
     await expect(log).toContainText(say(4, true))
     await expect(log).toContainText(say(2, false))
   })
@@ -428,8 +429,11 @@ test.describe('a person against bots, on a phone', () => {
     await expect(button(page, text.prompt.march.camp)).toBeDisabled()
     await strip(page).click()
     const rows = page.getByRole('dialog').getByRole('listitem')
-    await expect(rows.filter({ hasText: text.panel.bidCount(5) })).toContainText(name)
-    await expect(rows.filter({ hasText: text.panel.bidCount(0) })).toHaveCount(3)
+    // The exact words, because the help says "0 a 5 cartas" too.
+    const withBid = (count: number) =>
+      rows.filter({ has: page.getByText(text.panel.bidCount(count), { exact: true }) })
+    await expect(withBid(5)).toContainText(name)
+    await expect(withBid(0)).toHaveCount(3)
   })
 
   test('chronicles: a gift, and a card in place of the dice', async ({ api, loginAs }) => {
