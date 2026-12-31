@@ -9,7 +9,7 @@ pub fn caravanas_state_is_sound(state: State) -> bool {
     let seats = state.players.len()
     if part.chronicles.is_some() != part.variants.chronicles { return false }
     if part.chronicles is .Some(book) && (book.deck.len() + book.drawn.len() != 36 || (book.deck.is_empty() && !chronicles_closed(book.drawn)) || !chronicles_all_differ(book)) { return false }
-    if !caravanas_table_is_sound(part.table, state.board, state.buildings, seats) { return false }
+    if !caravanas_table_is_sound(part.table, state.board, state.buildings, state.roads, seats) { return false }
     if part.table is .Workshops { closed, open, wagons, .. } {
         if !caravanas_orders_are_sound(closed, state.buildings.len()) { return false }
         // Each order is in one place at most (CF-INV-2).
@@ -39,14 +39,14 @@ pub fn caravanas_state_is_sound(state: State) -> bool {
         }
         .March { guide, used, .. } => caravanas_march_is_sound(part.table, guide, used, seats, state.roads.len())
         .Gift { dice, owed, grow } => caravanas_owed_is_sound(owed, seats) && !state.supply.is_empty() && caravanas_grow_is_sound(part.table, dice, grow)
-        .Settlers { .. } => part.table is .Duel { .. } && duel_can_grow(state)
+        .Settlers { .. } => part.table is .Duel { .. } && duel_can_grow(state.buildings, state.roads)
     }
 }
 
 pub fn caravanas_view_is_sound(all: PublicView) -> bool {
     let .Some(part) = all.caravanas() else { return false }
     let seats = all.players.len()
-    if !caravanas_table_is_sound(part.table, all.board, all.buildings, seats) { return false }
+    if !caravanas_table_is_sound(part.table, all.board, all.buildings, all.roads, seats) { return false }
     let .Expansion { turn, phase: outer } = all.phase else { return true }
     let .Caravanas { phase } = outer else { return false }
     if turns_is_paired(turn.number, seats) { return false }
@@ -112,9 +112,9 @@ priv fn caravanas_purses_are_sound(coins: [u32], seats: u64) -> bool {
     coins.len() == seats
 }
 
-priv fn caravanas_table_is_sound(table: CaravanasTable, board: Board, buildings: [Option<Building>], seats: u64) -> bool {
+priv fn caravanas_table_is_sound(table: CaravanasTable, board: Board, buildings: [Option<Building>], roads: [Option<u8>], seats: u64) -> bool {
     let corners = buildings.len()
-    let edges = edges_on(frame_of(corners)).to_u64()
+    let edges = roads.len()
     match table {
         .OpenRoad => true
         .Duel { favours } => favours.len() == seats && seats == 2
@@ -126,22 +126,25 @@ priv fn caravanas_table_is_sound(table: CaravanasTable, board: Board, buildings:
             caravanas_ascends(mills, corners) && (keeper ?? 0) < seats
         }
         .Lanterns { caravan, lanterns, guide } => caravan < corners && lanterns.len() == seats && (guide ?? 0) < seats
-        .CoastFires { raiders, beacons, riders } => {
-            if raiders.len() != board.hexes.len() || beacons.len() != board.hexes.len() || !caravanas_ascends([one.edge for one in riders], edges) { return false }
+        .CoastFires { bundles, beacons, riders } => {
+            if bundles.len() != board.hexes.len() || beacons.len() != board.hexes.len() || !caravanas_ascends([one.edge for one in riders], edges) { return false }
             for one in riders {
                 if one.seat >= seats { return false }
             }
-            for hex in 0..raiders.len().to_u8() {
-                let used = raiders[hex] > 0 || beacons[hex].is_some()
-                if used && (board.hexes[hex] == .Desert || !coast_is_coastal(raiders.len(), hex)) { return false }
-                if (raiders[hex] > 0 && beacons[hex].is_some()) || (beacons[hex] ?? 0) >= seats { return false }
+            for hex in 0..bundles.len().to_u8() {
+                let used = bundles[hex] > 0 || beacons[hex].is_some()
+                if used && (board.hexes[hex] == .Desert || !coast_is_coastal(bundles.len(), hex)) { return false }
+                if (bundles[hex] > 0 && beacons[hex].is_some()) || (beacons[hex] ?? 0) >= seats { return false }
             }
             true
         }
         .Workshops { coins, wagons, open, paved, .. } => {
             if !caravanas_purses_are_sound(coins, seats) || wagons.len() != seats { return false }
             for wagon in wagons {
-                if (wagon.corner ?? 0) >= corners || !caravanas_orders_are_sound(wagon.load, corners) || !caravanas_orders_are_sound(wagon.joined, corners) || !seats_ascend(wagon.hosts, seats) { return false }
+                if wagon.corner >= corners || !caravanas_orders_are_sound(wagon.load, corners) || !seats_ascend(wagon.hosts, seats) { return false }
+            }
+            for edge in paved {
+                if edge >= edges || roads[edge].is_none() { return false }
             }
             caravanas_ascends(paved, edges) && caravanas_orders_are_sound(open, corners)
         }
