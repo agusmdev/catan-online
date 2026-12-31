@@ -1,0 +1,7 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "voyages",
+    "event": {"type": "den_fell", "seat": 1, "hex": 37, "winners": [{"seat": 1, "steps": 2}]}
+  }
+}

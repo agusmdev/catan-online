@@ -25,12 +25,12 @@ const OF_ONE: u8 = 3
 const OF_ALL: u8 = 13
 
 /// Rolls that pay nobody in these games, because nobody has a building there or the supply has none: 11 always.
-const NOTHING_ROLLED: [u8; 2] = [5, 6]
-const SEVEN: [u8; 2] = [3, 4]
+pub const NOTHING_ROLLED: [u8; 2] = [5, 6]
+pub const SEVEN: [u8; 2] = [3, 4]
 /// Pays brick on the hex of all.
 const NINE: [u8; 2] = [4, 5]
 
-priv fn cards(wood: u8, brick: u8, wool: u8, wheat: u8, ore: u8) -> engine.ResourceCounts { engine.ResourceCounts { by: [wood, brick, wool, wheat, ore] } }
+pub fn cards(wood: u8, brick: u8, wool: u8, wheat: u8, ore: u8) -> engine.ResourceCounts { engine.ResourceCounts { by: [wood, brick, wool, wheat, ore] } }
 
 /// The fixed board in the turn of seat 0, with 4 buildings for each seat, no roads and no cards. The seats in
 /// `rich` have cities, 8 points, and the others settlements, 4 points.

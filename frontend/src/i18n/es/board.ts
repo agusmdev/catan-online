@@ -124,7 +124,7 @@ export const board = (terms: Terms) => {
       pieces: 'Construcciones',
       noPieces: 'Todavía no hay construcciones.',
       /** "Ciudad roja. Encrucijada entre bosque 11 y mar." Takes the name of the corner. */
-      building: (piece: 'settlement' | 'city', colour: ColourCode, corner: string) =>
+      building: (piece: 'settlement' | 'city' | 'wharf', colour: ColourCode, corner: string) =>
         `${terms[piece].title} ${painted(terms[piece], colour)}. ${corner}.`,
       /** "5 carreteras rojas. Ruta más larga: 4." */
       roads: (colour: ColourCode, roads: number, route: number, hasAward: boolean) =>

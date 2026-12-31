@@ -1,0 +1,7 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "voyages",
+    "event": {"type": "crate_given", "seat": 2, "ship": 0, "hex": 4, "people": "oskani", "befriended": true}
+  }
+}

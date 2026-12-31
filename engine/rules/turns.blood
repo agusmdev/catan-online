@@ -3,6 +3,7 @@ namespace engine
 
 /// Starts a turn in phase `roll`. Setup calls it with number 1 and the first player.
 pub fn turns_begin(mut s: Step, number: u32, first: u8, active: u8) {
+    expansion_turn_starts(mut s)
     s.state.phase = .Roll(Turn { number, first, active, development_played: false, bought: NO_DEVELOPMENT })
     s.log.tell(.TurnStarted { seat: active, number })
     if s.state.phase.turn() is .Some(turn) { expansion_turn_started(mut s, turn) }
@@ -10,6 +11,12 @@ pub fn turns_begin(mut s: Step, number: u32, first: u8, active: u8) {
 
 /// Whether this is the second part of a paired turn (R-BIG-8). The number alone tells (O-BIG-1).
 pub fn turns_is_paired(number: u32, seats: u64) -> bool { seats_need_large(seats) && number % 2 == 0 }
+
+/// The dice of a turn that may end.
+priv fn turns_dice(phase: Phase) -> Option<[u8; 2]> {
+    if phase is .Main { dice, .. } { return .Some(dice) }
+    expansion_phase_dice(phase)
+}
 
 /// Cards bought this turn become playable (R-DEV-4), and the next seat goes on (R-FIRST-3). With 5 or 6 players
 /// the partner, three seats on, first has a part without a roll (R-BIG-8, R-BIG-9).
@@ -19,7 +26,8 @@ pub fn turns_end(mut s: Step) {
     let seats = s.state.seats()
     let number = turn.number + 1
     if turns_is_paired(number, seats.to_u64()) {
-        let .Main { dice, .. } = s.state.phase else { return }
+        let .Some(dice) = turns_dice(s.state.phase) else { return }
+        expansion_turn_starts(mut s)
         let active = (turn.active + 3) % seats
         // It shows the dice of the first part (O-BIG-2).
         s.state.phase = .Main { turn: Turn { number, first: turn.first, active, development_played: false, bought: NO_DEVELOPMENT }, dice, trade: Trade.none() }

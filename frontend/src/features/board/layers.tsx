@@ -2,7 +2,9 @@ import { memo } from 'react'
 import {
   type Board,
   type Building,
+  type Colour,
   type Corner,
+  type Piece,
   type PublicPlayer,
   type ResourceTerrain,
   type Seat,
@@ -105,6 +107,10 @@ export function Roads({
   })
 }
 
+/** The wharf comes in the sheet of its expansion. */
+const spriteOf = (piece: Piece, colour: Colour): SpriteName =>
+  piece === 'wharf' ? `voyages/wharf-${colour}` : `pieces/${piece}-${colour}`
+
 export function Buildings({
   board,
   buildings,
@@ -123,7 +129,7 @@ export function Buildings({
     return (
       <div key={corner} data-piece={`corner-${corner}`}>
         <Sprite
-          name={`pieces/${building.piece}-${players[building.seat].colour}`}
+          name={spriteOf(building.piece, players[building.seat].colour)}
           {...cornerPoints[corner]}
           density={density}
         />

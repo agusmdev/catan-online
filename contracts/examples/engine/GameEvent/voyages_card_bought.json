@@ -1,0 +1,4 @@
+{
+  "type": "expansion",
+  "event": {"type": "voyages", "event": {"type": "card_bought", "seat": 2, "resource": "wool"}}
+}

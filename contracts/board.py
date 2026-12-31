@@ -17,6 +17,8 @@ FRAMES = {
     "large": LARGE_ROWS,
     "mareas_small": [5, 6, 7, 8, 7, 6, 5],
     "mareas_large": [7, 8, 9, 10, 9, 8, 7],
+    "voyages_small": [6, 7, 8, 9, 8, 7, 6],
+    "voyages_large": [8, 9, 10, 11, 10, 9, 8],
 }
 # Coast edges from each port of the large board to the next, clockwise from position 0 (R-BIG-4). The
 # arrangement is ours: as even as 11 ports on 38 edges can be, and no two ports share a corner.

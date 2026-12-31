@@ -1,0 +1,338 @@
+/// The phases of Voyages (section 10 of contracts/voyages.md), explored completely on a sea of five hexes.
+///
+/// Two worlds, because everything together has millions of states. In the first seat 0 sails around a raider, with a few
+/// cards that are only ever spent, and nobody rolls a 7. In the second nobody sails, and raiders move, rob and make
+/// players discard. Purses are full in the first world, so that silver does not grow without end.
+namespace phases
+
+@derive(Eq)
+pub struct SeaSpot {
+    pub state: engine.State
+    /// What the move that led here did wrong.
+    pub fault: str = ""
+}
+
+@derive(Copy, Eq)
+pub enum SeaAct {
+    Rest
+    Sail { seat: u8, move_: engine.Move, luck: [u8; 2] }
+}
+
+pub struct Sea { pub dice: Vec<[u8; 2]>, pub roots: Vec<engine.State> }
+
+/// The sea hexes of these worlds, in a row at the north of the map. Hex 7 touches the only wharf of seat 1, hex 9 that
+/// of seat 0, and hex 11 the uncharted hex 5.
+const WATER: [u8; 5] = [7, 8, 9, 10, 11]
+const DEN: u8 = 0
+const VILLAGE: u8 = 1
+const GROVE: u8 = 2
+const HOUSE: u8 = 3
+const UNKNOWN: u8 = 5
+
+priv fn sea_corner(hex: u8) -> u8 { sea_first(engine.hex_corners(.VoyagesSmall, hex)) }
+
+pub fn sea_worlds(large: bool) -> Vec<Sea> {
+    let chance = engine.Chance.new([0u8 for _i in 0..700u64])
+    let state = engine.generation_with(engine.Config { mode: .Variable, colours: [.Blue, .Red, .Orange] }, .Some(.Voyages(.WholeHorizon)), mut chance)
+    let hidden: Vec<Option<engine.HexContent>> = [.None for _i in 0..51u64]
+    for i in 0..51u64 { state.board.hexes[i] = .Land { terrain: .Fields, number: 12 } }
+    for hex in WATER { state.board.hexes[hex] = .Sea }
+    state.board.hexes[DEN] = .Den { terrain: .Hills, number: 2, strength: 2, crews: [0, 1, 0, 0, 0, 0] }
+    state.board.hexes[VILLAGE] = .Village { people: .Nerevi, wants: .Wool }
+    state.board.hexes[GROVE] = .Grove(1)
+    state.board.hexes[HOUSE] = .Infirmary
+    state.board.hexes[UNKNOWN] = .Uncharted
+    hidden[UNKNOWN] = .Some(.Land { terrain: .Forest, number: 2 })
+    for i in 0..state.buildings.len() { state.buildings[i] = .None }
+    state.buildings[sea_corner(16)] = .Some(engine.Building { seat: 0, piece: .Wharf })
+    state.buildings[sea_corner(14)] = .Some(engine.Building { seat: 1, piece: .Wharf })
+    state.supply = cards(0, 0, 0, 0, 0)
+    state.players[0].resources = cards(0, 0, 2, if large { 2 } else { 1 }, if large { 2 } else { 1 })
+    state.phase = .Roll(engine.Turn { number: 1, first: 0, active: 0, development_played: false, bought: engine.DevelopmentCounts { by: [0; 5] } })
+    let .Some(kept) = state.expansion else { return [] }
+    let .Voyages { game, .. } = kept else { return [] }
+    let sailing = game.clone()
+    for seat in 0..3u64 { sailing.players[seat].silver = engine.VOYAGES_SILVER_MOST }
+    let raided = sailing.clone()
+    // What is discarded goes to the supply, and silver would buy it again.
+    for seat in 0..3u64 { raided.players[seat].silver = 0 }
+    sailing.players[0].ships = [engine.VoyagesShip { hex: 9, cargo: [] }]
+    sailing.raiders[0] = .Some(10)
+    sailing.banners.by[0] = .Some(0)
+    sailing.players[0].steps = engine.VoyagesSteps { by: [10, 0, 4, 4] }
+    let robbing = state.clone()
+    state.expansion = .Some(.Voyages { game: sailing, hidden: hidden.clone() })
+    // Another game where the next bloom, friend or den wins. Its wharves are only points.
+    let near = state.clone()
+    for hex in [30u8, 34, 45] { near.buildings[sea_corner(hex)] = .Some(engine.Building { seat: 0, piece: .Wharf }) }
+    robbing.expansion = .Some(.Voyages { game: raided, hidden })
+    // Two opponents of seat 0 at hex 7, so that a raider there asks whom to rob.
+    robbing.buildings[sea_corner(7)] = .Some(engine.Building { seat: 2, piece: .Settlement })
+    robbing.players[0].resources = cards(0, 0, 0, 0, 1)
+    // Two hands that must discard before the raider moves.
+    let rich = robbing.clone()
+    rich.players[0].resources = cards(8, 0, 0, 0, 0)
+    rich.players[1].resources = cards(8, 0, 0, 0, 0)
+    [Sea { dice: [NOTHING_ROLLED], roots: [state, near] }, Sea { dice: [SEVEN], roots: [robbing, rich] }]
+}
+
+impl std.Hash for SeaSpot {
+    @overflow(wrap)
+    fn hash(s: SeaSpot) -> u64 {
+        let w = std.bytes.Bytes.with_capacity(8192)
+        s.state.write(mut w)
+        let h: u64 = 7
+        for i in 0..w.len() { h = h * 1099511628211 + w.byte(i).to_u64() }
+        std.hash.mix64(h)
+    }
+}
+
+priv fn sea_move(move_: engine.VoyagesMove) -> engine.Move { .Expansion(.Voyages(move_)) }
+
+/// Moves of every kind of Voyages and those of the base game that a turn needs, legal or not.
+priv fn sea_moves(state: engine.State, seat: u8) -> Vec<engine.Move> {
+    let all: Vec<engine.Move> = [.RollDice, .EndTurn, .BuildCity(3), .BuyDevelopment, .PlayKnight, .MoveRobber(8), .Steal(1), .RollFirst, .PlaceSettlement(0), .PlaceRoad(0)]
+    let ours: Vec<engine.VoyagesMove> = [.SetSail, .PlaceShip(8), .BuildWharf(sea_corner(16)), .BuyCard(.Wood)]
+    let goods: [engine.VoyagesGoods; 3] = [.Settlers, .Crew, .Crate(.Wool)]
+    for cargo in goods { ours.push(.Load { ship: 0, cargo }) }
+    for hex in WATER {
+        ours.push(.BuildShip(hex))
+        ours.push(.Sail { ship: 0, hex })
+        ours.push(.MoveRaider { raider: 0, hex })
+    }
+    for hex in [DEN, VILLAGE, GROVE] {
+        ours.push(.LandCrew { ship: 0, hex })
+        ours.push(.GiveCrate { ship: 0, hex })
+        ours.push(.PickBloom { ship: 0, hex })
+    }
+    ours.push(.DeliverBloom(0))
+    ours.push(.FairWind(0))
+    ours.push(.Found { ship: 0, corner: 0 })
+    ours.push(.Chase { ship: 0, raider: 0 })
+    for victim in 0..SEATS { ours.push(.Raid(victim)) }
+    for one in ours { all.push(sea_move(one)) }
+    discards(state.players[seat].resources, mut all)
+    all
+}
+
+/// The table: whether the phase has a move of this kind for this seat.
+priv fn sea_allows(state: engine.State, seat: u8, move_: engine.Move) -> bool {
+    let phase = sea_phase(state)
+    if phase == "discard" { return move_ is .Discard { .. } && state.phase is .Discard { pending, .. } && pending.contains(seat) }
+    let .Some(turn) = turn_of(state.phase) else { return false }
+    if turn.active != seat { return false }
+    if move_ is .EndTurn { return phase == "main" || phase == "voyage" }
+    if move_ is .RollDice { return phase == "roll" }
+    // Cities and cards belong to `main`, where the engine says that there are none.
+    if move_ is .BuildCity { .. } || move_ is .BuyDevelopment { return phase == "main" }
+    if move_ is .PlayKnight { return phase == "main" || phase == "roll" }
+    let .Expansion { move_: outer } = move_ else { return false }
+    let .Voyages { move_: ours } = outer else { return false }
+    match ours {
+        .PlaceShip { .. } => false
+        .BuildWharf { .. } | .BuildShip { .. } | .Load { .. } | .BuyCard { .. } | .SetSail => phase == "main"
+        .ThrowAway { .. } => phase == "main" || phase == "voyage"
+        .MoveRaider { .. } => phase == "move_raider"
+        .Raid { .. } => phase == "raid"
+        _ => phase == "voyage"
+    }
+}
+
+/// The table: where a move may lead.
+priv fn sea_leads(before: engine.State, move_: engine.Move, dice: [u8; 2], after: engine.State) -> bool {
+    let from = sea_phase(before)
+    let to = sea_phase(after)
+    if to == "finished" { return true }
+    let .Some(was) = turn_of(before.phase) else { return false }
+    let .Some(now) = turn_of(after.phase) else { return false }
+    if move_ is .EndTurn { return to == "roll" && now.active == (was.active + 1) % SEATS && now.number == was.number + 1 }
+    if now.active != was.active || now.number != was.number { return false }
+    if move_ is .RollDice {
+        if dice[0] + dice[1] != 5 { return to == "main" }
+        return to == if sea_owes(before) { "discard" } else { "move_raider" }
+    }
+    if from == "discard" { return to == if sea_owes(after) && after.phase is .Discard { .. } { "discard" } else { "move_raider" } }
+    if from == "move_raider" { return to == "main" || to == "raid" }
+    if from == "raid" { return to == "main" }
+    if move_ == sea_move(.SetSail) { return to == "voyage" }
+    to == from
+}
+
+/// Whether a hand is too large, or a discard is still owed.
+priv fn sea_owes(state: engine.State) -> bool {
+    if state.phase is .Discard { pending, .. } { return !pending.is_empty() }
+    for player in state.players {
+        if player.resources.total() > 7 { return true }
+    }
+    false
+}
+
+pub fn sea_phase(state: engine.State) -> str {
+    if state.phase is .Expansion { phase, .. } && phase is .Voyages { phase: one } {
+        return match one {
+            .MoveRaider { .. } => "move_raider"
+            .Raid { .. } => "raid"
+            .Voyage { .. } => "voyage"
+        }
+    }
+    phase_name(state.phase)
+}
+
+/// Silver is spent once between two rolls, and only by who has a full purse. Every other sum would be a world of its
+/// own, and no phase depends on it. That such a move is legal is still held against the table.
+priv fn sea_spends(state: engine.State, move_: engine.Move) -> bool {
+    let .Some(kept) = state.expansion else { return false }
+    let .Voyages { game, .. } = kept else { return false }
+    let costs = move_ == sea_move(.FairWind(0))
+    for hex in WATER { costs = costs || (game.raiders[0] == .Some(hex) && move_ == sea_move(.Sail { ship: 0, hex })) }
+    costs && game.players[0].silver < engine.VOYAGES_SILVER_MOST
+}
+
+/// The faces of a chase, or the cards that a theft can take.
+priv fn sea_lucks(m: Sea, state: engine.State, move_: engine.Move) -> Vec<[u8; 2]> {
+    if move_ is .RollDice { return [[d[0] - 1, d[1] - 1] for d in m.dice] }
+    let .Expansion { move_: outer } = move_ else { return [[0, 0]] }
+    let .Voyages { move_: ours } = outer else { return [[0, 0]] }
+    if ours is .Chase { .. } { return [[0, 0], [5, 0]] }
+    if ours is .Raid { .. } | .MoveRaider { .. } {
+        // One draw for the first card of each kind in any hand: the others of a kind do the same.
+        let draws: Vec<[u8; 2]> = [[0, 0]]
+        for player in state.players {
+            let before: u8 = 0
+            for count in player.resources.by {
+                if count > 0 && !draws.contains([before, 0]) { draws.push([before, 0]) }
+                before += count
+            }
+        }
+        return draws
+    }
+    [[0, 0]]
+}
+
+impl verify.Model<SeaSpot, SeaAct> for Sea {
+    fn init(m: Sea, mut out: Vec<SeaSpot>) {
+        for state in m.roots { out.push(SeaSpot { state: state.clone() }) }
+    }
+
+    fn actions(m: Sea, s: SeaSpot, mut out: Vec<SeaAct>) {
+        if s.state.phase is .Finished { .. } {
+            out.push(.Rest)
+            return
+        }
+        for seat in 0..SEATS {
+            let view = engine.views_seat(s.state, seat)
+            for move_ in sea_moves(s.state, seat) {
+                if sea_spends(s.state, move_) { continue }
+                if sea_allows(s.state, seat, move_) && refusal(view, move_).is_none() {
+                    for luck in sea_lucks(m, s.state, move_) { out.push(.Sail { seat, move_, luck }) }
+                }
+            }
+        }
+    }
+
+    fn step(_m: Sea, s: SeaSpot, a: SeaAct) -> Option<SeaSpot> {
+        let .Sail { seat, move_, luck } = a else { return .Some(s.clone()) }
+        let after = s.state.clone()
+        if attempt(mut after, engine.views_seat(s.state, seat), move_, luck).is_some() { return .None }
+        let fault = if !sea_leads(s.state, move_, luck, after) { "a move leads to a phase that the table does not have" } else if all_cards(after) != all_cards(s.state) { "cards are created or lost" } else { "" }
+        if turn_of(after.phase) is .Some(turn) { after = renumbered(after, 1 - turn.number.to_i64()) }
+        .Some(SeaSpot { state: after, fault })
+    }
+
+    fn check(_m: Sea, s: SeaSpot, mut broken: Vec<verify.FailureId>) {
+        let found = sea_wrong(s)
+        if !found.is_empty() { broken.push(verify.FailureId.invariant(sea_phase(s.state), .Custom(found))) }
+    }
+}
+
+priv fn sea_wrong(s: SeaSpot) -> str {
+    if !s.fault.is_empty() { return s.fault.clone() }
+    let over = s.state.phase is .Finished { .. }
+    if turn_of(s.state.phase) is .Some(turn) && (s.state.points(turn.active) >= 17) != over { return "the game does not end exactly with the points of the scenario" }
+    if !engine.expansion_state_is_sound(s.state) { return "the part of Voyages is not a state that the engine takes" }
+    let same = s.state.clone()
+    let able: u8 = 0
+    for seat in 0..SEATS {
+        let view = engine.views_seat(s.state, seat)
+        if view.public.must_act.contains(seat) {
+            able += 1
+            let list = engine.legal_moves(view)
+            if list.default.is_none() { return "a seat that must act has no default move" }
+            for one in list.moves {
+                if one is .OfferTrade { .. } | .TradeSupply { .. } | .BuildRoad { .. } | .BuildSettlement { .. } { continue }
+                if !sea_allows(s.state, seat, one) { return "engine_legal lists a move against the table" }
+            }
+        }
+        for move_ in sea_moves(s.state, seat) {
+            if sea_allows(s.state, seat, move_) { continue }
+            if attempt(mut same, view, move_, [0, 0]).is_none() { return "a move against the table is accepted" }
+        }
+    }
+    if (able == 0) != over { return "the game waits for nobody, or goes on after its end" }
+    if same != s.state { return "a refused move changes the state" }
+    ""
+}
+
+/// What the sea worlds must show.
+const SEA_EXPECTED: [str; 13] = [
+    "discard by 1", "discard by 2", "move_raider", "raid", "main", "voyage", "voyage, stopped", "roll", "finished",
+    "den fell", "friend of the nerevi", "bloom delivered", "raider in hiding again",
+]
+
+priv fn sea_labels(s: SeaSpot) -> Vec<str> {
+    let list: Vec<str> = []
+    let name = sea_phase(s.state)
+    if s.state.phase is .Discard { pending, .. } { name.push(" by ${pending.len()}") }
+    list.push(name)
+    let .Some(kept) = s.state.expansion else { return list }
+    let .Voyages { game, .. } = kept else { return list }
+    if s.state.phase is .Expansion { phase, .. } && phase is .Voyages { phase: one } && one is .Voyage { ships, .. } {
+        for ship in ships {
+            if ship.stopped { list.push("voyage, stopped") }
+            if ship.chased && game.raiders[0].is_none() { list.push("raider in hiding again") }
+        }
+    }
+    if s.state.board.hexes[DEN] is .Land { .. } { list.push("den fell") }
+    for player in game.players {
+        if player.crates.by[0] > 0 { list.push("friend of the nerevi") }
+        if player.steps.by[2] == 5 { list.push("bloom delivered") }
+    }
+    list
+}
+
+/// Explores both worlds. Gives what is wrong, or nothing, and says how large they are.
+pub fn sea_explore(large: bool) -> str needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let seen: Vec<str> = []
+    let number: u64 = 0
+    for world in sea_worlds(large) {
+        number += 1
+        let spec = verify.spec<Sea, SeaSpot, SeaAct>(Sea { dice: world.dice.clone(), roots: world.roots.clone() })
+        let found = spec.try_explore(.{ name: "voyages $number", deadlock: true })
+        if found.verdict is .Violated { id, witness, .. } {
+            if witness is .Trace { steps, .. } {
+                for one in steps {
+                    if one is .Sail { seat, move_, luck } { std.sys.Stdio.write_out("  seat $seat ${move_text(move_)} luck ${luck[0]} ${luck[1]}\n")? }
+                }
+            }
+            return id.text()
+        }
+        let .Proved { stats } = found.verdict else { return "voyages $number was not explored completely" }
+        let .Graph { states, edges, depth, .. } = stats else { return "no graph" }
+        for i in 0..states {
+            let .Some(s) = found.space.get_cloned(i) else { return "no state $i" }
+            for what in sea_labels(s) {
+                if !seen.contains(what) { seen.push(what.clone()) }
+            }
+        }
+        std.sys.Stdio.write_out("voyages $number: $states states, $edges moves, at most $depth from the start\n")?
+    }
+    for name in SEA_EXPECTED {
+        if !seen.contains(name) { return "no sea has: $name" }
+    }
+    ""
+}
+
+priv fn sea_first(ids: engine.Ids) -> u8 {
+    for one in ids { return one }
+    0
+}

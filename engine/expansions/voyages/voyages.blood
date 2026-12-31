@@ -1,0 +1,290 @@
+/// Voyages (contracts/voyages.md): what expansions/dispatch.blood asks, and which file answers.
+///
+/// A check gets the public part of the game from the view. A move changes a `VoyagesPart`, which goes back into the
+/// state when the move is done.
+namespace engine
+
+/// Both parts of the state that belong to Voyages, while a move changes them.
+pub struct VoyagesPart {
+    pub game: VoyagesGame
+    pub hidden: Vec<Option<HexContent>>
+}
+
+/// Shuffles of 18 + 18, 25 + 18 + 18 and 8 cards at most take less (O-VOY-3).
+pub const VOYAGES_ENTROPY: u64 = 700
+
+// ---- Which player has what ----
+
+pub fn voyages_is_friend(player: VoyagesPlayer, people: VoyagesPeople) -> bool { player.crates.by[people.index()] > 0 }
+
+/// R-VOY-64.
+pub fn voyages_holds(player: VoyagesPlayer) -> u8 { if voyages_is_friend(player, .Oskani) { VOYAGES_HOLDS + 1 } else { VOYAGES_HOLDS } }
+
+/// Points of the missions and the banners (R-VOY-50, R-VOY-51).
+pub fn voyages_points(game: VoyagesGame, seat: u8) -> u32 {
+    let points: u32 = 0
+    for mission in 0..4u64 {
+        for step in VOYAGES_MILESTONES[mission] {
+            if game.players[seat].steps.by[mission] >= step { points += 1 }
+        }
+        if game.banners.by[mission] == .Some(seat) { points += 1 }
+    }
+    points
+}
+
+/// Silver above the most a player can hold is lost (R-VOY-4). Gives what they really got.
+pub fn voyages_pay_silver(mut part: VoyagesPart, seat: u8, silver: u8) -> u8 {
+    let has = part.game.players[seat].silver
+    let gets = std.num.min(silver, VOYAGES_SILVER_MOST - has)
+    part.game.players[seat].silver = has + gets
+    gets
+}
+
+/// Steps in a mission of this scenario, and its banner for the first to reach the second point (R-VOY-51).
+pub fn voyages_advance(mut s: Step, mut part: VoyagesPart, seat: u8, mission: VoyagesMission, steps: u8) {
+    let at = mission.index()
+    if !voyages_missions(part.game.scenario)[at] { return }
+    part.game.players[seat].steps.by[at] = std.num.min(part.game.players[seat].steps.by[at] + steps, 99)
+    if part.game.banners.by[at].is_none() && part.game.players[seat].steps.by[at] >= VOYAGES_MILESTONES[at][1] {
+        part.game.banners.by[at] = .Some(seat)
+        voyages_tell(mut s, .BannerTaken { seat, mission })
+    }
+}
+
+pub fn voyages_tell(mut s: Step, move event: VoyagesEvent) { s.log.tell(.Expansion(.Voyages(event))) }
+
+pub fn voyages_phase(turn: Turn, move phase: VoyagesPhase) -> Phase { .Expansion { turn, phase: .Voyages(phase) } }
+
+/// The phase of Voyages, in a view.
+pub fn voyages_seen_phase(all: PublicView) -> Option<VoyagesPhase> {
+    if all.phase is .Expansion { phase, .. } && phase is .Voyages { phase: one } { return .Some(one.clone()) }
+    .None
+}
+
+// ---- Moves ----
+
+/// Phase and seat, then the checks of the move, in the order of O-MOVE-1.
+pub fn voyages_check(view: SeatView, game: VoyagesGame, move_: VoyagesMove) fails { Refusal } {
+    let all = view.public
+    match move_ {
+        .PlaceShip { .. } => {
+            let .SetupRoad { round, active, .. } = all.phase else { fail Refusal { code: .WrongPhase, rule: "O-MOVE-1" } }
+            if round != 1 { fail Refusal { code: .WrongPhase, rule: "O-MOVE-1" } }
+            if active != view.seat { fail Refusal { code: .SeatMayNotAct, rule: "R-SET-1" } }
+        }
+        .BuildWharf { .. } | .BuildShip { .. } | .Load { .. } | .BuyCard { .. } | .SetSail => order_in_main(view)?
+        .ThrowAway { .. } => if !(voyages_seen_phase(all) is .Some(phase) && phase is .Voyage { .. }) { order_in_main(view)? }
+        .Sail { .. } | .FairWind { .. } | .Found { .. } | .LandCrew { .. } | .GiveCrate { .. } | .PickBloom { .. } | .DeliverBloom { .. } | .Chase { .. } => {
+            if !(voyages_seen_phase(all) is .Some(phase) && phase is .Voyage { .. }) { fail Refusal { code: .WrongPhase, rule: "O-MOVE-1" } }
+        }
+        .MoveRaider { .. } => if !(voyages_seen_phase(all) is .Some(phase) && phase is .MoveRaider { .. }) { fail Refusal { code: .WrongPhase, rule: "O-MOVE-1" } }
+        .Raid { .. } => if !(voyages_seen_phase(all) is .Some(phase) && phase is .Raid { .. }) { fail Refusal { code: .WrongPhase, rule: "O-MOVE-1" } }
+    }
+    if all.phase is .Expansion { turn, .. } && turn.active != view.seat { fail Refusal { code: .SeatMayNotAct, rule: "R-TURN-6" } }
+    let checks = match move_ {
+        .PlaceShip { hex } => voyages_place_ship_check(view, game, hex)
+        .BuildWharf { corner } => voyages_wharf_check(view, corner)
+        .BuildShip { hex } => voyages_build_ship_check(view, game, hex)
+        .Load { ship, cargo } => voyages_load_check(view, game, ship, cargo)
+        .ThrowAway { ship, cargo } => voyages_throw_away_check(view, game, ship, cargo)
+        .BuyCard { resource } => voyages_buy_card_check(view, game, resource)
+        .SetSail => Checks { illegal_target: broken(game.players[view.seat].ships.is_empty(), "R-VOY-20") }
+        .Sail { ship, hex } => voyages_sail_check(view, game, ship, hex)
+        .FairWind { ship } => voyages_wind_check(view, game, ship)
+        .Found { ship, corner } => voyages_found_check(view, game, ship, corner)
+        .LandCrew { ship, hex } => voyages_land_crew_check(view, game, ship, hex)
+        .GiveCrate { ship, hex } => voyages_give_crate_check(view, game, ship, hex)
+        .PickBloom { ship, hex } => voyages_pick_bloom_check(view, game, ship, hex)
+        .DeliverBloom { ship } => voyages_deliver_bloom_check(view, game, ship)
+        .Chase { ship, raider } => voyages_chase_check(view, game, ship, raider)
+        .MoveRaider { raider, hex } => voyages_move_raider_check(view, game, raider, hex)
+        .Raid { seat } => voyages_raid_check(view, seat)
+    }
+    if checks.first() is .Some(refusal) { fail Refusal { code: refusal.code, rule: refusal.rule.clone() } }
+}
+
+pub fn voyages_apply(mut s: Step, move_: VoyagesMove) {
+    let .Some(kept) = s.state.expansion else { return }
+    let .Voyages { game, hidden } = kept else { return }
+    let part = VoyagesPart { game: game.clone(), hidden: hidden.clone() }
+    match move_ {
+        .PlaceShip { hex } => voyages_place_ship(mut s, mut part, hex)
+        .BuildWharf { corner } => voyages_build_wharf(mut s, corner)
+        .BuildShip { hex } => voyages_build_ship(mut s, mut part, hex)
+        .Load { ship, cargo } => voyages_load(mut s, mut part, ship, cargo)
+        .ThrowAway { ship, cargo } => voyages_throw_away(mut s, mut part, ship, cargo)
+        .BuyCard { resource } => voyages_buy_card(mut s, mut part, resource)
+        .SetSail => voyages_set_sail(mut s, part)
+        .Sail { ship, hex } => voyages_sail(mut s, mut part, ship, hex)
+        .FairWind { ship } => voyages_wind(mut s, mut part, ship)
+        .Found { ship, corner } => voyages_found(mut s, mut part, ship, corner)
+        .LandCrew { ship, hex } => voyages_land_crew(mut s, mut part, ship, hex)
+        .GiveCrate { ship, hex } => voyages_give_crate(mut s, mut part, ship, hex)
+        .PickBloom { ship, hex } => voyages_pick_bloom(mut s, mut part, ship, hex)
+        .DeliverBloom { ship } => voyages_deliver_bloom(mut s, mut part, ship)
+        .Chase { ship, raider } => voyages_chase(mut s, mut part, ship, raider)
+        .MoveRaider { raider, hex } => voyages_move_raider(mut s, mut part, raider, hex)
+        .Raid { seat } => voyages_raid(mut s, seat)
+    }
+    s.state.expansion = .Some(.Voyages { game: part.game, hidden: part.hidden })
+}
+
+/// Every move that might be legal, in the order of `VoyagesMove`, and each kind in ascending order.
+pub fn voyages_candidates(view: SeatView, game: VoyagesGame) -> Vec<VoyagesMove> {
+    let hexes = view.public.board.hexes.len().to_u8()
+    let moves: Vec<VoyagesMove> = []
+    let phase = voyages_seen_phase(view.public)
+    if view.public.phase is .SetupRoad { round: 1, .. } {
+        for hex in 0..hexes { moves.push(.PlaceShip(hex)) }
+        return moves
+    }
+    let ships = game.players[view.seat].ships
+    let voyage = phase is .Some(one) && one is .Voyage { .. }
+    if view.public.phase is .Main { .. } {
+        for corner in 0..view.public.buildings.len().to_u8() { moves.push(.BuildWharf(corner)) }
+        for hex in 0..hexes { moves.push(.BuildShip(hex)) }
+        for ship in 0..ships.len().to_u8() {
+            moves.push(.Load { ship, cargo: .Settlers })
+            moves.push(.Load { ship, cargo: .Crew })
+            for resource in RESOURCE_ALL { moves.push(.Load { ship, cargo: .Crate(resource) }) }
+        }
+    }
+    if voyage || view.public.phase is .Main { .. } {
+        for ship in 0..ships.len().to_u8() {
+            let seen: Vec<VoyagesCargo> = []
+            for cargo in ships[ship].cargo {
+                if !seen.contains(cargo) { seen.push(cargo) }
+            }
+            for cargo in seen { moves.push(.ThrowAway { ship, cargo }) }
+        }
+    }
+    if view.public.phase is .Main { .. } {
+        for resource in RESOURCE_ALL { moves.push(.BuyCard(resource)) }
+        moves.push(.SetSail)
+    }
+    if voyage {
+        for ship in 0..ships.len().to_u8() {
+            for hex in 0..hexes { moves.push(.Sail { ship, hex }) }
+        }
+        for ship in 0..ships.len().to_u8() { moves.push(.FairWind(ship)) }
+        for ship in 0..ships.len().to_u8() {
+            let corners: Vec<u8> = [corner for corner in hex_corners(frame_of(hexes.to_u64()), ships[ship].hex)]
+            corners.sort()
+            for corner in corners { moves.push(.Found { ship, corner }) }
+        }
+        for ship in 0..ships.len().to_u8() {
+            for hex in voyages_around(hexes, ships[ship].hex) { moves.push(.LandCrew { ship, hex }) }
+        }
+        for ship in 0..ships.len().to_u8() {
+            for hex in voyages_around(hexes, ships[ship].hex) { moves.push(.GiveCrate { ship, hex }) }
+        }
+        for ship in 0..ships.len().to_u8() {
+            for hex in voyages_around(hexes, ships[ship].hex) { moves.push(.PickBloom { ship, hex }) }
+        }
+        for ship in 0..ships.len().to_u8() { moves.push(.DeliverBloom(ship)) }
+        for ship in 0..ships.len().to_u8() {
+            for raider in 0..game.raiders.len().to_u8() { moves.push(.Chase { ship, raider }) }
+        }
+    }
+    if phase is .Some(one) && one is .MoveRaider { .. } {
+        for raider in 0..game.raiders.len().to_u8() {
+            for hex in 0..hexes { moves.push(.MoveRaider { raider, hex }) }
+        }
+    }
+    if phase is .Some(one) && one is .Raid { targets, .. } {
+        for seat in targets { moves.push(.Raid(seat)) }
+    }
+    moves
+}
+
+/// The default moves of section 10 of the rules. Nobody is made to spend or to load.
+pub fn voyages_worth(view: SeatView, game: VoyagesGame, move_: VoyagesMove) -> u32 {
+    match move_ {
+        .PlaceShip { .. } => 1
+        .MoveRaider { hex, .. } => if voyages_touches(view.public.buildings, game, view.seat, hex) { 1 } else { 2 }
+        .Raid { seat } => {
+            // Most cards, then the next one clockwise, as for a theft in the base game.
+            let seats = view.public.players.len().to_u32()
+            let steps = (seat.to_u32() + seats - view.seat.to_u32()) % seats
+            view.public.players[seat].resource_cards.to_u32() * seats + seats - steps
+        }
+        _ => 0
+    }
+}
+
+// ---- Soundness: what would make a rule read outside a list or go past the end of a number ----
+
+pub fn voyages_board_is_sound(board: Board, seats: u64) -> bool { voyages_hexes_are_sound(board.hexes, seats) && board.ports.is_empty() }
+
+/// The kinds of hex that Voyages has, with numbers that no rule can go beyond.
+priv fn voyages_hexes_are_sound(hexes: [HexContent], seats: u64) -> bool {
+    for hex in hexes {
+        if hex == .Desert || hex is .Fair { .. } { return false }
+        // A den that has its crews has fallen (R-VOY-57). A grove has no more blooms than players (R-VOY-70).
+        if hex is .Den { strength, crews, .. } {
+            let there: u64 = 0
+            for seat in 0..6u64 {
+                if seat >= seats && crews[seat] > 0 { return false }
+                there += crews[seat].to_u64()
+            }
+            if there >= strength.to_u64() { return false }
+        }
+        if hex is .Grove { blooms } && blooms > seats { return false }
+    }
+    true
+}
+
+pub fn voyages_game_is_sound(game: VoyagesGame, hexes: [HexContent], seats: u64) -> bool {
+    if game.players.len() != seats || game.raiders.len() != voyages_raider_count(game.scenario, seats) { return false }
+    for player in game.players {
+        for ship in player.ships {
+            if ship.hex >= hexes.len() || hexes[ship.hex] != .Sea || voyages_load_of(ship) > voyages_holds(player) { return false }
+        }
+    }
+    for raider in game.raiders {
+        if raider is .Some(hex) && (hex >= hexes.len() || hexes[hex] != .Sea) { return false }
+    }
+    for banner in game.banners.by {
+        if banner is .Some(seat) && seat >= seats { return false }
+    }
+    true
+}
+
+pub fn voyages_phase_is_sound(phase: VoyagesPhase, game: VoyagesGame, active: u8) -> bool {
+    match phase {
+        .MoveRaider { .. } => !game.raiders.is_empty()
+        .Raid { targets, .. } => !targets.contains(active) && seats_ascend(targets, game.players.len())
+        .Voyage { ships, .. } => {
+            if active >= game.players.len() || ships.len() != game.players[active].ships.len() { return false }
+            let own = if voyages_is_friend(game.players[active], .Nerevi) { VOYAGES_MOVEMENT + 1 } else { VOYAGES_MOVEMENT }
+            for ship in ships {
+                let most = if ship.stopped { 0 } else if ship.fair_wind { own + VOYAGES_WIND_MOVEMENT } else { own }
+                if ship.movement > most { return false }
+            }
+            true
+        }
+    }
+}
+
+/// Every uncharted hex has its content, and nothing else has. A ship can turn it over, so it is as sound as the rest.
+pub fn voyages_hidden_is_sound(hidden: [Option<HexContent>], hexes: [HexContent], seats: u64) -> bool {
+    if hidden.len() != hexes.len() { return false }
+    let contents: Vec<HexContent> = []
+    for i in 0..hexes.len() {
+        if hidden[i].is_some() != (hexes[i] == .Uncharted) || hidden[i] == .Some(.Uncharted) { return false }
+        if hidden[i] is .Some(content) { contents.push(content) }
+    }
+    voyages_hexes_are_sound(contents, seats)
+}
+
+pub fn voyages_state_phase_is_sound(phase: Phase, game: VoyagesGame) -> bool {
+    if phase is .MoveRobber { .. } | .Steal { .. } | .RoadBuilding { .. } { return false }
+    let .Expansion { turn, phase: inner } = phase else { return true }
+    inner is .Voyages { phase: one } && voyages_phase_is_sound(one, game, turn.active)
+}
+
+pub fn voyages_view_phase_is_sound(phase: ViewPhase, game: VoyagesGame) -> bool {
+    if phase is .MoveRobber { .. } | .Steal { .. } | .RoadBuilding { .. } { return false }
+    let .Expansion { turn, phase: inner } = phase else { return true }
+    inner is .Voyages { phase: one } && voyages_phase_is_sound(one, game, turn.active)
+}
