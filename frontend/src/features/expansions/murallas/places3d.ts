@@ -155,13 +155,16 @@ function footOf(board: Board, corner: Corner): QuarterSpot[] {
     .sort((a, b) => a.x - b.x || b.z - a.z)
 }
 
-const feet = new WeakMap<Board, Map<Corner, QuarterSpot[]>>()
+/** By the island, which all views of a game share, and then by its harbours and the corner. */
+const feet = new WeakMap<object, Map<string, QuarterSpot[]>>()
 /** Fixed for each corner, whatever the city has: a quarter never moves when another one opens. */
 function quarterSpot(board: Board, corner: Corner, quarter: MurallasQuarter): QuarterSpot {
-  const known = feet.get(board) ?? new Map<Corner, QuarterSpot[]>()
-  feet.set(board, known)
-  const foot = known.get(corner) ?? footOf(board, corner)
-  known.set(corner, foot)
+  const island = worldOf(board)
+  const known = feet.get(island) ?? new Map<string, QuarterSpot[]>()
+  feet.set(island, known)
+  const key = `${corner}:${board.ports.map(({ edge }) => edge).join()}`
+  const foot = known.get(key) ?? footOf(board, corner)
+  known.set(key, foot)
   return foot[MURALLAS_QUARTER_VALUES.indexOf(quarter)]
 }
 

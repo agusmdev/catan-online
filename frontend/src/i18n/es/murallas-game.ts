@@ -1,4 +1,4 @@
-import { capitalize, count, listAnd, number, plural } from '../format'
+import { capitalize, count, listAnd, listOr, number, plural } from '../format'
 import type { CardCode, Terms } from '../terms'
 import { resourceList } from './game'
 import { did, type Who } from './status'
@@ -26,7 +26,11 @@ interface Rules {
   landmarkPoints: number
   laurelPoints: number
   quarterCost: readonly number[]
+  ruinPoints: number
+  landmarkCost: number
+  landmarkSplendour: number
   edictCost: number
+  edictWithoutQuarter: number
   freeMarches: number
   ambush: number
   scoutDays: number
@@ -35,7 +39,11 @@ interface Rules {
   campaigns: number
   attackDay: number
   firstStrength: number
+  strengthStep: number
   topStrength: number
+  topRank: number
+  roundDays: { few: number; many: number }
+  manyPlayers: number
   wallDefence: number
   watchDefence: number
 }
@@ -49,6 +57,12 @@ interface CityWords {
   isNamed: boolean
 }
 
+/** What the reader can do about the siege: features/expansions/murallas/advice.ts. */
+interface Way {
+  type: 'wall' | 'watch' | 'banner' | 'recruit' | 'banners' | 'ambush'
+  value: number
+}
+
 const days = (value: number) => count(value, { one: 'jornada', other: 'jornadas' })
 const points = (value: number) => count(value, { one: 'punto', other: 'puntos' })
 
@@ -58,6 +72,8 @@ const points = (value: number) => count(value, { one: 'punto', other: 'puntos' }
  */
 export const wallsGame = (terms: Terms, rules: Rules) => {
   const { action_card: edict, banner, city, good, landmark, raid, road, ruin, supply, wall } = terms
+  /** What a laurel is worth, wherever one is won or in reach. */
+  const prize = `+${points(rules.laurelPoints)}`
   const quarters: Record<Quarter, string> = { works: 'Obra', fair: 'Feria', watch: 'Guardia' }
   const landmarks: Record<Quarter, string> = {
     works: 'Torre del Reloj',
@@ -83,8 +99,26 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
   const cityOf = (who: Who) => (who.me ? `tu ${city.one}` : `la ${city.one} de ${who.name}`)
   /** "de Ana" or "tuyo" */
   const of = (who: Who) => (who.me ? 'tuyo' : `de ${who.name}`)
+  /** "2 laureles (6 puntos)" */
+  const laurels = (value: number) =>
+    `${count(value, { one: 'laurel', other: 'laureles' })}${value ? ` (${points(value * rules.laurelPoints)})` : ''}`
   const raidName = capitalize(raid.the)
-  const standing = `${city.one} en pie`
+  /** Each way to help a city, as an order and as a name. */
+  const wayNames: Record<Way['type'], { order: string; name: string }> = {
+    wall: { order: `levanta ${wall.a}`, name: wall.one },
+    watch: { order: `abre ${quarters.watch}`, name: quarters.watch },
+    banner: { order: `lleva ${banner.a}`, name: banner.one },
+    recruit: { order: `recluta ${banner.a}`, name: banner.one },
+    banners: { order: `lleva ${banner.many}`, name: banner.many },
+    ambush: { order: `proclama ${edicts.ambush}`, name: edicts.ambush },
+  }
+  const wayValue = ({ type, value }: Way) =>
+    `(${type === 'banners' ? 'hasta ' : ''}${type === 'ambush' ? '−' : '+'}${number(value)})`
+  const waysList = (ways: Way[], isAll: boolean, form: 'order' | 'name') =>
+    (isAll ? listAnd : listOr)(ways.map(way => `${wayNames[way.type][form]} ${wayValue(way)}`))
+  const ranks = (value: number) => count(value, { one: 'rango', other: 'rangos' })
+  const missing = (value: number) =>
+    `${plural(value, { one: 'Falta', other: 'Faltan' })} ${number(value)}`
   const defence = (value: number) => `${number(value)} de defensa`
 
   return {
@@ -122,15 +156,21 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
       day: (value: number) => `Jornada ${number(value)} de ${number(rules.attackDay)}`,
       brief: (campaign: number, day: number) =>
         `Camp. ${number(campaign)}/${number(rules.campaigns)} · Jornada ${number(day)}/${number(rules.attackDay)}`,
-      /** What another round or a 7 does. */
-      next: (left: number, hasTarget: boolean) =>
-        left > 1
-          ? `Ataca en ${days(left)}: 1 por ronda o 7.`
-          : hasTarget
-            ? 'Con otra ronda o un 7, ataca.'
-            : 'Con otra ronda o un 7, pasa de largo.',
-      nextShort: (left: number, hasTarget: boolean) =>
-        left > 1 ? 'Ronda o 7: +1' : `Ronda o 7: ${hasTarget ? 'ataca' : 'pasa'}`,
+      /** What another round or a 7 does. A round is `perRound` days, and a 7 is one. */
+      next: (left: number, hasTarget: boolean, perRound: number) => {
+        const comes = hasTarget ? 'ataca' : 'pasa de largo'
+        if (left <= 1) return `Con otra ronda o un 7, ${comes}.`
+        if (left <= perRound) return `Con otra ronda, ${comes}. Con un 7, avanza 1.`
+        const pace =
+          perRound === 1 ? '1 por ronda o 7' : `${number(perRound)} por ronda y 1 por cada 7`
+        return `${hasTarget ? 'Ataca en' : 'Quedan'} ${days(left)}: ${pace}.`
+      },
+      nextShort: (left: number, hasTarget: boolean, perRound: number) => {
+        const comes = hasTarget ? 'ataca' : 'pasa'
+        if (left <= 1) return `Ronda o 7: ${comes}`
+        if (left <= perRound) return `Ronda: ${comes}`
+        return perRound === 1 ? 'Ronda o 7: +1' : `Ronda: +${number(perRound)} · 7: +1`
+      },
       goesFor: (who: Who) => `Va por ${cityOf(who)}`,
       last: 'Último ataque',
       /** On a phone, for some seconds after it. A long name is cut at its end, and never the numbers. */
@@ -138,7 +178,7 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
         `${held ? 'Resistió' : 'Cayó'} (${number(strength)} contra ${number(value)}) ${cityOf(who)}`,
       result: (who: Who, held: boolean, strength: number, value: number) =>
         `${held ? 'Resistió' : 'Cayó'} ${cityOf(who)}: ${number(strength)} contra ${number(value)}`,
-      nobody: `No señaló ninguna ${city.one}: pasa de largo.`,
+      nobody: `Esta vez no va por nadie. Después señalará la ${city.one} con más esplendor.`,
       nobodyShort: `Sin ${city.one} señalada`,
       home: `${raidName} se fue a casa.`,
       homeGoal: (value: number) => `Ahora gana quien tenga ${points(value)} en su turno.`,
@@ -149,20 +189,51 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
         `Fuerza ${number(strength)} contra defensa ${number(value)}.`,
       holds: 'Resiste',
       falls: 'Cae',
-      laurel: (who: Who) => `Hoy resiste, y el laurel sería ${of(who)}.`,
-      sacked: (missing: number) =>
-        `Hoy cae y queda en ruinas. ${plural(missing, { one: 'Falta', other: 'Faltan' })} ${defence(missing)}.`,
+      laurel: (who: Who) => `Hoy resiste, y el laurel sería ${of(who)}: ${prize}.`,
+      sacked: (value: number) => `Hoy cae y queda en ruinas. ${missing(value)} de defensa.`,
       /** Beside the board, in one line. */
-      holdsShort: (who: Who) => `Resiste · laurel para ${who.me ? 'ti' : who.name}`,
-      fallsShort: (missing: number) =>
-        `Cae · ${plural(missing, { one: 'falta', other: 'faltan' })} ${defence(missing)}`,
+      holdsShort: (who: Who) =>
+        `Resiste · laurel (+${number(rules.laurelPoints)}) para ${who.me ? 'ti' : who.name}`,
+      fallsShort: (value: number) => `Cae · ${missing(value).toLowerCase()} de defensa`,
+      /** What the reader can do about it. The panel says beside it how much is missing. */
+      advice: {
+        /** "Levanta una muralla (+3) o recluta un estandarte (+1)." */
+        save: (ways: Way[], isAll: boolean, wins: boolean) =>
+          `${capitalize(waysList(ways, isAll, 'order'))}${wins ? ` y ganas el laurel: ${prize}` : ''}.`,
+        ask_help: (most: number) =>
+          most > 0
+            ? `Con todo lo tuyo sumas ${number(most)}: busca quien te ayude.`
+            : 'No puedes sumar más: busca quien te ayude.',
+        keep_laurel: (value: number, ways: Way[], isAll: boolean) =>
+          `Suma ${number(value)} y el laurel es tuyo (${prize}): ${waysList(ways, isAll, 'order')}.`,
+        take_laurel: (value: number, hasSome: boolean) =>
+          `Si llevas ${ranks(value)}${hasSome ? ' más' : ''}, el laurel es tuyo: ${prize}.`,
+        too_far: (value: number, most: number) =>
+          `Para el laurel (${prize}) te faltan ${ranks(value)}, y puedes llevar ${number(most)}.`,
+        no_need: (owner: Who) => `${owner.name} no necesita ayuda: ahí no ganas el laurel.`,
+      },
+      /** The same in the strip of a small phone, which has room for five words. */
+      adviceShort: {
+        save: (value: number, ways: Way[], isAll: boolean) =>
+          `${missing(value)}: ${
+            isAll
+              ? listAnd(ways.map(({ type }) => wayNames[type].name))
+              : waysList(ways.slice(0, 1), true, 'name')
+          }`,
+        ask_help: (value: number) => `${missing(value)}: pide ayuda`,
+        keep_laurel: (value: number) =>
+          `Con ${number(value)} más, laurel (+${number(rules.laurelPoints)})`,
+        take_laurel: (value: number, hasSome: boolean) =>
+          `Con ${ranks(value)}${hasSome ? ' más' : ''}, laurel (+${number(rules.laurelPoints)})`,
+      },
+      missing: (value: number) => `${missing(value)}.`,
       /** Where the defence comes from. */
       from: 'Qué la defiende',
       fromNothing: 'Nada la defiende todavía.',
       wall: wall.title,
       watch: quarters.watch,
       banners: (who: Who) => (who.me ? `Tus ${banner.many}` : `${banner.titleMany} de ${who.name}`),
-      strengthNote: `Su fuerza empieza en ${number(rules.firstStrength)} y sube 1 con cada ataque, hasta ${number(rules.topStrength)}.`,
+      strengthNote: `Su fuerza empieza en ${number(rules.firstStrength)} y sube ${number(rules.strengthStep)} con cada ataque, hasta ${number(rules.topStrength)}.`,
       ambushed: `Le espera una emboscada: ${number(rules.ambush)} menos de fuerza.`,
       ground: `La ${city.one} está marcada con un cuervo, y su terreno con una línea roja. Ahí defienden los ${banner.many} de cualquiera.`,
     },
@@ -190,7 +261,7 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
         if (!laurel) return `Resistió ${cityOf(owner)}: ${sum}.`
         const isOwn = laurel.me === owner.me && laurel.name === owner.name
         const saved = isOwn ? '' : did(laurel, 'La salvaste tú y ', 'la salvó y ')
-        const wins = `${laurel.me ? 'ganas' : 'gana'} el laurel${laurel.me ? `: +${points(rules.laurelPoints)}` : ''}.`
+        const wins = `${laurel.me ? 'ganas' : 'gana'} el laurel: ${prize}.`
         const who = isOwn && !laurel.me ? `${laurel.name} ` : ''
         return `Resistió ${cityOf(owner)}: ${sum}. ${capitalize(`${who}${saved}${wins}`)}`
       },
@@ -254,17 +325,20 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
         fair: `Cambias con ${supply.the} 3 cartas iguales por 1, y 2 ${good.many} iguales por 1.`,
         watch: `+${defence(rules.watchDefence)}, y tus ${banner.many} nuevos en su terreno empiezan como ${rankName(2)}.`,
       } satisfies Record<Quarter, string>,
-      prices: `El primer barrio de una ${city.one} cuesta ${number(rules.quarterCost[0])}, el segundo ${number(rules.quarterCost[1])} y el tercero ${number(rules.quarterCost[2])}. Con los tres, la ${city.one} es próspera.`,
+      prices: `Los barrios de una ${city.one} cuestan ${listAnd(rules.quarterCost.map(number))}, en el orden en que los abres. Con los tres, la ${city.one} es próspera.`,
     },
 
     /** The three open edicts. */
     board: {
       title: `Tablón de ${edict.many}`,
-      about: `Los ven todos. En tu turno puedes proclamar uno, si tienes su barrio en ${city.a} en pie.`,
+      about: `Los ven todos. En tu turno puedes proclamar uno. Sin su barrio en ${city.a} en pie cuesta ${good.count(rules.edictWithoutQuarter)} más.`,
       changes: 'Cambian después de cada campaña.',
       proclaim: 'Proclamar',
       proclaimNamed: (card: Edict) => `Proclamar ${edicts[card]}`,
-      price: (amount: Amounts) => `Cuesta ${resourceList(terms, amount)}.`,
+      free: 'Gratis',
+      /** Beside the price. */
+      dearer: (which: Quarter) =>
+        `sin ${quarters[which]}, ${number(rules.edictWithoutQuarter)} más`,
       canNow: 'Puedes proclamarlo ahora',
       gone: 'Ya proclamados',
       times: (card: Edict, value: number) =>
@@ -272,8 +346,7 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
       blocked: {
         waiting: 'Se proclama en tu turno, después de tirar los dados.',
         proclaimed: 'Ya proclamaste uno en este turno.',
-        quarter: (which: Quarter) => `Necesitas ${quarters[which]} abierta en ${city.a} en pie.`,
-        good: (which: Good) => `Te falta 1 de ${terms[which].one}.`,
+        good: (which: Good, value: number) => `${missing(value)} de ${terms[which].one}.`,
         road_crew: `Ya vale en este turno, o no te quedan ${road.many}.`,
         masons: `Ya vale en este turno, o a tus ${city.many} no les falta ningún barrio.`,
         good_seam: 'Ningún terreno tuyo daría cartas ahora.',
@@ -287,8 +360,7 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
         ambush: 'Ya hay una emboscada en esta campaña, o nadie a quien atacar.',
         scouts: 'Ya salieron en esta campaña.',
       } satisfies Record<Edict | 'waiting' | 'proclaimed', string> & {
-        quarter: (which: Quarter) => string
-        good: (which: Good) => string
+        good: (which: Good, value: number) => string
       },
       dialog: {
         title: (card: Edict) => `¿Proclamar ${edicts[card]}?`,
@@ -312,8 +384,7 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
         ask: `Elige dónde se forma tu ${banner.one}`,
         trial: `¿${capitalize(banner.a)} aquí?`,
         confirm: 'Reclutar',
-        needs: `Necesitas ${city.a} en pie: se forma en su terreno.`,
-        full: `No hay un terreno libre junto a tus ${city.many}.`,
+        full: 'No hay un terreno libre junto a tus edificios.',
       },
       march: {
         name: `${banner.title} en marcha`,
@@ -338,12 +409,12 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
     /** The numbers of a player. */
     seat: {
       title: 'Jugadores',
-      laurels: (value: number) => count(value, { one: 'laurel', other: 'laureles' }),
+      laurels,
       banners: (value: number) => `${banner.count(value)} en el tablero`,
-      /** For the results: "1 laurel, 1 ciudad próspera y 1 ciudad en ruinas". */
+      /** For the results: "1 laurel (3 puntos), 1 ciudad próspera y 1 ciudad en ruinas". */
       result: (had: { laurels: number; landmarks: number; thriving: number; ruins: number }) =>
         listAnd([
-          ...(had.laurels ? [count(had.laurels, { one: 'laurel', other: 'laureles' })] : []),
+          ...(had.laurels ? [laurels(had.laurels)] : []),
           ...(had.landmarks ? [landmark.count(had.landmarks)] : []),
           ...(had.thriving
             ? [
@@ -357,7 +428,7 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
         ]),
       thriving: (value: number) =>
         count(value, { one: `${city.one} próspera`, other: `${city.many} prósperas` }),
-      cities: `Las ${city.many}`,
+      cities: (value: number) => `Ver las ${city.many} (${number(value)})`,
       noCities: `Todavía no hay ${city.many}.`,
     },
 
@@ -378,8 +449,10 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
         const parts = [
           ...(isNamed ? [`señalada por ${raid.the}`] : []),
           ...(hasWall ? [`con ${wall.one}`] : []),
-          ...(open.length > 0 ? [`barrios: ${listAnd(open.map(one => quarters[one]))}`] : []),
-          ...(own ? [landmarks[own]] : []),
+          ...(open.length > 0
+            ? [`barrios${isRuin ? ' cerrados' : ''}: ${listAnd(open.map(one => quarters[one]))}`]
+            : []),
+          ...(own ? [`${isRuin ? `${landmark.one} cerrado: ` : ''}${landmarks[own]}`] : []),
         ]
         return `${isRuin ? ruin.title : city.title}, ${colour}${parts.map(part => `, ${part}`).join('')}: ${place}`
       },
@@ -413,7 +486,7 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
       raid_attacked: (who: Who, strength: number, value: number, held: boolean) =>
         `${raidName} atacó ${cityOf(who)}: fuerza ${number(strength)} contra defensa ${number(value)}. ${held ? 'Resistió' : 'Cayó'}.`,
       laurel_won: (who: Who) =>
-        `${did(who, 'Ganaste', 'ganó')} un laurel por la defensa: ${points(rules.laurelPoints)}.`,
+        `${did(who, 'Ganaste', 'ganó')} un laurel por la defensa: ${prize}.`,
       city_ruined: (who: Who) =>
         `${who.me ? `Tu ${city.one}` : `La ${city.one} de ${who.name}`} quedó en ruinas.`,
       campaign_started: (campaign: number, target: Who | null) =>
@@ -427,48 +500,54 @@ export const wallsGame = (terms: Terms, rules: Rules) => {
     /** The help, for the room and for the game. */
     help: {
       title: 'Cómo se juega',
-      goal: (value: number) => `Gana quien tenga ${points(value)} en su turno`,
+      goal: (value: number) =>
+        `Gana quien tenga ${points(value)} en su turno. Tras ${number(rules.campaigns)} campañas, quien vaya primero.`,
       ideas: {
-        workshops: {
-          title: 'Los talleres hacen cartas nuevas',
-          text: `Cada ${city.one} hace 1 ${good.one} por turno. Pagas 1 de ${terms.wood.one} y 1 carta de su terreno: ${terms.brick.one} da ${terms.tile.one}, ${terms.wheat.one} da ${terms.ale.one} y ${terms.ore.one} da ${terms.steel.one}. Las que tu terreno no da se consiguen con cambios.`,
-        },
-        quarters: {
-          title: `Cada ${city.one} crece por su lado`,
-          text: `Abre ${quarters.works} con ${terms.tile.one}, ${quarters.fair} con ${terms.ale.one} y ${quarters.watch} con ${terms.steel.one}: 1, 2 y 3 cartas. En cada barrio cabe ${landmark.a} único de ${points(rules.landmarkPoints)}.`,
-        },
-        edicts: {
-          title: `El tablón de ${edict.many}`,
-          text: `Hay tres a la vista de todos. En tu turno puedes proclamar uno por ${number(rules.edictCost)} ${good.one} de su barrio.`,
-        },
         siege: {
-          title: raid.title,
-          text: `Señala a la ${city.one} con más esplendor y avanza 1 jornada en cada ronda y con cada 7. En la jornada ${number(rules.attackDay)} ataca. Son ${number(rules.campaigns)} campañas.`,
+          title: `La Mesnada ataca una ${city.one}`,
+          text: `Señala la de más esplendor: 1 por barrio y ${number(rules.landmarkSplendour)} por ${landmark.one}. Avanza ${days(rules.roundDays.few)} por ronda (${number(rules.roundDays.many)} si juegan ${number(rules.manyPlayers)} o más) y 1 con cada 7. En la jornada ${number(rules.attackDay)} ataca.`,
         },
         defence: {
-          title: 'Quién la defiende',
-          text: `${wall.title} (${number(rules.wallDefence)}), ${quarters.watch} (${number(rules.watchDefence)}) y el rango de todos los ${banner.many} en su terreno, de quien sean. Si la salvan otros, el laurel es de quien más ayudó.`,
+          title: 'Resiste si su defensa llega a la fuerza',
+          text: `La fuerza es ${number(rules.firstStrength)} en el primer ataque y sube ${number(rules.strengthStep)} en cada uno, hasta ${number(rules.topStrength)}. Defienden la ${wall.one} (${number(rules.wallDefence)}), el barrio ${quarters.watch} (${number(rules.watchDefence)}) y el rango de cada ${banner.one} en su terreno, de quien sea.`,
         },
-        banners: {
-          title: banner.titleMany,
-          text: `Se forman junto a tus ${city.many} y marchan hasta ${number(rules.marchSteps)} terrenos por 1 de ${terms.wheat.one}. ${capitalize(terms.robber.the)} no entra donde hay uno. Suben de rango cuando la ${city.one} resiste.`,
+        laurel: {
+          title: `Quien la salva gana un laurel: ${points(rules.laurelPoints)}`,
+          text: `Es del dueño si le bastó con lo suyo. Si no, del rival que más rango puso ahí.`,
         },
         ruins: {
-          title: 'Si cae',
-          text: `Queda en ruinas: pierde ${wall.the}, vale 1 punto y produce como ${terms.settlement.a} hasta que la reparas.`,
+          title: 'Si cae, queda en ruinas',
+          text: `Pierde la ${wall.one}, vale ${points(rules.ruinPoints)} y produce como ${terms.settlement.a}. Sus barrios y su ${landmark.one} se cierran hasta que la reparas.`,
+        },
+        banners: {
+          title: `Los ${banner.many} defienden y vigilan`,
+          text: `Recluta uno en un terreno con un edificio tuyo. Por 1 de ${terms.wheat.one} marcha 1 o ${number(rules.marchSteps)} terrenos. ${capitalize(terms.robber.the)} no entra donde hay uno. Suben de rango, hasta ${number(rules.topRank)}, si la ${city.one} resiste.`,
+        },
+        workshops: {
+          title: `Cada ${city.one} hace ${good.many}`,
+          text: `Una por turno, con 1 de ${terms.wood.one} y 1 carta de su terreno: ${terms.brick.one} da ${terms.tile.one}, ${terms.wheat.one} da ${terms.ale.one} y ${terms.ore.one} da ${terms.steel.one}.`,
+        },
+        quarters: {
+          title: `Con ellas abre barrios y ${landmark.many}`,
+          text: `${quarters.works} (${terms.tile.one}), ${quarters.fair} (${terms.ale.one}) y ${quarters.watch} (${terms.steel.one}) cuestan ${listAnd(rules.quarterCost.map(number))} cartas. Qué da cada uno, en ${city.titleMany}. En cada barrio cabe su ${landmark.one}, único en la partida: ${number(rules.landmarkCost)} de cada ${good.one}.`,
+        },
+        edicts: {
+          title: `Proclama un ${edict.one} por turno`,
+          text: `Hay tres a la vista de todos. Cuestan ${good.count(rules.edictCost)}, y ${number(rules.edictWithoutQuarter)} más si no tienes su barrio.`,
         },
       },
       pointsTitle: 'Qué da puntos',
+      /** Two columns. */
       points: [
-        `${terms.settlement.title}: ${points(1)}`,
-        `${capitalize(standing)}: ${points(2)}`,
-        `${ruin.title}: ${points(1)}`,
-        `${city.title} próspera: ${points(rules.thrivingPoints)} más`,
-        `${landmark.title} en ${city.a} en pie: ${points(rules.landmarkPoints)}`,
-        `Laurel: ${points(rules.laurelPoints)}`,
-        `${terms.longest_road.title}: ${points(2)}`,
-        `${terms.largest_army.title}: ${points(2)}`,
-      ],
+        [terms.settlement.title, 1],
+        [city.title, 2],
+        [ruin.title, rules.ruinPoints],
+        [`${city.title} con tres barrios`, 2 + rules.thrivingPoints],
+        [landmark.title, rules.landmarkPoints],
+        ['Laurel', rules.laurelPoints],
+        [terms.longest_road.title, 2],
+        [terms.largest_army.title, 2],
+      ] satisfies [string, number][],
     },
   }
 }

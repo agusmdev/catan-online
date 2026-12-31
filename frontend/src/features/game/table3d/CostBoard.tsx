@@ -90,7 +90,7 @@ export function CostBoard({ view, legal, placing, busy, onPlace, onMove }: CostB
           return (
             <li key={item} className="flex min-h-14 items-center gap-2 py-1.5">
               {option.icon ? (
-                <option.icon className="size-[34px] shrink-0" />
+                <option.icon painted className="size-[34px] shrink-0" />
               ) : (
                 <PaintedIcon name={option.item} className="size-[34px]" />
               )}

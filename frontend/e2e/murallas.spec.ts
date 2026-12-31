@@ -108,7 +108,7 @@ test.describe('on a phone', () => {
     await expect(strip(page)).toHaveAccessibleName(
       new RegExp(`${siege.campaign(7)}.*${siege.day(5)}`)
     )
-    for (const said of [siege.next(1, true), siege.versus(7, 5), siege.sacked(2)])
+    for (const said of [siege.next(1, true, 1), siege.versus(9, 5), siege.sacked(4)])
       expect(await strip(page).textContent()).toContain(said)
     await strip(page).click()
     const sheet = page.getByRole('dialog', { name: text.name })
@@ -123,6 +123,43 @@ test.describe('on a phone', () => {
     expect(await strip(page).textContent()).toContain(words.siege.laurel({ name: '', me: true }))
   })
 
+  test('the strip and the sheet say what the reader can do about the siege', async ({ page }) => {
+    const { advice, adviceShort } = words.siege
+    // The own city: the wall and a banner together are just enough.
+    await open(page, 'llena')
+    const ways = [
+      { type: 'wall' as const, value: 3 },
+      { type: 'banner' as const, value: 1 },
+    ]
+    await expect(strip(page)).toContainText(adviceShort.save(4, ways, true))
+    await strip(page).click()
+    const sheet = page.getByRole('dialog', { name: text.name })
+    await expect(sheet.getByText(advice.save(ways, true, false))).toBeVisible()
+    // The city of a rival, whom nobody else helps enough.
+    await open(page, 'turno')
+    await expect(strip(page)).toContainText(adviceShort.take_laurel(3, false))
+    await strip(page).click()
+    await expect(sheet.getByText(advice.take_laurel(3, false))).toBeVisible()
+    // Beside the board the strip is narrow: the advice has lines of its own there.
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await open(page, 'turno')
+    await expect(strip(page).getByText(advice.take_laurel(3, false), { exact: true })).toBeVisible()
+    await page.setViewportSize(PHONE)
+    // With six players a round is worth two days.
+    await open(page, 'seis')
+    expect(await strip(page).textContent()).toContain(words.siege.next(3, true, 2))
+  })
+
+  test('the help is a screen and a half at most, and begins with the siege', async ({ page }) => {
+    await open(page, 'turno')
+    await strip(page).click()
+    const help = page.locator('[data-help]')
+    await expect(help.getByRole('heading', { level: 4 }).first()).toHaveText(
+      words.help.ideas.siege.title
+    )
+    expect((await help.boundingBox())!.height).toBeLessThanOrEqual(1.5 * PHONE.height)
+  })
+
   test('before the first city and after the last campaign', async ({ page }) => {
     await open(page, 'tranquila')
     expect(await strip(page).textContent()).toContain(words.siege.nobody)
@@ -130,7 +167,7 @@ test.describe('on a phone', () => {
     await button(page, words.cities.button).click()
     await expect(panel(page, words.cities.title).getByText(words.cities.empty)).toBeVisible()
     await open(page, 'final')
-    await expect(strip(page)).toContainText(words.siege.goal(11))
+    await expect(strip(page)).toContainText(words.siege.goal(12))
   })
 
   test('a banner is recruited and marches in two steps, with a way back', async ({ page }) => {
@@ -246,7 +283,7 @@ test.describe('on a phone', () => {
 test('who only watches reads the edicts and the siege', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, 'mirar')
-  await expect(page.getByText(words.siege.fallsShort(2))).toBeVisible()
+  await expect(page.getByText(words.siege.fallsShort(4))).toBeVisible()
   await edicts(page).click()
   const sheet = panel(page, words.board.title)
   await expect(sheet.getByText(words.effect.caravan)).toBeVisible()
@@ -260,6 +297,11 @@ test('the board in words names every city and banner', async ({ page }) => {
     board.getByRole('listitem').filter({ hasText: `${t.terms.banner.title} ` })
   ).toHaveCount(await page.locator('[data-banner]').count())
   await expect(board.getByRole('listitem').filter({ hasText: /señalada/ })).toHaveCount(1)
+  // A ruin with quarters and a landmark, which are closed there.
+  await expect(board.getByRole('listitem').filter({ hasText: /barrios cerrados: / })).toHaveCount(1)
+  await expect(
+    board.getByRole('listitem').filter({ hasText: `cerrado: ${words.landmarks.works}` })
+  ).toHaveCount(1)
 })
 
 for (const moment of ['llena', 'seis'] as const) {
@@ -348,6 +390,42 @@ test('with six players the siege takes two lines of a small phone, and no more',
   await page.setViewportSize(PHONE)
   await open(page, 'seis')
   expect((await strip(page).boundingBox())!.height).toBeLessThanOrEqual(48)
+})
+
+test('on a wide table the panel of the siege leaves the tools of the board free', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  for (const moment of ['llena', 'seis']) {
+    await open(page, moment)
+    // A press that something covers fails.
+    for (const tool of await page
+      .locator('[data-board-tools] button:not([aria-disabled=true])')
+      .all())
+      await tool.click({ trial: true })
+  }
+})
+
+test('on a small phone the hand is in the window, and the numbers of a plate are one line', async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE)
+  for (const moment of ['turno', 'llena', 'seis', 'mirar']) {
+    await open(page, moment)
+    const rows = await page
+      .locator('.t3-stats')
+      .evaluateAll(all => all.map(row => (row as HTMLElement).offsetHeight))
+    expect(rows.length).toBeGreaterThan(1)
+    for (const height of rows) expect(height, moment).toBeLessThanOrEqual(24)
+    if (moment === 'mirar') continue
+    // With six players the turn has four lines here, and still every card shows its number.
+    const [hand, bar] = await Promise.all(
+      ['[data-hand]', '[data-bar]'].map(
+        async one => (await page.locator(one).last().boundingBox())!
+      )
+    )
+    expect(bar.y - hand.y, moment).toBeGreaterThan(48)
+  }
 })
 
 test('a base game loads no code of the expansion', async ({ page }) => {
@@ -511,6 +589,30 @@ test.describe('a real turn on a phone', () => {
     await expect(strip(seam.page)).toHaveAccessibleName(new RegExp(words.siege.day(2)))
   })
 
+  test('an edict without its quarter costs a good more', async ({ api, loginAs }) => {
+    const { game, page } = await play({ api, loginAs }, ['with_edict', 'ambush'], state => {
+      const { quarters } = state.expansion
+      quarters.watch = quarters.watch.filter(corner => corner !== CITY.named)
+      hold(state, 0, { steel: 1 })
+    })
+    const { board } = words
+    await edicts(page).click()
+    const sheet = panel(page, board.title)
+    await expect(sheet.getByText(board.blocked.good('steel', 1))).toBeVisible()
+    await expect(sheet.getByText(board.dearer('watch'))).toBeVisible()
+
+    await goOnFrom(game, ['with_edict', 'ambush'], state => {
+      const { quarters } = state.expansion
+      quarters.watch = quarters.watch.filter(corner => corner !== CITY.named)
+      hold(state, 0, { steel: 3 })
+    })
+    await page.reload()
+    await edicts(page).click()
+    await sheet.getByRole('button', { name: board.proclaimNamed('ambush') }).click()
+    await expect.poll(() => handOf(game).steel).toBe(1)
+    expect(wallsOf(game).raid.ambushed).toBe(true)
+  })
+
   test('goods are changed with the supply, and discarded after a 7', async ({ api, loginAs }) => {
     const { game, page } = await play({ api, loginAs }, ['main'])
     const { tile = 0, ore } = handOf(game)
@@ -558,13 +660,13 @@ test.describe('a real game on a wide table', () => {
       owner: me,
       laurel: saviour,
       held: true,
-      strength: 4,
-      defence: 6,
+      strength: 6,
+      defence: 7,
     })
     // Over the hand, and beside the board, where no 7 takes it away.
     await expect(page.getByText(told)).toHaveCount(2)
     expect(wallsOf(game)).toMatchObject({ laurels: [0, 0, 2], ruins: [8] })
-    expect(wallsOf(game).raid.attacks).toBe(3)
+    expect(wallsOf(game).raid.attacks).toBe(1)
   })
 
   test('a city falls: why, what is left of it, and what the repair costs', async ({
@@ -579,9 +681,15 @@ test.describe('a real game on a wide table', () => {
       // Too few cards for a 7 to ask for some.
       hold(state, 0, { wood: 1 })
     })
-    await expect(page.getByText(words.siege.fallsShort(2))).toBeVisible()
+    await expect(page.getByText(words.siege.fallsShort(4))).toBeVisible()
+    // Without the help of others, and so with the laurel.
+    const ways = [
+      { type: 'wall' as const, value: 3 },
+      { type: 'recruit' as const, value: 2 },
+    ]
+    await expect(page.getByText(words.siege.advice.save(ways, true, true))).toBeVisible()
     await gamePage(page).end.click()
-    const attack = { owner: me, laurel: null, held: false, strength: 4, defence: 2 }
+    const attack = { owner: me, laurel: null, held: false, strength: 6, defence: 2 }
     await expect(page.getByText(words.news.attack(attack)).first()).toBeVisible()
     await expect(page.getByText(words.news.bannerHome)).toBeVisible()
     await expect(page.locator('[data-sprite="murallas/ruin-blue"]')).toHaveCount(1)
@@ -609,8 +717,8 @@ test.describe('a real game on a wide table', () => {
     const { page } = await play({ api, loginAs }, ['main'], state => {
       const { expansion } = state
       expansion.quarters = { works: [44, 45], fair: [44, 45], watch: [44] }
-      expansion.landmarks = { works: 44, fair: null, watch: null }
-      Object.assign(expansion, { laurels: [5, 0, 0], ruins: [] })
+      expansion.landmarks = { works: 44, fair: 45, watch: null }
+      Object.assign(expansion, { laurels: [1, 0, 0], ruins: [] })
       Object.assign(expansion.raid, { campaign: 7, attacks: 6 })
       hold(state, 0, { steel: 3 })
     })
@@ -619,7 +727,7 @@ test.describe('a real game on a wide table', () => {
     await plain.getByRole('button', { name: new RegExp(`^${words.cities.open('watch')}`) }).click()
     const results = page.getByRole('dialog', { name: t.game.screen.over.youWon })
     await expect(results.getByRole('img', { name: t.design.parts.points(13) })).toBeVisible()
-    const had = { laurels: 5, landmarks: 1, thriving: 2, ruins: 0 }
+    const had = { laurels: 1, landmarks: 2, thriving: 2, ruins: 0 }
     await expect(results.getByText(words.seat.result(had))).toBeVisible()
   })
 
@@ -631,11 +739,12 @@ test.describe('a real game on a wide table', () => {
       endsTheRound(state)
       // The ninth campaign ends with this turn, and seat 1 begins without the lead.
       Object.assign(state.expansion.raid, { campaign: 9, day: 5, attacks: 7, target: 9 })
-      state.expansion.laurels = [4, 0, 0]
-      for (const seat of [1, 2]) hold(state, seat, {})
+      state.expansion.laurels = [1, 0, 0]
+      // Without cards nobody has to discard after a 7, or can overtake.
+      for (const seat of [0, 1, 2]) hold(state, seat, {})
     })
     await gamePage(page).end.click()
-    await expect(page.getByText(words.siege.homeGoal(11), { exact: true })).toBeVisible()
+    await expect(page.getByText(words.siege.homeGoal(10), { exact: true })).toBeVisible()
     expect(wallsOf(game).raid.campaign).toBe(10)
     await expect(page.getByRole('dialog', { name: t.game.screen.over.youWon })).toBeVisible({
       timeout: 25_000,
@@ -673,11 +782,20 @@ test('a whole game: where each point came from, and its attacks in the replay', 
   const read = async <Answer>(path: string) =>
     (await (await api.get(path, { headers: authHeaders(ana) })).json()) as Answer
   const { seats } = await read<GameStatistics>(`/games/${game}/statistics`)
+  const rules =
+    await ask<Record<'laurelPoints' | 'landmarkPoints' | 'thrivingPoints', number>>('rules')
+  const worth = {
+    laurels: rules.laurelPoints,
+    landmarks: rules.landmarkPoints,
+    thriving: rules.thrivingPoints,
+  }
   const page = await loginAs(ana)
   await page.goto(`/partida/${game}/resumen`)
   const standings = page.getByRole('listitem').filter({ has: page.locator('[data-points]') })
   for (const { points, murallas } of seats) {
-    const own = standings.filter({ hasText: t.end.standings.sources(points, murallas) }).first()
+    const own = standings
+      .filter({ hasText: t.end.standings.sources(points, murallas && { ...murallas, worth }) })
+      .first()
     await expect(own).toBeVisible()
     const tiles = await own
       .locator('[data-points]')
@@ -703,7 +821,8 @@ test('a whole game: where each point came from, and its attacks in the replay', 
   }
   const phase = attack?.view.public.phase
   if (!phase || !('turn' in phase)) throw new Error('This game has no attack')
-  await page.goto(`/partida/${game}/repeticion?turno=${phase.turn.number}`)
+  // An attack at the start of a round is there already when its turn opens.
+  await page.goto(`/partida/${game}/repeticion?turno=${phase.turn.number - 1}`)
   await expect(boardOf(page)).toBeVisible()
   // What the page opened with is old news. Seen as it happens, it says how the attack went.
   await expect(async () => {

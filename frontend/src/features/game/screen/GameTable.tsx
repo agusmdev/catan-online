@@ -698,9 +698,16 @@ export function Table({
   // On a wide but low window the whole of it would show two lines and scroll.
   const isLow = useIsLow()
   const isStripped = !isWide || isLow
+  const standing = {
+    view: view.public,
+    names,
+    me,
+    hand: seated?.own.resources,
+    moves: game.log,
+  }
   const status = Status && (
     <Suspense fallback={null}>
-      <Status view={view.public} names={names} me={me} moves={game.log} brief={isStripped} />
+      <Status {...standing} brief={isStripped} />
     </Suspense>
   )
   const isSetup = 'round' in phase
@@ -902,7 +909,7 @@ export function Table({
             <div className="space-y-5">
               {Status && (
                 <Suspense fallback={null}>
-                  <Status view={view.public} names={names} me={me} moves={game.log} withSeats />
+                  <Status {...standing} withSeats />
                 </Suspense>
               )}
               {Guide && <Guide view={view.public} names={names} />}

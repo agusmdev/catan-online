@@ -18,7 +18,7 @@ Json = Any
 
 MURALLAS = {"type": "murallas"}
 # R-MWIN-1. A ruin is worth so much less than a city.
-_POINTS = {"laurels": 1, "landmarks": 2, "thriving": 1}
+_POINTS = {"laurels": 3, "landmarks": 2, "thriving": 1}
 _RUIN_LOSES = 1
 # R-EDICT-1: four of each kind, which its good pays.
 EDICTS = {
@@ -26,6 +26,9 @@ EDICTS = {
     "ale": ("market_day", "toll", "town_feast", "caravan"),
     "steel": ("alarm_bell", "levy", "ambush", "scouts"),
 }
+# R-EDICT-2: what they cost in their good, and more without the quarter that it pays.
+_FREE_EDICTS = ("full_kilns", "alarm_bell")
+_WITHOUT_QUARTER = 1
 EVERY_EDICT = tuple(card for cards_ in EDICTS.values() for card in cards_)
 
 _CONTRACTS = BACKEND_DIR.parent / "contracts"
@@ -41,6 +44,15 @@ _GROUND_OF_THE_TARGET = 16
 
 def good_of(edict: str) -> str:
     return next(good for good, deck in EDICTS.items() if edict in deck)
+
+
+def edict_cost(state: Json, seat: int, edict: str) -> dict[str, int]:
+    part, good = state["expansion"], good_of(edict)
+    quarter = dict(zip(EDICTS, part["quarters"].values(), strict=True))[good]
+    own = {c for c, b in enumerate(state["buildings"]) if b and b["seat"] == seat}
+    has_quarter = own & {*quarter} - {*part["ruins"]}
+    price = (edict not in _FREE_EDICTS) + (0 if has_quarter else _WITHOUT_QUARTER)
+    return {good: price}
 
 
 def counts(state: Json, seat: int) -> dict[str, int]:
@@ -111,7 +123,7 @@ def main() -> Json:
         {"hex": DESERT, "seat": 1, "rank": 1},
         {"hex": _GROUND_OF_THE_TARGET, "seat": 2, "rank": 3},
     ]
-    part["raid"] |= {"day": 2, "scouted": False}
+    part["raid"] |= {"day": 2, "attacks": 0, "scouted": False}
     part["turn"] |= {"worked": [], "proclaimed": False, "masons": False}
     hand = cards(wood=3, brick=1, wool=2, wheat=3, ore=2, tile=2, ale=2, steel=2)
     return deal(state, hand)

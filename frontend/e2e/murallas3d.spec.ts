@@ -139,6 +139,42 @@ test('a banner marches in two steps, and an attack leaves a ruin', async ({ page
   await expect(board).toHaveAttribute('data-view', 'low')
 })
 
+test('without motion an attack leaves nothing of the state before it', async ({ page }) => {
+  test.setTimeout(150_000)
+  await page.setViewportSize({ width: 400, height: 640 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/dev/murallas?momento=turno')
+  const board = page.getByRole('region', { name: t.board.label })
+  const isThere = async () => {
+    await expect(page.locator('[data-view=low]')).toBeVisible({ timeout: 90_000 })
+    await expect(page.locator('[data-sprite^="tiles/"]')).toHaveCount(0, { timeout: 90_000 })
+    await expect(page.getByText(t.board.view.loading)).toHaveCount(0, { timeout: 90_000 })
+  }
+  await isThere()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  // The last of them is an attack that ruins a city and sends a banner home.
+  for (let step = 0; step < 11; step++) await button(t.dev.walls.next).click()
+  await expect(board.getByRole('listitem').filter({ hasText: /ruinas/ })).toHaveCount(1)
+  // The line about it goes by itself, and the island then has more room.
+  await expect(page.getByText(/^Cayó la ciudad/)).toHaveCount(0, { timeout: 20_000 })
+  // Off the button, which is lit under it.
+  await page.mouse.move(0, 0)
+  const after = await atRest(page)
+  // A table that is laid anew knows only the newest state.
+  for (const view of ['flat', 'low'] as const) {
+    // With the keyboard: a note about the made-up state lies over it.
+    await button(t.board.view.open).press('Enter')
+    await page.getByRole('radio', { name: t.board.view.options[view] }).check()
+    await button(t.common.close).click()
+    if (view === 'flat') await expect(page.locator('[data-view=low]')).toHaveCount(0)
+  }
+  await isThere()
+  const anew = await atRest(page)
+  const { x, y, width, height } = (await page.locator('[data-free]').boundingBox())!
+  // Under that note.
+  expect(changed(after, anew, [x, y + 60, x + width, y + height])).toBeLessThan(0.0005)
+})
+
 test('only its games download its pieces', async ({ page }) => {
   test.setTimeout(150_000)
   const asked: string[] = []

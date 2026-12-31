@@ -529,15 +529,30 @@
 }
 
 /*
- * Five and six plates on a phone fill two rows, and a third line of numbers would push the hand out of
- * the window: a note marked so gives way. The details of the player have it.
+ * Three plates in a row on a phone are narrow, and five and six fill two rows: a third line of numbers
+ * would push the hand out of the window. There a note marked so gives way. The details of the player
+ * have it.
  */
-.t3-table[data-layout='column'][data-crowded]:not([data-large]) .t3-stats [data-note='spare'] {
+.t3-table[data-layout='column']:is([data-crowded], [data-rivals='3'], [data-watching]):not(
+    [data-large]
+  )
+  .t3-stats
+  [data-note='spare'] {
   display: none;
 }
-.t3-table[data-layout='column'][data-crowded]:not([data-large]) .t3-stats:has([data-note='spare']) {
+.t3-table[data-layout='column']:is([data-crowded], [data-rivals='3'], [data-watching]):not(
+    [data-large]
+  )
+  .t3-stats:has([data-note='spare']) {
   flex-wrap: nowrap;
   column-gap: 0;
+}
+
+/* A strip under the turn takes its height from the island, and not from the hand of who sits there. */
+.t3-table[data-layout='column'][data-crowded]:not([data-large], [data-watching]):has(
+    [data-status='brief']
+  ) {
+  grid-template-rows: auto auto auto minmax(calc(min(66vw, 45dvh) - 48px), 1fr) auto auto auto;
 }
 
 /* The tall columns do not push the rows of the seats apart. */
@@ -565,9 +580,13 @@
   align-self: stretch;
   max-height: calc(100% - 10.75rem);
 }
-/* There is no other view to choose then, and the sound goes beside the zoom. */
+/* It would lie on the other two: they go beside the zoom. */
 .t3-scene[data-layout='wide']:has(~ .t3-table > [data-status]) [data-board-tools='sound'] {
   bottom: calc(13.5rem + 104px);
+}
+.t3-scene[data-layout='wide']:has(~ .t3-table > [data-status]) [data-board-tools='view'] {
+  bottom: calc(13.5rem + 52px);
+  left: 68px;
 }
 /* The sound is beside the view: the same row, one button further. */
 .t3-scene[data-layout='wide'] [data-board-tools='sound'] {

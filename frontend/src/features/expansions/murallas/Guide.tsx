@@ -1,49 +1,51 @@
-import { CardPicture } from '@/features/game/hand/art'
+import { PaintedIcon } from '@/components/PaintedPicture'
+import type { PaintedIcon as PaintedName } from '@/lib/art3d'
 import type { PublicView } from '@/lib/engine/contract'
 import { murallasOf } from './facts'
-import { BannerSign, EdictPicture, QuarterSign, Sign } from './signs'
 import { RULES } from './rules'
 import { words } from './texts'
 
 const { help } = words
 
-const PICTURES: Record<keyof typeof help.ideas, React.ReactNode> = {
-  workshops: <CardPicture card="tile" className="w-11" />,
-  quarters: <QuarterSign quarter="works" className="size-11" />,
-  edicts: <EdictPicture card="scouts" className="w-11" />,
-  siege: <Sign name="raid" className="size-11 text-link" />,
-  defence: <Sign name="wall" className="size-11" />,
-  banners: <BannerSign colour="blue" rank={2} className="w-9" />,
-  ruins: <Sign name="ruin" className="size-11" />,
+const PICTURES: Record<keyof typeof help.ideas, PaintedName> = {
+  siege: 'murallas/raid',
+  defence: 'murallas/wall',
+  laurel: 'murallas/laurel',
+  ruins: 'murallas/ruin',
+  banners: 'murallas/banner',
+  workshops: 'murallas/tile',
+  quarters: 'murallas/works',
+  edicts: 'murallas/edict',
 }
 const IDEAS = Object.keys(help.ideas) as (keyof typeof help.ideas)[]
 
-/** The ideas of the expansion on one short page. */
+/** The game for who never saw it, the siege first. On a phone it is a screen and a half at most. */
 function Help({ pointsToWin }: { pointsToWin: number }) {
   return (
-    <div className="space-y-3">
+    <div data-help className="space-y-2">
       <h3 className="text-xl">{help.title}</h3>
-      <p className="font-bold text-gold-ink">{help.goal(pointsToWin)}</p>
-      <ol className="space-y-3">
+      <p className="text-sm leading-snug font-bold text-gold-ink">{help.goal(pointsToWin)}</p>
+      <ol className="space-y-2">
         {IDEAS.map(idea => (
-          <li key={idea} className="flex gap-3">
-            <span aria-hidden className="grid w-12 shrink-0 place-items-center self-start">
-              {PICTURES[idea]}
-            </span>
+          <li key={idea} className="flex gap-2">
+            <PaintedIcon name={PICTURES[idea]} className="size-8" />
             <div className="min-w-0 flex-1">
-              <h4 className="font-bold">{help.ideas[idea].title}</h4>
-              <p className="text-sm">{help.ideas[idea].text}</p>
+              <h4 className="leading-snug font-bold">{help.ideas[idea].title}</h4>
+              <p className="text-sm leading-[1.3]">{help.ideas[idea].text}</p>
             </div>
           </li>
         ))}
       </ol>
       <section>
         <h4 className="font-bold">{help.pointsTitle}</h4>
-        <ul className="mt-1 list-disc pl-5 text-sm">
-          {help.points.map(line => (
-            <li key={line}>{line}</li>
+        <dl className="mt-1 grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-x-4 text-sm leading-snug">
+          {help.points.map(([what, value]) => (
+            <div key={what} className="flex justify-between gap-2">
+              <dt className="min-w-0">{what}</dt>
+              <dd className="font-bold">{value}</dd>
+            </div>
           ))}
-        </ul>
+        </dl>
       </section>
     </div>
   )

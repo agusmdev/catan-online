@@ -23,12 +23,12 @@ import type { Ghost3DProps, Layer3DProps, PieceSpot, Scene3D } from '../parts'
 import { citiesOf, isHome, murallasOf, siegeOf } from './facts'
 import {
   bannerKey,
+  attackIn,
   changedBanners,
-  isSameGame,
+  isSeen,
   RAID,
   useMovements,
   WAVE,
-  waveOf,
 } from './movements3d'
 import { offeredRank } from './pieces'
 import { FROM } from './places'
@@ -105,7 +105,7 @@ function bannersOn(
 ) {
   const [still, leaving]: [Groups, Groups] = [new Map(), new Map()]
   const chooser = chooserOf(view)
-  const old = gone && isSameGame(gone, view) ? changedBanners(gone, view).gone : []
+  const old = gone ? changedBanners(gone, view).gone : []
   for (const banner of [...(murallasOf(view)?.banners ?? []), ...old]) {
     const { hex, seat, rank } = banner
     const stand = bannerStand(view, models, banner)
@@ -212,12 +212,14 @@ function Models3D({
 }
 
 function Layer({ view, models, lifts, placing, isNight }: Layer3DProps) {
-  // The state before this one: what went away with it is drawn until it has fallen.
+  // The state before this one: what went away with it is drawn until it has fallen, if that is seen.
   const [shown, setShown] = useState<{ view: PublicView; before: PublicView | null }>({
     view,
     before: null,
   })
-  if (shown.view !== view) setShown({ view, before: shown.view })
+  if (shown.view !== view) {
+    setShown({ view, before: isSeen(shown.view, view, models) ? shown.view : null })
+  }
   const { before } = shown
   const things = useMemo(() => laid(view, models), [view, models])
   const { still, leaving } = useMemo(
@@ -225,7 +227,7 @@ function Layer({ view, models, lifts, placing, isNight }: Layer3DProps) {
     [view, models, placing, before]
   )
   const wave = useMemo(() => {
-    const struck = before && waveOf(before, view)
+    const struck = before && attackIn(before, view)
     if (!struck) return null
     const { cornerSpots } = worldOf(view.board)
     const item: Item = { key: WAVE, ...cornerSpots[struck.corner], y: 0.1 }

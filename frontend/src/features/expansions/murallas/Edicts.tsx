@@ -4,11 +4,12 @@ import { Button } from '@/components/ui/button'
 import { countOf } from '@/features/game/hand/resources'
 import type { Play } from '@/features/game/screen/table'
 import { MoveButton } from '@/features/game/trade/MoveButton'
-import { MURALLAS_CARD_VALUES, type MurallasCard } from '@/lib/engine/contract'
+import { MURALLAS_CARD_VALUES, type MurallasCard, type PublicView } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 import type { OwnPanel } from '../parts'
 import { EdictDialog, isAsking } from './EdictDialog'
 import {
+  edictCost,
   findMoves,
   GOOD_OF,
   hasQuarter,
@@ -19,8 +20,7 @@ import {
   QUARTERS,
 } from './facts'
 import { isPlaced } from './pieces'
-import { EdictPicture, QuarterSign } from './signs'
-import { RULES } from './rules'
+import { EdictPicture, QuarterPicture } from './signs'
 import { words } from './texts'
 
 const text = words.board
@@ -33,21 +33,22 @@ const movesFor = (play: Play | null, card: MurallasCard) =>
 /** Why it cannot be proclaimed now. Whether it can comes only from the legal moves. */
 function blockedReason({ view: { public: all, seat, own } }: Play, card: MurallasCard): string {
   const { blocked } = text
-  const kind = kindOf(card)
-  const good = GOOD_OF[kind]
+  const good = GOOD_OF[kindOf(card)]
+  const missing = edictCost(all, seat, card) - countOf(own.resources, good)
   if (!isTurnOf(all, seat)) return blocked.waiting
   if (murallasOf(all)?.turn.proclaimed) return blocked.proclaimed
-  if (!hasQuarter(all, seat, kind)) return blocked.quarter(kind)
-  if (countOf(own.resources, good) < RULES.edictCost) return blocked.good(good)
+  if (missing > 0) return blocked.good(good, missing)
   return blocked[card]
 }
 
 function Edict({
+  view,
   card,
   play,
   onPlace,
   onAsk,
 }: {
+  view: PublicView
   card: MurallasCard
   play: Play | null
   onPlace: (piece: string) => void
@@ -57,7 +58,9 @@ function Edict({
   const good = GOOD_OF[kind]
   const moves = movesFor(play, card)
   const canNow = moves.length > 0
-  const lacks = !!play && countOf(play.view.own.resources, good) < RULES.edictCost
+  const seat = play?.view.seat ?? null
+  const cost = edictCost(view, seat, card)
+  const lacks = !!play && countOf(play.view.own.resources, good) < cost
   const button = {
     variant: 'secondary',
     className: cn('px-3', canNow && 'border-gold-ink'),
@@ -72,7 +75,7 @@ function Edict({
         <p className="flex flex-wrap items-center gap-x-2">
           <span className="font-bold">{words.edicts[card]}</span>
           <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-            <QuarterSign quarter={kind} className="size-5" />
+            <QuarterPicture quarter={kind} className="size-6" />
             {words.quarters[kind]}
           </span>
         </p>
@@ -81,7 +84,16 @@ function Edict({
           <p className="text-sm leading-snug font-bold">{blockedReason(play, card)}</p>
         )}
         <div className="mt-1 flex min-h-touch flex-wrap items-center justify-between gap-2">
-          <ResourceChip resource={good} count={RULES.edictCost} missing={lacks} />
+          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+            {cost === 0 ? (
+              <span className="font-bold">{text.free}</span>
+            ) : (
+              <ResourceChip resource={good} count={cost} missing={lacks} />
+            )}
+            {seat !== null && !hasQuarter(view, seat, kind) && (
+              <span className="text-xs text-muted-foreground">({text.dearer(kind)})</span>
+            )}
+          </span>
           {play &&
             // A target is chosen on the board or in a dialog. The others are one tap.
             (isPlaced(card) || isAsking(card) ? (
@@ -125,6 +137,7 @@ export const Edicts: OwnPanel['Panel'] = ({ view, play, onPlace }) => {
         {QUARTERS.map(kind => (
           <Edict
             key={kind}
+            view={view}
             card={all.board[kind]}
             play={play}
             onPlace={onPlace}

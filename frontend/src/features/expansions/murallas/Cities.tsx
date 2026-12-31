@@ -22,7 +22,7 @@ import {
   type OwnMove,
 } from './facts'
 import { Ground } from './Siege'
-import { Medal, QuarterSign, Sign } from './signs'
+import { QuarterPicture } from './signs'
 import { words } from './texts'
 
 const text = words.cities
@@ -111,7 +111,7 @@ function Quarter({
     return (
       <span className="flex min-h-touch flex-col items-center justify-center gap-0.5 rounded-md bg-wash px-1 py-1.5 text-sm">
         <span className="flex items-center gap-1 font-bold">
-          <QuarterSign quarter={quarter} closed={!isOpen} className="size-6" />
+          <QuarterPicture quarter={quarter} closed={!isOpen || city.isRuin} />
           {name}
         </span>
         <span className="text-xs">{isOpen && !city.isRuin ? text.isOpen : text.isClosed}</span>
@@ -130,7 +130,7 @@ function Quarter({
       className="w-full flex-col px-1 text-sm"
     >
       <span className="flex items-center gap-1">
-        <QuarterSign quarter={quarter} closed className="size-6" />
+        <QuarterPicture quarter={quarter} />
         {name}
       </span>
     </Act>
@@ -152,7 +152,7 @@ function Works({ play, city, moves }: { play: Play; city: City; moves: OwnMove[]
         className="w-full justify-between"
       >
         <span className="flex items-center gap-2">
-          <Sign name="repair" />
+          <PaintedIcon name="murallas/repair" />
           {text.repair}
         </span>
       </Act>
@@ -170,7 +170,7 @@ function Works({ play, city, moves }: { play: Play; city: City; moves: OwnMove[]
           className="w-full justify-between"
         >
           <span className="flex min-w-0 items-center gap-2 text-left leading-tight">
-            <Sign name="wall" />
+            <PaintedIcon name="murallas/wall" />
             <span>
               {text.wall}
               <span className="block text-sm font-normal">{text.wallNote}</span>
@@ -187,12 +187,12 @@ function Works({ play, city, moves }: { play: Play; city: City; moves: OwnMove[]
               found => isHere(found) && found.own.quarter === quarter
             )?.move
           }
-          cost={landmarkCost(quarter)}
+          cost={landmarkCost()}
           name={text.landmark(quarter)}
           className="w-full justify-between"
         >
           <span className="flex min-w-0 items-center gap-2 text-left leading-tight">
-            <Medal name={quarter} className="size-8" />
+            <PaintedIcon name={`murallas/landmark-${quarter}`} />
             <span>
               {words.landmarks[quarter]}
               <span className="block text-sm font-normal">{text.landmarkNote}</span>
@@ -217,11 +217,7 @@ function CityCard({ play, city, moves }: { play: Play; city: City; moves: OwnMov
   return (
     <li data-city={corner} className="space-y-2 py-3">
       <div className="flex items-start gap-2">
-        {isRuin ? (
-          <Sign name="ruin" className="size-8" />
-        ) : (
-          <PaintedIcon name="city" className="size-8" />
-        )}
+        <PaintedIcon name={isRuin ? 'murallas/ruin' : 'city'} />
         <div className="min-w-0 flex-1 leading-tight">
           <Ground view={view} corner={corner} />
           {facts.length > 0 && <p className="text-sm font-bold">{facts.join(' · ')}</p>}
@@ -260,7 +256,7 @@ export const Cities: OwnPanel['Panel'] = ({ view, play }) => {
         <ul className="mt-1 space-y-1.5 text-sm">
           {QUARTERS.map(quarter => (
             <li key={quarter} className="flex gap-2">
-              <QuarterSign quarter={quarter} className="size-6" />
+              <QuarterPicture quarter={quarter} />
               <span>
                 <span className="font-bold">{words.quarters[quarter]}.</span>{' '}
                 {text.ability[quarter]}

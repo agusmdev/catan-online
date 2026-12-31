@@ -7,7 +7,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import type { Lift, Lifts } from '@/features/board3d/lift'
 import type { Models } from '@/features/board3d/models'
 import { drop, during, easeInOut, easeOut, hill, mix } from '@/features/board3d/motion/ease'
-import type { Corner, MurallasBanner, PublicView, Seat } from '@/lib/engine/contract'
+import type { MurallasBanner, PublicView, Seat } from '@/lib/engine/contract'
 import { citiesOf, isHome, murallasOf } from './facts'
 import { bannerStand, raidStand } from './places3d'
 import { RULES } from './rules'
@@ -65,7 +65,7 @@ export function changedBanners(before: PublicView, after: PublicView) {
   return { gone, marched, fresh, risen }
 }
 
-/** The city that was attacked between two states, and whether it held. */
+/** The city that was attacked between two states, where the wave goes out from, and whether it held. */
 export function attackIn(before: PublicView, after: PublicView) {
   const [old, now] = [murallasOf(before), murallasOf(after)]
   if (!old || !now || now.raid.attacks <= old.raid.attacks || old.raid.target === null) return null
@@ -74,7 +74,7 @@ export function attackIn(before: PublicView, after: PublicView) {
 }
 
 /** The page may show another game or table next: nothing marches from one to the other. */
-export const isSameGame = (before: PublicView, after: PublicView) =>
+const isSameGame = (before: PublicView, after: PublicView) =>
   before.board.hexes.length === after.board.hexes.length &&
   before.players.length === after.players.length
 
@@ -131,7 +131,6 @@ function movementsOf(
   models: Models,
   isOwn: (seat: Seat) => boolean
 ): Movement[] {
-  if (!isSameGame(before, after)) return []
   const attack = attackIn(before, after)
   /** What an attack does is seen when the raid strikes. */
   const struck = attack ? TIME.charge : 0
@@ -198,7 +197,18 @@ function movementsOf(
     add(WAVE, TIME.wave, wave, struck, true)
     if (attack.held) add(`corner-${attack.corner}`, TIME.fall, shake, struck)
   }
-  return all.length > MOST * 2 ? [] : all
+  return all
+}
+
+/**
+ * Whether anything is seen to move from one state to the next: not after a jump or in another game, and
+ * never for who wants less motion. Then nothing of the old state may be drawn either.
+ */
+export function isSeen(before: PublicView, after: PublicView, models: Models) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false
+  if (!isSameGame(before, after)) return false
+  const { length } = movementsOf(before, after, models, () => false)
+  return length > 0 && length <= MOST * 2
 }
 
 const shake = (part: number): Lift => ({
@@ -223,12 +233,16 @@ export function useMovements(
     null
   )
   const running = useRef(new Map<string, Running>())
+  /** What went away stays hidden until the next state, which does not draw it any more. */
+  const gone = useRef(new Set<string>())
 
   useLayoutEffect(() => {
     const before = last.current
     last.current = { view, placing, chooser }
     if (!before || before.view === view) return
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    for (const key of gone.current) lifts.drop(key)
+    gone.current.clear()
+    if (!isSeen(before.view, view, models)) return
     const isOwn = (seat: Seat) => before.placing !== null && before.chooser === seat
     for (const movement of movementsOf(before.view, view, models, isOwn)) {
       running.current.set(movement.key, { ...movement, begun: null })
@@ -249,8 +263,10 @@ export function useMovements(
         lifts.set(key, movement.lift(part))
         continue
       }
-      if (movement.isLast) lifts.set(key, { isHidden: true })
-      else lifts.drop(key)
+      if (movement.isLast) {
+        lifts.set(key, { isHidden: true })
+        gone.current.add(key)
+      } else lifts.drop(key)
       running.current.delete(key)
     }
     invalidate()
@@ -264,10 +280,3 @@ export function useMovements(
     }
   }, [lifts])
 }
-
-/** Where the wave of an attack goes out from. */
-export const waveOf = (
-  before: PublicView,
-  after: PublicView
-): { corner: Corner; held: boolean } | null =>
-  isSameGame(before, after) ? attackIn(before, after) : null

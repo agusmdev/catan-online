@@ -204,7 +204,9 @@ def count_from_states(states: list[Json], moves: Sequence[tuple[Any, ...]]) -> J
                         times[seat]["stolen"] += sum(losses[other].values())
                         times[other]["lost_to_theft"] += sum(losses[other].values())
             elif what["type"] in ("make", "proclaim"):
-                paid = Counter({murallas.good_of(edict): 1} if edict else {})
+                paid = Counter(
+                    murallas.edict_cost(before, seat, edict) if edict else {}
+                )
                 for other in seats:
                     got = Counter(changes[other]) + (
                         paid if other == seat else Counter()
