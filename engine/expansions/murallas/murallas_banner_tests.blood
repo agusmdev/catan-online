@@ -1,0 +1,100 @@
+/// Murallas: banners on their hexes, and the robber who cannot join them (contracts/murallas.md section 7).
+namespace engine
+
+test "R-BAN-2 and R-MUR-4: a banner is recruited on the ground of an own standing city, three at most" {
+    let state = murallas_test_main()
+    murallas_test_give(mut state, 0, [0, 0, 4, 4, 0, 0, 0, 0])
+    let s = murallas_test_play(state, .Recruit(13))?
+    assert s.state.players[0].resources.by == [0, 0, 3, 3, 0, 0, 0, 0] && murallas_test_news(s) == [.BannerRecruited { seat: 0, hex: 13, rank: 1 }]
+    // 13 has one of its own now; 12 is ground of seat 1 alone; 3 touches nobody of seat 0.
+    assert murallas_test_answer(s.state, 0, .Recruit(13)) == "illegal_target R-BAN-1"
+    for hex in [12u8, 3] { assert murallas_test_answer(s.state, 0, .Recruit(hex)) == "illegal_target R-BAN-2" }
+    let three = murallas_test_play(murallas_test_play(s.state, .Recruit(17))?.state, .Recruit(10))?.state
+    assert [one.hex for one in murallas_test_part(three).banners] == [10, 13, 17] && murallas_test_answer(three, 0, .Recruit(14)) == "nothing_left R-MUR-4"
+    state.pay(0, cards_of(.Wool, 4))
+    assert murallas_test_answer(state, 0, .Recruit(13)) == "not_enough_cards R-BAN-2"
+    // Neither a ruin nor a settlement has ground.
+    murallas_test_change(mut state, |mut mine| mine.ruins = [40])
+    assert murallas_test_answer(state, 0, .Recruit(14)) == "illegal_target R-BAN-2" && murallas_test_answer(state, 0, .Recruit(15)) == "not_enough_cards R-BAN-2"
+}
+
+test "R-BAN-2 and R-QUART-3: a watch in any own standing city of the hex gives rank 2" {
+    let state = murallas_test_main()
+    state.buildings[36] = .Some(Building { seat: 0, piece: .City })
+    murallas_test_give(mut state, 0, [0, 0, 3, 3, 0, 0, 0, 0])
+    murallas_test_quarters(mut state, 36, 4)
+    // 36 and 40 share hex 14; only 40 has 13; 36 and 31 share 10.
+    assert murallas_test_part(murallas_test_play(state, .Recruit(14))?.state).banners == [MurallasBanner { hex: 14, seat: 0, rank: 2 }]
+    assert murallas_test_part(murallas_test_play(state, .Recruit(10))?.state).banners[0].rank == 2 && murallas_test_part(murallas_test_play(state, .Recruit(13))?.state).banners[0].rank == 1
+    // A closed watch does nothing.
+    murallas_test_change(mut state, |mut mine| mine.ruins = [36])
+    assert murallas_test_part(murallas_test_play(state, .Recruit(14))?.state).banners[0].rank == 1
+    // Nor does that of an opponent, who shares hex 13.
+    murallas_test_quarters(mut state, 39, 4)
+    assert murallas_test_part(murallas_test_play(state, .Recruit(13))?.state).banners[0].rank == 1
+}
+
+test "R-BAN-1 and R-BAN-5: a hex has room for one banner of each player, and none with the robber" {
+    let state = murallas_test_main()
+    murallas_test_give(mut state, 0, [0, 0, 2, 4, 0, 0, 0, 0])
+    murallas_test_banners(mut state, [[13, 1, 3], [13, 2, 1], [13, 3, 2], [17, 0, 1]])
+    let s = murallas_test_play(state, .Recruit(13))?.state
+    assert [one.seat for one in murallas_test_part(s).banners] == [0, 1, 2, 3, 0]
+    // A march joins them too, and drives nobody away.
+    assert murallas_test_part(murallas_test_play(state, .March { origin: 17, to: 13 })?.state).banners.len() == 4
+    state.robber = 14
+    assert murallas_test_answer(state, 0, .Recruit(14)) == "illegal_target R-BAN-1" && murallas_test_answer(state, 0, .March { origin: 17, to: 14 }) == "illegal_target R-BAN-1"
+}
+
+test "R-BAN-3: a banner marches 1 or 2 steps for a wheat, whatever stands between, and again for another" {
+    let state = murallas_test_main()
+    murallas_test_give(mut state, 0, [0, 0, 0, 2, 0, 0, 0, 0])
+    murallas_test_banners(mut state, [[12, 1, 2], [13, 0, 3], [18, 0, 1]])
+    // From 13 the robber on 9 is between it and 5, and the desert is land like any other.
+    state.robber = 9
+    let s = murallas_test_play(state, .March { origin: 13, to: 5 })?
+    assert s.state.players[0].resources == cards_of(.Wheat, 1) && murallas_test_news(s) == [.BannerMarched { seat: 0, origin: 13, to: 5 }]
+    let there = murallas_test_play(s.state, .March { origin: 5, to: 0 })?.state
+    assert murallas_test_part(there).banners == [MurallasBanner { hex: 0, seat: 0, rank: 3 }, MurallasBanner { hex: 12, seat: 1, rank: 2 }, MurallasBanner { hex: 18, seat: 0, rank: 1 }]
+    assert murallas_test_answer(there, 0, .March { origin: 0, to: 1 }) == "not_enough_cards R-BAN-3"
+    // Three steps away, somebody else's banner, no banner, and where it stands.
+    assert murallas_test_answer(state, 0, .March { origin: 13, to: 2 }) == "illegal_target R-BAN-3" && murallas_test_answer(state, 0, .March { origin: 12, to: 7 }) == "illegal_target R-BAN-3"
+    assert murallas_test_answer(state, 0, .March { origin: 4, to: 5 }) == "illegal_target R-BAN-3" && murallas_test_answer(state, 0, .March { origin: 13, to: 13 }) == "illegal_target R-BAN-1"
+    assert murallas_test_answer(state, 0, .March { origin: 13, to: 18 }) == "illegal_target R-BAN-1" && murallas_test_answer(state, 0, .March { origin: 13, to: 9 }) == "illegal_target R-BAN-1"
+}
+
+test "R-BAN-3: the reach is that of the board, of either size" {
+    for seats in [3u64, 5] {
+        let board = murallas_test_new(seats, 3).board
+        let frame = frame_of(board.hexes.len())
+        for origin in 0..hexes_on(frame) {
+            for to in 0..hexes_on(frame) {
+                // Asked of the corners: those of hexes up to 2 steps apart, and of no others, are at most two edges apart.
+                let near = false
+                for corner in hex_corners(frame, origin) {
+                    for next in corner_neighbours(frame, corner) {
+                        for last in corner_neighbours(frame, next) { near = near || hex_corners(frame, to).has(last) || hex_corners(frame, to).has(next) }
+                    }
+                }
+                assert murallas_in_reach(board, origin, to) == (near && origin != to)
+            }
+        }
+    }
+    let board = murallas_test_new(3, 3).board
+    // From the middle one, 9, everything is in reach; from a corner of the board, 7 hexes and itself.
+    assert [to for to in 0..19u8 if murallas_in_reach(board, 9, to)].len() == 18 && [to for to in 0..19u8 if murallas_in_reach(board, 0, to)] == [1, 2, 3, 4, 5, 7, 8, 9]
+}
+
+test "R-BAN-4: the robber cannot go to a hex with a banner of anybody, which goes on producing" {
+    let state = murallas_test_main()
+    murallas_test_banners(mut state, [[13, 3, 1], [16, 0, 1]])
+    let asked = State { phase: .MoveRobber { turn: fixture_turn(), cause: .Knight, resume: .Main([1, 2]) }, ..state.clone() }
+    for hex in [13u8, 16] { assert fixture_answer(asked, 0, .Good(.MoveRobber(hex))) == "illegal_target R-BAN-4" }
+    assert fixture_answer(asked, 0, .Good(.MoveRobber(0))) == "illegal_target R-ROB-2" && fixture_answer(asked, 0, .Good(.MoveRobber(12))) == "ok"
+    let open = [move_ for move_ in legal_moves(views_seat(asked, 0)).moves]
+    assert open.len() == 16
+    // The bots of all levels know it.
+    for level in BOT_LEVEL_ALL { assert bot_choose(views_seat(asked, 0), bot_style(level), [1, 2, 3, 4, 5, 6, 7, 8]) is .Some(chosen) && fixture_answer(asked, 0, .Good(chosen)) == "ok" }
+    state.phase = .Roll(fixture_turn())
+    assert murallas_test_run(state, 0, .RollDice, [3, 4])?.state.players[0].resources == cards_of(.Brick, 2)
+}

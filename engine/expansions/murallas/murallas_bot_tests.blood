@@ -1,0 +1,61 @@
+/// The bot of Murallas: whole games, and the choices that only this expansion asks for (O-BOT-1).
+namespace engine
+
+priv fn murallas_test_whole(levels: Vec<BotLevel>) {
+    let done = bot_test_game(levels, .Variable, levels.len(), .Some(.Murallas))
+    assert done.0 > 100 && done.1.phase is .Finished { turn } && done.1.points(turn.active) >= done.1.points_to_win() && state_is_sound(done.1)
+}
+
+test "O-BOT-1, O-TIME-4 and R-MWIN-2: bots of every level finish a game of 3 with legal moves alone" { murallas_test_whole([.Easy, .Medium, .Hard]) }
+
+test "O-BOT-1, O-TIME-4 and R-MWIN-2: bots finish a game of 4" { murallas_test_whole([.Hard, .Easy, .Medium, .Easy]) }
+
+test "O-BOT-1, O-TIME-4 and R-MWIN-2: bots finish a game of 5" { murallas_test_whole([.Medium, .Hard, .Easy, .Medium, .Easy]) }
+
+test "O-BOT-1, O-TIME-4 and R-MWIN-2: bots finish a game of 6" { murallas_test_whole([.Easy, .Hard, .Medium, .Easy, .Hard, .Medium]) }
+
+/// What seat 0 does at every level, if all agree.
+priv fn murallas_test_choice(state: State) -> Option<Move> {
+    let chosen = bot_choose(views_seat(state, 0), bot_style(.Medium), [0, 0, 0, 0, 0, 0, 0, 0])
+    if bot_choose(views_seat(state, 0), bot_style(.Hard), [0, 0, 0, 0, 0, 0, 0, 0]) == chosen { chosen } else { .None }
+}
+
+priv fn murallas_test_chosen(state: State, move_: MurallasMove) -> bool { murallas_test_choice(state) == .Some(.Expansion(.Murallas(move_))) }
+
+test "O-BOT-1 and R-MARK-1: a bot builds a landmark as soon as it can" {
+    let state = murallas_test_main()
+    murallas_test_give(mut state, 0, [2, 2, 2, 2, 2, 2, 1, 1])
+    murallas_test_quarters(mut state, 40, 1)
+    assert murallas_test_chosen(state, .BuildLandmark { corner: 40, quarter: .Works })
+}
+
+test "O-BOT-1 and R-SHOP-1: a bot makes the good that it lacks" {
+    let state = murallas_test_main()
+    murallas_test_give(mut state, 0, [2, 1, 0, 1, 1, 0, 1, 1])
+    murallas_test_quarters(mut state, 40, 1)
+    // 2 tiles, 1 ale and 1 steel are a landmark.
+    murallas_test_change(mut state, |mut mine| mine.quarters.by = [[31, 40], [], []])
+    assert murallas_test_choice(state) is .Some(.Expansion { move_: .Murallas { move_: .Make { corner: 40, good: .Tile } } })
+}
+
+test "O-BOT-1 and R-RAID-5: a bot saves its own city with a banner, and marches to one that brings the laurel" {
+    let state = murallas_test_main()
+    murallas_test_give(mut state, 0, [0, 0, 1, 1, 0, 0, 0, 0])
+    murallas_test_banners(mut state, [[13, 0, 1], [14, 0, 1]])
+    murallas_test_change(mut state, |mut mine| mine.raid = MurallasRaid { campaign: 3, day: 5, attacks: 1, target: .Some(40), ambushed: false, scouted: false })
+    assert murallas_test_chosen(state, .Recruit(17))
+    // The city of seat 1 holds with 3 more, and 13 of its ground is a step away.
+    let far = murallas_test_main()
+    murallas_test_give(mut far, 0, [0, 0, 0, 2, 0, 0, 0, 0])
+    murallas_test_banners(mut far, [[14, 0, 3]])
+    murallas_test_change(mut far, |mut mine| mine.raid = MurallasRaid { campaign: 3, day: 5, attacks: 1, target: .Some(39), ambushed: false, scouted: false })
+    assert murallas_test_choice(far) is .Some(.Expansion { move_: .Murallas { move_: .March { origin: 14, to } } }) && corner_hexes(.Small, 39).has(to)
+}
+
+test "O-BOT-1 and R-SHOP-3: a bot puts back first the goods that it cannot use" {
+    let state = murallas_test_main()
+    // It needs one tile at most for a quarter, and a few to spare.
+    murallas_test_give(mut state, 0, [0, 0, 0, 2, 3, 9, 0, 0])
+    state.phase = .Discard { turn: fixture_turn(), dice: [3, 4], pending: [0] }
+    assert murallas_test_choice(state) is .Some(.Discard { cards }) && cards.of(.Tile) >= 5
+}

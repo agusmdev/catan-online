@@ -17,6 +17,8 @@ const MURALLAS_BOT_SPARE: u8 = 2
 const MURALLAS_BOT_SPITE: i64 = 12
 /// Gains under this are noise, for which nobody marches.
 const MURALLAS_BOT_NOISE: i64 = 150
+/// What changes the attack by this much is done at once, whatever the planner saves for.
+const MURALLAS_BOT_ALARM: i64 = 400
 /// More marches than this for one banner take too long.
 const MURALLAS_BOT_FAR: u8 = 3
 
@@ -35,6 +37,7 @@ pub fn murallas_bot(view: SeatView, all: MurallasView, style: BotStyle) -> Optio
     if trade.offer.is_some() || !trade.proposals.is_empty() { return .None }
     let b = bot_sight(view, style)
     if murallas_bot_build(b, view, all) is .Some(move_) { return .Some(murallas_bot_wrap(move_)) }
+    if murallas_bot_alarm(view, all, style) is .Some(move_) { return .Some(murallas_bot_wrap(move_)) }
     let goals = bot_goals(b, view)
     if murallas_bot_make(b, view, all, goals) is .Some(move_) { return .Some(murallas_bot_wrap(move_)) }
     // A beginner overlooks the board in some turns.
@@ -112,14 +115,14 @@ priv fn murallas_bot_projects(view: SeatView, all: MurallasView) -> Vec<Murallas
     found
 }
 
-/// The project worth most for the goods that it takes. Those still missing count twice more, and those that no city of the
-/// bot can make four times.
+/// The project worth most for the effort: the goods that it takes, those still missing twice more and those that no city of
+/// the bot can make four times more, and a little for the turn that it takes anyway.
 priv fn murallas_bot_focus(view: SeatView, all: MurallasView) -> Option<MurallasProject> {
     let kinds = murallas_caravan(view.public.board, view.public.buildings, all.ruins, view.seat)
     let best: i64 = 0
     let pick: Option<MurallasProject> = .None
     for one in murallas_bot_projects(view, all) {
-        let effort: i64 = 1
+        let effort: i64 = 3
         for good in GOOD_ALL {
             let count = one.cost.of(good.card()).to_i64()
             let missing = std.num.max(count - view.own.resources.of(good.card()).to_i64(), 0)
@@ -315,6 +318,31 @@ priv fn murallas_bot_wall(view: SeatView, all: MurallasView) -> Option<(u8, i64)
         if worth > best {
             best = worth
             pick = .Some((corner, worth))
+        }
+    }
+    pick
+}
+
+/// The march, banner or wall that changes the attack to come most for each card, if that is much and can be paid now.
+priv fn murallas_bot_alarm(view: SeatView, all: MurallasView, style: BotStyle) -> Option<MurallasMove> {
+    if all.raid.target.is_none() { return .None }
+    let ways: Vec<(MurallasMove, i64, i64)> = []
+    if !style.beginner && murallas_bot_march(view, all) is .Some(march) { ways.push((march.move_, march.value, 1)) }
+    if murallas_bot_post(view, all, false) is .Some(post) {
+        let rank = murallas_new_rank(view.public.buildings, all.ruins, all.quarters, view.seat, post.0) ?? 1
+        ways.push((.Recruit(post.0), murallas_bot_gain(view, all, murallas_bot_placed(view, all, post.0, rank)), 2))
+    }
+    if murallas_bot_wall(view, all) is .Some(wall) {
+        let after = all.clone()
+        after.walls = murallas_with(all.walls, wall.0)
+        ways.push((.BuildWall(wall.0), murallas_bot_gain(view, all, after), 3))
+    }
+    let best: i64 = 0
+    let pick: Option<MurallasMove> = .None
+    for way in ways {
+        if way.1 >= MURALLAS_BOT_ALARM && way.1 / way.2 > best && murallas_bot_is_legal(view, way.0) {
+            best = way.1 / way.2
+            pick = .Some(way.0)
         }
     }
     pick

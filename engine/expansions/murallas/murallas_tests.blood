@@ -1,2 +1,324 @@
-/// Murallas: helpers for its tests.
+/// Murallas: helpers for its tests, new games, views, impossible states and the order of the checks. Each test cites the
+/// rules it is about (contracts/murallas.md).
 namespace engine
+
+pub fn murallas_test_bytes(seed: u8, count: u64) -> Vec<u8> {
+    let at: u64 = seed.to_u64() + 1
+    let bytes: Vec<u8> = []
+    for _i in 0..count {
+        at = at * 48271 % 2147483647
+        bytes.push((at / 128 % 256).to_u8())
+    }
+    bytes
+}
+
+pub fn murallas_test_new(seats: u64, seed: u8, choice: Option<ExpansionChoice> = .Some(.Murallas)) -> State {
+    let chance = Chance.new(murallas_test_bytes(seed, expansion_entropy_new(choice, seats)))
+    generation_with(Config { mode: .Variable, colours: [COLOUR_ALL[i] for i in 0..seats] }, choice, mut chance)
+}
+
+/// The turn of seat 0 on the board of the fixture, with cities of seat 0 on 31 and 40 and one of seat 1 on 39, and the
+/// settlements of the fixture on 9 (seat 1), 17 and 19 (2), 29 and 41 (3). Their hexes:
+///
+///     31: 10 forest, 11 pasture, 15 forest    40: 13 hills, 14 mountains, 17 fields    39: 12 fields, 13 hills, 16 mountains
+///
+/// The robber is on the desert, hex 0, and the open edicts are road_crew, market_day and alarm_bell.
+pub fn murallas_test_main() -> State {
+    let state = fixture_main()
+    state.config.mode = .Variable
+    for spot in [[31u8, 0], [40, 0], [39, 1]] { state.buildings[spot[0]] = .Some(Building { seat: spot[1], piece: .City }) }
+    state.supply = expansion_cards(.Some(.Murallas), 4)
+    state.expansion = murallas_test_new(4, 1).expansion
+    murallas_test_change(mut state, |mut mine| mine.board.by = [.RoadCrew, .MarketDay, .AlarmBell])
+    state
+}
+
+/// The part of the state. Every test state has it.
+pub fn murallas_test_part(state: State) -> MurallasState {
+    if state.murallas() is .Some(mine) { return mine }
+    assert false
+    murallas_test_part(murallas_test_new(3, 1))
+}
+
+/// The part with one change.
+pub fn murallas_test_change(mut state: State, change: |mut MurallasState|) {
+    let mine = murallas_test_part(state)
+    change(mut mine)
+    state.set_murallas(mine)
+}
+
+/// Cards for a hand, in the order of `CardKind`.
+pub fn murallas_test_give(mut state: State, seat: u8, cards: [u8; 8]) { state.receive(seat, ResourceCounts { by: cards }) }
+
+/// Quarters of the kinds in `kinds`, by bit: 1 works, 2 fair, 4 watch.
+pub fn murallas_test_quarters(mut state: State, corner: u8, kinds: u8) {
+    let mine = murallas_test_part(state)
+    for i in 0..3u8 {
+        if kinds >> i & 1 == 1 { mine.quarters.by[i] = murallas_with(mine.quarters.by[i], corner) }
+    }
+    state.set_murallas(mine)
+}
+
+/// Banners as hex, seat and rank, ascending.
+pub fn murallas_test_banners(mut state: State, banners: Vec<[u8; 3]>) {
+    let mine = murallas_test_part(state)
+    mine.banners = [MurallasBanner { hex: one[0], seat: one[1], rank: one[2] } for one in banners]
+    state.set_murallas(mine)
+}
+
+pub fn murallas_test_board(mut state: State, works: MurallasCard, fair: MurallasCard, watch: MurallasCard) {
+    let mine = murallas_test_part(state)
+    mine.board.by = [works, fair, watch]
+    state.set_murallas(mine)
+}
+
+pub fn murallas_test_sent(move_: MurallasMove) -> SentMove { .Good(.Expansion(.Murallas(move_))) }
+
+/// The error a seat gets, as `code rule`, or `ok`.
+pub fn murallas_test_answer(state: State, seat: u8, move_: MurallasMove) -> str { fixture_answer(state, seat, murallas_test_sent(move_)) }
+
+pub const MURALLAS_TEST_QUIET: [u8; 40] = [0; 40]
+
+/// Plays a move of seat 0. The state after it is sound, or the test fails.
+pub fn murallas_test_play(state: State, move_: MurallasMove, draws: Vec<u8> = []) -> Step fails { Refusal } { murallas_test_run(state, 0, .Expansion(.Murallas(move_)), draws)? }
+
+/// Plays any move. `draws`: the first numbers that chance gives, and after them only zeros.
+pub fn murallas_test_run(state: State, seat: u8, move_: Move, draws: Vec<u8> = []) -> Step fails { Refusal } {
+    let bytes = MURALLAS_TEST_QUIET.to_vec()
+    for i in 0..draws.len() { bytes[i * 4 + 3] = draws[i] }
+    let s = fixture_play(state, seat, move_, bytes)?
+    assert state_is_sound(s.state)
+    for viewer in 0..s.state.seats() { assert view_is_sound(views_seat(s.state, viewer)) }
+    s
+}
+
+/// What everybody is told.
+pub fn murallas_test_told(s: Step) -> Vec<PublicEvent> {
+    let all = s.log.deliveries(s.state.seats())
+    if all[s.state.seats()] is .Spectator { events } { events.clone() } else { [] }
+}
+
+/// The same, of this expansion alone.
+pub fn murallas_test_news(s: Step) -> Vec<MurallasEvent> {
+    let news: Vec<MurallasEvent> = []
+    for event in murallas_test_told(s) {
+        if event is .Expansion { event: outer } && outer is .Murallas { event: one } { news.push(one) }
+    }
+    news
+}
+
+test "R-MUR-1, R-MUR-2, R-MUR-3, R-MUR-5, R-EDICT-1, R-RAID-1 and O-MRAND-1: every new game is that of the base game with goods, edicts and a raid" {
+    for seats in 3..7u64 {
+        for seed in 0..15u8 {
+            let state = murallas_test_new(seats, seed)
+            assert state_is_sound(state)
+            let base = murallas_test_new(seats, seed, .None)
+            assert state.board == base.board && state.robber == base.robber && state.deck == base.deck
+            for i in 0..5u64 { assert state.supply.by[i] == base.supply.by[i] }
+            for i in 5..8u64 { assert state.supply.by[i] == if seats > 4 { 20u8 } else { 14 } }
+            let mine = murallas_test_part(state)
+            assert mine.raid == MurallasRaid { campaign: 1, day: 0, attacks: 0, target: .None, ambushed: false, scouted: false }
+            // The next three draws, of 12 copies each, three of each edict in the order of section 8.
+            let chance = Chance.new(murallas_test_bytes(seed, expansion_entropy_new(.Some(.Murallas), seats)))
+            let _ = generation_with(state.config, .None, mut chance)
+            for i in 0..3u64 { assert mine.board.by[i] == MURALLAS_CARD_ALL[i * 4 + (chance.draw(12) / 3).to_u64()] }
+            assert mine.proclaimed.by == [0; 12] && mine.laurels.len() == seats
+            for seat in 0..seats.to_u8() { assert view_is_sound(views_seat(state, seat)) && state.players[seat].resources.is_empty() }
+        }
+    }
+    assert expansion_entropy_new(.Some(.Murallas), 3) == 204 && expansion_entropy_new(.Some(.Murallas), 6) == 416 && expansion_entropy_move(.Some(.Murallas)) == 40
+    assert !expansion_takes(.Some(.Murallas), Config { mode: .Fixed, colours: [.Blue, .Red, .Orange, .White] }) && !expansion_takes(.Some(.Murallas), Config { mode: .Variable, colours: [.Blue, .Red] })
+}
+
+test "R-MUR-2 and R-RAID-2: the setup is that of the base game, and the first turn moves no raid" {
+    for seats in 3..7u64 {
+        let state = murallas_test_new(seats, 4)
+        state.phase = .SetupSettlement { first: 1, round: 1, active: 1 }
+        for _step in 0..seats * 4 {
+            let seat = views_public(state).must_act[0]
+            let .Some(move_) = legal_moves(views_seat(state, seat)).default else { return assert false }
+            let s = murallas_test_run(state, seat, move_)?
+            assert murallas_test_news(s).is_empty()
+            state = s.state.clone()
+        }
+        assert state.phase is .Roll { turn } && turn.active == 1 && turn.number == 1 && murallas_test_part(state).raid.day == 0
+        for seat in 0..seats.to_u8() { assert state.points(seat) == 2 && state.players[seat].resources.of(.Tile) == 0 }
+    }
+}
+
+/// One move of each kind, and each edict.
+priv fn murallas_test_moves() -> Vec<MurallasMove> {
+    let moves: Vec<MurallasMove> = [
+        .Make { corner: 40, good: .Tile }, .OpenQuarter { corner: 40, quarter: .Works }, .BuildLandmark { corner: 40, quarter: .Works }, .BuildWall(40), .Repair(40), .Recruit(13)
+        .March { origin: 13, to: 14 }
+    ]
+    let edicts: Vec<MurallasEdict> = [
+        .RoadCrew, .Masons, .GoodSeam(13), .FullKilns, .MarketDay, .Toll, .TownFeast([.Tile, .Ale]), .Caravan, .AlarmBell, .Levy(13), .Ambush, .Scouts { way: .Back, days: 1 }
+    ]
+    for edict in edicts { moves.push(.Proclaim(edict)) }
+    moves
+}
+
+test "O-MMOVE-1: a move of Murallas waits for the action phase and the active player" {
+    let main = murallas_test_main()
+    let turn = fixture_turn()
+    let early: Vec<Phase> = [.Roll(turn), .Discard { turn, dice: [3, 4], pending: [0] }, .MoveRobber { turn, cause: .Seven, resume: .Main([3, 4]) }, .Steal { turn, resume: .Main([3, 4]) }]
+    let other: Vec<Phase> = [
+        .FirstPlayer([FirstPlayerRoll { seat: 0, dice: .None }]), .SetupSettlement { first: 0, round: 1, active: 0 }, .SetupRoad { first: 0, round: 1, active: 0, settlement: 41 }
+        .RoadBuilding { turn, remaining: 2, resume: .Main([3, 5]) }
+    ]
+    for move_ in murallas_test_moves() {
+        for phase in early { assert murallas_test_answer(State { phase: phase.clone(), ..main.clone() }, 0, move_) == "wrong_phase R-TURN-3" }
+        for phase in other { assert murallas_test_answer(State { phase: phase.clone(), ..main.clone() }, 0, move_) == "wrong_phase O-MOVE-1" }
+        assert murallas_test_answer(State { phase: .Finished(turn), ..main.clone() }, 0, move_) == "game_finished O-MOVE-1"
+        assert murallas_test_answer(main, 1, move_) == "seat_may_not_act R-TURN-6"
+        // A game without the expansion (O-EXP-3).
+        assert fixture_answer(fixture_main(), 0, murallas_test_sent(move_)) == "malformed_move O-MOVE-1"
+    }
+}
+
+test "O-MMOVE-1: a place that the board does not have, or goods out of order, are malformed before anything else" {
+    let state = murallas_test_main()
+    let wrong: Vec<MurallasMove> = [
+        .Make { corner: 54, good: .Tile }, .OpenQuarter { corner: 54, quarter: .Fair }, .BuildLandmark { corner: 54, quarter: .Fair }, .BuildWall(54), .Repair(54), .Recruit(19), .March { origin: 19, to: 0 }
+        .March { origin: 0, to: 19 }, .Proclaim(.GoodSeam(19)), .Proclaim(.Levy(19)), .Proclaim(.TownFeast([.Ale, .Tile])), .Proclaim(.TownFeast([.Steel, .Ale]))
+    ]
+    for move_ in wrong { assert murallas_test_answer(state, 0, move_) == "malformed_move O-MOVE-1" }
+}
+
+test "O-MOVE-3 and INV-4: every move that is legal is on the list, once, in the order of the contract" {
+    let state = murallas_test_main()
+    murallas_test_give(mut state, 0, [4, 4, 4, 4, 4, 4, 4, 4])
+    murallas_test_quarters(mut state, 40, 7)
+    murallas_test_quarters(mut state, 31, 1)
+    murallas_test_board(mut state, .GoodSeam, .TownFeast, .Levy)
+    murallas_test_banners(mut state, [[14, 0, 1], [15, 1, 2]])
+    murallas_test_change(mut state, |mut mine| mine.ruins = [39])
+    let listed: Vec<MurallasMove> = []
+    for move_ in legal_moves(views_seat(state, 0)).moves {
+        if move_ is .Expansion { move_: outer } && outer is .Murallas { move_: one } { listed.push(one) }
+    }
+    let all: Vec<MurallasMove> = []
+    for corner in 0..54u8 { for good in GOOD_ALL { all.push(.Make { corner, good }) } }
+    for corner in 0..54u8 { for quarter in MURALLAS_QUARTER_ALL { all.push(.OpenQuarter { corner, quarter }) } }
+    for corner in 0..54u8 { for quarter in MURALLAS_QUARTER_ALL { all.push(.BuildLandmark { corner, quarter }) } }
+    for corner in 0..54u8 { all.push(.BuildWall(corner)) }
+    for corner in 0..54u8 { all.push(.Repair(corner)) }
+    for hex in 0..19u8 { all.push(.Recruit(hex)) }
+    for origin in 0..19u8 { for to in 0..19u8 { all.push(.March { origin, to }) } }
+    for card in MURALLAS_CARD_ALL { for edict in murallas_edicts_of(card, 19) { all.push(.Proclaim(edict)) } }
+    assert listed == [move_ for move_ in all if murallas_test_answer(state, 0, move_) == "ok"]
+    // Each kind but the repair is among them.
+    let kinds: [u64; 7] = [0; 7]
+    for move_ in listed {
+        kinds[match move_ {
+            .Make { .. } => 0
+            .OpenQuarter { .. } => 1
+            .BuildLandmark { .. } => 2
+            .BuildWall { .. } => 3
+            .Recruit { .. } => 4
+            .March { .. } => 5
+            _ => 6
+        }] += 1
+    }
+    // 40 makes three goods, and 31 none. Three landmarks fit in 40 and one in 31. New banners go to the hexes around both but
+    // 14, and that one to the 13 hexes up to 2 steps away. 6 seams, 6 feasts and 5 levies.
+    assert kinds == [3, 2, 4, 2, 5, 13, 17]
+}
+
+test "O-MTIME-1: the defaults are those of the base game, with goods after ore, and the robber goes where he can" {
+    let main = murallas_test_main()
+    murallas_test_give(mut main, 0, [0, 0, 0, 0, 2, 2, 2, 2])
+    assert legal_moves(views_seat(main, 0)).default == .Some(.EndTurn)
+    // Of 8 cards 4 go: one of each kind, ore first.
+    let seven = State { phase: .Discard { turn: fixture_turn(), dice: [3, 4], pending: [0] }, ..main.clone() }
+    assert legal_moves(views_seat(seven, 0)).default == .Some(.Discard(ResourceCounts { by: [0, 0, 0, 0, 1, 1, 1, 1] }))
+    let robber = State { phase: .MoveRobber { turn: fixture_turn(), cause: .Seven, resume: .Main([3, 4]) }, robber: 5, ..main.clone() }
+    assert legal_moves(views_seat(robber, 0)).default == .Some(.MoveRobber(0))
+    // A banner on the desert, and on the first hexes without a building of seat 0.
+    murallas_test_banners(mut robber, [[0, 1, 1], [1, 0, 1], [2, 2, 3]])
+    assert legal_moves(views_seat(robber, 0)).default == .Some(.MoveRobber(3))
+}
+
+test "O-MVIEW-1 and R-SHOP-3: everybody sees all of the expansion, and of the goods only how many cards a hand has" {
+    let state = murallas_test_main()
+    murallas_test_give(mut state, 0, [0, 0, 0, 0, 0, 2, 1, 0])
+    murallas_test_give(mut state, 1, [1, 0, 0, 0, 0, 0, 0, 13])
+    murallas_test_quarters(mut state, 40, 4)
+    murallas_test_banners(mut state, [[13, 1, 2], [14, 0, 3], [15, 2, 3]])
+    murallas_test_change(mut state, |mut mine| {
+        mine.walls = [40]
+        mine.raid = MurallasRaid { campaign: 5, day: 3, attacks: 2, target: .Some(40), ambushed: true, scouted: false }
+    })
+    let all = views_public(state)
+    assert all == views_seat(state, 0).public && all == views_seat(state, 3).public && all.players[1].resource_cards == 14 && all.players[0].resource_cards == 3
+    assert all.supply.by[5] == .TwoOrMore && all.supply.by[7] == .One
+    let .Some(mine) = all.murallas() else { return assert false }
+    // 2 for the wall, 1 for the watch, 2 and 3 for the banners on its ground; 2 and 2 attacks, less 2 for the ambush.
+    assert mine.raid.defence == .Some(8) && mine.raid.strength == 2 && mine.points_to_win == 13
+    let part = murallas_test_part(state)
+    assert mine.quarters == part.quarters && mine.board == part.board && mine.proclaimed == part.proclaimed && mine.turn == part.turn && mine.banners == part.banners && mine.laurels == part.laurels
+    // INV-M6.
+    let twin = state.clone()
+    twin.players[1].resources = ResourceCounts { by: [0, 0, 0, 0, 0, 1, 0, 13] }
+    twin.supply = ResourceCounts { by: [19, 19, 19, 19, 19, 11, 13, 1] }
+    assert state_is_sound(state) && state_is_sound(twin) && views_seat(twin, 0) == views_seat(state, 0)
+}
+
+/// Whether a state with this change is refused, and its view too.
+priv fn murallas_test_refused(state: State, change: |mut MurallasState|) -> bool {
+    let bad = state.clone()
+    murallas_test_change(mut bad, change)
+    !state_is_sound(bad) && !murallas_test_view_holds(state, bad)
+}
+
+/// The view of a sound state with the part of another one.
+priv fn murallas_test_view_holds(state: State, bad: State) -> bool {
+    let view = views_seat(state, 0)
+    let part = murallas_test_part(bad)
+    if view.public.murallas() is .Some(mine) {
+        let raid = MurallasRaidView { campaign: part.raid.campaign, day: part.raid.day, attacks: part.raid.attacks, target: part.raid.target, ambushed: part.raid.ambushed, scouted: part.raid.scouted, ..mine.raid }
+        view.public.expansion = .Some(.Murallas(MurallasView {
+            quarters: part.quarters.clone(), landmarks: part.landmarks, walls: part.walls.clone(), ruins: part.ruins.clone(), banners: part.banners.clone(), raid, laurels: part.laurels.clone()
+            board: part.board, proclaimed: part.proclaimed, turn: part.turn.clone(), points_to_win: 13
+        }))
+    }
+    view_is_sound(view)
+}
+
+test "INV-M2 to INV-M5: impossible states and views are refused" {
+    let state = murallas_test_main()
+    murallas_test_quarters(mut state, 40, 3)
+    murallas_test_banners(mut state, [[13, 0, 1], [13, 1, 1], [14, 0, 1], [15, 0, 1]])
+    murallas_test_change(mut state, |mut mine| {
+        mine.ruins = [39]
+        mine.walls = [31]
+        mine.landmarks.by[0] = .Some(40)
+        mine.raid = MurallasRaid { campaign: 3, day: 2, attacks: 2, target: .Some(40), ambushed: false, scouted: false }
+    })
+    assert state_is_sound(state) && murallas_test_view_holds(state, state)
+    assert murallas_test_refused(state, |mut mine| mine.laurels.push(0))
+    assert murallas_test_refused(state, |mut mine| mine.walls = [40, 31])
+    assert murallas_test_refused(state, |mut mine| mine.walls = [54])
+    assert murallas_test_refused(state, |mut mine| mine.turn.worked = [40, 31])
+    assert murallas_test_refused(state, |mut mine| mine.walls = [9])
+    assert murallas_test_refused(state, |mut mine| mine.walls = [31, 39])
+    assert murallas_test_refused(state, |mut mine| mine.ruins = [9, 39])
+    assert murallas_test_refused(state, |mut mine| mine.quarters.by[2] = [0])
+    assert murallas_test_refused(state, |mut mine| mine.landmarks.by[2] = .Some(31))
+    assert murallas_test_refused(state, |mut mine| mine.landmarks.by[1] = .Some(40))
+    assert murallas_test_refused(state, |mut mine| mine.raid.target = .Some(39))
+    assert murallas_test_refused(state, |mut mine| mine.raid.target = .Some(41))
+    assert murallas_test_refused(state, |mut mine| mine.raid.target = .Some(200))
+    assert murallas_test_refused(state, |mut mine| mine.raid.attacks = 3)
+    assert murallas_test_refused(state, |mut mine| mine.raid = MurallasRaid { campaign: 10, day: 1, attacks: 2, target: .None, ambushed: false, scouted: false })
+    assert murallas_test_refused(state, |mut mine| mine.raid = MurallasRaid { campaign: 10, day: 0, attacks: 2, target: .Some(40), ambushed: false, scouted: false })
+    assert murallas_test_refused(state, |mut mine| mine.raid = MurallasRaid { campaign: 10, day: 0, attacks: 2, target: .None, ambushed: true, scouted: false })
+    assert murallas_test_refused(state, |mut mine| mine.raid = MurallasRaid { campaign: 10, day: 0, attacks: 2, target: .None, ambushed: false, scouted: true })
+    assert murallas_test_refused(state, |mut mine| mine.board.by[0] = .Toll)
+    assert murallas_test_refused(state, |mut mine| mine.proclaimed.by[0] = 3)
+    for banner in [[13u8, 1, 1], [0, 1, 1], [18, 0, 1], [19, 1, 1], [18, 4, 1], [2, 1, 1]] {
+        assert murallas_test_refused(state, |mut mine| mine.banners.push(MurallasBanner { hex: banner[0], seat: banner[1], rank: banner[2] }))
+    }
+    assert !state_is_sound(State { phase: .Expansion { turn: fixture_turn(), phase: .Voyages(.Voyage { dice: [1, 2], ships: [] }) }, ..state.clone() })
+}
