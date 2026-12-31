@@ -4,19 +4,22 @@ a day with a round
 a hand with 4 to 7 goods
 a hand with 8 or more goods
 a move after the last campaign
+a round of one day
+a round of two days
 a second free road
 a target at the end of a turn
-attack with strength 1 after an ambush
-attack with strength 2
-attack with strength 2 after an ambush
-attack with strength 3
+an edict with its quarter for 0
+an edict with its quarter for 1
+an edict without a city for 1
+an edict without a city for 2
+an edict without its quarter for 1
+an edict without its quarter for 2
 attack with strength 3 after an ambush
-attack with strength 4
-attack with strength 4 after an ambush
 attack with strength 5
 attack with strength 5 after an ambush
-attack with strength 6
 attack with strength 7
+attack with strength 7 after an ambush
+attack with strength 9
 attack: defence equal to strength
 build_road with road_crew
 campaign 1 ends
@@ -199,7 +202,9 @@ held by the owner alone
 held by the owner alone, with helpers there
 it would do nothing: alarm_bell
 it would do nothing: ambush
+it would do nothing: caravan
 it would do nothing: full_kilns
+it would do nothing: good_seam
 it would do nothing: masons
 it would do nothing: road_crew
 it would do nothing: scouts
@@ -207,7 +212,8 @@ it would do nothing: toll
 it would do nothing: town_feast
 largest_army changes hands
 largest_army taken
-levy off the ground of a standing city
+levy beside a ruin alone
+levy beside a settlement alone
 levy with rank 1
 levy with rank 2
 longest_road changes hands
@@ -281,6 +287,8 @@ quarter number 2
 quarter number 2 for nothing
 quarter number 3
 quarter number 3 for nothing
+recruit beside a ruin alone
+recruit beside a settlement alone
 recruit with rank 1
 recruit with rank 2
 repair of a ruin with 0 quarters
@@ -343,7 +351,8 @@ target: by the points of its owner
 target: no city stands
 target: the most splendid
 target: the same again, no other stands
-the raid goes home with 13 points to win
+the last campaign ends in the first of two steps
+the raid goes home with 12 points to win
 the raid goes home with fewer points to win
 theft of a good
 theft of a resource
@@ -356,8 +365,12 @@ town_feast with an empty stack
 town_feast: the ale runs out
 twins that differ, INV-5
 twins that differ, INV-M6
-won at 13 or more
-won at less than 13, after the last campaign
+two days: a win by the first, and the second comes all the same
+two days: an attack, and day 1 of the next campaign
+two days: the first ends a campaign
+two days: the second ends a campaign
+won at 12 or more
+won at less than 12, after the last campaign
 won in main by build_city
 won in main by build_landmark
 won in main by build_road
@@ -367,6 +380,7 @@ won in main by end_turn
 won in main by open_quarter
 won in main by play_knight
 won in main by repair
+won in road_building by place_road
 won in roll by play_knight
 won in roll by roll_dice
 won with a day, before the roll

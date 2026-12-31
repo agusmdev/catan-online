@@ -4,14 +4,14 @@ of a game, so that rare cases come up in a few hundred moves."""
 import collections
 import copy
 
-from referee import CAMPAIGNS, OUR_MOVES, Referee, new_campaign
+from referee import CAMPAIGNS, LAUREL, OUR_MOVES, POINTS_TO_WIN, Referee, new_campaign
 from sight import candidates, default, pips, proclaim, wrap
 from table import ALL_EDICTS, CARDS, EDICTS, GOODS, PLAYABLE, QUARTERS, RESOURCES, cards
 
 WEIGHTS = {
     "end_turn": 3, "build_road": 3, "build_settlement": 40, "build_city": 60, "buy_development": 3, "trade_supply": 6, "confirm_trade": 8, "cancel_offer": 0.3,
     "play_knight": 5, "play_road_building": 5, "play_year_of_plenty": 5, "play_monopoly": 5,
-    "make": 15, "open_quarter": 25, "build_landmark": 60, "build_wall": 5, "repair": 25, "recruit": 5, "march": 2, "proclaim": 8,
+    "make": 15, "open_quarter": 25, "build_landmark": 60, "build_wall": 5, "repair": 25, "recruit": 5, "march": 2, "proclaim": 12,
 }  # fmt: skip
 THEMES = {  # what a whole table is keen on
     "builders": {},
@@ -102,9 +102,9 @@ class Player:
 
     def goal(self, seat, referee):
         """Something to save for."""
-        wants = [{"wood": 1, "brick": 1}, {"wool": 1, "wheat": 1}, {"wheat": 1}, {"wood": 1, self.luck.choice(["brick", "wheat", "ore"]): 1}, {"tile": 2, "ale": 1, "steel": 1}]
+        wants = [{"wood": 1, "brick": 1}, {"wool": 1, "wheat": 1}, {"wheat": 1}, {"wood": 1, self.luck.choice(["brick", "wheat", "ore"]): 1}, {"tile": 1, "ale": 1, "steel": 1}]
         wants += [referee.price(seat, "settlement")] * 3 + [referee.price(seat, "city")] * 4 * bool(referee.pieces(seat, "settlement"))
-        wants += [{self.luck.choice(GOODS): self.luck.choice([1, 2, 3])}] * 2 * bool(referee.standing(seat))
+        wants += [{self.luck.choice(GOODS): self.luck.choice([1, 2])}] * 2 * bool(referee.standing(seat))
         if len(referee.standing(seat)) < len(referee.pieces(seat, "city")):
             wants += [referee.price(seat, "repair")] * 4
         return self.luck.choice(wants)
@@ -131,6 +131,9 @@ class Player:
             takes = [card for card in open_ if low and luck.random() < 0.7 and card in ("market_day", "caravan", "town_feast", "good_seam")]  # R-EDICT-6
             card = luck.choice(takes or open_)
             ways = [move for move in kinds[kind] if move["move"]["move"]["edict"]["type"] == card]
+            if card == "good_seam":  # where the stack has less than the buildings yield
+                supply = referee.state["supply"]
+                ways = [m for m in ways if any(supply[c] < n for c, n in referee.yields(seat, m["move"]["move"]["edict"]["hex"]).items())] or ways
             return luck.choice([m for m in ways if set(low) & set(m["move"]["move"]["edict"].get("cards", []))] or ways)
         return luck.choice(kinds[kind])
 
@@ -151,7 +154,7 @@ def wild(referee, luck):
     short = [good for good in GOODS if not state["supply"].get(good)]
     if short and phase == "main" and way < 0.5:  # what only fails at the supply
         near = [wrap("make", corner=c, good=good) for c in referee.standing(active) for good in short]
-        near += [proclaim("town_feast", cards=[good, good]) for good in short]
+        near += [proclaim("town_feast", cards=[good, good]) for good in short] * 8
         near += [{"type": "trade_supply", "give": give, "rate": rate, "get": good} for give in CARDS for rate in referee.rates(active, give) for good in short if give != good]
         near = [move for move in near if (referee.verdict(active, move) or ("",))[0] in ("supply_empty", "illegal_target", "not_enough_cards")]
         if near:
@@ -217,13 +220,18 @@ assert set(OUR_MOVES) <= set(WEIGHTS)
 
 
 def middle(state, luck):
-    """The same game some hundred moves later: pieces, quarters, banners, cards and a raid that could be there by the rules.
+    """The same game some hundred moves later, or None if every try has a winner already.
 
     `state` has its setup behind it and waits for the first roll."""
+    return next((later for _ in range(8) if (later := try_middle(state, luck))), None)
+
+
+def try_middle(state, luck):
+    """Pieces, quarters, banners, cards and a raid that could be there by the rules."""
     state = copy.deepcopy(state)
     referee, part, seats = Referee(state), state["expansion"], range(len(state["players"]))
     late = luck.random() < 0.35  # the last campaign, or none any more
-    for _ in range(luck.choice([10, 40, 90])):
+    for _ in range(luck.choice([10, 40, 90, 160])):
         seat = luck.choice(seats)
         edges = [e for e, one in enumerate(state["roads"]) if one is None and referee.joins(seat, e)]
         homes = [c for c, one in enumerate(state["buildings"]) if one is None and referee.free(c) and referee.own_roads(seat, c)]
@@ -238,8 +246,11 @@ def middle(state, luck):
     build_cities(referee, luck)
     for seat in seats:
         hexes = [h for h in range(len(state["board"]["hexes"])) if h != state["robber"]]
-        for hex_ in luck.sample(hexes, luck.choice([0, 1, 2, 3, 3])):
+        crowded = sorted(hexes, key=lambda h: -len(Player.opponents(referee, seat, h)))[:6]  # noqa: B023. For `toll`
+        for hex_ in luck.sample(crowded if luck.random() < 0.3 else hexes, luck.choice([0, 1, 2, 3, 3])):
             referee.put(hex_, seat, luck.randint(1, 3))
+    if luck.random() < 0.3:
+        everywhere(referee, luck.choice(seats))
     share_cards(referee, luck)
     for kind in EDICTS.values():
         for card in kind:
@@ -252,8 +263,13 @@ def middle(state, luck):
     part["raid"] = new_campaign(campaign, attacks, target)
     if campaign <= CAMPAIGNS:
         part["raid"] |= {"day": luck.choice([3, 4, 5, 5]), "ambushed": target is not None and luck.random() < 0.2, "scouted": luck.random() < 0.2}
-    for _ in range(luck.randint(0, min(attacks, 5))):
-        part["laurels"][luck.choice(seats)] += 1
+    if luck.random() < 0.5:  # the round is nearly over: the first player is the next to start a turn
+        turn = state["phase"]["turn"]
+        turn |= {"number": 2 * len(seats) - 1 if len(seats) > 4 else len(seats), "active": (turn["first"] - 1) % len(seats)}
+    leader = state["phase"]["turn"]["first"] if luck.random() < 0.5 else luck.choice(seats)
+    for _ in range(luck.randint(0, min(attacks, 5))):  # often somebody lacks one laurel to win
+        near = referee.points(leader) + LAUREL < POINTS_TO_WIN
+        part["laurels"][leader if near and luck.random() < 0.7 else luck.choice(seats)] += 1
     if target is not None and luck.random() < 0.6:  # banners that came for the siege, so that others may save the city
         ground = [h for h in referee.map.hexes_at[target] if h != state["robber"]]
         for seat in seats:
@@ -266,7 +282,36 @@ def middle(state, luck):
                 one["rank"] = 3 if one["seat"] != referee.owner(target) else 1
         part["banners"].sort(key=lambda one: (one["hex"], one["seat"]))
     referee.award()
+    last_step(referee, luck)
     return state if not referee.won() else None
+
+
+def everywhere(referee, seat):
+    """A `toll` lies open, and the banners of one player reach as many opponents as they can."""
+    part, reached = referee.part, set()
+    part["board"]["fair"] = "toll"
+    part["banners"] = [one for one in part["banners"] if one["seat"] != seat]
+    for _ in range(3):
+        free = [h for h in range(len(referee.state["board"]["hexes"])) if referee.free_hex(seat, h)]
+        best = max(free, key=lambda h: len(Player.opponents(referee, seat, h) - reached))  # noqa: B023
+        reached |= Player.opponents(referee, seat, best)
+        referee.put(best, seat, 1)
+
+
+def last_step(referee, luck):
+    """Who is about to play and nearly there gets a card that can win: a third knight, or a point on top of the deck."""
+    state, seat = referee.state, referee.active()
+    player, deck, lacks = state["players"][seat], state["deck"], POINTS_TO_WIN - referee.points(seat)
+    knights = [one["played"]["knight"] for one in state["players"]]
+    more = max(2, *knights) - knights[seat]
+    if lacks in (1, 2) and state["largest_army"] != seat and deck.count("knight") > more and luck.random() < 0.6:
+        for _ in range(more + 1):
+            deck.remove("knight")
+        player["played"]["knight"] += more
+        player["development"]["knight"] += 1
+    elif lacks == 1 and "victory_point" in deck:
+        deck.remove("victory_point")
+        deck.insert(0, "victory_point")
 
 
 def build_cities(referee, luck):
@@ -281,7 +326,7 @@ def build_cities(referee, luck):
             part[key] = sorted([*part[key], corner])
     for kind in QUARTERS:
         homes = [c for c in part["quarters"][kind] if not referee.marked(c)]
-        if homes and luck.random() < 0.5:
+        if homes and luck.random() < 0.7:
             part["landmarks"][kind] = luck.choice(homes)
 
 
@@ -299,11 +344,13 @@ def share_cards(referee, luck):
     for seat in seats:
         for _ in range(luck.randrange(rich)):
             referee.gain(seat, {luck.choice([card for card in CARDS if state["supply"].get(card)]): 1})
-    if luck.random() < 0.05 and "year_of_plenty" in state["deck"]:  # R-DEV-11: it takes less than 2 resources
+    if luck.random() < 0.1 and "year_of_plenty" in state["deck"]:  # R-DEV-11: it takes less than 2 resources
         state["deck"].remove("year_of_plenty")
         state["players"][referee.active()]["development"]["year_of_plenty"] += 1
         for card in RESOURCES:
-            referee.gain(luck.choice(seats), {card: state["supply"][card] - (card == "ore" and luck.random() < 0.7)})
+            referee.gain(luck.choice(seats), {card: state["supply"][card] - (card == "ore" and luck.random() < 0.9)})
     elif luck.random() < 0.75:
         for card in luck.choice([luck.sample(CARDS, 3), GOODS]):
             referee.gain(luck.choice(seats), {card: max(state["supply"].get(card, 0) - luck.choice([0, 0, 1, 2]), 0)})
+    if not all(state["supply"][card] for card in RESOURCES) and referee.part["board"]["fair"] != "toll" and luck.random() < 0.5:
+        referee.part["board"]["fair"] = "caravan"  # R-EDICT-6

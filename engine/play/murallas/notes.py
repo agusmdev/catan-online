@@ -1,7 +1,7 @@
 """What came up in a game, under names that expected.txt lists."""
 
 from player import kind_of
-from referee import CAMPAIGNS
+from referee import CAMPAIGNS, POINTS_TO_WIN
 from table import EDICTS, GOODS, KIND_OF
 
 
@@ -26,6 +26,7 @@ def before(referee, seat, move):
         names.append(f"repair of a ruin with {len(referee.quarters(body['corner']))} quarters" + (" and a landmark" if referee.marked(body["corner"]) else ""))
     elif kind == "recruit":
         names.append(f"recruit with rank {referee.first_rank(seat, body['hex'])}")
+        names += builds_on(referee, seat, body["hex"], "recruit")
     elif kind == "march":
         names.append("march for nothing" if turn["free_marches"] else "march for 1 wheat")
         names.append("march of one step" if body["to"] in referee.map.beside[body["origin"]] else "march of two steps")
@@ -49,9 +50,20 @@ def before(referee, seat, move):
     return names
 
 
+def builds_on(referee, seat, hex_, what):
+    """R-BAN-2: by which building a banner may start where no city stands."""
+    own = [c for c in referee.map.corners[hex_] if referee.owner(c) == seat]
+    if any(referee.stands(seat, c) for c in own):
+        return []
+    ruin = any(c in referee.part["ruins"] for c in own)
+    return [f"{what} beside " + ("a ruin" if ruin else "a settlement") + " alone"]
+
+
 def edict_notes(referee, seat, edict):
     card, supply = edict["type"], referee.state["supply"]
-    names = [f"edict {card}"]
+    price = sum(referee.price_of_edict(seat, card).values())
+    right = "with its quarter" if referee.able(seat, KIND_OF[card]) else "without its quarter" if referee.standing(seat) else "without a city"
+    names = [f"edict {card}", f"an edict {right} for {price}"]
     if card == "scouts":
         day = referee.part["raid"]["day"]
         names.append(f"scouts {edict['way']} {edict['days']}")
@@ -59,7 +71,7 @@ def edict_notes(referee, seat, edict):
         names += ["scouts without a target"] * (referee.part["raid"]["target"] is None)
     elif card == "levy":
         names.append(f"levy with rank {referee.first_rank(seat, edict['hex'])}")
-        names += ["levy off the ground of a standing city"] * (not any(edict["hex"] in referee.map.hexes_at[c] for c in referee.standing(seat)))
+        names += builds_on(referee, seat, edict["hex"], "levy")
     elif card == "town_feast":
         names += ["town_feast with an empty stack"] * any(not supply.get(good) for good in edict["cards"])
     elif card == "toll":
@@ -101,7 +113,7 @@ def after(referee, seat, move, was, raid):
         names.append("a second free road")
     if "game_finished" in told:
         names.append(f"won in {was} by {kind}")
-        names.append("won at " + ("13 or more" if referee.points(referee.active()) >= 13 else "less than 13, after the last campaign"))
+        names.append("won at " + (f"{POINTS_TO_WIN} or more" if referee.points(referee.active()) >= POINTS_TO_WIN else f"less than {POINTS_TO_WIN}, after the last campaign"))
         names += ["won with hidden points"] * (referee.public_points(referee.active()) < referee.points_to_win())
         names += ["won with a day, before the roll"] * (kind == "end_turn" and "raid_moved" in told)
     elif part["raid"]["campaign"] > CAMPAIGNS:
@@ -119,7 +131,16 @@ def raid_notes(referee, kind, events, told, raid):
     names = []
     if "raid_moved" in told and kind != "proclaim":
         names.append(f"a day with a {'7' if kind == 'roll_dice' else 'round'}")
-    if told.get("raid_moved", {}).get("day") == 6:
+    days = [one["day"] for one in events if one["type"] == "raid_moved"]
+    if kind == "end_turn" and days:
+        names.append("a round of " + ("one day" if len(days) == 1 else "two days"))
+        if days == [6]:
+            names += ["the last campaign ends in the first of two steps"] * (raid["day"] == 5 and referee.seats > 4)
+        elif len(days) == 2 and 6 in days:
+            names.append(f"two days: {'the first' if days[0] == 6 else 'the second'} ends a campaign")
+            names += ["two days: an attack, and day 1 of the next campaign"] * (days[0] == 6 and "raid_attacked" in told)
+            names += ["two days: a win by the first, and the second comes all the same"] * (days[0] == 6 and "game_finished" in told)
+    if 6 in days:
         names.append(f"campaign {raid['campaign']} ends" + ("" if raid["target"] is not None else " without a target"))
         names += ["day 6 on a 7"] * (kind == "roll_dice")
     if attack := told.get("raid_attacked"):
@@ -155,5 +176,5 @@ def raid_notes(referee, kind, events, told, raid):
             if raid["target"] in cities and start["target"] != raid["target"]:
                 names += ["target: another although the last one is more splendid"] * (referee.splendour(raid["target"]) > best)
     if ended := told.get("raid_ended"):
-        names.append("the raid goes home with 13 points to win" if ended["points_to_win"] == 13 else "the raid goes home with fewer points to win")
+        names.append(f"the raid goes home with {POINTS_TO_WIN} points to win" if ended["points_to_win"] == POINTS_TO_WIN else "the raid goes home with fewer points to win")
     return names
