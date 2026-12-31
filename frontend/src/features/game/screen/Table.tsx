@@ -423,6 +423,11 @@ export function Table({
     : ''
   const shop = Shop && play && <Shop play={play} />
 
+  // Until the rules are here the button of the turn has its place already, and waits: when it came
+  // later it moved the others from under the finger.
+  const mainMoves =
+    play && (play.moves ?? (isOver || isBot || guide ? null : movesWithoutRules(play.view)))
+
   /** The buttons near the thumb, with a name for each set of them: see ActionBar. */
   const { shows, buttons } = ((): { shows: string; buttons: React.ReactNode } => {
     if (isOver) {
@@ -504,11 +509,11 @@ export function Table({
               ),
             }
           : {
-              shows: mainMove(play.moves)?.type ?? 'none',
+              shows: mainMove(mainMoves)?.type ?? 'none',
               buttons: (
                 <MainAction
-                  legal={play.moves}
-                  busy={play.busy}
+                  legal={mainMoves}
+                  busy={play.busy || !play.moves}
                   onMove={play.send}
                   className={mainClass}
                 />
@@ -520,6 +525,7 @@ export function Table({
         <>
           <Button
             variant="secondary"
+            data-steady
             className={actionClass}
             aria-pressed={isWide ? showsCosts && !task : undefined}
             disabled={isPlacing || (isWide && !!asked)}
@@ -535,6 +541,7 @@ export function Table({
           </Button>
           <Button
             variant="secondary"
+            data-steady
             className={actionClass}
             aria-pressed={isWide ? isMaking : undefined}
             disabled={phase.type !== 'main' || isPlacing}
@@ -547,6 +554,7 @@ export function Table({
           {!isWide && (
             <Button
               variant="secondary"
+              data-steady
               className={actionClass}
               disabled={isPlacing}
               onClick={() => setSheet('cards')}
