@@ -54,7 +54,7 @@ An expansion of our own about trade, transport and the border. Nothing here come
 - **CF-GEN-1** A player **trails** when nobody has fewer public points and somebody has more.
 - **CF-GEN-2** With `truce`, nobody steals from a player who trails. They are not a target in R-ROB-3 and R-ROB-4, and a 7 never makes them discard.
 - **CF-GEN-3** The hex of the robber still gives a player who trails exactly 1 card for each building, also for a city whatever else would give more (CF-CHR-3, CF-LAN-7).
-- Who trails is asked at the moment of the theft and of the roll.
+- Who trails is asked at the moment of the theft, of the discard and of the production. A ship comes before the production, so a beacon that it burns down counts no more.
 
 ### The harbour guild
 
