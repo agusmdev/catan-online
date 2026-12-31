@@ -1,0 +1,328 @@
+0 players draw
+1 players draw
+2 players draw
+3 players draw
+4 players draw
+5 players draw
+6 players draw
+barter of 0 cards
+barter of 1 cards
+barter of 2 cards
+build_city with Andamios
+build_road with road_crew
+build_wall with Andamios
+card alarm_bell
+card alarm_bell, the second of the turn
+card ambush
+card ambush, the second of the turn
+card caravan
+card caravan, the second of the turn
+card forced_barter
+card forced_barter, the second of the turn
+card full_kilns
+card full_kilns, the second of the turn
+card good_seam
+card good_seam, the second of the turn
+card levy
+card levy, the second of the turn
+card market_day
+card market_day, the second of the turn
+card masons
+card masons, the second of the turn
+card new_route
+card new_route, the second of the turn
+card road_crew
+card road_crew, the second of the turn
+card safe_conduct
+card safe_conduct, the second of the turn
+card scouts
+card scouts, the second of the turn
+card toll
+card toll, the second of the turn
+card town_feast
+card town_feast, the second of the turn
+discard of goods
+displaced: a choice
+displaced: dismissed
+displaced: one place
+error card_not_playable O-MOVE-1
+error card_not_playable R-DECK-3
+error game_finished O-MOVE-1
+error illegal_target O-MMOVE-2
+error illegal_target O-MOVE-1
+error illegal_target O-TRADE-2
+error illegal_target O-TRADE-3
+error illegal_target O-TRADE-5
+error illegal_target O-TRADE-9
+error illegal_target R-BAN-1
+error illegal_target R-BAN-2
+error illegal_target R-BAN-3
+error illegal_target R-BAN-4
+error illegal_target R-BAN-5
+error illegal_target R-BAN-6
+error illegal_target R-BAN-7
+error illegal_target R-BAN-8
+error illegal_target R-BLD-3
+error illegal_target R-BLD-4
+error illegal_target R-BLD-5
+error illegal_target R-BLD-6
+error illegal_target R-BLD-7
+error illegal_target R-BRANCH-2
+error illegal_target R-CARD-13
+error illegal_target R-CARD-15
+error illegal_target R-CARD-2
+error illegal_target R-CARD-3
+error illegal_target R-CARD-4
+error illegal_target R-CARD-8
+error illegal_target R-DECK-4
+error illegal_target R-MARK-3
+error illegal_target R-MARK-4
+error illegal_target R-RAID-8
+error illegal_target R-ROB-2
+error illegal_target R-ROB-4
+error illegal_target R-RUIN-3
+error illegal_target R-SET-3
+error illegal_target R-SET-4
+error illegal_target R-SEVEN-1
+error illegal_target R-TRADE-10
+error illegal_target R-TRADE-9
+error illegal_target R-WALL-1
+error malformed_move O-MOVE-1
+error malformed_move O-TRADE-9
+error malformed_move R-SEVEN-1
+error malformed_move R-TRADE-2
+error malformed_move R-TRADE-5
+error malformed_move R-TRADE-8
+error not_enough_cards O-TRADE-4
+error not_enough_cards O-TRADE-6
+error not_enough_cards R-BAN-1
+error not_enough_cards R-BAN-2
+error not_enough_cards R-BAN-3
+error not_enough_cards R-BLD-1
+error not_enough_cards R-BRANCH-2
+error not_enough_cards R-CARD-8
+error not_enough_cards R-RUIN-3
+error not_enough_cards R-SEVEN-1
+error not_enough_cards R-TRADE-8
+error not_enough_cards R-WALL-1
+error nothing_left R-BLD-2
+error nothing_left R-BRANCH-1
+error nothing_left R-DEV-1
+error nothing_left R-MUR-4
+error seat_may_not_act O-TRADE-2
+error seat_may_not_act O-TRADE-3
+error seat_may_not_act R-BAN-7
+error seat_may_not_act R-BIG-10
+error seat_may_not_act R-FIRST-1
+error seat_may_not_act R-RAID-8
+error seat_may_not_act R-SET-1
+error seat_may_not_act R-SEVEN-1
+error seat_may_not_act R-TURN-6
+error supply_empty R-DECK-5
+error supply_empty R-TRADE-12
+error wrong_phase O-MOVE-1
+error wrong_phase R-TURN-3
+event action_drawn
+event action_played
+event action_sold
+event award_changed
+event banner_ambushed
+event banner_dismissed
+event banner_displaced
+event banner_marched
+event banner_mustered
+event banner_promoted
+event banner_rallied
+event banner_recruited
+event banner_retreated
+event bartered
+event branch_raised
+event cards_discarded
+event cards_taken
+event city_built
+event city_repaired
+event city_ruined
+event dice_rolled
+event event_rolled
+event first_player_chosen
+event first_player_rolled
+event first_player_tied
+event game_finished
+event landmark_taken
+event laurel_won
+event offer_accepted
+event offer_cancelled
+event offer_declined
+event offer_made
+event proposal_made
+event proposal_withdrawn
+event raid_attacked
+event raid_moved
+event resources_produced
+event road_built
+event road_moved
+event robber_chased
+event robber_moved
+event settlement_built
+event starting_resources
+event supply_traded
+event theft_empty
+event theft_seen
+event trade_completed
+event turn_started
+event wall_built
+event wall_lost
+face fair
+face fair with a 7
+face forced_march
+face forced_march with a 7
+face march
+face march with a 7
+face muster
+face muster with a 7
+face watch
+face watch with a 7
+face works
+face works with a 7
+games finished
+games from the middle
+games of builders
+games of careless
+games of hoarders
+games of marchers
+games of misers
+games of scholars
+games of soldiers
+games, 3 players
+games, 4 players
+games, 5 players
+games, 6 players
+improve: equal levels leave the landmark
+landmark taken
+landmark taken from another
+landmark taken out of a ruin
+landmark taken out of a standing city
+longest_road changes hands by build_road
+longest_road changes hands by build_settlement
+longest_road changes hands by march
+longest_road changes hands by play_action new_route
+longest_road changes hands by recruit
+longest_road changes hands by retreat
+longest_road lost to nobody by build_settlement
+longest_road lost to nobody by march
+longest_road lost to nobody by play_action levy
+longest_road lost to nobody by play_action new_route
+longest_road lost to nobody by recruit
+longest_road lost to nobody by retreat
+longest_road taken by build_road
+longest_road taken by march
+longest_road taken by play_action new_route
+longest_road taken by recruit
+longest_road taken by retreat
+march with an own banner within reach
+market_day trade with 1 card in the stack
+market_day trade with 2 cards in the stack
+market_day trade with more cards in the stack
+move accept_trade
+move build_city
+move build_road
+move build_settlement
+move build_wall
+move cancel_offer
+move chase_robber
+move confirm_trade
+move decline_trade
+move discard
+move end_turn
+move improve
+move march
+move move_robber
+move offer_trade
+move place_road
+move place_settlement
+move play_action
+move promote
+move propose_trade
+move rally
+move recruit
+move repair
+move retreat
+move roll_dice
+move roll_first
+move sell_action
+move steal
+move trade_supply
+move withdraw_proposal
+move yield_city
+moves
+phase discard
+phase finished
+phase first_player
+phase main
+phase move_robber
+phase retreat
+phase roll
+phase sack
+phase setup_road
+phase setup_settlement
+phase steal
+raid: a laurel
+raid: goods run out while they are taken
+raid: held by 2 alike
+raid: held by 3 alike
+raid: held by 4 alike
+raid: held, but 3 laurels already
+raid: players without a standing city
+raid: sack of nobody, no city stands
+raid: sack, nobody with a choice, some without
+raid: sack, some with a choice, nobody without
+raid: sack, some with a choice, some without
+rally at no cost
+rally for 1 wheat
+rally of a banner that has acted
+repair of a ruin with a landmark
+repair with Andamios
+robber on a hex of somebody safe
+robber on a hex of somebody safe, with a choice of others
+roll with 4 action cards in a hand
+roll with a player safe
+roll with an empty deck and no cards to form it
+roll with an empty deck and some cards to form it
+ruin with a landmark
+safe while another turn starts
+second part: build_city
+second part: chase_robber
+second part: march
+second part: play_action
+shortage of a good: nobody gets any
+shortage of a good: one player takes the rest
+shortage of a good: one player, nothing left
+shortage of a resource: nobody gets any
+shortage of a resource: one player takes the rest
+shortage of a resource: one player, nothing left
+spared from a discard: safe
+spared from a discard: walls
+supply trade at 2
+supply trade at 2 by the ability of fair
+supply trade at 3
+supply trade at 3 by the ability of fair
+supply trade at 4
+supply trade at 4 by the ability of fair
+supply trade get a good
+supply trade give a good
+supply trade that gives 2
+theft of a good
+theft of a resource
+wall lost by an only city
+wall lost by choice
+won by build_city in main
+won by build_road in main
+won by build_settlement in main
+won by end_turn in main
+won by improve in main
+won by march in main
+won by play_action masons in main
+won by play_action new_route in main
+won by repair in main
+won by retreat in retreat
+won by roll_dice in roll
