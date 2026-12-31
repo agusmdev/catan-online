@@ -68,6 +68,9 @@ What a board needs to know is plain data in one place (`thingsOf` in `caravanas/
 - Every move about a piece must change the `ExpansionView`: that is how the page knows that it is done.
 - `Ghost` and `Layer` draw the flat board. `Layer3D` names the files of `public/assets3d` that the expansion needs and loads one module with a `Layer` and a `Ghost` for the scene. No other game downloads either. They come with the island: if one fails, the flat board stays.
 - `placing` tells both layers which piece is being placed, so that what leaves its place can turn pale.
+- `instead` names the piece that may go in place of what a phase of the base game asks for, such as a ship for a free road. The bar then has a button to change between the two.
+
+**A board of its own size.** An expansion with a frame of its own gives `flat.page` (the page under the flat board), `flat.Shore` (painted on it, under the land) and `Scene3D.stage` (sea and rim of the 3D table, how far the lamps go away and how far each thing on the table steps aside).
 
 `features/expansions/mareas/` is the example, and `e2e/expansion-pieces.spec.ts` its proof.
 
