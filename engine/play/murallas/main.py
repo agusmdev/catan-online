@@ -189,6 +189,11 @@ def name_of(move):
     return f"{kind} {move['move']['move']['action']['type']}" if kind == "play_action" and "action" in move["move"]["move"] else kind
 
 
+def jumps(seed):
+    """Whether this game goes on in the middle of one: four seeds, of 4, 3, 6 and 5 players, do and four do not."""
+    return seed // 4 % 2 == 1
+
+
 class Game:
     def __init__(self, seed, engine, tally, go_on=None):
         self.seed, self.engine, self.tally, self.go_on = seed, engine, tally, go_on
@@ -249,7 +254,7 @@ class Game:
         self.player = player.Player(luck, seats)
         self.tally[f"games, {seats} players"] += 1
         self.tally[f"games of {self.player.theme}"] += 1
-        self.jump = seed // 4 % 2 == 1
+        self.jump = jumps(seed)
         return first
 
     def look(self, referee, state):

@@ -218,6 +218,9 @@ longest_road taken by march
 longest_road taken by play_action new_route
 longest_road taken by retreat
 march with an own banner within reach
+market_day trade with 1 card in the stack
+market_day trade with 2 cards in the stack
+market_day trade with more cards in the stack
 move accept_trade
 move build_city
 move build_road
@@ -307,6 +310,8 @@ supply trade give a good
 supply trade that gives 2
 theft of a good
 theft of a resource
+wall lost by an only city
+wall lost by choice
 won by build_city in main
 won by build_road in main
 won by build_settlement in main

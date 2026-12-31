@@ -102,6 +102,8 @@ class Player:
             kinds[kind_of(move)].append(move)
         weights = [self.weights[seat][kind] for kind in kinds]
         kind = luck.choices(list(kinds), weights)[0]
+        if kind == "trade_supply" and referee.part["turn"]["market_day"]:  # R-CARD-6 is about the last cards of a stack
+            return luck.choice([m for m in kinds[kind] if referee.state["supply"][m["get"]] < 3] or kinds[kind])
         if kind == "trade_supply" and luck.random() < 0.9:
             goal, hand = self.goal(seat, referee), referee.hand(seat)
             good = [m for m in kinds[kind] if hand.get(m["get"], 0) < goal.get(m["get"], 0) and hand[m["give"]] - m["rate"] >= goal.get(m["give"], 0)]
@@ -183,6 +185,7 @@ def middle(state, luck):
     state = copy.deepcopy(state)
     referee, part, seats = Referee(state), state["expansion"], range(len(state["players"]))
     active = referee.active()
+    weak = luck.random() < 0.5  # a table that the raid will sack soon
     for _ in range(luck.choice([10, 40, 90])):
         seat = luck.choice(seats)
         edges = [e for e, one in enumerate(state["roads"]) if one is None and referee.joins(seat, e)]
@@ -202,7 +205,7 @@ def middle(state, luck):
         for _ in range(luck.randrange(5)):
             places = [c for c in range(len(state["buildings"])) if not referee.takes_corner(c) and referee.own_roads(seat, c)]
             if places:
-                one = {"corner": luck.choice(places), "seat": seat, "rank": luck.randint(1, 3), "ready": luck.random() < 0.5, "today": "idle"}
+                one = {"corner": luck.choice(places), "seat": seat, "rank": luck.randint(1, 3), "ready": luck.random() < (0.1 if weak else 0.6), "today": "idle"}
                 part["banners"] = sorted([*part["banners"], one], key=lambda one: one["corner"])
         part["laurels"][seat] = luck.choice([0, 0, 1, 2, 3])
     for branch in BRANCHES:
@@ -228,11 +231,16 @@ def middle(state, luck):
         for _ in range(luck.randrange(rich)):
             left = [card for card in CARDS if state["supply"].get(card)]
             referee.gain(seat, {luck.choice(left): 1})
-    if luck.random() < 0.3:  # stacks that are nearly empty
+    if luck.random() < 0.5:  # stacks that are nearly empty
         for card in luck.sample(CARDS, 3):
-            referee.gain(luck.choice(seats), {card: max(state["supply"].get(card, 0) - luck.randrange(3), 0)})
-    part["raid"] = {"day": luck.randrange(6), "attacks": luck.randrange(5)}
+            referee.gain(luck.choice(seats), {card: max(state["supply"].get(card, 0) - luck.choice([0, 1, 2, 2]), 0)})
+    part["raid"] = {"day": luck.choice([4, 5]) if weak else luck.randrange(6), "attacks": luck.randrange(5)}
+    referee.award()
+    if luck.random() < 0.15:  # the active player needs one point, and the raid is at the gates
+        for one in part["banners"]:
+            one["ready"], one["rank"] = (True, 3) if one["seat"] == active else (False, one["rank"])
+        part["raid"], part["laurels"][active] = {"day": 5, "attacks": 0}, 0
+        part["laurels"][active] = min(max(13 - referee.points(active), 0), 2)
     part["safe"] = [s for s in seats if s != active and luck.random() < 0.15]
     state["robber"] = luck.randrange(len(state["board"]["hexes"]))
-    referee.award()
     return state if referee.points(active) < 14 else None

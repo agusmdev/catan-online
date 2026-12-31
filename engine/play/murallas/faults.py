@@ -12,7 +12,8 @@ import time
 import types
 
 HERE = pathlib.Path(__file__).resolve().parent
-GAMES = 40  # after so many games without a difference a fault counts as missed
+GAMES = 150  # after so many games without a difference a fault counts as missed
+MOVES = 200  # of each game: many positions find more than long games
 
 FAULTS = {
     # Goods and production
@@ -126,8 +127,9 @@ def look_for(name):
     """The first game that finds the fault, or None."""
     import main
 
+    main.LONGEST = MOVES
     engine, tally, started = main.Itself(*plant(name)), collections.Counter(), time.process_time()
-    for seed in range(1, GAMES + 1):
+    for seed in [seed for seed in range(2 * GAMES) if main.jumps(seed)]:
         try:
             main.Game(seed, engine, tally).play()
         except (main.Difference, AssertionError) as error:

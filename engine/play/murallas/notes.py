@@ -31,6 +31,8 @@ def before(referee, seat, move):
     elif kind == "march" and any(referee.own_banner(seat, c) for c in referee.reach(seat, move["move"]["move"]["origin"])):
         names.append("march with an own banner within reach")
     elif kind == "trade_supply":
+        if part["turn"]["market_day"]:
+            names.append("market_day trade with " + {1: "1 card", 2: "2 cards"}.get(referee.state["supply"][move["get"]], "more cards") + " in the stack")
         names.append(f"supply trade at {move['rate']}" + (" by the ability of fair" if referee.able(seat, "fair") else ""))
         names += [f"supply trade {way} a good" for way in ("give", "get") if move[way] in GOODS]
     elif kind == "discard":
@@ -86,6 +88,8 @@ def after(referee, seat, move, was):
             names.append("theft of a good" if one["resource"] in GOODS else "theft of a resource")
         elif one["type"] == "bartered":
             names.append(f"barter of {one['count']} cards")
+        elif one["type"] == "wall_lost":
+            names.append("wall lost by " + ("choice" if kind == "yield_city" else "an only city"))
         elif one["type"] == "supply_traded" and "count" in one:
             names.append("supply trade that gives 2")
         elif one["type"] == "award_changed":
