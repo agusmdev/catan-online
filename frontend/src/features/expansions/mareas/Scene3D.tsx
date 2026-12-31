@@ -8,7 +8,7 @@ import { Instances, type Item } from '@/features/board3d/Instances'
 import type { Model, Models } from '@/features/board3d/models'
 import { worldOf } from '@/features/board3d/world'
 import type { Ghost3DProps, Layer3DProps, PieceSpot, Scene3D, Stage3D } from '../parts'
-import type { Board, Colour, PublicView } from '@/lib/engine/contract'
+import type { Board, Colour, MareasFlag, PublicView } from '@/lib/engine/contract'
 import { MOVES_TO } from './places'
 
 /** The water, and the beach on which a ship of the coast lies. */
@@ -93,6 +93,20 @@ function Ground({
   )
 }
 
+/** A flag stands beside its building, on no road: the third edge of the corner says on which side. */
+function flagAt({ board, buildings, players }: PublicView, { corner, seat }: MareasFlag): Item {
+  const { map, cornerSpots } = worldOf(board)
+  const { x, z } = cornerSpots[corner]
+  const [hex] = map.corners[corner].hexes
+  const goesAway = map.hexes[hex].corners.indexOf(corner) % 2 === 0
+  return {
+    key: `flag-${corner}`,
+    x: x + (buildings[corner]?.piece === 'city' ? 0.3 : 0.23),
+    z: z + (goesAway ? -0.06 : 0.06),
+    colour: players[seat].colour,
+  }
+}
+
 function Lights({ view, models, isNight }: Pick<Layer3DProps, 'view' | 'models' | 'isNight'>) {
   const scene = view.expansion?.type === 'mareas' ? view.expansion.scene : null
   const tower = models.get('lighthouse')
@@ -117,7 +131,7 @@ function Lights({ view, models, isNight }: Pick<Layer3DProps, 'view' | 'models' 
 
 function Layer({ view, models, lifts, isNight, placing }: Layer3DProps) {
   if (view.expansion?.type !== 'mareas') return null
-  const { scene, ships, corsair } = view.expansion
+  const { scene, ships, corsair, flags } = view.expansion
   const { board, players } = view
   const fleet = ships.flatMap((seat, edge) =>
     seat === null ? [] : shipOn(board, edge, players[seat].colour)
@@ -128,6 +142,7 @@ function Layer({ view, models, lifts, isNight, placing }: Layer3DProps) {
     <>
       <Ground {...{ board, robber: view.robber, models, lifts }} />
       <Lights {...{ view, models, isNight }} />
+      <Instances model={models.get('flag')} items={flags.map(flag => flagAt(view, flag))} />
       {scene.type === 'guarida' && (
         <Instances
           model={models.get(scene.left > 0 ? 'lair' : 'lair_ruin')}

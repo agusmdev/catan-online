@@ -21,7 +21,8 @@ export function GameBoard(props: BoardProps) {
   const { drawn: chosen } = useBoardView()
   const { expansion } = props.view.public
   // An expansion whose pieces are not in 3D yet is played on the flat board, whatever was chosen.
-  const isOnlyFlat = !!expansion && !!partsOf(expansion).flat
+  const { flat, Layer3D } = (expansion && partsOf(expansion)) ?? {}
+  const isOnlyFlat = !!flat && !Layer3D
   const drawn = isOnlyFlat ? 'flat' : chosen
   const [isLaid, setLaid] = useState(false)
   const { stands, watch } = useStandIn(isLaid, props)

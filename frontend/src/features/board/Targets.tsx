@@ -314,7 +314,7 @@ function roundPath(
   wider: number
 ): string {
   const [from, to] = at === 'corner' ? [cornerPoints[id], cornerPoints[id]] : edgeEnds[id]
-  const radius = (at === 'corner' ? 0.25 : 0.16) * wider * UNIT
+  const radius = (at === 'corner' ? 0.25 : 0.14) * wider * UNIT
   const turn = at === 'corner' ? 0 : Math.atan2(to.y - from.y, to.x - from.x)
   const side = { x: -Math.sin(turn) * radius, y: Math.cos(turn) * radius }
   // The middle of an edge: its ends belong to the corners.
@@ -322,7 +322,7 @@ function roundPath(
     `${((from.x + (to.x - from.x) * share) * UNIT + side.x * way).toFixed(2)} ` +
     ((from.y + (to.y - from.y) * share) * UNIT + side.y * way).toFixed(2)
   const arc = `A${radius} ${radius} 0 0 0`
-  return `M${point(0.75, 1)} ${arc} ${point(0.75, -1)} L${point(0.25, -1)} ${arc} ${point(0.25, 1)} Z`
+  return `M${point(0.65, 1)} ${arc} ${point(0.65, -1)} L${point(0.35, -1)} ${arc} ${point(0.35, 1)} Z`
 }
 
 const outline = ({ hexCentres }: Layout, hex: Hex, scale: number) => ({

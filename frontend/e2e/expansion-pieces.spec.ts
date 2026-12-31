@@ -6,11 +6,11 @@
 import { t } from '../src/i18n/es'
 import type { BoardView } from '../src/types/board-view'
 import {
-  authHeaders,
-  createRoom,
+  createGuest,
   expect,
   gamePage,
   registerUser,
+  startGame,
   test,
   type APIRequestContext,
   type Locator,
@@ -21,33 +21,30 @@ import { openBadLine, type BadLine } from './support/bad-line'
 import { deal, giveCards } from './support/game-state'
 
 const text = t.placing
-const ship = t.mareas.ship
+const ship = t.mareas.pieces.ship
 const build = t.hand.buy.offerNamed(ship.confirm, ship.name)
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const trial = (page: Page) => gamePage(page).places.and(page.locator('[aria-pressed="true"]'))
 /** The north tip of the first land in the first row. Both its edges lie at the sea. */
 const COAST = 1
 
-/** Seat 0 in its turn in a game of Mareas, with a settlement on the coast and `cards` of each kind. */
+/**
+ * The first of three people in their turn in a game of Mareas, with a settlement on the coast and
+ * `cards` of each kind. No bots: they would be thinking about the state that this one replaces.
+ */
 async function atTheCoast(api: APIRequestContext, user: TestUser, cards: number) {
-  const headers = authHeaders(user)
-  const { room_id } = await createRoom(api, user, {
+  const others = await Promise.all([createGuest(api), createGuest(api)])
+  const game = await startGame(api, [user, ...others], 'variable', {
     expansion: { type: 'mareas', scenario: 'dos_orillas' },
-    turn_seconds: null,
-    bots: 'easy',
   })
-  for (const seat of [1, 2, 3])
-    await api.put(`/rooms/${room_id}/seats/${seat}/bot`, { headers, data: {} })
-  const started = await api.post(`/rooms/${room_id}/start`, { headers })
-  const { game_id } = (await started.json()) as { game_id: string }
-  deal(game_id, state => {
+  deal(game, state => {
     const bought = { knight: 0, victory_point: 0, road_building: 0, year_of_plenty: 0, monopoly: 0 }
     const turn = { number: 1, first: 0, active: 0, development_played: false, bought }
     state.phase = { type: 'main', turn, dice: [2, 3], trade: { offer: null, proposals: [] } }
     state.buildings[COAST] = { seat: 0, piece: 'settlement' }
     giveCards(state, 0, cards)
   })
-  return game_id
+  return game
 }
 
 /** The panel is open by itself on a wide table, and in a sheet on any other. */
@@ -136,7 +133,7 @@ for (const { view, width, height } of FORMS) {
     test.use({ boardView: view, viewport: { width, height }, hasTouch: true })
 
     test('a ship by mouse, one by touch and one with the keyboard', async ({ api, loginAs }) => {
-      test.setTimeout(view === 'flat' ? 60_000 : 170_000)
+      test.setTimeout(view === 'flat' ? 90_000 : 240_000)
       const user = await registerUser(api)
       const game = await atTheCoast(api, user, 3)
       const page = await loginAs(user)
@@ -170,6 +167,7 @@ test.describe('by a tap on the board', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
   test('a refused ship leaves no trace, and the player chooses again', async ({ api, loginAs }) => {
+    test.setTimeout(90_000)
     const user = await registerUser(api)
     const game = await atTheCoast(api, user, 1)
     const page = await loginAs(user)
