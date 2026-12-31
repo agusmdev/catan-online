@@ -271,7 +271,7 @@ priv fn hex_digit(c: u8) -> u8 fails { Bad } {
     fail Bad {}
 }
 
-/// A rule ID, such as `R-BLD-6`.
+/// A rule ID, such as `R-BLD-6`, or `CF-LAN-2` of an expansion.
 pub fn Reader.rule_id(mut r: Reader) -> str fails { Bad } {
     r.byte('"')?
     let from = r.at
@@ -279,7 +279,7 @@ pub fn Reader.rule_id(mut r: Reader) -> str fails { Bad } {
     let id = std.text.from_utf8_slice(r.src[from..r.at]) catch { std.Malformed { .. } => fail Bad {} }
     r.byte('"')?
     let parts = id.split("-")
-    if parts.len() != 3 || (parts[0] != "R" && parts[0] != "O") { fail Bad {} }
+    if parts.len() != 3 || (parts[0] != "R" && parts[0] != "O" && parts[0] != "CF") { fail Bad {} }
     if parts[1].is_empty() || parts[2].is_empty() { fail Bad {} }
     for i in 0..parts[1].len() {
         if parts[1].byte(i) < 'A' || parts[1].byte(i) > 'Z' { fail Bad {} }
