@@ -17,7 +17,7 @@ import {
   type SeatView,
 } from '@/lib/engine/contract'
 import type { LegalLookup } from '@/lib/engine/legal-lookup'
-import { askedOf, expansionMove, expansionTargets, offersOf } from './expansion-pieces'
+import { askedOf, expansionMove, expansionTargets, offersOf } from './expansion'
 
 export type BuildPiece = 'road' | 'settlement' | 'city'
 /** What a player may ask for in their turn. */

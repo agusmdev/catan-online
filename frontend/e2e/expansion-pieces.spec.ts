@@ -18,7 +18,7 @@ import {
   type TestUser,
 } from './fixtures'
 import { openBadLine, type BadLine } from './support/bad-line'
-import { deal, giveCards } from './support/game-state'
+import { deal, giveCards, sql } from './support/game-state'
 
 const text = t.placing
 const ship = t.mareas.pieces.ship
@@ -30,7 +30,8 @@ const COAST = 1
 
 /**
  * The first of three people in their turn in a game of Mareas, with a settlement on the coast and
- * `cards` of each kind. No bots: they would be thinking about the state that this one replaces.
+ * `cards` of each kind. No bots: they would be thinking about the state that this one replaces. Open it
+ * at once: a game that nobody opens ends after EMPTY_GAME_SECONDS.
  */
 async function atTheCoast(api: APIRequestContext, user: TestUser, cards: number) {
   const others = await Promise.all([createGuest(api), createGuest(api)])
@@ -44,15 +45,18 @@ async function atTheCoast(api: APIRequestContext, user: TestUser, cards: number)
     state.buildings[COAST] = { seat: 0, piece: 'settlement' }
     giveCards(state, 0, cards)
   })
+  sql(`UPDATE games SET awaited_seats = '{0}' WHERE id = '${game}'`)
   return game
 }
 
 /** The panel is open by itself on a wide table, and in a sheet on any other. */
 async function openPanel(page: Page) {
-  const open = button(page, t.game.screen.actions.build)
-  await expect(open).toBeEnabled()
-  if (!(await button(page, build).isVisible())) await open.press('Enter')
-  await expect(button(page, build)).toBeVisible()
+  const open = button(page, t.game.screen.actions.build).and(page.locator(':enabled'))
+  // The bar takes no press just after it changes (ActionBar), so a person presses again.
+  await expect(async () => {
+    if (!(await button(page, build).isVisible())) await open.press('Enter', { timeout: 1000 })
+    await expect(button(page, build)).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 20_000 })
 }
 
 /** The middle of an element once it has stopped moving. */
@@ -135,9 +139,9 @@ for (const { view, width, height } of FORMS) {
     test('a ship by mouse, one by touch and one with the keyboard', async ({ api, loginAs }) => {
       test.setTimeout(view === 'flat' ? 90_000 : 240_000)
       const user = await registerUser(api)
-      const game = await atTheCoast(api, user, 3)
       const page = await loginAs(user)
       await page.emulateMedia({ reducedMotion: 'reduce' })
+      const game = await atTheCoast(api, user, 3)
       await page.goto(`/partida/${game}`)
       const { board } = gamePage(page)
       if (view === 'low') {
@@ -169,8 +173,8 @@ test.describe('by a tap on the board', () => {
   test('a refused ship leaves no trace, and the player chooses again', async ({ api, loginAs }) => {
     test.setTimeout(90_000)
     const user = await registerUser(api)
-    const game = await atTheCoast(api, user, 1)
     const page = await loginAs(user)
+    const game = await atTheCoast(api, user, 1)
     await page.goto(`/partida/${game}`)
     const { board, places, asks } = gamePage(page)
     await openPanel(page)

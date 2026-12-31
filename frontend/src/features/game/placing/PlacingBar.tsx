@@ -14,7 +14,7 @@ import {
 } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 import { ConfirmBar } from './ConfirmBar'
-import { textOf } from './expansion-pieces'
+import { textOf } from './expansion'
 import { yieldsOf, type Piece, type Yield } from './pieces'
 import type { Placing } from './usePlacing'
 

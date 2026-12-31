@@ -12,7 +12,7 @@ import {
 import type { ExpansionPiece } from '@/features/board/aim'
 import type { PieceOffer } from '@/features/expansions/parts'
 import { t } from '@/i18n/es'
-import { offersOf, textOf } from '../placing/expansion-pieces'
+import { offersOf, textOf } from '../placing/expansion'
 import { mapResources, totalOf } from './resources'
 
 /**

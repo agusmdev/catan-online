@@ -12,7 +12,7 @@ import { placeKey } from '@/features/board/geometry'
 import { t } from '@/i18n/es'
 import type { Move, SeatView } from '@/lib/engine/contract'
 import type { LegalLookup } from '@/lib/engine/legal-lookup'
-import { insteadOf, offersOf, quietTargets, textOf, type ExpansionOffer } from './expansion-pieces'
+import { insteadOf, offersOf, quietTargets, textOf, type ExpansionOffer } from './expansion'
 import {
   askedPiece,
   expansionStateOf,

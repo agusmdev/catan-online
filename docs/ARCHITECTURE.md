@@ -62,8 +62,9 @@ What a board needs to know is plain data in one place (`thingsOf` in `caravanas/
 
 **Pieces on the board.** An expansion with pieces of its own (a ship, a bridge, a rider) fills in `pieces` of `parts.ts`, and placing does the rest as for a road: pale pieces and gold marks, the trial, `PlacingBar`, Escape and Enter, arrows, focus, names of places, touch, the piece on its way, refusals and lost turns, on both boards.
 
-- `offers` are its rows in the panel for building, also those that cannot be paid now. `asked` is what a phase of the expansion asks for at once, as the robber.
+- `offers` are its rows in the panel for building, also those that cannot be paid now. `asked` is what a phase of the expansion asks for at once, as the robber. It asks every seat in `must_act`, also while another player has the turn.
 - `places` turns the legal moves into places: `{ at, id, move }`. A move in two steps gives `{ at, id, next }` first: that choice needs no confirmation and asks for the piece `next`. Escape goes back one step. Put what the second step must know in its name: `ship-move`, then `ship-from:12`.
+- A place need not be empty: a wall goes on an own city. What stands there stays in view, the gold mark is wider and a tap on the building counts. Draw the `Ghost` beside or around it.
 - Every move about a piece must change the `ExpansionView`: that is how the page knows that it is done.
 - `Ghost` and `Layer` draw the flat board. `Layer3D` names the files of `public/assets3d` that the expansion needs and loads one module with a `Layer` and a `Ghost` for the scene. No other game downloads either. They come with the island: if one fails, the flat board stays.
 - `placing` tells both layers which piece is being placed, so that what leaves its place can turn pale.
