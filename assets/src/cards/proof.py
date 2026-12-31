@@ -31,10 +31,12 @@ a.out.mkdir(parents=True, exist_ok=True)
 
 RES = ["wood", "brick", "wool", "wheat", "ore"]
 DEV = ["knight", "road-building", "year-of-plenty", "monopoly"] + [f"victory-point-{n}" for n in ("fountain", "belfry", "bridge", "inn", "dovecote")]
-CARDS = [f"cards/{n}" for n in RES + DEV + ["back-resource", "back-development"]]
+CHRONICLES = [f"chronicle-{n}" for n in ("fair-wind", "soft-rain", "deep-vein", "road-crew", "merchantmen", "amnesty", "open-hand", "quiet")]
+CARDS = [f"cards/{n}" for n in RES + DEV + ["back-resource", "back-development"] + CHRONICLES + ["back-chronicle"]]
 CRESTS = [f"crests/{k}-{c}" for k in ("shield", "seal") for c in ("blue", "red", "orange", "white")]
 AVATARS = [f"avatars/{n}" for n in ("lion", "eagle", "tower", "wolf", "stag", "boar", "bear", "griffin", "dragon", "horse", "ship", "oak")]
-OTHER = ["awards/longest-road", "awards/largest-army", "emblem/emblem", "emblem/app-icon"]
+OTHER = ["awards/longest-road", "awards/largest-army", "awards/bridge-keeper", "emblem/emblem", "emblem/app-icon"]
+SCENARIOS = [f"scenarios/{n}" for n in ("open-road", "duel", "fair", "river-mills", "lanterns", "coast-fires", "workshops")]
 ICONS = sorted(f"icons/{f.stem}" for f in (a.sprites / "icons").glob("*.svg") if f.stem != "sheet")
 
 
@@ -45,9 +47,9 @@ def art(name, w, text="#1d1420"):
 
 
 def sheet(ground, text):
-    page = Image.new("RGBA", (1720, 3000), ground)
+    page = Image.new("RGBA", (1720, 4200), ground)
     y = 16
-    for names, sizes, gap in ((CARDS, (200, 64, 40), 12), (CRESTS, (160, 64, 40, 32, 20), 14), (OTHER, (200, 160, 64, 40, 32), 14), (AVATARS, (160, 64, 40, 32), 12), (ICONS, (32, 20), 14)):
+    for names, sizes, gap in ((CARDS, (200, 64, 40), 12), (CRESTS, (160, 64, 40, 32, 20), 14), (OTHER, (200, 160, 64, 40, 32), 14), (SCENARIOS, (160, 48), 14), (AVATARS, (160, 64, 40, 32), 12), (ICONS, (32, 20), 14)):
         for w in sizes:
             x, tall = 16, 0
             for n in names:
