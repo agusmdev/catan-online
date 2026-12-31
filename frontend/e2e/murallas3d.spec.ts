@@ -159,7 +159,17 @@ test('without motion an attack leaves nothing of the state before it', async ({ 
   await expect(page.getByText(/^Cayó la ciudad/)).toHaveCount(0, { timeout: 20_000 })
   // Off the button, which is lit under it.
   await page.mouse.move(0, 0)
-  const after = await atRest(page)
+  // A slow machine draws two equal pictures before the island takes its new place.
+  const settled = async () => {
+    let picture = await atRest(page)
+    await expect(async () => {
+      const before = picture
+      picture = await atRest(page)
+      expect(changed(before, picture, [0, 0, 399, 639])).toBeLessThan(0.0005)
+    }).toPass({ timeout: 30_000, intervals: [2_000] })
+    return picture
+  }
+  const after = await settled()
   // A table that is laid anew knows only the newest state.
   for (const view of ['flat', 'low'] as const) {
     // With the keyboard: a note about the made-up state lies over it.
@@ -169,7 +179,7 @@ test('without motion an attack leaves nothing of the state before it', async ({ 
     if (view === 'flat') await expect(page.locator('[data-view=low]')).toHaveCount(0)
   }
   await isThere()
-  const anew = await atRest(page)
+  const anew = await settled()
   const { x, y, width, height } = (await page.locator('[data-free]').boundingBox())!
   // Under that note.
   expect(changed(after, anew, [x, y + 60, x + width, y + height])).toBeLessThan(0.0005)
