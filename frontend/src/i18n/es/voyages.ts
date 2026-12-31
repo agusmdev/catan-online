@@ -30,6 +30,10 @@ const stepsOf = (has: number, of: number | null) =>
     ? `${count(has, { one: 'paso', other: 'pasos' })}, completa`
     : `${has} de ${count(of, { one: 'paso', other: 'pasos' })}`
 
+/** Words that Caravanas has too, each with a sense of its own. */
+const favour = { one: 'favor', many: 'favores', a: 'un favor', the: 'el favor' }
+const hoard = 'botín'
+
 /** The expansion Voyages: ships, favours and fevers (contracts/voyages.md). */
 export const voyages = (terms: Terms) => {
   const cargo = (one: Cargo) =>
@@ -40,16 +44,16 @@ export const voyages = (terms: Terms) => {
     bloom: terms.bloom.a,
   }
   /** "2 tripulaciones y un fardo de lana": what is there twice is counted. */
-  const loadsOf = (all: Cargo[]) => {
-    const [crews, others] = [
-      all.filter(one => one.type === 'crew'),
-      all.filter(one => one.type !== 'crew'),
-    ]
-    const words = others.map(cargo)
-    if (crews.length > 0)
-      words.unshift(crews.length > 1 ? terms.crew.count(crews.length) : terms.crew.a)
-    return listAnd(words)
-  }
+  const loadsOf = (all: Cargo[]) =>
+    listAnd(
+      [...new Map(all.map(one => [cargo(one), one])).entries()].map(([name, one]) => {
+        const amount = all.filter(other => cargo(other) === name).length
+        if (amount === 1 || one.type === 'settlers') return name
+        return one.type === 'crate'
+          ? `${terms.crate.count(amount)} de ${terms[one.resource].one}`
+          : terms[one.type].count(amount)
+      })
+    )
   /** "2 de lana y 1 de mineral", or nothing for no cards. */
   const cards = (some: Cards) =>
     (Object.keys(some) as ResourceCode[]).flatMap(resource =>
@@ -69,21 +73,21 @@ export const voyages = (terms: Terms) => {
     },
     trust: {
       name: 'Manos amigas',
-      about: `Lleva a ${terms.village.a} ${terms.crate.the} que pide. Vale 1 punto por cada pueblo distinto, y ese pueblo te debe ${terms.favour.a}.`,
+      about: `Lleva a ${terms.village.a} ${terms.crate.the} que pide. Vale 1 punto por cada pueblo distinto, y ese pueblo te debe ${favour.a}.`,
     },
     dens: {
       name: 'Costas en disputa',
       about: `Vale 1 punto cada ${terms.den.one} que tengas en tu poder. Lo asaltas con más ${terms.crew.many} a bordo que su guarnición, y otro jugador puede quitártelo.`,
     },
     cures: {
-      name: 'Contra la fiebre',
+      name: `Contra ${terms.fever.the}`,
       about: `Recoge ${terms.bloom.many} en ${terms.grove.a} y cura con ellas los hexágonos con ${terms.fever.one}. Cada cura da un paso por cada jugador que tiene algo construido ahí, o uno si no hay nadie.`,
     },
   }
 
   return {
     name: 'Aguas sin nombre',
-    about: `Explora en ${terms.voyager.one} un mar que nadie ha dibujado, gánate ${terms.favour.many} y defiende costas lejanas.`,
+    about: `Explora en ${terms.voyager.one} un mar que nadie ha dibujado, gánate ${favour.many} y defiende costas lejanas.`,
     scenario: 'Escenario',
     scenarios: {
       first_light: {
@@ -92,7 +96,7 @@ export const voyages = (terms: Terms) => {
       },
       moon_gardens: {
         name: terms.grove.titleMany,
-        about: 'Una fiebre recorre dos islas, y solo la cura una flor que se abre de noche.',
+        about: `${capitalize(terms.fever.a)} recorre dos islas, y solo la cura una flor que se abre de noche.`,
       },
       four_hearths: {
         name: 'Cuatro hogares',
@@ -132,7 +136,7 @@ export const voyages = (terms: Terms) => {
         tirrun: 'Torres de los Tirrun',
       },
       /** The price of what a people does for the player. */
-      favour: terms.favour.count(1),
+      favour: `1 ${favour.one}`,
       needs: {
         wharf: `Necesitas ${terms.settlement.a} en la costa.`,
         ship: `Necesitas ${terms.wharf.a} con mar libre al lado.`,
@@ -206,7 +210,7 @@ export const voyages = (terms: Terms) => {
       nerevi: {
         ask: `Elige qué ${terms.voyager.one} vuelve a navegar`,
         trial: `¿Este ${terms.voyager.one}?`,
-        confirm: `Usar ${terms.favour.one}`,
+        confirm: `Usar ${favour.one}`,
       },
       tirrun: {
         ask: 'Elige qué hexágono descubren los Tirrun',
@@ -275,15 +279,15 @@ export const voyages = (terms: Terms) => {
     /** What the pictures of ships and raiders show. Takes names of hexes. */
     board: {
       ship: (colour: string, number: number, place: string, loads: Cargo[]) =>
-        `${terms.voyager.title} ${number} ${colour}: ${place}. ${loads.length === 0 ? 'Bodega vacía' : `Lleva ${loadsOf(loads)}`}.`,
+        `${terms.voyager.title} ${number} ${colour}: ${place}. ${loads.length === 0 ? 'Bodega vacía' : `Lleva ${loadsOf(loads)}`}`,
       /** Who holds a den, and with how much. */
       garrison: (den: string, colour: string, crews: number) =>
-        `${capitalize(den)}: lo defiende el jugador ${colour} con ${terms.crew.count(crews)}.`,
-      fever: (place: string) => `${terms.fever.title} en ${place}: no produce nada.`,
-      raider: (place: string | null, hoard: Cards) => {
-        const held = cards(hoard)
+        `${capitalize(den)}: lo defiende el jugador ${colour} con ${terms.crew.count(crews)}`,
+      fever: (place: string) => `${terms.fever.title} en ${place}: no produce nada`,
+      raider: (place: string | null, taken: Cards) => {
+        const held = cards(taken)
         const where = place ?? 'escondido'
-        return `${terms.raider.title}: ${where}. ${held.length === 0 ? `Sin ${terms.hoard.one}` : `${terms.hoard.title}: ${listAnd(held)}`}.`
+        return `${terms.raider.title}: ${where}. ${held.length === 0 ? `Sin ${hoard}` : `${capitalize(hoard)}: ${listAnd(held)}`}`
       },
     },
     guide: {
@@ -300,17 +304,15 @@ export const voyages = (terms: Terms) => {
       raiders: terms.raider.titleMany,
       hidden: 'Escondido',
       atSea: 'En el mapa',
-      hoard: (hoard: Cards) => {
-        const held = cards(hoard)
-        return held.length === 0
-          ? `Sin ${terms.hoard.one}`
-          : `${terms.hoard.title}: ${listAnd(held)}`
+      hoard: (taken: Cards) => {
+        const held = cards(taken)
+        return held.length === 0 ? `Sin ${hoard}` : `${capitalize(hoard)}: ${listAnd(held)}`
       },
       /** The favours that a player may use, for their plate. */
       owed: (all: PeopleCode[]) =>
         all.length === 0
-          ? `Sin ${terms.favour.many}`
-          : `${capitalize(terms.favour.many)} de ${listAnd(all.map(one => peoples[one]))}`,
+          ? `Sin ${favour.many}`
+          : `${capitalize(favour.many)} de ${listAnd(all.map(one => peoples[one]))}`,
       fleet: 'Tu flota',
       ship: (number: number) => `${terms.voyager.title} ${number}`,
       noShips: `Todavía no tienes ${terms.voyager.many}.`,
@@ -344,7 +346,7 @@ export const voyages = (terms: Terms) => {
           : []),
         ...(hasRaiders
           ? [
-              `Con un 7, ${terms.raider.the} va donde diga quien tiró: cierra el paso y se guarda una carta. Con ${terms.crew.a} al lado lo expulsas y te quedas todo su ${terms.hoard.one}.`,
+              `Con un 7, ${terms.raider.the} va donde diga quien tiró: cierra el paso y se guarda una carta. Con ${terms.crew.a} al lado lo expulsas y te quedas todo su ${hoard}.`,
             ]
           : []),
         ...(hasFevers
@@ -356,7 +358,7 @@ export const voyages = (terms: Terms) => {
       ],
     },
     shop: {
-      price: terms.favour.count(1),
+      price: `1 ${favour.one}`,
       notNow: 'Podrás usarlo en tu turno, después de tirar los dados.',
       noRoom: `Necesitas ${terms.voyager.a} con espacio.`,
       empty: (resources: ResourceCode[]) =>
@@ -388,10 +390,10 @@ export const voyages = (terms: Terms) => {
         `${did(who, 'Tomaste', 'tomó')} ${terms.den.a}${loser === null ? '' : loser.me ? ' tuyo' : ` de ${loser.name}`} y ${who.me ? 'dejaste' : 'dejó'} ${terms.crew.count(crews)}.`,
       crew_landed: (who: Who) => `${did(who, 'Reforzaste', 'reforzó')} ${terms.den.a}.`,
       crate_given: (who: Who, people: PeopleCode, wants: ResourceCode) =>
-        `${did(who, 'Llevaste', 'llevó')} ${terms.crate.a} a ${peoples[people]}, que ${who.me ? 'te deben' : 'le deben'} ${terms.favour.a} y ahora piden ${terms[wants].one}.`,
+        `${did(who, 'Llevaste', 'llevó')} ${terms.crate.a} a ${peoples[people]}, que ${who.me ? 'te deben' : 'le deben'} ${favour.a} y ahora piden ${terms[wants].one}.`,
       favour_used: (who: Who, people: PeopleCode, some: Cards) => {
         const got = cards(some)
-        return `${did(who, 'Usaste', 'usó')} ${terms.favour.the} de ${peoples[people]}${got.length === 0 ? '' : `: ${listAnd(got)}`}.`
+        return `${did(who, 'Usaste', 'usó')} ${favour.the} de ${peoples[people]}${got.length === 0 ? '' : `: ${listAnd(got)}`}.`
       },
       bloom_picked: (who: Who) => `${did(who, 'Recogiste', 'recogió')} ${terms.bloom.a}.`,
       blooms_opened: (groves: number) =>
@@ -403,9 +405,9 @@ export const voyages = (terms: Terms) => {
         who.me
           ? `${capitalize(terms.raider.the)} te quitó ${terms[resource].one}.`
           : `${capitalize(terms.raider.the)} le quitó ${terms[resource].one} a ${who.name}.`,
-      raider_chased: (who: Who, hoard: Cards) => {
-        const got = cards(hoard)
-        return `${did(who, 'Expulsaste', 'expulsó')} ${terms.raider.toThe}${got.length === 0 ? '' : ` y ${who.me ? 'te quedaste' : 'se quedó'} con su ${terms.hoard.one}: ${listAnd(got)}`}.`
+      raider_chased: (who: Who, taken: Cards) => {
+        const got = cards(taken)
+        return `${did(who, 'Expulsaste', 'expulsó')} ${terms.raider.toThe}${got.length === 0 ? '' : ` y ${who.me ? 'te quedaste' : 'se quedó'} con su ${hoard}: ${listAnd(got)}`}.`
       },
       fever_came: (who: Who) => `${did(who, 'Llevaste', 'llevó')} ${terms.fever.the} a una costa.`,
     },

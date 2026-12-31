@@ -51,8 +51,11 @@ const crate = (resource: 'wheat' | 'wool'): Cargo => ({ type: 'crate', resource 
 const COVE = 8
 /** Home land beside it. */
 const HOME = 16
+const CORNERS = frameOf([6, 7, 8, 9, 8, 7, 6]).hexes
 /** Between both and the next home hex. */
-const COVE_CORNER = frameOf([6, 7, 8, 9, 8, 7, 6]).hexes[COVE].corners[3]
+const COVE_CORNER = CORNERS[COVE].corners[3]
+/** Where the cove, the sea at its west and the home land meet. */
+const SHARED_CORNER = CORNERS[COVE].corners[4]
 
 /**
  * Seat 0 has the turn and only these ships, on a sea where nothing is left to chart. Nobody holds
@@ -172,15 +175,8 @@ test('of two ships that can found on one corner, the player says which', async (
   const settlers: Cargo[] = [{ type: 'settlers' }]
   await open(page, sea({ hex: 7, cargo: settlers }, { hex: COVE, cargo: settlers }))
   await press(page, text.act.sail)
-  const corners = await page
-    .locator('[data-target^="corner-"]')
-    .evaluateAll(all => all.map(one => (one as HTMLElement).dataset.target ?? ''))
-  // The one that both ships touch asks for the ship.
-  for (const corner of corners) {
-    await choose(page, corner)
-    if (await page.getByText(text.piece.founder.ask).isVisible()) break
-    await page.keyboard.press('Escape')
-  }
+  // Both ships touch this one, so the page asks which goes ashore.
+  await choose(page, `corner-${SHARED_CORNER}`)
   await expect(page.getByText(text.piece.founder.ask)).toBeVisible()
   await choose(page, 'hex-7')
   await place(page, text.piece.founder.confirm)
@@ -372,8 +368,8 @@ test('the state of the game says how far each mission is and what each ship carr
   await expect(page.getByText(`${text.guide.hold([...load])}.`, { exact: true })).toBeAttached()
   await expect(page.getByText(text.guide.range(3))).toBeVisible()
   const { trust, dens } = text.guide.progress
-  await expect(page.getByText(`Ana (blanco): ${trust(2, 4)}.`)).toHaveCount(1)
-  await expect(page.getByText(`Ana (blanco): ${dens(1, 2)}.`)).toHaveCount(1)
+  await expect(page.getByText(`Ana (azul): ${trust(2, 4)}.`)).toHaveCount(1)
+  await expect(page.getByText(`Ana (azul): ${dens(1, 2)}.`)).toHaveCount(1)
 })
 
 test('cargo goes overboard only after a second press', async ({ page }) => {
@@ -403,7 +399,7 @@ test('who does not see the board reads where ships, garrisons, fevers and raider
   const board = page.getByRole('region', { name: t.board.label })
   const colour = t.status.player.colour
   const crews = [{ type: 'crew' }, { type: 'crew' }] as const
-  const where = text.board.ship('blanco', 1, 'PLACE', [...crews]).split('PLACE')
+  const where = text.board.ship(colour.blue, 1, 'PLACE', [...crews]).split('PLACE')
   await expect(board.getByText(where[0])).toContainText(where[1])
   // Hex 0 begins the first row.
   const row = t.board.description.row(1, [text.hex.den(8, 3, true)]).slice(0, -1)
@@ -422,6 +418,7 @@ test.describe('on the 3D table', () => {
     test.setTimeout(150_000)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const view = holding(sea(), { wood: 2, wool: 1 })
+    view.public.expansion.game.scenario = 'watchfires'
     view.public.buildings[COVE_CORNER] = { seat: view.seat, piece: 'wharf' }
     // All that this expansion puts on the table: without one of its models it would not be laid.
     view.public.expansion.game.fevers = [HOME]
@@ -465,7 +462,7 @@ test('in a real game a second tap throws nothing more overboard', async ({ api, 
   const wool = page.getByRole('button', {
     name: text.act.overboard(1, { type: 'crate', resource: 'wool' }),
   })
-  await expect(wool).toHaveCount(1)
+  await wool.scrollIntoViewIfNeeded()
   const box = await wool.boundingBox()
   if (!box) throw new Error('no button')
   const at = [box.x + box.width / 2, box.y + box.height / 2] as const
