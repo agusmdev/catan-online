@@ -33,10 +33,9 @@ The cards are in `murallas.py`, the pictures of the action cards in `murallas_ac
 | Names | What |
 |---|---|
 | `murallas/good-<tile, ale, steel>` | Goods. A square initial as on a resource, and a border of gold |
-| `murallas/action-<code>` | The 15 action cards. The code is that of section 9 of `contracts/murallas.md`, with hyphens: `murallas/action-road-crew` |
-| `murallas/back-<works, fair, watch>` | The backs of the three decks |
+| `murallas/action-<code>` | The 12 edicts. The code is that of section 8 of `contracts/murallas.md`, with hyphens: `murallas/action-road-crew` |
 | `murallas/award-<works, fair, watch, laurel>` | The three landmarks and the laurel, 1:1 |
-| `icons/murallas/<name>` | `works fair watch banner wall ruin repair raid laurel action-card march rally promote improve event-die`. They have a sheet of their own, `icons/murallas.svg`; in the app `iconUrl('murallas/banner')` |
+| `icons/murallas/<name>` | `works fair watch banner wall ruin repair raid laurel action-card march promote improve`. They have a sheet of their own, `icons/murallas.svg`; in the app `iconUrl('murallas/banner')` |
 
 **A branch has three signs,** and all of them are in the left third of its cards: the colour of the border (teal, amber, navy: middle, light and dark, so they hold without colour), the round initial of the card, and a tab with the dividers, the scales or the helmet.
 

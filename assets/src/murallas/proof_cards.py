@@ -30,9 +30,9 @@ a = a.parse_args()
 a.out.mkdir(parents=True, exist_ok=True)
 
 ACTIONS = {
-    "works": ("road-crew", "masons", "good-seam", "new-route", "full-kilns"),
-    "fair": ("market-day", "toll", "forced-barter", "town-feast", "caravan"),
-    "watch": ("alarm-bell", "levy", "ambush", "scouts", "safe-conduct"),
+    "works": ("road-crew", "masons", "good-seam", "full-kilns"),
+    "fair": ("market-day", "toll", "town-feast", "caravan"),
+    "watch": ("alarm-bell", "levy", "ambush", "scouts"),
 }
 GOODS = [f"murallas/good-{g}" for g in ("tile", "ale", "steel")]
 RESOURCES = [f"cards/{r}" for r in ("wood", "brick", "wool", "wheat", "ore")]
@@ -86,9 +86,8 @@ def save(im, name):
 
 
 every = [card(n) for ns in ACTIONS.values() for n in ns]
-backs = [f"murallas/back-{b}" for b in ACTIONS]
 awards = [f"murallas/award-{b}" for b in (*ACTIONS, "laurel")]
-sheet = rows([(every[0:8], 200, 12), (every[8:], 200, 12), (GOODS + backs, 200, 12), (awards, 200, 12), (every, 64, 12), (GOODS + backs + awards, 64, 12), (awards, 32, 12)], 1716, VELLUM)
+sheet = rows([(every[:6], 200, 12), (every[6:], 200, 12), (GOODS, 200, 12), (awards, 200, 12), (every, 64, 12), (GOODS + awards, 64, 12), (awards, 32, 12)], 1716, VELLUM)
 save(sheet, "cards")
 grey = colour.to_srgb(colour.luminance(np.asarray(sheet.convert("RGB"), float) / 255))
 save(Image.fromarray((np.repeat(grey[..., None], 3, -1) * 255 + 0.5).astype("uint8")), "cards-grey")
