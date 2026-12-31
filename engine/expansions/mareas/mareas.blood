@@ -83,14 +83,14 @@ pub fn mareas_apply(mut s: Step, move_: MareasMove) {
 }
 
 /// What follows a move of the base game or of Mareas, before the awards.
-pub fn mareas_after_move(mut s: Step, move_: Move) {
+pub fn mareas_after_move(mut s: Step, move_: Move, in_turn: bool) {
     match move_ {
         .EndTurn => mareas_turn_starts(mut s)
         .BuildSettlement { corner } => {
             mareas_flag(mut s, corner)
-            mareas_reach(mut s)
+            mareas_reach(mut s, in_turn)
         }
-        .PlaceSettlement { .. } | .PlaceRoad { .. } | .BuildRoad { .. } | .Expansion { .. } => mareas_reach(mut s)
+        .PlaceSettlement { .. } | .PlaceRoad { .. } | .BuildRoad { .. } | .Expansion { .. } => mareas_reach(mut s, in_turn)
         _ => {}
     }
 }

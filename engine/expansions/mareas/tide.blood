@@ -115,10 +115,10 @@ priv fn mareas_marks(scenario: MareasScenario, seats: u64) -> Vec<u8> {
     [hex for hex in 0..letters.len().to_u8() if letters[hex] == '!' || letters[hex] == '&']
 }
 
-/// A phase of Mareas: the seats, and that the corsair has these targets.
-pub fn mareas_phase_is_sound(phase: MareasPhase, tide: Tide, active: u8, seats: u64) -> bool {
+/// A phase of Mareas: the seats, that a fair has something to give, and that the corsair has these targets.
+pub fn mareas_phase_is_sound(phase: MareasPhase, tide: Tide, active: u8, seats: u64, no_supply: bool) -> bool {
     match phase {
-        .ChooseGood { owed, .. } => seats_ascend([one.seat for one in owed], seats)
+        .ChooseGood { owed, .. } => !no_supply && seats_ascend([one.seat for one in owed], seats)
         .StealAtSea { targets, .. } => tide.corsair is .Some(hex) && targets == mareas_targets(tide.ships, hex, active)
     }
 }

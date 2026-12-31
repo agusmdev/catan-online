@@ -494,6 +494,7 @@ pub fn sail(seed: u64, mut tally: Tally) fails { Broken } {
                     if event is .Expansion { event: outer } && outer is .Mareas { event: inner } {
                         let text = std.bytes.Bytes.new()
                         inner.write(mut text)
+                        if inner is .FogLifted { card, .. } { must(card.is_none() || state.phase.turn().is_some(), "R-MAR-52", "fog paid in the placement rounds")? }
                         let name = (text.to_str() ?? "").split("\"")
                         tally.add("mareas event ${name[3]}")
                     }

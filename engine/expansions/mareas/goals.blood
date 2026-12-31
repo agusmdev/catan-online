@@ -63,7 +63,8 @@ priv fn mareas_is_at(state: State, tide: Tide, seat: u8, corner: u8) -> bool {
 }
 
 /// What the player who placed something has reached: fog, lighthouses, and the prize of the scenario.
-pub fn mareas_reach(mut s: Step) {
+/// Fog gives a card only in a turn (R-MAR-52).
+pub fn mareas_reach(mut s: Step, in_turn: bool) {
     let tide = s.state.tide()
     let frame = frame_of(s.state.board.hexes.len())
     let left: Vec<HiddenHex> = []
@@ -76,7 +77,7 @@ pub fn mareas_reach(mut s: Step) {
         }
         s.state.board.hexes[one.hex] = one.content
         let card: Option<Resource> = .None
-        if s.state.phase.turn().is_some() && one.content is .Land { terrain, .. } && s.state.supply.of(terrain.resource()) > 0 {
+        if in_turn && one.content is .Land { terrain, .. } && s.state.supply.of(terrain.resource()) > 0 {
             s.state.receive(s.seat, cards_of(terrain.resource(), 1))
             card = .Some(terrain.resource())
         }

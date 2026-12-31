@@ -456,6 +456,10 @@ test "R-MAR-22: a fair gives what the supply has, and no more" {
     state.players[3].resources = ResourceCounts { by: [19, 19, 19, 19, 17] }
     state = fixture_play(state, 0, .RollDice, made.1.clone())?.state
     assert fixture_answer(state, 0, mareas_test_do(.ChooseGood(.Wood))) == "supply_empty R-MAR-22"
+    let without = state.clone()
+    without.players[3].resources = ResourceCounts { by: [19; 5] }
+    without.supply = NO_CARDS
+    assert state_is_sound(state) && !state_is_sound(without)
     state = mareas_test_play(state, 0, .ChooseGood(.Ore))?.state
     state = mareas_test_play(state, 2, .ChooseGood(.Ore))?.state
     assert state.phase is .Main { .. }
@@ -491,6 +495,27 @@ test "R-MAR-51, R-MAR-52 and R-MAR-72: fog lifts where a ship comes, and gives a
         if step.state.players[0].resources.total() + 2 > before { paid += 1 }
     }
     assert paid > 0
+}
+
+test "R-MAR-52: the last ship of the placement rounds lifts fog, and takes no card for it" {
+    let tried: u64 = 0
+    for seed in 0..12u64 {
+        let state = mareas_test_new(.Bruma, 4, seed)
+        for corner in 0..state.buildings.len().to_u8() {
+            if !expansion_starts_at(views_public(state), corner) { continue }
+            let last = state.clone()
+            last.buildings[corner] = .Some(Building { seat: 1, piece: .Settlement })
+            last.phase = .SetupRoad { first: 1, round: 2, active: 1, settlement: corner }
+            for edge in corner_edges(frame_of(state.roads.len()), corner) {
+                if fixture_answer(last, 1, mareas_test_do(.PlaceShip(edge))) != "ok" { continue }
+                let after = mareas_test_play(last, 1, .PlaceShip(edge))?.state
+                if after.tide().hidden.len() == last.tide().hidden.len() { continue }
+                assert after.phase is .Roll { .. } && after.players[1].resources.is_empty()
+                tried += 1
+            }
+        }
+    }
+    assert tried > 0
 }
 
 test "R-MAR-73: who sails to a lighthouse first lights it" {

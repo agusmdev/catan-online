@@ -206,10 +206,11 @@ pub fn expansion_route_length(state: State, seat: u8) -> Option<u8> {
 }
 
 /// After every move, before the awards and the check of victory. After `end_turn` it is already the next turn.
-pub fn expansion_after_move(mut s: Step, move_: Move) {
+/// `in_turn`: the move was no part of the placement rounds, whose last one leads into the first turn.
+pub fn expansion_after_move(mut s: Step, move_: Move, in_turn: bool) {
     let .Some(part) = s.state.expansion else { return }
     match part {
-        .Mareas { .. } => mareas_after_move(mut s, move_)
+        .Mareas { .. } => mareas_after_move(mut s, move_, in_turn)
     }
 }
 
@@ -284,7 +285,7 @@ pub fn expansion_state_is_sound(state: State) -> bool {
             if !mareas_is_sound(tide, state.board, state.roads, active, seats) || !mareas_fog_is_sound(scene.scenario(), state.board, tide.hidden, seats) { return false }
             let .Expansion { turn: now, phase } = state.phase else { return true }
             // A phase of another expansion is no phase of this game.
-            phase is .Mareas { phase: one } && mareas_phase_is_sound(one, tide, now.active, seats)
+            phase is .Mareas { phase: one } && mareas_phase_is_sound(one, tide, now.active, seats, state.supply.is_empty())
         }
     }
 }
@@ -299,7 +300,7 @@ pub fn expansion_view_is_sound(all: PublicView) -> bool {
             let tide = all.tide()
             if !mareas_is_sound(tide, all.board, all.roads, active, seats) { return false }
             let .Expansion { turn: now, phase } = all.phase else { return true }
-            phase is .Mareas { phase: one } && mareas_phase_is_sound(one, tide, now.active, seats)
+            phase is .Mareas { phase: one } && mareas_phase_is_sound(one, tide, now.active, seats, all.supply.by == [.None; 5])
         }
     }
 }
