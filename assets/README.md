@@ -122,6 +122,24 @@ With `prefers-reduced-motion`, show the two final faces at once. The roll can be
 - `dice/<ivory|red>-<1..6>`, `dice/<ivory|red>-roll-<1..3>`
 - `resources/<wood|brick|wool|wheat|ore>`, as WebP and as SVG. The app gets the SVG
 - `board/page`, `board/table`
+- `murallas/...`, the expansion: next section
+
+## Murallas y Estandartes
+
+The scripts are in `src/murallas/`, and the signs they share with the cards in `src/shared/murallas.py`. Cards, awards and icons: [`src/cards/README.md`](src/cards/README.md).
+
+| Name | What | Anchor and order |
+|---|---|---|
+| `murallas/banner-<1, 2, 3>-<ready, resting>-<colour>` | A banner. The rank is the number of tails of its cloth. Ready, it flies from a tall pole; resting, it hangs from a low rack | The corner |
+| `murallas/banner-<rank>-<state>-selected` | Its halo, one for all colours. Paint it just before the banner | The corner |
+| `murallas/ruin-<colour>`, `murallas/ruin-selected` | In place of `pieces/city-<colour>` | The corner |
+| `murallas/landmark-<works, fair, watch>` | Clock tower, exchange, citadel. Neutral. For a city, a walled city and a ruin | The corner. Paint it before the city or the ruin |
+| `murallas/wall` | The front of a ring, neutral. It leaves the mark of the player free, so it has no shadow | The corner. Paint it after the city |
+| `murallas/raid`, `murallas/raid-selected` | The marker of the raid | Its foot |
+| `murallas/die-<march, forced-march, muster, works, fair, watch>`, `murallas/die-roll-<1, 2, 3>` | The event die, gold. It rolls like the other two. One raven is one day, two are two | The middle |
+| `resources/<tile, ale, steel>` | The goods. WebP and SVG, like the resources | The middle |
+
+A stack is: shadow of the landmark, landmark, shadow of the city, city, wall. `uv run --script src/murallas/proof.py --out DIR` paints all of them on a late board at 360 px, and fails when one covers a number.
 
 ## Size limits
 
@@ -153,8 +171,9 @@ App code imports from `@/lib/art` and never writes a path:
 | `densityFor(hexWidth, devicePixelRatio)` | `1x` or `2x` |
 | `BOARD_ART` | `board` of the manifest |
 | `pictureUrl(name)`, `isPicture(name)` | SVG art for an `<img>`: `cards/`, `awards/`, `crests/`, `avatars/`, `resources/`, `emblem/` |
-| `iconUrl(name)` | `<svg><use href={iconUrl('dice')} /></svg>` |
+| `iconUrl(name)` | `<svg><use href={iconUrl('dice')} /></svg>`. Icons of an expansion have its name first: `murallas/banner` |
 | `boardPreload(density)`, `gamePreload(density)` | What to load before the board, and just after it |
+| `expansionPreload(name, density)` | What a game of an expansion loads too |
 
 A sprite is part of a sheet, so paint it as a background. The box gives the place and the size:
 
@@ -162,6 +181,8 @@ A sprite is part of a sheet, so paint it as a background. The box gives the plac
 const { box: [left, top, right, bottom], style } = sprite('pieces/city-blue', density)
 <div style={{ position: 'absolute', left: (x + left) * W, top: (y + top) * W, width: (right - left) * W, height: (bottom - top) * W, ...style }} />
 ```
+
+**An expansion loads its own art.** `EXPANSIONS` in `assets/pack` lists it: a sheet with the name of the expansion, and its pictures. None of it is in `boardPreload` or `gamePreload`, so the first view of the base game stays as it is. A game of the expansion also loads `expansionPreload('murallas', density)`. It has a limit of its own, `EXPANSION_LIMIT`.
 
 **Why sheets.** Measured in Chromium with a cold cache, best of the runs. Our server speaks HTTP/1.1, where a browser asks for six files at a time.
 

@@ -40,16 +40,20 @@ URL = "/assets/art"
 
 # ---- what goes where ----
 SHEETS = {"board": ("tiles/", "tokens/", "ports/", "pieces/"), "dice": ("dice/",), "page": ("board/page",), "page_large": ("board/page-large",), "table": ("board/table",)}
+# Art that only the games of an expansion load: a sheet with its name, and these pictures.
+EXPANSIONS = {"murallas": ["murallas/*", "icons/murallas", "resources/tile", "resources/ale", "resources/steel"]}
+SHEETS |= {name: (f"{name}/",) for name in EXPANSIONS}
 SHEET_WIDTH = 1024  # px at 1x
 GAP = 4  # empty px at 1x around a sprite, so that a scaled-down sheet never shows its neighbour
-QUALITY = {"board": 86, "dice": 86}
+QUALITY = {"board": 86, "dice": 86} | dict.fromkeys(EXPANSIONS, 86)
 FIRST_VIEW = ["table", "page", "board"]  # sheets
 FIRST_VIEW_ART = ["icons/sheet", "crests/shield-*", "crests/seal-*", "resources/*"]  # the panels of the first view
 AFTER_FIRST_VIEW = ["cards/*", "awards/*"]  # plus the dice
 
 # ---- limits in KB as sent: WebP as it is, the rest with gzip ----
-SVG_LIMIT = {"cards": 4, "awards": 3, "avatars": 2.5, "crests": 2, "emblem": 1.5, "resources": 1, "icons": 4}
+SVG_LIMIT = {"cards": 4, "awards": 3, "avatars": 2.5, "crests": 2, "emblem": 1.5, "resources": 1, "icons": 4, "murallas": 4}
 ART_LIMIT = {"1x": 380, "2x": 750}
+EXPANSION_LIMIT = {"1x": 230, "2x": 420}  # its sheet and its pictures, on top of the first view
 PART_LIMIT = {"fonts": 80, "engine.wasm": 300, "JavaScript and CSS": 700}
 TOTAL_LIMIT = 3000
 
@@ -66,6 +70,11 @@ def match(name, patterns):
     return any(name == p or (p.endswith("*") and name.startswith(p[:-1])) for p in patterns)
 
 
+def base(name):
+    """Is this picture for every game?"""
+    return not any(match(name, patterns) for patterns in EXPANSIONS.values())
+
+
 def sources():
     """The files that decide the result, and a hash of them and of the settings above."""
     manifest = json.loads((SPRITES / "manifest.json").read_text())
@@ -73,7 +82,7 @@ def sources():
     belongs = lambda n, prefixes: any(n == p or (p.endswith("/") and n.startswith(p)) for p in prefixes)
     names = {sheet: sorted(n for n in manifest["sprites"] if belongs(n, prefixes)) for sheet, prefixes in SHEETS.items()}
     art = {n: SPRITES / f"{n}.svg" for n in sorted(json.loads((SPRITES / "interface.json").read_text())) if not n.startswith("icons/")}
-    art["icons/sheet"] = SPRITES / "icons/sheet.svg"
+    art |= {f"icons/{f.stem}": f for f in sorted((SPRITES / "icons").glob("*.svg")) if f.stem in {"sheet", *EXPANSIONS}}
     digest = hashlib.sha256(repr((SHEETS, SHEET_WIDTH, GAP, QUALITY, spec.PX, manifest["board"])).encode())
     for f in [SPRITES / f"{n}@2x.webp" for ns in names.values() for n in ns] + list(art.values()):
         if not f.exists():
@@ -138,11 +147,14 @@ def module(manifest, plans, art, files, digest):
     sheets = "\n".join(f"  {n}: {{ hex: {hexes[n]}, width: {w}, height: {h}, '1x': '{files[n + '@1x']}', '2x': '{files[n + '@2x']}' }}," for n, (w, h, _) in plans.items())
     board = {k: v for k, v in manifest["board"].items() if k != "note"}
     ts = lambda v: re.sub(r'"([a-z]\w*)":', r"\1:", json.dumps(v)).replace('"', "'")
-    pictures = "\n".join(f"  '{n}': '{files[n]}'," for n in art if n != "icons/sheet")
-    icons = " | ".join(f"'{i}'" for i in re.findall(r'<symbol[^>]*\bid="([\w-]+)"', art["icons/sheet"].read_text()))
-    urls = lambda patterns: ", ".join(f"'{files[n]}'" for n in art if match(n, patterns))
+    pictures = "\n".join(f"  '{n}': '{files[n]}'," for n in art if not n.startswith("icons/"))
+    sheets_of_icons = {n.removeprefix("icons/"): f for n, f in art.items() if n.startswith("icons/")}
+    icons = " | ".join(f"'{'' if n == 'sheet' else n + '/'}{i}'" for n, f in sheets_of_icons.items() for i in re.findall(r'<symbol[^>]*\bid="([\w-]+)"', f.read_text()))
+    icon_sheets = "\n".join(f"  {n}: '{files['icons/' + n]}'," for n in sheets_of_icons)
+    urls = lambda patterns, among=base: ", ".join(f"'{files[n]}'" for n in art if match(n, patterns) and among(n))
+    extra = "\n".join(f"  {name}: [{urls(patterns, lambda n: True)}]," for name, patterns in EXPANSIONS.items())
     text = (Path(__file__).parent / "src/art.template.ts").read_text()
-    values = dict(DIGEST=digest, PX=spec.PX["1x"], SHEETS=sheets, SPRITES="\n".join(rows), BOARD=ts(board), PICTURES=pictures, ICONS=icons, ICON_SHEET=files["icons/sheet"], FIRST=ts(FIRST_VIEW), FIRST_ART=urls(FIRST_VIEW_ART), LATER_ART=urls(AFTER_FIRST_VIEW))
+    values = dict(DIGEST=digest, PX=spec.PX["1x"], SHEETS=sheets, SPRITES="\n".join(rows), BOARD=ts(board), PICTURES=pictures, ICONS=icons, ICON_SHEETS=icon_sheets, EXPANSIONS=extra, FIRST=ts(FIRST_VIEW), FIRST_ART=urls(FIRST_VIEW_ART), LATER_ART=urls(AFTER_FIRST_VIEW))
     for key, value in values.items():
         assert f"__{key}__" in text, key
         text = text.replace(f"__{key}__", str(value))
@@ -216,13 +228,20 @@ def too_heavy():
 def budget():
     """Everything the first board view downloads. Prints the table and returns what is over."""
     problems, art = [], sources()[2]
-    svg = sum(kb(f.read_bytes(), True) for n, f in art.items() if match(n, FIRST_VIEW_ART))
+    svg = sum(kb(f.read_bytes(), True) for n, f in art.items() if match(n, FIRST_VIEW_ART) and base(n))
     total = {}
     for tag, limit in ART_LIMIT.items():
         total[tag] = svg + sum(kb(f.read_bytes()) for s in FIRST_VIEW for f in OUT.glob(f"{s}-{tag}-*.webp"))
         print(f"  art at {tag:15} {total[tag]:6.0f} KB of {limit}")
         if total[tag] > limit:
             problems.append(f"the art of the first board view is {total[tag]:.0f} KB at {tag}, the limit is {limit} KB")
+    for name, patterns in EXPANSIONS.items():
+        pictures = sum(kb(f.read_bytes(), True) for n, f in art.items() if match(n, patterns))
+        for tag, limit in EXPANSION_LIMIT.items():
+            size = pictures + sum(kb(f.read_bytes()) for f in OUT.glob(f"{name}-{tag}-*.webp"))
+            print(f"  {name + ' at ' + tag:21} {size:6.0f} KB of {limit}, only in its games")
+            if size > limit:
+                problems.append(f"the art of {name} is {size:.0f} KB at {tag}, the limit is {limit} KB")
     code = [f for f in BUILD.glob("*") if f.suffix in (".js", ".css") and not f.name.startswith("diseno")] if BUILD.exists() else []
     parts = {
         "fonts": [kb(f.read_bytes()) for f in FONTS.glob("*.woff2")],
