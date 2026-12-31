@@ -213,6 +213,7 @@ longest_road lost to nobody by march
 longest_road lost to nobody by play_action levy
 longest_road lost to nobody by play_action new_route
 longest_road lost to nobody by recruit
+longest_road lost to nobody by retreat
 longest_road taken by build_road
 longest_road taken by march
 longest_road taken by play_action new_route
@@ -319,6 +320,7 @@ won by build_settlement in main
 won by end_turn in main
 won by improve in main
 won by march in main
+won by play_action masons in main
 won by play_action new_route in main
 won by repair in main
 won by retreat in retreat
