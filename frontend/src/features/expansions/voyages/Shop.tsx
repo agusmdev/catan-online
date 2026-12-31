@@ -6,6 +6,7 @@ import { ResourceSign } from '@/features/game/trade/ResourceTiles'
 import { t } from '@/i18n/es'
 import { RESOURCE_VALUES } from '@/lib/engine/contract'
 import { movesIn, send } from './moves'
+import { Overboard } from './Overboard'
 import { NUMBERS } from './rules'
 
 const text = t.voyages.shop
@@ -64,6 +65,9 @@ export function Shop({ play }: { play: Play }) {
           </>
         )}
       </ActionRow>
+      <li className="flex flex-wrap gap-2 py-2.5 empty:hidden">
+        <Overboard play={play} />
+      </li>
     </ul>
   )
 }

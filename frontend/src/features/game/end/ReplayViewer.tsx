@@ -306,13 +306,14 @@ function placeOf(event: GameEvent): Place | null {
 /** A ring around what this move put on the board. */
 function Changes({ board, events }: { board: Board; events: GameEvent[] }) {
   const { placePoint } = layoutOf(board)
-  return events.map(event => {
+  return events.map((event, index) => {
     const place = placeOf(event)
     if (!place) return null
     const size = UNIT * (place.at === 'hex' ? 0.8 : 0.5)
     return (
       <div
-        key={`${event.type}-${place.id}`}
+        // Two events of one move may be about the same place.
+        key={`${index}-${place.id}`}
         aria-hidden
         className="absolute z-piece -translate-1/2 rounded-full border-6 border-gold outline-3 outline-ink"
         style={{ ...boardStyle(placePoint(place)), width: size, height: size }}
