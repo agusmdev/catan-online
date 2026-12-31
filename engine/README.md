@@ -121,7 +121,7 @@ The 40 games of `verify.sh` do not replace the long run. 29 bugs were planted, o
 
 ### Games of an expansion
 
-`dist/play mareas FIRST COUNT` plays whole games of Mareas, one scenario after the other, by bots and with moves by chance in some. `play/waters.blood` has the geometry and the rules of `contracts/mareas.md` a second time: after every move it compares cards, points, routes, fog and defaults, and every 16 moves the whole list of legal moves of every seat and the errors of wild ones. At the end the log must give the same state again. `verify.sh` plays one game of each scenario. `dist/arena hmhm 40 5 mareas=bruma` is the tournament for one scenario.
+`dist/play mareas FIRST COUNT` plays whole games of Mareas, one scenario after the other, by bots and with moves by chance in some. `play/waters.blood` has the geometry and the rules of `contracts/mareas.md` a second time: after every move it compares cards, points, flags, rates, routes, captured ships, fog and defaults, and every 16 moves the whole list of legal moves of every seat and the errors of wild ones. At the end the log must give the same state again. `verify.sh` plays one game of each scenario. `dist/arena hmhm 40 5 mareas=bruma` is the tournament for one scenario.
 
 ## Random games of Voyages
 
@@ -169,7 +169,7 @@ A game that offers too few places can have a dead end of its own. If that happen
 
 `phases/caravanas.blood` does the same for the phases of Caravanas: six small games, every state within 8 moves, against the table of `contracts/caravanas.md` section 10. `phases/run` runs it after the others.
 
-`phases/mareas.blood` does it for Mareas: eight small games against the table of `contracts/mareas.md`, with free ships in the placement rounds, a fair with too little supply, the corsair after a 7 and after a Knight, and the last strike at the lair.
+`phases/mareas.blood` does it for Mareas: seven small games against the table of `contracts/mareas.md`, with free ships in the placement rounds, trades at a fair, the corsair after a 7 and after a Knight, and the last ship that rams the crag.
 
 `phases/murallas.blood` does it for Murallas: four small games, every state within 5 moves, against the table of `contracts/murallas.md` section 14. They have sacks with one and two choices and with walls, a 7 after them, a laurel that wins, marches that make a banner withdraw, chases, and the second part of a paired turn.
 

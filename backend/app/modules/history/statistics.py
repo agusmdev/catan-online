@@ -153,14 +153,8 @@ def _count_cards(seats: list[_Seat], event: PublicEvent) -> None:
 
 
 def _count_expansion_cards(seats: list[_Seat], event: ExpansionEvent) -> None:
-    """One case for each expansion."""
+    """One case for each expansion. Mareas has none: its own moves give no cards."""
     match event["type"]:
-        case "mareas":
-            what = event["event"]
-            if what["type"] == "good_chosen":
-                seats[what["seat"]].add("produced", {what["resource"]: 1})
-            elif what["type"] == "fog_lifted" and what["card"] is not None:
-                seats[what["seat"]].add("produced", {what["card"]: 1})
         case "caravanas":
             _count_caravanas_cards(seats, event["event"])
         case "voyages":

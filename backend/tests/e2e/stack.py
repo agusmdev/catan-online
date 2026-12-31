@@ -394,20 +394,25 @@ class Database:
                 ),
             ]
         )
-        # The server may still be storing that the sockets of the last test left. If the
-        # two wait for each other, Postgres ends one of them.
-        for attempt in range(5):
+        # The server may still be storing that the sockets of the last test left, or sweep
+        # its old rooms. If the two wait for each other, Postgres ends one of them after
+        # 1 s, and an error in the log of the server fails a test that did nothing. So
+        # this one gives way long before that, and tries again.
+        deadline = time.monotonic() + PATIENCE_S
+        while True:
             try:
                 with self._conn.transaction():
+                    self._conn.execute("SET LOCAL lock_timeout = '200ms'")
                     # Bots still play the games of the last test. Each of their
                     # transactions begins with `games`: with this lock first, they
                     # wait and hold nothing that the next statement needs.
                     self._conn.execute("LOCK TABLE games IN ACCESS EXCLUSIVE MODE")
                     self._conn.execute(statement)
                 return
-            except psycopg.errors.DeadlockDetected:
-                if attempt == 4:
+            except (psycopg.errors.LockNotAvailable, psycopg.errors.DeadlockDetected):
+                if time.monotonic() > deadline:
                     raise
+                time.sleep(0.05)
 
     def execute(self, query: str, params: tuple[Any, ...] = ()) -> int:
         """Run one statement and return the number of affected rows."""

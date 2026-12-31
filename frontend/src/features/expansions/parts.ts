@@ -340,9 +340,9 @@ export interface Expansion<Type extends ExpansionType> {
   ): { title: string; sentences: string[] }
   /**
    * Where something happened, for the ring of the replay. `isNew` when a road or a building of the
-   * base game now stands there, which then comes down like one.
+   * base game now stands there, which then comes down like one. `view` is the state after it.
    */
-  placeOf?(event: Of<ExpansionEvent, Type>): (Place & { isNew?: boolean }) | null
+  placeOf?(event: Of<ExpansionEvent, Type>, view: PublicView): (Place & { isNew?: boolean }) | null
   /** Cards that came from the supply, or went there. They are seen to fly. */
   cardsOf?(event: Of<ExpansionEvent, Type>): { seat: Seat; card: Resource; isLost?: boolean }[]
   /** The picture of the card that this event drew in place of the dice, which stand on it. */

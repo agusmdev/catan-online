@@ -1,9 +1,9 @@
 {
-  "source": "a0c52e3052a5a3938a75f25cb2e540b0c1da5278f0ce70a6f9a9e40954082eab",
+  "source": "8926cedade44e8fb505e8806e47d697dd1c790160932b754ce8cbd15e23d2ef0",
   "files": {
     "mareas.mp3": {
-      "bytes": 112580,
-      "sha256": "f3f6791417fb0b6163313619f58c52af9c2f46cc6ea1fc9d46e3ff8bfcd483c8"
+      "bytes": 116028,
+      "sha256": "a09f867eb005682ebee4e7974ba401bdfadaaf98b829b6ef0539bf888ec2eaf1"
     }
   },
   "effects": {
@@ -43,20 +43,20 @@
       "start_db": -91.1,
       "end_db": -99.8
     },
-    "good-chosen": {
+    "ship-captured": {
       "start": 2.689,
-      "seconds": 0.503,
-      "lufs": -27.8,
-      "phone_lufs": -28.7,
-      "peak_db": -6.8,
-      "middle_hz": 553,
-      "over_6khz_percent": 0.6,
-      "tone_percent": 14,
-      "start_db": -98.3,
+      "seconds": 0.793,
+      "lufs": -25.8,
+      "phone_lufs": -28.5,
+      "peak_db": -8.3,
+      "middle_hz": 387,
+      "over_6khz_percent": 0.8,
+      "tone_percent": 9,
+      "start_db": -71.5,
       "end_db": -99.0
     },
     "flag": {
-      "start": 3.272,
+      "start": 3.562,
       "seconds": 0.793,
       "lufs": -25.6,
       "phone_lufs": -27.7,
@@ -64,59 +64,59 @@
       "middle_hz": 460,
       "over_6khz_percent": 0.7,
       "tone_percent": 13,
-      "start_db": -83.3,
+      "start_db": -92.2,
       "end_db": -99.0
     },
     "fog-lifts": {
-      "start": 4.145,
+      "start": 4.435,
       "seconds": 0.793,
       "lufs": -26.5,
       "phone_lufs": -27.0,
-      "peak_db": -15.7,
+      "peak_db": -15.6,
       "middle_hz": 875,
       "over_6khz_percent": 1.5,
       "tone_percent": 15,
-      "start_db": -99.0,
-      "end_db": -95.2
+      "start_db": -85.1,
+      "end_db": -96.7
     },
     "lighthouse": {
-      "start": 5.018,
+      "start": 5.308,
       "seconds": 0.793,
       "lufs": -25.5,
       "phone_lufs": -25.9,
-      "peak_db": -9.4,
+      "peak_db": -9.5,
       "middle_hz": 1032,
       "over_6khz_percent": 2.0,
       "tone_percent": 10,
-      "start_db": -60.8,
+      "start_db": -63.5,
       "end_db": -99.0
     },
     "lair-strike": {
-      "start": 5.891,
+      "start": 6.181,
       "seconds": 0.723,
-      "lufs": -24.6,
+      "lufs": -24.7,
       "phone_lufs": -27.0,
       "peak_db": -9.8,
       "middle_hz": 382,
       "over_6khz_percent": 1.0,
       "tone_percent": 13,
-      "start_db": -70.6,
+      "start_db": -68.0,
       "end_db": -99.0
     },
     "lair-falls": {
-      "start": 6.6939,
+      "start": 6.9839,
       "seconds": 1.173,
       "lufs": -24.1,
       "phone_lufs": -25.3,
       "peak_db": -11.2,
       "middle_hz": 523,
-      "over_6khz_percent": 1.4,
+      "over_6khz_percent": 1.3,
       "tone_percent": 2,
-      "start_db": -75.7,
+      "start_db": -83.6,
       "end_db": -99.0
     },
     "prize": {
-      "start": 7.9469,
+      "start": 8.2369,
       "seconds": 1.273,
       "lufs": -25.1,
       "phone_lufs": -27.0,
@@ -124,7 +124,7 @@
       "middle_hz": 482,
       "over_6khz_percent": 0.5,
       "tone_percent": 10,
-      "start_db": -76.2,
+      "start_db": -88.7,
       "end_db": -99.0
     }
   }

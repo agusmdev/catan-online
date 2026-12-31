@@ -12,11 +12,11 @@ import { Card } from '@/components/ui/card'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { Tabs } from '@/components/ui/tabs'
 import { GameBoard } from '@/features/board3d/GameBoard'
-import { layoutOf, type Place } from '@/features/board/geometry'
+import { layoutOf, placeKey, type Place } from '@/features/board/geometry'
 import { boardStyle, UNIT } from '@/features/board/Sprite'
 import { deckOf, partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
-import type { Board, GameEvent } from '@/lib/engine/contract'
+import type { GameEvent, PublicView } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 import type { FinishedGame, ReplayStep } from '@/types/finished-game'
 import { ResourceHand } from '../hand/ResourceHand'
@@ -121,7 +121,8 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
         {turn === 0 ? text.start : text.turnOf(turn, nameOfTurn(turn))}
       </p>
       {dice && <DiceRoll values={dice} className="shrink-0 [--die:1.75rem]" />}
-      {isWide && parts && Guide && (
+      {/* On a small screen the state of the scenario is this button, if there is one. */}
+      {parts && Guide && (isWide || !Status) && (
         <Button
           variant="ghost"
           size="icon"
@@ -153,7 +154,7 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
       )}
     >
       <GameBoard view={view}>
-        <Changes board={view.public.board} events={step.events} />
+        <Changes view={view.public} events={step.events} />
       </GameBoard>
     </div>
   )
@@ -287,10 +288,10 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
   )
 }
 
-function placeOf(event: GameEvent): Place | null {
+function placeOf(event: GameEvent, view: PublicView): Place | null {
   switch (event.type) {
     case 'expansion':
-      return partsOf(event.event).placeOf?.(event.event) ?? null
+      return partsOf(event.event).placeOf?.(event.event, view) ?? null
     case 'road_built':
       return { at: 'edge', id: event.edge }
     case 'settlement_built':
@@ -304,10 +305,10 @@ function placeOf(event: GameEvent): Place | null {
 }
 
 /** A ring around what this move put on the board. */
-function Changes({ board, events }: { board: Board; events: GameEvent[] }) {
-  const { placePoint } = layoutOf(board)
+function Changes({ view, events }: { view: PublicView; events: GameEvent[] }) {
+  const { placePoint } = layoutOf(view.board)
   return events.map((event, index) => {
-    const place = placeOf(event)
+    const place = placeOf(event, view)
     if (!place) return null
     const size = UNIT * (place.at === 'hex' ? 0.8 : 0.5)
     return (
@@ -315,6 +316,7 @@ function Changes({ board, events }: { board: Board; events: GameEvent[] }) {
         // Two events of one move may be about the same place.
         key={`${index}-${place.id}`}
         aria-hidden
+        data-change={placeKey(place)}
         className="absolute z-piece -translate-1/2 rounded-full border-6 border-gold outline-3 outline-ink"
         style={{ ...boardStyle(placePoint(place)), width: size, height: size }}
       />
