@@ -51,7 +51,7 @@ pub fn mareas_flag(mut s: Step, corner: u8) {
     let here = mareas_island_at(mareas_islands(s.state.board), frame_of(s.state.buildings.len()), corner)
     if mareas_settled(s.state.board, s.state.buildings, s.seat, .Some(corner)).contains(here) { return }
     let tide = s.state.tide()
-    tide.flags[s.seat] += 1
+    tide.flags.push(MareasFlag { corner, seat: s.seat })
     s.state.set_tide(tide)
     s.log.tell(.Expansion(.Mareas(.FlagWon { seat: s.seat, corner })))
 }
@@ -176,7 +176,7 @@ priv fn mareas_hero(hits: Vec<u8>) -> Option<u8> {
 /// Points of flags and of the goal (R-MAR-76).
 pub fn mareas_points(state: State, seat: u8) -> u32 {
     let tide = state.tide()
-    let flags = tide.flags[seat].to_u32() * mareas_flag_points(tide.scene.scenario())
+    let flags = [one for one in tide.flags if one.seat == seat].len().to_u32() * mareas_flag_points(tide.scene.scenario())
     flags + match tide.scene {
         .DosOrillas { prize } => if prize == .Some(seat) { 2u32 } else { 0 }
         .Collar { prize } => if prize == .Some(seat) { 2u32 } else { 0 }

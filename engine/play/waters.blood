@@ -75,7 +75,7 @@ struct Sea {
     fresh: Vec<u8>
     moved: bool
     corsair: Option<u8>
-    flags: Vec<u8>
+    flags: Vec<engine.MareasFlag>
     hidden: Vec<engine.HiddenHex>
 }
 
@@ -296,7 +296,7 @@ priv fn longest(w: Waters, state: engine.State, sea: Sea, seat: u8) -> u8 {
 
 /// What a game remembers beside the state: what only its history tells.
 struct Journal {
-    flags: Vec<u8>
+    flags: Vec<engine.MareasFlag>
     fog: Vec<u8>
     prize: Option<u8>
     lights: Vec<(u8, u8)>
@@ -305,7 +305,7 @@ struct Journal {
 }
 
 priv fn goal_points(w: Waters, state: engine.State, log: Journal, seat: u8) -> u32 {
-    let sum: u32 = log.flags[seat].to_u32() * if sea_of(state).scene is .Collar { .. } | .Archipielago { 1 } else { 2 } + log.fog[seat].to_u32() / 3 + log.hits[seat].to_u32()
+    let sum: u32 = [one for one in log.flags if one.seat == seat].len().to_u32() * if sea_of(state).scene is .Collar { .. } | .Archipielago { 1 } else { 2 } + log.fog[seat].to_u32() / 3 + log.hits[seat].to_u32()
     if log.prize == .Some(seat) { sum += 2 }
     for one in log.lights { if one.1 == seat { sum += 1 } }
     let sea = sea_of(state)
@@ -332,7 +332,7 @@ priv fn Journal.note(mut log: Journal, w: Waters, before: engine.State, after: e
         for hex in w.hexes_at[corner] {
             if is_dry(before.board.hexes[hex]) { for one in island_of(w, before, hex) { there = std.num.min(there, one) } }
         }
-        if !homes_of(w, before, seat, corner).contains(there) { log.flags[seat] += 1 }
+        if !homes_of(w, before, seat, corner).contains(there) { log.flags.push(engine.MareasFlag { corner, seat }) }
     }
     for hex in 0..w.hexes.len().to_u8() {
         if before.board.hexes[hex] == .Fog && after.board.hexes[hex] != .Fog && sea_of(before).scene is .Bruma { .. } { log.fog[seat] += 1 }
@@ -470,7 +470,7 @@ pub fn sail(seed: u64, mut tally: Tally) fails { Broken } {
     let state = engine.generation_with(config, .Some(.Mareas(scenario)), mut chance)
     let w = Waters.new(seats > 4)
     let none: Vec<u8> = [0 for _seat in 0..seats]
-    let log = Journal { flags: none.clone(), fog: none.clone(), prize: .None, lights: [], hits: none, order: [] }
+    let log = Journal { flags: [], fog: none.clone(), prize: .None, lights: [], hits: none, order: [] }
     holds(w, state, log, 0, true)?
     let moves: u64 = 0
     let levels: [engine.BotLevel; 3] = [.Easy, .Medium, .Hard]

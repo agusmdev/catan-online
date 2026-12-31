@@ -731,7 +731,7 @@ pub fn ExpansionState.write(v: ExpansionState, mut w: std.bytes.Bytes) {
             w.push_str(",\"flags\":[")
             for i_0 in 0..flags.len() {
                 if i_0 > 0 { w.push_byte(',') }
-                w.push_u64(flags[i_0].to_u64())
+                flags[i_0].write(mut w)
             }
             w.push_str("],\"hidden\":[")
             for i_0 in 0..hidden.len() {
@@ -835,6 +835,14 @@ pub fn Lighthouse.write(v: Lighthouse, mut w: std.bytes.Bytes) {
             w.push_u64(some_0.to_u64())
         }
     }
+    w.push_str("}")
+}
+
+pub fn MareasFlag.write(v: MareasFlag, mut w: std.bytes.Bytes) {
+    w.push_str("{\"corner\":")
+    w.push_u64(v.corner.to_u64())
+    w.push_str(",\"seat\":")
+    w.push_u64(v.seat.to_u64())
     w.push_str("}")
 }
 
@@ -2669,7 +2677,7 @@ pub fn ExpansionView.write(v: ExpansionView, mut w: std.bytes.Bytes) {
             w.push_str(",\"flags\":[")
             for i_0 in 0..flags.len() {
                 if i_0 > 0 { w.push_byte(',') }
-                w.push_u64(flags[i_0].to_u64())
+                flags[i_0].write(mut w)
             }
             w.push_str("],\"points_to_win\":")
             w.push_u64(points_to_win.to_u64())

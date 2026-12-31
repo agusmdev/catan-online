@@ -8,7 +8,7 @@ pub struct Tide {
     pub fresh: Vec<u8>
     pub moved: bool
     pub corsair: Option<u8>
-    pub flags: Vec<u8>
+    pub flags: Vec<MareasFlag>
     /// Empty in what comes from a view.
     pub hidden: Vec<HiddenHex>
 }
@@ -69,14 +69,20 @@ pub fn mareas_turn_starts(mut s: Step) {
 }
 
 /// Lists of the right length, seats that play, and nothing where it cannot be. `active` is the player whose turn it is.
-pub fn mareas_is_sound(tide: Tide, board: Board, roads: [Option<u8>], active: Option<u8>, seats: u64) -> bool {
-    if tide.ships.len() != roads.len() || tide.flags.len() != seats { return false }
+pub fn mareas_is_sound(tide: Tide, board: Board, buildings: [Option<Building>], roads: [Option<u8>], active: Option<u8>, seats: u64) -> bool {
+    if tide.ships.len() != roads.len() { return false }
     for edge in 0..roads.len().to_u8() {
         let .Some(seat) = tide.ships[edge] else { continue }
         if seat >= seats || roads[edge].is_some() { return false }
     }
     for seat in 0..seats.to_u8() {
         if mareas_ships_built(tide.ships, seat) > MAREAS_SHIPS { return false }
+    }
+    let marked: Vec<u8> = []
+    for flag in tide.flags {
+        if flag.corner >= buildings.len() || marked.contains(flag.corner) { return false }
+        if !(buildings[flag.corner] is .Some(building) && building.seat == flag.seat) { return false }
+        marked.push(flag.corner)
     }
     for edge in tide.fresh {
         if edge >= roads.len() || active.is_none() || tide.ships[edge] != active { return false }

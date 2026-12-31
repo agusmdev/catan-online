@@ -389,7 +389,7 @@ pub fn expansion_state_is_sound(state: State) -> bool {
     match part {
         .Mareas { scene, .. } => {
             let tide = state.tide()
-            if !mareas_is_sound(tide, state.board, state.roads, active, seats) || !mareas_fog_is_sound(scene.scenario(), state.board, tide.hidden, seats) { return false }
+            if !mareas_is_sound(tide, state.board, state.buildings, state.roads, active, seats) || !mareas_fog_is_sound(scene.scenario(), state.board, tide.hidden, seats) { return false }
             let .Expansion { turn: now, phase } = state.phase else { return true }
             // A phase of another expansion is no phase of this game.
             phase is .Mareas { phase: one } && mareas_phase_is_sound(one, tide, now.active, seats, state.supply.is_empty())
@@ -406,7 +406,7 @@ pub fn expansion_view_is_sound(all: PublicView) -> bool {
     match part {
         .Mareas { .. } => {
             let tide = all.tide()
-            if !mareas_is_sound(tide, all.board, all.roads, active, seats) { return false }
+            if !mareas_is_sound(tide, all.board, all.buildings, all.roads, active, seats) { return false }
             let .Expansion { turn: now, phase } = all.phase else { return true }
             phase is .Mareas { phase: one } && mareas_phase_is_sound(one, tide, now.active, seats, all.supply.by == [.None; 5])
         }

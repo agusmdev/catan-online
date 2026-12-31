@@ -174,7 +174,7 @@
       "fresh": [],
       "moved": false,
       "corsair": 23,
-      "flags": [0, 0, 1],
+      "flags": [{"corner": 30, "seat": 2}],
       "points_to_win": 11
     }
   }

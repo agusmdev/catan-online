@@ -1668,6 +1668,14 @@ export interface PlayerState {
   played: PlayedCounts
 }
 
+/** A flag, which stands at the settlement that won it (R-MAR-30). Audience: `everyone`. */
+export interface MareasFlag {
+  /** The settlement, or the city that it is now. */
+  corner: Corner
+  /** Whose it is. */
+  seat: Seat
+}
+
 /** What a fog hex hides (R-MAR-50). Audience: `server`. */
 export interface HiddenHex {
   /** Which one. */
@@ -1689,8 +1697,8 @@ export interface MareasState {
   moved: boolean
   /** Where the corsair is, or null when it left the game (R-MAR-74). */
   corsair: Hex | null
-  /** Flags of each seat (R-MAR-30). */
-  flags: number[]
+  /** Every flag, in the order they were won (R-MAR-30). */
+  flags: MareasFlag[]
   /** Every hex that is under fog, in ascending order. */
   hidden: HiddenHex[]
 }
@@ -1708,8 +1716,8 @@ export interface MareasView {
   moved: boolean
   /** Where the corsair is, or null when it left the game (R-MAR-74). */
   corsair: Hex | null
-  /** Flags of each seat (R-MAR-30). */
-  flags: number[]
+  /** Every flag, in the order they were won (R-MAR-30). */
+  flags: MareasFlag[]
   /** R-MAR-1. */
   points_to_win: number
 }
