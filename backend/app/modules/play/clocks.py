@@ -26,7 +26,8 @@ Clock = RunningClock | PausedClock
 # Their clock is the time for the turn. Every other phase has the short one. In the voyage
 # of an expansion a player has up to three ships to move.
 _LONG_PHASES = {"main", "setup_settlement", "voyage"}
-_INTERRUPTIONS = {"move_robber", "steal", "steal_at_sea", "road_building"}
+# The clock of the turn stops meanwhile. In `retreat` it is an opponent who decides.
+_INTERRUPTIONS = {"move_robber", "steal", "steal_at_sea", "road_building", "retreat"}
 
 
 def to_ms(moment: datetime) -> int:
@@ -144,7 +145,7 @@ def clocks_after_move(
     elif _name(after) in _INTERRUPTIONS:
         if _name(before) in _INTERRUPTIONS:
             stopped = stored_stopped_clock(game)
-        elif after["resume"]["type"] == before["type"]:
+        elif _resumes(after) == before["type"]:
             # A card. After a 7 the turn goes on to a `main` that never started.
             clock = old.get(before["turn"]["active"])
             stopped = clock and StoppedClock(left_ms(clock, now), clock.raised)
@@ -162,6 +163,13 @@ def _name(phase: Any) -> str:
     if phase["type"] == "expansion":
         return str(phase["phase"]["phase"]["type"])
     return str(phase["type"])
+
+
+def _resumes(interruption: Any) -> str:
+    """The phase that goes on afterwards."""
+    if _name(interruption) == "retreat":
+        return "main"  # The only one in which banners march (murallas.md section 14).
+    return str(interruption["resume"]["type"])
 
 
 def _same_phase(before: Any, after: Any) -> bool:
