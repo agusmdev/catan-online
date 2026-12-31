@@ -1,4 +1,0 @@
-{
-  "type": "expansion",
-  "event": {"type": "voyages", "event": {"type": "silver_paid", "paid": [{"seat": 1, "silver": 1}]}}
-}

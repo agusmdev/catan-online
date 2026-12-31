@@ -153,11 +153,29 @@ for (const colorScheme of ['light', 'dark'] as const) {
 test.describe('in the low level', () => {
   test.use({ boardView: 'low', viewport: { width: 240, height: 320 } })
 
-  test('the fullest table keeps its budget', async ({ page }) => {
-    test.setTimeout(75_000)
-    await page.goto('/dev/tablero3d?position=late&level=low')
+  for (const [what, position] of [
+    ['the fullest table', 'late'],
+    ['a table of Voyages with everything on it', 'voyagesFull'],
+  ] as const) {
+    test(`${what} keeps its budget`, async ({ page }) => {
+      test.setTimeout(75_000)
+      await page.goto(`/dev/tablero3d?position=${position}&level=low`)
+      await isLaid(page)
+      keepsBudget(await measured(page), 'low')
+    })
+  }
+})
+
+test.describe('with shadows, on the largest map', () => {
+  // The cost is the same in every window, and a small one is drawn sooner.
+  test.use({ boardView: 'medium', viewport: { width: 240, height: 320 } })
+
+  // Its maps have up to 40 hexes that are not water, where the base game has 19 or 30.
+  test('a table of Voyages with everything on it keeps its budget', async ({ page }) => {
+    test.setTimeout(240_000)
+    await page.goto('/dev/tablero3d?position=voyagesFull&level=medium')
     await isLaid(page)
-    keepsBudget(await measured(page), 'low')
+    keepsBudget(await measured(page), 'medium')
   })
 })
 

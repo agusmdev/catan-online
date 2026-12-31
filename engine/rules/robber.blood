@@ -41,7 +41,7 @@ pub fn robber_seven(mut s: Step, dice: [u8; 2]) {
 priv fn robber_wait(mut s: Step, turn: Turn, dice: [u8; 2], move pending: Vec<u8>) {
     s.state.phase = if !pending.is_empty() {
         .Discard { turn, dice, pending }
-    } else if expansion_after_discards(s.state, turn, dice) is .Some(phase) {
+    } else if expansion_after_discards(mut s, turn, dice) is .Some(phase) {
         phase
     } else {
         .MoveRobber { turn, cause: .Seven, resume: .Main(dice) }

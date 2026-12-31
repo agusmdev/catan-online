@@ -31,7 +31,7 @@ A pack is what is downloaded together. The base game is one, and each expansion 
 
 The JSON says where each sound begins and what was measured in the files as a browser decodes them. Commit the program and its files together. A pack knows when its own recipes or the shared program changed, so a change to one pack leaves the others as they are. After a change to `build.py`, `check.py`, `measure.py` or `synth.py`, make them all.
 
-The game does not play `murallas` or `voyages` yet: nothing imports their files. Those of `caravanas` and `mareas` are fetched only in their games: `sound` in `frontend/src/features/expansions/parts.ts`. Their texts are in `sound.dev.caravanas` and `sound.dev.mareas`, apart from `sound.dev.names`, because `/dev/sonidos` shows only the base game and its test presses every name of that list.
+The game does not play `murallas` yet: nothing imports its files. Those of `caravanas`, `mareas` and `voyages` are fetched only in their games: `sound` in `frontend/src/features/expansions/parts.ts`. Their texts are in `sound.dev.caravanas` and `sound.dev.mareas`, apart from `sound.dev.names`, because `/dev/sonidos` shows only the base game and its test presses every name of that list.
 
 ### Mareas
 
@@ -47,6 +47,28 @@ The game does not play `murallas` or `voyages` yet: nothing imports their files.
 | `lair-strike` | `lair_struck` |
 | `lair-falls` | `lair_fallen`, in place of `lair-strike` |
 | `prize` | `prize_won`: the goal of a scenario |
+
+### Aguas sin nombre
+
+| Sound | When |
+|---|---|
+| `ship-launched` | A ship is built, or placed in the setup |
+| `wharf-raised` | A settlement becomes a wharf |
+| `cargo-loaded` | Settlers, crew or a crate go on board, or cargo overboard |
+| `ship-sails` | A ship sails |
+| `hex-charted` | Hexes are turned over. Once for a move that turns over several |
+| `coast-founded` | Settlers found a settlement |
+| `den-stormed` | A den is taken |
+| `crew-landed` | One more crew goes ashore at a den |
+| `crate-given` | A village gets its crate, and owes a favour |
+| `favour-used` | A favour is used, also that of the Oskani, whose crate comes on board |
+| `bloom-picked` | A bloom comes on board |
+| `blooms-open` | New blooms open in the groves after a 7. Once for all of them |
+| `fever-cured` | A fever ends by a bloom |
+| `raider-moves` | A raider is moved, or comes out of hiding |
+| `hoard-grows` | A raider takes a card, or buries a full hoard |
+| `raider-chased` | A crew drives a raider off, and the hoard goes to the player |
+| `fever-comes` | A fever comes to a land |
 
 ## Limits
 

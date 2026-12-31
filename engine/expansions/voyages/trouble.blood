@@ -1,0 +1,158 @@
+/// What a 7 brings: raiders and fevers (R-VOY-124 to R-VOY-128), and how a raider is driven off (R-VOY-145).
+namespace engine
+
+pub fn voyages_fevers_most(scenario: VoyagesScenario, seats: u64) -> u64 {
+    if !voyages_has_cures(scenario) { return 0 }
+    if seats_need_large(seats) { VOYAGES_FEVERS_MOST_LARGE.to_u64() } else { VOYAGES_FEVERS_MOST_SMALL.to_u64() }
+}
+
+/// Whether a 7 can bring something in this scenario.
+pub fn voyages_has_trouble(game: VoyagesGame) -> bool { !game.raiders.is_empty() || voyages_has_cures(game.scenario) }
+
+/// Whether the hex is on or next to one of the seat's ships, where it brings no trouble (R-VOY-125).
+priv fn voyages_near_own(game: VoyagesGame, seat: u8, hexes: u8, hex: u8) -> bool {
+    for ship in game.players[seat].ships {
+        if ship.hex == hex || voyages_around(hexes, hex).has(ship.hex) { return true }
+    }
+    false
+}
+
+/// Whether there is a place for any trouble that the seat could bring.
+priv fn voyages_place_for_trouble(game: VoyagesGame, hexes: [HexContent], seat: u8) -> bool {
+    for hex in 0..hexes.len().to_u8() {
+        if voyages_near_own(game, seat, hexes.len().to_u8(), hex) { continue }
+        if !game.raiders.is_empty() && hexes[hex] == .Sea && !voyages_raider_at(game, hex) { return true }
+        if voyages_has_cures(game.scenario) && voyages_is_coast(hexes, hex) && !game.fevers.contains(hex) { return true }
+    }
+    false
+}
+
+/// After the discards of a 7: new blooms, and then the phase in which the active player brings trouble.
+pub fn voyages_after_discards(mut s: Step, turn: Turn, dice: [u8; 2]) -> Phase {
+    let opened: Vec<u8> = []
+    for hex in 0..s.state.board.hexes.len().to_u8() {
+        if s.state.board.hexes[hex] is .Grove { blooms } && blooms < VOYAGES_BLOOMS_MOST {
+            s.state.board.hexes[hex] = .Grove(blooms + 1)
+            opened.push(hex)
+        }
+    }
+    if !opened.is_empty() { voyages_tell(mut s, .BloomsOpened(opened)) }
+    if s.state.expansion is .Some(part) && part is .Voyages { game, .. } && voyages_place_for_trouble(game, s.state.board.hexes, turn.active) { return voyages_phase(turn, .Trouble(dice)) }
+    .Main { turn, dice, trade: Trade.none() }
+}
+
+/// The turn goes on after the trouble.
+priv fn voyages_trouble_over(mut s: Step) {
+    let .Expansion { turn, phase } = s.state.phase else { return }
+    let .Voyages { phase: one } = phase else { return }
+    let dice = match one {
+        .Trouble { dice } => dice
+        .Raid { dice, .. } => dice
+    }
+    s.state.phase = .Main { turn, dice, trade: Trade.none() }
+}
+
+// ---- Fevers ----
+
+pub fn voyages_bring_fever_check(view: SeatView, game: VoyagesGame, hex: u8) -> Checks {
+    let hexes = view.public.board.hexes
+    if hex >= hexes.len() { return Checks { malformed_move: .Some("O-MOVE-1") } }
+    let fits = voyages_has_cures(game.scenario) && voyages_is_coast(hexes, hex) && !game.fevers.contains(hex)
+    // The rows of section 12 go from the top: the own ships come first.
+    Checks { illegal_target: if voyages_near_own(game, view.seat, hexes.len().to_u8(), hex) { .Some("R-VOY-125") } else { broken(!fits, "R-VOY-128") } }
+}
+
+/// Whether it is a land hex that touches charted sea.
+pub fn voyages_is_coast(hexes: [HexContent], hex: u8) -> bool {
+    if !(hexes[hex] is .Land { .. }) { return false }
+    for near in voyages_around(hexes.len().to_u8(), hex) {
+        if hexes[near] == .Sea { return true }
+    }
+    false
+}
+
+/// With too many of them the oldest one ends (R-VOY-128).
+pub fn voyages_bring_fever(mut s: Step, mut part: VoyagesPart, hex: u8) {
+    part.game.fevers.push(hex)
+    let ended: Option<u8> = .None
+    if part.game.fevers.len() > voyages_fevers_most(part.game.scenario, s.state.players.len()) {
+        ended = .Some(part.game.fevers[0])
+        let left: Vec<u8> = [part.game.fevers[i] for i in 1..part.game.fevers.len()]
+        part.game.fevers = left
+    }
+    voyages_tell(mut s, .FeverCame { seat: s.seat, hex, ended })
+    voyages_trouble_over(mut s)
+}
+
+// ---- Raiders ----
+
+pub fn voyages_move_raider_check(view: SeatView, game: VoyagesGame, raider: u8, hex: u8) -> Checks {
+    // A raider that no game has is malformed; one that this scenario does not have is only no target.
+    if hex >= view.public.board.hexes.len() || raider >= VOYAGES_RAIDERS_LARGE { return Checks { malformed_move: .Some("O-MOVE-1") } }
+    let there = raider < game.raiders.len() && view.public.board.hexes[hex] == .Sea && !voyages_raider_at(game, hex)
+    Checks { illegal_target: if !there { .Some("R-VOY-126") } else { broken(voyages_near_own(game, view.seat, view.public.board.hexes.len().to_u8(), hex), "R-VOY-125") } }
+}
+
+/// Moves it, and robs the only opponent there. With more of them it asks (R-VOY-127).
+pub fn voyages_move_raider(mut s: Step, mut part: VoyagesPart, raider: u8, hex: u8) {
+    let .Expansion { turn, phase } = s.state.phase else { return }
+    let .Voyages { phase: one } = phase else { return }
+    let .Trouble { dice } = one else { return }
+    voyages_tell(mut s, .RaiderMoved { seat: s.seat, raider, origin: part.game.raiders[raider].hex, hex })
+    part.game.raiders[raider].hex = .Some(hex)
+    let targets: Vec<u8> = [seat for seat in 0..s.state.seats() if seat != s.seat && voyages_touches(s.state.buildings, part.game, seat, hex) && !s.state.players[seat].resources.is_empty()]
+    if targets.len() > 1 {
+        s.state.phase = voyages_phase(turn, .Raid { dice, raider, targets })
+        return
+    }
+    if targets.len() == 1 { voyages_rob(mut s, mut part, raider, targets[0]) }
+    voyages_trouble_over(mut s)
+}
+
+/// One card, each equally likely, goes to the hoard (R-VOY-127).
+priv fn voyages_rob(mut s: Step, mut part: VoyagesPart, raider: u8, victim: u8) {
+    let hand = s.state.players[victim].resources
+    let kind = hand.nth(s.chance.draw(hand.total().to_u32()))
+    let card = cards_of(kind, 1)
+    s.state.players[victim].resources = hand.minus(card)
+    part.game.raiders[raider].hoard = part.game.raiders[raider].hoard.plus(card)
+    for resource in RESOURCE_ALL {
+        if resource.card() == kind { voyages_tell(mut s, .RaiderRobbed { raider, seat: victim, resource }) }
+    }
+    let hoard = part.game.raiders[raider].hoard
+    if hoard.total() < VOYAGES_HOARD_FULL { return }
+    s.state.supply = s.state.supply.plus(hoard)
+    part.game.raiders[raider] = VoyagesRaider { hex: .None, hoard: NO_CARDS }
+    voyages_tell(mut s, .HoardBuried { raider, hoard })
+}
+
+pub fn voyages_raid_check(view: SeatView, victim: u8) -> Checks {
+    if voyages_seen_phase(view.public) is .Some(phase) && phase is .Raid { targets, .. } { return Checks { illegal_target: broken(!targets.contains(victim), "R-VOY-127") } }
+    Checks {}
+}
+
+pub fn voyages_raid(mut s: Step, mut part: VoyagesPart, victim: u8) {
+    let .Expansion { phase, .. } = s.state.phase else { return }
+    let .Voyages { phase: one } = phase else { return }
+    let .Raid { raider, .. } = one else { return }
+    voyages_rob(mut s, mut part, raider, victim)
+    voyages_trouble_over(mut s)
+}
+
+pub fn voyages_chase_check(view: SeatView, game: VoyagesGame, ship: u8, raider: u8) -> Checks {
+    let ships = game.players[view.seat].ships
+    if raider >= VOYAGES_RAIDERS_LARGE { return Checks { malformed_move: .Some("O-MOVE-1") } }
+    if ship >= ships.len() || raider >= game.raiders.len() { return Checks { illegal_target: .Some("R-VOY-145") } }
+    let .Some(there) = game.raiders[raider].hex else { return Checks { illegal_target: .Some("R-VOY-145") } }
+    let near = ships[ship].hex == there || voyages_around(view.public.board.hexes.len().to_u8(), there).has(ships[ship].hex)
+    Checks { illegal_target: broken(!near || voyages_aboard(ships[ship], .Crew) == 0, "R-VOY-145") }
+}
+
+/// The crew is spent, and the hoard changes hands (R-VOY-145).
+pub fn voyages_chase(mut s: Step, mut part: VoyagesPart, ship: u8, raider: u8) {
+    voyages_unload(mut part, s.seat, ship, .Crew)
+    let hoard = part.game.raiders[raider].hoard
+    part.game.raiders[raider] = VoyagesRaider { hex: .None, hoard: NO_CARDS }
+    s.state.players[s.seat].resources = s.state.players[s.seat].resources.plus(hoard)
+    voyages_tell(mut s, .RaiderChased { seat: s.seat, ship, raider, hoard })
+}

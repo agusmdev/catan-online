@@ -55,6 +55,7 @@ function namesFor(node: string, level: Level): string[] {
 
 /** The files of the game by what is in them, in the order in which a player needs them. */
 const STAGES = [/^(terrain_|road|settlement|city|robber|token|die)/, /^sea(_large)?$/, /^table$/]
+const SEA = 1
 /** The water, the shore and the rim of the island of 5 and 6 players: only their games load it. */
 const LARGE = 'sea_large'
 const stageOf = ({ nodes }: ModelFile) =>
@@ -206,7 +207,9 @@ export class Models {
       this.tellSeen = resolve
     })
     const [island, ...others] = STAGES.map((_, stage) =>
-      filesFor(this.level, this.isLarge).filter(file => stageOf(file) === stage)
+      stage === SEA && this.ownLayer?.hasSea
+        ? []
+        : filesFor(this.level, this.isLarge).filter(file => stageOf(file) === stage)
     )
     const [seas, ...rest] = others
     const later = rest.flat()

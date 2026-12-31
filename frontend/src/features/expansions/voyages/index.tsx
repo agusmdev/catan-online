@@ -4,6 +4,7 @@ import { t } from '@/i18n/es'
 import type { IconName } from '@/lib/art'
 import type { Seat, VoyagesEvent } from '@/lib/engine/contract'
 import type { Expansion } from '../parts'
+import { Actions } from './Actions'
 import { PhaseButtons } from './PhaseButtons'
 import { describe } from './describe'
 import { cardsOf, isMinor, placeOf, soundOf } from './events'
@@ -11,10 +12,9 @@ import { flat } from './flat'
 import { Guide, RoomGuide } from './Guide'
 import { Layer } from './Layer'
 import { pieces } from './pieces'
-import { SCENARIOS } from './rules'
+import { hasMission, SCENARIOS } from './rules'
 import { ScenarioChoice } from './ScenarioChoice'
 import { SeatNote } from './SeatNote'
-import { SetSail } from './SetSail'
 import { Shop } from './Shop'
 import { pack } from './sounds'
 import { Status } from './Status'
@@ -24,51 +24,53 @@ const text = t.voyages
 const ICON: Record<VoyagesEvent['type'], IconName> = {
   wharf_built: 'voyages/wharf',
   ship_built: 'voyages/ship',
-  silver_paid: 'voyages/silver',
-  card_bought: 'voyages/silver',
   loaded: 'voyages/crate',
   thrown_away: 'voyages/crate',
-  sail_set: 'voyages/set-sail',
   sailed: 'voyages/ship',
-  hexes_charted: 'voyages/mission-charts',
-  wind_bought: 'voyages/fair-wind',
+  hex_charted: 'voyages/mission-charts',
   founded: 'voyages/settlers',
+  den_stormed: 'voyages/storm',
   crew_landed: 'voyages/crew',
-  den_fell: 'voyages/den',
   crate_given: 'voyages/village',
+  favour_used: 'voyages/favour',
   bloom_picked: 'voyages/bloom',
-  bloom_delivered: 'voyages/infirmary',
+  blooms_opened: 'voyages/grove',
+  cured: 'voyages/cure',
   raider_moved: 'voyages/raider',
+  raider_robbed: 'voyages/hoard',
+  hoard_buried: 'voyages/hoard',
   raider_chased: 'voyages/raider',
-  banner_taken: 'voyages/banner',
+  fever_came: 'voyages/fever',
 }
 
 function sentence(event: VoyagesEvent, who: (seat: Seat) => Who): string {
   const say = text.event
   switch (event.type) {
-    case 'silver_paid':
-      return say.silver_paid(event.paid.map(({ seat, silver }) => ({ who: who(seat), silver })))
-    case 'card_bought':
-      return say.card_bought(who(event.seat), event.resource)
     case 'loaded':
     case 'thrown_away':
       return say[event.type](who(event.seat), event.cargo)
-    case 'sailed':
-      return say.sailed(who(event.seat), event.toll)
-    case 'hexes_charted':
-      return say.hexes_charted(
+    case 'hex_charted':
+      return say.hex_charted(who(event.seat), event.content)
+    case 'den_stormed':
+      return say.den_stormed(
         who(event.seat),
-        event.hexes.map(({ content }) => content),
-        event.silver
+        event.loser === null ? null : who(event.loser),
+        event.crews
       )
-    case 'den_fell':
-      return say.den_fell(event.winners.map(({ seat, steps }) => ({ who: who(seat), steps })))
     case 'crate_given':
-      return say.crate_given(who(event.seat), event.people, event.befriended)
+      return say.crate_given(who(event.seat), event.people, event.wants)
+    case 'favour_used':
+      return say.favour_used(who(event.seat), event.people, event.cards)
+    case 'blooms_opened':
+      return say.blooms_opened(event.hexes.length)
+    case 'cured':
+      return say.cured(who(event.seat), event.steps)
+    case 'raider_robbed':
+      return say.raider_robbed(who(event.seat), event.resource)
+    case 'hoard_buried':
+      return say.hoard_buried(event.hoard)
     case 'raider_chased':
-      return say.raider_chased(who(event.seat), event.driven_off)
-    case 'banner_taken':
-      return say.banner_taken(who(event.seat), event.mission)
+      return say.raider_chased(who(event.seat), event.hoard)
     default:
       return say[event.type](who(event.seat))
   }
@@ -88,23 +90,38 @@ export const voyages: Expansion<'voyages'> = {
       const targets = phase.targets.filter(seat => seat !== me).map(seat => names[seat])
       return { own: text.prompt.raid.own(targets), other: text.prompt.raid.other(active) }
     }
-    const { own, other } = text.prompt[phase.type]
+    const { raiders, scenario } =
+      view.expansion?.type === 'voyages'
+        ? view.expansion.game
+        : { raiders: [], scenario: 'first_light' as const }
+    const kind =
+      raiders.length === 0 ? 'fever' : hasMission(scenario, 'cures') ? 'trouble' : 'raider'
+    const { own, other } = text.prompt[kind]
     return { own, other: other(active) }
   },
   setupPrompt(phase, names) {
-    if (phase.round === 2) return null
-    const { own, other } = text.prompt[phase.type]
+    const isFirst = phase.round === 1
+    const kind =
+      phase.type === 'setup_settlement'
+        ? isFirst
+          ? 'setup_settlement'
+          : 'home'
+        : isFirst
+          ? 'first_road'
+          : 'setup_road'
+    const { own, other } = text.prompt[kind]
     return { own, other: other(names[phase.active]) }
   },
   sentence: ({ event }, who) => sentence(event, who),
-  actor: ({ event }) => (event.type === 'silver_paid' ? null : event.seat),
+  actor: ({ event }) => ('seat' in event ? event.seat : null),
   EventIcon: ({ event: { event } }) => <SheetIcon name={ICON[event.type]} />,
-  mayEndTurn: ({ phase }) => phase.type === 'voyage',
   Buttons: PhaseButtons,
-  MainButtons: SetSail,
+  hasButtons: ({ phase }) => phase.type === 'raid',
+  MainButtons: Actions,
   Shop,
   SeatNote,
   hasBaseExtras: false,
+  hasLongestRoad: true,
   pieces,
   Layer,
   flat,
@@ -116,4 +133,9 @@ export const voyages: Expansion<'voyages'> = {
   cardsOf: ({ event }) => cardsOf(event),
   isMinor: ({ event }) => isMinor(event),
   sound: { pack, of: ({ event }) => soundOf(event) },
+  Layer3D: {
+    files: ['voyages', 'voyages_sea', 'voyages_shore'],
+    hasSea: true,
+    load: () => import('./Scene3D').then(module => module.scene),
+  },
 }

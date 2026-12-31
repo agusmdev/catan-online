@@ -144,16 +144,18 @@ def export(shapes, pictures, draft, family):
         export_normals=True, export_texcoords=True, export_tangents=False, export_animations=False,
         export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_active_vertex_color_when_no_material=False,
     )
-    (out / "family.json").write_text(json.dumps(dict(family=family, size=SIZES[family] // (2 if draft else 1), doubleSided=False, limitKB=None, lowApart=family == "mareas_sea", draft=draft)))
+    (out / "family.json").write_text(json.dumps(dict(family=family, size=SIZES[family] // (2 if draft else 1), doubleSided=False, limitKB=None, lowApart=family in OPEN, draft=draft)))
 
 
-# Side of the atlas. The boards of Mareas are seen from further away, and are loaded on top of `sea`.
-SIZES = {"sea": 2048, "sea_large": 2048, "mareas_sea": 1024}
+# Side of the atlas. The boards of expansions are seen from further away, and those of Mareas are loaded on top of `sea`.
+SIZES = {"sea": 2048, "sea_large": 2048, "mareas_sea": 1024, "voyages_sea": 1024}
+# Families with nothing but open water and its rim: the end of the names of their nodes, and the frame in coast.py.
+OPEN = {"mareas_sea": {f"mareas_{size}": size for size in coast.MAREAS}, "voyages_sea": {size: size for size in coast.VOYAGES}}
 
 
 def main(family="sea"):
     """`sea_large`: only the water, the shore and the rim of the island of 5 and 6 players: ../sea_large/build.py.
-    `mareas_sea`: only the water and the rim of the two boards of Mareas: ../mareas_sea/build.py."""
+    `mareas_sea`, `voyages_sea`: only the water and the rim of the two boards of an expansion: ../mareas_sea/build.py."""
     p = argparse.ArgumentParser()
     p.add_argument("family", nargs="?")
     p.add_argument("--draft", action="store_true")
@@ -185,12 +187,12 @@ def main(family="sea"):
         for tail, lo in (("", False), ("_low", True)):
             make |= {f"coast_large{tail}": lambda lo=lo: coast.coast(lo), f"frame_large{tail}": lambda lo=lo: coast.frame(lo)}
         make = {"sea_large": coast.sea} | make
-    if family == "mareas_sea":
+    if family in OPEN:
         make = {}
-        for size in coast.MAREAS:
-            make[f"sea_mareas_{size}"] = lambda size=size: coast.open_sea(size)
+        for name, size in OPEN[family].items():
+            make[f"sea_{name}"] = lambda size=size: coast.open_sea(size)
             for tail, lo in (("", False), ("_low", True)):
-                make[f"frame_mareas_{size}{tail}"] = lambda size=size, lo=lo: coast.frame(lo, coast.mareas_corner(size), cuts=1, petals=16)
+                make[f"frame_{name}{tail}"] = lambda size=size, lo=lo: coast.frame(lo, coast.mareas_corner(size), cuts=1, petals=16)
     shapes = {}
     for name, f in make.items():
         s = shapes[name] = f()
@@ -207,7 +209,7 @@ def main(family="sea"):
         print("SPOTS", *(tuple(round(v, 2) for v in p) for p in coast.quiet_spots()))
     if a.check:
         return
-    if family == "mareas_sea":
+    if family in OPEN:
         pictures = only(pictures, {"water", "braid", "rope", "oak", "gilt"})
     if not a.shot:
         export(shapes, pictures, a.draft or bool(a.only), family)

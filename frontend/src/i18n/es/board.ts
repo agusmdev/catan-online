@@ -179,6 +179,8 @@ export const board = (terms: Terms) => {
         empty: 'Vacío',
         voyagesSmall: 'Barcos, 4 jugadores',
         voyagesLarge: 'Barcos, 6 jugadores',
+        voyagesFull: 'Barcos, 6 jugadores, llena',
+        voyagesFullSmall: 'Barcos, 4 jugadores, llena',
       },
       offer: 'Elegir',
       offers: { none: 'Nada', corners: 'Esquinas', edges: 'Bordes', hexes: 'Terrenos' },

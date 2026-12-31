@@ -116,9 +116,9 @@ pub fn CaravanasVariants.write(v: CaravanasVariants, mut w: std.bytes.Bytes) {
 pub fn VoyagesScenario.code(v: VoyagesScenario) -> str {
     match v {
         .FirstLight => "first_light"
-        .Watchfires => "watchfires"
         .MoonGardens => "moon_gardens"
         .FourHearths => "four_hearths"
+        .Watchfires => "watchfires"
         .WholeHorizon => "whole_horizon"
     }
 }
@@ -246,19 +246,21 @@ pub fn HexContent.write(v: HexContent, mut w: std.bytes.Bytes) {
         .Uncharted => {
             w.push_str("{\"type\":\"uncharted\"}")
         }
-        .Den { terrain, number, strength, crews } => {
+        .Den { terrain, number, holder, crews } => {
             w.push_str("{\"type\":\"den\",\"terrain\":")
             terrain.write(mut w)
             w.push_str(",\"number\":")
             w.push_u64(number.to_u64())
-            w.push_str(",\"strength\":")
-            w.push_u64(strength.to_u64())
-            w.push_str(",\"crews\":[")
-            for i_0 in 0..crews.len() {
-                if i_0 > 0 { w.push_byte(',') }
-                w.push_u64(crews[i_0].to_u64())
+            w.push_str(",\"holder\":")
+            match holder {
+                .None => w.push_str("null")
+                .Some(some_0) => {
+                    w.push_u64(some_0.to_u64())
+                }
             }
-            w.push_str("]}")
+            w.push_str(",\"crews\":")
+            w.push_u64(crews.to_u64())
+            w.push_str("}")
         }
         .Village { people, wants } => {
             w.push_str("{\"type\":\"village\",\"people\":")
@@ -271,9 +273,6 @@ pub fn HexContent.write(v: HexContent, mut w: std.bytes.Bytes) {
             w.push_str("{\"type\":\"grove\",\"blooms\":")
             w.push_u64(blooms.to_u64())
             w.push_str("}")
-        }
-        .Infirmary => {
-            w.push_str("{\"type\":\"infirmary\"}")
         }
     }
 }
@@ -796,53 +795,30 @@ pub fn CaravanasGiftOwed.write(v: CaravanasGiftOwed, mut w: std.bytes.Bytes) {
 
 pub fn VoyagesPhase.write(v: VoyagesPhase, mut w: std.bytes.Bytes) {
     match v {
-        .MoveRaider { dice } => {
-            w.push_str("{\"type\":\"move_raider\",\"dice\":[")
+        .Trouble { dice } => {
+            w.push_str("{\"type\":\"trouble\",\"dice\":[")
             for i_0 in 0..dice.len() {
                 if i_0 > 0 { w.push_byte(',') }
                 w.push_u64(dice[i_0].to_u64())
             }
             w.push_str("]}")
         }
-        .Raid { dice, targets } => {
+        .Raid { dice, raider, targets } => {
             w.push_str("{\"type\":\"raid\",\"dice\":[")
             for i_0 in 0..dice.len() {
                 if i_0 > 0 { w.push_byte(',') }
                 w.push_u64(dice[i_0].to_u64())
             }
-            w.push_str("],\"targets\":[")
+            w.push_str("],\"raider\":")
+            w.push_u64(raider.to_u64())
+            w.push_str(",\"targets\":[")
             for i_0 in 0..targets.len() {
                 if i_0 > 0 { w.push_byte(',') }
                 w.push_u64(targets[i_0].to_u64())
             }
             w.push_str("]}")
         }
-        .Voyage { dice, ships } => {
-            w.push_str("{\"type\":\"voyage\",\"dice\":[")
-            for i_0 in 0..dice.len() {
-                if i_0 > 0 { w.push_byte(',') }
-                w.push_u64(dice[i_0].to_u64())
-            }
-            w.push_str("],\"ships\":[")
-            for i_0 in 0..ships.len() {
-                if i_0 > 0 { w.push_byte(',') }
-                ships[i_0].write(mut w)
-            }
-            w.push_str("]}")
-        }
     }
-}
-
-pub fn VoyagesSailing.write(v: VoyagesSailing, mut w: std.bytes.Bytes) {
-    w.push_str("{\"movement\":")
-    w.push_u64(v.movement.to_u64())
-    w.push_str(",\"fair_wind\":")
-    w.push_str(if v.fair_wind { "true" } else { "false" })
-    w.push_str(",\"chased\":")
-    w.push_str(if v.chased { "true" } else { "false" })
-    w.push_str(",\"stopped\":")
-    w.push_str(if v.stopped { "true" } else { "false" })
-    w.push_str("}")
 }
 
 pub fn MurallasPhase.write(v: MurallasPhase, mut w: std.bytes.Bytes) {
@@ -1266,35 +1242,33 @@ pub fn VoyagesGame.write(v: VoyagesGame, mut w: std.bytes.Bytes) {
         if i_0 > 0 { w.push_byte(',') }
         v.players[i_0].write(mut w)
     }
-    w.push_str("],\"banners\":")
-    v.banners.write(mut w)
-    w.push_str(",\"raiders\":[")
+    w.push_str("],\"raiders\":[")
     for i_0 in 0..v.raiders.len() {
         if i_0 > 0 { w.push_byte(',') }
-        match v.raiders[i_0] {
-            .None => w.push_str("null")
-            .Some(some_1) => {
-                w.push_u64(some_1.to_u64())
-            }
-        }
+        v.raiders[i_0].write(mut w)
     }
-    w.push_str("],\"cards_bought\":")
-    w.push_u64(v.cards_bought.to_u64())
-    w.push_str("}")
+    w.push_str("],\"fevers\":[")
+    for i_0 in 0..v.fevers.len() {
+        if i_0 > 0 { w.push_byte(',') }
+        w.push_u64(v.fevers[i_0].to_u64())
+    }
+    w.push_str("]}")
 }
 
 pub fn VoyagesPlayer.write(v: VoyagesPlayer, mut w: std.bytes.Bytes) {
-    w.push_str("{\"silver\":")
-    w.push_u64(v.silver.to_u64())
-    w.push_str(",\"ships\":[")
+    w.push_str("{\"ships\":[")
     for i_0 in 0..v.ships.len() {
         if i_0 > 0 { w.push_byte(',') }
         v.ships[i_0].write(mut w)
     }
-    w.push_str("],\"steps\":")
-    v.steps.write(mut w)
+    w.push_str("],\"charts\":")
+    w.push_u64(v.charts.to_u64())
+    w.push_str(",\"cures\":")
+    w.push_u64(v.cures.to_u64())
     w.push_str(",\"crates\":")
     v.crates.write(mut w)
+    w.push_str(",\"favours\":")
+    v.favours.write(mut w)
     w.push_str("}")
 }
 
@@ -1306,7 +1280,9 @@ pub fn VoyagesShip.write(v: VoyagesShip, mut w: std.bytes.Bytes) {
         if i_0 > 0 { w.push_byte(',') }
         v.cargo[i_0].write(mut w)
     }
-    w.push_str("]}")
+    w.push_str("],\"sailed\":")
+    w.push_u64(v.sailed.to_u64())
+    w.push_str("}")
 }
 
 pub fn VoyagesCargo.write(v: VoyagesCargo, mut w: std.bytes.Bytes) {
@@ -1328,18 +1304,6 @@ pub fn VoyagesCargo.write(v: VoyagesCargo, mut w: std.bytes.Bytes) {
     }
 }
 
-pub fn VoyagesSteps.write(v: VoyagesSteps, mut w: std.bytes.Bytes) {
-    w.push_str("{\"charts\":")
-    w.push_u64(v.by[0].to_u64())
-    w.push_str(",\"dens\":")
-    w.push_u64(v.by[1].to_u64())
-    w.push_str(",\"blooms\":")
-    w.push_u64(v.by[2].to_u64())
-    w.push_str(",\"trust\":")
-    w.push_u64(v.by[3].to_u64())
-    w.push_str("}")
-}
-
 pub fn VoyagesCrates.write(v: VoyagesCrates, mut w: std.bytes.Bytes) {
     w.push_str("{\"nerevi\":")
     w.push_u64(v.by[0].to_u64())
@@ -1352,35 +1316,28 @@ pub fn VoyagesCrates.write(v: VoyagesCrates, mut w: std.bytes.Bytes) {
     w.push_str("}")
 }
 
-pub fn VoyagesBanners.write(v: VoyagesBanners, mut w: std.bytes.Bytes) {
-    w.push_str("{\"charts\":")
-    match v.by[0] {
+pub fn VoyagesFavours.write(v: VoyagesFavours, mut w: std.bytes.Bytes) {
+    w.push_str("{\"nerevi\":")
+    w.push_u64(v.by[0].to_u64())
+    w.push_str(",\"oskani\":")
+    w.push_u64(v.by[1].to_u64())
+    w.push_str(",\"veluma\":")
+    w.push_u64(v.by[2].to_u64())
+    w.push_str(",\"tirrun\":")
+    w.push_u64(v.by[3].to_u64())
+    w.push_str("}")
+}
+
+pub fn VoyagesRaider.write(v: VoyagesRaider, mut w: std.bytes.Bytes) {
+    w.push_str("{\"hex\":")
+    match v.hex {
         .None => w.push_str("null")
         .Some(some_0) => {
             w.push_u64(some_0.to_u64())
         }
     }
-    w.push_str(",\"dens\":")
-    match v.by[1] {
-        .None => w.push_str("null")
-        .Some(some_0) => {
-            w.push_u64(some_0.to_u64())
-        }
-    }
-    w.push_str(",\"blooms\":")
-    match v.by[2] {
-        .None => w.push_str("null")
-        .Some(some_0) => {
-            w.push_u64(some_0.to_u64())
-        }
-    }
-    w.push_str(",\"trust\":")
-    match v.by[3] {
-        .None => w.push_str("null")
-        .Some(some_0) => {
-            w.push_u64(some_0.to_u64())
-        }
-    }
+    w.push_str(",\"hoard\":")
+    v.hoard.write(mut w)
     w.push_str("}")
 }
 
@@ -1946,14 +1903,6 @@ pub fn VoyagesMove.write(v: VoyagesMove, mut w: std.bytes.Bytes) {
             cargo.write(mut w)
             w.push_str("}")
         }
-        .BuyCard { resource } => {
-            w.push_str("{\"type\":\"buy_card\",\"resource\":")
-            resource.write(mut w)
-            w.push_str("}")
-        }
-        .SetSail => {
-            w.push_str("{\"type\":\"set_sail\"}")
-        }
         .Sail { ship, hex } => {
             w.push_str("{\"type\":\"sail\",\"ship\":")
             w.push_u64(ship.to_u64())
@@ -1961,9 +1910,11 @@ pub fn VoyagesMove.write(v: VoyagesMove, mut w: std.bytes.Bytes) {
             w.push_u64(hex.to_u64())
             w.push_str("}")
         }
-        .FairWind { ship } => {
-            w.push_str("{\"type\":\"fair_wind\",\"ship\":")
+        .Chart { ship, hex } => {
+            w.push_str("{\"type\":\"chart\",\"ship\":")
             w.push_u64(ship.to_u64())
+            w.push_str(",\"hex\":")
+            w.push_u64(hex.to_u64())
             w.push_str("}")
         }
         .Found { ship, corner } => {
@@ -1971,6 +1922,11 @@ pub fn VoyagesMove.write(v: VoyagesMove, mut w: std.bytes.Bytes) {
             w.push_u64(ship.to_u64())
             w.push_str(",\"corner\":")
             w.push_u64(corner.to_u64())
+            w.push_str("}")
+        }
+        .Storm { hex } => {
+            w.push_str("{\"type\":\"storm\",\"hex\":")
+            w.push_u64(hex.to_u64())
             w.push_str("}")
         }
         .LandCrew { ship, hex } => {
@@ -1994,9 +1950,11 @@ pub fn VoyagesMove.write(v: VoyagesMove, mut w: std.bytes.Bytes) {
             w.push_u64(hex.to_u64())
             w.push_str("}")
         }
-        .DeliverBloom { ship } => {
-            w.push_str("{\"type\":\"deliver_bloom\",\"ship\":")
+        .Cure { ship, hex } => {
+            w.push_str("{\"type\":\"cure\",\"ship\":")
             w.push_u64(ship.to_u64())
+            w.push_str(",\"hex\":")
+            w.push_u64(hex.to_u64())
             w.push_str("}")
         }
         .Chase { ship, raider } => {
@@ -2006,10 +1964,37 @@ pub fn VoyagesMove.write(v: VoyagesMove, mut w: std.bytes.Bytes) {
             w.push_u64(raider.to_u64())
             w.push_str("}")
         }
+        .AskNerevi { ship } => {
+            w.push_str("{\"type\":\"ask_nerevi\",\"ship\":")
+            w.push_u64(ship.to_u64())
+            w.push_str("}")
+        }
+        .AskOskani { ship, resource } => {
+            w.push_str("{\"type\":\"ask_oskani\",\"ship\":")
+            w.push_u64(ship.to_u64())
+            w.push_str(",\"resource\":")
+            resource.write(mut w)
+            w.push_str("}")
+        }
+        .AskVeluma { resource } => {
+            w.push_str("{\"type\":\"ask_veluma\",\"resource\":")
+            resource.write(mut w)
+            w.push_str("}")
+        }
+        .AskTirrun { hex } => {
+            w.push_str("{\"type\":\"ask_tirrun\",\"hex\":")
+            w.push_u64(hex.to_u64())
+            w.push_str("}")
+        }
         .MoveRaider { raider, hex } => {
             w.push_str("{\"type\":\"move_raider\",\"raider\":")
             w.push_u64(raider.to_u64())
             w.push_str(",\"hex\":")
+            w.push_u64(hex.to_u64())
+            w.push_str("}")
+        }
+        .BringFever { hex } => {
+            w.push_str("{\"type\":\"bring_fever\",\"hex\":")
             w.push_u64(hex.to_u64())
             w.push_str("}")
         }
@@ -2861,21 +2846,6 @@ pub fn VoyagesEvent.write(v: VoyagesEvent, mut w: std.bytes.Bytes) {
             source.write(mut w)
             w.push_str("}")
         }
-        .SilverPaid { paid } => {
-            w.push_str("{\"type\":\"silver_paid\",\"paid\":[")
-            for i_0 in 0..paid.len() {
-                if i_0 > 0 { w.push_byte(',') }
-                paid[i_0].write(mut w)
-            }
-            w.push_str("]}")
-        }
-        .CardBought { seat, resource } => {
-            w.push_str("{\"type\":\"card_bought\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"resource\":")
-            resource.write(mut w)
-            w.push_str("}")
-        }
         .Loaded { seat, ship, cargo } => {
             w.push_str("{\"type\":\"loaded\",\"seat\":")
             w.push_u64(seat.to_u64())
@@ -2894,12 +2864,7 @@ pub fn VoyagesEvent.write(v: VoyagesEvent, mut w: std.bytes.Bytes) {
             cargo.write(mut w)
             w.push_str("}")
         }
-        .SailSet { seat } => {
-            w.push_str("{\"type\":\"sail_set\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str("}")
-        }
-        .Sailed { seat, ship, way, toll } => {
+        .Sailed { seat, ship, way } => {
             w.push_str("{\"type\":\"sailed\",\"seat\":")
             w.push_u64(seat.to_u64())
             w.push_str(",\"ship\":")
@@ -2909,29 +2874,15 @@ pub fn VoyagesEvent.write(v: VoyagesEvent, mut w: std.bytes.Bytes) {
                 if i_0 > 0 { w.push_byte(',') }
                 w.push_u64(way[i_0].to_u64())
             }
-            w.push_str("],\"toll\":")
-            w.push_u64(toll.to_u64())
-            w.push_str("}")
+            w.push_str("]}")
         }
-        .HexesCharted { seat, ship, hexes, silver } => {
-            w.push_str("{\"type\":\"hexes_charted\",\"seat\":")
+        .HexCharted { seat, hex, content } => {
+            w.push_str("{\"type\":\"hex_charted\",\"seat\":")
             w.push_u64(seat.to_u64())
-            w.push_str(",\"ship\":")
-            w.push_u64(ship.to_u64())
-            w.push_str(",\"hexes\":[")
-            for i_0 in 0..hexes.len() {
-                if i_0 > 0 { w.push_byte(',') }
-                hexes[i_0].write(mut w)
-            }
-            w.push_str("],\"silver\":")
-            w.push_u64(silver.to_u64())
-            w.push_str("}")
-        }
-        .WindBought { seat, ship } => {
-            w.push_str("{\"type\":\"wind_bought\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"ship\":")
-            w.push_u64(ship.to_u64())
+            w.push_str(",\"hex\":")
+            w.push_u64(hex.to_u64())
+            w.push_str(",\"content\":")
+            content.write(mut w)
             w.push_str("}")
         }
         .Founded { seat, ship, corner } => {
@@ -2943,6 +2894,24 @@ pub fn VoyagesEvent.write(v: VoyagesEvent, mut w: std.bytes.Bytes) {
             w.push_u64(corner.to_u64())
             w.push_str("}")
         }
+        .DenStormed { seat, hex, loser, spent, crews } => {
+            w.push_str("{\"type\":\"den_stormed\",\"seat\":")
+            w.push_u64(seat.to_u64())
+            w.push_str(",\"hex\":")
+            w.push_u64(hex.to_u64())
+            w.push_str(",\"loser\":")
+            match loser {
+                .None => w.push_str("null")
+                .Some(some_0) => {
+                    w.push_u64(some_0.to_u64())
+                }
+            }
+            w.push_str(",\"spent\":")
+            w.push_u64(spent.to_u64())
+            w.push_str(",\"crews\":")
+            w.push_u64(crews.to_u64())
+            w.push_str("}")
+        }
         .CrewLanded { seat, ship, hex } => {
             w.push_str("{\"type\":\"crew_landed\",\"seat\":")
             w.push_u64(seat.to_u64())
@@ -2952,19 +2921,7 @@ pub fn VoyagesEvent.write(v: VoyagesEvent, mut w: std.bytes.Bytes) {
             w.push_u64(hex.to_u64())
             w.push_str("}")
         }
-        .DenFell { seat, hex, winners } => {
-            w.push_str("{\"type\":\"den_fell\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"hex\":")
-            w.push_u64(hex.to_u64())
-            w.push_str(",\"winners\":[")
-            for i_0 in 0..winners.len() {
-                if i_0 > 0 { w.push_byte(',') }
-                winners[i_0].write(mut w)
-            }
-            w.push_str("]}")
-        }
-        .CrateGiven { seat, ship, hex, people, befriended } => {
+        .CrateGiven { seat, ship, hex, people, is_first, wants } => {
             w.push_str("{\"type\":\"crate_given\",\"seat\":")
             w.push_u64(seat.to_u64())
             w.push_str(",\"ship\":")
@@ -2973,8 +2930,26 @@ pub fn VoyagesEvent.write(v: VoyagesEvent, mut w: std.bytes.Bytes) {
             w.push_u64(hex.to_u64())
             w.push_str(",\"people\":")
             people.write(mut w)
-            w.push_str(",\"befriended\":")
-            w.push_str(if befriended { "true" } else { "false" })
+            w.push_str(",\"is_first\":")
+            w.push_str(if is_first { "true" } else { "false" })
+            w.push_str(",\"wants\":")
+            wants.write(mut w)
+            w.push_str("}")
+        }
+        .FavourUsed { seat, people, ship, cards } => {
+            w.push_str("{\"type\":\"favour_used\",\"seat\":")
+            w.push_u64(seat.to_u64())
+            w.push_str(",\"people\":")
+            people.write(mut w)
+            w.push_str(",\"ship\":")
+            match ship {
+                .None => w.push_str("null")
+                .Some(some_0) => {
+                    w.push_u64(some_0.to_u64())
+                }
+            }
+            w.push_str(",\"cards\":")
+            cards.write(mut w)
             w.push_str("}")
         }
         .BloomPicked { seat, ship, hex } => {
@@ -2986,13 +2961,23 @@ pub fn VoyagesEvent.write(v: VoyagesEvent, mut w: std.bytes.Bytes) {
             w.push_u64(hex.to_u64())
             w.push_str("}")
         }
-        .BloomDelivered { seat, ship, silver } => {
-            w.push_str("{\"type\":\"bloom_delivered\",\"seat\":")
+        .BloomsOpened { hexes } => {
+            w.push_str("{\"type\":\"blooms_opened\",\"hexes\":[")
+            for i_0 in 0..hexes.len() {
+                if i_0 > 0 { w.push_byte(',') }
+                w.push_u64(hexes[i_0].to_u64())
+            }
+            w.push_str("]}")
+        }
+        .Cured { seat, ship, hex, steps } => {
+            w.push_str("{\"type\":\"cured\",\"seat\":")
             w.push_u64(seat.to_u64())
             w.push_str(",\"ship\":")
             w.push_u64(ship.to_u64())
-            w.push_str(",\"silver\":")
-            w.push_u64(silver.to_u64())
+            w.push_str(",\"hex\":")
+            w.push_u64(hex.to_u64())
+            w.push_str(",\"steps\":")
+            w.push_u64(steps.to_u64())
             w.push_str("}")
         }
         .RaiderMoved { seat, raider, origin, hex } => {
@@ -3011,28 +2996,45 @@ pub fn VoyagesEvent.write(v: VoyagesEvent, mut w: std.bytes.Bytes) {
             w.push_u64(hex.to_u64())
             w.push_str("}")
         }
-        .RaiderChased { seat, ship, raider, die, total, driven_off, silver } => {
+        .RaiderRobbed { raider, seat, resource } => {
+            w.push_str("{\"type\":\"raider_robbed\",\"raider\":")
+            w.push_u64(raider.to_u64())
+            w.push_str(",\"seat\":")
+            w.push_u64(seat.to_u64())
+            w.push_str(",\"resource\":")
+            resource.write(mut w)
+            w.push_str("}")
+        }
+        .HoardBuried { raider, hoard } => {
+            w.push_str("{\"type\":\"hoard_buried\",\"raider\":")
+            w.push_u64(raider.to_u64())
+            w.push_str(",\"hoard\":")
+            hoard.write(mut w)
+            w.push_str("}")
+        }
+        .RaiderChased { seat, ship, raider, hoard } => {
             w.push_str("{\"type\":\"raider_chased\",\"seat\":")
             w.push_u64(seat.to_u64())
             w.push_str(",\"ship\":")
             w.push_u64(ship.to_u64())
             w.push_str(",\"raider\":")
             w.push_u64(raider.to_u64())
-            w.push_str(",\"die\":")
-            w.push_u64(die.to_u64())
-            w.push_str(",\"total\":")
-            w.push_u64(total.to_u64())
-            w.push_str(",\"driven_off\":")
-            w.push_str(if driven_off { "true" } else { "false" })
-            w.push_str(",\"silver\":")
-            w.push_u64(silver.to_u64())
+            w.push_str(",\"hoard\":")
+            hoard.write(mut w)
             w.push_str("}")
         }
-        .BannerTaken { seat, mission } => {
-            w.push_str("{\"type\":\"banner_taken\",\"seat\":")
+        .FeverCame { seat, hex, ended } => {
+            w.push_str("{\"type\":\"fever_came\",\"seat\":")
             w.push_u64(seat.to_u64())
-            w.push_str(",\"mission\":")
-            mission.write(mut w)
+            w.push_str(",\"hex\":")
+            w.push_u64(hex.to_u64())
+            w.push_str(",\"ended\":")
+            match ended {
+                .None => w.push_str("null")
+                .Some(some_0) => {
+                    w.push_u64(some_0.to_u64())
+                }
+            }
             w.push_str("}")
         }
     }
@@ -3046,45 +3048,6 @@ pub fn VoyagesSource.code(v: VoyagesSource) -> str {
 }
 
 pub fn VoyagesSource.write(v: VoyagesSource, mut w: std.bytes.Bytes) {
-    w.push_byte('"')
-    w.push_str(v.code())
-    w.push_byte('"')
-}
-
-pub fn VoyagesSilver.write(v: VoyagesSilver, mut w: std.bytes.Bytes) {
-    w.push_str("{\"seat\":")
-    w.push_u64(v.seat.to_u64())
-    w.push_str(",\"silver\":")
-    w.push_u64(v.silver.to_u64())
-    w.push_str("}")
-}
-
-pub fn VoyagesCharted.write(v: VoyagesCharted, mut w: std.bytes.Bytes) {
-    w.push_str("{\"hex\":")
-    w.push_u64(v.hex.to_u64())
-    w.push_str(",\"content\":")
-    v.content.write(mut w)
-    w.push_str("}")
-}
-
-pub fn VoyagesStepsWon.write(v: VoyagesStepsWon, mut w: std.bytes.Bytes) {
-    w.push_str("{\"seat\":")
-    w.push_u64(v.seat.to_u64())
-    w.push_str(",\"steps\":")
-    w.push_u64(v.steps.to_u64())
-    w.push_str("}")
-}
-
-pub fn VoyagesMission.code(v: VoyagesMission) -> str {
-    match v {
-        .Charts => "charts"
-        .Dens => "dens"
-        .Blooms => "blooms"
-        .Trust => "trust"
-    }
-}
-
-pub fn VoyagesMission.write(v: VoyagesMission, mut w: std.bytes.Bytes) {
     w.push_byte('"')
     w.push_str(v.code())
     w.push_byte('"')

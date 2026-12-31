@@ -1,4 +1,7 @@
 {
   "type": "expansion",
-  "event": {"type": "voyages", "event": {"type": "sailed", "seat": 1, "ship": 0, "way": [31, 22], "toll": 0}}
+  "event": {
+    "type": "voyages",
+    "event": {"type": "sailed", "seat": 2, "ship": 0, "way": [7, 8, 9, 10, 11, 19, 28]}
+  }
 }

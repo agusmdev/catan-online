@@ -55,7 +55,7 @@ priv fn order_phase_allows(phase: ViewPhase, kind: MoveKind) -> bool {
         .MoveRobber => phase is .MoveRobber { .. }
         .Steal => phase is .Steal { .. }
         .BuildRoad | .BuildSettlement | .BuildCity | .BuyDevelopment | .TradeSupply => phase is .Main { .. }
-        .EndTurn => phase is .Main { .. } || expansion_may_end_turn(phase)
+        .EndTurn => phase is .Main { .. }
         .OfferTrade | .CancelOffer | .ConfirmTrade => phase is .Main { .. }
         .AcceptTrade | .DeclineTrade | .ProposeTrade | .WithdrawProposal => phase is .Main { .. }
         .Expansion => false

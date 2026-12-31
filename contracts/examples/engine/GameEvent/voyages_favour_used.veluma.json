@@ -1,0 +1,13 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "voyages",
+    "event": {
+      "type": "favour_used",
+      "seat": 1,
+      "people": "veluma",
+      "ship": null,
+      "cards": {"wood": 2, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}
+    }
+  }
+}

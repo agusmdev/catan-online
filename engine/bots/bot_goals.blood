@@ -22,8 +22,8 @@ pub fn bot_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
     sites.sort_by_key(|g| 0 - g.value * 12 / (12 + g.roads.to_i64() * 4))
     sites.truncate(BOT_SITES)
     let cities: Vec<BotGoal> = []
-    let extras = expansion_has_base_extra(view.public.choice(), .LongestRoad)
-    if me.cities_left > 0 && extras {
+    let has_cities = expansion_has_piece(view.public.choice(), .City)
+    if me.cities_left > 0 && has_cities {
         for corner in 0..corners_on(b.frame) {
             if b.buildings[corner] != .Some(Building { seat: b.seat, piece: .Settlement }) { continue }
             let city = bot_goal_city(b, corner, speed)
@@ -44,7 +44,7 @@ pub fn bot_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
         }
     }
     // A city on a settlement still to be built.
-    if me.cities_left > 0 && extras && !b.style.beginner {
+    if me.cities_left > 0 && has_cities && !b.style.beginner {
         for i in 0..std.num.min(sites.len(), 2) {
             if sites[i].aim is .Settlement { corner } {
                 let city = bot_goal_city(b, corner, speed)
@@ -56,7 +56,7 @@ pub fn bot_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
     }
     for city in cities { goals.push(city) }
     if view.public.deck_cards > 0 { goals.push(bot_goal_development(b, view)) }
-    if extras && !b.style.beginner && bot_route_goal(b, view) is .Some(route) { goals.push(route) }
+    if expansion_has_base_extra(view.public.choice(), .LongestRoad) && !b.style.beginner && bot_route_goal(b, view) is .Some(route) { goals.push(route) }
     for goal in expansion_goals(b, view) { goals.push(goal) }
     if b.style.beginner {
         // A beginner has favourites.

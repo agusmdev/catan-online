@@ -1,0 +1,4 @@
+{
+  "type": "expansion",
+  "move": {"type": "voyages", "move": {"type": "ask_oskani", "ship": 0, "resource": "ore"}}
+}

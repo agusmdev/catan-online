@@ -1,13 +1,7 @@
 import { t } from '@/i18n/es'
-import type {
-  DenHex,
-  GroveHex,
-  InfirmaryHex,
-  UnchartedHex,
-  VillageHex,
-} from '@/lib/engine/contract'
+import type { DenHex, GroveHex, UnchartedHex, VillageHex } from '@/lib/engine/contract'
 
-export type VoyagesHex = UnchartedHex | DenHex | VillageHex | GroveHex | InfirmaryHex
+export type VoyagesHex = UnchartedHex | DenHex | VillageHex | GroveHex
 
 const text = t.voyages.hex
 
@@ -17,16 +11,10 @@ export function voyagesHexName(content: VoyagesHex): string {
     case 'uncharted':
       return text.uncharted
     case 'den':
-      return text.den(
-        content.number,
-        content.strength,
-        content.crews.reduce((sum, count) => sum + count, 0)
-      )
+      return text.den(content.number, content.terrain, content.crews, content.holder !== null)
     case 'village':
       return text.village(content.people, content.wants)
     case 'grove':
       return text.grove(content.blooms)
-    case 'infirmary':
-      return text.infirmary
   }
 }

@@ -46,6 +46,10 @@ export function partsOf<Type extends ExpansionType>({ type }: { type: Type }): E
 export const hasBaseExtras = ({ expansion }: Pick<PublicView, 'expansion'>) =>
   !expansion || partsOf(expansion).hasBaseExtras !== false
 
+/** Whether the longest road counts, also in a game without the rest of that. */
+export const hasLongestRoad = (view: Pick<PublicView, 'expansion'>) =>
+  hasBaseExtras(view) || (!!view.expansion && !!partsOf(view.expansion).hasLongestRoad)
+
 /** Cards left in the development deck, or null in a game without it. */
 export const deckOf = (view: PublicView) => (hasBaseExtras(view) ? view.deck_cards : null)
 

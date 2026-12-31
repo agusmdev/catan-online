@@ -4,13 +4,10 @@
     "type": "voyages",
     "event": {
       "type": "raider_chased",
-      "seat": 3,
+      "seat": 0,
       "ship": 0,
       "raider": 0,
-      "die": 1,
-      "total": 2,
-      "driven_off": false,
-      "silver": 0
+      "hoard": {"wood": 0, "brick": 0, "wool": 2, "wheat": 1, "ore": 0}
     }
   }
 }

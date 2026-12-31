@@ -158,6 +158,8 @@ export interface ExpansionPieces<Type extends ExpansionType> {
    * a picture of their own. They need nothing in `places`.
    */
   asSettlement?: readonly string[]
+  /** What the bar says for the road of the placement rounds, where it does not go to a settlement. */
+  setupRoad?: string
   /**
    * The piece that may go in place of the one that a phase of the base game asks for, such as a ship for
    * a free road. The bar then has a button to change between the two. Null: there is none.
@@ -194,6 +196,10 @@ export interface Scene3D {
   land?(view: PublicView, hex: Hex): string | null
   road?(view: PublicView, edge: Edge): string | null
   building?(view: PublicView, corner: Corner): string | null
+  /** Whether the land lies in the shade, because it produces nothing, as under the robber. */
+  isDim?(view: PublicView, hex: Hex): boolean
+  /** Whether this piece goes in place of the settlement on its corner, which makes room for it. */
+  replaces?(piece: string): boolean
 }
 export interface Stage3D {
   /** The models of the water and of the rim. The shore is up to the `Layer`. */
@@ -266,13 +272,13 @@ export interface Expansion<Type extends ExpansionType> {
   actor(event: Happening<Type>): Seat | null
   /** The sign beside it in the log. */
   EventIcon: ComponentType<{ event: Happening<Type> }>
-  /**
-   * Whether a player may end the turn in this phase. When the rules engine does not come, that is all
-   * that the screen can still offer there.
-   */
-  mayEndTurn?(phase: Of<ExpansionViewPhase, Type>): boolean
   /** The buttons near the thumb in a phase of the expansion, for who must act. */
   Buttons?: ComponentType<{ play: Play; className?: string }>
+  /**
+   * Whether this phase has any of them. Where the board asks for everything, the bar keeps the buttons of
+   * the base game, as while the robber is moved. Without it, every phase has some.
+   */
+  hasButtons?(phase: Of<ExpansionViewPhase, Type>): boolean
   /**
    * Whether nobody may steal from this player now (R-ROB-3): the screen then promises no theft from
    * them. Without it, everybody with a building there can be robbed.
@@ -283,8 +289,15 @@ export interface Expansion<Type extends ExpansionType> {
    * is then sent also in the moment after somebody else's move, as an answer to a trade is.
    */
   hasOwnTerms?(move: Of<ExpansionMove, Type>): boolean
-  /** More buttons beside "Terminar turno", for the player whose `main` it is. */
-  MainButtons?: ComponentType<{ play: Play; className?: string }>
+  /**
+   * More buttons beside "Terminar turno", for the player whose `main` it is. `onPlace` asks for a place
+   * of one of its `pieces`, as a row of the panel for building does.
+   */
+  MainButtons?: ComponentType<{
+    play: Play
+    className?: string
+    onPlace: (piece: string) => void
+  }>
   /**
    * What the player buys without a place on the board, under the prices of the pieces. It lists also
    * what they cannot pay now, and says why, as the prices do.
@@ -297,6 +310,8 @@ export interface Expansion<Type extends ExpansionType> {
   SeatNote?: ComponentType<{ view: PublicView; seat: Seat }>
   /** False: its games have no robber, cities, development cards or awards, so no page shows them. */
   hasBaseExtras?: false
+  /** With `hasBaseExtras` false: of all that, its games have the longest road. */
+  hasLongestRoad?: true
   /** What the expansion is about in this game: its goal, how far everybody is, what it changes. */
   Guide?: ComponentType<{ view: PublicView; names: string[] }>
   /** Painted over the roads of the flat board, and under its buildings. */
@@ -359,6 +374,8 @@ export interface Expansion<Type extends ExpansionType> {
   Layer3D?: {
     /** The files it needs: `murallas` is public/assets3d/murallas.glb. No other game loads them. */
     files: readonly string[]
+    /** They bring the water, the shore and the rim, and it has no harbours: the sea of the base game stays away. */
+    hasSea?: true
     load: () => Promise<Scene3D>
   }
   pieces?: ExpansionPieces<Type>

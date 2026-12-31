@@ -28,6 +28,7 @@ import { DevelopmentCards } from '../hand/DevelopmentCards'
 import { buyOptions, type PlacedItem } from '../hand/hand-state'
 import { GameMotion, useStage } from '../motion/GameMotion'
 import { useTold } from '../motion/useTold'
+import { expansionPiece } from '@/features/board/aim'
 import { targetOf } from '../placing/pieces'
 import { PlacingBar } from '../placing/PlacingBar'
 import { usePlacing } from '../placing/usePlacing'
@@ -423,7 +424,11 @@ export function Table({
   const { Status, Guide, MainButtons, Shop } = parts ?? NO_PARTS
   // What a phase of the expansion asks for near the thumb, if no panel asks for it.
   const PhaseButtons =
-    phase.type === 'expansion' && me !== null && view.public.must_act.includes(me) && !asked
+    phase.type === 'expansion' &&
+    me !== null &&
+    view.public.must_act.includes(me) &&
+    !asked &&
+    (partsOf(phase.phase).hasButtons?.(phase.phase) ?? true)
       ? partsOf(phase.phase).Buttons
       : undefined
 
@@ -576,7 +581,13 @@ export function Table({
               {text.actions.cards(view.public.players[play.view.seat].development_cards)}
             </Button>
           )}
-          {hasMainButtons && <MainButtons play={play} className={actionClass} />}
+          {hasMainButtons && (
+            <MainButtons
+              play={play}
+              className={actionClass}
+              onPlace={piece => place(expansionPiece(piece))}
+            />
+          )}
           {main.buttons}
         </>
       ),
