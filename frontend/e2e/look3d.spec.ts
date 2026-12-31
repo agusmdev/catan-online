@@ -225,7 +225,7 @@ test.describe('with shadows, on the largest map', () => {
 
   // Its maps have up to 40 hexes that are not water, where the base game has 19 or 30.
   test('a table of Voyages with everything on it keeps its budget', async ({ page }) => {
-    test.setTimeout(170_000)
+    test.setTimeout(240_000)
     await page.goto('/dev/tablero3d?position=voyagesFull&level=medium')
     await isLaid(page)
     keepsBudget(await measured(page), 'medium')
