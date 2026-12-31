@@ -838,14 +838,14 @@ export interface CaravanasMoveDrive {
   edge: Edge
 }
 
-/** Pave an own road beside the wagon with 3 coins (CF-SHOP-8). */
+/** Pave an own road beside the wagon with 4 coins (CF-SHOP-8). */
 export interface CaravanasMovePave {
   type: 'pave'
   /** Where. */
   edge: Edge
 }
 
-/** Buy a card with 4 coins (CF-SHOP-8). */
+/** Buy a card with 6 coins (CF-SHOP-8). */
 export interface CaravanasMoveBuyWithCoins {
   type: 'buy_with_coins'
   /** Which card. */

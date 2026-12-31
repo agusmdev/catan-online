@@ -1,4 +1,7 @@
 {
   "type": "expansion",
-  "event": {"type": "caravanas", "event": {"type": "chronicle_drawn", "event": "amnesty", "shuffled": false}}
+  "event": {
+    "type": "caravanas",
+    "event": {"type": "chronicle_drawn", "event": "pilgrims", "shuffled": false}
+  }
 }

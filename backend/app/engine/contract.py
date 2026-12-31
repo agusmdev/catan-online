@@ -834,7 +834,7 @@ class CaravanasMoveDrive(TypedDict):
     edge: Edge
 
 
-# Pave an own road beside the wagon with 3 coins (CF-SHOP-8).
+# Pave an own road beside the wagon with 4 coins (CF-SHOP-8).
 @with_config(_STRICT)
 class CaravanasMovePave(TypedDict):
     type: Literal["pave"]
@@ -842,7 +842,7 @@ class CaravanasMovePave(TypedDict):
     edge: Edge
 
 
-# Buy a card with 4 coins (CF-SHOP-8).
+# Buy a card with 6 coins (CF-SHOP-8).
 @with_config(_STRICT)
 class CaravanasMoveBuyWithCoins(TypedDict):
     type: Literal["buy_with_coins"]
