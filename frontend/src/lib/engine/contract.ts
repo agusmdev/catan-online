@@ -1835,6 +1835,15 @@ export interface VoyagesMoveSail {
   hex: Hex
 }
 
+/** Turn over an uncharted hex beside a ship (R-VOY-143). */
+export interface VoyagesMoveChart {
+  type: 'chart'
+  /** Number of the ship among those of the player. */
+  ship: number
+  /** Which. */
+  hex: Hex
+}
+
 /** Found a settlement with settlers (R-VOY-144). */
 export interface VoyagesMoveFound {
   type: 'found'
@@ -1957,6 +1966,7 @@ export type VoyagesMove =
   | VoyagesMoveLoad
   | VoyagesMoveThrowAway
   | VoyagesMoveSail
+  | VoyagesMoveChart
   | VoyagesMoveFound
   | VoyagesMoveStorm
   | VoyagesMoveLandCrew
@@ -4025,14 +4035,6 @@ export interface MurallasEvents {
 export const VOYAGES_SOURCE_VALUES = ['setup', 'purchase'] as const
 export type VoyagesSource = (typeof VOYAGES_SOURCE_VALUES)[number]
 
-/** One hex that was turned over. */
-export interface VoyagesCharted {
-  /** Which. */
-  hex: Hex
-  /** What lies there. */
-  content: HexContent
-}
-
 /** A wharf was built, or placed in setup. Audience: `everyone`. */
 export interface VoyagesEventWharfBuilt {
   type: 'wharf_built'
@@ -4090,13 +4092,15 @@ export interface VoyagesEventSailed {
   way: Hex[]
 }
 
-/** Hexes were charted (R-VOY-143, R-VOY-159). Audience: `everyone`. */
-export interface VoyagesEventHexesCharted {
-  type: 'hexes_charted'
+/** A hex was charted (R-VOY-143, R-VOY-159). Audience: `everyone`. */
+export interface VoyagesEventHexCharted {
+  type: 'hex_charted'
   /** Who. */
   seat: Seat
-  /** In ascending order. */
-  hexes: VoyagesCharted[]
+  /** Which. */
+  hex: Hex
+  /** What lies there. */
+  content: HexContent
 }
 
 /** Settlers founded a settlement. Audience: `everyone`. */
@@ -4252,7 +4256,7 @@ export type VoyagesEvent =
   | VoyagesEventLoaded
   | VoyagesEventThrownAway
   | VoyagesEventSailed
-  | VoyagesEventHexesCharted
+  | VoyagesEventHexCharted
   | VoyagesEventFounded
   | VoyagesEventDenStormed
   | VoyagesEventCrewLanded

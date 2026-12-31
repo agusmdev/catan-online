@@ -2565,6 +2565,22 @@
       "required": ["type", "ship", "hex"],
       "additionalProperties": false
     },
+    "VoyagesMoveChart": {
+      "description": "Turn over an uncharted hex beside a ship (R-VOY-143).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "chart"},
+        "ship": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3,
+          "description": "Number of the ship among those of the player."
+        },
+        "hex": {"$ref": "#/$defs/Hex", "description": "Which."}
+      },
+      "required": ["type", "ship", "hex"],
+      "additionalProperties": false
+    },
     "VoyagesMoveFound": {
       "description": "Found a settlement with settlers (R-VOY-144).",
       "type": "object",
@@ -2756,6 +2772,7 @@
         {"$ref": "#/$defs/VoyagesMoveLoad"},
         {"$ref": "#/$defs/VoyagesMoveThrowAway"},
         {"$ref": "#/$defs/VoyagesMoveSail"},
+        {"$ref": "#/$defs/VoyagesMoveChart"},
         {"$ref": "#/$defs/VoyagesMoveFound"},
         {"$ref": "#/$defs/VoyagesMoveStorm"},
         {"$ref": "#/$defs/VoyagesMoveLandCrew"},
@@ -5635,16 +5652,6 @@
       "type": "string",
       "enum": ["setup", "purchase"]
     },
-    "VoyagesCharted": {
-      "description": "One hex that was turned over.",
-      "type": "object",
-      "properties": {
-        "hex": {"$ref": "#/$defs/Hex", "description": "Which."},
-        "content": {"$ref": "#/$defs/HexContent", "description": "What lies there."}
-      },
-      "required": ["hex", "content"],
-      "additionalProperties": false
-    },
     "VoyagesEventWharfBuilt": {
       "description": "A wharf was built, or placed in setup.",
       "x-audience": "everyone",
@@ -5737,22 +5744,17 @@
       "required": ["type", "seat", "ship", "way"],
       "additionalProperties": false
     },
-    "VoyagesEventHexesCharted": {
-      "description": "Hexes were charted (R-VOY-143, R-VOY-159).",
+    "VoyagesEventHexCharted": {
+      "description": "A hex was charted (R-VOY-143, R-VOY-159).",
       "x-audience": "everyone",
       "type": "object",
       "properties": {
-        "type": {"const": "hexes_charted"},
+        "type": {"const": "hex_charted"},
         "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
-        "hexes": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/VoyagesCharted"},
-          "minItems": 1,
-          "maxItems": 6,
-          "description": "In ascending order."
-        }
+        "hex": {"$ref": "#/$defs/Hex", "description": "Which."},
+        "content": {"$ref": "#/$defs/HexContent", "description": "What lies there."}
       },
-      "required": ["type", "seat", "hexes"],
+      "required": ["type", "seat", "hex", "content"],
       "additionalProperties": false
     },
     "VoyagesEventFounded": {
@@ -5989,7 +5991,7 @@
         {"$ref": "#/$defs/VoyagesEventLoaded"},
         {"$ref": "#/$defs/VoyagesEventThrownAway"},
         {"$ref": "#/$defs/VoyagesEventSailed"},
-        {"$ref": "#/$defs/VoyagesEventHexesCharted"},
+        {"$ref": "#/$defs/VoyagesEventHexCharted"},
         {"$ref": "#/$defs/VoyagesEventFounded"},
         {"$ref": "#/$defs/VoyagesEventDenStormed"},
         {"$ref": "#/$defs/VoyagesEventCrewLanded"},

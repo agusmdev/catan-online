@@ -53,7 +53,7 @@ A **land hex** has a terrain and a disc. A **site** is a den, a village or a gro
 | Holds that settlers, crew, a crate and a bloom take | 2, 1, 1, 1 |
 | Cards in a crate | 2 |
 | Range of an empty ship | 6 |
-| Range that each charted hex takes | 2 |
+| Range that charting a hex takes | 4 |
 | Rate of the supply with one wharf, and the best rate | 4, 2 |
 | Most crews in a den | 3 |
 | Cards for the favour of the Veluma | 2 |
@@ -105,12 +105,12 @@ A **land hex** has a terrain and a disc. A **site** is a den, a village or a gro
 ## 7. Sailing
 
 - **R-VOY-140** The range of a ship in a turn is that of an empty ship, less 1 for each hold in use now. What it has sailed in this turn counts against it, so that cargo taken on board on the way slows it down and cargo that leaves it makes it faster. It can sail in several moves, and other things can happen in between.
-- **R-VOY-141** A ship sails from sea hex to neighbouring sea hex, and each step takes 1. It takes a shortest way. The way passes only over charted sea hexes that touch no uncharted hex; the hexes where it starts and ends may touch one. A raider lets nobody in: no way passes over its hex or ends there. A ship that is there already can leave.
+- **R-VOY-141** A ship sails from sea hex to neighbouring sea hex, and each step takes 1. It takes a shortest way. The way passes only over charted sea hexes. A raider lets nobody in: no way passes over its hex or ends there. A ship that is there already can leave.
 - **R-VOY-142** A ship does not end a move on a hex with another ship of the same player. It may pass over it.
-- **R-VOY-143** **Charting.** When a ship ends a move on a hex that touches uncharted hexes, all of them are turned over. Each of them takes the range of R-VOY-103, as far as there is any left, and then the ship can sail on. A ship that is placed or built somewhere does not chart until it sails. The player gets one step in the mission `charts` for each hex.
+- **R-VOY-143** **Charting.** A ship can turn over one uncharted hex next to it, which the player chooses. That takes the range of R-VOY-103, and a ship with less left cannot do it: a laden ship is a poor scout. The player gets one step in the mission `charts`.
 - **R-VOY-144** **Founding.** Settlers on a ship found a settlement on a corner of the ship's hex, if the player has a piece left, the corner obeys the distance rule and it touches a land hex. No road is needed.
 - **R-VOY-145** **Chase.** A ship on the hex of a raider or next to it can put one of its crews on that raider. The crew is spent, the raider goes into hiding, and the player takes its whole hoard. Nothing is left to luck.
-- **R-VOY-146** What a ship does at a coast or a site takes no range, and can be done with none left.
+- **R-VOY-146** What else a ship does at a coast or a site takes no range, and can be done with none left.
 
 ## 8. Missions
 
@@ -118,7 +118,7 @@ A **land hex** has a terrain and a disc. A **site** is a den, a village or a gro
 
 | Mission | Points |
 |---|---|
-| `charts` | 1 each at 4, 7 and 11 steps |
+| `charts` | 1 each at 2, 4 and 7 steps |
 | `trust` | 1 for each different people that the player has brought a crate |
 | `dens` | 1 for each den that the player holds now |
 | `cures` | 1 each at 2, 4, 6 and 9 steps |
@@ -356,7 +356,7 @@ n . . . . . . n
 | `Roll`, `Discard` | as in `rules.md` | as in `rules.md`, without cards | as in `rules.md`; on a 7 with raiders or fevers and a place for them `trouble` in place of `MoveRobber`, and else `Main` |
 | `trouble` | active player | `move_raider(raider, hex)`, `bring_fever(hex)` | `raid` with two or more opponents to choose from, else `Main` |
 | `raid` | active player | `raid(seat)` | `Main` |
-| `Main` | active player | `build_road`, `build_settlement`, `build_wharf(corner)`, `build_ship(hex)`, `load(ship, cargo)`, `throw_away(ship, cargo)`, `sail(ship, hex)`, `found(ship, corner)`, `storm(hex)`, `land_crew(ship, hex)`, `give_crate(ship, hex)`, `pick_bloom(ship, hex)`, `cure(ship, hex)`, `chase(ship, raider)`, `ask_nerevi(ship)`, `ask_oskani(ship, resource)`, `ask_veluma(resource)`, `ask_tirrun(hex)`, `trade_supply`, `offer_trade`, `cancel_offer`, `confirm_trade`, `end_turn` | `Main`; after `end_turn` the next turn |
+| `Main` | active player | `build_road`, `build_settlement`, `build_wharf(corner)`, `build_ship(hex)`, `load(ship, cargo)`, `throw_away(ship, cargo)`, `sail(ship, hex)`, `chart(ship, hex)`, `found(ship, corner)`, `storm(hex)`, `land_crew(ship, hex)`, `give_crate(ship, hex)`, `pick_bloom(ship, hex)`, `cure(ship, hex)`, `chase(ship, raider)`, `ask_nerevi(ship)`, `ask_oskani(ship, resource)`, `ask_veluma(resource)`, `ask_tirrun(hex)`, `trade_supply`, `offer_trade`, `cancel_offer`, `confirm_trade`, `end_turn` | `Main`; after `end_turn` the next turn |
 | `Main` | each opponent | the answers of `rules.md` | `Main` |
 
 A ship is named by its number, 0 to 3, among those of its owner. A ship keeps its number, and ships never leave the map.
@@ -406,6 +406,7 @@ The moves of Voyages go through the same codes in the same order. A base move th
 | | `sail`: no such ship | R-VOY-140 |
 | | `sail`: not charted sea, the hex it is on, a raider is there, or too far | R-VOY-141 |
 | | `sail`: an own ship is there | R-VOY-142 |
+| | `chart`: no such ship, no uncharted hex beside it, or not enough range left | R-VOY-143 |
 | | `found`: no settlers or no such ship, or no free corner on land beside it | R-VOY-144 |
 | | `found`: too close to a building | R-BLD-6 |
 | | `chase`: no crew, or no raider beside the ship | R-VOY-145 |
@@ -435,11 +436,11 @@ Voyages, all of the type `expansion` unless they are events of the base game:
 | `raid` | `raider_robbed` |
 | `bring_fever` | `fever_came` |
 | `load`, `throw_away`, `found` | `loaded`, `thrown_away`, `founded` |
-| `sail` | `sailed`, `hexes_charted`? |
+| `sail`, `chart` | `sailed`, `hex_charted` |
 | `chase` | `raider_chased` |
 | `storm`, `land_crew` | `den_stormed`, `crew_landed` |
 | `give_crate` | `crate_given` |
-| `ask_nerevi`, `ask_oskani`, `ask_veluma`, `ask_tirrun` | `favour_used`, and for the Tirrun `hexes_charted` |
+| `ask_nerevi`, `ask_oskani`, `ask_veluma`, `ask_tirrun` | `favour_used`, and for the Tirrun `hex_charted` |
 | `pick_bloom`, `cure` | `bloom_picked`, `cured` |
 
 ## 14. What keeps it our own

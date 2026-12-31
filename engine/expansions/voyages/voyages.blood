@@ -93,6 +93,7 @@ pub fn voyages_check(view: SeatView, game: VoyagesGame, move_: VoyagesMove) fail
         .Load { ship, cargo } => voyages_load_check(view, game, ship, cargo)
         .ThrowAway { ship, cargo } => voyages_throw_away_check(view, game, ship, cargo)
         .Sail { ship, hex } => voyages_sail_check(view, game, ship, hex)
+        .Chart { ship, hex } => voyages_chart_check(view, game, ship, hex)
         .Found { ship, corner } => voyages_found_check(view, game, ship, corner)
         .Storm { hex } => voyages_storm_check(view, game, hex)
         .LandCrew { ship, hex } => voyages_land_crew_check(view, game, ship, hex)
@@ -122,6 +123,7 @@ pub fn voyages_apply(mut s: Step, move_: VoyagesMove) {
         .Load { ship, cargo } => voyages_load(mut s, mut part, ship, cargo)
         .ThrowAway { ship, cargo } => voyages_throw_away(mut s, mut part, ship, cargo)
         .Sail { ship, hex } => voyages_sail(mut s, mut part, ship, hex)
+        .Chart { ship, hex } => voyages_chart(mut s, mut part, ship, hex)
         .Found { ship, corner } => voyages_found(mut s, mut part, ship, corner)
         .Storm { hex } => voyages_storm(mut s, mut part, hex)
         .LandCrew { ship, hex } => voyages_land_crew(mut s, mut part, ship, hex)
@@ -185,6 +187,9 @@ pub fn voyages_candidates(view: SeatView, game: VoyagesGame) -> Vec<VoyagesMove>
     }
     for ship in 0..count {
         for hex in 0..hexes { moves.push(.Sail { ship, hex }) }
+    }
+    for ship in 0..count {
+        for hex in voyages_beside(hexes, ships[ship].hex) { moves.push(.Chart { ship, hex }) }
     }
     for ship in 0..count {
         let corners: Vec<u8> = [corner for corner in hex_corners(frame_of(hexes.to_u64()), ships[ship].hex)]

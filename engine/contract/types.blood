@@ -902,6 +902,7 @@ pub enum VoyagesMove {
     Load { ship: u8, cargo: VoyagesGoods }
     ThrowAway { ship: u8, cargo: VoyagesCargo }
     Sail { ship: u8, hex: u8 }
+    Chart { ship: u8, hex: u8 }
     Found { ship: u8, corner: u8 }
     Storm { hex: u8 }
     LandCrew { ship: u8, hex: u8 }
@@ -1276,7 +1277,7 @@ pub enum VoyagesEvent {
     Loaded { seat: u8, ship: u8, cargo: VoyagesGoods }
     ThrownAway { seat: u8, ship: u8, cargo: VoyagesCargo }
     Sailed { seat: u8, ship: u8, way: Vec<u8> }
-    HexesCharted { seat: u8, hexes: Vec<VoyagesCharted> }
+    HexCharted { seat: u8, hex: u8, content: HexContent }
     Founded { seat: u8, ship: u8, corner: u8 }
     DenStormed { seat: u8, hex: u8, loser: Option<u8>, spent: u8, crews: u8 }
     CrewLanded { seat: u8, ship: u8, hex: u8 }
@@ -1306,13 +1307,6 @@ pub fn VoyagesSource.index(v: VoyagesSource) -> u8 {
         .Setup => 0
         .Purchase => 1
     }
-}
-
-/// One hex that was turned over.
-@derive(Copy, Eq)
-pub struct VoyagesCharted {
-    pub hex: u8
-    pub content: HexContent
 }
 
 /// Every event of Murallas that everyone may see.

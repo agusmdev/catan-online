@@ -1902,6 +1902,16 @@ class VoyagesMoveSail(TypedDict):
     hex: Hex
 
 
+# Turn over an uncharted hex beside a ship (R-VOY-143).
+@with_config(_STRICT)
+class VoyagesMoveChart(TypedDict):
+    type: Literal["chart"]
+    # Number of the ship among those of the player.
+    ship: Annotated[int, Field(ge=0, le=3)]
+    # Which.
+    hex: Hex
+
+
 # Found a settlement with settlers (R-VOY-144).
 @with_config(_STRICT)
 class VoyagesMoveFound(TypedDict):
@@ -2038,6 +2048,7 @@ VoyagesMove = Annotated[
     | VoyagesMoveLoad
     | VoyagesMoveThrowAway
     | VoyagesMoveSail
+    | VoyagesMoveChart
     | VoyagesMoveFound
     | VoyagesMoveStorm
     | VoyagesMoveLandCrew
@@ -4199,15 +4210,6 @@ class MurallasEvents(TypedDict):
 VoyagesSource = Literal["setup", "purchase"]
 
 
-# One hex that was turned over.
-@with_config(_STRICT)
-class VoyagesCharted(TypedDict):
-    # Which.
-    hex: Hex
-    # What lies there.
-    content: HexContent
-
-
 # A wharf was built, or placed in setup. Audience: `everyone`.
 @with_config(_STRICT)
 class VoyagesEventWharfBuilt(TypedDict):
@@ -4270,14 +4272,16 @@ class VoyagesEventSailed(TypedDict):
     way: Annotated[list[Hex], Field(min_length=2, max_length=7)]
 
 
-# Hexes were charted (R-VOY-143, R-VOY-159). Audience: `everyone`.
+# A hex was charted (R-VOY-143, R-VOY-159). Audience: `everyone`.
 @with_config(_STRICT)
-class VoyagesEventHexesCharted(TypedDict):
-    type: Literal["hexes_charted"]
+class VoyagesEventHexCharted(TypedDict):
+    type: Literal["hex_charted"]
     # Who.
     seat: Seat
-    # In ascending order.
-    hexes: Annotated[list[VoyagesCharted], Field(min_length=1, max_length=6)]
+    # Which.
+    hex: Hex
+    # What lies there.
+    content: HexContent
 
 
 # Settlers founded a settlement. Audience: `everyone`.
@@ -4445,7 +4449,7 @@ VoyagesEvent = Annotated[
     | VoyagesEventLoaded
     | VoyagesEventThrownAway
     | VoyagesEventSailed
-    | VoyagesEventHexesCharted
+    | VoyagesEventHexCharted
     | VoyagesEventFounded
     | VoyagesEventDenStormed
     | VoyagesEventCrewLanded

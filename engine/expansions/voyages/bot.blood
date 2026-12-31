@@ -10,7 +10,7 @@ priv struct VoyagesTask {
     /// The sea hex from which it is done, and how far that is.
     hex: u8
     steps: u8
-    /// What to do there. Charting has no move of its own.
+    /// What to do there, or none if it only goes there.
     act: Option<VoyagesMove>
     /// The corner of a settlement, for its income.
     corner: u8 = 255
@@ -87,12 +87,14 @@ priv fn voyages_offers(b: BotSight, view: SeatView, game: VoyagesGame, ship: u8,
         }
         if pick is .Some(corner) { best = VoyagesTask { value: 1000 + bot_growth(b, corner, speed), hex, steps, act: .Some(.Found { ship, corner }), corner } }
     }
-    let unseen: i64 = 0
     for near in voyages_around(size, hex) {
         let value: i64 = 0
         let act: Option<VoyagesMove> = .None
         match hexes[near] {
-            .Uncharted => unseen += 1
+            .Uncharted => if used + VOYAGES_CHART_RANGE <= VOYAGES_RANGE {
+                value = voyages_chart_worth(game, b.seat)
+                act = .Some(.Chart { ship, hex: near })
+            }
             .Den { holder, crews: garrison, .. } => if crews > 0 {
                 // Ships that lie there already join in, but not this one twice.
                 let attack = crews + voyages_crews_beside(own, size, near)
@@ -122,11 +124,6 @@ priv fn voyages_offers(b: BotSight, view: SeatView, game: VoyagesGame, ship: u8,
             _ => {}
         }
         if value > best.value { best = VoyagesTask { value, hex, steps, act } }
-    }
-    // A hex where the ship already is has shown all it can.
-    if unseen > 0 && steps > 0 {
-        let value = unseen * voyages_chart_worth(game, b.seat)
-        if value > best.value { best = VoyagesTask { value, hex, steps, act: .None } }
     }
     if crews > 0 && b.style.captain {
         for raider in 0..game.raiders.len().to_u8() {
@@ -360,10 +357,11 @@ priv fn voyages_pilot(b: BotSight, view: SeatView, game: VoyagesGame) -> Option<
         // The Oskani bring the crate that another village within reach wishes for.
         if b.style.captain && own.favours.by[VoyagesPeople.Oskani.index()] > 0 && voyages_load_of(own.ships[ship]) < VOYAGES_HOLDS && voyages_next_crate(b, view, game, ship, speed) is .Some(resource) { return .Some(.AskOskani { ship, resource }) }
         let .Some(to) = voyages_bound(b, view, game, ship, taken, speed) else { continue }
-        if to.steps == 0 && to.act.is_some() { return to.act }
+        let too_late = to.steps == 0 && to.act is .Some(act) && act is .Chart { .. } && left < VOYAGES_CHART_RANGE
+        if to.steps == 0 && to.act.is_some() && !too_late { return to.act }
         taken.push(to.hex)
-        if to.steps == 0 { continue }
-        if left == 0 {
+        if to.steps == 0 && !too_late { continue }
+        if left == 0 || too_late {
             if own.favours.by[VoyagesPeople.Nerevi.index()] > 0 && own.ships[ship].sailed > 0 { return .Some(.AskNerevi(ship)) }
             continue
         }

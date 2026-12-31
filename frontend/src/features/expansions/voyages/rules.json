@@ -17,7 +17,7 @@
     "holds_other": 1,
     "crate_cards": 2,
     "range": 6,
-    "chart_range": 2,
+    "chart_range": 4,
     "rate_first": 4,
     "rate_best": 2,
     "garrison_most": 3,
@@ -31,7 +31,7 @@
     "raiders_small": 1,
     "raiders_large": 2
   },
-  "milestones": {"charts": [4, 7, 11], "cures": [2, 4, 6, 9]},
+  "milestones": {"charts": [2, 4, 7], "cures": [2, 4, 6, 9]},
   "scenarios": {
     "first_light": {
       "missions": ["charts", "trust"],

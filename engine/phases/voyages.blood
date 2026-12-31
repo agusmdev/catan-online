@@ -109,6 +109,7 @@ priv fn sea_moves(state: engine.State, seat: u8) -> Vec<engine.Move> {
         ours.push(.Storm(hex))
     }
     ours.push(.BringFever(16))
+    ours.push(.Chart { ship: 0, hex: UNKNOWN })
     ours.push(.Found { ship: 0, corner: 0 })
     ours.push(.Chase { ship: 0, raider: 0 })
     for victim in 0..SEATS { ours.push(.Raid(victim)) }

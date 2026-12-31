@@ -2331,6 +2331,14 @@ pub fn VoyagesMove.read(mut r: Reader) -> VoyagesMove fails { Bad } {
         r.close(o)?
         return .Sail { ship: v_ship, hex: v_hex }
     }
+    if r.word("chart") {
+        r.field(mut o, "ship")?
+        let v_ship = r.count(0, 3)?.to_u8()
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
+        r.close(o)?
+        return .Chart { ship: v_ship, hex: v_hex }
+    }
     if r.word("found") {
         r.field(mut o, "ship")?
         let v_ship = r.count(0, 3)?.to_u8()
@@ -3365,19 +3373,15 @@ pub fn VoyagesEvent.read(mut r: Reader) -> VoyagesEvent fails { Bad } {
         r.close(o)?
         return .Sailed { seat: v_seat, ship: v_ship, way: v_way }
     }
-    if r.word("hexes_charted") {
+    if r.word("hex_charted") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "hexes")?
-        let v_hexes: Vec<VoyagesCharted> = []
-        r.byte('[')?
-        while r.item(v_hexes.len(), 6)? {
-            let v_hexes_item = VoyagesCharted.read(mut r)?
-            v_hexes.push(v_hexes_item)
-        }
-        if v_hexes.len() < 1 { fail Bad {} }
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
+        r.field(mut o, "content")?
+        let v_content = HexContent.read(mut r)?
         r.close(o)?
-        return .HexesCharted { seat: v_seat, hexes: v_hexes }
+        return .HexCharted { seat: v_seat, hex: v_hex, content: v_content }
     }
     if r.word("founded") {
         r.field(mut o, "seat")?
@@ -3542,16 +3546,6 @@ pub fn VoyagesSource.read(mut r: Reader) -> VoyagesSource fails { Bad } {
     if r.word("setup") { return .Setup }
     if r.word("purchase") { return .Purchase }
     fail Bad {}
-}
-
-pub fn VoyagesCharted.read(mut r: Reader) -> VoyagesCharted fails { Bad } {
-    let o = r.open()?
-    r.field(mut o, "hex")?
-    let v_hex = r.count(0, 99)?.to_u8()
-    r.field(mut o, "content")?
-    let v_content = HexContent.read(mut r)?
-    r.close(o)?
-    VoyagesCharted { hex: v_hex, content: v_content }
 }
 
 pub fn MurallasEvent.read(mut r: Reader) -> MurallasEvent fails { Bad } {

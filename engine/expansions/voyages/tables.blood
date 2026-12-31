@@ -8,7 +8,7 @@ pub const VOYAGES_HOLDS_SETTLERS: u8 = 2
 pub const VOYAGES_HOLDS_OTHER: u8 = 1
 pub const VOYAGES_CRATE_CARDS: u8 = 2
 pub const VOYAGES_RANGE: u8 = 6
-pub const VOYAGES_CHART_RANGE: u8 = 2
+pub const VOYAGES_CHART_RANGE: u8 = 4
 pub const VOYAGES_RATE_FIRST: u8 = 4
 pub const VOYAGES_RATE_BEST: u8 = 2
 pub const VOYAGES_GARRISON_MOST: u8 = 3
@@ -29,7 +29,7 @@ pub const VOYAGES_COST_SETTLERS: ResourceCounts = ResourceCounts { by: [0, 1, 1,
 pub const VOYAGES_COST_CREW: ResourceCounts = ResourceCounts { by: [0, 0, 0, 1, 1, 0, 0, 0] }
 
 /// Steps of a mission that give a point each (R-VOY-150).
-pub const VOYAGES_CHARTS_AT: [u8; 3] = [4, 7, 11]
+pub const VOYAGES_CHARTS_AT: [u8; 3] = [2, 4, 7]
 pub const VOYAGES_CURES_AT: [u8; 4] = [2, 4, 6, 9]
 
 /// How many hexes of each kind a region has (R-VOY-170).

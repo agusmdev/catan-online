@@ -1910,6 +1910,13 @@ pub fn VoyagesMove.write(v: VoyagesMove, mut w: std.bytes.Bytes) {
             w.push_u64(hex.to_u64())
             w.push_str("}")
         }
+        .Chart { ship, hex } => {
+            w.push_str("{\"type\":\"chart\",\"ship\":")
+            w.push_u64(ship.to_u64())
+            w.push_str(",\"hex\":")
+            w.push_u64(hex.to_u64())
+            w.push_str("}")
+        }
         .Found { ship, corner } => {
             w.push_str("{\"type\":\"found\",\"ship\":")
             w.push_u64(ship.to_u64())
@@ -2869,15 +2876,14 @@ pub fn VoyagesEvent.write(v: VoyagesEvent, mut w: std.bytes.Bytes) {
             }
             w.push_str("]}")
         }
-        .HexesCharted { seat, hexes } => {
-            w.push_str("{\"type\":\"hexes_charted\",\"seat\":")
+        .HexCharted { seat, hex, content } => {
+            w.push_str("{\"type\":\"hex_charted\",\"seat\":")
             w.push_u64(seat.to_u64())
-            w.push_str(",\"hexes\":[")
-            for i_0 in 0..hexes.len() {
-                if i_0 > 0 { w.push_byte(',') }
-                hexes[i_0].write(mut w)
-            }
-            w.push_str("]}")
+            w.push_str(",\"hex\":")
+            w.push_u64(hex.to_u64())
+            w.push_str(",\"content\":")
+            content.write(mut w)
+            w.push_str("}")
         }
         .Founded { seat, ship, corner } => {
             w.push_str("{\"type\":\"founded\",\"seat\":")
@@ -3038,14 +3044,6 @@ pub fn VoyagesSource.write(v: VoyagesSource, mut w: std.bytes.Bytes) {
     w.push_byte('"')
     w.push_str(v.code())
     w.push_byte('"')
-}
-
-pub fn VoyagesCharted.write(v: VoyagesCharted, mut w: std.bytes.Bytes) {
-    w.push_str("{\"hex\":")
-    w.push_u64(v.hex.to_u64())
-    w.push_str(",\"content\":")
-    v.content.write(mut w)
-    w.push_str("}")
 }
 
 pub fn MurallasEvent.write(v: MurallasEvent, mut w: std.bytes.Bytes) {

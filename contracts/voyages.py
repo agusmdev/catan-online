@@ -150,7 +150,7 @@ NUMBERS = {
     "holds_other": ("Holds that settlers, crew, a crate and a bloom take", 1),
     "crate_cards": ("Cards in a crate", 0),
     "range": ("Range of an empty ship", 0),
-    "chart_range": ("Range that each charted hex takes", 0),
+    "chart_range": ("Range that charting a hex takes", 0),
     "rate_first": ("Rate of the supply with one wharf, and the best rate", 0),
     "rate_best": ("Rate of the supply with one wharf, and the best rate", 1),
     "garrison_most": ("Most crews in a den", 0),

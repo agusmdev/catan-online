@@ -134,7 +134,7 @@ pub fn voyages_ask_tirrun_check(view: SeatView, game: VoyagesGame, hex: u8) -> C
 
 pub fn voyages_ask_tirrun(mut s: Step, mut part: VoyagesPart, hex: u8) {
     voyages_use_favour(mut s, mut part, .Tirrun, .None, NO_CARDS)
-    voyages_chart(mut s, mut part, [hex])
+    voyages_reveal(mut s, mut part, hex)
 }
 
 // ---- Moonblooms ----
