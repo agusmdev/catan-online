@@ -44,8 +44,8 @@ pub fn generation_with(config: Config, choice: Option<ExpansionChoice>, mut chan
         buildings
         roads
         players
-        supply: ResourceCounts { by: [cards_of_each(large); 5] }
-        deck: if expansion_has_base_extras(choice) { generation_deck(large, mut chance) } else { [] }
+        supply: expansion_cards(choice, config.colours.len())
+        deck: if expansion_has_base_extra(choice, .Development) { generation_deck(deck_kinds(seats_need_large(config.colours.len())), mut chance) } else { [] }
         longest_road: .None
         largest_army: .None
         phase: .FirstPlayer(round)
@@ -59,15 +59,14 @@ pub fn generation_with(config: Config, choice: Option<ExpansionChoice>, mut chan
 pub fn generation_starting_cards(board: Board, corner: u8) -> ResourceCounts {
     let cards = NO_CARDS
     for hex in corner_hexes(frame_of(board.hexes.len()), corner) {
-        if board.hexes[hex] is .Land { terrain, .. } { cards = cards.plus(cards_of(terrain.resource(), 1)) }
+        if board.hexes[hex] is .Land { terrain, .. } { cards = cards.plus(cards_of(terrain.resource().card(), 1)) }
     }
     cards
 }
 
 /// R-COMP-6, in the order of O-RAND-4, then shuffled. Item 0 is the top card.
-priv fn generation_deck(large: bool, mut chance: Chance) -> Vec<DevelopmentCard> {
+priv fn generation_deck(kinds: [u8; 5], mut chance: Chance) -> Vec<DevelopmentCard> {
     let deck: Vec<DevelopmentCard> = []
-    let kinds = deck_kinds(large)
     for card in DEVELOPMENT_CARD_ALL {
         for _i in 0..kinds[card.index()] { deck.push(card) }
     }

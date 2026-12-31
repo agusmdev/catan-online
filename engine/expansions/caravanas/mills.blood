@@ -2,8 +2,8 @@
 namespace engine
 
 const MILLS_EACH: u8 = 2
-pub const MILLS_COST_BRIDGE: ResourceCounts = ResourceCounts { by: [2, 1, 0, 0, 0] }
-pub const MILLS_COST_MILL: ResourceCounts = ResourceCounts { by: [2, 0, 0, 1, 1] }
+pub const MILLS_COST_BRIDGE: ResourceCounts = ResourceCounts { by: [2, 1, 0, 0, 0, 0, 0, 0] }
+pub const MILLS_COST_MILL: ResourceCounts = ResourceCounts { by: [2, 0, 0, 1, 1, 0, 0, 0] }
 /// Bridges for `bridge_keeper` (CF-MILL-4), and its points.
 const MILLS_FEWEST_BRIDGES: u8 = 2
 const MILLS_KEEPER_POINTS: u32 = 2

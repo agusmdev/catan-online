@@ -1,0 +1,11 @@
+{
+  "seat": 2,
+  "moves": [],
+  "limit": {
+    "type": "propose_trade",
+    "cards": {"wood": 0, "brick": 0, "wool": 0, "wheat": 2, "ore": 1, "ale": 1},
+    "max_each": 19,
+    "max_each_good": 14
+  },
+  "default": null
+}

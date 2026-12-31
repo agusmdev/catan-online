@@ -1,7 +1,7 @@
 namespace engine
 
-priv const ORE: ResourceCounts = ResourceCounts { by: [0, 0, 0, 0, 1] }
-priv const WOOD: ResourceCounts = ResourceCounts { by: [1, 0, 0, 0, 0] }
+priv const ORE: ResourceCounts = fixture_cards([0, 0, 0, 0, 1])
+priv const WOOD: ResourceCounts = fixture_cards([1, 0, 0, 0, 0])
 
 test "O-MOVE-1: a finished game comes first, also for a malformed move" {
     let state = fixture_state(.Finished(fixture_turn()))
@@ -94,5 +94,51 @@ test "a move may name any turn and any rate, however large (O-TRADE-2, O-TRADE-3
         assert fixture_answer(fixture_main(), 1, sent("{\"type\":\"accept_trade\",$terms")?) == "illegal_target O-TRADE-2"
         assert fixture_answer(fixture_main(), 1, sent("{\"type\":\"propose_trade\",$terms")?) == "illegal_target O-TRADE-3"
         assert malformed("{\"type\":\"trade_supply\",\"give\":\"ore\",\"rate\":$turn,\"get\":\"wood\"}")? == "malformed_move R-TRADE-8"
+    }
+}
+
+test "O-EXP-3: the base game has no goods, so a move that names one is malformed, after phase and seat" {
+    let state = fixture_main()
+    let wood = cards_of(.Wood, 1)
+    let ale = cards_of(.Ale, 1)
+    let late = cards_of(.Wood, 20)
+    for sent in [
+        Move.TradeSupply { give: .Wood, rate: 4, get: .Ale }, .TradeSupply { give: .Tile, rate: 4, get: .Wood },
+        .OfferTrade { give: ale, get: wood }, .OfferTrade { give: late, get: cards_of(.Steel, 1) },
+        .ConfirmTrade { seat: 1, give: wood, get: ale },
+    ] {
+        assert fixture_answer(state, 0, .Good(sent)) == "malformed_move O-EXP-3"
+    }
+    assert fixture_answer(state, 0, .Good(.OfferTrade { give: late, get: cards_of(.Ore, 1) })) == "malformed_move O-MOVE-1"
+    assert fixture_answer(state, 1, .Good(.ProposeTrade { turn: 1, give: ale, get: wood })) == "malformed_move O-EXP-3"
+    assert fixture_answer(state, 1, .Good(.TradeSupply { give: .Wood, rate: 4, get: .Ale })) == "seat_may_not_act R-TURN-6"
+    assert fixture_answer(fixture_state(.Roll(fixture_turn())), 0, .Good(.TradeSupply { give: .Wood, rate: 4, get: .Ale })) == "wrong_phase R-TURN-3"
+    let owed = fixture_state(.Discard { turn: fixture_turn(), dice: [3, 4], pending: [0] })
+    owed.receive(0, cards_of(.Wood, 8))
+    assert fixture_answer(owed, 0, .Good(.Discard(ale))) == "malformed_move O-EXP-3"
+}
+
+test "O-EXP-3: a base game with a good in a hand or in the supply is not a sound state" {
+    let state = fixture_main()
+    state.supply.by[CardKind.Tile.index()] = 1
+    assert !state_is_sound(state)
+    let held = fixture_main()
+    held.players[2].resources.by[CardKind.Steel.index()] = 1
+    assert !state_is_sound(held)
+}
+
+test "O-EXP-3: the other expansions have no goods: not in the supply, not in the rates, and not in a move" {
+    let none = CaravanasVariants { chronicles: false, gentle_robber: false, harbour_guild: false }
+    for choice in [ExpansionChoice.Mareas(.DosOrillas), .Caravanas { scenario: .Lanterns, variants: none }, .Voyages(.FirstLight)] {
+        let bytes = [7u8 for _i in 0..expansion_entropy_new(.Some(choice), 4)]
+        let chance = Chance.new(move bytes)
+        let state = generation_with(Config { mode: .Variable, colours: [.Blue, .Red, .Orange, .White] }, .Some(choice), mut chance)
+        state.phase = .Main { turn: fixture_turn(), dice: [3, 5], trade: Trade.none() }
+        state.receive(0, cards_of(.Wood, 4))
+        for good in [CardKind.Tile, .Ale, .Steel] {
+            assert state.supply.of(good) == 0 && views_public(state).players[0].rates.by[good.index()].is_empty()
+            assert fixture_answer(state, 0, .Good(.TradeSupply { give: .Wood, rate: 4, get: good })) == "malformed_move O-EXP-3"
+            assert fixture_answer(state, 0, .Good(.OfferTrade { give: cards_of(good, 1), get: cards_of(.Wood, 1) })) == "malformed_move O-EXP-3"
+        }
     }
 }

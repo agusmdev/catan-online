@@ -35,7 +35,7 @@ test "a game of 5 or 6 has the large board and its cards (R-BIG-1 to R-BIG-4, R-
                 if state.board.hexes[hex] is .Desert { deserts.push(hex) }
             }
             assert deserts.len() == 2 && state.robber == deserts[0]
-            assert state.supply == ResourceCounts { by: [24; 5] }
+            assert state.supply == fixture_cards([24; 5])
             let kinds = NO_DEVELOPMENT
             for card in state.deck { kinds.by[card.index()] += 1 }
             assert kinds.by == [20, 5, 3, 3, 3]
@@ -55,7 +55,7 @@ test "a game of 3 or 4 keeps the small board" {
     for seats in 3..5u64 {
         let state = paired_new(seats, 9)
         assert state_is_sound(state) && state.board.hexes.len() == 19 && state.buildings.len() == 54 && state.roads.len() == 72
-        assert state.supply == ResourceCounts { by: [19; 5] } && state.deck.len() == 25
+        assert state.supply == fixture_cards([19; 5]) && state.deck.len() == 25
     }
 }
 
@@ -113,7 +113,7 @@ test "with 4 players nobody has a second part" {
 
 test "the partner builds, buys and trades with the supply, but not with players (R-BIG-9, R-BIG-10)" {
     let state = paired_main(6, 2, 0, 3)
-    state.receive(3, ResourceCounts { by: [4, 1, 1, 1, 1] })
+    state.receive(3, fixture_cards([4, 1, 1, 1, 1]))
     assert fixture_answer(state, 3, .Good(.BuyDevelopment)) == "ok"
     assert fixture_answer(state, 3, .Good(.TradeSupply { give: .Wood, rate: 4, get: .Ore })) == "ok"
     assert fixture_answer(state, 3, .Good(.RollDice)) == "wrong_phase O-MOVE-1"
@@ -124,7 +124,7 @@ test "the partner builds, buys and trades with the supply, but not with players 
     assert fixture_answer(state, 0, .Good(.BuyDevelopment)) == "seat_may_not_act R-TURN-6"
     // The same seat may offer in its own turn.
     assert fixture_answer(paired_main(6, 7, 0, 3), 3, .Good(.OfferTrade { give, get })) == "ok"
-    assert legal_moves(views_seat(paired_main(6, 7, 0, 3), 3)).limit == .Some(.OfferTrade(24))
+    assert legal_moves(views_seat(paired_main(6, 7, 0, 3), 3)).limit == .Some(.OfferTrade { max_each: 24, max_each_good: .None })
     for seat in 0..6u8 {
         let list = legal_moves(views_seat(state, seat))
         assert list.limit.is_none() && (list.default == .Some(.EndTurn)) == (seat == 3)

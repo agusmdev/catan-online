@@ -29,6 +29,13 @@ test "R-LONG-3: a line stops at an opponent's building, and may start or end the
 
 priv fn longest_road_plain(state: State, seat: u8) -> u8 { longest_road_length(state.buildings, state.roads, seat) }
 
+test "R-LONG-3: a line stops at a corner that is barred, and may start or end there (R-BAN-9)" {
+    let empty: [Option<Building>; 54] = [.None; 54]
+    let roads = route([[0, 4, 8, 12, 17]])
+    assert longest_road_length(empty, roads, 0, [8]) == 2 && longest_road_length(empty, roads, 0, [4]) == 3
+    assert longest_road_length(empty, roads, 0, [17]) == 4 && longest_road_length(empty, roads, 0, [0, 40]) == 4
+}
+
 /// Six roads around hex 4 and eight that leave it at corner 18: the example of R-LONG-2.
 priv fn longest_road_example() -> State {
     let state = building_game()
@@ -51,7 +58,7 @@ priv fn longest_road_holder() -> State {
     building_line(mut state, 1, [5, 9])
     state.longest_road = .Some(0)
     state.phase = .Main { turn: building_turn(1), dice: [3, 5], trade: Trade.none() }
-    state.receive(1, ResourceCounts { by: [5; 5] })
+    state.receive(1, fixture_cards([5; 5]))
     state
 }
 
@@ -150,7 +157,7 @@ test "R-LONG-3 the own buildings do not interrupt" {
 test "R-LONG-4 four roads take nothing, the fifth takes the award" {
     let state = building_game()
     longest_road_coast(mut state, 0, 0, 3)
-    state.receive(0, ResourceCounts { by: [2; 5] })
+    state.receive(0, fixture_cards([2; 5]))
     let four = building_play(state, 0, .BuildRoad(COAST_EDGES[3]))?
     assert four.state.longest_road == .None && four.log.told.len() == 1
     let five = building_play(four.state, 0, .BuildRoad(COAST_EDGES[4]))?
@@ -163,7 +170,7 @@ test "R-LONG-4 equal length does not take it, one more does" {
     longest_road_coast(mut state, 1, 10, 5)
     state.longest_road = .Some(1)
     longest_road_coast(mut state, 0, 0, 4)
-    state.receive(0, ResourceCounts { by: [2; 5] })
+    state.receive(0, fixture_cards([2; 5]))
     let equal = building_play(state, 0, .BuildRoad(COAST_EDGES[4]))?
     assert equal.state.longest_road == .Some(1) && equal.log.told.len() == 1
     let longer = building_play(equal.state, 0, .BuildRoad(COAST_EDGES[5]))?

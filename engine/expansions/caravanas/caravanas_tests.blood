@@ -20,7 +20,7 @@ priv fn rolling(state: State, number: u32, active: u8) -> State {
     next
 }
 
-priv fn hand(mut state: State, seat: u8, cards: [u8; 5]) { state.receive(seat, ResourceCounts { by: cards }) }
+priv fn hand(mut state: State, seat: u8, cards: [u8; 5]) { state.receive(seat, fixture_cards(cards)) }
 
 priv fn own(move_: CaravanasMove) -> Move { .Expansion(.Caravanas(move_)) }
 
@@ -161,7 +161,7 @@ test "CF-GUILD-1: points for two and for three ports" {
 
 // ---- The fair ----
 
-priv fn at_fair(coins: u32) -> State { laid(.Fair { coins: [coins, 3, 3, 3], charters: [0, 0, 0, 0], prices: ResourceCounts { by: [3; 5] }, hex: 4, deals: 0 }, plain()) }
+priv fn at_fair(coins: u32) -> State { laid(.Fair { coins: [coins, 3, 3, 3], charters: [0, 0, 0, 0], prices: fixture_cards([3; 5]), hex: 4, deals: 0 }, plain()) }
 
 test "CF-FAIR-2, CF-FAIR-3: prices move with every deal, and no round trip gains" {
     let state = at_fair(3)
@@ -210,7 +210,7 @@ test "CF-MILL-1, CF-MILL-2: only a bridge goes on the river" {
     assert mills_on_river(72, wet)
     assert fixture_answer(state, 0, .Good(.BuildRoad(wet))) == "illegal_target R-BLD-3"
     let one = play(state, 0, own(.BuildBridge(edge_between(.Small, 30, 36) ?? 0)), [])?
-    assert one.players[0].resources == ResourceCounts { by: [6, 7, 0, 0, 0] }
+    assert one.players[0].resources == fixture_cards([6, 7, 0, 0, 0])
     assert answer(state, 0, .BuildBridge(edge_between(.Small, 40, 45) ?? 0)) == "illegal_target CF-MILL-2"
     let two = play(one, 0, own(.BuildBridge(edge_between(.Small, 24, 30) ?? 0)), [])?
     // CF-MILL-4
@@ -321,7 +321,7 @@ test "CF-FIRE-1 to CF-FIRE-3: what a boat meets" {
     assert blocked.players[1].resources.of(.Wheat) == 2
     let gone = play(rolling(camped, 1, 0), 0, .RollDice, [0, 1, 0])?
     assert table(gone) is .CoastFires { raiders, .. } && raiders[1] == 0
-    assert gone.players[1].resources == ResourceCounts { by: [0, 1, 0, 1, 0] }
+    assert gone.players[1].resources == fixture_cards([0, 1, 0, 1, 0])
     let first = play(rolling(at_coast(1, 0, .None, []), 1, 0), 0, .RollDice, [0, 1, 0])?
     assert table(first) is .CoastFires { raiders, .. } && raiders[1] == 1
     let dark = play(rolling(at_coast(1, 0, .Some(2), []), 1, 0), 0, .RollDice, [0, 1, 0])?

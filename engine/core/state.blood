@@ -94,7 +94,7 @@ pub fn State.public_points(state: State, seat: u8) -> u32 {
     let points = on.settlements.to_u32() + on.cities.to_u32() * 2
     if state.longest_road == .Some(seat) { points += 2 }
     if state.largest_army == .Some(seat) { points += 2 }
-    points + expansion_points(state, seat)
+    points + expansion_points(state, seat) - expansion_lost_points(state, seat)
 }
 
 /// Unplayed `victory_point` cards, those bought this turn included (R-DEV-6).

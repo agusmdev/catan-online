@@ -19,7 +19,7 @@ pub fn fair_setup(seats: u64, mut chance: Chance) -> CaravanasTable {
     .Fair {
         coins: Vec.filled(seats, FAIR_COINS)
         charters: Vec.filled(seats, 0)
-        prices: ResourceCounts { by: [FAIR_PRICE; 5] }
+        prices: ResourceCounts { by: [FAIR_PRICE, FAIR_PRICE, FAIR_PRICE, FAIR_PRICE, FAIR_PRICE, 0, 0, 0] }
         hex: ring[chance.draw(ring.len().to_u32())]
         deals: 0
     }
@@ -69,11 +69,11 @@ pub fn fair_check(view: SeatView, table: CaravanasTable, move_: CaravanasMove) -
     match move_ {
         .Sell { resource } => .Some(Checks {
             nothing_left: broken(busy, "CF-FAIR-3")
-            not_enough_cards: broken(view.own.resources.of(resource) == 0, "CF-FAIR-2")
+            not_enough_cards: broken(view.own.resources.of(resource.card()) == 0, "CF-FAIR-2")
         })
         .Buy { resource } => .Some(Checks {
             nothing_left: broken(busy, "CF-FAIR-3")
-            not_enough_cards: broken(coins[view.seat] < prices.of(resource).to_u32() + 1, "CF-FAIR-2")
+            not_enough_cards: broken(coins[view.seat] < prices.of(resource.card()).to_u32() + 1, "CF-FAIR-2")
             supply_empty: caravanas_supply_lacks(view, resource, "CF-FAIR-2")
         })
         .BuyCharter => {
@@ -90,13 +90,13 @@ pub fn fair_check(view: SeatView, table: CaravanasTable, move_: CaravanasMove) -
 pub fn fair_sell(mut s: Step, resource: Resource) {
     let .Some(part) = s.state.caravanas() else { return }
     let .Fair { coins, charters, prices, hex, deals } = part.table else { return }
-    let price = prices.of(resource)
+    let price = prices.of(resource.card())
     let after = coins.clone()
     let earned = caravanas_earned(after[s.seat], price.to_u32())
     after[s.seat] += earned
     let moved = prices
     moved.by[resource.index()] = std.num.max(price - 1, FAIR_LOWEST)
-    s.state.pay(s.seat, cards_of(resource, 1))
+    s.state.pay(s.seat, cards_of(resource.card(), 1))
     s.state.set_table(.Fair { coins: after, charters: charters.clone(), prices: moved, hex, deals: deals + 1 })
     s.tell_caravanas(.CardSold { seat: s.seat, resource, coins: earned.to_u8() })
 }
@@ -104,12 +104,12 @@ pub fn fair_sell(mut s: Step, resource: Resource) {
 pub fn fair_buy(mut s: Step, resource: Resource) {
     let .Some(part) = s.state.caravanas() else { return }
     let .Fair { coins, charters, prices, hex, deals } = part.table else { return }
-    let price = prices.of(resource)
+    let price = prices.of(resource.card())
     let after = coins.clone()
     after[s.seat] -= price.to_u32() + 1
     let moved = prices
     moved.by[resource.index()] = std.num.min(price + 1, FAIR_HIGHEST)
-    s.state.receive(s.seat, cards_of(resource, 1))
+    s.state.receive(s.seat, cards_of(resource.card(), 1))
     s.state.set_table(.Fair { coins: after, charters: charters.clone(), prices: moved, hex, deals: deals + 1 })
     s.tell_caravanas(.CardBought { seat: s.seat, resource, coins: price + 1 })
 }

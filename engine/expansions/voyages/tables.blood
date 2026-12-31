@@ -26,10 +26,10 @@ pub const VOYAGES_RAIDERS_SMALL: u8 = 1
 pub const VOYAGES_RAIDERS_LARGE: u8 = 2
 
 /// Costs of R-VOY-2.
-pub const VOYAGES_COST_WHARF: ResourceCounts = ResourceCounts { by: [0, 1, 0, 0, 2] }
-pub const VOYAGES_COST_SHIP: ResourceCounts = ResourceCounts { by: [1, 0, 1, 0, 0] }
-pub const VOYAGES_COST_SETTLERS: ResourceCounts = ResourceCounts { by: [1, 1, 1, 1, 0] }
-pub const VOYAGES_COST_CREW: ResourceCounts = ResourceCounts { by: [0, 0, 0, 1, 1] }
+pub const VOYAGES_COST_WHARF: ResourceCounts = ResourceCounts { by: [0, 1, 0, 0, 2, 0, 0, 0] }
+pub const VOYAGES_COST_SHIP: ResourceCounts = ResourceCounts { by: [1, 0, 1, 0, 0, 0, 0, 0] }
+pub const VOYAGES_COST_SETTLERS: ResourceCounts = ResourceCounts { by: [1, 1, 1, 1, 0, 0, 0, 0] }
+pub const VOYAGES_COST_CREW: ResourceCounts = ResourceCounts { by: [0, 0, 0, 1, 1, 0, 0, 0] }
 
 /// Steps that give the first, second and third point (R-VOY-50). Indexed by `VoyagesMission.index()`.
 pub const VOYAGES_MILESTONES: [[u8; 3]; 4] = [[3, 6, 10], [1, 3, 5], [1, 3, 5], [1, 3, 5]]

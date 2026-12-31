@@ -1,0 +1,92 @@
+/// What the part of Murallas must have beyond its shape (contracts/engine.md, "Impossible states").
+namespace engine
+
+/// What state and view share: lists of the right length, places on the board, and pieces that fit together.
+priv struct MurallasPieces {
+    levels: Vec<MurallasLevels>
+    landmarks: MurallasLandmarks
+    walls: Vec<u8>
+    ruins: Vec<u8>
+    banners: Vec<MurallasBanner>
+    laurels: Vec<u8>
+    safe: Vec<u8>
+}
+
+priv fn murallas_pieces_are_sound(buildings: [Option<Building>], one: MurallasPieces, seats: u64) -> bool {
+    let corners = buildings.len()
+    if one.levels.len() != seats || one.laurels.len() != seats || !seats_ascend(one.safe, seats) { return false }
+    if !seats_ascend(one.walls, corners) || !seats_ascend(one.ruins, corners) || !seats_ascend([banner.corner for banner in one.banners], corners) { return false }
+    // INV-M4.
+    for corner in one.ruins {
+        if !(buildings[corner] is .Some(building) && building.piece == .City) || one.walls.contains(corner) { return false }
+    }
+    for corner in one.walls {
+        if !(buildings[corner] is .Some(building) && building.piece == .City) { return false }
+    }
+    let sites: Vec<u8> = []
+    for spot in one.landmarks.by {
+        let .Some(landmark) = spot else { continue }
+        if landmark.corner >= corners || buildings[landmark.corner] != .Some(Building { seat: landmark.seat, piece: .City }) || sites.contains(landmark.corner) { return false }
+        sites.push(landmark.corner)
+    }
+    // INV-M3.
+    for banner in one.banners {
+        if banner.seat >= seats || buildings[banner.corner].is_some() || murallas_banners_of(one.banners, banner.seat) > MURALLAS_BANNERS { return false }
+    }
+    true
+}
+
+/// INV-M2.
+priv fn murallas_cards_are_sound(mine: MurallasState) -> bool {
+    for i in 0..15u64 {
+        let sum = mine.deck.by[i] + mine.played.by[i]
+        for hand in mine.hands { sum += hand.by[i] }
+        if sum != MURALLAS_DECKS.by[i] { return false }
+    }
+    for hand in mine.hands {
+        if hand.total() > MURALLAS_HAND { return false }
+    }
+    true
+}
+
+priv fn murallas_phase_is_sound(phase: MurallasPhase, turn: u32, active: u8, buildings: [Option<Building>], ruins: Vec<u8>, banners: Vec<MurallasBanner>, seats: u64) -> bool {
+    match phase {
+        .Sack { pending, .. } => {
+            // Only a roll brings the raid, and the partner has none (R-MUR-7).
+            if turns_is_paired(turn, seats) || !seats_ascend(pending, seats) { return false }
+            for seat in pending {
+                if murallas_standing(buildings, ruins, seat).is_empty() { return false }
+            }
+            true
+        }
+        .Retreat { seat, origin, .. } => {
+            if seat >= seats || seat == active || murallas_banners_of(banners, seat) >= MURALLAS_BANNERS { return false }
+            for banner in banners {
+                if banner.corner == origin { return banner.seat == active }
+            }
+            false
+        }
+    }
+}
+
+pub fn murallas_state_is_sound(state: State, mine: MurallasState) -> bool {
+    let seats = state.players.len()
+    let pieces = MurallasPieces { levels: mine.levels.clone(), landmarks: mine.landmarks, walls: mine.walls.clone(), ruins: mine.ruins.clone(), banners: mine.banners.clone(), laurels: mine.laurels.clone(), safe: mine.safe.clone() }
+    if mine.hands.len() != seats || !murallas_pieces_are_sound(state.buildings, pieces, seats) || !murallas_cards_are_sound(mine) { return false }
+    if state.phase is .Expansion { turn, phase } {
+        return phase is .Murallas { phase: one } && murallas_phase_is_sound(one, turn.number, turn.active, state.buildings, mine.ruins, mine.banners, seats)
+    }
+    true
+}
+
+pub fn murallas_view_is_sound(view: SeatView, all: MurallasView) -> bool {
+    let seats = view.public.players.len()
+    let pieces = MurallasPieces { levels: all.levels.clone(), landmarks: all.landmarks, walls: all.walls.clone(), ruins: all.ruins.clone(), banners: all.banners.clone(), laurels: all.laurels.clone(), safe: all.safe.clone() }
+    if all.held.len() != seats || all.raid.shares.len() != seats || !murallas_pieces_are_sound(view.public.buildings, pieces, seats) { return false }
+    // The own cards are those that everybody counts.
+    if !(view.own.expansion is .Some(own) && own is .Murallas { actions } && actions.by_branch() == all.held[view.seat]) { return false }
+    if view.public.phase is .Expansion { turn, phase } {
+        return phase is .Murallas { phase: one } && murallas_phase_is_sound(one, turn.number, turn.active, view.public.buildings, all.ruins, all.banners, seats)
+    }
+    true
+}

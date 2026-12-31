@@ -122,7 +122,7 @@ pub fn mareas_candidates(view: SeatView) -> Vec<MareasMove> {
 /// The defaults (R-MAR-23, R-MAR-44). A free ship is one only where no road can go, because roads come first.
 pub fn mareas_worth(view: SeatView, move_: MareasMove) -> u32 {
     match move_ {
-        .ChooseGood { resource } => 200 - view.own.resources.of(resource).to_u32()
+        .ChooseGood { resource } => 200 - view.own.resources.of(resource.card()).to_u32()
         .StealAtSea { seat } => legal_worth(view, .Steal(seat))
         .PlaceShip { .. } => 1
         .BuildShip { .. } | .MoveShip { .. } | .MoveCorsair { .. } | .Strike => 0

@@ -95,6 +95,11 @@ class Schema:
         self.defs = self.json["$defs"]
         self.out = self.json["x-generate"]
         self.loaded[path.name] = self
+        self.index()
+
+    def index(self) -> None:
+        """What each type refers to. check_audience asks for it many times."""
+        self.refs = {name: re.findall(r'"\$ref": "([^"]*#/\$defs/[^"]+)"', json.dumps(node)) for name, node in self.defs.items()}
 
     def find(self, ref: str) -> tuple["Schema", str]:
         """`#/$defs/Move` is in this file, `engine.schema.json#/$defs/Move` in another."""
@@ -121,6 +126,9 @@ class Schema:
     def check(self) -> None:
         """Accept only what the generators and a deterministic engine can handle."""
         Draft202012Validator.check_schema(self.json)
+        self.check_types()
+
+    def check_types(self) -> None:
         for name, node in self.defs.items():
             need(re.fullmatch(r"[A-Z][A-Za-z0-9]*", name), f"{self.name}: bad name {name}")
             need(node.get("description"), f"{name}: needs a description")
@@ -166,7 +174,7 @@ class Schema:
             own = schema.defs[current].get("x-audience")
             need(audience or not own, f"leak: {path} is marked `{own}`, but {name} has no x-audience")
             need(not own or AUDIENCES.index(own) >= AUDIENCES.index(audience), f"leak: {path} is for `{own}` only, but {name} is not")
-            for ref in re.findall(r'"\$ref": "([^"]*#/\$defs/[^"]+)"', json.dumps(schema.defs[current])):
+            for ref in schema.refs[current]:
                 target, child = schema.find(ref)
                 todo.append((target, child, f"{path} > {child}"))
 
@@ -184,8 +192,9 @@ class Schema:
                 last = {key: node["properties"].pop(key) for key in optional(node)}
                 node["properties"] |= {"leak": case["add"], **last}
                 node["required"].append("leak")
+            broken.index()
             try:
-                broken.check()
+                broken.check_types()  # not the file, which did not change
             except ContractError as error:
                 need(str(error).startswith("leak: "), f"leaks.json: {case['why']}: refused for another reason: {error}")
             else:

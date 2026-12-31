@@ -66,5 +66,45 @@
     "why": "what lies on the uncharted hexes in the view of Voyages (O-VOY-1)",
     "type": "VoyagesView",
     "add": {"$ref": "#/$defs/VoyagesHidden"}
+  },
+  {
+    "why": "the decks of action cards in the view of Murallas (O-MVIEW-2)",
+    "type": "MurallasView",
+    "add": {"$ref": "#/$defs/MurallasActionDeck"}
+  },
+  {
+    "why": "a hand of action cards in the view of Murallas (O-MVIEW-2)",
+    "type": "MurallasView",
+    "add": {"type": "array", "items": {"$ref": "#/$defs/MurallasActionHand"}}
+  },
+  {
+    "why": "the decks of action cards in a player's own part",
+    "type": "MurallasOwn",
+    "add": {"$ref": "#/$defs/MurallasActionDeck"}
+  },
+  {
+    "why": "the kind of a drawn action card in the event for everyone (O-MVIEW-4)",
+    "type": "MurallasEventActionDrawnHidden",
+    "add": {"$ref": "#/$defs/MurallasHiddenCard"}
+  },
+  {
+    "why": "the kind of a sold action card in the event for everyone (O-MVIEW-4)",
+    "type": "MurallasEventActionSoldHidden",
+    "add": {"$ref": "#/$defs/MurallasHiddenCard"}
+  },
+  {
+    "why": "the secret events of an expansion among the public ones",
+    "type": "PublicEvent",
+    "add": {"$ref": "#/$defs/EventExpansionSecret"}
+  },
+  {
+    "why": "the own part of an expansion in the public view",
+    "type": "PublicView",
+    "add": {"$ref": "#/$defs/ExpansionOwn"}
+  },
+  {
+    "why": "the part of the state of an expansion in the public view",
+    "type": "PublicView",
+    "add": {"$ref": "#/$defs/ExpansionState"}
   }
 ]

@@ -2,17 +2,17 @@ namespace engine
 
 test "a hand is read" {
     let r = Reader { src: "{\"wood\":2,\"brick\":1,\"wool\":3,\"wheat\":1,\"ore\":2}" }
-    assert ResourceCounts.read(mut r)? == ResourceCounts { by: [2, 1, 3, 1, 2] }
+    assert ResourceCounts.read(mut r)? == fixture_cards([2, 1, 3, 1, 2])
 }
 
 test "a move is read" {
     let r = Reader { src: "{\"type\":\"discard\",\"cards\":{\"wood\":2,\"brick\":1,\"wool\":3,\"wheat\":1,\"ore\":2}}" }
-    assert Move.read(mut r)? == .Discard(ResourceCounts { by: [2, 1, 3, 1, 2] })
+    assert Move.read(mut r)? == .Discard(fixture_cards([2, 1, 3, 1, 2]))
 }
 
 test "keys may come in any order, each once" {
     let good = Reader { src: " {\"ore\":2, \"wood\":2,\"brick\":1,\"wheat\":1 ,\"wool\":3 } " }
-    assert ResourceCounts.read(mut good)? == ResourceCounts { by: [2, 1, 3, 1, 2] }
+    assert ResourceCounts.read(mut good)? == fixture_cards([2, 1, 3, 1, 2])
     good.end()?
     let bad: Vec<str> = [
         "{\"wood\":2,\"brick\":1,\"wool\":3,\"wheat\":1}"
@@ -65,4 +65,30 @@ test "O-EXP-2: a key that no contract has is refused next to a missing one" {
         false
     } catch { Bad { .. } => true }
     assert refused
+}
+
+/// The cards that a text stands for, or none if it is refused.
+priv fn json_test_cards(text: str) -> Option<ResourceCounts> {
+    let r = Reader { src: text }
+    try {
+        let cards = ResourceCounts.read(mut r)?
+        r.end()?
+        .Some(cards)
+    } catch { Bad { .. } => .None }
+}
+
+test "R-MUR-3: a good is written only if there is one, and a written 0 is refused" {
+    let five = "\"wood\":1,\"brick\":0,\"wool\":0,\"wheat\":0,\"ore\":2"
+    let plain = fixture_cards([1, 0, 0, 0, 2])
+    let more = plain.plus(cards_of(.Ale, 3))
+    let w = std.bytes.Bytes.with_capacity(200)
+    plain.write(mut w)
+    assert w.to_str()? == "{$five}"
+    w.clear()
+    more.write(mut w)
+    assert w.to_str()? == "{$five,\"ale\":3}"
+    assert json_test_cards("{$five}") == .Some(plain) && json_test_cards("{$five,\"ale\":3}") == .Some(more)
+    // Postgres changes the order of the keys.
+    assert json_test_cards("{\"steel\":1,\"ale\":3,$five}") == .Some(more.plus(cards_of(.Steel, 1)))
+    for bad in ["\"ale\":0", "\"ale\":21", "\"ale\":1,\"ale\":1", "\"silk\":1"] { assert json_test_cards("{$five,$bad}").is_none() }
 }

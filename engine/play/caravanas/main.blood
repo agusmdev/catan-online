@@ -306,7 +306,8 @@ fn holds(state: engine.State) fails { Broken } {
     }
     match table {
         .Fair { prices, .. } => {
-            for one in prices.by { must(one >= 1 && one <= 5, "CF-INV-3: a price")? }
+            // Only Murallas has the goods, which come after the five resources (O-EXP-3).
+            for i in 0..8u64 { must(if i < 5 { prices.by[i] >= 1 && prices.by[i] <= 5 } else { prices.by[i] == 0 }, "CF-INV-3: a price")? }
         }
         .CoastFires { raiders, riders, .. } => {
             let own: [u8; 6] = [0; 6]
@@ -352,7 +353,7 @@ fn twin(state: engine.State, mut luck: Luck) -> engine.State {
     }
     other.expansion = .Some(.Caravanas { variants, chronicles: shuffled, event, table: laid })
     if state.phase is .Expansion { turn, phase: outer } && outer is .Caravanas { phase } && phase is .Bid { bids } {
-        let none = engine.ResourceCounts { by: [0; 5] }
+        let none = engine.ResourceCounts { by: [0; 8] }
         let sealed = [engine.CaravanasBid { seat: one.seat, cards: if one.cards.is_some() { .Some(none) } else { .None } } for one in bids]
         other.phase = .Expansion { turn, phase: .Caravanas(.Bid(sealed)) }
     }
@@ -406,7 +407,7 @@ fn wild(mut luck: Luck) -> engine.CaravanasMove {
     let place = luck.below(112).to_u8()
     let resource = engine.RESOURCE_ALL[luck.below(5)]
     match luck.below(20) {
-        0 => .PlaceBid(engine.ResourceCounts { by: [luck.below(4).to_u8(), 0, luck.below(3).to_u8(), 0, luck.below(3).to_u8()] })
+        0 => .PlaceBid(engine.ResourceCounts { by: [luck.below(4).to_u8(), 0, luck.below(3).to_u8(), 0, luck.below(3).to_u8(), 0, 0, 0] })
         1 => .LeadCaravan(place)
         2 => .Camp
         3 => .TakeGift(resource)

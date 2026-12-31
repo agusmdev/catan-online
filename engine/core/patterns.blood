@@ -13,10 +13,10 @@ priv fn Reader.note(mut r: Reader, is_broken: bool, what: Broken) {
 pub fn pattern_no_cards(v: ResourceCounts, mut r: Reader) { r.note(v.is_empty(), .NoCards) }
 
 pub fn pattern_shared_resource(give: ResourceCounts, get: ResourceCounts, mut r: Reader) {
-    for i in 0..5u64 { r.note(give.by[i] > 0 && get.by[i] > 0, .SharedResource) }
+    for i in 0..8u64 { r.note(give.by[i] > 0 && get.by[i] > 0, .SharedResource) }
 }
 
-pub fn pattern_same_resource(give: Resource, get: Resource, mut r: Reader) { r.note(give == get, .Rate) }
+pub fn pattern_same_resource(give: CardKind, get: CardKind, mut r: Reader) { r.note(give == get, .Rate) }
 
 /// An offer may leave one side empty, not both (O-TRADE-9).
 pub fn pattern_offer(give: ResourceCounts, get: ResourceCounts, mut r: Reader) {

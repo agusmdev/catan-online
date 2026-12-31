@@ -18,7 +18,7 @@ priv fn sea_state(phase: Phase) -> State {
     state.buildings[sea_shore(state, 8)] = .Some(Building { seat: 0, piece: .Wharf })
     part.game.players[0].ships = [VoyagesShip { hex: 8, cargo: [] }]
     part.game.players[0].silver = 5
-    state.receive(0, ResourceCounts { by: [4; 5] })
+    state.receive(0, fixture_cards([4; 5]))
     state.robber = 7
     state.phase = phase.clone()
     sea_store(mut state, part)
@@ -129,9 +129,9 @@ test "R-VOY-23, R-VOY-24: a wharf produces one, and who gets nothing gets silver
 
 test "R-VOY-25 to R-VOY-27: after a 7 a raider moves and robs who is there, but no friend of the Tirrun" {
     let state = sea_state(.Roll(fixture_turn()))
-    state.pay(0, ResourceCounts { by: [3; 5] })
-    state.receive(1, ResourceCounts { by: [1, 0, 0, 0, 0] })
-    state.receive(2, ResourceCounts { by: [0, 1, 0, 0, 0] })
+    state.pay(0, fixture_cards([3; 5]))
+    state.receive(1, fixture_cards([1, 0, 0, 0, 0]))
+    state.receive(2, fixture_cards([0, 1, 0, 0, 0]))
     let part = voyages_test_part(state)
     part.game.players[1].ships = [VoyagesShip { hex: 10, cargo: [] }]
     part.game.players[2].ships = [VoyagesShip { hex: 10, cargo: [] }]
@@ -175,7 +175,7 @@ test "R-VOY-32, R-VOY-33, R-VOY-34: wharves and ships" {
     assert sea_ask(state, .BuildWharf(coast)) == "illegal_target R-VOY-32"
     state.buildings[coast] = .Some(Building { seat: 0, piece: .Settlement })
     let built = sea_do(state, .BuildWharf(coast), 1)?.state
-    assert built.buildings[coast] == .Some(Building { seat: 0, piece: .Wharf }) && built.players[0].resources == ResourceCounts { by: [4, 3, 4, 4, 2] }
+    assert built.buildings[coast] == .Some(Building { seat: 0, piece: .Wharf }) && built.players[0].resources == fixture_cards([4, 3, 4, 4, 2])
     assert views_public(built).players[0].cities_left == 2 && views_public(built).players[0].settlements_left == 5
     assert built.public_points(0) == 4
     assert sea_ask(state, .BuildShip(8)) == "illegal_target R-VOY-34"
@@ -188,7 +188,7 @@ test "R-VOY-32, R-VOY-33, R-VOY-34: wharves and ships" {
 test "R-VOY-35, R-VOY-36: cargo needs room, a wharf and its price" {
     let state = sea_main()
     let full = sea_do(state, .Load { ship: 0, cargo: .Settlers }, 1)?.state
-    assert full.players[0].resources == ResourceCounts { by: [3, 3, 3, 3, 4] }
+    assert full.players[0].resources == fixture_cards([3, 3, 3, 3, 4])
     assert sea_ask(full, .Load { ship: 0, cargo: .Crew }) == "illegal_target R-VOY-35"
     assert sea_ask(state, .Load { ship: 1, cargo: .Crew }) == "illegal_target R-VOY-35"
     assert sea_ask(sea_moved_raider(state, 8), .Load { ship: 0, cargo: .Crew }) == "illegal_target R-VOY-35"

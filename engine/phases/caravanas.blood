@@ -42,7 +42,7 @@ fn table_of(scenario: engine.CaravanasScenario, seats: u64) -> engine.State {
     state
 }
 
-fn give(mut state: engine.State, seat: u8, cards: [u8; 5]) { state.receive(seat, engine.ResourceCounts { by: cards }) }
+fn give(mut state: engine.State, seat: u8, cards: [u8; 5]) { state.receive(seat, engine.ResourceCounts { by: [cards[0], cards[1], cards[2], cards[3], cards[4], 0, 0, 0] }) }
 
 fn worlds() -> Vec<World> {
     // Turn 4 of three players starts a round: everybody bids.
@@ -82,7 +82,7 @@ fn worlds() -> Vec<World> {
     rest.by[0] -= 1
     rest.by[4] -= 1
     lake.players[2].resources = rest
-    lake.supply = engine.ResourceCounts { by: [1, 0, 0, 0, 1] }
+    lake.supply = engine.ResourceCounts { by: [1, 0, 0, 0, 1, 0, 0, 0] }
     let coast = table_of(.CoastFires, 3)
     give(mut coast, 0, [0, 0, 1, 0, 1])
     let workshops = table_of(.Workshops, 3)

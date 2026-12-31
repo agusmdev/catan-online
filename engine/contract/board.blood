@@ -6067,22 +6067,22 @@ pub const LARGE_PORT_EDGES: [u8; 11] = [0, 3, 17, 38, 75, 98, 106, 103, 76, 51, 
 pub const PIPS: [u8; 13] = [0, 0, 1, 2, 3, 4, 5, 0, 5, 4, 3, 2, 1]
 
 /// What a road costs (R-BLD-1).
-pub const COST_ROAD: ResourceCounts = ResourceCounts { by: [1, 1, 0, 0, 0] }
+pub const COST_ROAD: ResourceCounts = ResourceCounts { by: [1, 1, 0, 0, 0, 0, 0, 0] }
 
 /// What a settlement costs (R-BLD-1).
-pub const COST_SETTLEMENT: ResourceCounts = ResourceCounts { by: [1, 1, 1, 1, 0] }
+pub const COST_SETTLEMENT: ResourceCounts = ResourceCounts { by: [1, 1, 1, 1, 0, 0, 0, 0] }
 
 /// What a city costs (R-BLD-1).
-pub const COST_CITY: ResourceCounts = ResourceCounts { by: [0, 0, 0, 2, 3] }
+pub const COST_CITY: ResourceCounts = ResourceCounts { by: [0, 0, 0, 2, 3, 0, 0, 0] }
 
 /// What a development costs (R-BLD-1).
-pub const COST_DEVELOPMENT: ResourceCounts = ResourceCounts { by: [0, 0, 1, 1, 1] }
+pub const COST_DEVELOPMENT: ResourceCounts = ResourceCounts { by: [0, 0, 1, 1, 1, 0, 0, 0] }
 
 /// What a ship costs (contracts/mareas.md).
-pub const MAREAS_COST_SHIP: ResourceCounts = ResourceCounts { by: [1, 0, 1, 0, 0] }
+pub const MAREAS_COST_SHIP: ResourceCounts = ResourceCounts { by: [1, 0, 1, 0, 0, 0, 0, 0] }
 
 /// What a strike costs (contracts/mareas.md).
-pub const MAREAS_COST_STRIKE: ResourceCounts = ResourceCounts { by: [1, 0, 0, 0, 1] }
+pub const MAREAS_COST_STRIKE: ResourceCounts = ResourceCounts { by: [1, 0, 0, 0, 1, 0, 0, 0] }
 
 /// R-MAR-1.
 pub fn mareas_points_to_win(scenario: MareasScenario) -> u32 {

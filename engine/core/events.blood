@@ -24,6 +24,7 @@ pub fn SecretEvent.may_see(event: SecretEvent, viewer: u8) -> bool {
     match event {
         .TheftSeen { thief, victim, .. } => viewer == thief || viewer == victim
         .DevelopmentBoughtSeen { seat, .. } => viewer == seat
+        .ExpansionSecret { event: one } => one.may_see(viewer)
     }
 }
 
@@ -32,6 +33,7 @@ pub fn SecretEvent.public_form(event: SecretEvent) -> PublicEvent {
     match event {
         .TheftSeen { thief, victim, .. } => .TheftHidden { thief, victim }
         .DevelopmentBoughtSeen { seat, .. } => .DevelopmentBoughtHidden(seat)
+        .ExpansionSecret { event: one } => .Expansion(one.public_form())
     }
 }
 

@@ -4,6 +4,7 @@ import { authHeaders, createRoom, expect, joinRoom, registerUser, test } from '.
 
 const text = t.room.settings.expansion
 const MAREAS = { type: 'mareas', scenario: 'dos_orillas' } as const
+const MURALLAS = { type: 'murallas' } as const
 
 test('a room offers no expansion that is not complete, and everybody reads the one it has', async ({
   api,
@@ -29,6 +30,35 @@ test('a room offers no expansion that is not complete, and everybody reads the o
 
   await host.locator('label').filter({ hasText: text.none }).click()
   await expect(friend.getByText(t.mareas.about)).toBeHidden()
+})
+
+test('only a room with an expansion downloads its code', async ({ api, loginAs }) => {
+  const ana = await registerUser(api)
+  const variants = { chronicles: false, gentle_robber: false, harbour_guild: false }
+  const choices = [
+    MAREAS,
+    { type: 'caravanas', scenario: 'fair', variants },
+    { type: 'voyages', scenario: 'first_light' },
+    { type: 'murallas' },
+  ] as const
+  const page = await loginAs(ana)
+  const scripts = new Set<string>()
+  page.on('request', request => {
+    if (request.resourceType() === 'script') scripts.add(request.url())
+  })
+  const open = async (choice: (typeof choices)[number] | null) => {
+    const room = await createRoom(api, ana, { expansion: choice })
+    await page.goto(`/sala/${room.room_id}`)
+    await expect(page.getByRole('radio', { name: t.room.settings.board.variable })).toBeVisible()
+    if (choice) await expect(page.getByRole('radio', { name: t[choice.type].name })).toBeChecked()
+  }
+  await open(null)
+  // With the code of an expansion in a script that every room has, its room would ask for nothing new.
+  for (const choice of choices) {
+    const before = scripts.size
+    await open(choice)
+    expect(scripts.size, choice.type).toBeGreaterThan(before)
+  }
 })
 
 test('the screen shows a board with sea, and says what lies where', async ({ api, loginAs }) => {
@@ -69,4 +99,31 @@ test('a room for a duel has two places, and the open road needs a variant', asyn
   await expect(chronicles).toBeDisabled()
   await host.getByRole('switch', { name: t.caravanas.variants.harbour_guild.name }).click()
   await expect(chronicles).toBeEnabled()
+})
+
+test('Murallas: a room says how it is won, and its game opens with the placement', async ({
+  api,
+  loginAs,
+}) => {
+  const [ana, luis] = [await registerUser(api), await registerUser(api)]
+  const room = await createRoom(api, ana, { expansion: MURALLAS, bots: 'easy' })
+  await joinRoom(api, luis, room.code)
+  const friend = await loginAs(luis)
+  await friend.goto(`/sala/${room.room_id}`)
+  await expect(friend.getByText(`${t.murallas.name}: ${t.murallas.summary}`)).toBeVisible()
+  await expect(friend.getByText(t.murallas.about)).toBeVisible()
+
+  const headers = authHeaders(ana)
+  for (const seat of [2, 3])
+    await api.put(`/rooms/${room.room_id}/seats/${seat}/bot`, { headers, data: {} })
+  await api.put(`/rooms/${room.room_id}/ready`, {
+    headers: authHeaders(luis),
+    data: { ready: true },
+  })
+  const started = await api.post(`/rooms/${room.room_id}/start`, { headers })
+  const { game_id } = (await started.json()) as { game_id: string }
+  const page = await loginAs(ana)
+  await page.goto(`/partida/${game_id}`)
+  await expect(page.getByRole('region', { name: t.board.label })).toBeVisible()
+  await expect(page.getByRole('button', { name: t.status.turn.roll })).toBeVisible()
 })

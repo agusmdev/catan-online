@@ -251,16 +251,17 @@ export async function perform(hands: Hands, view: SeatView, move: Move): Promise
     case 'trade_supply': {
       await openTrades(hands)
       await press(hands, page.getByRole('tab', { name: t.trade.tabs.supply, exact: true }))
+      const placeOf = (kind: string) => RESOURCES.findIndex(resource => resource === kind)
       const option = (group: string, index: number) =>
         page
           .locator('label')
           .filter({ has: page.locator(`input[name="${group}"]`) })
           .nth(index)
-      await press(hands, option('supply-give', RESOURCES.indexOf(move.give)))
-      const rates = view.public.players[view.seat].rates[move.give]
+      await press(hands, option('supply-give', placeOf(move.give)))
+      const rates = view.public.players[view.seat].rates[move.give] ?? []
       // With one rate there is nothing to choose.
       if (rates.length > 1) await press(hands, option('supply-rate', rates.indexOf(move.rate)))
-      await press(hands, option('supply-get', RESOURCES.indexOf(move.get)))
+      await press(hands, option('supply-get', placeOf(move.get)))
       await look('supply-trade')
       const terms = [{ [move.give]: move.rate }, { [move.get]: 1 }] as const
       await send(hands, named(page, t.trade.supply.swapFor(...terms)))

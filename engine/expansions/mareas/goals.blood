@@ -77,8 +77,8 @@ pub fn mareas_reach(mut s: Step, in_turn: bool) {
         }
         s.state.board.hexes[one.hex] = one.content
         let card: Option<Resource> = .None
-        if in_turn && one.content is .Land { terrain, .. } && s.state.supply.of(terrain.resource()) > 0 {
-            s.state.receive(s.seat, cards_of(terrain.resource(), 1))
+        if in_turn && one.content is .Land { terrain, .. } && s.state.supply.of(terrain.resource().card()) > 0 {
+            s.state.receive(s.seat, cards_of(terrain.resource().card(), 1))
             card = .Some(terrain.resource())
         }
         if tide.scene is .Bruma { lifted } {

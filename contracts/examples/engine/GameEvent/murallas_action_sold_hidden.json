@@ -1,0 +1,4 @@
+{
+  "type": "expansion",
+  "event": {"type": "murallas", "event": {"type": "action_sold_hidden", "seat": 1, "branch": "watch"}}
+}

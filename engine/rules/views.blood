@@ -14,6 +14,7 @@ pub fn views_seat(state: State, seat: u8) -> SeatView {
         development: state.players[seat].development
         development_new: state.bought_by(seat)
         points: state.points(seat)
+        expansion: expansion_own(state, seat)
     }
     SeatView { seat, own, public: views_public(state) }
 }
@@ -53,14 +54,14 @@ priv fn views_player(state: State, seat: u8) -> PublicPlayer {
         cities_left: PIECES.cities - on.cities
         route_length: longest_road_of(state, seat)
         public_points: state.public_points(seat)
-        rates: expansion_rates(state) ?? supply_trade_rates(state.board, state.buildings, seat, expansion_has_three(state, seat))
+        rates: expansion_rates(state, seat, supply_trade_rates(state.board, state.buildings, seat, expansion_has_three(state, seat)))
     }
 }
 
 /// O-VIEW-3.
 priv fn views_supply(supply: ResourceCounts) -> SupplyLevels {
-    let levels: [SupplyLevel; 5] = [.TwoOrMore; 5]
-    for i in 0..5u64 {
+    let levels: [SupplyLevel; 8] = [.TwoOrMore; 8]
+    for i in 0..8u64 {
         if supply.by[i] == 0 { levels[i] = .None }
         if supply.by[i] == 1 { levels[i] = .One }
     }
@@ -79,7 +80,7 @@ priv fn views_phase(state: State) -> ViewPhase {
         .Roll { turn } => .Roll(views_turn(turn))
         .Discard { turn, dice, pending } => {
             let owed: Vec<DiscardOwed> = []
-            for seat in pending { owed.push(DiscardOwed { seat, count: robber_owed(state.players[seat].resources.total()) }) }
+            for seat in pending { owed.push(DiscardOwed { seat, count: state.owes(seat) }) }
             .Discard { turn: views_turn(turn), dice, owed }
         }
         .MoveRobber { turn, cause, resume } => .MoveRobber { turn: views_turn(turn), cause, resume }

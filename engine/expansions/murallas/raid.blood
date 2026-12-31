@@ -1,0 +1,46 @@
+/// The raid (R-RAID).
+namespace engine
+
+/// Earlier attacks add this much to the strength at most (R-RAID-2).
+const MURALLAS_MOST_ATTACKS: u32 = 3
+
+/// The strength of the raid if it attacked now (R-RAID-2).
+pub fn murallas_strength(state: State, mine: MurallasState) -> u8 {
+    let cities: u8 = 0
+    for seat in 0..state.seats() { cities += murallas_standing(state.buildings, mine.ruins, seat).len().to_u8() }
+    cities + std.num.min(mine.raid.attacks, MURALLAS_MOST_ATTACKS).to_u8()
+}
+
+/// What each player adds to the defence now: the ranks of the ready banners and the walls (R-RAID-3).
+pub fn murallas_shares(state: State, mine: MurallasState) -> Vec<u8> {
+    let shares: Vec<u8> = []
+    for seat in 0..state.seats() {
+        let share = murallas_walls_of(state.buildings, mine.walls, seat)
+        for one in mine.banners {
+            if one.seat == seat && one.ready { share += one.rank }
+        }
+        shares.push(share)
+    }
+    shares
+}
+
+/// Moves the raid forward. On day 6 it attacks: the laurel or the goods, or the sacks, of which those with a choice wait
+/// in the phase `sack` (R-RAID-1 to R-RAID-9). True if somebody has a choice. Events: `raid_moved`, `raid_attacked` and
+/// what follows from it.
+///
+/// To do. Only the event die calls it: `scouts` never reach day 6 (R-CARD-14).
+pub fn murallas_advance(mut _s: Step, _turn: Turn, _dice: [u8; 2], _days: u8) -> bool {
+    murallas_unreachable()
+    true
+}
+
+/// A standing city of the seat (R-RAID-8).
+///
+/// To do.
+pub fn murallas_yield_city_check(_view: SeatView, _all: MurallasView, _corner: u8) -> Checks { murallas_unfinished() }
+
+/// The wall is lost, or the city becomes a ruin. After the last choice `production_resolve` goes on with the two dice.
+/// Events: `wall_lost` or `city_ruined`.
+///
+/// To do.
+pub fn murallas_yield_city(mut _s: Step, _corner: u8) { murallas_unreachable() }

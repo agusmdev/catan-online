@@ -1,0 +1,9 @@
+{
+  "type": "resources_produced",
+  "hexes": [3, 9],
+  "gains": [
+    {"seat": 0, "cards": {"wood": 0, "brick": 2, "wool": 0, "wheat": 0, "ore": 0}},
+    {"seat": 2, "cards": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 1, "steel": 1}}
+  ],
+  "shortages": [{"resource": "tile", "supply": 1, "receiver": null}]
+}
