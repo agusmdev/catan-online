@@ -400,12 +400,12 @@ export function Table({
   const sentence = { names, me, board: view.public.board }
 
   const { MainButtons, Shop } = view.public.expansion ? partsOf(view.public.expansion) : NO_PARTS
-  const isMyMain = phase.type === 'main' && phase.turn.active === me
+  const hasMainButtons =
+    !!MainButtons && phase.type === 'main' && phase.turn.active === me && !isPlacing
   // Its buttons come and go with its moves, so the bar has to hear of them: see ActionBar.
-  const extraMoves =
-    MainButtons && isMyMain
-      ? [...new Set(play?.legal?.expansion.map(({ move }) => move.move.type))].join()
-      : ''
+  const extraMoves = hasMainButtons
+    ? [...new Set(play?.legal?.expansion.map(({ move }) => move.move.type))].join()
+    : ''
   const shop = Shop && play && <Shop play={play} />
 
   /** The buttons near the thumb, with a name for each set of them: see ActionBar. */
@@ -543,9 +543,7 @@ export function Table({
               {text.actions.cards(view.public.players[play.view.seat].development_cards)}
             </Button>
           )}
-          {MainButtons && isMyMain && !isPlacing && (
-            <MainButtons play={play} className={actionClass} />
-          )}
+          {hasMainButtons && <MainButtons play={play} className={actionClass} />}
           {main.buttons}
         </>
       ),
