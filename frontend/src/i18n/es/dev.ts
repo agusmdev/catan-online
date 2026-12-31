@@ -65,7 +65,7 @@ export const dev = {
     people: ['Ana', 'Bruno', 'Invitado 4821', 'Maximiliano', 'Begoña', 'Íñigo'],
     moments: {
       turno: 'Mi turno, con todo a mano',
-      edictos: 'Mi turno, con ventajas del turno',
+      ventajas: 'Mi turno, con ventajas',
       pobre: 'Mi turno, casi sin cartas',
       tranquila: 'El comienzo',
       llena: 'Mesa de cuatro, llena',

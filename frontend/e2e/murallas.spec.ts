@@ -73,7 +73,7 @@ test.describe('on a phone', () => {
     const ruin = panel(page, words.cities.title)
       .locator('[data-city]')
       .filter({ hasText: words.cities.ruined })
-    await expect(ruin.getByText(words.cities.isClosed)).toHaveCount(3)
+    await expect(ruin.getByText(words.cities.isClosed, { exact: true })).toHaveCount(3)
     await ruin.getByRole('button', { name: new RegExp(`^${words.cities.repair}`) }).click()
     expect(await sent(page)).toMatchObject({ type: 'repair' })
   })
@@ -186,7 +186,7 @@ test.describe('on a phone', () => {
   })
 
   test('an edict that cannot be proclaimed says why', async ({ page }) => {
-    await open(page, 'edictos')
+    await open(page, 'ventajas')
     await edicts(page).click()
     const sheet = panel(page, words.board.title)
     await expect(sheet.getByText(words.board.blocked.toll)).toBeVisible()
@@ -213,7 +213,7 @@ test.describe('on a phone', () => {
 
     await open(page, 'turno')
     await button(page, actions.trade).click()
-    await page.getByRole('tab', { name: t.trade.withSupply }).click()
+    await page.getByRole('tab', { name: t.trade.tabs.supply }).click()
     // The fair of the player gives two equal goods for one.
     await expect(
       page.getByRole('radio', { name: t.trade.supply.giveOption('tile', 3, 2) })
@@ -298,15 +298,18 @@ for (const [width, height] of [
         ).click()
         const sheet = panel(page, title)
         await expect(sheet).toBeVisible()
-        const small = await sheet
-          .getByRole('button')
-          .evaluateAll(all =>
-            all
-              .map(one => ({ name: one.textContent, box: one.getBoundingClientRect() }))
-              .filter(({ box }) => box.width < 43.5 || box.height < 43.5)
-          )
+        const small = await sheet.getByRole('button').evaluateAll(all =>
+          all
+            // Its own size: while the sheet comes in, it is drawn a little smaller.
+            .map(one => one as HTMLElement)
+            .filter(one => one.offsetWidth < 44 || one.offsetHeight < 44)
+            .map(one => one.textContent)
+        )
         expect(small, `${moment} ${title}`).toEqual([])
-        const wide = await sheet.evaluate(one => one.scrollWidth - one.clientWidth)
+        const wide = await sheet
+          .locator('.overflow-y-auto')
+          .first()
+          .evaluate(one => one.scrollWidth - one.clientWidth)
         expect(wide, `${moment} ${title}`).toBeLessThanOrEqual(1)
         await sheet.getByRole('button', { name: t.common.close }).click()
       }

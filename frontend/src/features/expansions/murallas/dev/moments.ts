@@ -1,7 +1,7 @@
 /** Apart from the examples: the address of the page is read before they are here. */
 export const MOMENTS = [
   'turno',
-  'edictos',
+  'ventajas',
   'pobre',
   'tranquila',
   'llena',
