@@ -5,7 +5,7 @@
 import { t } from '../../../src/i18n/es'
 import { expect, gamePage, type Locator, type Page } from '../../fixtures'
 import type { Move, ResourceCounts, SeatView } from '../../../src/types/play'
-import { legalPlaces, RESOURCES } from './board'
+import { countOf, kindsOf, legalPlaces, RESOURCES } from './board'
 import type { ExpansionPlay } from './expansion'
 
 type Piece = 'road' | 'settlement' | 'city' | 'robber'
@@ -37,16 +37,24 @@ export const named = (scope: Page | Locator, name: string) =>
   scope.getByRole('button', { name, exact: true })
 export const inBar = (page: Page) => page.getByRole('group', { name: actions.label, exact: true })
 
+/** Waits until a button takes a press. What it opens has come or gone by then too. */
+export const settled = (target: Locator) =>
+  expect
+    .poll(
+      () =>
+        target.evaluate(
+          button => !button.matches(':disabled') && !button.closest('[aria-disabled="true"]')
+        ),
+      { timeout: PATIENCE, intervals: [50] }
+    )
+    .toBe(true)
+
 /**
  * Presses once, as a person does who sees the button. One that has just changed takes no press for half
  * a second and says so (features/game/settle.ts): nobody can mean it yet, so they are not that fast.
  */
 export async function press({ page, touch }: Hands, target: Locator, sends = false) {
-  const isReady = () =>
-    target.evaluate(
-      button => !button.matches(':disabled') && !button.closest('[aria-disabled="true"]')
-    )
-  await expect.poll(isReady, { timeout: PATIENCE, intervals: [50] }).toBe(true)
+  await settled(target)
   if (!sends) return touch ? target.tap() : target.click()
   // Two presses, the second wherever the page is by then: that is the point of it.
   if (!touch) return target.dblclick()
@@ -133,7 +141,8 @@ async function place(hands: Hands, view: SeatView, piece: Piece, key: string) {
   // An expansion may close some of the places that the base game has.
   const offered = legalPlaces(view, piece).filter(one => {
     const [at, id] = one.split('-')
-    if (!rules || piece === 'robber') return true
+    if (piece === 'robber') return rules?.canRob?.(view.public, +id) ?? true
+    if (!rules) return true
     return at === 'edge' ? rules.canPave(view.public, +id) : rules.canSettle(view.public, +id)
   })
   return placeAt(hands, [offered], [key], t.placing.confirmHere[piece], `placing-${piece}`)
@@ -163,12 +172,12 @@ async function writeTerms(hands: Hands, give: ResourceCounts, get: ResourceCount
   await expect(side(t.trade.give)).toBeVisible()
   const clear = named(page, t.trade.form.clear)
   if (await clear.isEnabled()) await press(hands, clear)
-  for (const [name, cards] of [
+  for (const [name, terms] of [
     [t.trade.give, give],
     [t.trade.receive, get],
   ] as const) {
-    for (const [index, resource] of RESOURCES.entries()) {
-      for (let count = 0; count < cards[resource]; count++)
+    for (const [index, kind] of kindsOf(hands.play?.rules).entries()) {
+      for (let count = 0; count < countOf(terms, kind); count++)
         await press(hands, side(name).locator('[data-add]').nth(index))
     }
   }
@@ -259,10 +268,11 @@ export async function perform(hands: Hands, view: SeatView, move: Move): Promise
       await expect(add.first().or(again).first()).toBeVisible()
       // Who closed the sheet to look at the board opens it again.
       if (!(await add.first().isVisible())) await press(hands, again)
-      await expect(add).toHaveCount(RESOURCES.length)
+      const kinds = kindsOf(hands.play?.rules)
+      await expect(add).toHaveCount(kinds.length)
       await look('discard')
-      for (const [index, resource] of RESOURCES.entries())
-        for (let count = 0; count < move.cards[resource]; count++)
+      for (const [index, kind] of kinds.entries())
+        for (let count = 0; count < countOf(move.cards, kind); count++)
           await press(hands, add.nth(index))
       return send(hands, game.discard)
     }
@@ -274,7 +284,8 @@ export async function perform(hands: Hands, view: SeatView, move: Move): Promise
     }
     case 'trade_supply': {
       await openTrades(hands)
-      const placeOf = (kind: string) => RESOURCES.findIndex(resource => resource === kind)
+      const placeOf = (kind: string) =>
+        kindsOf(hands.play?.rules).findIndex(resource => resource === kind)
       const option = (group: string, index: number) =>
         page
           .locator('label')
@@ -290,7 +301,8 @@ export async function perform(hands: Hands, view: SeatView, move: Move): Promise
       if (rates.length > 1) await press(hands, option('supply-rate', rates.indexOf(move.rate)))
       await press(hands, option('supply-get', placeOf(move.get)))
       await look('supply-trade')
-      const terms = [{ [move.give]: move.rate }, { [move.get]: 1 }] as const
+      const count = hands.play?.rules.tradeGives?.(view.public, move.get) ?? 1
+      const terms = [{ [move.give]: move.rate }, { [move.get]: count }] as const
       await send(hands, named(page, t.trade.supply.swapFor(...terms)))
       // The panel stays open for another one.
       const title = page.getByRole('region', { name: t.game.screen.trade.title, exact: true })

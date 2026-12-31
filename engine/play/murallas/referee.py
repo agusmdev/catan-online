@@ -590,8 +590,9 @@ class Referee:
     def target_toll(self, seat, _edict):
         self.does(self.tolls(seat))
 
-    def target_town_feast(self, _seat, edict):
-        self.does("ale" in edict["cards"] or self.has(edict["cards"]))  # the ale that pays for it is there
+    def target_town_feast(self, seat, edict):
+        helped = any(self.standing(other) for other in self.clockwise(seat)[1:])
+        self.does("ale" in edict["cards"] or self.has(edict["cards"]) or helped)  # the ale that pays for it is there
 
     def target_caravan(self, seat, _edict):
         self.does(self.has(self.caravan(seat)))

@@ -166,8 +166,12 @@ priv fn murallas_edict_broken(view: SeatView, all: MurallasView, edict: Murallas
             for other in murallas_tolled(buildings, all.banners, seat, view.public.players.len().to_u8()) { nobody = nobody && view.public.players[other].resource_cards == 0 }
             nobody
         }
-        // The ale that pays for it is in the supply then.
-        .TownFeast { cards } => cards[0] != .Ale && cards[1] != .Ale && murallas_supply_lacks(view.public, murallas_feast(cards))
+        // The ale that pays for it is in the supply then, for the player or for an opponent.
+        .TownFeast { cards } => {
+            let nobody = cards[0] != .Ale && cards[1] != .Ale && murallas_supply_lacks(view.public, murallas_feast(cards))
+            for other in murallas_others(seat, view.public.players.len().to_u8()) { nobody = nobody && murallas_standing(buildings, all.ruins, other).is_empty() }
+            nobody
+        }
         .Caravan => murallas_supply_lacks(view.public, murallas_caravan(board, buildings, all.ruins, seat))
         .AlarmBell => murallas_banners_of(all.banners, seat) == 0
         .Levy { hex } => {

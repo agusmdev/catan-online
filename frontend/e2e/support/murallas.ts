@@ -83,9 +83,11 @@ export function hold(state: WallsState, seat: number, cards: Hand) {
   const supply: Hand = state.supply
   const player = state.players[seat]
   const held: Hand = player.resources
-  for (const kind of KINDS)
-    supply[kind] = (supply[kind] ?? 0) + (held[kind] ?? 0) - (cards[kind] ?? 0)
   // A good without cards has no key (contracts/engine.schema.json).
+  for (const [index, kind] of KINDS.entries()) {
+    supply[kind] = (supply[kind] ?? 0) + (held[kind] ?? 0) - (cards[kind] ?? 0)
+    if (index >= 5 && !supply[kind]) delete supply[kind]
+  }
   const kept = KINDS.filter((kind, index) => index < 5 || cards[kind])
   player.resources = Object.fromEntries(kept.map(kind => [kind, cards[kind] ?? 0])) as Cards
 }

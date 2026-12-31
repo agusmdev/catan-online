@@ -11,6 +11,7 @@ import {
   citiesOf,
   costOf,
   findMoves,
+  isOver,
   isTurnOf,
   landmarkCost,
   makeCost,
@@ -207,7 +208,7 @@ function Works({ play, city, moves }: { play: Play; city: City; moves: OwnMove[]
 function CityCard({ play, city, moves }: { play: Play; city: City; moves: OwnMove[] }) {
   const view = play.view.public
   const { corner, isRuin, hasWall, landmark, splendour, isThriving } = city
-  const isNamed = murallasOf(view)?.raid.target === corner
+  const isNamed = !isOver(view) && murallasOf(view)?.raid.target === corner
   const facts = [
     ...(isRuin ? [] : [text.splendour(splendour)]),
     ...(isThriving ? [text.thriving] : []),

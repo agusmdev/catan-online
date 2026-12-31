@@ -105,8 +105,9 @@ def after(referee, seat, move, was, raid):
         elif one["type"] == "award_changed":
             names.append(f"{one['award']} " + ("taken" if one["previous"] is None else "lost to nobody" if one["holder"] is None else "changes hands"))
     if kind == "proclaim" and move["move"]["move"]["edict"]["type"] == "town_feast":
-        poor = [s for s in range(referee.seats) if s != seat and referee.standing(s)][len([one for one in events if one["type"] == "cards_taken"]) - 1 :]
-        names += ["town_feast: the ale runs out"] * bool(poor)
+        fed = {one["seat"] for one in events if one["type"] == "cards_taken"}
+        names += ["town_feast: the ale runs out"] * any(referee.standing(s) and s not in fed for s in range(referee.seats) if s != seat)
+        names += ["town_feast: only for the others"] * (seat not in fed)
     if kind == "play_road_building" and referee.phase() != "road_building":
         names.append("road_building without a road")
     if kind == "place_road" and was == "road_building" and referee.phase() == "road_building":

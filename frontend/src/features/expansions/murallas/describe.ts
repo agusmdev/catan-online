@@ -1,6 +1,6 @@
 import type { Place } from '@/features/board/geometry'
 import type { PublicView } from '@/lib/engine/contract'
-import { citiesOf, murallasOf } from './facts'
+import { citiesOf, murallasOf, namedOf } from './facts'
 import { words } from './texts'
 
 const text = words.table
@@ -21,7 +21,7 @@ export function describe(
           ...city,
           colour: colours[seat],
           place: placeName({ at: 'corner', id: corner }),
-          isNamed: all.raid.target === corner,
+          isNamed: namedOf(view) === corner,
         })
       ),
       ...all.banners.map(({ seat, hex, rank }) =>

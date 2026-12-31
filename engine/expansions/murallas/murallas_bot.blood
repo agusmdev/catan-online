@@ -320,6 +320,17 @@ priv fn murallas_bot_denied(b: BotSight, all: MurallasView, card: MurallasCard) 
     worth
 }
 
+/// What a feast brings of these goods: only what the supply shows, with the ale that was paid for it (R-EDICT-6).
+pub fn murallas_bot_feast(supply: SupplyLevels, price: ResourceCounts, cards: [Good; 2]) -> ResourceCounts {
+    let got = cards_of(cards[0].card(), 0)
+    for good in cards {
+        let card = good.card()
+        let there: u8 = match supply.by[card.index()] { .None => 0, .One => 1, .TwoOrMore => 2 }
+        if there + price.of(card) > got.of(card) { got = got.plus(cards_of(card, 1)) }
+    }
+    got
+}
+
 /// What the edict brings, with the hand that is left when it is paid.
 priv fn murallas_bot_edict_worth(b: BotSight, view: SeatView, all: MurallasView, goals: [BotGoal], paid: ResourceCounts, edict: MurallasEdict) -> i64 {
     let now = bot_worth(b, goals, paid)
@@ -375,7 +386,9 @@ priv fn murallas_bot_edict_worth(b: BotSight, view: SeatView, all: MurallasView,
             for other in murallas_others(b.seat, b.seats) {
                 if !murallas_standing(b.buildings, all.ruins, other).is_empty() { rivals += 1 }
             }
-            bot_worth(b, goals, paid.plus(murallas_feast(cards))) - now - rivals * 25
+            let price = murallas_edict_cost(b.buildings, all.ruins, all.quarters, b.seat, .TownFeast)
+            let hand = paid.plus(murallas_bot_feast(view.public.supply, price, cards))
+            bot_worth(b, goals, hand) - now - rivals * 25
         }
         .AlarmBell => {
             let after = all.clone()

@@ -6,6 +6,7 @@ import type { Page } from '../../fixtures'
 import type { GameEvent, Move, PublicView, Seat, SeatView } from '../../../src/types/play'
 import type { RoomSettings } from '../../../src/types/room'
 import { caravanas } from './expansions/caravanas'
+import { murallas } from './expansions/murallas'
 import type { Hands } from './hands'
 import type { HouseRules } from './referee'
 
@@ -50,7 +51,7 @@ export interface ExpansionPlay {
 
 /** What a page must show beside the base game. */
 export interface ExpansionScreen {
-  sentence: (event: GameEvent, who: (seat: Seat) => Who) => string
+  sentence: (event: GameEvent, who: (seat: Seat) => Who, game: PublicView) => string
   actorOf: (event: GameEvent) => Seat | null
   prompt: (view: SeatView, names: string[]) => { own: string; other: string }
   dice: (game: PublicView) => [number, number] | null
@@ -58,16 +59,20 @@ export interface ExpansionScreen {
   picture: (game: PublicView, at: 'edge' | 'corner', id: number) => string | null
   /** What else stands on the board, as `name picture`. */
   things: (game: PublicView) => string[]
+  /** What it draws there that is no picture: `data-NAME` elements, as `NAME id text/parts`. */
+  marks?: { names: string[]; of: (game: PublicView) => string[] }
   /** The board in words: a title and its sentences. */
   described: (game: PublicView, colours: string[]) => string[]
   /** The numbers on the plate of a player. */
   facts: (game: PublicView, seat: Seat) => Fact[]
   /** What the panel beside a wide board says, and the strip of a small screen. */
   panel: (view: SeatView, names: string[], colours: string[]) => string[]
-  strip: (view: SeatView) => string[]
+  strip: (view: SeatView, names: string[]) => string[]
+  /** What the results say of a player beside the points. */
+  result?: (game: PublicView, seat: Seat) => string
 }
 
-export const EXPANSIONS: Partial<Record<ExpansionType, ExpansionPlay>> = { caravanas }
+export const EXPANSIONS: Partial<Record<ExpansionType, ExpansionPlay>> = { caravanas, murallas }
 
 export const playOf = (choice: Choice | null | undefined): ExpansionPlay | null => {
   if (!choice) return null

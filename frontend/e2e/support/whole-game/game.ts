@@ -318,6 +318,11 @@ export class WholeGame {
             points: one.points,
           }))
         expect(rows).toEqual(right)
+        const { result } = this.expansion?.screen ?? {}
+        for (const { seat: other } of result ? results : [])
+          await expect(
+            sheet.getByRole('listitem').filter({ hasText: names[other] }).first()
+          ).toContainText(result!(this.table, other))
         await expect.poll(() => person.watcher.isOver).toBe(true)
         await this.picture('results', person)
         const board = button(page, over.board)

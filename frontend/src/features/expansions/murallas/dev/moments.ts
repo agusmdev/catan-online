@@ -7,6 +7,7 @@ export const MOMENTS = [
   'llena',
   'seis',
   'espera',
+  'tarde',
   'oferta',
   'descartar',
   'ladron',

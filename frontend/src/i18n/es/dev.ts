@@ -71,6 +71,7 @@ export const dev = {
       llena: 'Mesa de cuatro, llena',
       seis: 'Mesa de seis, llena',
       espera: 'Juega otra persona',
+      tarde: 'Ya jugué, y la ronda que viene ataca',
       oferta: 'Me ofrecen un cambio',
       descartar: 'Descartar',
       ladron: `Mover: ${w.robber.one}`,

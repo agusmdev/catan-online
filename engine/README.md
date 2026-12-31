@@ -158,7 +158,7 @@ python3 play/murallas/hand_made.py --engine                # the same, and dist/
 | `sight.py` | Views, legal moves, limits, defaults, and the twins that nobody may tell apart (INV-5, INV-M6) |
 | `promises.py` | The invariants, asked of the state alone, and a listener: what the events told one audience must be what its view shows |
 | `player.py` | Who plays. Half of the games jump to the middle of one, with cities, banners, cards and a raid that could be there |
-| `notes.py`, `expected.txt` | What came up. `--show` names what did not, and 240 games leave nothing out |
+| `notes.py`, `expected.txt` | What came up. `--show` names what did not. Of 240 games only a win by a free road may stay out, which takes `longest_road` as the last points |
 | `faults.py` | Lines of the rules with a fault in them. A copy with the fault takes the place of the engine, and the games must notice |
 
 The bytes are compared, so the order of keys is too. Every game ends (R-MWIN-4). After a change of `player.py` all games are others: prove the faults again. `verify.sh` plays five games and hands every call to the browser build.
