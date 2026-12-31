@@ -158,7 +158,7 @@ The sounds (`features/game/sound/`) belong to the movements: they start at the m
 
 Where offers are in a sheet, a new one shows as a line over the board with the button that opens it. Placing a piece happens on the board, with one line of help and the buttons Cancelar and confirm (`PlacingBar`): never a dialog over the board. With large text (`useIsLargeText`) that bar takes the place of the actions in every layout, so it covers no place.
 
-The action bar changes under the finger: the dice become the end of the turn, a sheet closes over it. `ActionBar` takes no press for half a second after that, so a double tap does nothing more. Give a new set of buttons there a name in `shows`; a button elsewhere that changes its terms is a `MoveButton`.
+The action bar changes under the finger: the dice become the end of the turn, a sheet closes over it. `ActionBar` takes no press for half a second after that, so a double tap does nothing more. A button that was there already and opens the same panel as before has `data-steady` and takes every press. Give a new set of buttons there a name in `shows`; a button elsewhere that changes its terms is a `MoveButton`.
 
 A sheet or a dialog hides the lines over the board and over the hand. What the player must know at once (the connection, a card just bought, the time that ran out) goes in `News`, and every sheet of the game shows it under its title.
 

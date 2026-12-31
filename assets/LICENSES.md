@@ -28,6 +28,8 @@
 
 **The pieces of "Caravanas y Fronteras".** Every node of `frontend/public/assets3d/caravanas.glb` and `caravanas.low.glb` (river, lake, bridge, mill, workshops, caravan, wagon, rider, raider, fair and the houses and roads of the free settlers) is original work, modelled and painted by the scripts in `assets/src3d/caravanas/`. They use no downloaded file and copy no piece of a published game.
 
+**Murallas y Estandartes.** The models of `assets/src3d/murallas/`, the icons of `assets/src3d/icons/murallas.py` and the awards of `assets/src3d/devcards/scenes/landmarks.py` are original work for this project, made by the scripts in those places. They use no downloaded file, and no piece, sign or drawing of a published game was their model.
+
 **Surfaces of the hall.** The pictures of the pages (`frontend/public/assets3d/art/pages/`, from `assets/src3d/pages/`) use these photographed surfaces from [Poly Haven](https://polyhaven.com/textures), all [CC0](https://polyhaven.com/license), at 1k (colour and roughness). They are fetched when a picture is rendered and are not in Git: `medieval_blocks_05`, `oak_wood_planks`, `dark_wood`, `white_plaster_rough_01`, `velour_velvet`.
 
 **Sounds.** Everything in `frontend/src/features/game/sound/files/` is original work for this project, made by the program in `assets/sound/`, the packs of the expansions included. No recording, sample or instrument of others is used.

@@ -110,6 +110,28 @@ function put(scene, name, x, z, { y = 0, turn = 0, colour } = {}) {
 const SX = Math.sqrt(3) / 2
 const spot = ({ x, y }) => [(x - 5) * SX, (y - 8) / 2]
 
+/** The family `murallas` in its places: assets/src3d/murallas/README.md. */
+const EXPANSION = /^(banner_|wall$|ruin$|landmark_|raid(_track)?$|event_die)/
+function expansion(scene) {
+  if (!nodes.has('banner_1')) return
+  const at = corner => spot(board.corners[corner])
+  const on = (name, corner, { y = 0, z = 0, colour } = {}) => put(scene, name, at(corner)[0], at(corner)[1] + z, { y, colour })
+  const KEEP = { y: 0.47, z: 0.055 }
+  const FLOOR = { y: 0.15, z: 0.055 }
+  for (const city of [19, 24]) on('wall', city)
+  on('landmark_works', 19, KEEP)
+  on('landmark_fair', 29, KEEP)
+  on('landmark_watch', 31, KEEP)
+  for (const [corner, colour] of [[26, 'red'], [42, 'white'], [10, 'orange']]) on('ruin', corner, { colour })
+  on('landmark_fair', 26, FLOOR)
+  const companies = [[21, 'banner_1', 'blue'], [33, 'banner_2', 'red'], [36, 'banner_3', 'white'], [16, 'banner_3', 'orange'], [38, 'banner_1_resting', 'orange'], [28, 'banner_2_resting', 'blue'], [47, 'banner_3_resting', 'red']]
+  for (const [corner, name, colour] of companies) on(name, corner, { colour })
+  const turn = (-120 * Math.PI) / 180
+  put(scene, 'raid_track', -4.183, -2.415, { y: 0.045, turn })
+  put(scene, 'raid', -4.183 + Math.cos(turn) * 0.72, -2.415 - Math.sin(turn) * 0.72, { y: 0.115 })
+  put(scene, 'event_die', 4.4, 4.75, { y: 0, turn: 0.2 })
+}
+
 /** The whole board. Everything that has no place in the game stands in the sea in front. */
 function game(low, time) {
   const scene = new THREE.Scene()
@@ -163,7 +185,8 @@ function game(low, time) {
   }
   for (const n of nodes.keys()) if (/^(frame_|coast)/.test(n) && !n.endsWith('_low')) put(scene, n, 0, 0)
   if (nodes.has('die')) for (const [x, turn] of [[-0.3, 0.4], [0.25, -0.7]]) put(scene, x > 0 && nodes.has('die_red') ? 'die_red' : 'die', x + 3.6, 4.6, { y: 0, turn })
-  const others = [...nodes.keys()].filter(n => !/^(terrain_|token|road|settlement|city|robber|port_|table|hall|sea|coast|frame_|die|flame|candle|tankard|map|dicecup|coins|nuts|chairs|tile_|wharf|voyager|crew_marker|cargo_|raider)/.test(n))
+  expansion(scene)
+  const others = [...nodes.keys()].filter(n => !EXPANSION.test(n)).filter(n => !/^(terrain_|token|road|settlement|city|robber|port_|table|hall|sea|coast|frame_|die|flame|candle|tankard|map|dicecup|coins|nuts|chairs|tile_|wharf|voyager|crew_marker|cargo_|raider)/.test(n))
   others.forEach((name, i) => {
     put(scene, name, (i - (others.length - 1) / 2) * 0.7, 4.75, { y: -0.11 })
     for (const hex of [3, 9, 15]) put(scene, name, spot(board.hexes[hex])[0] + 0.42 + i * 0.3, spot(board.hexes[hex])[1] + 0.1)

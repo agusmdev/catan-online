@@ -14,7 +14,7 @@ Small things made by the same hands as the table: modelled and painted by script
 |---|---|
 | `kit.py` | The bench: forms, paint, light, camera |
 | `objects.py` | The icons |
-| `mareas.py` | The icons of the expansion Mareas |
+| `mareas.py`, `murallas.py` | The icons of an expansion |
 | `crests.py` | The shield and the seal of each player |
 | `portraits.py` | The avatars. The ground behind each is in `pack.py` |
 | `emblem.py` | The app icon and the loading picture |
@@ -73,6 +73,21 @@ A thing of the game or a person is a painted object. A control, which people kno
 | `mareas/flag` | A pennant on a small shore | Flags, points of new islands |
 | `mareas/island` | An island with two trees | Islands, the goals of `dos_orillas` and `collar` |
 
+**Painted for Murallas y Estandartes** (`paintedIcon('murallas/banner')`), in the sheet `icons-murallas`:
+
+| Name | Object | Where it goes |
+|---|---|---|
+| `murallas/tile`, `murallas/ale`, `murallas/steel` | Glazed tiles, a cask with a mug, three bars | The goods: hand, bank, costs, trades |
+| `murallas/works`, `murallas/fair`, `murallas/watch` | A trowel, a stall, a horn | The branches, their levels, and their faces of the event die |
+| `murallas/banner` | A plum cloth on a cross bar | Banners left, recruiting |
+| `murallas/wall`, `murallas/ruin`, `murallas/repair` | A gate, a burning tower, the tower in its scaffold | Walls, sacked cities, the repair |
+| `murallas/raid` | The black cloth of the raven | The raid, its day and its strength |
+| `murallas/laurel` | A golden wreath around a shield | Laurels |
+| `murallas/edict` | A proclamation with a seal | Action cards |
+| `murallas/rally`, `murallas/promote`, `murallas/march` | A drum, two chevrons, a boot | What a banner can be told |
+| `murallas/event-march`, `murallas/event-forced-march`, `murallas/event-muster` | The enamel of the event die: one raven, two, a banner | The faces of the event die that have no branch |
+| `murallas/landmark-works`, `murallas/landmark-fair`, `murallas/landmark-watch` | The clock tower, the market hall, the citadel | Landmarks on plates and in the log. Larger ones are the awards of `../devcards` |
+
 A new expansion adds a file like `mareas.py`, its folder in `build.py` and a sheet `icons-<name>` in `pack.py`. Its sheet has a limit of its own, `EXPANSION_LIMIT`.
 
 **Plain signs**, as they are today (`Icon` or Lucide): close, back, arrows, chevrons, plus, minus, menu, more, check, ban, warning, settings, sound on and off, zoom, copy, share, sun, moon and system, spinner, info and error of the toasts.
@@ -81,7 +96,7 @@ A new expansion adds a file like `mareas.py`, its folder in `build.py` and a she
 
 | Sheet | Show it at | Notes |
 |---|---|---|
-| `icons`, `icons-mareas` | 20 to 48 px | Below 20 px use a plain sign or a word |
+| `icons`, `icons-mareas`, `icons-murallas` | 20 to 48 px | Below 20 px use a plain sign or a word |
 | `shields`, `seals` | 24 to 96 px, 16 to 48 px | The seal has a larger mark |
 | `avatars-small`, `avatars` | 24 to 48 px, 48 to 256 px | A table of six needs only the small sheet |
 | `app-icon`, `loading` | 512 px | One file each |
