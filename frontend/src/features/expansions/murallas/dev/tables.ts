@@ -15,7 +15,7 @@ import { murallasOf } from '../facts'
 import { RULES } from '../rules'
 import json from './examples.json'
 
-const examples = json as unknown as Record<'llena' | 'seis', { view: SeatView }>
+const examples = json as unknown as Record<'llena' | 'seis', SeatView>
 
 const wallsOf = ({ public: all }: SeatView): MurallasView => {
   const walls = murallasOf(all)
@@ -87,10 +87,10 @@ function fullest(view: SeatView): SeatView {
 }
 
 export const tables = {
-  walls: examples.llena.view,
-  walls_large: examples.seis.view,
-  walls_full: fullest(examples.llena.view),
-  walls_full_large: fullest(examples.seis.view),
+  walls: examples.llena,
+  walls_large: examples.seis,
+  walls_full: fullest(examples.llena),
+  walls_full_large: fullest(examples.seis),
 } satisfies Record<string, SeatView>
 
 export const tableNames: Record<keyof typeof tables, string> = t.dev.walls.tables
