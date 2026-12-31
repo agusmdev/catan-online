@@ -4,7 +4,7 @@ import type { Board, PublicView } from '@/lib/engine/contract'
 import { sameTarget, type BoardTarget } from '@/features/board/aim'
 import { inReadingOrder, useTabStop } from '@/features/board/arrows'
 import { layoutOf, placeKey } from '@/features/board/geometry'
-import { placeName, placesLabel } from '@/features/board/names'
+import { targetName, placesLabel } from '@/features/board/names'
 import type { TableCamera } from './camera'
 import { placeHeight, worldOf } from './world'
 
@@ -75,7 +75,7 @@ export const Buttons = memo(function Buttons({
                 key={placeKey(target)}
                 type="button"
                 data-target={placeKey(target)}
-                aria-label={placeName(board, target)}
+                aria-label={targetName(board, target)}
                 aria-pressed={sameTarget(target, selection)}
                 tabIndex={target === stop ? 0 : -1}
                 className="absolute top-0 left-0 cursor-pointer rounded-full outline-none focus-visible:shadow-[0_0_0_2px_var(--color-ink),0_0_0_5px_var(--color-gold),0_0_0_7px_var(--color-ink)]"

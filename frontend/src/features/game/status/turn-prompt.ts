@@ -39,6 +39,10 @@ export function turnPrompt({ view, names, me, legal }: PromptInput): TurnPrompt 
     mine: isMine,
   })
 
+  if (phase.type === 'setup_settlement' || phase.type === 'setup_road') {
+    const own = view.expansion && partsOf(view.expansion).setupPrompt?.(phase, names)
+    if (own) return prompt(own.own, own.other)
+  }
   switch (phase.type) {
     case 'first_player':
       return prompt(mine.first_player, theirs.first_player(waitingFor))

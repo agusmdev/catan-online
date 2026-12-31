@@ -14,7 +14,7 @@ import { Tabs } from '@/components/ui/tabs'
 import { GameBoard } from '@/features/board3d/GameBoard'
 import { layoutOf, type Place } from '@/features/board/geometry'
 import { boardStyle, UNIT } from '@/features/board/Sprite'
-import { partsOf } from '@/features/expansions/registry'
+import { deckOf, partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import type { Board, GameEvent } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
@@ -276,7 +276,7 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
                 value: 'bank',
                 label: t.game.screen.bank,
                 content: (
-                  <SupplyPanel supply={view.public.supply} deckCards={view.public.deck_cards} />
+                  <SupplyPanel supply={view.public.supply} deckCards={deckOf(view.public)} />
                 ),
               },
             ]}

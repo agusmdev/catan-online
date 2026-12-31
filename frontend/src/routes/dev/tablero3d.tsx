@@ -10,6 +10,7 @@ import { positions, type PositionName } from '@/features/board/dev/positions'
 import { placeName } from '@/features/board/names'
 import type { Measure } from '@/features/board3d/measure'
 import { PLAYER } from '@/features/board3d/palette'
+import { WithExpansion } from '@/features/expansions/WithExpansion'
 import { t } from '@/i18n/es'
 import type { SeatView } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
@@ -159,20 +160,22 @@ function Play({ start, offer, level, bare, opening }: PlayProps) {
         data-buildings={JSON.stringify(buildings)}
       >
         <Suspense fallback={<p role="status">{t.board.view.loading}</p>}>
-          <Board3D
-            view={view}
-            targets={targets}
-            selection={selection}
-            onPick={setSelection}
-            level={level}
-            opensBefore={opening ? Infinity : null}
-            isPinned
-            onFail={() => setFailed(true)}
-            onReady={ready => {
-              state.current = ready
-              setReady(true)
-            }}
-          />
+          <WithExpansion type={view.public.expansion?.type}>
+            <Board3D
+              view={view}
+              targets={targets}
+              selection={selection}
+              onPick={setSelection}
+              level={level}
+              opensBefore={opening ? Infinity : null}
+              isPinned
+              onFail={() => setFailed(true)}
+              onReady={ready => {
+                state.current = ready
+                setReady(true)
+              }}
+            />
+          </WithExpansion>
         </Suspense>
       </div>
     </>

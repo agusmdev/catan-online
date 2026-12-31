@@ -5,7 +5,7 @@ import { partsOf } from '@/features/expansions/registry'
 import { cn } from '@/lib/utils'
 import { shadowOf, type Density, type SpriteName } from '@/lib/art'
 import { hexPath, layoutOf, placeKey, type Layout } from './geometry'
-import { placeName, placesLabel } from './names'
+import { targetName, placesLabel } from './names'
 import { boardStyle, Picture, Sprite, UNIT } from './Sprite'
 import {
   isExpansionTarget,
@@ -70,7 +70,7 @@ export const Targets = memo(function Targets(props: TargetsProps) {
             key={placeKey(target)}
             island={island}
             target={target}
-            name={placeName(board, target)}
+            name={targetName(board, target)}
             selected={sameTarget(target, selection)}
             isStop={target === stop}
             lit={offered.length <= FEW || isTaken(target)}
