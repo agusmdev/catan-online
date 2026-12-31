@@ -42,12 +42,12 @@ struct Book {
     guide: Option<u8>
     raiders: Vec<u8>
     riders: Vec<(u8, u8)>
-    standards: Vec<u32>
+    beacons: Vec<Option<u8>>
     corners: Vec<Option<u8>>
     levels: Vec<u8>
     loads: Vec<Vec<engine.CaravanasOrder>>
     paved: Vec<u8>
-    deliveries: Vec<u32>
+    joined: Vec<Vec<engine.CaravanasOrder>>
     roads: Vec<Option<u8>>
     /// Cards in each hand.
     hands: Vec<u32>
@@ -67,8 +67,8 @@ fn Book.open(all: engine.PublicView) -> Book fails { Broken } {
     let none: Vec<u8> = Vec.filled(n, 0)
     let book = Book {
         favours: none.clone(), coins: zeros.clone(), charters: none.clone(), hex: 0, mills: [], keeper: .None, caravan: 0, lanterns: zeros.clone(), guide: .None
-        raiders: Vec.filled(all.board.hexes.len(), 0), riders: [], standards: zeros.clone(), corners: Vec.filled(n, .None), levels: Vec.filled(n, 1), loads: [[] for _i in 0..n], paved: []
-        deliveries: zeros.clone(), roads: all.roads.clone(), hands: zeros.clone(), robber: all.robber, settled: none.clone()
+        raiders: Vec.filled(all.board.hexes.len(), 0), riders: [], beacons: Vec.filled(all.board.hexes.len(), .None), corners: Vec.filled(n, .None), levels: Vec.filled(n, 1), loads: [[] for _i in 0..n], paved: []
+        joined: [[] for _i in 0..n], roads: all.roads.clone(), hands: zeros.clone(), robber: all.robber, settled: none.clone()
     }
     match part_of(all)? {
         .Fair { hex, .. } => {
@@ -92,6 +92,9 @@ fn add_counts(mut to: Vec<u32>, counts: Vec<engine.CaravanasSeatCount>) {
     for one in counts { to[one.seat] += one.count }
 }
 
+/// A purse holds 500 (CF-COIN-1).
+fn earn(mut coins: Vec<u32>, seat: u8, more: u32) { coins[seat] = std.num.min(coins[seat] + more, 500) }
+
 fn Book.hear_own(mut b: Book, event: engine.CaravanasEvent) fails { Broken } {
     match event {
         .ChronicleDrawn { .. } => {}
@@ -113,11 +116,11 @@ fn Book.hear_own(mut b: Book, event: engine.CaravanasEvent) fails { Broken } {
         .SettlersSettlement { .. } => {}
         .FairMoved { hex, coins } => {
             b.hex = hex
-            add_counts(mut b.coins, coins)
+            for one in coins { earn(mut b.coins, one.seat, one.count) }
         }
         .CardSold { seat, coins, .. } => {
             b.hands[seat] -= 1
-            b.coins[seat] += coins.to_u32()
+            earn(mut b.coins, seat, coins.to_u32())
         }
         .CardBought { seat, coins, .. } => {
             b.hands[seat] += 1
@@ -159,10 +162,11 @@ fn Book.hear_own(mut b: Book, event: engine.CaravanasEvent) fails { Broken } {
             must(corner == b.caravan, "BOOK: a camp elsewhere")?
             add_counts(mut b.lanterns, lanterns)
         }
-        .RaiderLanded { hex, raiders, lost } => {
-            b.raiders[hex] += 1
-            must(b.raiders[hex] == raiders, "BOOK: raiders")?
-            must(raiders == 3 || lost.is_empty(), "CF-FIRE-3: a sack before the third")?
+        .RaiderLanded { hex, raiders, beacon, lost } => {
+            must(beacon == b.beacons[hex], "BOOK: another beacon went out")?
+            if beacon.is_some() { b.beacons[hex] = .None } else { b.raiders[hex] = if b.raiders[hex] == 2 { 0 } else { b.raiders[hex] + 1 } }
+            must(b.raiders[hex] == raiders, "CF-FIRE-2: raiders after a boat")?
+            must(lost.is_empty() || (raiders == 0 && beacon.is_none()), "CF-FIRE-2: a loss without plunder")?
             for one in lost { b.hands[one.seat] -= total(one.cards) }
         }
         .RiderRecruited { seat, edge } => {
@@ -173,24 +177,25 @@ fn Book.hear_own(mut b: Book, event: engine.CaravanasEvent) fails { Broken } {
             b.riders = [one for one in b.riders if one.0 != origin]
             b.riders.push((target, seat))
         }
-        .HexFreed { hex, raiders, standards } => {
-            must(b.raiders[hex] == raiders, "BOOK: raiders that go")?
-            b.raiders[hex] = 0
-            let dealt: u32 = 0
-            for one in standards { dealt += one.count }
-            must(dealt == raiders.to_u32(), "CF-FIRE-7: a standard for each raider")?
-            add_counts(mut b.standards, standards)
+        .RaiderDriven { seat, hex, raiders, resource, beacon } => {
+            b.raiders[hex] -= 1
+            must(b.raiders[hex] == raiders && beacon == (raiders == 0), "CF-FIRE-7: the last raider and the beacon")?
+            if beacon { b.beacons[hex] = .Some(seat) }
+            if resource.is_some() { b.hands[seat] += 1 }
         }
         .OrderLoaded { seat, order, .. } => b.loads[seat].push(order)
-        .WagonDrove { seat, corner, toll, .. } => {
-            b.corners[seat] = .Some(corner)
-            if toll is .Some(owner) { b.coins[owner] += 1 }
-        }
-        .OrderDelivered { seat, order, coins } => {
+        .WagonDrove { seat, corner, .. } => b.corners[seat] = .Some(corner)
+        .OrderDelivered { seat, order, coins, joined, hosts } => {
             must(b.loads[seat].contains(order), "BOOK: an order that was not loaded")?
             b.loads[seat] = [one for one in b.loads[seat] if one != order]
-            b.coins[seat] += coins.to_u32()
-            b.deliveries[seat] += 1
+            earn(mut b.coins, seat, coins.to_u32())
+            for host in hosts { earn(mut b.coins, host, 1) }
+            let pair = engine.CaravanasOrder { origin: std.num.min(order.origin, order.destination), destination: std.num.max(order.origin, order.destination) }
+            must(joined != b.joined[seat].contains(pair), "CF-SHOP-7: a pair that counts twice")?
+            if joined {
+                b.joined[seat].push(pair)
+                b.joined[seat].sort_by_key(|o| o.origin * 6 + o.destination)
+            }
         }
         .WagonRaised { seat, level } => {
             b.levels[seat] = level
@@ -259,15 +264,15 @@ fn Book.agrees(b: Book, all: engine.PublicView) fails { Broken } {
         .Fair { coins, charters, hex, .. } => coins == b.coins && charters == b.charters && hex == b.hex
         .RiverMills { mills, keeper } => mills == b.mills && keeper == b.keeper
         .Lanterns { caravan, lanterns, guide } => caravan == b.caravan && lanterns == b.lanterns && guide == b.guide
-        .CoastFires { raiders, riders, standards } => {
+        .CoastFires { raiders, beacons, riders } => {
             let list = b.riders.clone()
             list.sort_by_key(|one| one.0)
-            raiders == b.raiders && standards == b.standards && [(one.edge, one.seat) for one in riders] == list
+            raiders == b.raiders && beacons == b.beacons && [(one.edge, one.seat) for one in riders] == list
         }
-        .Workshops { coins, wagons, paved, deliveries, .. } => {
-            let fits = coins == b.coins && paved == b.paved && deliveries == b.deliveries
+        .Workshops { coins, wagons, paved, .. } => {
+            let fits = coins == b.coins && paved == b.paved
             for seat in 0..wagons.len() {
-                if wagons[seat].level != b.levels[seat] || wagons[seat].load != b.loads[seat] || (!set_up && wagons[seat].corner != b.corners[seat]) { fits = false }
+                if wagons[seat].level != b.levels[seat] || wagons[seat].load != b.loads[seat] || wagons[seat].joined != b.joined[seat] || (!set_up && wagons[seat].corner != b.corners[seat]) { fits = false }
             }
             fits
         }
@@ -287,9 +292,15 @@ fn holds(state: engine.State) fails { Broken } {
     }
     let .Some(part) = state.expansion else { fail Broken { what: "SOUND: no expansion" } }
     let .Caravanas { table, chronicles, variants, .. } = part else { fail Broken { what: "SOUND: another expansion" } }
-    must(variants.chronicles || chronicles.is_empty(), "CF-CHR-1: a deck without the variant")?
-    for i in 0..chronicles.len() {
-        for j in 0..i { must(chronicles[i] != chronicles[j], "CF-CHR-1: a card twice")? }
+    must(variants.chronicles == chronicles.is_some(), "CF-CHR-1: a deck without the variant")?
+    if chronicles is .Some(book) {
+        let cards = book.deck.clone()
+        for one in book.drawn { cards.push(one) }
+        must(cards.len() == 36, "CF-CHR-1: 36 cards")?
+        for i in 0..cards.len() {
+            for j in 0..i { must(cards[i] != cards[j], "CF-CHR-1: a card twice")? }
+        }
+        for i in 0..book.drawn.len() { must(book.drawn[i][0] + book.drawn[i][1] != 7 || i + 1 == book.drawn.len(), "CF-CHR-2: a chapter goes on after a 7")? }
     }
     match table {
         .Fair { prices, .. } => {
@@ -298,8 +309,8 @@ fn holds(state: engine.State) fails { Broken } {
         .CoastFires { raiders, riders, .. } => {
             let own: [u8; 6] = [0; 6]
             for one in riders { own[one.seat] += 1 }
-            for one in own { must(one <= 4, "CF-INV-3: riders of a player")? }
-            for one in raiders { must(one <= 3, "CF-INV-3: raiders on a hex")? }
+            for one in own { must(one <= 3, "CF-INV-3: riders of a player")? }
+            for one in raiders { must(one <= 2, "CF-INV-3: raiders on a hex")? }
         }
         .Workshops { open, closed, wagons, .. } => {
             let seen: Vec<engine.CaravanasOrder> = open.clone()
@@ -320,20 +331,24 @@ fn twin(state: engine.State, mut luck: Luck) -> engine.State {
     let other = state.clone()
     let .Some(part) = state.expansion else { return other }
     let .Caravanas { variants, chronicles, event, table } = part else { return other }
-    let cards = chronicles.clone()
-    for i in 1..cards.len() {
-        let j = luck.below(i + 1)
-        let kept = cards[i]
-        cards[i] = cards[j]
-        cards[j] = kept
+    let shuffled = chronicles.clone()
+    if chronicles is .Some(book) {
+        let cards = book.deck.clone()
+        for i in 1..std.num.max(cards.len(), 1) {
+            let j = luck.below(i + 1)
+            let kept = cards[i]
+            cards[i] = cards[j]
+            cards[j] = kept
+        }
+        shuffled = .Some(engine.ChronicleBook { deck: cards, drawn: book.drawn.clone(), next: book.next })
     }
     let laid = table.clone()
-    if table is .Workshops { coins, wagons, open, closed, paved, deliveries } {
+    if table is .Workshops { coins, wagons, open, closed, paved } {
         let orders = closed.clone()
         orders.reverse()
-        laid = .Workshops { coins: coins.clone(), wagons: wagons.clone(), open: open.clone(), closed: orders, paved: paved.clone(), deliveries: deliveries.clone() }
+        laid = .Workshops { coins: coins.clone(), wagons: wagons.clone(), open: open.clone(), closed: orders, paved: paved.clone() }
     }
-    other.expansion = .Some(.Caravanas { variants, chronicles: cards, event, table: laid })
+    other.expansion = .Some(.Caravanas { variants, chronicles: shuffled, event, table: laid })
     if state.phase is .Expansion { turn, phase: outer } && outer is .Caravanas { phase } && phase is .Bid { bids } {
         let none = engine.ResourceCounts { by: [0; 5] }
         let sealed = [engine.CaravanasBid { seat: one.seat, cards: if one.cards.is_some() { .Some(none) } else { .None } } for one in bids]

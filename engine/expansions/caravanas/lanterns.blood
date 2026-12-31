@@ -113,6 +113,11 @@ pub fn lanterns_lead(mut s: Step, edge: u8) {
     if owner is .Some(seat) { after[seat] += 1 }
     s.state.set_table(.Lanterns { caravan: corner, lanterns: after, guide: last })
     s.tell_caravanas(.CaravanLed { seat: s.seat, edge, corner, lantern: owner })
+    // A win drops the rest of the march (CF-WIN-2). awards_victory_update ends the game.
+    if s.state.points(turn.active) >= expansion_points_to_win(s.state.choice()) {
+        s.state.phase = .Roll(turn)
+        return
+    }
     let gone = used.clone()
     gone.push(edge)
     let way = false

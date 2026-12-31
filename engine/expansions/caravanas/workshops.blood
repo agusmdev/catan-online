@@ -9,6 +9,9 @@ const WORKSHOPS_STRENGTH: [u8; 3] = [6, 8, 10]
 pub const WORKSHOPS_COST_LEVEL: ResourceCounts = ResourceCounts { by: [1, 0, 1, 0, 1] }
 pub const WORKSHOPS_COST_PAVING: ResourceCounts = ResourceCounts { by: [0, 1, 0, 0, 0] }
 const WORKSHOPS_CARD_COINS: u32 = 4
+const WORKSHOPS_FEWEST_CLOSED: u64 = 3
+/// For joining all of them (CF-SHOP-7).
+const WORKSHOPS_ROUND_POINTS: u32 = 2
 
 pub fn workshops_corners(large: bool) -> Vec<u8> { if large { WORKSHOPS_LARGE.to_vec() } else { WORKSHOPS_SMALL.to_vec() } }
 
@@ -67,18 +70,19 @@ pub fn workshops_setup(seats: u64, mut chance: Chance) -> CaravanasTable {
         let next = closed[0]
         open.push(closed.remove(0) ?? next)
     }
-    let wagon = CaravanasWagon { corner: .None, level: 1, strength: 0, load: [] }
+    let wagon = CaravanasWagon { corner: .None, level: 1, strength: 0, load: [], hosts: [], joined: [] }
     let wagons: Vec<CaravanasWagon> = [wagon.clone() for _seat in 0..seats]
-    .Workshops { coins: Vec.filled(seats, WORKSHOPS_COINS), wagons, open, closed, paved: [], deliveries: Vec.filled(seats, 0) }
+    .Workshops { coins: Vec.filled(seats, WORKSHOPS_COINS), wagons, open, closed, paved: [] }
 }
 
 /// A fresh team for the road (CF-SHOP-4).
 pub fn workshops_turn_started(mut s: Step, active: u8) {
     let .Some(part) = s.state.caravanas() else { return }
-    let .Workshops { coins, wagons, open, closed, paved, deliveries } = part.table else { return }
-    let after = wagons.clone()
+    let .Workshops { coins, wagons, open, closed, paved } = part.table else { return }
+    // What the last one had left is lost.
+    let after = [CaravanasWagon { strength: 0, ..one.clone() } for one in wagons]
     after[active].strength = WORKSHOPS_STRENGTH[after[active].level - 1]
-    s.state.set_table(.Workshops { coins: coins.clone(), wagons: after, open: open.clone(), closed: closed.clone(), paved: paved.clone(), deliveries: deliveries.clone() })
+    s.state.set_table(.Workshops { coins: coins.clone(), wagons: after, open: open.clone(), closed: closed.clone(), paved: paved.clone() })
 }
 
 /// What a step along the edge costs (CF-SHOP-4).
@@ -126,26 +130,15 @@ pub fn workshops_check(view: SeatView, table: CaravanasTable, move_: CaravanasMo
     }
 }
 
-/// Loads it, and the next one opens. The delivered ones come back when none is closed (CF-SHOP-2, CF-SHOP-6).
+/// Loads it, and the next one opens. Before the end of the pile can be told by who counts, the free orders are
+/// shuffled together again (CF-SHOP-2, CF-SHOP-6).
 pub fn workshops_load(mut s: Step, order: CaravanasOrder) {
     let .Some(part) = s.state.caravanas() else { return }
-    let .Workshops { coins, wagons, open, closed, paved, deliveries } = part.table else { return }
+    let .Workshops { coins, wagons, open, closed, paved } = part.table else { return }
     let loaded = wagons.clone()
     loaded[s.seat].load.push(order)
     let left: Vec<CaravanasOrder> = [one for one in open if one != order]
     let next = closed.clone()
-    let shuffled = false
-    if next.is_empty() {
-        for one in workshops_orders(is_large_board(s.state.buildings.len())) {
-            let busy = left.contains(one)
-            for wagon in loaded {
-                if wagon.load.contains(one) { busy = true }
-            }
-            if !busy { next.push(one) }
-        }
-        shuffled = !next.is_empty()
-        s.chance.shuffle(mut next)
-    }
     let opened: Option<CaravanasOrder> = .None
     if !next.is_empty() {
         let first = next[0]
@@ -153,72 +146,110 @@ pub fn workshops_load(mut s: Step, order: CaravanasOrder) {
         left.push(first)
         opened = .Some(first)
     }
-    s.state.set_table(.Workshops { coins: coins.clone(), wagons: loaded, open: left, closed: next, paved: paved.clone(), deliveries: deliveries.clone() })
+    let shuffled = next.len() < WORKSHOPS_FEWEST_CLOSED
+    if shuffled {
+        next = []
+        for one in workshops_orders(is_large_board(s.state.buildings.len())) {
+            let busy = left.contains(one)
+            for wagon in loaded {
+                if wagon.load.contains(one) { busy = true }
+            }
+            if !busy { next.push(one) }
+        }
+        s.chance.shuffle(mut next)
+    }
+    s.state.set_table(.Workshops { coins: coins.clone(), wagons: loaded, open: left, closed: next, paved: paved.clone() })
     s.tell_caravanas(.OrderLoaded { seat: s.seat, order, opened, shuffled })
 }
 
-/// One step, its toll, and what arrives (CF-SHOP-4, CF-SHOP-5, CF-SHOP-7).
+/// A point for each pair, and more once they link all the workshops (CF-SHOP-7).
+pub fn workshops_points(joined: [CaravanasOrder], corners: u64) -> u32 {
+    let count = workshops_corners(is_large_board(corners)).len()
+    let reached: Vec<bool> = [i == 0 for i in 0..count]
+    // A path through all of them has fewer steps than there are workshops.
+    for _step in 0..count {
+        for pair in joined {
+            if reached[pair.origin] || reached[pair.destination] {
+                reached[pair.origin] = true
+                reached[pair.destination] = true
+            }
+        }
+    }
+    let round = true
+    for one in reached {
+        if !one { round = false }
+    }
+    joined.len().to_u32() + if round { WORKSHOPS_ROUND_POINTS } else { 0 }
+}
+
+/// One step, and what arrives (CF-SHOP-4, CF-SHOP-5, CF-SHOP-7).
 pub fn workshops_drive(mut s: Step, edge: u8) {
     let .Some(part) = s.state.caravanas() else { return }
-    let .Workshops { coins, wagons, open, closed, paved, deliveries } = part.table else { return }
+    let .Workshops { coins, wagons, open, closed, paved } = part.table else { return }
     let corners = s.state.buildings.len()
-    let after = wagons.clone()
-    let from = after[s.seat].corner ?? 0
-    let corner = edge_far_end(frame_of(corners), edge, from)
-    after[s.seat].strength -= workshops_step(s.state.roads, paved, edge)
-    after[s.seat].corner = .Some(corner)
-    let purse = coins.clone()
-    let toll: Option<u8> = .None
-    if s.state.roads[edge] is .Some(owner) && owner != s.seat {
-        purse[owner] += 1
-        toll = .Some(owner)
+    let all = wagons.clone()
+    let wagon = all[s.seat].clone()
+    let corner = edge_far_end(frame_of(corners), edge, wagon.corner ?? 0)
+    wagon.strength -= workshops_step(s.state.roads, paved, edge)
+    wagon.corner = .Some(corner)
+    if s.state.roads[edge] is .Some(owner) && owner != s.seat && !wagon.hosts.contains(owner) {
+        wagon.hosts.push(owner)
+        wagon.hosts.sort()
     }
-    s.tell_caravanas(.WagonDrove { seat: s.seat, edge, corner, toll })
-    let done = deliveries.clone()
+    s.tell_caravanas(.WagonDrove { seat: s.seat, edge, corner })
+    let purse = coins.clone()
     let here = workshops_at(corners, corner)
     let kept: Vec<CaravanasOrder> = []
-    for order in after[s.seat].load.clone() {
+    for order in wagon.load.clone() {
         if here != .Some(order.destination) {
             kept.push(order)
             continue
         }
         let paid = workshops_pay(corners, order)
-        purse[s.seat] += paid.to_u32()
-        done[s.seat] += 1
-        s.tell_caravanas(.OrderDelivered { seat: s.seat, order, coins: paid })
+        purse[s.seat] = caravanas_earn(purse[s.seat], paid.to_u32())
+        for host in wagon.hosts { purse[host] = caravanas_earn(purse[host], 1) }
+        let pair = CaravanasOrder { origin: std.num.min(order.origin, order.destination), destination: std.num.max(order.origin, order.destination) }
+        let joined = !wagon.joined.contains(pair)
+        if joined {
+            wagon.joined.push(pair)
+            wagon.joined.sort_by_key(|o| o.origin * 6 + o.destination)
+        }
+        s.tell_caravanas(.OrderDelivered { seat: s.seat, order, coins: paid, joined, hosts: wagon.hosts.clone() })
+        wagon.hosts = []
     }
-    after[s.seat].load = kept
-    s.state.set_table(.Workshops { coins: purse, wagons: after, open: open.clone(), closed: closed.clone(), paved: paved.clone(), deliveries: done })
+    wagon.load = kept
+    all[s.seat] = wagon
+    s.state.set_table(.Workshops { coins: purse, wagons: all, open: open.clone(), closed: closed.clone(), paved: paved.clone() })
 }
 
 pub fn workshops_raise(mut s: Step) {
     let .Some(part) = s.state.caravanas() else { return }
-    let .Workshops { coins, wagons, open, closed, paved, deliveries } = part.table else { return }
+    let .Workshops { coins, wagons, open, closed, paved } = part.table else { return }
     s.state.pay(s.seat, WORKSHOPS_COST_LEVEL)
     let after = wagons.clone()
     after[s.seat].level += 1
     let level = after[s.seat].level
-    s.state.set_table(.Workshops { coins: coins.clone(), wagons: after, open: open.clone(), closed: closed.clone(), paved: paved.clone(), deliveries: deliveries.clone() })
+    s.state.set_table(.Workshops { coins: coins.clone(), wagons: after, open: open.clone(), closed: closed.clone(), paved: paved.clone() })
     s.tell_caravanas(.WagonRaised { seat: s.seat, level })
 }
 
 pub fn workshops_pave(mut s: Step, edge: u8) {
     let .Some(part) = s.state.caravanas() else { return }
-    let .Workshops { coins, wagons, open, closed, paved, deliveries } = part.table else { return }
+    let .Workshops { coins, wagons, open, closed, paved } = part.table else { return }
     s.state.pay(s.seat, WORKSHOPS_COST_PAVING)
     let after = paved.clone()
     after.push(edge)
     after.sort()
-    s.state.set_table(.Workshops { coins: coins.clone(), wagons: wagons.clone(), open: open.clone(), closed: closed.clone(), paved: after, deliveries: deliveries.clone() })
+    s.state.set_table(.Workshops { coins: coins.clone(), wagons: wagons.clone(), open: open.clone(), closed: closed.clone(), paved: after })
     s.tell_caravanas(.RoadPaved { seat: s.seat, edge })
 }
 
 pub fn workshops_buy(mut s: Step, resource: Resource) {
     let .Some(part) = s.state.caravanas() else { return }
-    let .Workshops { coins, wagons, open, closed, paved, deliveries } = part.table else { return }
+    let .Workshops { coins, wagons, open, closed, paved } = part.table else { return }
     let after = coins.clone()
     after[s.seat] -= WORKSHOPS_CARD_COINS
     s.state.receive(s.seat, cards_of(resource, 1))
-    s.state.set_table(.Workshops { coins: after, wagons: wagons.clone(), open: open.clone(), closed: closed.clone(), paved: paved.clone(), deliveries: deliveries.clone() })
+    s.state.set_table(.Workshops { coins: after, wagons: wagons.clone(), open: open.clone(), closed: closed.clone(), paved: paved.clone() })
     s.tell_caravanas(.GiftTaken { seat: s.seat, resource, source: .Coins })
 }

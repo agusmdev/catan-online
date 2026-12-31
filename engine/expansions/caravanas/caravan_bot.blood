@@ -4,9 +4,9 @@
 /// A turn still ends: a rider rides once, a wagon has its strength, deals are counted, and all else spends something.
 namespace engine
 
-/// The worth of one lantern and of one standard, in thousandths of a point.
+/// The worth of one lantern, and of a beacon that will not burn for ever, in thousandths of a point.
 const CARAVAN_LANTERN: i64 = 200
-const CARAVAN_STANDARD: i64 = 500
+const CARAVAN_BEACON: i64 = 700
 const CARAVAN_FAR: u32 = 10_000
 
 pub fn caravan_bot(view: SeatView, style: BotStyle) -> Option<Move> {
@@ -181,7 +181,7 @@ priv fn caravan_free_move(b: BotSight, view: SeatView, part: CaravanasPart) -> O
             if deals >= fair_most_deals(b.buildings, hex, b.seat) { return .None }
             caravan_deal(b, view, coins[b.seat], prices, cost)
         }
-        .CoastFires { raiders, riders, .. } => caravan_ride(b, raiders, riders)
+        .CoastFires { riders, .. } => caravan_ride(b, view, part.table, riders)
         .Workshops { coins, wagons, open, paved, .. } => {
             if caravan_wagon(b, wagons[b.seat], open, paved) is .Some(move_) { return .Some(move_) }
             if coins[b.seat] < 4 { return .None }
@@ -220,39 +220,32 @@ priv fn caravan_deal(b: BotSight, view: SeatView, coins: u32, prices: ResourceCo
 
 // ---- Riders ----
 
-/// What a rider of the seat does on an edge, with the others where they are.
-priv fn caravan_post(b: BotSight, raiders: [u8], others: [CaravanasRider], edge: u8) -> i64 {
-    let frame = frame_of(b.roads.len())
+/// What a rider of the seat finds when it arrives on an edge: raiders to drive off, a beacon to light, and otherwise
+/// a good place to wait.
+priv fn caravan_post(b: BotSight, table: CaravanasTable, edge: u8) -> i64 {
+    let .CoastFires { raiders, beacons, .. } = table else { return 0 }
     let worth: i64 = 0
-    for hex in edge_hexes(frame, edge) {
-        let there = raiders[hex].to_i64()
-        let counts = coast_riders_at(b.roads.len(), others, hex)
-        let all: i64 = 1
-        for count in counts { all += count.to_i64() }
-        let mine = counts[b.seat].to_i64() + 1
+    for hex in edge_hexes(frame_of(b.roads.len()), edge) {
         let own: i64 = 0
-        for corner in hex_corners(frame, hex) {
+        for corner in hex_corners(frame_of(b.roads.len()), hex) {
             if b.buildings[corner] is .Some(building) && building.seat == b.seat { own += 1 }
         }
-        if there > 0 && all > there {
-            worth += CARAVAN_STANDARD * std.num.max(there * mine / all, 1) + own * 150
-        } else if there > 0 {
-            worth += 60 * all + own * 40
-        } else if coast_is_coastal(raiders.len(), hex) {
-            worth += 10 + own * 15
-        }
+        if raiders[hex] == 1 { worth += CARAVAN_BEACON + own * 40 }
+        if raiders[hex] == 2 { worth += 200 + own * 250 }
+        if raiders[hex] == 0 && beacons[hex].is_none() && coast_is_coastal(raiders.len(), hex) { worth += 12 + own * 6 }
     }
     worth
 }
 
-priv fn caravan_ride(b: BotSight, raiders: [u8], riders: [CaravanasRider]) -> Option<CaravanasMove> {
+priv fn caravan_ride(b: BotSight, view: SeatView, table: CaravanasTable, riders: [CaravanasRider]) -> Option<CaravanasMove> {
     let best: i64 = 0
     let pick: Option<CaravanasMove> = .None
     for one in riders {
         if one.seat != b.seat || one.rode { continue }
         let others: Vec<CaravanasRider> = [other for other in riders if other.edge != one.edge]
-        let stay = caravan_post(b, raiders, others, one.edge)
-        let near = coast_reach(b.roads.len(), one.edge)
+        // It only drives raiders off by arriving, so to stay beside them is worth little.
+        let stay = std.num.min(caravan_post(b, table, one.edge), 40)
+        let near = coast_reach(view.public.roads, one.edge)
         for target in 0..b.roads.len().to_u8() {
             if !near[target] { continue }
             let taken = false
@@ -260,7 +253,7 @@ priv fn caravan_ride(b: BotSight, raiders: [u8], riders: [CaravanasRider]) -> Op
                 if other.edge == target { taken = true }
             }
             if taken { continue }
-            let gain = caravan_post(b, raiders, others, target) - stay
+            let gain = caravan_post(b, table, target) - stay
             if gain > best {
                 best = gain
                 pick = .Some(.Ride { origin: one.edge, target })
@@ -338,6 +331,9 @@ priv fn caravan_errand(b: BotSight, wagon: CaravanasWagon, open: [CaravanasOrder
         for order in open {
             let there = caravan_trip(b, paved, list[order.origin])
             let cost = here.cost[list[order.origin]] + there.cost[list[order.destination]]
+            // Joining two workshops is a point, and only coins come from the same way again.
+            let pair = CaravanasOrder { origin: std.num.min(order.origin, order.destination), destination: std.num.max(order.origin, order.destination) }
+            if wagon.joined.contains(pair) { cost += 14 }
             // With goods on the wagon only what lies here.
             if !wagon.load.is_empty() && list[order.origin] != corner { continue }
             if cost < best {
@@ -400,24 +396,24 @@ pub fn caravan_goals(b: BotSight, view: SeatView, part: CaravanasPart) -> Vec<Bo
                 }
             }
         }
-        .CoastFires { raiders, riders, .. } => {
+        .CoastFires { riders, .. } => {
             let own: i64 = 0
             for one in riders {
                 if one.seat == b.seat { own += 1 }
             }
-            if own < 4 {
+            if own < 3 {
                 let best: i64 = 0
                 let pick: Option<u8> = .None
                 for edge in 0..b.roads.len().to_u8() {
                     if coast_check(view, part.table, .Recruit(edge)) is .Some(checks) && checks.illegal_target.is_some() { continue }
-                    let worth = caravan_post(b, raiders, riders, edge)
+                    let worth = caravan_post(b, part.table, edge)
                     if worth > best {
                         best = worth
                         pick = .Some(edge)
                     }
                 }
                 if pick is .Some(edge) {
-                    goals.push(BotGoal { aim: .Extra(.Recruit(edge)), cost: COAST_COST_RIDER, points: 0, value: best + 650 - own * 130, patience })
+                    goals.push(BotGoal { aim: .Extra(.Recruit(edge)), cost: COAST_COST_RIDER, points: 0, value: best + 800 - own * 200, patience })
                 }
             }
         }

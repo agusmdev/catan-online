@@ -1,13 +1,8 @@
 /// The chronicles: a deck in place of the dice, its events, and gifts (CF-CHR, CF-GIFT).
 namespace engine
 
-/// Cards that stay in the deck (CF-CHR-2).
-const CHRONICLES_UNDRAWN: u64 = 6
-
-pub fn chronicles_left(deck: Vec<[u8; 2]>) -> u8 { if deck.len() > CHRONICLES_UNDRAWN { (deck.len() - CHRONICLES_UNDRAWN).to_u8() } else { 0 } }
-
 /// All 36, listed by first die and then second, shuffled (CF-RAND-1).
-pub fn chronicles_shuffled(mut chance: Chance) -> Vec<[u8; 2]> {
+priv fn chronicles_shuffled(mut chance: Chance) -> Vec<[u8; 2]> {
     let deck: Vec<[u8; 2]> = []
     for first in 1..7u8 {
         for second in 1..7u8 { deck.push([first, second]) }
@@ -16,31 +11,38 @@ pub fn chronicles_shuffled(mut chance: Chance) -> Vec<[u8; 2]> {
     deck
 }
 
-/// The event on the card with these dice (CF-CHR-3).
-pub fn chronicles_event_of(dice: [u8; 2]) -> Option<ChronicleEvent> {
-    match dice[0] * 10 + dice[1] {
-        12 | 35 | 63 => .Some(.FairWind)
-        23 | 54 | 41 => .Some(.SoftRain)
-        32 | 45 | 26 => .Some(.DeepVein)
-        14 | 64 => .Some(.RoadCrew)
-        24 | 53 | 46 => .Some(.Merchantmen)
-        36 | 51 => .Some(.Amnesty)
-        42 | 62 => .Some(.OpenHand)
-        _ => .None
-    }
+pub fn chronicles_open(mut chance: Chance) -> ChronicleBook {
+    let deck = chronicles_shuffled(mut chance)
+    ChronicleBook { deck, drawn: [], next: CHRONICLE_EVENT_ALL[chance.draw(7)] }
 }
 
-/// The dice of this turn: from the deck with the variant, and thrown without it.
+/// Whether the next draw needs a shuffle: a 7 closed the chapter (CF-CHR-2).
+pub fn chronicles_closed(drawn: Vec<[u8; 2]>) -> bool { !drawn.is_empty() && drawn[drawn.len() - 1][0] + drawn[drawn.len() - 1][1] == 7 }
+
+/// The dice of this turn: from the deck with the variant, and thrown without it. A total that comes again in the
+/// chapter turns the wheel (CF-CHR-3).
 pub fn chronicles_dice(mut s: Step) -> [u8; 2] {
     let .Some(part) = s.state.caravanas() else { return s.chance.dice() }
-    if !part.variants.chronicles { return s.chance.dice() }
-    let shuffled = part.chronicles.len() <= CHRONICLES_UNDRAWN
-    if shuffled { part.chronicles = chronicles_shuffled(mut s.chance) }
-    let dice = part.chronicles[0]
-    let _ = part.chronicles.remove(0) ?? dice
-    part.event = chronicles_event_of(dice)
+    let .Some(before) = part.chronicles else { return s.chance.dice() }
+    let book = before.clone()
+    let shuffled = chronicles_closed(book.drawn)
+    if shuffled {
+        book.deck = chronicles_shuffled(mut s.chance)
+        book.drawn = []
+    }
+    let dice = book.deck[0]
+    let _ = book.deck.remove(0) ?? dice
+    let total = dice[0] + dice[1]
+    let event: Option<ChronicleEvent> = .None
+    for one in book.drawn {
+        if total != 7 && one[0] + one[1] == total { event = .Some(book.next) }
+    }
+    book.drawn.push(dice)
+    if event is .Some(now) { book.next = CHRONICLE_EVENT_ALL[(now.index() + 1) % 7] }
+    part.chronicles = .Some(book)
+    part.event = event
     s.state.set_caravanas(part)
-    s.tell_caravanas(.ChronicleDrawn { event: part.event, shuffled })
+    s.tell_caravanas(.ChronicleDrawn { event, shuffled })
     dice
 }
 
