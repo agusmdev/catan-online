@@ -1,7 +1,0 @@
-{
-  "type": "expansion",
-  "move": {
-    "type": "murallas",
-    "move": {"type": "play_action", "action": {"type": "new_route", "origin": 14, "to": 30}}
-  }
-}

@@ -136,7 +136,7 @@ What makes the target of an edict illegal. The last column is the whole meaning 
 The base game keeps its rows in Murallas, with these readings:
 
 - `move_robber`: a hex with a banner is not a target, R-BAN-4.
-- `trade_supply`: a rate by a `fair` is a right like that of a port (R-QUART-3).
+- `trade_supply`: a rate by a `fair` is a right like that of a port (R-QUART-3). It gives 3 for every kind, and 2 as well for the goods.
 
 `engine_legal` lists every move of Murallas, in the order of `MurallasMove` and `MurallasEdict`, then ascending by each field: none has a limit in place of the list. For `town_feast` it lists each pair that does something.
 

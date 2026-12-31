@@ -1,6 +1,6 @@
 {
   "type": "seat",
-  "seat": 1,
+  "seat": 0,
   "own": {
     "resources": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
     "development": {"knight": 0, "victory_point": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
@@ -11,27 +11,7 @@
       "year_of_plenty": 0,
       "monopoly": 0
     },
-    "points": 2,
-    "expansion": {
-      "type": "murallas",
-      "actions": {
-        "road_crew": 0,
-        "masons": 0,
-        "good_seam": 0,
-        "new_route": 0,
-        "full_kilns": 0,
-        "market_day": 0,
-        "toll": 0,
-        "forced_barter": 0,
-        "town_feast": 0,
-        "caravan": 0,
-        "alarm_bell": 0,
-        "levy": 0,
-        "ambush": 0,
-        "scouts": 0,
-        "safe_conduct": 0
-      }
-    }
+    "points": 1
   },
   "public": {
     "rules_version": 1,
@@ -72,10 +52,10 @@
     },
     "robber": 12,
     "buildings": [
-      null, null, null, null, null, null, null, null, {"seat": 1, "piece": "city"}, null, null, null, null,
+      null, null, null, null, null, null, null, null, {"seat": 1, "piece": "settlement"}, null, null, null,
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-      {"seat": 0, "piece": "city"}, null, null, null, null, null, null, null, null
+      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+      {"seat": 0, "piece": "settlement"}, null, null, null, null, null, null, null, null
     ],
     "roads": [
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
@@ -92,10 +72,10 @@
         "development_cards": 0,
         "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
         "roads_left": 14,
-        "settlements_left": 5,
-        "cities_left": 3,
+        "settlements_left": 4,
+        "cities_left": 4,
         "route_length": 1,
-        "public_points": 2,
+        "public_points": 1,
         "rates": {
           "wood": [4],
           "brick": [4],
@@ -114,10 +94,10 @@
         "development_cards": 0,
         "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
         "roads_left": 15,
-        "settlements_left": 5,
-        "cities_left": 3,
+        "settlements_left": 4,
+        "cities_left": 4,
         "route_length": 0,
-        "public_points": 2,
+        "public_points": 1,
         "rates": {
           "wood": [4],
           "brick": [4],
@@ -162,47 +142,53 @@
       "ale": "two_or_more",
       "steel": "two_or_more"
     },
-    "deck_cards": 0,
+    "deck_cards": 25,
     "longest_road": null,
     "largest_army": null,
     "phase": {"type": "setup_road", "first": 0, "round": 1, "active": 1, "settlement": 8},
     "must_act": [1],
     "expansion": {
       "type": "murallas",
-      "levels": [
-        {"works": 0, "fair": 0, "watch": 0}, {"works": 0, "fair": 0, "watch": 0},
-        {"works": 0, "fair": 0, "watch": 0}
-      ],
+      "quarters": {"works": [], "fair": [], "watch": []},
       "landmarks": {"works": null, "fair": null, "watch": null},
       "walls": [],
       "ruins": [],
       "banners": [],
-      "raid": {"day": 0, "attacks": 0, "strength": 2, "shares": [0, 0, 0]},
+      "raid": {
+        "campaign": 1,
+        "day": 0,
+        "attacks": 0,
+        "target": null,
+        "ambushed": false,
+        "scouted": false,
+        "strength": 2,
+        "defence": null
+      },
       "laurels": [0, 0, 0],
-      "deck_left": {"works": 16, "fair": 16, "watch": 16},
-      "played": {
+      "board": {"works": "full_kilns", "fair": "market_day", "watch": "levy"},
+      "proclaimed": {
         "road_crew": 0,
         "masons": 0,
         "good_seam": 0,
-        "new_route": 0,
         "full_kilns": 0,
         "market_day": 0,
         "toll": 0,
-        "forced_barter": 0,
         "town_feast": 0,
         "caravan": 0,
         "alarm_bell": 0,
         "levy": 0,
         "ambush": 0,
-        "scouts": 0,
-        "safe_conduct": 0
+        "scouts": 0
       },
-      "held": [
-        {"works": 0, "fair": 0, "watch": 0}, {"works": 0, "fair": 0, "watch": 0},
-        {"works": 0, "fair": 0, "watch": 0}
-      ],
-      "safe": [],
-      "turn": {"actions_played": 0, "free_rally_used": false, "road_crew": false, "market_day": false}
+      "turn": {
+        "worked": [],
+        "proclaimed": false,
+        "road_crew": false,
+        "masons": false,
+        "market_day": false,
+        "free_marches": 0
+      },
+      "points_to_win": 13
     }
   }
 }

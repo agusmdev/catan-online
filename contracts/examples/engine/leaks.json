@@ -68,39 +68,19 @@
     "add": {"$ref": "#/$defs/VoyagesHidden"}
   },
   {
-    "why": "the decks of action cards in the view of Murallas (O-MVIEW-2)",
+    "why": "the hand of somebody, with its goods, in the view of Murallas (O-MVIEW-1)",
     "type": "MurallasView",
-    "add": {"$ref": "#/$defs/MurallasActionDeck"}
+    "add": {"$ref": "#/$defs/Hand"}
   },
   {
-    "why": "a hand of action cards in the view of Murallas (O-MVIEW-2)",
+    "why": "the exact supply of goods in the view of Murallas (O-MVIEW-1)",
     "type": "MurallasView",
-    "add": {"type": "array", "items": {"$ref": "#/$defs/MurallasActionHand"}}
+    "add": {"$ref": "#/$defs/SupplyCounts"}
   },
   {
-    "why": "the decks of action cards in a player's own part",
-    "type": "MurallasOwn",
-    "add": {"$ref": "#/$defs/MurallasActionDeck"}
-  },
-  {
-    "why": "the kind of a drawn action card in the event for everyone (O-MVIEW-4)",
-    "type": "MurallasEventActionDrawnHidden",
-    "add": {"$ref": "#/$defs/MurallasHiddenCard"}
-  },
-  {
-    "why": "the kind of a sold action card in the event for everyone (O-MVIEW-4)",
-    "type": "MurallasEventActionSoldHidden",
-    "add": {"$ref": "#/$defs/MurallasHiddenCard"}
-  },
-  {
-    "why": "the secret events of an expansion among the public ones",
-    "type": "PublicEvent",
-    "add": {"$ref": "#/$defs/EventExpansionSecret"}
-  },
-  {
-    "why": "the own part of an expansion in the public view",
-    "type": "PublicView",
-    "add": {"$ref": "#/$defs/ExpansionOwn"}
+    "why": "the card that a toll took in the event for everyone (O-MVIEW-2)",
+    "type": "MurallasEventEdictProclaimed",
+    "add": {"$ref": "#/$defs/StolenCard"}
   },
   {
     "why": "the part of the state of an expansion in the public view",
