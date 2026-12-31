@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 CACHE = Path(os.environ.get("COMARCA_CC0", Path.home() / ".cache/comarca-cc0"))
 PINS = HERE / "sources.json"
 MAPS = {"Diffuse": "diff", "nor_gl": "nor", "Rough": "rough", "Displacement": "disp"}
-AGENT = {"User-Agent": "comarca-assets"}
+AGENT = {"User-Agent": "asset-fetch/1.0"}
 
 
 def get(url):

@@ -38,7 +38,8 @@ async function settledBox(element: Locator) {
     if (!found) throw new Error('not on screen')
     return found
   }
-  let last = await box()
+  // Not measured here: the first try comes at once, and a board that is about to move looks still.
+  let last = { x: 0, y: 0, width: 0, height: 0 }
   await expect(async () => {
     const before = last
     last = await box()

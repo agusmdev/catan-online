@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Run a command of this repo on a Mac with Apple silicon, in a Linux machine of its own: docs/MAC.md.
+#
+#   tools/mac setup                          make the machine and install the pinned tools (safe to repeat)
+#   tools/mac tools/slot make test-backend   run a command in this folder, there
+#   tools/mac env SLOTS=2 COMMAND...         with a variable: those of the Mac do not go along
+#   tools/mac status | stop | clean          what runs | turn it off | delete what old builds left
+#
+# The machine sees two folders of the Mac, at the same paths: the main checkout and the one with the
+# worktrees. Everything it installs is in ~/.local/share/comarca-mac. Edit and use git on the Mac.
+set -euo pipefail
+LIMA=2.3.2 LIMA_SHA256=40fcf4757d218735382c25ac69b82eb6cff87e85f55eb476352372080d92cf51
+NAME=comarca
+HOME_OF_IT="${COMARCA_MAC:-$HOME/.local/share/comarca-mac}"
+export LIMA_HOME="$HOME_OF_IT/home"
+limactl="$HOME_OF_IT/lima-$LIMA/bin/limactl"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+root="$(dirname "$here")"
+
+die() { echo "tools/mac: $*" >&2; exit 1; }
+usage() { sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+machine() { "$limactl" list --format '{{.Status}}' "$NAME" 2>/dev/null || true; }
+
+# One at a time makes or starts the machine. A Mac has no flock, but it has lockf.
+locked() {
+  mkdir -p "$HOME_OF_IT"
+  [ -n "${COMARCA_MAC_LOCKED:-}" ] || COMARCA_MAC_LOCKED=1 exec lockf -k "$HOME_OF_IT/lock" "${BASH_SOURCE[0]}" "$@"
+}
+start() {
+  [ "$(machine)" = Running ] || "$limactl" start --tty=false "$NAME" >"$HOME_OF_IT/start.log" 2>&1 ||
+    { tail -20 "$HOME_OF_IT/start.log" >&2; die "the machine does not start"; }
+}
+
+setup() {
+  [ "$(uname -sm)" = "Darwin arm64" ] || die "this is for a Mac with Apple silicon"
+  if [ ! -x "$limactl" ]; then
+    local work; work="$(mktemp -d "$HOME_OF_IT/new.XXXX")"
+    mkdir "$work/lima"
+    curl -fsSL --retry 3 -o "$work/archive" "https://github.com/lima-vm/lima/releases/download/v$LIMA/lima-$LIMA-Darwin-arm64.tar.gz"
+    echo "$LIMA_SHA256  $work/archive" | shasum -a 256 -c --status || die "wrong checksum of Lima"
+    tar -xzf "$work/archive" -C "$work/lima"
+    mv "$work/lima" "$HOME_OF_IT/lima-$LIMA"
+    rm -rf "$work"
+  fi
+  if [ -z "$(machine)" ]; then
+    local main trees
+    main="$(dirname "$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)")"
+    trees="${COMARCA_WORKTREES:-$HOME/.t3/worktrees/$(basename "$main")}"
+    mkdir -p "$LIMA_HOME" "$trees"
+    # Half of the memory, and two processors stay for the Mac.
+    "$limactl" create --tty=false --name "$NAME" \
+      --cpus "${COMARCA_MAC_CPUS:-$(($(sysctl -n hw.ncpu) - 2))}" \
+      --memory "${COMARCA_MAC_GB:-$(($(sysctl -n hw.memsize) / 2147483648))}" --disk 80 \
+      --set ".mounts=[{\"location\":\"$main\",\"writable\":true},{\"location\":\"$trees\",\"writable\":true}]" \
+      "$here/setup/mac-vm.yaml"
+  fi
+  start
+  run "$root" tools/setup-machine
+}
+
+# A connection of its own for each command, so that the machine notices when this side is gone.
+run() { # folder command... | --status | --clean
+  local tty=-T
+  [ ! -t 0 ] || [ ! -t 1 ] || tty=-tt
+  exec ssh -F "$LIMA_HOME/$NAME/ssh.config" -o ControlMaster=no -o ControlPath=none -o ServerAliveInterval=30 \
+    -o LogLevel=ERROR "$tty" "lima-$NAME" "$(printf '%q ' bash "$here/setup/mac-guest" "$(date +%s)" "$@")"
+}
+
+case "${1:-}" in
+  "" | -h | --help) usage ;;
+  setup) locked "$@"; setup ;;
+  start) locked "$@"; start ;;
+  stop) locked "$@"; "$limactl" stop "$NAME" ;;
+  status) "$limactl" list "$NAME"; run --status ;;
+  clean) run --clean ;;
+  *)
+    [ -x "$limactl" ] && [ -n "$(machine)" ] || die "run tools/mac setup first"
+    [ "$(machine)" = Running ] || "${BASH_SOURCE[0]}" start
+    run "$(pwd -P)" "$@"
+    ;;
+esac

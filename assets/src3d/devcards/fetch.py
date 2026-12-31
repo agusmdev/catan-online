@@ -23,7 +23,7 @@ HUMAN = {"url": "https://download.blender.org/demo/asset-bundles/human-base-mesh
 
 
 def get(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "comarca-art"}), timeout=120) as r:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "asset-fetch/1.0"}), timeout=120) as r:
         return r.read()
 
 
