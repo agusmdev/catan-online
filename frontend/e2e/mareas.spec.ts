@@ -13,6 +13,7 @@ import {
   gamePage,
   registerUser,
   startGame,
+  storeFinishedGame,
   test,
   type APIRequestContext,
   type Page,
@@ -226,6 +227,12 @@ test.describe('a person at a table of three, on a phone', () => {
     })
     await button(page, text.pieces.corsair.swap).click()
     await expect(gamePage(page).asks(text.pieces.corsair.ask)).toBeVisible()
+    // Nothing on the screen still asks for the robber.
+    await expect(page.getByText(t.robber.move.ask('seven'))).toHaveCount(0)
+    // To take a trial back is not to change one's mind about who goes.
+    await gamePage(page).places.first().press('Enter')
+    await page.keyboard.press('Escape')
+    await expect(gamePage(page).asks(text.pieces.corsair.ask)).toBeVisible()
     // Every hex of the sea has a name of its own.
     const names = await gamePage(page).places.evaluateAll(all =>
       all.map(one => one.getAttribute('aria-label'))
@@ -351,4 +358,25 @@ test.describe('a person at a table of three, on a phone', () => {
     await expect(thing(page, `flag-${there}`)).toHaveCount(1)
     expect(state().expansion.flags).toEqual([{ corner: there, seat: 0 }])
   })
+})
+
+test('the replay shows the board of the game, and its help', async ({ api, loginAs }) => {
+  const ana = await registerUser(api)
+  const expansion = { type: 'mareas', scenario: 'collar' } as const
+  const game = await storeFinishedGame(api, [ana, null, null], { expansion })
+  const page = await loginAs(ana)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  // The page of the sea comes with the rest of the board, and nobody asks for that of the base game.
+  const pages = new Set<string>()
+  page.on('request', request => {
+    const file = /\/(page[a-z_]*)-[12]x/.exec(request.url())
+    if (file) pages.add(file[1])
+  })
+  await page.goto(`/partida/${game}/repeticion`)
+  await expect(thing(page, 'corsair')).toHaveCount(1)
+  await help(page).click()
+  const { name, goal } = text.scenarios.collar
+  await expect(sheetOf(page).getByRole('heading', { name, exact: true })).toBeVisible()
+  await expect(sheetOf(page)).toContainText(goal)
+  expect([...pages]).toEqual(['page_mareas_small'])
 })

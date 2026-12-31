@@ -91,7 +91,7 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
       <ChevronRightIcon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
     </button>
   )
-  const scenarioSheet = parts && Status && (
+  const scenarioSheet = parts && (Status || Guide) && (
     <Sheet open={isScenarioOpen} onOpenChange={setScenarioOpen}>
       <SheetContent title={parts.name}>
         <div className="space-y-5">

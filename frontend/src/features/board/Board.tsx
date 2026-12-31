@@ -20,7 +20,7 @@ import { Camera, pageBounds, type Insets } from './camera'
 import {
   islandBounds,
   islandParts,
-  LARGE,
+  SMALL,
   layoutOf,
   placeKey,
   type Bounds,
@@ -121,7 +121,7 @@ export function Board({
   const { board, robber, buildings, roads, players, longest_road: longestRoad } = view.public
   const island = layoutOf(board)
   const { placePoint, robberPoint } = island
-  const isLarge = island === LARGE
+  const isLarge = island !== SMALL
   const parts = view.public.expansion && partsOf(view.public.expansion)
   const { Layer, flat } = parts ?? {}
   const art = flat?.art
@@ -176,7 +176,7 @@ export function Board({
   useEffect(() => {
     if (!wanted) return
     let stale = false
-    const files = boardPreload(wanted, isLarge)
+    const files = boardPreload(wanted, pageName.endsWith('-large'), art)
     if (art) files.push(...expansionPreload(art, wanted))
     void Promise.all(files.map(load)).then(() => {
       if (stale) return
@@ -187,7 +187,7 @@ export function Board({
     return () => {
       stale = true
     }
-  }, [wanted, isLarge, art])
+  }, [wanted, pageName, art])
 
   // The choice is made or given up: back to where the player was looking.
   useEffect(() => {

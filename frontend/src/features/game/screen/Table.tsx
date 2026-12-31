@@ -736,10 +736,11 @@ export function Table({
           !isLargeText && <PlacingBar view={seated} placing={placing} aside={victims} beside />
         }
         news={
-          // Never twice: the PlacingBar asks for the robber, and an open trade speaks for itself.
+          // Never twice: the PlacingBar asks for the robber or what goes in its place, and an open trade speaks for itself.
           strip &&
           !(isWide && isTrading) &&
-          placing.piece !== 'robber' && (
+          placing.piece !== 'robber' &&
+          !(phase.type === 'move_robber' && placing.piece) && (
             <div
               role={spoken}
               className="surface-vellum t3-sheet t3-solid flex min-h-touch w-full max-w-xl items-center gap-2 py-1 pr-2 pl-3"

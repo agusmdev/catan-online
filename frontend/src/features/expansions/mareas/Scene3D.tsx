@@ -2,13 +2,20 @@
  * Mareas on the 3D board. Only its games download this: import nothing of it but through
  * `Layer3D.load` of the expansion. The measures are those of assets/src3d/mareas/README.md.
  */
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { MeshStandardMaterial } from 'three'
 import { Instances, type Item } from '@/features/board3d/Instances'
 import type { Model, Models } from '@/features/board3d/models'
 import { worldOf } from '@/features/board3d/world'
 import type { Ghost3DProps, Layer3DProps, PieceSpot, Scene3D, Stage3D } from '../parts'
-import type { Board, Colour, MareasFlag, PublicView } from '@/lib/engine/contract'
+import type {
+  Board,
+  Colour,
+  MareasFlag,
+  MareasScene,
+  MareasView,
+  PublicView,
+} from '@/lib/engine/contract'
 import { MOVES_TO } from './places'
 
 /** The water, and the beach on which a ship of the coast lies. */
@@ -107,13 +114,31 @@ function flagAt({ board, buildings, players }: PublicView, { corner, seat }: Mar
   }
 }
 
-function Lights({ view, models, isNight }: Pick<Layer3DProps, 'view' | 'models' | 'isNight'>) {
-  const scene = view.expansion?.type === 'mareas' ? view.expansion.scene : null
+/** The materials that a model got here in place of those of its file go with it. */
+function useOwn(model: Model | null, file: Model | null) {
+  useEffect(
+    () => () =>
+      model?.parts.forEach(({ material }, part) => {
+        if (material !== file?.parts[part].material) material.dispose()
+      }),
+    [model, file]
+  )
+}
+
+type SceneOf<Type> = Extract<MareasScene, { type: Type }>
+
+function Lights({
+  view,
+  scene,
+  models,
+  isNight,
+}: Pick<Layer3DProps, 'view' | 'models' | 'isNight'> & { scene: SceneOf<'faros'> }) {
   const tower = models.get('lighthouse')
   const flame = models.get('lighthouse_flame')
   const dark = useMemo(() => unlit(tower), [tower])
   const fire = useMemo(() => burning(flame, isNight), [flame, isNight])
-  if (scene?.type !== 'faros') return null
+  useOwn(dark, tower)
+  useOwn(fire, flame)
   const place = (hex: number, seat: number | null): Item => ({
     ...inSea(view.board, hex, `light-${hex}`),
     ...(seat !== null && { colour: view.players[seat].colour }),
@@ -129,42 +154,51 @@ function Lights({ view, models, isNight }: Pick<Layer3DProps, 'view' | 'models' 
   )
 }
 
-function Layer({ view, models, lifts, isNight, placing }: Layer3DProps) {
-  if (view.expansion?.type !== 'mareas') return null
-  const { scene, ships, corsair, flags } = view.expansion
-  const { board, players } = view
-  const fleet = ships.flatMap((seat, edge) =>
-    seat === null ? [] : shipOn(board, edge, players[seat].colour)
-  )
+function Layer(props: Layer3DProps) {
+  const { expansion } = props.view
+  return expansion?.type === 'mareas' && <AtSea {...props} mareas={expansion} />
+}
+
+function AtSea({
+  view,
+  mareas,
+  models,
+  lifts,
+  isNight,
+  placing,
+}: Layer3DProps & { mareas: MareasView }) {
+  const { scene } = mareas
   // The ship that moves turns pale while its new place is chosen.
   const leaving = placing?.startsWith(MOVES_TO) ? `ship-${placing.slice(MOVES_TO.length)}` : null
+  // The scene draws again for every place under the mouse. What stands here changes only with the view.
+  const { flags, lair, corsair, still, moving } = useMemo(() => {
+    const { board, players } = view
+    const { scene, ships, corsair, flags } = mareas
+    const fleet = ships.flatMap((seat, edge) =>
+      seat === null ? [] : shipOn(board, edge, players[seat].colour)
+    )
+    return {
+      flags: flags.map(flag => flagAt(view, flag)),
+      lair: scene.type === 'guarida' ? [inSea(board, scene.lair, 'lair')] : [],
+      corsair: corsair === null ? [] : [inSea(board, corsair, 'corsair')],
+      still: fleet.filter(({ key }) => key !== leaving),
+      moving: fleet.filter(({ key }) => key === leaving),
+    }
+  }, [view, mareas, leaving])
   return (
     <>
-      <Ground {...{ board, robber: view.robber, models, lifts }} />
-      <Lights {...{ view, models, isNight }} />
-      <Instances model={models.get('flag')} items={flags.map(flag => flagAt(view, flag))} />
+      <Ground {...{ board: view.board, robber: view.robber, models, lifts }} />
+      {scene.type === 'faros' && <Lights {...{ view, scene, models, isNight }} />}
+      <Instances model={models.get('flag')} items={flags} />
       {scene.type === 'guarida' && (
-        <Instances
-          model={models.get(scene.left > 0 ? 'lair' : 'lair_ruin')}
-          items={[inSea(board, scene.lair, 'lair')]}
-        />
+        <Instances model={models.get(scene.left > 0 ? 'lair' : 'lair_ruin')} items={lair} />
       )}
-      <Instances
-        model={models.get('ship')}
-        items={fleet.filter(({ key }) => key !== leaving)}
-        lifts={lifts}
-      />
-      {leaving && (
-        <Instances
-          model={models.get('ship')}
-          items={fleet.filter(({ key }) => key === leaving)}
-          ghost
-        />
-      )}
-      {corsair !== null && (
+      <Instances model={models.get('ship')} items={still} lifts={lifts} />
+      {moving.length > 0 && <Instances model={models.get('ship')} items={moving} ghost />}
+      {corsair.length > 0 && (
         <Instances
           model={models.get('corsair')}
-          items={[inSea(board, corsair, 'corsair')]}
+          items={corsair}
           lifts={lifts}
           ghost={placing === 'corsair'}
         />
