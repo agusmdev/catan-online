@@ -3,7 +3,7 @@
 import collections
 import copy
 
-from referee import new_turn_part, the_map
+from referee import REPAIR, new_turn_part, the_map
 from sight import level
 from table import ALL_EDICTS, CARDS, DEVELOPMENT, EDICTS, GOOD_OF, GOODS, KIND_OF, QUARTERS, YIELD, cards, deck_of, none_of
 
@@ -66,7 +66,7 @@ def invariants(state, routes, points, to_win):
         turn = phase["turn"]
         holds((points[turn["active"]] >= to_win) == (phase["type"] == "finished"), "INV-10")
         rounds = (turn["number"] - 1) // (len(seats) * (1 if small else 2)) + 1
-        holds(rounds <= 75, "R-MWIN-4")  # the raid is home after 72, and then somebody leads. The rest is for awards that go back
+        holds(rounds <= (75 if small else 39), "R-MWIN-4")  # the raid is home after 72, or 36, and then somebody leads. The rest is for awards that go back
 
 
 class Listener:
@@ -106,8 +106,8 @@ class Listener:
 
     def strength(self):
         """R-RAID-4, from what was told."""
-        full = [2, 3, 4, 5, 6, 7, 7, 7, 7, 7][self.raid["attacks"]]
-        return [1, 1, 1, 1, 2, 3, 4, 5][full] if self.raid["ambushed"] else full
+        full = [5, 7, 9, 9, 9, 9, 9, 9, 9, 9][self.raid["attacks"]]
+        return {5: 3, 7: 5, 9: 7}[full] if self.raid["ambushed"] else full
 
     def defence(self):
         """R-RAID-5, from what was told."""
@@ -115,7 +115,7 @@ class Listener:
         if target is None:
             return None
         ground = self.map.hexes_at[target]
-        return 2 * (target in self.part["walls"]) + (target in self.part["quarters"]["watch"]) + sum(rank for (h, _), rank in self.banners.items() if h in ground)
+        return 3 * (target in self.part["walls"]) + (target in self.part["quarters"]["watch"]) + sum(rank for (h, _), rank in self.banners.items() if h in ground)
 
     def hear(self, events):
         self.playing = None
@@ -246,12 +246,11 @@ class Listener:
         if self.part["turn"]["masons"]:
             self.part["turn"]["masons"] = False
         else:
-            self.pays(e["seat"], **{GOOD_OF[e["quarter"]]: already + 1})
+            self.pays(e["seat"], **{GOOD_OF[e["quarter"]]: 2 if already == 2 else 1})
         self.part["quarters"][e["quarter"]].append(e["corner"])
 
     def on_landmark_built(self, e):
         self.pays(e["seat"], tile=1, ale=1, steel=1)
-        self.pays(e["seat"], **{GOOD_OF[e["quarter"]]: 1})
         self.part["landmarks"][e["quarter"]] = e["corner"]
 
     def on_wall_built(self, e):
@@ -259,7 +258,7 @@ class Listener:
         self.part["walls"].append(e["corner"])
 
     def on_city_repaired(self, e):
-        self.pays(e["seat"], brick=1, wheat=1, ore=1)
+        self.pays(e["seat"], **REPAIR)
         self.part["ruins"].remove(e["corner"])
 
     def on_banner_recruited(self, e):
@@ -285,7 +284,9 @@ class Listener:
         card, turn = e["edict"]["type"], self.part["turn"]
         holds(self.part["board"][KIND_OF[card]] == card and not turn["proclaimed"], "EVENTS: the edict lay open")
         self.playing = card
-        self.pays(e["seat"], **{GOOD_OF[KIND_OF[card]]: 1})
+        homes = [c for c in self.part["quarters"][KIND_OF[card]] if c not in self.part["ruins"]]
+        right = any(self.board["buildings"][c]["seat"] == e["seat"] for c in homes)
+        self.pays(e["seat"], **{GOOD_OF[KIND_OF[card]]: {(True, True): 0, (True, False): 1, (False, True): 1, (False, False): 2}[card in ("full_kilns", "alarm_bell"), right]})
         turn["proclaimed"] = True
         if card in ("road_crew", "masons", "market_day"):
             turn[card] = True

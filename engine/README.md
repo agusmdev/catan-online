@@ -141,14 +141,15 @@ The 40 games of `verify.sh` do not replace the long run. 29 bugs were planted, o
 
 ## Random games of Murallas
 
-`play/murallas/` is the same idea for Murallas y Estandartes, in Python and through the real exports. It shares no code, no type and no table with the engine: it speaks JSON, as the server does, and even the board is worked out from `rules.md`. Change it from the contract, not from the engine.
+`play/murallas/` is the same idea for Murallas y Estandartes, in Python and through the real exports. It shares no code, no type and no table with the engine: it speaks JSON, as the server does, and even the board is worked out from `rules.md`. Change it from the contract, not from the engine. The numbers that games between bots set are together at the top of `referee.py`.
 
 ```bash
 python3 play/murallas/main.py run 1 240 --cores 2 --show   # needs dist/libengine.so. Stops at the first difference
 python3 play/murallas/main.py run 1 20 --go-on             # every kind of difference once, with its seed and move
 python3 play/murallas/main.py run 1 240 --itself --show    # without an engine: the invariants, and what comes up
-python3 play/murallas/main.py faults --cores 3             # three minutes: is every planted fault found?
+python3 play/murallas/main.py faults --cores 3             # about a minute: is every planted fault found?
 python3 play/murallas/hand_made.py                         # situations whose result was worked out by hand
+python3 play/murallas/hand_made.py --engine                # the same, and dist/libengine.so must answer them too
 ```
 
 | File | What it is |

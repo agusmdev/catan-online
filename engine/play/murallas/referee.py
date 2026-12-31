@@ -20,10 +20,22 @@ BASE_PHASE = {
     "discard": ["discard"], "move_robber": ["move_robber"], "steal": ["steal"], "end_turn": ["main"],
 } | dict.fromkeys(DEVELOPMENT_MOVES, ["roll", "main"]) | dict.fromkeys(SPENDS, ["main"])  # fmt: skip
 OUR_MOVES = ("make", "open_quarter", "build_landmark", "build_wall", "repair", "recruit", "march", "proclaim")
-POINTS_TO_WIN = 13
+# The numbers of Murallas, most of them set by games between bots (†). promises.py takes only REPAIR from here.
+POINTS_TO_WIN = 12
+LAUREL = 1  # points, R-MWIN-1
+LANDMARK = 2
+THRIVING = 1
 CAMPAIGNS = 9
 BANNERS = 3
 COPIES = 3
+DAYS_LARGE = 2  # with 5 or 6 players, at the start of a round (R-RAID-2)
+STRENGTH, STRONGER, STRONGEST = 5, 2, 9  # R-RAID-4: the first attack, more for each one before, and the most
+AMBUSH = 2
+WALL, WATCH = 3, 1  # R-RAID-5
+QUARTER_PRICES = (1, 1, 2)  # R-QUART-2
+LANDMARK_PRICE = {"tile": 1, "ale": 1, "steel": 1}
+REPAIR = {"brick": 1, "wheat": 1, "ore": 1}  # R-RUIN-3
+FREE_EDICTS = ("full_kilns", "alarm_bell")  # R-EDICT-2: for who has the quarter
 
 the_map = functools.cache(Map)
 
@@ -182,6 +194,10 @@ class Referee:
         """R-BAN-1. Every hex of these boards is land, the desert too."""
         return hex_ != self.state["robber"] and not self.own_banner(seat, hex_)
 
+    def builds_on(self, seat, hex_):
+        """R-BAN-2: any building, a settlement or a ruin too."""
+        return any(self.owner(c) == seat for c in self.map.corners[hex_])
+
     def first_rank(self, seat, hex_):
         """R-BAN-2 and R-CARD-13."""
         return 2 if any(c in self.part["quarters"]["watch"] and hex_ in self.map.hexes_at[c] for c in self.standing(seat)) else 1
@@ -211,8 +227,8 @@ class Referee:
         """R-MWIN-1, without the hidden cards."""
         standing, state = self.standing(seat), self.state
         total = len(self.pieces(seat, "settlement")) + len(self.pieces(seat, "city")) + len(standing)
-        total += sum(1 for c in standing if len(self.quarters(c)) == 3) + sum(2 for c in standing if self.marked(c))
-        return total + self.part["laurels"][seat] + 2 * (state["longest_road"] == seat) + 2 * (state["largest_army"] == seat)
+        total += sum(THRIVING for c in standing if len(self.quarters(c)) == 3) + sum(LANDMARK for c in standing if self.marked(c))
+        return total + LAUREL * self.part["laurels"][seat] + 2 * (state["longest_road"] == seat) + 2 * (state["largest_army"] == seat)
 
     def bought(self, seat):
         """The cards that this player bought in this turn. They join the others when it ends."""
@@ -246,8 +262,8 @@ class Referee:
     def strength(self):
         """R-RAID-4."""
         raid = self.part["raid"]
-        strength = min(2 + raid["attacks"], 7)
-        return max(strength - 2, 1) if raid["ambushed"] else strength
+        strength = min(STRENGTH + STRONGER * raid["attacks"], STRONGEST)
+        return strength - AMBUSH if raid["ambushed"] else strength
 
     def ranks(self, seat, corner):
         """What the banners of a player add to the defence of a city."""
@@ -255,7 +271,7 @@ class Referee:
 
     def alone(self, corner):
         """R-RAID-6: what the city and its owner have without help."""
-        return 2 * (corner in self.part["walls"]) + (corner in self.part["quarters"]["watch"]) + self.ranks(self.owner(corner), corner)
+        return WALL * (corner in self.part["walls"]) + WATCH * (corner in self.part["quarters"]["watch"]) + self.ranks(self.owner(corner), corner)
 
     def defence(self):
         """R-RAID-5, or None without a target."""
@@ -273,7 +289,8 @@ class Referee:
             "city": {"wheat": 2, "ore": 3},
             "development": {"wool": 1, "wheat": 1, "ore": 1},
             "wall": {"wood": 1, "brick": 1, "ore": 1},
-            "repair": {"brick": 1, "wheat": 1, "ore": 1},
+            "landmark": LANDMARK_PRICE,
+            "repair": REPAIR,
             "recruit": {"wool": 1, "wheat": 1},
             "march": {} if turn["free_marches"] else {"wheat": 1},
         }[what]
@@ -284,11 +301,12 @@ class Referee:
 
     def price_of_quarter(self, corner, kind):
         """R-QUART-2 and R-CARD-2."""
-        return {} if self.part["turn"]["masons"] else {GOOD_OF[kind]: len(self.quarters(corner)) + 1}
+        return {} if self.part["turn"]["masons"] else {GOOD_OF[kind]: QUARTER_PRICES[len(self.quarters(corner))]}
 
-    def price_of_landmark(self, kind):
-        """R-MARK-1."""
-        return dict.fromkeys(GOODS, 1) | {GOOD_OF[kind]: 2}
+    def price_of_edict(self, seat, card):
+        """R-EDICT-2."""
+        kind = KIND_OF[card]
+        return {GOOD_OF[kind]: (card not in FREE_EDICTS) + (not self.able(seat, kind))}
 
     def yields(self, seat, hex_):
         """R-PROD-3 and R-RUIN-1: what the buildings of a player get from a hex, wherever the robber is."""
@@ -515,7 +533,7 @@ class Referee:
         corner, kind = move["corner"], move["quarter"]
         need(self.part["landmarks"][kind] is None, "nothing_left", "R-MARK-1")
         need(self.stands(seat, corner) and kind in self.quarters(corner) and not self.marked(corner), "illegal_target", "R-MARK-1")
-        need(self.pays(seat, self.price_of_landmark(kind)), "not_enough_cards", "R-MARK-1")
+        need(self.pays(seat, self.price(seat, "landmark")), "not_enough_cards", "R-MARK-1")
 
     def check_build_wall(self, seat, move):
         need(self.stands(seat, move["corner"]) and move["corner"] not in self.part["walls"], "illegal_target", "R-WALL-1")
@@ -527,7 +545,7 @@ class Referee:
 
     def check_recruit(self, seat, move):
         need(len(self.banners(seat)) < BANNERS, "nothing_left", "R-MUR-4")
-        need(any(move["hex"] in self.map.hexes_at[c] for c in self.standing(seat)), "illegal_target", "R-BAN-2")
+        need(self.builds_on(seat, move["hex"]), "illegal_target", "R-BAN-2")
         need(self.free_hex(seat, move["hex"]), "illegal_target", "R-BAN-1")
         need(self.pays(seat, self.price(seat, "recruit")), "not_enough_cards", "R-BAN-2")
 
@@ -543,9 +561,8 @@ class Referee:
         need(card != "levy" or len(self.banners(seat)) < BANNERS, "nothing_left", "R-MUR-4")
         need(self.part["board"][kind] == card, "card_not_playable", "R-EDICT-1")
         need(not self.part["turn"]["proclaimed"], "card_not_playable", "R-EDICT-2")
-        need(self.able(seat, kind), "card_not_playable", "R-EDICT-2")
         getattr(self, "target_" + card)(seat, edict)
-        need(self.pays(seat, {GOOD_OF[kind]: 1}), "not_enough_cards", "R-EDICT-2")
+        need(self.pays(seat, self.price_of_edict(seat, card)), "not_enough_cards", "R-EDICT-2")
 
     def does(self, something):
         need(something, "illegal_target", "R-EDICT-5")
@@ -583,7 +600,7 @@ class Referee:
         self.does(self.banners(seat))
 
     def target_levy(self, seat, edict):
-        need(any(self.owner(c) == seat for c in self.map.corners[edict["hex"]]), "illegal_target", "R-CARD-10")
+        need(self.builds_on(seat, edict["hex"]), "illegal_target", "R-CARD-10")
         need(self.free_hex(seat, edict["hex"]), "illegal_target", "R-BAN-1")
 
     def target_ambush(self, _seat, _edict):
@@ -744,7 +761,8 @@ class Referee:
             self.state["phase"] = {"type": "roll", "turn": turn}
         self.log.append({"type": "turn_started", "seat": active, "number": number})
         if number > 1 and active == first and not dice:  # R-RAID-2: not when the first player is the partner of somebody
-            self.day()
+            for _ in range(1 if self.seats < 5 else DAYS_LARGE):
+                self.day()  # the check of R-WIN-5 comes after both, in `play`
 
     def do_end_turn(self, _seat, _move):
         turn, number = self.turn(), self.turn()["number"] + 1
@@ -760,7 +778,7 @@ class Referee:
     # The raid
 
     def day(self):
-        """R-RAID-2 and R-RAID-3."""
+        """One step of R-RAID-2, and R-RAID-3."""
         raid = self.part["raid"]
         if raid["campaign"] > CAMPAIGNS:
             return
@@ -1036,7 +1054,7 @@ class Referee:
 
     def do_build_landmark(self, seat, move):
         corner, kind = move["corner"], move["quarter"]
-        self.pay(seat, self.price_of_landmark(kind))
+        self.pay(seat, self.price(seat, "landmark"))
         self.part["landmarks"][kind] = corner
         self.log.append(tell("landmark_built", seat=seat, corner=corner, quarter=kind))
 
@@ -1079,7 +1097,7 @@ class Referee:
         """R-EDICT-2 and R-EDICT-3."""
         edict = move["edict"]
         kind = KIND_OF[edict["type"]]
-        self.pay(seat, {GOOD_OF[kind]: 1})
+        self.pay(seat, self.price_of_edict(seat, edict["type"]))
         self.part["turn"]["proclaimed"] = True
         self.log.append(tell("edict_proclaimed", seat=seat, edict=edict))
         getattr(self, "edict_" + edict["type"])(seat, edict)

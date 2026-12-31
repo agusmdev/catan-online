@@ -78,7 +78,7 @@ start whole_games_of_caravanas
 start recorded_games
 start voyages_games 1 3
 start voyages_games 4 3
-start python3 play/murallas/hand_made.py
+start python3 play/murallas/hand_made.py --engine
 start murallas_games 4 2
 start murallas_games 22 2
 start murallas_games 9 1
