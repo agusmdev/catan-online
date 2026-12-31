@@ -461,6 +461,7 @@ CI plays the first turns. A whole game takes 10 to 25 minutes, so it is a comman
 ```bash
 tools/whole-game --players 3 --board fixed      # all the options: tools/whole-game --help x
 tools/whole-game --trouble lines --seed 7
+tools/whole-game --expansion murallas --trouble restarts
 tools/whole-game --expansion caravanas:fair:chronicles --screens phone,tablet --players 4 --bots 2
 ```
 
