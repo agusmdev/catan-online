@@ -1,4 +1,4 @@
-/// Caravanas y Fronteras (contracts/expansions/caravanas.md): what expansions/dispatch.blood asks, and which file
+/// Caravanas y Fronteras (contracts/caravanas.md): what expansions/dispatch.blood asks, and which file
 /// answers. Each scenario has a file, and so have the chronicles with the other variants.
 ///
 /// Rules work on a `CaravanasPart`: a copy of the expansion's part of a state or of a view, whose hidden decks are

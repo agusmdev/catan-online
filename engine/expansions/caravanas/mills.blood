@@ -7,7 +7,7 @@ pub const MILLS_COST_MILL: ResourceCounts = ResourceCounts { by: [2, 0, 0, 1, 1]
 /// Bridges for `bridge_keeper` (CF-MILL-4), and its points.
 const MILLS_FEWEST_BRIDGES: u8 = 2
 const MILLS_KEEPER_POINTS: u32 = 2
-/// The arms of the river, as edges in the order they flow (CF-MILL-1). contracts/expansions/caravanas.md has the corners.
+/// The arms of the river, as edges in the order they flow (CF-MILL-1). contracts/caravanas.md has the corners.
 const MILLS_RIVER: [u8; 11] = [20, 28, 36, 45, 52, 59, 64, 40, 41, 42, 35]
 const MILLS_RIVER_LARGE: [u8; 16] = [45, 54, 64, 73, 82, 89, 96, 101, 53, 42, 41, 40, 55, 47, 48, 49]
 
