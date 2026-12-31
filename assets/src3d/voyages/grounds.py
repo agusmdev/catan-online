@@ -113,7 +113,7 @@ def beds(c, h, at):
 GROUNDS = {
     "ground_uncharted": dict(seed=310, tones=("#c9bda6", "#ddd3bf", "#efe8d8"), earth=("#c9bda6", "#efe8d8"), verge="#c9bda6", extra=chart),
     "ground_den": dict(seed=320, tones=("#2c2a2b", "#454040", "#655c55"), earth=("#6a4a38", "#9a7253"), verge="#4d4643", worn=0.4, spots=[("#241d20", -0.10, -0.50, 0.14), ("#2b2326", -0.36, 0.40, 0.15)], extra=wet("den", "#8f8172", "#b9c4c2")),
-    "ground_grove": dict(seed=330, tones=("#143c44", "#1f5a58", "#34806f"), earth=("#7fa39c", "#bcd3ca"), verge="#3b7f74", worn=0.45, extra=moonlit),
+    "ground_grove": dict(seed=330, tones=("#143c44", "#1f5a58", "#34806f"), earth=("#6f9a94", "#a3c4ba"), verge="#3b7f74", worn=0.45, extra=moonlit),
     "ground_infirmary": dict(seed=340, tones=("#7fae58", "#9cc468", "#bcd884"), earth=("#e0cda2", "#f7ecd0"), verge="#e8d6a6", worn=0.3, extra=shoal),
     "ground_nerevi": dict(seed=350, tones=("#c9a566", "#e2c684", "#f3e0ab"), earth=("#cdb07a", "#f1deae"), verge="#d9c08a", worn=0.4, extra=wet("nerevi", "#c6a062")),
     "ground_oskani": dict(seed=360, tones=("#a85a34", "#c67a44", "#dc9a5c"), earth=("#c98a52", "#edc58c"), verge="#c98e56", worn=0.5, spots=[("#7a3326", -0.46, 0.22, 0.11), ("#2f5277", 0.02, -0.52, 0.10)]),

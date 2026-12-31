@@ -188,7 +188,7 @@ function voyages() {
       if (/^terrain_(?!desert)/.test(name)) put(scene, 'token', x, z, { y: 0.01 })
     }),
   )
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), plain('#1d5a7c', 0.32))
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), plain('#17506f', 0.62))
   sea.position.y = -0.1
   sea.receiveShadow = true
   scene.add(sea)

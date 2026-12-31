@@ -40,7 +40,7 @@ def shingles(p, seed, colour="slate", rows=0.045):
     cut = step(cells(stretch(p, 1, 1, 0.0), 26, "DISTANCE_TO_EDGE"), 0.0, 0.10)
     tone = noise(stretch(p, 1, 1, 0.3), 21, 2)
     c = mix(shade(colour, 0.62), shade(colour, 1.35), step(tone, 0.34, 0.66))
-    dark = step(row, 0.22, 0.0) * 0.75 + (cut * -1 + 1) * 0.35
+    dark = step(row, 0.22, 0.0) * 0.75 + (cut * -1 + 1) * 0.12
     return dict(colour=mix(c, shade(colour, 0.22), dark.min(1.0)), height=row * 0.007 + cut * 0.003, rough=0.8, edge=0.8)
 
 
@@ -60,7 +60,7 @@ def petal(p, seed, heart="#cfe0f2", tip="#fffdf4"):
 
 
 @material
-def mist(p, seed, rim="#8ea6bd", top="#e6ecef"):
+def mist(p, seed, rim="#a3aeb6", top="#eceae4"):
     """Low mist, blue at its rim. It is never as white as snow."""
     curl = noise(p, 13, 3)
     return dict(colour=mix(linear(rim), linear(top), step(mask() + (curl - 0.5) * 0.5, 0.45, 0.95)), height=curl * 0.008, rough=1.0, edge=0.05, cavity=0.3, brush=0.03)
@@ -94,9 +94,9 @@ def all_paints():
         "mat_roof": stripes("#a9402f", "#d99a45", "#a9402f", "#f0d5a0", every=0.030),
         # gardens and waters
         "sea_water": water("#2f8fa3", "#a5e2da"), "deep_water": water("#1c4a5c", "#4f94a0"), "moon_water": water("#26507a", "#dcefff"), "willow": foliage("#3d7078", "#8fc2b4", "#e6f4dc"), "pale_bark": wood("#d8d6cc", worn=0.4),
-        "turf": foliage("#6f8a2c", "#a9bf45", "#e6e07a"), "orchard": foliage("#274c1e", "#4f8a34", "#a9cc55"), "bed": soil("#7d5635"), "cabbage": foliage("#2c6a56", "#6fb58a", "#cdeac0"), "squash": painted("#ee7f22", 0.6),
+        "turf": foliage("#6f8a2c", "#9dbb3f", "#cbd860"), "orchard": foliage("#274c1e", "#4f8a34", "#a9cc55"), "bed": soil("#7d5635"), "cabbage": foliage("#2c6a56", "#6fb58a", "#cdeac0"), "squash": painted("#ee7f22", 0.6),
         "herb": foliage("#3a5a3a", "#6d9a5f", "#b9cf8f"), "lavender": blades("#5a6f4a", "#a58ad8"), "heather": foliage("#46344c", "#7d4f7c", "#b07fae"), "night_grass": blades("#1d4a4c", "#7fb9a8"),
-        "straw_hive": thatch("#d9b062"), "mist": mist(), "mist_low": mist("#6d8ba8", "#b3c6d6"),
+        "straw_hive": thatch("#d9b062"), "mist": mist(), "mist_low": mist("#8695a1", "#c3cbcf"),
         # the cut sides of the tiles
         "side_uncharted": vellum_edge(), "side_den": side("#332d2c", "#4a4542"), "side_grove": side("#33353f", "#2f6a63"), "side_infirmary": side("#a08e70", "#3f9fae"),
         "side_nerevi": side("#a58a62", "#e3cd9d"), "side_oskani": side("#7a4028", "#c98a4e"), "side_veluma": side("#5d3f28", "#7fae3c"), "side_tirrun": side("#56505c", "#8f7f96"),

@@ -17,13 +17,14 @@ import numpy as np
 
 import brushes
 import tiles
-from common import family
+from common import bake, family
 from grounds import paint_ground
 from mesh import LEVEL
 from pieces import PIECES
 
+bake.MARGIN = 4  # px at 2048. Thousands of small faces: wider gaps would take three quarters of the atlas
 PAINTS, MESHES = {}, {}
-ROUND = {"leaves", "leaves2", "orchard", "turf", "cabbage", "herb", "heather", "scrub"}  # smooth; all the rest is cut
+ROUND = {"leaves", "leaves2", "orchard", "turf", "cabbage", "herb", "heather", "scrub", "mist", "mist_low"}  # smooth; all the rest is cut
 # Pixels of the atlas: the calm ground needs few, what a player looks at from close by needs many.
 DETAIL = {"ground": 0.62, "chart": 1.0, "piece": 1.0, "wharf": 1.5, "voyager": 1.5, "crew_marker": 1.8, "raider": 1.35, "cargo": 1.9, "mist_bank": 0.7, "willow": 0.8, "crag": 0.9, "bush": 0.9, "rock": 0.9,
           "moonbloom": 1.3, "linen_line": 0.9, "watchtower": 1.1, "weavers_hall": 1.15, "store": 1.25, "great_loom": 1.25}

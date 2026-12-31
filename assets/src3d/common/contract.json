@@ -34,7 +34,7 @@
   "tables": {
     "3 and 4 players": { "without": ["sea_large", "voyages"] },
     "5 and 6 players": { "without": ["voyages"] },
-    "voyages": { "without": ["sea_large"] }
+    "voyages": { "without": ["sea", "sea_large"], "why": "no harbours, and no shore or rim that fits 51 or 65 hexagons: what is left here is for a water of their own" }
   },
   "familyKB": { "low": 450, "high": 1200 }
 }

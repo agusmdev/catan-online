@@ -25,18 +25,17 @@ def stand(part, thing, degrees, r, turn=0.0, z=0.0, **more):
 
 
 def channels(part, which, paint, z=0.007):
-    for points, widths in CHANNELS[which]:
-        part.put(ribbon(clip(points), widths, z, paint))
-
-
-def clip(points):
     """Water runs to the edge of the tile and no farther."""
-    out = []
-    for x, y in points:
-        far = max(abs(x * math.cos(a) + y * math.sin(a)) for a in (0, math.pi / 3, 2 * math.pi / 3))
-        k = min(1.0, 0.826 / far)
-        out.append((x * k, y * k))
-    return out
+    for points, widths in CHANNELS[which]:
+        water = ribbon([clip(*p) for p in points], widths, z, paint)
+        water.v = [(*clip(x, y, 0.834), h) for x, y, h in water.v]
+        part.put(water)
+
+
+def clip(x, y, edge=0.826):
+    far = max(abs(x * math.cos(a) + y * math.sin(a)) for a in (0, math.pi / 3, 2 * math.pi / 3))
+    k = min(1.0, edge / far)
+    return x * k, y * k
 
 
 def curve(a0, a1, n):
@@ -50,11 +49,11 @@ def uncharted():
     part = base("uncharted", "ground_uncharted", lambda x, y: 0.0)
     for i, (a, long, off) in enumerate(((90, 1.0, 0.03), (210, 0.90, -0.04), (330, 0.96, 0.05))):  # one side in two: the chart shows between
         turn = math.radians(a - 90)
-        x, y = polar(a, 0.560)
+        x, y = polar(a, 0.535)
         x, y = x + math.cos(turn) * off, y + math.sin(turn) * off
-        part.put(homes.mist_bank(0.50, 0.030, "mist_low", i % 2), x, y, 0.0, turn=turn, size=(long, 1.0, 1.0))
+        part.put(homes.mist_bank(0.48, 0.022, "mist_low", i % 2), x, y, 0.0, turn=turn, size=(long, 1.0, 1.0))
         if not LEVEL["low"]:
-            part.put(homes.mist_bank(0.32, 0.028, "mist", 2), x - math.sin(turn) * -0.055 + math.cos(turn) * 0.07, y + math.cos(turn) * -0.055 + math.sin(turn) * 0.07, 0.027, turn=turn, size=(long, 0.95, 1.0))
+            part.put(homes.mist_bank(0.33, 0.022, "mist", 2), x - math.sin(turn) * -0.050 + math.cos(turn) * 0.09, y + math.cos(turn) * -0.050 + math.sin(turn) * 0.09, 0.019, turn=turn, size=(long, 0.95, 1.0))
     return part
 
 
@@ -69,7 +68,7 @@ def den():
     for i, (a, r, w, h) in enumerate(((329, 0.590, 0.160, 0.170), (346, 0.600, 0.200, 0.260), (4, 0.590, 0.190, 0.215), (20, 0.585, 0.150, 0.150), (274, 0.590, 0.150, 0.130), (262, 0.620, 0.100, 0.080))):
         stand(part, homes.crag(0.14, 0.18, 3 + i % 2, "crag2"), a, r, rng.uniform(0, 360), size=(w / 0.14, w / 0.14, h / 0.18), tint=rng.uniform(0.84, 1.0))
     stand(part, homes.lookout(0.42), 69, 0.470, 8, size=(1.5, 1.5, 1.22))
-    stand(part, homes.hull_hut(), 148, 0.535, -36, size=1.28)
+    stand(part, homes.hull_hut(), 142, 0.565, -36, size=1.14)
     stand(part, homes.watchfire(1.9), 250, 0.470)
     stand(part, homes.loot(), 24, 0.430, -28, size=1.40)
     stand(part, homes.stakes(6, 0.036, 0.118, 1), 229, 0.600, -38, size=1.30)

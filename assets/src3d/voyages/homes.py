@@ -548,7 +548,7 @@ def linen_line(long=0.24, height=0.115, sheets=3):
     w = long / sheets
     for i in range(sheets):
         x0 = -long / 2 + w * (i + 0.12)
-        sheet(lambda u, v, x0=x0, i=i: (x0 + u * w * 0.78, -0.022 * (1 - v) * math.sin(2.2 * u + i), height - 0.002 + (v - 1) * (0.078 - 0.012 * (i % 2))), 1 if low() else 3, 1 if low() else 2, "linen", 0.004, "linen", part=part)
+        sheet(lambda u, v, x0=x0, i=i: (x0 + u * w * 0.78, -0.022 * (1 - v) * math.sin(2.2 * u + i), height - 0.002 + (v - 1) * (0.096 - 0.012 * (i % 2))), 1 if low() else 3, 1 if low() else 2, "linen", 0.004, "linen", part=part)
     return part
 
 
@@ -582,17 +582,17 @@ def landing(long=0.17, wide=0.062):
 @kept
 def mist_bank(long=0.44, high=0.030, paint="mist", seed=0):
     """Mist as a map maker cuts it out of paper: a row of round tops, with a soft rim. Its tops look to +Y."""
-    rng, lobes = random.Random(seed), 3 if low() else 4
-    step, steps = long / (lobes + 0.35), 2 if low() else 4
-    outline = [(-long * 0.52, -0.012), (-long * 0.20, -0.034), (long * 0.16, -0.028), (long * 0.52, -0.012)]
+    rng, lobes = random.Random(seed), 3
+    step, steps = long / (lobes + 0.30), 3 if low() else 5
+    outline = [(-long * 0.50, -0.020), (-long * 0.30, -0.044), (-long * 0.05, -0.036), (long * 0.20, -0.050), (long * 0.50, -0.020)]
     for k in reversed(range(lobes)):
         u = (k + 0.5) / lobes * 2 - 1
-        r = step * 0.70 * (1.12 - 0.42 * u * u) * rng.uniform(0.90, 1.08)
+        r = step * 0.70 * (1.50 - 0.62 * u * u) * rng.uniform(0.90, 1.08)
         for i in range(steps + (k == 0)):
             a = math.radians(44 + 92 * i / steps)
             outline.append((u * (long / 2 - step * 0.42) + r * math.cos(a), r * math.sin(a) - r * 0.22))
     n, c = len(outline), (0.0, 0.020)
-    inner = [(c[0] + (x - c[0]) * 0.93, c[1] + (y - c[1]) * 0.80) for x, y in outline]
+    inner = [(c[0] + (x - c[0]) * 0.92, c[1] + (y - c[1]) * 0.78) for x, y in outline]
     verts = [(x, y, 0.0) for x, y in outline] + [(x, y, high) for x, y in inner]
     faces = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)] + [tuple(range(n, 2 * n))]
     return Part().add(verts, faces, paint, [0.0] * n + [1.0] * n)

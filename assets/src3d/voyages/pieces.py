@@ -42,7 +42,7 @@ def wharf():
     m.put(extrude([(x - w / 2, 0), (x + w / 2, 0), (x + w / 2, h), (x, h + rise), (x - w / 2, h)], y0, y1, "player_wall"))
     m.put(extrude([(x - 0.050, 0), (x + 0.050, 0), (x + 0.050, 0.088), (x + 0.026, 0.122), (x - 0.026, 0.122), (x - 0.050, 0.088)], y0 - 0.006, y0 + 0.01, "player_dark"))
     m.put(extrude([(x - 0.062, 0.120), (x + 0.062, 0.120), (x + 0.062, 0.136), (x - 0.062, 0.136)], y0 - 0.012, y0 + 0.01, "player_beam"))
-    slope, half, eave, ridge = 0.026, w / 2 + 0.020, h - 0.024, h + rise + 0.006
+    slope, half, eave, ridge = 0.026, w / 2 + 0.014, h - 0.018, h + rise + 0.006
     tall, long = math.hypot(half, ridge - eave), d + 2 * slope
     for s in (-1, 1):
         def at(u, v, s=s):
