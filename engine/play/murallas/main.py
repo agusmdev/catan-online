@@ -16,8 +16,7 @@ views, the legal moves, limits and defaults of the seats, twins that nobody may 
 events told. Before every move two wild ones, most of them illegal, must get the error of contracts/engine.md. At the
 end the log gives the same state again (INV-7).
 
-ENGINE names another library than
-dist/libengine.so.
+ENGINE names another library than dist/libengine.so.
 """
 
 import argparse
