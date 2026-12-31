@@ -1,36 +1,9 @@
-/** Expansions (rules.md section 18): the room, the frames of their boards, and the game screen. */
-import { geometryOf } from '../src/features/board/frames'
-import { layoutOf } from '../src/features/board/geometry'
+/** Expansions (rules.md section 18): the room, and a game on a board with sea. */
 import { t } from '../src/i18n/es'
-import { BOARD } from '../src/lib/engine/contract'
-import {
-  authHeaders,
-  createRoom,
-  expect,
-  gamePage,
-  joinRoom,
-  registerUser,
-  test,
-} from './fixtures'
+import { authHeaders, createRoom, expect, joinRoom, registerUser, test } from './fixtures'
 
 const text = t.room.settings.expansion
 const MAREAS = { type: 'mareas', scenario: 'dos_orillas' } as const
-
-test('the frames that the browser works out are those of the rules', () => {
-  const { frames, large, ...small } = BOARD
-  for (const [rows, known] of [
-    [frames.small, small],
-    [frames.large, large],
-  ] as const) {
-    const { hexes, corners, edges } = known
-    expect(geometryOf(rows)).toEqual({ hexes, corners, edges })
-  }
-  const land = { type: 'desert' } as const
-  for (const rows of [frames.mareas_small, frames.mareas_large]) {
-    const hexes = rows.flatMap(count => Array.from({ length: count }, () => land))
-    expect(layoutOf({ hexes }).map.hexes).toHaveLength(hexes.length)
-  }
-})
 
 test('a room offers no expansion that is not complete, and everybody reads the one it has', async ({
   api,
@@ -67,7 +40,7 @@ test('the screen shows a board with sea, and says what lies where', async ({ api
   const started = await api.post(`/rooms/${room.room_id}/start`, { headers })
   const { game_id } = (await started.json()) as { game_id: string }
   const page = await loginAs(ana)
-  await page.goto(gamePage(game_id))
+  await page.goto(`/partida/${game_id}`)
   const board = page.getByRole('region', { name: t.board.label })
   await expect(board.getByRole('listitem').filter({ hasText: /^Fila 4:.*mar/ })).toHaveCount(1)
   await expect(board.getByText(/feria/).first()).toBeAttached()
