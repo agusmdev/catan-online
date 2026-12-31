@@ -172,6 +172,7 @@ pub fn view_is_sound(view: SeatView) -> bool {
         if all.players[i].seat != i || all.players[i].public_points > expansion_most_points(all.choice()) { return false }
     }
     if view.own.points > expansion_most_points(all.choice()) + VIEW_MOST_HIDDEN_POINTS { return false }
+    if !expansion_takes(all.choice(), Config { mode: all.mode, colours: [player.colour for player in all.players] }) { return false }
     let own = all.players[view.seat]
     if own.resource_cards != view.own.resources.total() { return false }
     seats_ascend(all.must_act, seats) && seat_is_sound(all.longest_road, seats) && seat_is_sound(all.largest_army, seats)

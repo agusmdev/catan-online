@@ -12,7 +12,7 @@ An expansion of our own about trade, transport and the border. Nothing here come
 
 | Scenario | Spanish for players | Players | Points to win | In one line |
 |---|---|---|---|---|
-| `open_road` | Camino abierto | 3 to 6 | 10 | The base game with one or more variants |
+| `open_road` | Rumbo abierto | 3 to 6 | 10 | The base game with one or more variants |
 | `duel` | Duelo de sendas | 2 | 10 | Two players, and free settlers that grow between them |
 | `fair` | La feria errante | 3 to 6 | 12 | Coins, prices that move, and charters |
 | `river_mills` | Molinos del río | 3 to 6 | 11 | A river to bridge, mills, and a lake that gives |
@@ -27,7 +27,7 @@ An expansion of our own about trade, transport and the border. Nothing here come
 
 ## 2. Coins
 
-- **CF-COIN-1** In `fair` and `workshops` each player has coins. They are public, come from an endless chest, are not resource cards, and do not count for a 7. They cannot be stolen or traded between players. Nobody holds more than 500: what goes beyond is lost.
+- **CF-COIN-1** In `fair` and `workshops` each player has coins. They are public, come from an endless chest, are not resource cards, and do not count for a 7. They cannot be stolen or traded between players. Nobody holds more than 500: what goes beyond is lost, and events tell only what was received.
 
 ## 3. Variants
 
@@ -45,7 +45,7 @@ An expansion of our own about trade, transport and the border. Nothing here come
 | `amnesty` | Amnistía | The robber goes to the desert with the lowest number, in `river_mills` a lake. Nobody is robbed |
 | `deep_vein` | Veta honda | Hills and mountains that produce now give one more card for each building |
 | `merchantmen` | Barcos mercantes | Each 2:1 port pays 1 card of its resource to every player with a building on it, one for each such port. Seats go clockwise from the active player, while the supply lasts |
-| `open_hand` | Mano tendida | Each player who trails (CF-GEN-1) takes 1 gift (CF-GIFT-1) |
+| `open_hand` | Mano tendida | Once the roll has produced, each player who then trails (CF-GEN-1) takes 1 gift (CF-GIFT-1) |
 
 - **CF-GIFT-1** A **gift** is a card of the player's choice from the supply. Gifts are taken after production, one card a move, in any order of seats. If the supply is empty, the gifts that are left are lost.
 
@@ -111,7 +111,7 @@ An expansion of our own about trade, transport and the border. Nothing here come
 - **CF-SHOP-1** Workshops stand on corners: `13 17 19 34 36` on the small board and `12 14 34 38 60 62` on the large one. Nobody builds a settlement there. Roads pass.
 - **CF-SHOP-2** There is an order for each pair of different workshops in each direction. It pays as many coins as there are edges between them on the shortest way. The orders are shuffled. Three are open, four with 5 or 6 players. The number of closed ones is public, their order is not. When fewer than 3 are left closed after one opens, all orders that are neither open nor on a wagon are shuffled together.
 - **CF-SHOP-3** Everybody starts with 2 coins and one wagon, which stands on their second settlement.
-- **CF-SHOP-4** In each part of their own a player's wagon has strength for the road: 6 at level 1, 8 at level 2, 10 at level 3. A step along an edge costs 3 without a road, 2 with a road of anybody and 1 with a paved one. What is left is lost at the end of the part. A level bought in a part counts from the player's next one.
+- **CF-SHOP-4** In each part of their own a player's wagon has strength for the road: 6 at level 1, 8 at level 2, 10 at level 3. A step along an edge costs 3 without a road, 2 with a road of anybody and 1 with a paved one. What is left is lost at the end of the part. A level bought in a part gives its strength from the player's next one, and its room at once.
 - **CF-SHOP-5** When a wagon delivers, each opponent whose roads it used since its player's last delivery, or since the start, receives 1 coin from the chest, however many roads those were.
 - **CF-SHOP-6** On the workshop where an open order starts, the player may load it. It is then theirs, and the next closed one opens. A wagon carries 1 order, 2 at level 3.
 - **CF-SHOP-7** A wagon that arrives where an order it carries ends delivers it at once, for its coins. If the player never joined these two workshops before, in either direction, they are now **joined**: worth 1 point. A player whose joined pairs link all the workshops has closed the round: worth 2 points more. To carry between the same two again brings coins only.
@@ -144,7 +144,7 @@ The order after a roll is: card or dice, event, landing, production, gifts, sett
 ## 12. Points
 
 - **CF-WIN-1** The points of a player are those of R-WIN-1, plus: the harbour guild, charters, mills, `bridge_keeper`, the points of lanterns (CF-LAN-8), beacons (CF-FIRE-7), and joined workshops with the round (CF-SHOP-7). All of these are public.
-- **CF-WIN-2** R-WIN-2 to R-WIN-6 hold with the points to win of CF-CFG-1 and CF-CFG-3. If a lantern for a road gives the active player the win, the march ends there without a camp.
+- **CF-WIN-2** R-WIN-2 to R-WIN-6 hold with the points to win of CF-CFG-1 and CF-CFG-3. What a move still had to do is dropped when the active player has won (R-WIN-3): the camp after a lantern for a road, the second hex of a rider, the second order of a wagon.
 
 ## 13. Chance
 

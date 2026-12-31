@@ -149,6 +149,7 @@ priv fn coast_arrive(mut s: Step, move riders: Vec<CaravanasRider>, edge: u8) {
     riders.sort_by_key(|one| one.edge)
     let there = raiders.clone()
     let fires = beacons.clone()
+    s.state.set_table(.CoastFires { raiders: there.clone(), beacons: fires.clone(), riders: riders.clone() })
     for hex in edge_hexes(frame_of(s.state.roads.len()), edge) {
         if there[hex] == 0 { continue }
         there[hex] -= 1
@@ -159,9 +160,10 @@ priv fn coast_arrive(mut s: Step, move riders: Vec<CaravanasRider>, edge: u8) {
             card = .Some(terrain.resource())
             s.state.receive(s.seat, cards_of(terrain.resource(), 1))
         }
+        s.state.set_table(.CoastFires { raiders: there.clone(), beacons: fires.clone(), riders: riders.clone() })
         s.tell_caravanas(.RaiderDriven { seat: s.seat, hex, raiders: there[hex], resource: card, beacon: lit })
+        if s.has_won() { return }
     }
-    s.state.set_table(.CoastFires { raiders: there, beacons: fires, riders })
 }
 
 pub fn coast_recruit(mut s: Step, edge: u8) {

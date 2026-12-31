@@ -8,9 +8,22 @@ pub fn caravanas_state_is_sound(state: State) -> bool {
     let .Some(part) = state.caravanas() else { return false }
     let seats = state.players.len()
     if part.chronicles.is_some() != part.variants.chronicles { return false }
-    if part.chronicles is .Some(book) && (book.deck.len() + book.drawn.len() != 36 || (book.deck.is_empty() && !chronicles_closed(book.drawn))) { return false }
+    if part.chronicles is .Some(book) && (book.deck.len() + book.drawn.len() != 36 || (book.deck.is_empty() && !chronicles_closed(book.drawn)) || !chronicles_all_differ(book)) { return false }
     if !caravanas_table_is_sound(part.table, state.board, state.buildings, seats) { return false }
-    if part.table is .Workshops { closed, .. } && closed.len() > 0 && !caravanas_orders_are_sound(closed, state.buildings.len()) { return false }
+    if part.table is .Workshops { closed, open, wagons, .. } {
+        if !caravanas_orders_are_sound(closed, state.buildings.len()) { return false }
+        // Each order is in one place at most (CF-INV-2).
+        let known: Vec<CaravanasOrder> = open.clone()
+        for one in closed { known.push(one) }
+        for wagon in wagons {
+            for one in wagon.load { known.push(one) }
+        }
+        for i in 0..known.len() {
+            for j in 0..i {
+                if known[i] == known[j] { return false }
+            }
+        }
+    }
     let .Expansion { turn, phase: outer } = state.phase else { return true }
     let .Caravanas { phase } = outer else { return false }
     // They come before or after a roll, and a partner never rolls (CF-CFG-4).
@@ -25,7 +38,7 @@ pub fn caravanas_state_is_sound(state: State) -> bool {
             caravanas_must_act(phase, turn).len() > 0
         }
         .March { guide, used, .. } => caravanas_march_is_sound(part.table, guide, used, seats, state.roads.len())
-        .Gift { owed, .. } => caravanas_owed_is_sound(owed, seats) && !state.supply.is_empty()
+        .Gift { dice, owed, grow } => caravanas_owed_is_sound(owed, seats) && !state.supply.is_empty() && caravanas_grow_is_sound(part.table, dice, grow)
         .Settlers { .. } => part.table is .Duel { .. } && duel_can_grow(state)
     }
 }
@@ -46,7 +59,7 @@ pub fn caravanas_view_is_sound(all: PublicView) -> bool {
             true
         }
         .March { guide, used, .. } => caravanas_march_is_sound(part.table, guide, used, seats, all.roads.len())
-        .Gift { owed, .. } => caravanas_owed_is_sound(owed, seats)
+        .Gift { dice, owed, grow } => caravanas_owed_is_sound(owed, seats) && caravanas_grow_is_sound(part.table, dice, grow)
         .Settlers { .. } => part.table is .Duel { .. }
     }
 }
@@ -61,6 +74,21 @@ priv fn caravanas_march_is_sound(table: CaravanasTable, guide: u8, used: [u8], s
 }
 
 priv fn caravanas_owed_is_sound(owed: [CaravanasGiftOwed], seats: u64) -> bool { seats_ascend([one.seat for one in owed], seats) }
+
+/// Settlers grow only in the duel, and only with doubles (CF-DUEL-3).
+priv fn caravanas_grow_is_sound(table: CaravanasTable, dice: [u8; 2], grow: bool) -> bool { grow == (table is .Duel { .. } && dice[0] == dice[1]) }
+
+priv fn chronicles_all_differ(book: ChronicleBook) -> bool {
+    let seen: [bool; 36] = [false; 36]
+    let all = book.deck.clone()
+    for one in book.drawn { all.push(one) }
+    for one in all {
+        let at = (one[0] - 1) * 6 + one[1] - 1
+        if seen[at] { return false }
+        seen[at] = true
+    }
+    true
+}
 
 priv fn caravanas_orders_are_sound(orders: [CaravanasOrder], corners: u64) -> bool {
     let count = workshops_corners(is_large_board(corners)).len()

@@ -490,3 +490,64 @@ test "O-TIME-4: whoever must act has a legal default, all along a game of each s
         }
     }
 }
+
+// ---- A win drops what is left (CF-WIN-2) ----
+
+/// Seat 0 with these points: cities and settlements far from the places of the tests.
+priv fn nearly(mut state: State, points: u32) {
+    for corner in 0..54u8 {
+        let have = state.public_points(0)
+        if have + 2 <= points && state.buildings[corner].is_none() && corner_keeps_distance(state.buildings, corner) && pieces_on_board(state.buildings, state.roads, 0).cities < 4 {
+            state.buildings[corner] = .Some(Building { seat: 0, piece: .City })
+        }
+    }
+    state.longest_road = if state.public_points(0) + 2 <= points { .Some(0) } else { .None }
+    for corner in 0..54u8 {
+        if state.public_points(0) < points && state.buildings[corner].is_none() && corner_keeps_distance(state.buildings, corner) { state.buildings[corner] = .Some(Building { seat: 0, piece: .Settlement }) }
+    }
+}
+
+test "R-WIN-3: the rider who wins with the first beacon does not free the second hex" {
+    // Edge 5-9 lies on hexes 1 and 2, both on the coast.
+    let state = at_coast(1, 1, .None, [])
+    let edge = edge_between(.Small, 5, 9) ?? 0
+    state.buildings[9] = .Some(Building { seat: 0, piece: .Settlement })
+    nearly(mut state, 11)
+    hand(mut state, 0, [0, 0, 1, 0, 1])
+    if table(state) is .CoastFires { raiders, beacons, riders } {
+        let there = raiders.clone()
+        for hex in edge_hexes(.Small, edge) { there[hex] = 1 }
+        state.set_table(.CoastFires { raiders: there, beacons: beacons.clone(), riders: riders.clone() })
+    }
+    let have = state.public_points(0)
+    let after = play(state, 0, own(.Recruit(edge)), [])?
+    let left: u8 = 0
+    if table(after) is .CoastFires { raiders, .. } {
+        for hex in edge_hexes(.Small, edge) { left += raiders[hex] }
+    }
+    // With one point less the rider frees both.
+    assert (left == 1) == (have == 11) && (after.phase is .Finished { .. }) == (have == 11)
+    assert have == 11
+}
+
+test "R-WIN-3: the wagon that wins with the first order keeps the second" {
+    let state = at_workshops(29, [CaravanasOrder { origin: 4, destination: 3 }, CaravanasOrder { origin: 0, destination: 3 }])
+    if table(state) is .Workshops { coins, wagons, open, closed, paved } {
+        let known = wagons.clone()
+        known[0].level = 3
+        state.set_table(.Workshops { coins: coins.clone(), wagons: known, open: [open[0]], closed: closed.clone(), paved: paved.clone() })
+    }
+    nearly(mut state, 13)
+    assert state.public_points(0) == 13
+    let after = play(state, 0, own(.Drive(edge_between(.Small, 29, 34) ?? 0)), [])?
+    assert after.phase is .Finished { .. }
+    assert table(after) is .Workshops { wagons, .. } && wagons[0].load.len() == 1 && wagons[0].joined.len() == 1
+}
+
+test "CF-COIN-1: a full purse is told what it received" {
+    let state = at_fair(499)
+    hand(mut state, 0, [1, 0, 0, 0, 0])
+    let s = fixture_play(state, 0, own(.Sell(.Wood)), chance([]))?
+    assert table(s.state) is .Fair { coins, .. } && coins[0] == 500
+    assert s.log.deliveries(4)[4] == .Spectator([.Expansion(.Caravanas(.CardSold { seat: 0, resource: .Wood, coins: 1 }))])
+}

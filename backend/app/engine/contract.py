@@ -851,7 +851,7 @@ class CaravanasEventCardSold(TypedDict):
     # Which card.
     resource: Resource
     # Coins received.
-    coins: Annotated[int, Field(ge=1, le=5)]
+    coins: Annotated[int, Field(ge=0, le=5)]
 
 
 # A card was bought (CF-FAIR-2). Audience: `everyone`.
@@ -1038,8 +1038,8 @@ class CaravanasEventOrderDelivered(TypedDict):
     seat: Seat
     # Which one.
     order: CaravanasOrder
-    # What it paid.
-    coins: Annotated[int, Field(ge=1, le=20)]
+    # Coins received.
+    coins: Annotated[int, Field(ge=0, le=20)]
     # Whether it joined two workshops for the first time (CF-SHOP-7).
     joined: bool
     # Opponents who received a coin for their roads (CF-SHOP-5).

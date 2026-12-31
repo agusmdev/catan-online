@@ -491,8 +491,12 @@ pub fn caravanas_counts(counts: [u32]) -> Vec<CaravanasSeatCount> {
 /// Whether a list with one item for each hex, corner or edge belongs to the board of 5 and 6 players.
 pub fn is_large_board(items: u64) -> bool { frame_of(items) == .Large }
 
-/// Coins into a purse, which holds 500 (CF-COIN-1).
-pub fn caravanas_earn(coins: u32, more: u32) -> u32 { std.num.min(coins + more, 500) }
+/// What a purse has room for, of the coins that come: it holds 500 (CF-COIN-1).
+pub fn caravanas_earned(coins: u32, more: u32) -> u32 { std.num.min(more, 500 - coins) }
+
+/// Whether the active player has won by now. What the move still had to do is dropped (R-WIN-3), and
+/// awards_victory_update ends the game.
+pub fn Step.has_won(s: Step) -> bool { s.state.phase.turn() is .Some(turn) && s.state.points(turn.active) >= expansion_points_to_win(s.state.choice()) }
 
 pub fn caravanas_has(list: [u8], one: u8) -> bool {
     for each in list {

@@ -30,7 +30,11 @@ fn table_of(scenario: engine.CaravanasScenario, seats: u64) -> engine.State {
     let chance = engine.Chance.new(Vec.filled(704, 0))
     let config = engine.Config { mode: .Variable, colours: [engine.COLOUR_ALL[i] for i in 0..seats] }
     let state = engine.generation_with(config, .Some(.Caravanas { scenario, variants: NONE }), mut chance)
-    let corners: [u8; 6] = [28, 39, 25, 30, 47, 2]
+    let corners: Vec<u8> = [28, 39, 25, 30, 47, 2]
+    if seats > 3 {
+        // Every fourth corner of the coast of the large board: no two are neighbours.
+        corners = [engine.LARGE_COAST_CORNERS[i * 3] for i in 0..seats * 2]
+    }
     for seat in 0..seats.to_u8() {
         for i in 0..2u64 { state.buildings[corners[seat.to_u64() * 2 + i]] = .Some(engine.Building { seat, piece: .Settlement }) }
     }
@@ -46,6 +50,27 @@ fn worlds() -> Vec<World> {
     give(mut lanterns, 0, [2, 0, 0, 0, 0])
     give(mut lanterns, 1, [1, 0, 0, 1, 0])
     let duel = table_of(.Duel, 2)
+    // The same with an open hand on the wheel: gifts come before the settlers. Seat 1 trails, and a 4 has come already.
+    let generous = duel.clone()
+    generous.buildings[28] = .Some(engine.Building { seat: 0, piece: .City })
+    let after: Vec<[u8; 2]> = []
+    for a in 1..7u8 {
+        for b in 1..7u8 {
+            if [a, b] != [1u8, 3] && [a, b] != [2u8, 2] && [a, b] != [5u8, 6] { after.push([a, b]) }
+        }
+    }
+    let deck: Vec<[u8; 2]> = [[2, 2], [5, 6]]
+    for one in after { deck.push(one) }
+    if generous.caravanas() is .Some(part) {
+        let changed = part
+        changed.variants = engine.CaravanasVariants { chronicles: true, ..NONE }
+        changed.chronicles = .Some(engine.ChronicleBook { deck, drawn: [[1, 3]], next: .OpenHand })
+        generous.set_caravanas(changed)
+    }
+    // Five players: the partner has a part without a roll, and no phase of the expansion comes in it.
+    let paired = table_of(.Lanterns, 5)
+    paired.phase = .Main { turn: engine.Turn { number: 10, first: 0, active: 2, development_played: false, bought: engine.NO_DEVELOPMENT }, dice: [5, 6], trade: engine.Trade.none() }
+    give(mut paired, 3, [1, 0, 0, 0, 0])
     // A lake with two buildings, and three cards in the whole supply: gifts run out.
     let lake = table_of(.RiverMills, 3)
     for corner in [0u8, 12] { lake.buildings[corner] = .None }
@@ -71,6 +96,8 @@ fn worlds() -> Vec<World> {
     [
         World { name: "lanterns", root: lanterns, dice: [[4, 5]], places: 80 }
         World { name: "duel", root: duel, dice: [[4, 5], [0, 0]], places: 4 }
+        World { name: "open hand", root: generous, dice: [[0, 0]], places: 3 }
+        World { name: "paired", root: paired, dice: [[4, 5]], places: 80 }
         World { name: "lake", root: lake, dice: [[4, 5], [0, 0]], places: 2 }
         World { name: "coast", root: coast, dice: [[4, 5], [0, 1]], places: 4 }
         World { name: "workshops", root: workshops, dice: [[4, 5]], places: 4 }
@@ -152,20 +179,24 @@ fn next_fits(before: engine.State, kind: Kind, after: engine.State) -> bool {
     if kind == .EndTurn {
         let .Some(turn) = after.phase.turn() else { return false }
         let round = turn.active == turn.first
+        // With five and six, every second part is the partner's, who does not roll (R-BIG-9).
+        if after.players.len() > 4 && turn.number % 2 == 0 { return to == "main" }
         return to == if round && scenario_of(after) == .Lanterns { "bid" } else { "roll" }
     }
-    if from == "roll" { return to == "main" || (to == "gift" && scenario_of(after) == .RiverMills) || (to == "settlers" && scenario_of(after) == .Duel) }
+    if from == "roll" { return to == "main" || (to == "gift" && (scenario_of(after) == .RiverMills || has_open_hand(after))) || (to == "settlers" && scenario_of(after) == .Duel) }
     if from == "bid" {
         if waiting(before).len() > 1 { return to == "bid" }
         return to == "march" || to == "roll"
     }
     if from == "march" { return if kind == .Camp { to == "roll" } else { to == "march" || to == "roll" } }
-    if from == "gift" { return if after.supply.is_empty() || waiting(after).is_empty() { to == "main" } else { to == "gift" } }
+    if from == "gift" { return if after.supply.is_empty() || waiting(after).is_empty() { to == "main" || (to == "settlers" && scenario_of(after) == .Duel) } else { to == "gift" } }
     if from == "settlers" { return to == "main" }
     to == from
 }
 
 fn scenario_of(state: engine.State) -> engine.CaravanasScenario { if state.caravanas() is .Some(part) { part.table.scenario() } else { .OpenRoad } }
+
+fn has_open_hand(state: engine.State) -> bool { state.caravanas() is .Some(part) && part.event == .Some(.OpenHand) }
 
 fn waiting(state: engine.State) -> Vec<u8> { [seat for seat in 0..state.players.len().to_u8() if allows(state, seat, .Bid) || allows(state, seat, .Gift)] }
 

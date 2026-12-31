@@ -984,7 +984,7 @@ export interface CaravanasEventOrderDelivered {
   seat: Seat
   /** Which one. */
   order: CaravanasOrder
-  /** What it paid. */
+  /** Coins received. */
   coins: number
   /** Whether it joined two workshops for the first time (CF-SHOP-7). */
   joined: boolean

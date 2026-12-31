@@ -127,6 +127,8 @@ pub fn bot_sight(view: SeatView, style: BotStyle) -> BotSight {
     for player in all.players {
         let points = if player.seat == view.seat { view.own.points.to_i64() } else { player.public_points.to_i64() }
         b.sides[player.seat].points = points
+        // The ports gave their rates above. An expansion may give better ones.
+        for i in 0..5u64 { b.sides[player.seat].rates[i] = std.num.min(b.sides[player.seat].rates[i], player.rates.by[i][0].to_i64()) }
         b.held[player.seat] = player.resource_cards.to_i64()
         // A hidden card is a point now and then (R-DEV-6).
         let feared = points * 5 + if player.seat == view.seat { 0 } else { player.development_cards.to_i64() }

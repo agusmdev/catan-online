@@ -10,6 +10,20 @@ import {
 } from '@/lib/engine/contract'
 
 const text = t.caravanas
+
+/** CF-CFG-1 and CF-CFG-3. */
+const POINTS: Record<CaravanasScenario, number> = {
+  open_road: 10,
+  duel: 10,
+  fair: 12,
+  river_mills: 11,
+  lanterns: 12,
+  coast_fires: 12,
+  workshops: 14,
+}
+export const pointsToWin = ({ scenario, variants }: CaravanasChoice) =>
+  POINTS[scenario] + (variants.harbour_guild ? 1 : 0)
+
 const VARIANTS = Object.keys(text.variants) as (keyof CaravanasVariants)[]
 const hasVariant = (variants: CaravanasVariants) => VARIANTS.some(name => variants[name])
 
@@ -23,7 +37,7 @@ export function RoomOptions({
 }) {
   const id = useId()
   const { scenario, variants } = choice
-  const { about, goal } = text.scenarios[scenario]
+  const { about } = text.scenarios[scenario]
   return (
     <div className="space-y-4">
       <div>
@@ -53,7 +67,7 @@ export function RoomOptions({
           ))}
         </Select>
         <p id={`${id}-note`} className="mt-1 text-sm text-muted-foreground">
-          {about} {goal}
+          {about} {text.goal(pointsToWin(choice))}
         </p>
       </div>
       <fieldset>

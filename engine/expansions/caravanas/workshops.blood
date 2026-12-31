@@ -200,22 +200,30 @@ pub fn workshops_drive(mut s: Step, edge: u8) {
     let purse = coins.clone()
     let here = workshops_at(corners, corner)
     let kept: Vec<CaravanasOrder> = []
+    let won = false
     for order in wagon.load.clone() {
-        if here != .Some(order.destination) {
+        if won || here != .Some(order.destination) {
             kept.push(order)
             continue
         }
         let paid = workshops_pay(corners, order)
-        purse[s.seat] = caravanas_earn(purse[s.seat], paid.to_u32())
-        for host in wagon.hosts { purse[host] = caravanas_earn(purse[host], 1) }
+        let earned = caravanas_earned(purse[s.seat], paid.to_u32())
+        purse[s.seat] += earned
+        // A full purse receives nothing, and is not told of.
+        let hosts = [host for host in wagon.hosts if caravanas_earned(purse[host], 1) > 0]
+        for host in hosts { purse[host] += 1 }
         let pair = CaravanasOrder { origin: std.num.min(order.origin, order.destination), destination: std.num.max(order.origin, order.destination) }
         let joined = !wagon.joined.contains(pair)
         if joined {
             wagon.joined.push(pair)
             wagon.joined.sort_by_key(|o| o.origin * 6 + o.destination)
         }
-        s.tell_caravanas(.OrderDelivered { seat: s.seat, order, coins: paid, joined, hosts: wagon.hosts.clone() })
         wagon.hosts = []
+        s.tell_caravanas(.OrderDelivered { seat: s.seat, order, coins: earned.to_u8(), joined, hosts })
+        // A win drops what else the wagon brings (R-WIN-3): it stays on it.
+        all[s.seat] = wagon.clone()
+        s.state.set_table(.Workshops { coins: purse.clone(), wagons: all.clone(), open: open.clone(), closed: closed.clone(), paved: paved.clone() })
+        won = s.has_won()
     }
     wagon.load = kept
     all[s.seat] = wagon

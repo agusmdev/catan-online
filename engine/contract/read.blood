@@ -1792,7 +1792,7 @@ pub fn CaravanasEvent.read(mut r: Reader) -> CaravanasEvent fails { Bad } {
         r.field(mut o, "resource")?
         let v_resource = Resource.read(mut r)?
         r.field(mut o, "coins")?
-        let v_coins = r.count(1, 5)?.to_u8()
+        let v_coins = r.count(0, 5)?.to_u8()
         r.close(o)?
         return .CardSold { seat: v_seat, resource: v_resource, coins: v_coins }
     }
@@ -1986,7 +1986,7 @@ pub fn CaravanasEvent.read(mut r: Reader) -> CaravanasEvent fails { Bad } {
         r.field(mut o, "order")?
         let v_order = CaravanasOrder.read(mut r)?
         r.field(mut o, "coins")?
-        let v_coins = r.count(1, 20)?.to_u8()
+        let v_coins = r.count(0, 20)?.to_u8()
         r.field(mut o, "joined")?
         let v_joined = r.boolean()?
         r.field(mut o, "hosts")?

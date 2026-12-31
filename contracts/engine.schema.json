@@ -1254,7 +1254,7 @@
         "type": {"const": "card_sold"},
         "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
         "resource": {"$ref": "#/$defs/Resource", "description": "Which card."},
-        "coins": {"type": "integer", "minimum": 1, "maximum": 5, "description": "Coins received."}
+        "coins": {"type": "integer", "minimum": 0, "maximum": 5, "description": "Coins received."}
       },
       "required": ["type", "seat", "resource", "coins"],
       "additionalProperties": false
@@ -1500,7 +1500,7 @@
         "type": {"const": "order_delivered"},
         "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
         "order": {"$ref": "#/$defs/CaravanasOrder", "description": "Which one."},
-        "coins": {"type": "integer", "minimum": 1, "maximum": 20, "description": "What it paid."},
+        "coins": {"type": "integer", "minimum": 0, "maximum": 20, "description": "Coins received."},
         "joined": {
           "type": "boolean",
           "description": "Whether it joined two workshops for the first time (CF-SHOP-7)."
