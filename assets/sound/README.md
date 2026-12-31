@@ -56,7 +56,7 @@ The game does not play `murallas` yet: nothing imports its files. Those of `cara
 | `wharf-raised` | A settlement becomes a wharf |
 | `cargo-loaded` | Settlers, crew or a crate go on board, or cargo overboard |
 | `ship-sails` | A ship sails |
-| `hex-charted` | Hexes are turned over. Once for a move that turns over several |
+| `hex-charted` | A ship charts a hex, and it is turned over |
 | `coast-founded` | Settlers found a settlement |
 | `den-stormed` | A den is taken |
 | `crew-landed` | One more crew goes ashore at a den |

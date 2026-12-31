@@ -323,6 +323,19 @@ test.describe('favours', () => {
     await expect(page.getByRole('button', { name: row })).toBeDisabled()
   })
 
+  test('in the turn of another player the panel says when each favour can be used', async ({
+    page,
+  }) => {
+    const view = owed()
+    view.public.expansion.game.players[view.seat].favours.veluma = 2
+    Object.assign(view.public.phase.turn, { active: (view.seat + 1) % 3 })
+    await open(page, view)
+    await openShop(page)
+    // That of the Oskani is ready. That of the Veluma was earned a moment ago.
+    await expect(page.getByText(text.shop.soon)).toHaveCount(1)
+    await expect(page.getByText(text.shop.notNow)).toHaveCount(1)
+  })
+
   test('the Nerevi make a ship sail anew', async ({ page }) => {
     await open(page, owed({ sailed: 6 }))
     await openShop(page)

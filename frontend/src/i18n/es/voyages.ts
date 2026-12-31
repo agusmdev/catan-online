@@ -382,6 +382,7 @@ export const voyages = (terms: Terms) => {
     shop: {
       price: `1 ${favour.one}`,
       notNow: 'Podrás usarlo desde tu próximo turno, después de tirar los dados.',
+      soon: 'Podrás usarlo en tu turno, en cuanto puedas construir.',
       noRoom: `Necesitas ${terms.voyager.a} con espacio.`,
       empty: (resources: ResourceCode[]) =>
         `En ${terms.supply.the} no queda ${listOr(resources.map(resource => terms[resource].one))}.`,
