@@ -24,6 +24,7 @@ from tests.e2e.helpers import (
 )
 from tests.e2e.sockets import CONTRACTS, SocketClient
 from tests.e2e.stack import FRONTEND_URL, LiveServer, server_environment
+from tests.e2e.transcript import PROTOCOL
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -171,7 +172,9 @@ def test_a_newer_browser_comes_back_later(
     open_socket: OpenSocket, new_guest: NewGuest
 ) -> None:
     socket = open_socket()
-    socket.send({"type": "hello", "protocol": 4, "token": new_guest().session_id})
+    socket.send(
+        {"type": "hello", "protocol": PROTOCOL + 1, "token": new_guest().session_id}
+    )
     closing = socket.closing()
     assert 0 <= closing.pop("retry_after_ms") <= 3000
     assert closing == {
