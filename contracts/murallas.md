@@ -3,7 +3,7 @@
 An expansion about making a city grow and holding it when an army comes for it. Its code is `murallas`. Everything in `rules.md` holds here too, development cards and `largest_army` included, except what this document changes. The design, the names, the numbers and the texts are our own. Section 14 says what is ours and why.
 
 - IDs work as in `rules.md`: stable, cited by tests, never reused. `R-` is a rule of the game, `O-` one for playing online. The IDs of the draft of before 31 December 2026, which was another game, are void.
-- "Standing city" means a city that is not a ruin (R-RUIN-1). "Ground" means the hexes of land that touch a city: one, two or three.
+- "Standing city" means a city that is not a ruin (R-RUIN-1). "Ground" means the hexes of land that touch a city: one, two or three. The desert is land too.
 - "Card" alone means a resource or a good in hand.
 - Numbers marked † were set by games between bots. Section 13 has the measurements.
 
@@ -47,7 +47,7 @@ An expansion about making a city grow and holding it when an army comes for it. 
 - **R-SHOP-1** Every standing city is a workshop. In the action phase its owner may put it to work once in each turn: they pay 1 wood and 1 card of a terrain that the city touches, and take 1 good. Hills and brick give `tile`, fields and wheat `ale`, mountains and ore `steel`.
 - **R-SHOP-2** A workshop needs only the terrain. The number, the robber and the roll do not matter. It cannot work if the supply has none of that good.
 - **R-SHOP-3** Goods are cards in hand. They are hidden like resources (R-INFO-1), count for the limit of a 7, and can be discarded and stolen. The number of cards a player holds is public as one total.
-- **R-SHOP-4** Goods can be on either side of a trade with the supply and of a trade between players, with the rules for resources. A 3:1 port serves goods too. A 2:1 port serves only its resource. `year_of_plenty` and `monopoly` name resources only.
+- **R-SHOP-4** Goods can be on either side of a trade with the supply and of a trade between players, with the rules for resources. A 3:1 port serves goods too. A 2:1 port serves only its resource. `year_of_plenty` and `monopoly` name resources only, and R-DEV-11 counts only those.
 
 ## 4. Quarters
 
@@ -85,7 +85,7 @@ An expansion about making a city grow and holding it when an army comes for it. 
 
 - **R-EDICT-1** Three edicts lie open for everybody, one of each kind. Nobody ever holds one in hand.
 - **R-EDICT-2** Once in each turn, in the action phase, the active player may proclaim one of the three. They need a standing city with the quarter of its kind, and pay 1 good of that kind.† The move names everything the edict needs. It is carried out completely before the next move.
-- **R-EDICT-3** Then another edict of that kind takes its place, drawn at random from the copies that are neither open nor proclaimed since the last shuffle. When none is left, all proclaimed ones of that kind go back first.
+- **R-EDICT-3** Then another edict of that kind takes its place, drawn at random from the copies that are neither open nor proclaimed since the last shuffle. When none is left, all proclaimed ones of that kind go back first. So the same edict may lie open again.
 - **R-EDICT-4** After each campaign the three open edicts are put away as if they had been proclaimed, and three new ones are drawn.
 - **R-EDICT-5** An edict cannot be proclaimed without a legal target, nor when what everybody can see shows that it would do nothing.
 - **R-EDICT-6** Where an edict takes more from the supply than there is, the player takes what there is.
@@ -105,20 +105,20 @@ The move carries what the edict needs: the hex for `good_seam` and `levy`, the t
 | **R-CARD-9** | `alarm_bell` | `watch` | Toque de rebato | Your next 3 marches in this turn cost nothing |
 | **R-CARD-10** | `levy` | `watch` | Leva | Recruit a banner at no cost, on a free hex with any building of yours |
 | **R-CARD-11** | `ambush` | `watch` | Emboscada | The attack of this campaign has 2 less strength. It cannot be proclaimed again in this campaign |
-| **R-CARD-12** | `scouts` | `watch` | Exploradores | Move the raid 1 or 2 days back, or 1 or 2 days forward, never under day 0 or over day 5. It cannot be proclaimed again in this campaign |
+| **R-CARD-12** | `scouts` | `watch` | Exploradores | Move the raid 1 or 2 days back, or 1 or 2 days forward, never under day 0 or over day 5: 2 days with only 1 left move it 1. It cannot be proclaimed again in this campaign |
 
 - **R-CARD-13** A banner of `levy` starts with rank 1, or with 2 where R-BAN-2 gives it.
 
 ## 9. The raid
 
 - **R-RAID-1** The raid marches in campaigns, numbered from 1. Each has days 0 to 6. It starts the game on day 0 of campaign 1, without a target.
-- **R-RAID-2** The raid moves 1 day at the start of every round but the first, which is when the first player starts a turn, before the check of R-WIN-5 and the roll. It also moves 1 day on every 7, before the discards and the robber. Nothing else moves it but `scouts`.†
+- **R-RAID-2** The raid moves 1 day at the start of every round but the first, which is when the first player starts a turn, before the check of R-WIN-5 and the roll. The second part of a paired turn starts no round. It also moves 1 day on every 7, before the discards and the robber. Nothing else moves it but `scouts`.†
 - **R-RAID-3** On day 6 it attacks its target at once. Without a target it passes by and does nothing.
 - **R-RAID-4** The strength of an attack is 2, plus 1 for each earlier attack, but at most 7. After an `ambush` it is 2 less, but at least 1.† A campaign without a target is no attack.
 - **R-RAID-5** The defence is that of the target alone: 2 for its wall, 1 for its `watch`, and the ranks of all banners on its ground, whoever owns them. The city holds if its defence is at least the strength.
 - **R-RAID-6** If the city holds, one player takes a laurel, worth 1 point. If the wall, the `watch` and the banners of the owner would have been enough, it is the owner. If not, others saved the city, and it is the opponent with the highest sum of ranks on its ground, and among equals the first clockwise from the owner. Then all banners on its ground rise (R-BAN-6).
 - **R-RAID-7** If the city does not hold, it is sacked (R-RUIN-1), its banners go home (R-BAN-6), and there is no laurel.
-- **R-RAID-8** Then the campaign is over, also without a target. After campaign 9 the raid goes home for good, and R-MWIN-3 holds. Otherwise what follows does. The edicts change (R-EDICT-4), and the next campaign starts on day 0. The raid names its target at that moment: the standing city with the most splendour. Among equals it is that of the player with the most public points, and then the one on the lowest corner. It never names the city it has just attacked, unless no other city stands. If no city stands, the campaign has no target.
+- **R-RAID-8** Then the campaign is over, also without a target, and the edicts change (R-EDICT-4). After campaign 9 the raid goes home for good, and R-MWIN-3 holds. Otherwise the next campaign starts on day 0. The raid names its target at that moment: the standing city with the most splendour. Among equals it is that of the player with the most public points, and then the one on the lowest corner. It never names the city it has just attacked, unless no other city stands. If no city stands, the campaign has no target.
 - **R-RAID-9** The target does not change during a campaign, whatever is built.
 
 ## 10. Victory
