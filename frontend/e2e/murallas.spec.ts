@@ -804,17 +804,26 @@ test.describe('a real game on a wide table', () => {
     ]
     await expect(page.getByText(advice.save(both, true, true))).toBeVisible()
 
-    // A city on the coast with one hex has room for one banner of a player: 6 ranks never fit.
-    await goOn(state => {
+    // A city on the coast with one hex has room for one banner of a player, and none under the robber.
+    const coast = (isWalled: boolean, isRobbed: boolean) => (state: WallsState) => {
       last(3, 0)(state)
       state.buildings[0] = state.buildings[25]
       state.buildings[25] = null
+      if (isRobbed) state.robber = 0
       state.expansion.raid.target = 0
-      state.expansion.walls = []
+      state.expansion.walls = isWalled ? [0] : []
+      state.expansion.quarters.watch = isWalled ? [0] : []
       state.expansion.banners = [{ hex: 16, seat: 0, rank: 3 }]
-    })
+    }
+    const urged = page.getByText(/^(Si llevas|Para el laurel)/)
+    await goOn(coast(false, false))
     await expect(page.getByText(words.siege.fallsShort(6))).toBeVisible()
-    await expect(page.getByText(/^(Si llevas|Para el laurel)/)).toHaveCount(0)
+    await expect(urged).toHaveCount(0)
+    await goOn(coast(true, false))
+    await expect(promise).toBeVisible()
+    await goOn(coast(true, true))
+    await expect(page.getByText(words.siege.fallsShort(2))).toBeVisible()
+    await expect(urged).toHaveCount(0)
   })
 
   test('a city holds with the banners of another player, who takes the laurel', async ({

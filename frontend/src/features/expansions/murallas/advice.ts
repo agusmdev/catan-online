@@ -71,7 +71,10 @@ function couldBring(view: PublicView, me: Seat, ground: readonly number[]): Fres
     .slice(0, ground.filter(isFree).length)
 }
 
-/** The most ranks that could join on the ground before this attack, with all the time and cards. */
+/**
+ * The most ranks that could join on the ground before this attack, with all the time and cards. The hex
+ * of the robber does not count: nobody knows whether he leaves it in time.
+ */
 function roomFor(view: PublicView, me: Seat, ground: readonly Hex[]): number {
   const own = bannersOf(view, me)
   const isOn = (hex: Hex) => own.some(banner => banner.hex === hex)
@@ -82,7 +85,7 @@ function roomFor(view: PublicView, me: Seat, ground: readonly Hex[]): number {
   ]
   return ranks
     .sort((a, b) => b - a)
-    .slice(0, ground.filter(hex => !isOn(hex)).length)
+    .slice(0, ground.filter(hex => hex !== view.robber && !isOn(hex)).length)
     .reduce((sum, rank) => sum + rank, 0)
 }
 
