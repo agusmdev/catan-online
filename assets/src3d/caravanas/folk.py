@@ -275,7 +275,7 @@ def rider():
 def raider():
     """Short and broad, his torch held high. The robber is tall, dark and bent: nobody takes one for the other.
     Charcoal with a white pelt and a red shield, so that he shows on wheat, grass, clay and rock alike."""
-    m = Model("raider", 115)
+    m = Model("coast_raider", 115)
     m.place = at(0.006, 0.004, 0)
     coal, bone, skin, beard, red = "#2f2d38", "#f3ead6", "#cf9468", "#c0561f", "#d8391c"
     for s in (-1, 1):
@@ -457,4 +457,4 @@ def fair():
     return m
 
 
-MODELS = {"wagon": wagon, "wagon_load": wagon_load, "caravan": caravan, "rider": rider, "raider": raider, "beacon": beacon, "fair": fair}
+MODELS = {"wagon": wagon, "wagon_load": wagon_load, "caravan": caravan, "rider": rider, "coast_raider": raider, "beacon": beacon, "fair": fair}

@@ -49,6 +49,12 @@ One unit is the side of a hexagon, which is also the distance from its centre to
 | City | the same | fits 0.52 x 0.34, 0.56 high. A castle with teeth and without a roof. What is high stands in front, so that it does not cover the number behind it |
 | Robber | the same | circle of 0.15, 0.60 high. The code draws a pale edge around him, at least 1.8 px wide, because he is as dark as forest and rock |
 | Ship or harbour | centre of the sea hexagon's near half | fits a circle of 0.42, 0.7 high |
+| Wharf | centre of its bottom, front towards +Z | fits 0.52 x 0.40, 0.50 high. A small boathouse with a derrick beside it: neither the lone gable of a settlement nor the teeth of a city |
+| Voyager (ship of a player) | centre of its bottom, bow at +X. It stands on the water | fits 0.42 x 0.24, 0.42 high. Up to six on one hexagon. The three holds on its deck: `assets/src3d/voyages/README.md` |
+| Cargo | centre of its bottom | crew, crate and bloom fit 0.09 x 0.09, 0.13 high, and take one hold. Settlers fit 0.17 x 0.10, 0.10 high, and take two |
+| Crew marker | centre of its bottom | fits 0.12 x 0.12, 0.20 high |
+| Raider | centre of its bottom, bow at +X. It stands on the water | fits 0.58 x 0.20, 0.49 high |
+| Uncharted hexagon, den, grove, infirmary, village | as a terrain tile | as a terrain tile, with the same free places. Crews wait at a den in the place of the robber. Only `tile_uncharted` may be turned, by sixths of a circle |
 | Die | centre | side 0.30; on a small screen the code makes it larger, so that it is at least 26 px wide (`readableSide()` in `board3d/dice/`) |
 
 ## The pieces of Caravanas y Fronteras
@@ -65,7 +71,7 @@ One unit is the side of a hexagon, which is also the distance from its centre to
 | `mill` | | centre of its bottom, beside a building: see below | 0.26 x 0.25, 0.27 high | 900, 225 |
 | `caravan` | | centre of its bottom. It goes to +X | 0.50 x 0.18, 0.44 high | 2,000, 500 |
 | `fair` | | centre of the tile | keeps the free places of a tile and the robber's, 0.50 high | 2,500, 625 |
-| `raider` | | centre of its bottom, looks at the player | circle of 0.10, 0.34 high | 500, 125 |
+| `coast_raider` | | centre of its bottom, looks at the player | circle of 0.10, 0.34 high | 500, 125 |
 | `beacon` | yes | the same | circle of 0.12, 0.42 high | 600, 150 |
 | `rider` | yes | the same. It rides to +X | circle of 0.14, but only 0.10 wide across X, 0.42 high | 1,200, 300 |
 | `workshop_1` to `workshop_6` | | the corner, front towards +Z | fits 0.52 x 0.34, 0.55 high | 1,800, 450 |
@@ -96,15 +102,16 @@ The raiders, the mill and the caravan need the pale edge that the code draws aro
 ## Files
 
 - The island of 5 and 6 players has its own water, shore and rim: `sea_large`, `coast_large` and `frame_large` in `sea_large.glb`, built by `assets/src3d/sea_large/build.py` with the scripts of `sea`. Only those games load it. The flat board has `board/page-large`.
+- The expansion `voyages` has its own family, `voyages.glb`: pieces, cargo, raider, sites and villages. Only its games load it.
+- So has `caravanas`, in `caravanas.glb`: its nodes are in the table above.
 - Models are Blender scripts, one folder for each family: `assets/src3d/<family>/build.py`. Running it writes the same file every time. Shared materials, colours, light, export and preview are in `assets/src3d/common/`.
-- They export `frontend/public/assets3d/<family>.glb` with these node names: `terrain_forest`, `terrain_hills`, `terrain_pasture`, `terrain_fields`, `terrain_mountains`, `terrain_desert`, each with variants `_a` and `_b`, and `_low` for the low level; `road`, `settlement`, `city`, `robber`, `token`, `die`, `port_<resource>`, `port_any`, `sea`, `frame_<n>`, `table`, `hall`.
+- They export `frontend/public/assets3d/<family>.glb` with these node names: `terrain_forest`, `terrain_hills`, `terrain_pasture`, `terrain_fields`, `terrain_mountains`, `terrain_desert`, each with variants `_a` and `_b`, and `_low` for the low level; `road`, `settlement`, `city`, `robber`, `token`, `die`, `port_<resource>`, `port_any`, `sea`, `frame_<n>`, `table`, `hall`; and of the voyages `wharf`, `voyager`, `crew_marker`, `cargo_settlers`, `cargo_crew`, `cargo_crate`, `cargo_bloom`, `raider`, and with `_low` `tile_uncharted`, `tile_den`, `tile_grove`, `tile_infirmary`, `tile_village_<people>`.
 - One material for each family with one atlas: base colour, normal, and roughness with metal and occlusion in one picture. 2048 px at most, 1024 for the low level. Light is not painted into the base colour, only soft occlusion.
-- The colour of a player is a second material called `player`, white in the file. The code sets colour and pattern. Road, settlement and city are of nothing else: windows, planks and stones are relief and shade, never another colour. `PLAYER` in `frontend/src/features/board3d/palette.ts` is the one place for the four colours, and a piece takes only its brightness from the light (`player.light.glsl`), so that candles do not turn orange brown.
+- The colour of a player is a second material called `player`, white in the file. The code sets colour and pattern. Road, settlement, city, wharf, voyager and crew marker are of nothing else: windows, planks and stones are relief and shade, never another colour. `PLAYER` in `frontend/src/features/board3d/palette.ts` is the one place for the four colours, and a piece takes only its brightness from the light (`player.light.glsl`), so that candles do not turn orange brown.
 - The code draws a dark line and a pale one around these three (`outline.ts`), at least 2.4 px together. That is what parts red from clay and orange from wheat for who does not tell them apart by colour.
-- Triangles at most: terrain tile 5,000 (low 1,200), road 200, settlement 1,000, city 2,200, robber 1,500, token 300, die 400, port 2,500, table and hall 20,000 together.
+- Triangles at most: terrain tile 5,000 (low 1,200), road 200, settlement 1,000, city 2,200, robber 1,500, token 300, die 400, port 2,500, table and hall 20,000 together; wharf 600, voyager 700, crew marker 400, each cargo 250, raider 1,000, site or village 5,000 (low 1,200), uncharted hexagon 1,000 (low 300), because it can cover half of a table.
 - Drawings for cards, icons and panels are pictures: `assets/src3d/<family>/`, rendered or painted by script, written to `frontend/public/assets3d/art/` as WebP in one and two sizes.
-- An expansion has a file of its own (`caravanas`), which the games without it never load. So `--check` holds its weight against a limit of its own, `expansionKB` in `contract.json`, and not against that of the table. The limit of one family holds for it too.
-- `assets/pack3d --check` proves names, sizes and budgets without opening Blender.
+- `assets/pack3d --check` proves names, sizes and budgets without opening Blender. It adds up the download of each kind of table: `tables` in `assets/src3d/common/contract.json` says which families a game never loads. The tables of Caravanas y Fronteras keep the limit of the low level, which is for phones and slow lines, and have one of their own for the high level: its pieces come on top of a whole table.
 
 ## Sound
 

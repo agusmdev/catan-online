@@ -102,7 +102,7 @@ EDGE.onBeforeCompile = shader => {
     vec4 outward = projectionMatrix * modelViewMatrix * vec4(normal, 0.0);
     gl_Position.xy += normalize(outward.xy / uRim + 1e-6) * uRim * gl_Position.w;`)
 }
-const RIMMED = /^(robber|raider|mill|caravan)$/
+const RIMMED = /^(robber|coast_raider|mill|caravan)$/
 
 /** Roads and bridges are one kind, houses another, what moves a third: a line shows on another kind only. */
 const BIT = { road: 2, bridge: 2, settler_road: 2, rider: 4, wagon: 4, beacon: 4 }
@@ -231,7 +231,7 @@ const SCENES = {
     make(s) {
       island(s)
       const places = [[-0.25, 0.55], [0.02, 0.62]]
-      for (const [h, n] of [[12, 2], [16, 2], [18, 1], [17, 2], [7, 2], [11, 1]]) for (const [dx, dz] of places.slice(0, n)) put(s, 'raider', hex(h)[0] + dx, hex(h)[1] + dz)
+      for (const [h, n] of [[12, 2], [16, 2], [18, 1], [17, 2], [7, 2], [11, 1]]) for (const [dx, dz] of places.slice(0, n)) put(s, 'coast_raider', hex(h)[0] + dx, hex(h)[1] + dz)
       for (const [h, player] of [[12, 'orange'], [16, 'red'], [18, 'blue'], [7, 'white']]) put(s, 'beacon', hex(h)[0] + 0.30, hex(h)[1] + 0.52, { player })
       const [rx, rz] = hex(16)
       put(s, 'robber', rx - 0.42, rz)
@@ -326,7 +326,7 @@ const shots = window.shots
 window.shots = name => {
   if (name !== 'portraits') return shots(name)
   const out = {}
-  const all = ['workshop_1', 'workshop_2', 'workshop_3', 'workshop_4', 'workshop_5', 'workshop_6', 'mill', 'settler_settlement', 'caravan', 'wagon', 'wagon_load', 'rider', 'raider', 'beacon', 'robber', 'bridge', 'settler_road'].filter(n => nodes.has(n))
+  const all = ['workshop_1', 'workshop_2', 'workshop_3', 'workshop_4', 'workshop_5', 'workshop_6', 'mill', 'settler_settlement', 'caravan', 'wagon', 'wagon_load', 'rider', 'coast_raider', 'beacon', 'robber', 'bridge', 'settler_road'].filter(n => nodes.has(n))
   for (const time of ['day', 'night']) {
     const scene = new THREE.Scene()
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#8fa35a', roughness: 0.95 }))

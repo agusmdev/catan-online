@@ -66,7 +66,7 @@ AREAS = {
     "watching": Area(f"{SRC}(hooks/useSpectators|types/spectator|i18n/es/spectator|routes/_authed/mirar)|backend/app/modules/games/spectating", "spectators", "spectators"),
     "home": Area(f"{SRC}(features/home/|i18n/es/home|routes/(index|_authed/home|manifest))", "landing room public-rooms"),
     "tutorial": Area(f"{SRC}(features/tutorial/|i18n/es/tutorial|routes/aprender)", "tutorial"),
-    "expansions": Area(f"{SRC}(features/expansions/|i18n/es/(mareas|caravanas|voyages))|engine/expansions/|backend/app/modules/(rooms/expansions|games/expansion_rules)", "expansions room", "expansions caravanas mareas"),
+    "expansions": Area(f"{SRC}(features/expansions/|i18n/es/(mareas|caravanas|voyages))|engine/expansions/|backend/app/modules/(rooms/expansions|games/expansion_rules)", "expansions room", "expansions caravanas mareas voyages"),
     "design": Area(f"{SRC}(features/design/|styles/|i18n/es/design|routes/diseno)", "design large-text"),
     "security": Area(f"{SRC}(security-headers|nitro-plugin|html-compression|server\\.tsx|lib/(page-files|reload))", "security lost-files engine"),
     # The game screen.
@@ -94,18 +94,18 @@ AREAS = {
     "server: friends": Area("backend/app/modules/friends/", "friends", "friends friends_invitations friends_news friends_rematch blocks"),
     "server: rooms": Area("backend/app/modules/rooms/", "room public-rooms", "rooms rooms_public rooms_races rooms_vanished friends_invitations"),
     "server: games": Area("backend/app/modules/games/", "finished-game", "games_database history replay play"),
-    "server: history": Area("backend/app/modules/history/", "finished-game", "history replay"),
+    "server: history": Area("backend/app/modules/history/", "finished-game", "history replay caravanas mareas voyages"),
     "server: play": Area(
         "backend/app/modules/play/",
         "placing-live whole-game",
-        "play play_processes socket clocks bots spectators abandonment outages",
+        "play play_processes socket clocks bots spectators abandonment outages voyages",
     ),
     "server: matchmaking": Area("backend/app/modules/matchmaking/", "queue", "matchmaking"),
     "server: moderation": Area("backend/app/modules/moderation/", "moderation", "reports blocks"),
     "server: ratings": Area("backend/app/modules/ratings/", "ranking", "ratings leaderboard"),
     "tables": Area("backend/app/(migrations|database)/|backend/app/.*models\\.py", "", "migrations games_database stored_tokens"),
     "settings and logs": Area("backend/app/(core|middlewares|main)", "", "settings logging metrics busy"),
-    "rules": Area("engine/|backend/app/engine/|contracts/", "engine placing-live recorded-games six-players expansions", "engine play whole_games replay bots expansions caravanas mareas"),
+    "rules": Area("engine/|backend/app/engine/|contracts/", "engine placing-live recorded-games six-players expansions", "engine play whole_games replay bots expansions caravanas mareas voyages"),
 }
 # No test of the two suites reads these.
 NO_TESTS = re.compile(

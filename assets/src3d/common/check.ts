@@ -121,9 +121,11 @@ const walk = (folder: string): string[] =>
 export async function check(only: string[] = []) {
   const io = await reader()
   const problems: string[] = []
-  const total = { low: 0, high: 0 }
-  /** What only the games of an expansion load, on top of the rest. */
-  const extra = new Map<string, { low: number; high: number }>()
+  /** What one table downloads. No game loads every family: `tables` in contract.json says what each leaves out, and why one has a limit of its own. */
+  const tables = Object.entries(contract.tables).map(([name, { without, ...own }]) => ({ name, without, limit: { ...contract.downloadKB, ...('high' in own && { high: own.high }) }, low: 0, high: 0 }))
+  const add = (level: 'low' | 'high', kb: number, family?: string) => {
+    for (const table of tables) if (!family || !table.without.includes(family)) table[level] += kb
+  }
   const seen = new Map<string, string>()
   const together = new Map<string, number>()
   const files = existsSync(FILES) ? readdirSync(FILES).filter(f => f.endsWith('.glb')).sort() : []
@@ -136,14 +138,7 @@ export async function check(only: string[] = []) {
     const root = doc.getRoot()
     const nodes = root.listNodes()
     const sample = nodes.every(n => ruleOf(n.getName())?.sample)
-    const expansions = new Set(nodes.map(n => ruleOf(n.getName())?.expansion as string | undefined))
-    const [expansion] = expansions
-    if (expansions.size > 1) say('it mixes nodes of an expansion with others: the games without it would load them too')
-    if (expansion) {
-      const sum = extra.get(expansion) ?? { low: 0, high: 0 }
-      sum[low ? 'low' : 'high'] += kb
-      extra.set(expansion, sum)
-    } else if (!sample) total[low ? 'low' : 'high'] += kb
+    if (!sample) add(low ? 'low' : 'high', kb, family)
     if (only.length && !only.includes(family)) continue
     if (!existsSync(join(SRC3D, family, 'build.py'))) say(`there is no assets/src3d/${family}/build.py`)
     if (!files.includes(low ? `${family}.glb` : `${family}.low.glb`)) say('its other level is missing: run assets/pack3d')
@@ -197,20 +192,16 @@ export async function check(only: string[] = []) {
   // Loose pictures next to the models, such as the moving water. Those in art/ belong to the cards.
   for (const file of existsSync(FILES) ? readdirSync(FILES).filter(f => /\.(webp|hdr|ktx2)$/.test(f)) : []) {
     const kb = statSync(join(FILES, file)).size / 1024
-    total.low += kb
-    total.high += kb
+    add('low', kb)
+    add('high', kb)
     console.log(`  ${file.padEnd(24)} ${kb.toFixed(0).padStart(5)} KB`)
   }
   for (const [group, n] of together) if (n > 20000) problems.push(`${group}: ${n} triangles together, the limit is 20000`)
-  for (const level of ['low', 'high'] as const) {
-    console.log(`  ${`all models, ${level}`.padEnd(24)} ${total[level].toFixed(0).padStart(5)} KB of ${contract.downloadKB[level]}`)
-    if (total[level] > contract.downloadKB[level]) problems.push(`all models of the ${level} level: ${total[level].toFixed(0)} KB, the limit is ${contract.downloadKB[level]} KB`)
-    for (const [name, sum] of extra) {
-      const limit = contract.expansionKB[name as keyof typeof contract.expansionKB][level]
-      console.log(`  ${`and with ${name}, ${level}`.padEnd(24)} ${(total[level] + sum[level]).toFixed(0).padStart(5)} KB, ${sum[level].toFixed(0)} KB of ${limit} more`)
-      if (sum[level] > limit) problems.push(`the models of ${name}, ${level} level: ${sum[level].toFixed(0)} KB, the limit is ${limit} KB`)
+  for (const table of tables)
+    for (const level of ['low', 'high'] as const) {
+      console.log(`  ${`${table.name}, ${level}`.padEnd(24)} ${table[level].toFixed(0).padStart(5)} KB of ${table.limit[level]}`)
+      if (table[level] > table.limit[level]) problems.push(`the table of ${table.name}, ${level} level: ${table[level].toFixed(0)} KB, the limit is ${table.limit[level]} KB`)
     }
-  }
   // Raw material from others must be named in the list of licences, with the word CC0 on its line.
   const licences = readFileSync(join(ROOT, 'assets/LICENSES.md'), 'utf8').split('\n')
   for (const file of walk(SRC3D).filter(f => /\.(jpe?g|png|webp|exr|hdr|tiff?|blend|obj|fbx|glb|gltf|ttf|otf|svg)$/i.test(f))) {
