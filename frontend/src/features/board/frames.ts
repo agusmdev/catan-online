@@ -86,7 +86,7 @@ export function geometryOf(rows: readonly number[]): FrameMap {
  * So a coast is where one hex is left, and out at sea there is none.
  */
 export function withSea({ hexes, corners, edges }: FrameMap, content: Board['hexes']): FrameMap {
-  const isLand = (hex: number) => content[hex].type !== 'sea'
+  const isLand = (hex: number) => !['sea', 'fog'].includes(content[hex].type)
   return {
     hexes,
     corners: corners.map(corner => ({ ...corner, hexes: corner.hexes.filter(isLand) })),

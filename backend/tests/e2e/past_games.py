@@ -28,6 +28,7 @@ if TYPE_CHECKING:
 
 Json = Any
 
+_THEFTS_AT_SEA = ("move_corsair", "steal_at_sea")
 # Ten whole games, which the tests of the engine and of the board replay too.
 RECORDED_GAMES = BACKEND_DIR.parent / "contracts" / "games"
 
@@ -190,6 +191,10 @@ def count_from_states(states: list[Json], moves: list[tuple[int, Json, bytes]]) 
                 add("produced", other, gains[other])
         elif kind == "expansion" and move["move"]["move"]["type"] == "choose_good":
             add("produced", seat, gains[seat])
+        elif kind == "expansion" and move["move"]["move"]["type"] in _THEFTS_AT_SEA:
+            for other in seats:
+                times[other]["stolen"] += sum(gains[other].values())
+                times[other]["lost_to_theft"] += sum(losses[other].values())
         elif kind == "play_year_of_plenty":
             add("year_of_plenty", seat, gains[seat])
         elif kind == "play_monopoly":
@@ -207,6 +212,10 @@ def count_from_states(states: list[Json], moves: list[tuple[int, Json, bytes]]) 
                 times[other][kind] += 1
                 add(f"{kind} given", other, losses[other])
                 add(f"{kind} received", other, gains[other])
+        if "expansion" in after and (cost := _cost_of(move)) is not None:
+            # Fog that lifts gives a card (R-MAR-52): what the piece cost comes on top.
+            change = {r: n + cost.get(r, 0) for r, n in changes[seat].items()}
+            add("produced", seat, {r: n for r, n in change.items() if n > 0})
         points = _public_points(after)
         if after["phase"]["type"] == "finished":
             points = [engine.view(after, other)["own"]["points"] for other in seats]
@@ -247,6 +256,22 @@ def count_from_states(states: list[Json], moves: list[tuple[int, Json, bytes]]) 
     }
 
 
+def _cost_of(move: Json) -> dict[str, int] | None:
+    """What a move that can lift fog costs, or None for any other move."""
+    kind = move["type"]
+    if kind == "expansion":
+        kind = move["move"]["move"]["type"]
+    costs: dict[str, dict[str, int]] = {
+        "build_road": {"wood": 1, "brick": 1},
+        "build_settlement": {"wood": 1, "brick": 1, "wool": 1, "wheat": 1},
+        "place_road": {},
+        "build_ship": {"wood": 1, "wool": 1},
+        "place_ship": {},
+        "move_ship": {},
+    }
+    return costs.get(kind)
+
+
 def _change(before: Json, after: Json, seat: int) -> dict[str, int]:
     old, new = (state["players"][seat]["resources"] for state in (before, after))
     return {resource: new[resource] - old[resource] for resource in RESOURCES}
@@ -270,4 +295,7 @@ def _sources(state: Json, seat: int) -> dict[str, int]:
         "largest_army": 2 * (state["largest_army"] == seat),
         "victory_point_cards": hidden,
     }
-    return {**sources, "total": sum(sources.values())}
+    shown = engine.view(state, seat)["own"]["points"]
+    # The base game has nothing else, and what an expansion gives is its own affair.
+    extra = shown - sum(sources.values()) if "expansion" in state else 0
+    return {**sources, "expansion": extra, "total": sum(sources.values()) + extra}

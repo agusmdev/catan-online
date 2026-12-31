@@ -2284,6 +2284,18 @@ class BoardFrames(TypedDict):
     ]
 
 
+# Points that win each scenario of Mareas (R-MAR-1).
+@with_config(_STRICT)
+class MareasTargets(TypedDict):
+    dos_orillas: Annotated[int, Field(ge=1, le=30)]
+    collar: Annotated[int, Field(ge=1, le=30)]
+    bruma: Annotated[int, Field(ge=1, le=30)]
+    faros: Annotated[int, Field(ge=1, le=30)]
+    guarida: Annotated[int, Field(ge=1, le=30)]
+    ferias: Annotated[int, Field(ge=1, le=30)]
+    archipielago: Annotated[int, Field(ge=1, le=30)]
+
+
 # Numbers of Mareas that never change.
 @with_config(_STRICT)
 class MareasData(TypedDict):
@@ -2293,6 +2305,7 @@ class MareasData(TypedDict):
     strike: ResourceCounts
     # Ships of each player (R-MAR-10).
     ships: Annotated[int, Field(ge=1, le=15)]
+    points_to_win: MareasTargets
 
 
 # contracts/board.json: facts that never change, so that nobody types them again. `x` counts

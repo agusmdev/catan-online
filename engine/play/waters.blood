@@ -1,0 +1,526 @@
+/// Whole games of Mareas, with the rules of contracts/mareas.md a second time. After every move the state, the points,
+/// the routes and the lists of legal moves are compared with what this file works out by itself. It uses the types of
+/// the engine and none of its helpers: the same mistake in both would hide itself.
+///
+///     play mareas FIRST COUNT
+namespace play
+
+/// The geometry of a frame, from the places of its hexes: rules.md section 3.
+pub struct Waters {
+    hexes: Vec<Vec<u8>>
+    ends: Vec<[u8; 2]>
+    edges_at: Vec<Vec<u8>>
+    hexes_at: Vec<Vec<u8>>
+    /// The hexes on both sides of each edge.
+    sides: Vec<Vec<u8>>
+}
+
+pub fn Waters.new(large: bool) -> Waters {
+    let rows: [i32; 7] = if large { [7, 8, 9, 10, 9, 8, 7] } else { [5, 6, 7, 8, 7, 6, 5] }
+    let widest: i32 = if large { 10 } else { 8 }
+    let around: [(i32, i32); 6] = [(0, 0 - 2), (1, 0 - 1), (1, 1), (0, 2), (0 - 1, 1), (0 - 1, 0 - 1)]
+    let middles: Vec<(i32, i32)> = []
+    for row in 0..7i32 {
+        for column in 0..rows[row.to_u64()] { middles.push((widest + 1 - rows[row.to_u64()] + 2 * column, 2 + 3 * row)) }
+    }
+    let points: Vec<(i32, i32)> = []
+    for one in middles {
+        for by in around {
+            let point = (one.0 + by.0, one.1 + by.1)
+            if !points.contains(point) { points.push(point) }
+        }
+    }
+    points.sort_by_key(|p| p.1 * 100 + p.0)
+    let w = Waters { hexes: [], ends: [], edges_at: [], hexes_at: [], sides: [] }
+    for _point in points {
+        w.edges_at.push([])
+        w.hexes_at.push([])
+    }
+    for one in middles {
+        let corners: Vec<u8> = []
+        for by in around {
+            for i in 0..points.len() {
+                if points[i] == (one.0 + by.0, one.1 + by.1) { corners.push(i.to_u8()) }
+            }
+        }
+        w.hexes.push(corners)
+    }
+    for a in 0..points.len().to_u8() {
+        for b in a + 1..points.len().to_u8() {
+            let both: Vec<u8> = []
+            for hex in 0..w.hexes.len().to_u8() {
+                let corners = w.hexes[hex].clone()
+                for i in 0..6u64 {
+                    let next = corners[(i + 1) % 6]
+                    if (corners[i] == a && next == b) || (corners[i] == b && next == a) { both.push(hex) }
+                }
+            }
+            if both.is_empty() { continue }
+            w.edges_at[a].push(w.ends.len().to_u8())
+            w.edges_at[b].push(w.ends.len().to_u8())
+            w.ends.push([a, b])
+            w.sides.push(both)
+        }
+    }
+    for hex in 0..w.hexes.len().to_u8() {
+        for corner in w.hexes[hex] { w.hexes_at[corner].push(hex) }
+    }
+    w
+}
+
+/// The part of the state that this file is about, as its fields.
+struct Sea {
+    scene: engine.MareasScene
+    ships: Vec<Option<u8>>
+    fresh: Vec<u8>
+    moved: bool
+    corsair: Option<u8>
+    flags: Vec<u8>
+    hidden: Vec<engine.HiddenHex>
+}
+
+priv fn sea_of(state: engine.State) -> Sea {
+    if state.expansion is .Some(part) && part is .Mareas { scene, ships, fresh, moved, corsair, flags, hidden } {
+        return Sea { scene: scene.clone(), ships: ships.clone(), fresh: fresh.clone(), moved, corsair, flags: flags.clone(), hidden: hidden.clone() }
+    }
+    assert false
+    Sea { scene: .Ferias, ships: [], fresh: [], moved: false, corsair: .None, flags: [], hidden: [] }
+}
+
+priv fn is_dry(content: engine.HexContent) -> bool { content is .Land { .. } || content is .Fair { .. } || content == .Desert }
+
+/// R-MAR-11: water on a side, or the end of the frame.
+priv fn is_wet(w: Waters, state: engine.State, edge: u8) -> bool {
+    if w.sides[edge].len() == 1 { return true }
+    for hex in w.sides[edge] {
+        if state.board.hexes[hex] == .Sea { return true }
+    }
+    false
+}
+
+priv fn owner_at(state: engine.State, corner: u8) -> Option<u8> {
+    if state.buildings[corner] is .Some(building) { .Some(building.seat) } else { .None }
+}
+
+priv fn ships_of(sea: Sea, seat: u8) -> u64 { [one for one in sea.ships if one == .Some(seat)].len() }
+
+/// Why no ship of this seat can come to the edge, or "" if one can. `gone`: the ship that moves.
+priv fn no_berth(w: Waters, state: engine.State, sea: Sea, seat: u8, edge: u8, gone: Option<u8>) -> str {
+    if state.roads[edge].is_some() || sea.ships[edge].is_some() || !is_wet(w, state, edge) { return "illegal_target R-MAR-11" }
+    let own_lair = sea.scene is .Guarida { lair, .. } && sea.corsair == .Some(lair)
+    if sea.corsair is .Some(raider) && w.sides[edge].contains(raider) && !own_lair { return "illegal_target R-MAR-42" }
+    for corner in w.ends[edge] {
+        if owner_at(state, corner) is .Some(owner) {
+            if owner == seat { return "" }
+            continue
+        }
+        for other in w.edges_at[corner] {
+            if other != edge && gone != .Some(other) && sea.ships[other] == .Some(seat) { return "" }
+        }
+    }
+    "illegal_target R-MAR-12"
+}
+
+/// R-MAR-15: an end with nothing of its owner.
+priv fn is_loose(w: Waters, state: engine.State, sea: Sea, seat: u8, edge: u8) -> bool {
+    for corner in w.ends[edge] {
+        let held = owner_at(state, corner) == .Some(seat)
+        for other in w.edges_at[corner] { held = held || (other != edge && sea.ships[other] == .Some(seat)) }
+        if !held { return true }
+    }
+    false
+}
+
+priv fn has(state: engine.State, seat: u8, wood: u8, wool: u8, ore: u8) -> bool {
+    let hand = state.players[seat].resources.by
+    hand[0] >= wood && hand[2] >= wool && hand[4] >= ore
+}
+
+/// The error for a move of Mareas, or "" if it is legal.
+priv fn verdict(w: Waters, state: engine.State, seat: u8, m: engine.MareasMove) -> str {
+    let sea = sea_of(state)
+    let phase = state.phase
+    if phase is .Finished { .. } { return "game_finished O-MOVE-1" }
+    let in_action = m is .BuildShip { .. } | .MoveShip { .. } | .Strike
+    if in_action {
+        let .Main { turn, .. } = phase else {
+            let early = phase is .Roll { .. } | .Discard { .. } | .MoveRobber { .. } | .Steal { .. } | .Expansion { .. }
+            return if early { "wrong_phase R-TURN-3" } else { "wrong_phase O-MOVE-1" }
+        }
+        if turn.active != seat { return "seat_may_not_act R-TURN-6" }
+    }
+    let edges = state.roads.len()
+    match m {
+        .BuildShip { edge } => {
+            if edge >= edges { return "malformed_move O-MOVE-1" }
+            if ships_of(sea, seat) >= 15 { return "nothing_left R-MAR-10" }
+            let no = no_berth(w, state, sea, seat, edge, .None)
+            if !no.is_empty() { return no }
+            if has(state, seat, 1, 1, 0) { "" } else { "not_enough_cards R-MAR-10" }
+        }
+        .PlaceShip { edge } => {
+            let from: Option<u8> = .None
+            if phase is .SetupRoad { active, settlement, .. } {
+                if active != seat { return "seat_may_not_act R-SET-1" }
+                from = .Some(settlement)
+            } else if phase is .RoadBuilding { turn, .. } {
+                if turn.active != seat { return "seat_may_not_act R-TURN-6" }
+            } else { return "wrong_phase O-MOVE-1" }
+            if edge >= edges { return "malformed_move O-MOVE-1" }
+            if ships_of(sea, seat) >= 15 { return "nothing_left R-MAR-10" }
+            let no = no_berth(w, state, sea, seat, edge, .None)
+            if from is .Some(corner) && no != "illegal_target R-MAR-11" && w.ends[edge][0] != corner && w.ends[edge][1] != corner { return "illegal_target R-MAR-14" }
+            no
+        }
+        .MoveShip { origin, edge } => {
+            if origin >= edges || edge >= edges { return "malformed_move O-MOVE-1" }
+            if sea.moved || sea.ships[origin] != .Some(seat) || !is_loose(w, state, sea, seat, origin) { return "illegal_target R-MAR-15" }
+            if sea.fresh.contains(origin) { return "illegal_target R-MAR-16" }
+            no_berth(w, state, sea, seat, edge, .Some(origin))
+        }
+        .MoveCorsair { hex } => {
+            let .MoveRobber { turn, .. } = phase else { return "wrong_phase O-MOVE-1" }
+            if turn.active != seat { return "seat_may_not_act R-TURN-6" }
+            if hex >= state.board.hexes.len() { return "malformed_move O-MOVE-1" }
+            if sea.corsair.is_none() || sea.corsair == .Some(hex) || state.board.hexes[hex] != .Sea { "illegal_target R-MAR-41" } else { "" }
+        }
+        .StealAtSea { seat: victim } => {
+            if phase is .Expansion { turn, phase: inner } && inner is .Mareas { phase: one } && one is .StealAtSea { .. } {
+                if turn.active != seat { return "seat_may_not_act R-TURN-6" }
+                return if victim != seat && sails_by(w, sea, victim, sea.corsair ?? 0) { "" } else { "illegal_target R-MAR-43" }
+            }
+            "wrong_phase O-MOVE-1"
+        }
+        .ChooseGood { resource } => {
+            if phase is .Expansion { phase: inner, .. } && inner is .Mareas { phase: one } && one is .ChooseGood { owed, .. } {
+                if ![each.seat for each in owed].contains(seat) { return "seat_may_not_act R-MAR-21" }
+                return if state.supply.by[resource.index()] == 0 { "supply_empty R-MAR-22" } else { "" }
+            }
+            "wrong_phase O-MOVE-1"
+        }
+        .Strike => {
+            let .Guarida { lair, left, struck, .. } = sea.scene else { return "nothing_left R-MAR-74" }
+            if left == 0 { return "nothing_left R-MAR-74" }
+            if struck || !sails_by(w, sea, seat, lair) { return "illegal_target R-MAR-74" }
+            if has(state, seat, 1, 0, 1) { "" } else { "not_enough_cards R-MAR-74" }
+        }
+    }
+}
+
+priv fn sails_by(w: Waters, sea: Sea, seat: u8, hex: u8) -> bool {
+    for edge in 0..w.ends.len() {
+        if w.sides[edge].contains(hex) && sea.ships[edge] == .Some(seat) { return true }
+    }
+    false
+}
+
+/// What the engine says to the same move.
+priv fn answer(state: engine.State, seat: u8, m: engine.MareasMove) -> str {
+    try {
+        let _ = engine.order_check(engine.views_seat(state, seat), .Good(.Expansion(.Mareas(m))))?
+        ""
+    } catch { engine.Refusal { code, rule } => "${code.code()} $rule" }
+}
+
+/// Every move of Mareas that this seat may make.
+priv fn sea_moves(w: Waters, state: engine.State, seat: u8) -> Vec<engine.MareasMove> {
+    let list: Vec<engine.MareasMove> = []
+    let edges = state.roads.len().to_u8()
+    for edge in 0..edges { list.push(.BuildShip(edge)) }
+    for edge in 0..edges { list.push(.PlaceShip(edge)) }
+    let sea = sea_of(state)
+    for origin in 0..edges {
+        if sea.ships[origin] != .Some(seat) { continue }
+        for edge in 0..edges { list.push(.MoveShip { origin, edge }) }
+    }
+    for hex in 0..state.board.hexes.len().to_u8() { list.push(.MoveCorsair(hex)) }
+    for one in 0..state.players.len().to_u8() { list.push(.StealAtSea(one)) }
+    for resource in engine.RESOURCE_ALL { list.push(.ChooseGood(resource)) }
+    list.push(.Strike)
+    [m for m in list if verdict(w, state, seat, m).is_empty()]
+}
+
+/// The land that hangs together with this hex (R-MAR-9).
+priv fn island_of(w: Waters, state: engine.State, start: u8) -> Vec<u8> {
+    let found: Vec<u8> = [start]
+    let at: u64 = 0
+    while at < found.len() {
+        for corner in w.hexes[found[at]] {
+            for hex in w.hexes_at[corner] {
+                if is_dry(state.board.hexes[hex]) && !found.contains(hex) { found.push(hex) }
+            }
+        }
+        at += 1
+    }
+    found
+}
+
+/// The lowest hex of the island of each building of the seat, each once.
+priv fn homes_of(w: Waters, state: engine.State, seat: u8, but: u8) -> Vec<u8> {
+    let list: Vec<u8> = []
+    for corner in 0..state.buildings.len().to_u8() {
+        if corner == but || owner_at(state, corner) != .Some(seat) { continue }
+        for hex in w.hexes_at[corner] {
+            if !is_dry(state.board.hexes[hex]) { continue }
+            let lowest: u8 = 255
+            for one in island_of(w, state, hex) { lowest = std.num.min(lowest, one) }
+            if !list.contains(lowest) { list.push(lowest) }
+        }
+    }
+    list
+}
+
+/// The longest line, tried from every end (R-LONG, R-MAR-17).
+priv fn line_from(w: Waters, state: engine.State, sea: Sea, seat: u8, corner: u8, last: u8, mut used: Vec<bool>) -> u8 {
+    let owner = owner_at(state, corner)
+    if last != 255 && owner.is_some() && owner != .Some(seat) { return 0 }
+    let best: u8 = 0
+    for edge in w.edges_at[corner] {
+        let ship = sea.ships[edge] == .Some(seat)
+        if used[edge] || !(ship || state.roads[edge] == .Some(seat)) { continue }
+        if last != 255 && (sea.ships[last] == .Some(seat)) != ship && owner != .Some(seat) { continue }
+        used[edge] = true
+        let far = if w.ends[edge][0] == corner { w.ends[edge][1] } else { w.ends[edge][0] }
+        best = std.num.max(best, 1 + line_from(w, state, sea, seat, far, edge, mut used))
+        used[edge] = false
+    }
+    best
+}
+
+priv fn longest(w: Waters, state: engine.State, sea: Sea, seat: u8) -> u8 {
+    let used: Vec<bool> = [false for _edge in w.ends]
+    let best: u8 = 0
+    for corner in 0..w.edges_at.len().to_u8() { best = std.num.max(best, line_from(w, state, sea, seat, corner, 255, mut used)) }
+    best
+}
+
+/// What a game remembers beside the state: what only its history tells.
+struct Journal {
+    flags: Vec<u8>
+    fog: Vec<u8>
+    prize: Option<u8>
+    lights: Vec<(u8, u8)>
+    hits: Vec<u8>
+    order: Vec<(u8, [u8; 8], engine.Move)>
+}
+
+priv fn goal_points(w: Waters, state: engine.State, log: Journal, seat: u8) -> u32 {
+    let sum: u32 = log.flags[seat].to_u32() * if sea_of(state).scene is .Collar { .. } | .Archipielago { 1 } else { 2 } + log.fog[seat].to_u32() / 3 + log.hits[seat].to_u32()
+    if log.prize == .Some(seat) { sum += 2 }
+    for one in log.lights { if one.1 == seat { sum += 1 } }
+    let sea = sea_of(state)
+    if sea.scene is .Guarida { left, .. } && left == 0 {
+        let best = true
+        for other in 0..log.hits.len().to_u8() { if other != seat && log.hits[other] >= log.hits[seat] { best = false } }
+        if best { sum += 2 }
+    }
+    if sea.scene == .Ferias {
+        for hex in 0..w.hexes.len().to_u8() {
+            if !(state.board.hexes[hex] is .Fair { .. }) { continue }
+            let there = false
+            for corner in w.hexes[hex] { there = there || owner_at(state, corner) == .Some(seat) }
+            if there { sum += 1 }
+        }
+    }
+    sum
+}
+
+/// Remembers what a move did, from the state before and the rules.
+priv fn Journal.note(mut log: Journal, w: Waters, before: engine.State, after: engine.State, seat: u8, m: engine.Move) {
+    if m is .BuildSettlement { corner } {
+        let there: u8 = 255
+        for hex in w.hexes_at[corner] {
+            if is_dry(before.board.hexes[hex]) { for one in island_of(w, before, hex) { there = std.num.min(there, one) } }
+        }
+        if !homes_of(w, before, seat, corner).contains(there) { log.flags[seat] += 1 }
+    }
+    for hex in 0..w.hexes.len().to_u8() {
+        if before.board.hexes[hex] == .Fog && after.board.hexes[hex] != .Fog && sea_of(before).scene is .Bruma { .. } { log.fog[seat] += 1 }
+    }
+    let sea = sea_of(after)
+    if sea.scene is .Faros { lights } {
+        for one in lights {
+            if [old.0 for old in log.lights].contains(one.hex) { continue }
+            if sails_by(w, sea, seat, one.hex) { log.lights.push((one.hex, seat)) }
+        }
+    }
+    if m is .Expansion { move_: outer } && outer is .Mareas { move_: inner } && inner == .Strike { log.hits[seat] += 1 }
+    if log.prize.is_some() { return }
+    if sea.scene is .Collar { .. } && homes_of(w, after, seat, 255).len() >= 4 { log.prize = .Some(seat) }
+    if sea.scene is .DosOrillas { .. } {
+        // The far shore is what does not hang together with the desert of the home island.
+        let home: Vec<u8> = []
+        for hex in 0..w.hexes.len().to_u8() { if after.board.hexes[hex] == .Desert { home = island_of(w, after, hex) } }
+        let count: u64 = 0
+        for corner in 0..after.buildings.len().to_u8() {
+            if owner_at(after, corner) != .Some(seat) { continue }
+            if ![home.contains(hex) for hex in w.hexes_at[corner]].contains(true) { count += 1 }
+        }
+        if count >= 3 { log.prize = .Some(seat) }
+    }
+}
+
+/// Everything that must hold after a move.
+priv fn holds(w: Waters, state: engine.State, log: Journal, mover: u8, deep: bool) fails { Broken } {
+    let sea = sea_of(state)
+    let seats = state.players.len().to_u8()
+    must(engine.state_is_sound(state), "MAREAS", "the engine would refuse its own state")?
+    for kind in 0..5u64 {
+        let sum = state.supply.by[kind]
+        for player in state.players { sum += player.resources.by[kind] }
+        must(sum == if seats > 4 { 24u8 } else { 19 }, "INV-1", "resource $kind has $sum cards")?
+    }
+    for edge in 0..w.ends.len().to_u8() {
+        if sea.ships[edge].is_none() { continue }
+        must(state.roads[edge].is_none() && is_wet(w, state, edge), "R-MAR-11", "ship on edge $edge")?
+    }
+    for corner in 0..state.buildings.len().to_u8() {
+        if owner_at(state, corner).is_none() { continue }
+        for edge in w.edges_at[corner] {
+            let far = if w.ends[edge][0] == corner { w.ends[edge][1] } else { w.ends[edge][0] }
+            must(owner_at(state, far).is_none(), "INV-3", "buildings on $corner and $far")?
+        }
+    }
+    let target: u32 = match sea.scene {
+        .Faros { .. } | .Guarida { .. } | .Ferias => 14
+        .Bruma { .. } => 13
+        .DosOrillas { .. } => 12
+        .Collar { .. } | .Archipielago => 11
+    }
+    let longest_of: Vec<u8> = []
+    for seat in 0..seats {
+        must(ships_of(sea, seat) <= 15, "R-MAR-10", "too many ships")?
+        let points = goal_points(w, state, log, seat)
+        for spot in state.buildings {
+            if spot is .Some(building) && building.seat == seat { points += if building.piece == .City { 2 } else { 1 } }
+        }
+        if state.longest_road == .Some(seat) { points += 2 }
+        if state.largest_army == .Some(seat) { points += 2 }
+        let shown = engine.views_public(state).players[seat]
+        must(shown.public_points == points, "R-MAR-76", "seat $seat has $points points and shows ${shown.public_points}")?
+        if deep || seat == mover {
+            let length = longest(w, state, sea, seat)
+            must(shown.route_length == length, "R-MAR-17", "the route of seat $seat is $length and shows ${shown.route_length}")?
+            longest_of.push(length)
+        }
+        let hidden: u32 = state.players[seat].development.by[1].to_u32()
+        if state.phase is .Finished { turn } {
+            if turn.active == seat { must(points + hidden + turn.bought.by[1].to_u32() >= target, "INV-10", "won with $points and $hidden")? }
+        }
+    }
+    if state.longest_road is .Some(holder) && deep {
+        for length in longest_of { must(length <= longest_of[holder] && longest_of[holder] >= 5, "INV-9", "longest_road is with the wrong player")? }
+    }
+    for hex in 0..w.hexes.len().to_u8() {
+        if state.board.hexes[hex] != .Fog { continue }
+        must([one.hex for one in sea.hidden].contains(hex), "R-MAR-50", "fog on $hex hides nothing")?
+        for corner in w.hexes[hex] {
+            for edge in w.edges_at[corner] { must(sea.ships[edge] != .Some(mover) && state.roads[edge] != .Some(mover), "R-MAR-51", "fog on $hex did not lift")? }
+        }
+    }
+    let seen = std.bytes.Bytes.new()
+    engine.views_public(state).write(mut seen)
+    must(!(seen.to_str() ?? "").contains("hidden"), "R-MAR-50", "the view tells of the fog")?
+    for seat in engine.views_public(state).must_act.clone() {
+        let list = engine.legal_moves(engine.views_seat(state, seat))
+        // A discard is a limit and no list (O-MOVE-3).
+        must(list.default is .Some(m) && (m is .Discard { .. } || list.moves.contains(m)), "INV-11", "seat $seat has no default")?
+    }
+}
+
+/// The engine's list of moves of Mareas against the one worked out here, and some wild ones with their errors.
+priv fn lists_agree(w: Waters, state: engine.State, seat: u8, mut luck: Luck, mut tally: Tally) fails { Broken } {
+    let mine = sea_moves(w, state, seat)
+    let theirs: Vec<engine.MareasMove> = []
+    for m in engine.legal_moves(engine.views_seat(state, seat)).moves {
+        if m is .Expansion { move_: outer } && outer is .Mareas { move_: inner } { theirs.push(inner) }
+    }
+    must(mine == theirs, "INV-4", "seat $seat has ${mine.len()} moves of Mareas and the engine lists ${theirs.len()}")?
+    for _i in 0..6u64 {
+        let edge = luck.below(state.roads.len() + 4).to_u8()
+        let m: engine.MareasMove = match luck.below(7) {
+            0 => .BuildShip(edge)
+            1 => .PlaceShip(edge)
+            2 => .MoveShip { origin: luck.below(state.roads.len()).to_u8(), edge }
+            3 => .MoveCorsair(luck.below(state.board.hexes.len() + 2).to_u8())
+            4 => .StealAtSea(luck.below(6).to_u8())
+            5 => .ChooseGood(engine.RESOURCE_ALL[luck.below(5)])
+            _ => .Strike
+        }
+        let want = verdict(w, state, seat, m)
+        let got = answer(state, seat, m)
+        must(want == got, "INV-4", "seat $seat gets '$got' instead of '$want' for ${text_of(.Expansion(.Mareas(m)))}")?
+        if !want.is_empty() { tally.add("mareas error $want") }
+    }
+}
+
+/// One game. Bots play it, and in some games chance moves now and then.
+pub fn sail(seed: u64, mut tally: Tally) fails { Broken } {
+    let luck = Luck.new(seed, 40)
+    let scenario = engine.MAREAS_SCENARIO_ALL[seed % engine.MAREAS_SCENARIO_ALL.len()]
+    let seats = 3 + luck.below(4)
+    let wild = [0u64, 0, 15, 40][luck.below(4)]
+    let config = engine.Config { mode: .Variable, colours: [engine.COLOUR_ALL[i] for i in 0..seats] }
+    let entropy = luck.bytes(1024)
+    let chance = engine.Chance.new(entropy.clone())
+    let state = engine.generation_with(config, .Some(.Mareas(scenario)), mut chance)
+    let w = Waters.new(seats > 4)
+    let none: Vec<u8> = [0 for _seat in 0..seats]
+    let log = Journal { flags: none.clone(), fog: none.clone(), prize: .None, lights: [], hits: none, order: [] }
+    holds(w, state, log, 0, true)?
+    let moves: u64 = 0
+    let levels: [engine.BotLevel; 3] = [.Easy, .Medium, .Hard]
+    while !(state.phase is .Finished { .. }) && moves < 3000 {
+        let must_act = engine.views_public(state).must_act.clone()
+        let seat = must_act[luck.below(must_act.len())]
+        let view = engine.views_seat(state, seat)
+        let deep = moves % 16 == 0
+        if deep || state.phase is .Expansion { .. } || state.phase is .RoadBuilding { .. } {
+            for one in 0..state.players.len().to_u8() { lists_agree(w, state, one, mut luck, mut tally)? }
+        }
+        let legal = engine.legal_moves(view)
+        let m = engine.bot_move(view, levels[(seat.to_u64() + seed) % 3], luck.bytes(8)) ?? .EndTurn
+        // Not in setup: a game with bad starts goes on for ever.
+        if state.phase.turn().is_some() && luck.percent(wild) && !legal.moves.is_empty() { m = legal.moves[luck.below(legal.moves.len())] }
+        let bytes: [u8; 8] = [0; 8]
+        for i in 0..8u64 { bytes[i] = luck.below(256).to_u8() }
+        let step = engine.Step { state: state.clone(), seat, chance: engine.Chance.new(bytes.to_vec()), log: engine.Log.new() }
+        step.run(m)
+        log.order.push((seat, bytes, m))
+        log.note(w, state, step.state, seat, m)
+        for told in step.log.deliveries(state.seats()) {
+            if told is .Spectator { events } {
+                for event in events {
+                    if event is .Expansion { event: outer } && outer is .Mareas { event: inner } {
+                        let text = std.bytes.Bytes.new()
+                        inner.write(mut text)
+                        let name = (text.to_str() ?? "").split("\"")
+                        tally.add("mareas event ${name[3]}")
+                    }
+                }
+            }
+        }
+        state = step.state.clone()
+        moves += 1
+        holds(w, state, log, seat, deep) catch { Broken { what, detail } => fail Broken { what, detail: "move $moves, ${text_of(m)}: $detail" } }
+        if deep {
+            // Out and in again, as the server does between moves.
+            let text = std.bytes.Bytes.new()
+            state.write(mut text)
+            let r = engine.Reader { src: text }
+            let back = engine.State.read(mut r) catch { engine.Bad { .. } => fail Broken { what: "JSON", detail: "the engine cannot read its own state" } }
+            must(back == state, "JSON", "the state changed on its way")?
+        }
+    }
+    tally.add(if state.phase is .Finished { .. } { "mareas ${scenario.code()} finished" } else { "mareas ${scenario.code()} stopped" })
+    tally.more("mareas moves", moves)
+    // INV-7.
+    let again = engine.Chance.new(entropy.clone())
+    let copy = engine.generation_with(config, .Some(.Mareas(scenario)), mut again)
+    for one in log.order {
+        let step = engine.Step { state: copy.clone(), seat: one.0, chance: engine.Chance.new(one.1.to_vec()), log: engine.Log.new() }
+        step.run(one.2)
+        copy = step.state.clone()
+    }
+    must(copy == state, "INV-7", "the same moves end in another state")?
+}

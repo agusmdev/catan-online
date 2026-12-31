@@ -89,6 +89,7 @@ class PointSources(BaseModel):
     longest_road: int
     largest_army: int
     victory_point_cards: int
+    expansion: int  # Everything that the expansion of the game gives.
     total: int
 
 

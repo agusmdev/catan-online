@@ -75,7 +75,7 @@ pub fn mareas_bot_sight(view: SeatView, mut b: BotSight) {
             if tide.scene == .Ferias && all.board.hexes[hex] is .Fair { .. } && !mareas_bot_stands_at(all, view.seat, hex) { b.bonus[corner] += 1 }
         }
         if settled.contains(island) { continue }
-        b.bonus[corner] += 1
+        b.bonus[corner] += mareas_flag_points(tide.scene.scenario()).to_i64()
         if tide.scene is .Collar { prize } && prize.is_none() && settled.len() == 3 { b.bonus[corner] += 2 }
     }
 }
@@ -105,7 +105,7 @@ priv fn mareas_bot_beside(all: PublicView, tide: Tide, b: BotSight, hex: u8) -> 
 priv fn mareas_bot_voyage(b: BotSight, way: (u8, u8), points: i64, value: i64) -> BotGoal {
     let cost = NO_CARDS
     for _i in 0..way.0 { cost = cost.plus(MAREAS_COST_SHIP) }
-    BotGoal { aim: .Route, roads: way.0, edge: way.1, sails: true, cost, points, value, patience: std.num.clamp(b.horizon / 3, b.style.patience_low, b.style.patience_high) }
+    BotGoal { aim: .Route, roads: way.0, edge: way.1, sails: true, cost, points, value: value * b.style.sea / 100, patience: std.num.clamp(b.horizon / 3, b.style.patience_low, b.style.patience_high) }
 }
 
 /// The goals of the scenario (R-MAR-70 to R-MAR-75) that are no settlements.
@@ -127,7 +127,7 @@ pub fn mareas_bot_goals(b: BotSight, view: SeatView, mut goals: Vec<BotGoal>) {
                 if !struck { goals.push(BotGoal { aim: .Other(.Expansion(.Mareas(.Strike))), cost: MAREAS_COST_STRIKE, points: 1, value: 1150, patience: 24 }) }
             } else if strength > 0 {
                 let way = mareas_bot_beside(all, tide, b, lair)
-                if way.0 <= left { voyages.push(mareas_bot_voyage(b, way, 0, 250 * std.num.min(strength, 4).to_i64())) }
+                if way.0 <= left { voyages.push(mareas_bot_voyage(b, way, 0, 400 * std.num.min(strength, 4).to_i64())) }
             }
         }
         _ => {}

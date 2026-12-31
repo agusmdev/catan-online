@@ -3165,6 +3165,21 @@
       "required": ["small", "large", "mareas_small", "mareas_large"],
       "additionalProperties": false
     },
+    "MareasTargets": {
+      "description": "Points that win each scenario of Mareas (R-MAR-1).",
+      "type": "object",
+      "properties": {
+        "dos_orillas": {"type": "integer", "minimum": 1, "maximum": 30},
+        "collar": {"type": "integer", "minimum": 1, "maximum": 30},
+        "bruma": {"type": "integer", "minimum": 1, "maximum": 30},
+        "faros": {"type": "integer", "minimum": 1, "maximum": 30},
+        "guarida": {"type": "integer", "minimum": 1, "maximum": 30},
+        "ferias": {"type": "integer", "minimum": 1, "maximum": 30},
+        "archipielago": {"type": "integer", "minimum": 1, "maximum": 30}
+      },
+      "required": ["dos_orillas", "collar", "bruma", "faros", "guarida", "ferias", "archipielago"],
+      "additionalProperties": false
+    },
     "MareasData": {
       "description": "Numbers of Mareas that never change.",
       "type": "object",
@@ -3176,9 +3191,10 @@
           "minimum": 1,
           "maximum": 15,
           "description": "Ships of each player (R-MAR-10)."
-        }
+        },
+        "points_to_win": {"$ref": "#/$defs/MareasTargets"}
       },
-      "required": ["ship", "strike", "ships"],
+      "required": ["ship", "strike", "ships", "points_to_win"],
       "additionalProperties": false
     },
     "BoardData": {

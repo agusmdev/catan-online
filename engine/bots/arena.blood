@@ -26,6 +26,10 @@ struct Tally {
     /// Winners who held each award.
     army: u64 = 0
     road: u64 = 0
+    /// Ships at the end, and points of the expansion: of everybody, and of the winners.
+    ships: u64 = 0
+    sea: u64 = 0
+    sea_won: u64 = 0
 }
 
 /// Chance for a whole tournament.
@@ -172,6 +176,9 @@ fn play(letters: [u8], trial: engine.BotStyle, choice: Option<engine.ExpansionCh
     }
     tally.turns.push(last.number.to_u64())
     if state.longest_road == .Some(last.active) { tally.road += 1 }
+    for seat in 0..state.seats() { tally.sea += engine.expansion_points(state, seat).to_u64() }
+    tally.sea_won += engine.expansion_points(state, last.active).to_u64()
+    if state.expansion is .Some(part) && part is .Mareas { ships, .. } { tally.ships += [one for one in ships if one.is_some()].len() }
     if state.largest_army == .Some(last.active) { tally.army += 1 }
     for seat in 0..seats {
         let i = letter_index(letters[(seat + shift) % seats])
@@ -228,6 +235,7 @@ fn set(mut style: engine.BotStyle, text: str) fails { std.Malformed, std.Overflo
     if parts[0] == "harmony" { return style.harmony = n }
     if parts[0] == "ports" { return style.ports = n }
     if parts[0] == "ore" { return style.ore = n }
+    if parts[0] == "sea" { return style.sea = n }
     if parts[0] == "loose" { return style.loose = n }
     if parts[0] == "depth" { return style.depth = n.to_u64() }
     if parts[0] == "worth_depth" { return style.worth_depth = n.to_u64() }
@@ -265,7 +273,7 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
         tally.turns.sort()
         tally.moves.sort()
         std.sys.Stdio.write_out("games ${tally.games} illegal ${tally.illegal} endless ${tally.endless} | turns x10 ${mean_tenths(tally.turns)} p5 ${at(tally.turns, 50)} p95 ${at(tally.turns, 950)} max ${at(tally.turns, 1000)} | moves x10 ${mean_tenths(tally.moves)} max ${at(tally.moves, 1000)} longest turn ${tally.longest_turn}\n")?
-        std.sys.Stdio.write_out("offers ${tally.offers} repeated ${tally.repeated} trades ${tally.trades} supply ${tally.supply_trades} | winners with road ${tally.road} army ${tally.army}\n")?
+        std.sys.Stdio.write_out("offers ${tally.offers} repeated ${tally.repeated} trades ${tally.trades} supply ${tally.supply_trades} | winners with road ${tally.road} army ${tally.army} | ships ${tally.ships} points of the expansion ${tally.sea}, of winners ${tally.sea_won}\n")?
         if tally.illegal + tally.endless + tally.repeated > 0 { fail std.Malformed { at: tally.illegal } }
     }
 }

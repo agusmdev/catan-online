@@ -292,7 +292,7 @@ test "R-MAR-13 and R-MAR-30: a ship leads to a new island, whose first settlemen
     assert fixture_answer(state, 0, .Good(.BuildSettlement(there))) == "illegal_target R-BLD-5"
     let sailed = mareas_test_with(state, 0, way)
     let after = fixture_play(sailed, 0, .BuildSettlement(there), MAREAS_TEST_ZERO.to_vec())?.state
-    assert after.tide().flags == [1, 0, 0, 0] && expansion_points(after, 0) == 1
+    assert after.tide().flags == [1, 0, 0, 0] && expansion_points(after, 0) == 2
     // The first building of seat 1 anywhere is no news once it has another one on that island.
     let again = after.clone()
     for corner in 0..after.buildings.len().to_u8() {

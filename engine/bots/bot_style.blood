@@ -41,6 +41,8 @@ pub struct BotStyle {
     /// Weight of the ports and of the variety when placing.
     pub variety: i64 = 22
     pub harmony: i64 = 67
+    /// Percent of the value of what only ships reach.
+    pub sea: i64 = 160
 }
 
 pub fn bot_style(level: BotLevel) -> BotStyle {

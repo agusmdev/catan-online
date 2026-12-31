@@ -20,11 +20,11 @@ pub struct MareasChart {
     pub under: Vec<u8> = []
 }
 
-/// R-MAR-1.
-pub fn mareas_points_to_win(scenario: MareasScenario) -> u32 {
+/// What a flag is worth (R-MAR-30): less where islands lie close together.
+pub fn mareas_flag_points(scenario: MareasScenario) -> u32 {
     match scenario {
-        .DosOrillas | .Collar | .Faros | .Guarida | .Ferias => 13
-        .Bruma | .Archipielago => 12
+        .Collar | .Archipielago => 1
+        _ => 2
     }
 }
 

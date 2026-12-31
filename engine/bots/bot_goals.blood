@@ -92,7 +92,7 @@ priv fn bot_goal_settlement(b: BotSight, corner: u8, speed: i64) -> BotGoal {
         sails
         cost
         points: 1 + b.bonus[corner]
-        value: 1000 + b.bonus[corner] * 1000 + bot_growth(b, corner, speed)
+        value: 1000 + b.bonus[corner] * 10 * b.style.sea + bot_growth(b, corner, speed)
         income: b.yields[corner]
         rates: b.ports[corner]
         patience

@@ -2,6 +2,7 @@
 
 import re
 from itertools import pairwise
+from pathlib import Path
 
 # A hex stands on a point. From its centre, clockwise from the top corner: x in half hex widths,
 # y in half side lengths, downwards. Every point of the board is then a pair of integers.
@@ -107,8 +108,14 @@ def build(rules: str) -> dict:
         "points_to_win": constant(rules, "Points to win")[0],
         "large": large,
         "frames": FRAMES,
-        "mareas": {"ship": cards(wood=1, wool=1), "strike": cards(wood=1, ore=1), "ships": 15},
+        "mareas": {"ship": cards(wood=1, wool=1), "strike": cards(wood=1, ore=1), "ships": 15, "points_to_win": mareas_targets()},
     }  # fmt: skip
+
+
+def mareas_targets() -> dict:
+    """The points that win each scenario, from the table of R-MAR-1."""
+    text = (Path(__file__).parent / "mareas.md").read_text()
+    return {name: int(points) for name, points in re.findall(r"^\| `(\w+)` \| (\d+) \|", text, re.M)}
 
 
 def cards(**some: int) -> dict:

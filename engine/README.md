@@ -110,6 +110,10 @@ python3 play/exports.py dist/games.bin 1 20 && node parity/wasm.mjs dist/engine.
 
 The 40 games of `verify.sh` do not replace the long run. 29 bugs were planted, one at a time, and most fell in the first game or two. But a route that is cut and leaves nobody with the longest road comes up once in 150 games, and 10 points in another player's turn once in 300.
 
+### Games of an expansion
+
+`dist/play mareas FIRST COUNT` plays whole games of Mareas, one scenario after the other, by bots and with moves by chance in some. `play/waters.blood` has the geometry and the rules of `contracts/mareas.md` a second time: after every move it compares cards, points, routes, fog and defaults, and every 16 moves the whole list of legal moves of every seat and the errors of wild ones. At the end the log must give the same state again. `verify.sh` plays one game of each scenario. `dist/arena hmhm 40 5 mareas=bruma` is the tournament for one scenario.
+
 ## Phase machine
 
 `play/` samples large games. `phases/` takes five small ones and visits every state they can reach, with the `explore` of Blood's package `verify`. The rules are the engine's own: a move goes through `order_check` and `Step.run`. `verify.sh` runs it.

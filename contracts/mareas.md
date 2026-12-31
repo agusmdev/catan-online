@@ -8,15 +8,15 @@ Ships carry the players from the home islands to the far ones. This expansion is
 
 - **R-MAR-1** The host chooses a scenario. It gives the board, the points that win and a goal of its own:
 
-| Scenario | Points to win: 3 and 4 players, 5 and 6 | Goal of its own |
+| Scenario | Points to win | Goal of its own |
 |---|---|---|
-| `dos_orillas` | 13, 13 | R-MAR-70 |
-| `collar` | 13, 13 | R-MAR-71 |
-| `bruma` | 12, 12 | R-MAR-72 |
-| `faros` | 13, 13 | R-MAR-73 |
-| `guarida` | 13, 13 | R-MAR-74 |
-| `ferias` | 13, 13 | R-MAR-75 |
-| `archipielago` | 12, 12 | none: the board is new every time |
+| `dos_orillas` | 12 | R-MAR-70 |
+| `collar` | 11 | R-MAR-71 |
+| `bruma` | 13 | R-MAR-72 |
+| `faros` | 14 | R-MAR-73 |
+| `guarida` | 14 | R-MAR-74 |
+| `ferias` | 14 | R-MAR-75 |
+| `archipielago` | 11 | none: the board is new every time |
 
 - **R-MAR-2** With 3 or 4 players the frame has rows of 5, 6, 7, 8, 7, 6 and 5 hexes; with 5 or 6, rows of 7, 8, 9, 10, 9, 8 and 7. Numbers follow section 3 of `rules.md`.
 - **R-MAR-3** The chart of the scenario fixes where there is sea, where the **home islands** are and where the **far islands** are. In the placement rounds everybody settles on the home islands. The charts are in `engine/expansions/mareas/charts.blood`.
@@ -48,7 +48,7 @@ Ships carry the players from the home islands to the far ones. This expansion is
 
 ## New islands
 
-- **R-MAR-30** After the placement rounds, a settlement on an island where its owner has no other building gives them a **flag**, worth 1 point. The flag stays for ever.
+- **R-MAR-30** After the placement rounds, a settlement on an island where its owner has no other building gives them a **flag**. It is worth 2 points, or 1 in `collar` and `archipielago`, where islands lie close together. The flag stays for ever.
 
 ## The corsair
 
