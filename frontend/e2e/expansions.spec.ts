@@ -16,6 +16,7 @@ test('a room offers no expansion that is not complete, and everybody reads the o
   await host.goto(`/sala/${plain.room_id}`)
   await expect(host.getByRole('heading', { name: t.room.settings.title })).toBeVisible()
   await expect(host.getByRole('radio', { name: t.mareas.name })).toBeVisible()
+  await expect(host.getByRole('radio', { name: t.murallas.name })).toBeVisible()
   await expect(host.getByRole('radio', { name: t.caravanas.name })).toHaveCount(0)
 
   const room = await createRoom(api, ana, { expansion: MAREAS })
