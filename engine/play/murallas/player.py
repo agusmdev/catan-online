@@ -6,7 +6,7 @@ import copy
 
 from referee import OUR_MOVES, Referee
 from sight import act, candidates, default, pips, wrap
-from table import ACTIONS, BRANCH_OF, BRANCHES, CARDS, DECKS, GOODS, RESOURCES, cards
+from table import ACTIONS, BRANCHES, CARDS, DECKS, GOODS, RESOURCES, cards
 
 WEIGHTS = {
     "end_turn": 2, "build_road": 3, "build_settlement": 40, "build_city": 40, "trade_supply": 8, "confirm_trade": 8, "cancel_offer": 0.3,
