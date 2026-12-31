@@ -102,7 +102,9 @@ function partOf(view: PublicView): Partial<Things> {
       return {
         workshops: workshopsOf(view).map((corner, id) => ({ corner, id })),
         paved: table.paved,
-        wagons: table.wagons.map(({ corner, load }, seat) => {
+        // They leave the first workshop with the first turn. Before it all of them would hide it, just
+        // when everybody chooses where to settle.
+        wagons: ('turn' in view.phase ? table.wagons : []).map(({ corner, load }, seat) => {
           const place = standing.get(corner) ?? 0
           standing.set(corner, place + 1)
           return { corner, seat, place, load }

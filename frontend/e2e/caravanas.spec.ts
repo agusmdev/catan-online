@@ -545,6 +545,11 @@ async function offer(page: Page, confirm: string, name: string) {
   if (!isWide) await openShop(page)
   return button(page, t.hand.buy.offerNamed(confirm, name))
 }
+/** Asks for it with the keyboard, which the page then takes to the first place. Who presses before that presses the first one. */
+async function ask(page: Page, confirm: string, name: string) {
+  await (await offer(page, confirm, name)).press('Enter')
+  await expect(page.locator('[data-target]:focus')).toHaveCount(1)
+}
 const { confirm } = text.place
 const settle = (state: Prepared, corner: number) => {
   state.buildings[corner] = { seat: 0, piece: 'settlement' }
@@ -594,10 +599,10 @@ for (const { boardView, viewport } of BOARDS) {
       })
       await isThere(page)
       const { board } = gamePage(page)
-      await (await offer(page, confirm.build, text.act.bridge)).press('Enter')
+      await ask(page, confirm.build, text.act.bridge)
       await put(page, confirm.build, 'edge-20')
       await stands(page, '[data-piece="edge-20"]')
-      await (await offer(page, confirm.build, text.act.mill)).press('Enter')
+      await ask(page, confirm.build, text.act.mill)
       await put(page, confirm.build, 'corner-13')
       await stands(page, '[data-thing="mill-13"]')
       await expect(board.getByText(/^Molino de color/)).toBeAttached()
@@ -619,7 +624,7 @@ for (const { boardView, viewport } of BOARDS) {
       })
       await isThere(page)
       const [edge] = corners[home].edges
-      await (await offer(page, confirm.recruit, text.act.recruit)).press('Enter')
+      await ask(page, confirm.recruit, text.act.recruit)
       await put(page, confirm.recruit, `edge-${edge}`)
       // It picks up the last bundle, so the fire of its player burns.
       await stands(page, `[data-thing="beacon-${hex}"]`)
@@ -629,7 +634,7 @@ for (const { boardView, viewport } of BOARDS) {
       deal(game, state => ((state as Prepared).expansion.table.riders[0].rode = false))
       await page.reload()
       await isThere(page)
-      await (await offer(page, confirm.ride, text.act.ride)).press('Enter')
+      await ask(page, confirm.ride, text.act.ride)
       const [next] = BOARD.edges[edge].neighbours
       await put(page, confirm.ride, `edge-${edge}`, `edge-${next}`)
       await stands(page, `[data-thing="rider-${next}"]`)
@@ -650,13 +655,13 @@ for (const { boardView, viewport } of BOARDS) {
         },
       })
       await isThere(page)
-      await (await offer(page, confirm.pave, text.act.pave)).press('Enter')
+      await ask(page, confirm.pave, text.act.pave)
       await put(page, confirm.pave, `edge-${road}`)
       await expect.poll(() => tableOf(game).paved).toEqual([road])
       expect(tableOf(game).coins[0]).toBe(0)
       // Corner 13 is the first workshop: the paved road joins it (CF-SHOP-9).
       if (isFlat) await expect(panel(page)).toContainText(text.panel.ofWorkshops(1, 5))
-      await (await offer(page, confirm.drive, text.act.drive)).press('Enter')
+      await ask(page, confirm.drive, text.act.drive)
       await put(page, confirm.drive, `edge-${way}`)
       const there = BOARD.edges[way].corners.find(corner => corner !== 13)
       await expect.poll(() => tableOf(game).wagons[0].corner).toBe(there)
@@ -940,6 +945,33 @@ test.describe('on the large island', () => {
     // Nobody has cards to bid, so the caravan stays and the turn goes on.
     await expect(gamePage(page).roll).toBeVisible()
   })
+})
+
+test('the wagons leave the first workshop with the first turn, and do not hide it before', async ({
+  api,
+  loginAs,
+}) => {
+  const { game, page } = await play(api, loginAs, {
+    scenario: 'workshops',
+    // Nobody has any before the second settlement.
+    cards: 0,
+    change: state => {
+      state.phase = {
+        type: 'setup_settlement',
+        first: 0,
+        round: 1,
+        active: 0,
+      } as unknown as Prepared['phase']
+    },
+  })
+  const { board } = gamePage(page)
+  await expect(board.locator('[data-thing="workshop-0"]')).toBeAttached()
+  await expect(board.locator('[data-thing^="wagon-"]')).toHaveCount(0)
+  deal(game, state => {
+    state.phase = { type: 'main', turn: TURN, dice: [2, 3], trade: NO_TRADE }
+  })
+  await page.reload()
+  await expect(board.locator('[data-thing^="wagon-"]')).toHaveCount(4)
 })
 
 test('a low window tells the guide how many steps are left', async ({ api, loginAs }) => {
