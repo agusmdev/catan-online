@@ -334,9 +334,10 @@ function cell(sheet: keyof typeof SHEETS_3D, index: number): PaintedPicture {{
 
 export function paintedIcon(name: PaintedIcon): PaintedPicture {{
   const [first, second] = name.split('/')
-  if (!second) return cell('icons', PAINTED_ICONS.findIndex(icon => icon === first))
+  const at = (names: readonly string[], icon: string) => names.indexOf(icon)
+  if (!second) return cell('icons', at(PAINTED_ICONS, first))
   const expansion = first as PaintedExpansion
-  return cell(`icons-${{expansion}}`, PAINTED_EXPANSION_ICONS[expansion].findIndex(icon => icon === second))
+  return cell(`icons-${{expansion}}`, at(PAINTED_EXPANSION_ICONS[expansion], second))
 }}
 
 /** `small` is the light sheet, for up to 48 px: seats, plates, lists. The large one is for the picker and the profile. */
