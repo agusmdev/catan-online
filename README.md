@@ -54,7 +54,7 @@ The backend container runs the migrations (`alembic upgrade head`) before it sta
 
 ## 3. Develop with hot reload (optional)
 
-This needs [uv](https://docs.astral.sh/uv/) (backend, its tests, git hooks) and [bun](https://bun.sh/) (frontend, its tests). `tools/setup-machine` installs both on Ubuntu, with the other tools.
+This needs [uv](https://docs.astral.sh/uv/) (backend, its tests, git hooks) and [bun](https://bun.sh/) (frontend, its tests). `tools/setup-machine` installs both on Ubuntu, with the other tools. On a Mac with Apple silicon, the tests run through `tools/mac`: [docs/MAC.md](docs/MAC.md).
 
 Run Postgres in Docker and the apps on your machine:
 
