@@ -14,7 +14,8 @@ export interface SentenceContext {
 
 const placeOf = (board: Board | undefined, hex: Hex) => {
   const content = board?.hexes[hex]
-  if (!content) return null
+  // The robber does not go to sea (O-EXP-6).
+  if (!content || content.type === 'sea') return null
   return {
     terrain: content.type === 'land' ? content.terrain : content.type,
     disc: 'number' in content ? content.number : null,

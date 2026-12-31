@@ -210,7 +210,7 @@ export const status = (terms: Terms) => {
       /** `place`: null when the board is not at hand. */
       robber_moved: (
         who: Who,
-        place: { terrain: Terrain | 'desert' | 'sea' | 'fair'; disc: number | null } | null
+        place: { terrain: Terrain | 'desert' | 'fair'; disc: number | null } | null
       ) => {
         const moved = `${did(who, 'Moviste', 'movió')} ${terms.robber.the}`
         if (!place) return `${moved}.`
