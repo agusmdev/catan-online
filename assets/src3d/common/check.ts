@@ -22,6 +22,13 @@ const corners = [30, 90, 150, 210, 270, 330].map(a => [Math.cos((a * Math.PI) / 
 const inside = (x: number, z: number, side: number) =>
   (side * Math.sqrt(3)) / 2 - Math.max(Math.abs(x), Math.abs(x) / 2 + (Math.abs(z) * Math.sqrt(3)) / 2)
 
+/** How far a point lies outside the hexagon of side 1. Inside it is below 0. */
+function outside(x: number, z: number) {
+  const sides = [0, 60, 120, 180, 240, 300].map(a => [Math.cos((a * Math.PI) / 180), Math.sin((a * Math.PI) / 180)])
+  const [out, along] = sides.map(([a, b]) => [x * a + z * b - Math.sqrt(3) / 2, z * a - x * b]).sort((p, q) => q[0] - p[0])[0]
+  return Math.abs(along) <= 0.5 || out < 0 ? out : Math.hypot(out, Math.abs(along) - 0.5)
+}
+
 /** The highest a tile may be at a point, and the name of the place that says so. */
 export function ceiling(x: number, z: number): [number, string] {
   if (Math.hypot(x, z) < zones.centre - T) return [zones.low, 'the circle of the number']
@@ -82,6 +89,7 @@ export function measure(node: Node, rule: Rule | undefined): { shape: Shape; pro
     }
   }
   const n = (v: number) => v.toFixed(3)
+  if (rule?.falls) problems.push(...fallsAway(node))
   for (const [place, y] of high) problems.push(`${n(y)} high in ${place}, where the limit is ${place === 'the tile' ? 0.55 : place.includes('robber') ? zones.robberLow : zones.low}`)
   if (!rule) return { shape: { triangles, min, max, radius }, problems: ['this name is not in docs/ART3D.md'] }
   const limit = node.getName().endsWith('_low') ? (rule.low ?? rule.triangles) : rule.triangles
@@ -103,6 +111,29 @@ export function measure(node: Node, rule: Rule | undefined): { shape: Shape; pro
   return { shape: { triangles, min, max, radius }, problems }
 }
 
+/** Shores of neighbours overlap. They never share a plane if each only falls with the distance from its hexagon. */
+function fallsAway(node: Node): string[] {
+  const point = [0, 0, 0]
+  const steps: [number, number][] = []
+  for (const prim of node.getMesh()!.listPrimitives()) {
+    const position = prim.getAttribute('POSITION')!
+    for (let i = 0; i < position.getCount(); i++) {
+      position.getElement(i, point)
+      steps.push([outside(point[0], point[2]), point[1]])
+    }
+  }
+  const problems: string[] = []
+  steps.sort((a, b) => a[0] - b[0])
+  const top = steps[0][1]
+  for (const [i, [far, y]] of steps.entries()) {
+    const before = steps.slice(0, i).findLast(([d]) => d < far - 0.05)
+    if (before && y > before[1] - 0.002) problems.push(`it does not fall at ${far.toFixed(3)} from its hexagon: ${y.toFixed(4)} after ${before[1].toFixed(4)}`)
+  }
+  if (top > -0.01) problems.push(`it comes to Y = ${top.toFixed(3)}, too near the top of the tiles`)
+  if (steps.some(([, y]) => y < -0.098)) problems.push('a part of it is under the water, which lies at -0.10')
+  return problems.slice(0, 3)
+}
+
 export async function reader() {
   await MeshoptDecoder.ready
   return new NodeIO()
@@ -121,7 +152,12 @@ const walk = (folder: string): string[] =>
 export async function check(only: string[] = []) {
   const io = await reader()
   const problems: string[] = []
-  const total = { low: 0, high: 0 }
+  /** What each kind of game loads: a file that `games` names comes only with those games. */
+  const games = Object.entries(contract.games).map(([game, own]) => ({ game, own: own as string[], low: 0, high: 0 }))
+  const add = (level: 'low' | 'high', kb: number, family = '') => {
+    const isShared = games.every(({ own }) => !own.includes(family))
+    for (const g of games) if (isShared || g.own.includes(family)) g[level] += kb
+  }
   const seen = new Map<string, string>()
   const together = new Map<string, number>()
   const files = existsSync(FILES) ? readdirSync(FILES).filter(f => f.endsWith('.glb')).sort() : []
@@ -134,7 +170,7 @@ export async function check(only: string[] = []) {
     const root = doc.getRoot()
     const nodes = root.listNodes()
     const sample = nodes.every(n => ruleOf(n.getName())?.sample)
-    if (!sample) total[low ? 'low' : 'high'] += kb
+    if (!sample) add(low ? 'low' : 'high', kb, family)
     if (only.length && !only.includes(family)) continue
     if (!existsSync(join(SRC3D, family, 'build.py'))) say(`there is no assets/src3d/${family}/build.py`)
     if (!files.includes(low ? `${family}.glb` : `${family}.low.glb`)) say('its other level is missing: run assets/pack3d')
@@ -188,15 +224,16 @@ export async function check(only: string[] = []) {
   // Loose pictures next to the models, such as the moving water. Those in art/ belong to the cards.
   for (const file of existsSync(FILES) ? readdirSync(FILES).filter(f => /\.(webp|hdr|ktx2)$/.test(f)) : []) {
     const kb = statSync(join(FILES, file)).size / 1024
-    total.low += kb
-    total.high += kb
+    add('low', kb)
+    add('high', kb)
     console.log(`  ${file.padEnd(24)} ${kb.toFixed(0).padStart(5)} KB`)
   }
   for (const [group, n] of together) if (n > 20000) problems.push(`${group}: ${n} triangles together, the limit is 20000`)
-  for (const level of ['low', 'high'] as const) {
-    console.log(`  ${`all models, ${level}`.padEnd(24)} ${total[level].toFixed(0).padStart(5)} KB of ${contract.downloadKB[level]}`)
-    if (total[level] > contract.downloadKB[level]) problems.push(`all models of the ${level} level: ${total[level].toFixed(0)} KB, the limit is ${contract.downloadKB[level]} KB`)
-  }
+  for (const { game, ...total } of games)
+    for (const level of ['low', 'high'] as const) {
+      console.log(`  ${`${game}, ${level}`.padEnd(30)} ${total[level].toFixed(0).padStart(5)} KB of ${contract.downloadKB[level]}`)
+      if (total[level] > contract.downloadKB[level]) problems.push(`all models of the ${level} level for ${game}: ${total[level].toFixed(0)} KB, the limit is ${contract.downloadKB[level]} KB`)
+    }
   // Raw material from others must be named in the list of licences, with the word CC0 on its line.
   const licences = readFileSync(join(ROOT, 'assets/LICENSES.md'), 'utf8').split('\n')
   for (const file of walk(SRC3D).filter(f => /\.(jpe?g|png|webp|exr|hdr|tiff?|blend|obj|fbx|glb|gltf|ttf|otf|svg)$/i.test(f))) {
