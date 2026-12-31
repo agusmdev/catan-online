@@ -20,7 +20,7 @@ import voyages_icons
 from icons import ICONS, icon, sheet
 from svgpen import SvgPen
 
-MODULES = ("resource_cards", "resource_signs", "development", "awards", "crests", "avatars", "emblem", "murallas", "voyages")
+MODULES = ("resource_cards", "resource_signs", "development", "awards", "crests", "avatars", "emblem", "murallas", "voyages", "caravanas_icons", "caravanas_cards", "caravanas_emblems")
 SHEETS = {"sheet": ("icons", ICONS), "murallas": ("icons/murallas", murallas_icons.ICONS), "voyages": ("icons/voyages", voyages_icons.ICONS)}  # file of the sheet: folder of its icons, drawings
 
 p = argparse.ArgumentParser()

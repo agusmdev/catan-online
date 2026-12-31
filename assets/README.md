@@ -58,6 +58,10 @@ The origin of the pen is the anchor: the point the app puts on the board.
 | Ship | Middle of the sail, `spec.PORT[side]` from the pier's anchor |
 | Die, resource sign | Its middle |
 | Page | Centre of the middle tile |
+| Lake, fair, raiders, beacon | Centre of the tile |
+| Workshop, cabin of the settlers | Corner of the board |
+| River, bridge, paving, road of the settlers | Middle of the edge |
+| Caravan, mill, wagon, rider | Its foot. `board.caravanas` says where that is, see below |
 
 ## The manifest
 
@@ -70,6 +74,7 @@ The origin of the pen is the anchor: the point the app puts on the board.
 | `board.hex`, `board.token`, `board.robber` | Tile corners, and where the shield and the robber go, from the tile centre |
 | `board.ports.<side>` | Middle of the coast edge from the tile centre, and the ship from that point |
 | `board.variants` | Variants of a terrain, in order. The first forest is `a`, the next `b`, then `c`, then `a`. The desert has only `a` |
+| `board.caravanas` | Where the caravan, the mill, the wagons and the riders stand, see below |
 | `board.voyages` | Where the things of a hex of the expansion stand: see "Aguas sin nombre" |
 | `board.layers`, `blocked`, `ghost`, `fit`, `dice`, `coast` | Explained below |
 
@@ -83,7 +88,7 @@ left = X + box[0] * W;  top = Y + box[1] * W;  width = (box[2] - box[0]) * W;  h
 
 ## Layers, bottom to top
 
-`table`, `board`, `tile`, `blocked`, `pier`, `road`, `ship`, `token`, `piece`, `robber`. `die`, `card` and `icon` are for interface art and are not on the board. Inside a layer, paint the highest on screen first.
+`table`, `board`, `tile`, `blocked`, `bank`, `river`, `pier`, `road`, `ship`, `token`, `piece`, `robber`. `die`, `card` and `icon` are for interface art and are not on the board. Inside a layer, paint the highest on screen first.
 
 - **Shadow:** `shadow=True` writes a second sprite, `<name>-shadow`, with its own box. Paint it just before its owner. It is 30% ink and falls 0.07 W to the lower right.
 - **Blocked tile:** no image. The app draws the hexagon at 0.90 size in `spec.BLOCKED`.
@@ -94,6 +99,19 @@ left = X + box[0] * W;  top = Y + box[1] * W;  width = (box[2] - box[0]) * W;  h
 - **You can build here (ghost):** no extra image. Show the player's own sprite without its shadow at `board.ghost.opacity` (0.6), and at 0.9 under the pointer or finger. For a city, hide the settlement it would replace. For a road, name the sprite by the edge.
 - **Selected:** paint `pieces/<settlement|city|robber>-selected` or `pieces/road-selected-<v|up|down>` at the same anchor, just before the piece. It is a gold halo with an ink edge, the same for every colour. To pulse it, animate its opacity between 0.6 and 1.
 - **Robber:** its shadow is `pieces/robber-shadow`. While it is being moved, raise the robber 0.06 W and leave the shadow where it is.
+
+## Caravanas y Fronteras
+
+The scripts are in `src/caravanas/`, the sprites are `caravanas/*`, and the rules in `contracts/caravanas.md`. Its cards, icons, award and emblems: [`src/cards/README.md`](src/cards/README.md).
+
+- **River:** paint `river-bank-<v|up|down>` of every river edge first, in the layer `bank`, and then every `river-<v|up|down>`. So stretches that share a corner become one, without a line across the bend. A bridge goes on top, in the layer `road`.
+- **Lake:** it takes the place of `tiles/desert-a`. Without a shield, as the desert.
+- **Paving:** paint it just after the road, in the same layer. It covers the edges of the road, never its marks.
+- **Beside a corner:** the room between the shields depends on the upright edge of the corner. `above` means that this edge goes up from the corner, which is then the top of a tile; `below` that it goes down. `board.caravanas` has the way from the corner to the foot: `caravan.<free|above|below>`, with `free` for a corner where nothing else stands, `mill.<above|below>`, and `wagons.<above|below>`, six places that are filled in order.
+- **Rider:** `board.caravanas.rider.<v|up|down>` is the way from the middle of the edge to its foot. It stands on the road and leaves a part of it in view.
+- **On a tile:** the fair, the raiders and the beacons have the centre of the tile as anchor and stand left of the shield. For the order inside the layer `piece` add `board.caravanas.onTile.<beacon|raiders|fair>` to the y of the centre: that is where they stand.
+
+`uv run --script assets/src/caravanas/proof.py` puts each scenario on the board, in `proof/caravanas-*`, and fails when a piece covers a shield or the place of the robber. Run it after `manifest.py`.
 
 ## Placing the page and the table
 
@@ -126,6 +144,7 @@ With `prefers-reduced-motion`, show the two final faces at once. The roll can be
 - `pieces/<settlement|city>-<colour>`, `pieces/road-<colour>-<v|up|down>`, `pieces/robber`. Colours are `blue`, `orange`, `red`, `white`, as in the contract. A road is named by how it runs on screen: `v` is |, `up` is /, `down` is \
 - `ports/ship-<any|wood|brick|wool|wheat|ore>`, `ports/pier-<ne|nw|w|sw|se|e>`
 - `dice/<ivory|red>-<1..6>`, `dice/<ivory|red>-roll-<1..3>`
+- `caravanas/`: `lake`, `river-<v|up|down>`, `river-bank-<v|up|down>`, `bridge-<colour>-<v|up|down>`, `paving-<v|up|down>`, `mill`, `caravan`, `fair`, `raiders-<1|2>`, `beacon-<colour>`, `rider-<colour>`, `wagon-<colour>`, `workshop-<1..6>` (potter, weaver, bookbinder, cooper, glazier, smith), `settler-settlement`, `settler-road-<v|up|down>`. `caravan-selected`, `rider-selected` and `wagon-selected` are the halos
 - `resources/<wood|brick|wool|wheat|ore>`, as WebP and as SVG. The app gets the SVG
 - `board/page`, `board/table`
 - `murallas/...` and `voyages/...`, the expansions: next sections
@@ -175,7 +194,7 @@ The scripts are in `src/voyages/`, and the rules in `contracts/voyages.md`. Cres
 | tile | 14 | 34 |
 | token, piece, robber, icon | 6 | 14 |
 | card | 30 | 75 |
-| road, pier | 4 | 9 |
+| road, pier, bank, river | 4 | 9 |
 | ship | 9 | 22 |
 | die | 7 | 16 |
 | board | 190 | 480 |
@@ -195,8 +214,8 @@ App code imports from `@/lib/art` and never writes a path:
 | `shadowOf(name)`, `isSprite(name)` | The shadow to paint first, and a check for names built at run time |
 | `densityFor(hexWidth, devicePixelRatio)` | `1x` or `2x` |
 | `BOARD_ART` | `board` of the manifest |
-| `pictureUrl(name)`, `isPicture(name)` | SVG art for an `<img>`: `cards/`, `awards/`, `crests/`, `avatars/`, `resources/`, `emblem/` |
-| `iconUrl(name)` | `<svg><use href={iconUrl('dice')} /></svg>`. Icons of an expansion have its name first: `murallas/banner` |
+| `pictureUrl(name)`, `isPicture(name)` | SVG art for an `<img>`: `cards/`, `awards/`, `crests/`, `avatars/`, `resources/`, `emblem/`, `scenarios/` |
+| `iconUrl(name)` | `<svg><use href={iconUrl('dice')} /></svg>`. Icons of an expansion have its name first: `murallas/banner`. Those of Caravanas y Fronteras are in the common sheet, without it: `coin` |
 | `boardPreload(density)`, `gamePreload(density)` | What to load before the board, and just after it |
 | `expansionPreload(name, density)` | What a game of an expansion loads too |
 

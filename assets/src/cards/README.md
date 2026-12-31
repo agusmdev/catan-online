@@ -11,11 +11,12 @@ uv run --script assets/src/cards/proof.py     # sheets to look at, in assets/src
 
 | Group | Names | Shape |
 |---|---|---|
-| `cards/` | the five resource codes; `knight`, `road-building`, `year-of-plenty`, `monopoly`; `victory-point-<fountain, belfry, bridge, inn, dovecote>`; `back-resource`, `back-development` | 2:3 |
-| `awards/` | `longest-road`, `largest-army` | 1:1 |
+| `cards/` | the five resource codes; `knight`, `road-building`, `year-of-plenty`, `monopoly`; `victory-point-<fountain, belfry, bridge, inn, dovecote>`; `back-resource`, `back-development`; `chronicle-<fair-wind, soft-rain, deep-vein, road-crew, merchantmen, amnesty, open-hand, quiet>` and `back-chronicle` | 2:3 |
+| `awards/` | `longest-road`, `largest-army`, `bridge-keeper` | 1:1 |
+| `scenarios/` | The scenarios of Caravanas y Fronteras: `open-road`, `duel`, `fair`, `river-mills`, `lanterns`, `coast-fires`, `workshops`. For 48 px and more | 1:1 |
 | `crests/` | `shield-<colour>`, `seal-<colour>`. Use the seal below 32 px | 1:1.05 and 1:1 |
 | `avatars/` | the keys of `backend/app/user/profile.py`. Full square, safe to crop to a circle | 1:1 |
-| `icons/` | see `icons.py`. `host` is the crown | 24 grid |
+| `icons/` | see `icons.py` and `caravanas_icons.py`. `host` is the crown | 24 grid |
 | `emblem/` | `emblem` in the app, `app-icon` for phones | 1:1 |
 | `resources/` | the five resource codes, and the goods `tile`, `ale`, `steel` | 1:1 |
 | `murallas/` | the expansion, see below | 2:3 and 1:1 |
@@ -47,6 +48,15 @@ The crests are in `voyages.py`, the icons in `voyages_icons.py`.
 |---|---|
 | `voyages/people-<nerevi, oskani, veluma, tirrun>` | The crests of the four peoples, all invented, from 32 px up. Below that, use the icon of the same name |
 | `icons/voyages/<name>` | `silver ship wharf settlers crew crate bloom raider den village grove infirmary uncharted banner set-sail fair-wind mission-charts mission-dens mission-blooms mission-trust nerevi oskani veluma tirrun`. They have a sheet of their own, `icons/voyages.svg`; in the app `iconUrl('voyages/silver')` |
+
+## Caravanas y Fronteras
+
+The chronicles are in `caravanas_cards.py`, the award and the emblems in `caravanas_emblems.py`, and the icons, in the common sheet, in `caravanas_icons.py`.
+
+**A chronicle** has a band of plain vellum below its picture, for the two dice of the card: from 76% to 96% of the height of the card, with its middle at 86%. The middle 60% of its width is empty.
+
+An emblem of `scenarios/` is for the choice of a game, before it begins, so no game loads them all: they come when a page shows them.
+
 
 `assets/sprites/interface.json` lists every file with its layer, its box in the form of the board sprites, and its weight in KB, as a file and compressed. The box is in units of the picture's own width, not in tiles.
 
