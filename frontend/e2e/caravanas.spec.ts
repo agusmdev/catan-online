@@ -783,7 +783,8 @@ test.describe('when something goes wrong', () => {
     expect(times).toBeLessThanOrEqual(1)
   })
 
-  test('a tap that comes just after a sale sells nothing at the new price', async ({
+  for (let round = 1; round <= 6; round++)
+  test(`probe ${round}: a tap that comes just after a sale sells nothing at the new price`, async ({
     api,
     loginAs,
   }) => {
@@ -811,8 +812,22 @@ test.describe('when something goes wrong', () => {
         })
     )
     await expect(deals).toContainText(text.panel.deals(2))
-    // A press that is meant counts, once the price was in sight.
-    await deals.getByRole('button', { name: text.act.sell('wood', 2) }).click()
+    // A press that is meant counts from the moment that the button says so: the bar behind the sheet
+    // has just changed too, and that is no reason to throw it away.
+    await deals.getByRole('button', { name: text.act.sell('wood', 2) }).evaluate(
+      element =>
+        new Promise<void>(done => {
+          const press = () => {
+            if (element.getAttribute('aria-disabled')) return false
+            ;(element as HTMLElement).click()
+            done()
+            return true
+          }
+          if (press()) return
+          const watch = new MutationObserver(() => press() && watch.disconnect())
+          watch.observe(element, { attributeFilter: ['aria-disabled'] })
+        })
+    )
     await expect(deals).toContainText(text.panel.deals(1))
     expect(tableOf(game).coins[0]).toBe(3 + 3 + 2)
     expect(handOf(game).wood).toBe(RICH - 2)
