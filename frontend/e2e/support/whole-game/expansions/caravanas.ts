@@ -228,7 +228,7 @@ const sentence: ExpansionScreen['sentence'] = (all, who) => {
     case 'caravan_led':
       return say.caravan_led(who(event.seat), event.lanterns)
     case 'caravan_camped':
-      return say.caravan_camped(shares(event.lanterns, who))
+      return say.caravan_camped
     case 'ship_came': {
       const [gain] = event.gains
       const brought = gain && t.game.resources(gain.cards)

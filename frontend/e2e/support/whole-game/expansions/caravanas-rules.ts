@@ -106,7 +106,7 @@ export const portsOf = (game: PublicView, seat: Seat) =>
   ).size
 
 /** CF-LAN-8 */
-export const lanternsForPoint = (game: PublicView) => (isLarge(game) ? 2 : 4)
+export const lanternsForPoint = (game: PublicView) => (isLarge(game) ? 2 : 3)
 
 export const bridgesOf = (game: PublicView, seat: Seat) =>
   riverOf(game).filter(edge => game.roads[edge] === seat).length
@@ -142,7 +142,8 @@ const trails = ({ players }: PublicView, seat: Seat, burnt: Seat | null = null) 
 /** CF-WIN-1 */
 function pointsOf(game: PublicView, seat: Seat): number {
   const { table, variants } = partOf(game)
-  const ports = variants.harbour_guild ? Math.min(2, Math.max(0, portsOf(game, seat) - 1)) : 0
+  const kinds = variants.harbour_guild ? portsOf(game, seat) : 0
+  const ports = kinds >= 4 ? 2 : kinds >= 2 ? 1 : 0
   const own = (() => {
     switch (table.type) {
       case 'open_road':
@@ -531,14 +532,8 @@ class Book implements Ledger {
         return
       }
       case 'caravan_camped': {
-        const table = this.table('lanterns')
-        const { caravan } = table
-        check('CF-LAN-6', event.corner === caravan, () => `it camps on ${event.corner}`)
-        const due = this.shares([caravan], [1, 2])
-        const isRight = same(event.lanterns, due)
-        check('CF-LAN-6', isRight, () => `${show(event.lanterns)}, not ${show(due)}`)
-        for (const { seat, count } of due) table.lanterns[seat] += count
-        return
+        const { caravan } = this.table('lanterns')
+        return check('CF-LAN-6', event.corner === caravan, () => `it camps on ${event.corner}`)
       }
       case 'ship_came':
         return this.shipCame(event)
@@ -820,7 +815,14 @@ export const caravanasRules: HouseRules = {
     const mills = tableOf(game, 'river_mills')?.mills ?? []
     const hasMill = mills.some(corner => game.buildings[corner]?.seat === seat)
     const hasWind = event === 'fair_wind' && 'turn' in game.phase && game.phase.turn.active === seat
-    return hasMill || hasWind ? [3] : []
+    // CF-DUEL-6
+    const barters =
+      !!tableOf(game, 'duel') &&
+      mapOf(game).corners.some(
+        ({ corner, edges }) =>
+          game.buildings[corner]?.seat === SETTLERS && edges.some(edge => game.roads[edge] === seat)
+      )
+    return hasMill || hasWind || barters ? [3] : []
   },
   mustAct(game) {
     const phase = phaseOf(game)
