@@ -472,7 +472,8 @@ export function Table({
     }
     if (phase.type === 'expansion' && PhaseButtons) {
       return {
-        shows: `expansion ${phase.phase.type} ${phase.phase.phase.type}`,
+        // Its buttons follow its moves, and one that comes or goes moves the others.
+        shows: `expansion ${phase.phase.phase.type} ${JSON.stringify(play.legal?.expansion)}`,
         buttons: <PhaseButtons play={play} className={actionClass} />,
       }
     }
