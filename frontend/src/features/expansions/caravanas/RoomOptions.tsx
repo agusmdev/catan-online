@@ -8,12 +8,11 @@ import {
   type CaravanasScenario,
   type CaravanasVariants,
 } from '@/lib/engine/contract'
-import { pointsToWin } from './rules'
+import { pointsToWin, VARIANTS } from './rules'
 import { Emblem } from './signs'
 
 const text = t.caravanas
 
-const VARIANTS = Object.keys(text.variants) as (keyof CaravanasVariants)[]
 const hasVariant = (variants: CaravanasVariants) => VARIANTS.some(name => variants[name])
 
 /** The scenario with what it is about, and the small variants that go with any of them (CF-CFG-1). */

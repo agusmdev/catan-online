@@ -112,7 +112,7 @@ export function buyOptions(view: SeatView, legal: LegalMoves | null): BuyOption[
   })
   const moves = (legal?.moves ?? []).filter(move => move.type === 'expansion')
   const own = offersOf(view, moves).map(({ piece, left: amount, ...offer }): BuyOption => {
-    const { confirm } = textOf(view.public.expansion, piece)
+    const { confirm } = textOf(view.public, piece)
     const isKnown = !offer.possible && (isMoment || amount === 0 || totalOf(offer.missing) > 0)
     return {
       ...offer,

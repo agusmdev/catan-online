@@ -172,7 +172,15 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
       {step.events.length === 0
         ? text.beginning
         : step.events.map((event, index) => (
-            <p key={index}>{eventSentence(event, { names, me, board: view.public.board })}</p>
+            <p key={index}>
+              {eventSentence(event, {
+                names,
+                me,
+                board: view.public.board,
+                view: view.public,
+                later: () => step.events.slice(index + 1),
+              })}
+            </p>
           ))}
     </div>
   )

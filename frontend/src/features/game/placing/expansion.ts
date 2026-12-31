@@ -12,9 +12,9 @@ import { partsOf } from '@/features/expansions/registry'
 import { mapResources, NO_RESOURCES, totalOf } from '@/features/game/hand/resources'
 import { t } from '@/i18n/es'
 import type {
-  ExpansionView,
   Move,
   MoveExpansion,
+  PublicView,
   ResourceCounts,
   SeatView,
 } from '@/lib/engine/contract'
@@ -141,8 +141,9 @@ export function expansionMove(
   return placesOf(view, moves, target.as).find(place => placeKey(place) === key)?.move
 }
 
-export function textOf(expansion: ExpansionView | undefined, piece: ExpansionPiece) {
-  const text = expansion && partsOf(expansion).pieces?.text(pieceName(piece))
+export function textOf(view: PublicView, piece: ExpansionPiece) {
+  const { expansion } = view
+  const text = expansion && partsOf(expansion).pieces?.text(pieceName(piece), view)
   if (!text) throw new Error(`No expansion has the piece ${piece}`)
   return text
 }

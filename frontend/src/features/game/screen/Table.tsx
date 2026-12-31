@@ -94,6 +94,7 @@ const hasOwnTerms = (move: Move) =>
   move.type === 'accept_trade' ||
   move.type === 'decline_trade' ||
   move.type === 'confirm_trade' ||
+  (move.type === 'expansion' && !!partsOf(move.move).hasOwnTerms?.(move.move)) ||
   targetOf(move) !== null
 
 type OpenSheet = 'build' | 'cards' | 'talk' | 'guide' | null
@@ -405,7 +406,7 @@ export function Table({
   const lastMove = game.log.at(-1)
   const lastEvent = lastMove?.events.at(-1)
   const lastNote = lastMove && lastEvent && noteOf(lastMove.origin, lastEvent, players)
-  const sentence = { names, me, board: view.public.board }
+  const sentence = { names, me, board: view.public.board, view: view.public }
   const { expansion } = view.public
   const parts = expansion && partsOf(expansion)
   const { Status, Guide, MainButtons, Shop } = parts ?? NO_PARTS

@@ -181,6 +181,14 @@ export const pieces: ExpansionPieces<'caravanas'> = {
   asked: ({ phase }) =>
     phase.type === 'march' ? 'lead' : phase.type === 'settlers' ? 'settlers' : null,
   places,
-  text: piece => (piece.startsWith(FROM) ? TO : TEXT[piece]),
+  text(piece, { phase }) {
+    if (piece.startsWith(FROM)) return TO
+    // Beside a low window this bar is all that the guide reads.
+    const march =
+      phase.type === 'expansion' && phase.phase.type === 'caravanas' && phase.phase.phase
+    if (piece === 'lead' && march && march.type === 'march')
+      return { ...TEXT['lead'], ask: text.leadLeft(march.steps) }
+    return TEXT[piece]
+  },
   Ghost,
 }
