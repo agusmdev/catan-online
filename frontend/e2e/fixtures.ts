@@ -355,6 +355,19 @@ export async function playStep(
   return null
 }
 
+/**
+ * Presses a button of the action bar until it did what it does: until `leadsTo` is there, or the
+ * button itself is gone. For the first press on a page: the bar gets its buttons in two steps, and one
+ * that has just changed lets no press through for half a second (lib/settle.ts). A person presses again.
+ */
+export const pressUntil = (target: Locator, leadsTo?: Locator) =>
+  expect(async () => {
+    const isDone = leadsTo ? await leadsTo.isVisible() : !(await target.isVisible())
+    if (!isDone) await target.click({ timeout: 2000 })
+    if (leadsTo) await expect(leadsTo).toBeVisible({ timeout: 2000 })
+    else await expect(target).toHaveCount(0, { timeout: 2000 })
+  }).toPass({ timeout: 20_000 })
+
 /** Visible and enabled at this moment. `isEnabled()` would wait for a button that is not there. */
 export const isReady = (button: Locator) =>
   button.and(button.page().locator(':enabled')).first().isVisible()

@@ -11,11 +11,11 @@ import {
   createGuest,
   expect,
   gamePage,
+  pressUntil,
   registerUser,
   startGame,
   test,
   type APIRequestContext,
-  type Locator,
   type Page,
   type TestUser,
 } from './fixtures'
@@ -169,16 +169,6 @@ const openSea = ({ board, expansion }: Prepared) =>
       ? [hex]
       : []
   )
-/**
- * Presses until the page shows what it leads to. A button that has just taken the place of another
- * lets no press through for half a second (features/game/settle.ts), and then a person presses again.
- */
-const press = (target: Locator, leadsTo: Locator) =>
-  expect(async () => {
-    if (!(await leadsTo.isVisible())) await target.click({ timeout: 2000 })
-    await expect(leadsTo).toBeVisible({ timeout: 2000 })
-  }).toPass({ timeout: 20_000 })
-
 /** A place of the board that is offered now: `edge-12`. */
 const place = (page: Page, key: string) => page.locator(`[data-target="${key}"]`)
 
@@ -199,7 +189,7 @@ test.describe('a person at a table of three, on a phone', () => {
     })
     const move = text.pieces['ship-from']
     const start = button(page, t.hand.buy.offerNamed(move.confirm, move.name))
-    await press(button(page, t.game.screen.actions.build), start)
+    await pressUntil(button(page, t.game.screen.actions.build), start)
     await start.click()
     await expect(gamePage(page).asks(move.ask)).toBeVisible()
     // Choosing the ship needs no confirmation: its new places come at once, and Escape goes back.
@@ -235,7 +225,7 @@ test.describe('a person at a table of three, on a phone', () => {
         resume: { type: 'main', dice: [3, 4] },
       } as State['phase']
     })
-    await press(
+    await pressUntil(
       button(page, text.pieces.corsair.swap),
       gamePage(page).asks(text.pieces.corsair.ask)
     )
@@ -271,7 +261,7 @@ test.describe('a person at a table of three, on a phone', () => {
         },
       } as unknown as State['phase']
     })
-    await button(page, text.choose.take('ore')).click()
+    await pressUntil(button(page, text.choose.take('ore')))
     await expect.poll(() => state().phase.type).toBe('main')
     expect(state().players[0].resources.ore).toBe(1)
     await button(page, t.game.screen.tableTalk).click()
@@ -309,7 +299,7 @@ test.describe('a person at a table of three, on a phone', () => {
       giveCards(prepared, 0, 0)
     })
     const card = t.hand.development.playNamed('road_building')
-    await press(button(page, t.game.screen.actions.cards(1)), button(page, card))
+    await pressUntil(button(page, t.game.screen.actions.cards(1)), button(page, card))
     await button(page, card).click()
     await page
       .getByRole('dialog', { name: t.hand.play.title('road_building') })
@@ -335,7 +325,7 @@ test.describe('a person at a table of three, on a phone', () => {
       giveCards(prepared, 0, 1)
     })
     await expect(thing(page, 'corsair')).toHaveCount(1)
-    await button(page, text.strike.name).click()
+    await pressUntil(button(page, text.strike.name))
     await expect(thing(page, 'corsair')).toHaveCount(0)
     await expect(button(page, text.strike.name)).toHaveCount(0)
     const { scene, corsair } = state().expansion
@@ -357,7 +347,7 @@ test.describe('a person at a table of three, on a phone', () => {
       giveCards(prepared, 0, 1)
     })
     const start = button(page, t.hand.buy.actionNamed('settlement'))
-    await press(button(page, t.game.screen.actions.build), start)
+    await pressUntil(button(page, t.game.screen.actions.build), start)
     await start.click()
     await place(page, `corner-${there}`).press('Enter')
     await button(page, t.placing.confirmHere.settlement).click()
