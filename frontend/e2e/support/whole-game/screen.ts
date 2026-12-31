@@ -5,8 +5,7 @@
 import { t } from '../../../src/i18n/es'
 import type { Page } from '../../fixtures'
 import type { GameEvent, PublicView, Seat, SeatView } from '../../../src/types/play'
-import { RESOURCES } from './board'
-import { mapOf } from './board'
+import { countOf, covers, kindsOf, mapOf } from './board'
 import type { ExpansionPlay } from './expansion'
 import type { Watcher } from './watcher'
 
@@ -19,7 +18,7 @@ const rowsOf = (game: PublicView) => {
 }
 
 /** Reads the page in one go, so that all of it is of the same moment. */
-const readPage = (page: Page) =>
+const readPage = (page: Page, marks: string[]) =>
   page.evaluate(
     ([labels, last]) => {
       const clean = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim()
@@ -73,11 +72,23 @@ const readPage = (page: Page) =>
                 .map(name => `${thing.dataset.thing} ${name}`)
             )
           : [],
+        /** What else an expansion draws there: each mark with its id, its text, and its parts. */
+        marks: board
+          ? labels.marks.flatMap(name =>
+              all(`[data-${name}]`, board).map(
+                one =>
+                  `${name} ${one.dataset[name]} ${clean(one.textContent)}/${one.childElementCount}`
+              )
+            )
+          : [],
         /** The panel beside a wide board, or the strip of a small screen. */
-        status: shown('[data-status="whole"], [data-status="brief"]').map(one => ({
-          isStrip: one.dataset.status === 'brief',
-          text: clean(one.textContent),
-        }))[0],
+        status: shown('[data-status="brief"], [data-status="whole"]')
+          // A low window has the strip in the place of the panel.
+          .filter(one => !one.querySelector('[data-status]'))
+          .map(one => ({
+            isStrip: one.dataset.status === 'brief',
+            text: clean(one.textContent),
+          }))[0],
         /** The hexes from the nearest to the robber on. */
         robber: foot
           ? tiles
@@ -134,6 +145,7 @@ const readPage = (page: Page) =>
         log: t.status.log.title,
         scroll: t.game.screen.log,
         turn: t.status.turn.label,
+        marks,
       },
       LAST_LINES,
     ] as const
@@ -200,7 +212,7 @@ function sentence(
         event.losses.map(({ seat, count }) => ({ who: who(seat), count }))
       )
     case 'supply_traded':
-      return say.supply_traded(who(event.seat), event.give, event.rate, event.get)
+      return say.supply_traded(who(event.seat), event.give, event.rate, event.get, event.count)
     case 'offer_made':
     case 'proposal_made':
       return say[event.type](who(event.seat), event.give, event.get)
@@ -213,7 +225,7 @@ function sentence(
       return say.game_finished(who(event.winner), points)
     }
     case 'expansion':
-      return play!.screen.sentence(event, who)
+      return play!.screen.sentence(event, who, game)
     default:
       return say[event.type](who(event.seat))
   }
@@ -293,7 +305,7 @@ function prompts(view: SeatView, names: string[], play: ExpansionPlay | null): s
         proposals.some(one => one.seat === seat) ||
         (offer?.type === 'offer' && offer.answers.some(one => one.seat === seat))
       if (isMine || !offer || hasAnswered) return either(mine.main, theirs.main(active))
-      const canPay = RESOURCES.every(one => own.resources[one] >= offer.get[one])
+      const canPay = covers(own.resources, offer.get)
       const hasCards = game.players[seat].resource_cards > 0
       if (offer.type === 'offer') return [canPay ? theirs.offer(active) : theirs.main(active)]
       return [hasCards ? theirs.request(active) : theirs.main(active)]
@@ -325,7 +337,7 @@ export async function compareScreen(
   isFlat: boolean,
   play: ExpansionPlay | null
 ): Promise<string[]> {
-  const screen = await readPage(page)
+  const screen = await readPage(page, play?.screen.marks?.names ?? [])
   const { seat: me, own, public: game } = view
   const rivals = game.players.length - 1
   const faults: string[] = []
@@ -390,23 +402,29 @@ export async function compareScreen(
   if (play) {
     const { things, described, panel, strip } = play.screen
     if (isFlat) same('the expansion on the board', screen.things.sort(), things(game).sort())
+    const { marks } = play.screen
+    if (isFlat && marks) same('its marks', screen.marks.sort(), marks.of(game).sort())
     const colours = game.players.map(({ colour }) => t.status.player.colour[colour])
     same('the expansion in words', [...screen.more].sort(), described(game, colours).sort())
     if (!screen.status) faults.push('the expansion has no panel and no strip')
     else {
       const { isStrip, text } = screen.status
       const what = isStrip ? 'strip of the expansion' : 'panel of the expansion'
-      for (const part of isStrip ? strip(view) : panel(view, names, colours)) has(what, text, part)
+      for (const part of isStrip ? strip(view, names) : panel(view, names, colours))
+        has(what, text, part)
     }
   }
 
   same(
     'hand',
     screen.hand,
-    RESOURCES.map(one => ({
-      said: t.hand.held(one, own.resources[one]),
-      seen: `${t.game.resource[one]}${own.resources[one]}`,
-    }))
+    kindsOf(play?.rules)
+      // A good without cards takes no place.
+      .filter(one => one in own.resources)
+      .map(one => ({
+        said: t.hand.held(one, countOf(own.resources, one)),
+        seen: `${t.game.resource[one]}${countOf(own.resources, one)}`,
+      }))
   )
 
   const { player: say } = t.status
