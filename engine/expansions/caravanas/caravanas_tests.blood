@@ -222,6 +222,15 @@ test "CF-FAIR-5: a round moves the fair and pays the buildings there" {
     assert table(after) is .Fair { coins, hex, .. } && hex == 8 && coins == [0, 3, 5, 5]
 }
 
+test "R-WIN-5: who has the points when their turn begins wins before the fair moves" {
+    let state = at_fair(0)
+    nearly(mut state, 12)
+    assert state.public_points(0) == 12
+    state.phase = .Main { turn: Turn { number: 4, first: 0, active: 3, development_played: false, bought: NO_DEVELOPMENT }, dice: [3, 5], trade: Trade.none() }
+    let after = play(state, 3, .EndTurn, [])?
+    assert after.phase is .Finished { .. } && table(after) is .Fair { coins, hex, .. } && hex == 4 && coins == [0, 3, 3, 3]
+}
+
 test "CF-FAIR-6: a charter is a point, and each costs more" {
     let state = at_fair(40)
     assert state.public_points(0) == 2
@@ -672,6 +681,8 @@ test "R-WIN-3: the rider who wins with the first beacon leaves the second bundle
     let left: u8 = 0
     if table(after) is .CoastFires { bundles, .. } {
         for hex in edge_hexes(.Small, edge) { left += bundles[hex] }
+        // The hex with the lower number comes first (CF-FIRE-6).
+        assert bundles[1] == 0 && bundles[2] == 1
     }
     // With one point less the rider picks up both.
     assert (left == 1) == (have == 11) && (after.phase is .Finished { .. }) == (have == 11)

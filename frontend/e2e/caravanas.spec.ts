@@ -793,6 +793,26 @@ test.describe('when something goes wrong', () => {
     expect(handOf(game).wood).toBe(RICH)
   })
 
+  test('the clock camps for the guide, who hears that the time is over', async ({
+    api,
+    loginAs,
+  }) => {
+    const { game, page } = await play(api, loginAs, {
+      scenario: 'lanterns',
+      seconds: 60,
+      change: state => {
+        state.expansion.table.guide = 0
+        state.phase = phaseOf({ type: 'march', guide: 0, steps: 3, used: [] })
+      },
+    })
+    const [edge] = BOARD.corners[tableOf(game).caravan].edges
+    await put(page, confirm.lead, `edge-${edge}`)
+    await expect(button(page, text.prompt.march.camp)).toBeEnabled()
+    const heard = await hear(page)
+    runOut(game)
+    await expect.poll(async () => (await heard()).join(' ')).toContain(t.aloud.timeOver)
+  })
+
   test('the clock rolls a chronicle for the reader, who hears that it did', async ({
     api,
     loginAs,
@@ -972,6 +992,27 @@ test('the wagons leave the first workshop with the first turn, and do not hide i
   })
   await page.reload()
   await expect(board.locator('[data-thing^="wagon-"]')).toHaveCount(4)
+})
+
+test('a full wagon is told to deliver', async ({ api, loginAs }) => {
+  const { page } = await play(api, loginAs, {
+    scenario: 'workshops',
+    change: ({ expansion: { table } }) => {
+      const all = [...table.open, ...table.closed].filter(order => order.destination !== 0)
+      table.wagons[0].load = all.slice(0, 2)
+      table.open = all.slice(2, 5)
+      table.closed = all.slice(5) as Table['closed']
+    },
+  })
+  await button(page, text.act.open.workshops).click()
+  const sheet = page.getByRole('dialog', { name: text.act.titles.workshops })
+  await expect(sheet).toContainText(text.act.wagonFull)
+})
+
+test('with the truce alone, the strip of a phone has a name', async ({ api, loginAs }) => {
+  const { page } = await play(api, loginAs, { scenario: 'open_road', variants: { truce: true } })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(strip(page).getByText(text.scenarios.open_road.name)).toBeVisible()
 })
 
 test('a low window tells the guide how many steps are left', async ({ api, loginAs }) => {

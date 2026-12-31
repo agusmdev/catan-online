@@ -1065,6 +1065,8 @@ export interface CaravanasEventCaravanLed {
 /** The march ended (CF-LAN-6). Audience: `everyone`. */
 export interface CaravanasEventCaravanCamped {
   type: 'caravan_camped'
+  /** The guide. */
+  seat: Seat
   /** Where. */
   corner: Corner
 }

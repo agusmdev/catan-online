@@ -528,7 +528,9 @@ class Book implements Ledger {
       }
       case 'caravan_camped': {
         const { caravan } = this.table('lanterns')
-        return check('CF-LAN-6', event.corner === caravan, () => `it camps on ${event.corner}`)
+        const { guide } = this.table('lanterns')
+        const isRight = event.corner === caravan && event.seat === guide
+        return check('CF-LAN-6', isRight, () => `seat ${event.seat} camps on ${event.corner}`)
       }
       case 'ship_came':
         return this.shipCame(event)

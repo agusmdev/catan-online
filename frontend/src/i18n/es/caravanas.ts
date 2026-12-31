@@ -120,7 +120,7 @@ export const caravanas = (terms: Terms) => {
           'Una caravana vende faroles de pueblo en pueblo. Puja en secreto para guiarla y quédate con las ventas.',
         help: [
           'Desde la segunda ronda, antes de tirar todos pujan a la vez con 0 a 5 cartas. Solo paga quien gana.',
-          'Con igual número de cartas gana quien tiene menos puntos a la vista, y luego quien sigue en la mesa a quien guio la última vez.',
+          'Con igual número de cartas gana quien tiene menos puntos a la vista. Si siguen iguales, gana quien viene primero en la ronda después de quien guio la última vez; en la primera puja, desde quien abrió la partida.',
           'Quien gana guía la caravana, un paso por cada carta que pujó como máximo.',
           `Cuando la caravana llega a un edificio de otra persona, quien guía gana faroles: 1 por ${terms.settlement.a} y 2 por ${terms.city.a}. Tus edificios no compran.`,
           'Donde la caravana acampa, los hexágonos vecinos dan una carta más por edificio.',
@@ -147,7 +147,7 @@ export const caravanas = (terms: Terms) => {
         name: 'La ronda de los talleres',
         about: `Tu carro lleva encargos y empiedra tus ${terms.road.many}. Llega empedrando a cada taller.`,
         help: [
-          `Un taller es tuyo cuando lo toca ${terms.road.a} ${terms.road.agree('tuy')} ${terms.road.agree('empedrad')}: vale 1 punto. Si llegas a todos cierras la ronda y ganas 2 más.`,
+          `Unes un taller cuando lo toca ${terms.road.a} ${terms.road.agree('tuy')} ${terms.road.agree('empedrad')}: vale 1 punto, aunque otros también lo unan. Si los unes todos cierras la ronda y ganas 2 más.`,
           `Tu carro empiedra: donde esté parado, paga 4 monedas por ${terms.road.a} ${terms.road.agree('tuy')} que toque esa ${terms.corner.one}.`,
           'Las monedas salen de los encargos. Carga uno en el taller donde empieza y llévalo a su destino para cobrar. Caben 2.',
           `En cada turno tu carro tiene fuerza 8. Un paso cuesta 3 a campo abierto, 2 por ${terms.road.a} y 1 si está ${terms.road.agree('empedrad')}.`,
@@ -161,11 +161,11 @@ export const caravanas = (terms: Terms) => {
       chronicles: {
         name: 'Crónicas del viaje',
         about:
-          'Un mazo de 36 cartas reemplaza los dados. Cuando un número se repite, gira la rueda de sucesos.',
+          'Un mazo de 36 cartas reemplaza los dados. Si un número se repite antes del próximo 7, ocurre el suceso que marca la rueda. Con un 7 se baraja todo y se empieza de nuevo.',
       },
       truce: {
         name: 'Tregua con el último',
-        about: `A quien va último no le roban ni le hacen descartar con un 7, y el hexágono ${terms.robber.ofThe} todavía le da 1 carta.`,
+        about: `A quien tiene menos puntos a la vista, también si empata en eso, no le roban ni le hacen descartar con un 7. El hexágono ${terms.robber.ofThe} todavía le da 1 carta por edificio.`,
       },
       harbour_guild: {
         name: `Gremio de ${terms.port.many}`,
@@ -276,6 +276,7 @@ export const caravanas = (terms: Terms) => {
         `${plural(value, { one: 'Te falta', other: 'Te faltan' })} ${coins(value)}.`,
       missingFavours: (value: number) =>
         `${plural(value, { one: 'Te falta', other: 'Te faltan' })} ${favours(value)}.`,
+      wagonFull: 'Tu carro va lleno: entrega un encargo para cargar otro.',
       noOrderHere: 'Lleva el carro a un taller con un encargo abierto para cargarlo.',
       sell: (resource: ResourceCode, price: number) =>
         `Vender ${good(resource)} por ${coins(price)}`,

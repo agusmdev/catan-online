@@ -77,6 +77,7 @@ Everything here is asked and answered over HTTP (`/friends`). The socket only sa
 - **WS-HIDE-2** A rejected move uses no `seq`, changes no clock and reaches only the socket that sent it. Any trace of a failed `confirm_trade` would reveal a bluff (O-TRADE-10).
 - **WS-HIDE-3** With `delay_ms`, everything a spectator gets, snapshots included, is that old, and its times show the delayed moment. Until `delay_ms` after the start they get `not_found`.
 - **WS-HIDE-5** Only the games of rooms have spectators, and only if the host allowed them before the start (off by default). `delay_ms` is 60 000. A game has at most about 20. The host can stop them all or remove one at any time; then their socket gets `not_found` about `watch`. The setting, the count for the players and the names for the host come over HTTP, `/rooms/{id}/spectators`. For who has only the link, HTTP answers with the same delay, also about the end. So does the list of public rooms, `/rooms/public`, which gives everybody the code of a room that its host made public.
+- **WS-HIDE-6** A bid by the clock is a bid of no cards (CF-LAN-2), so for everybody but its own seat its `origin` is `player`, also in `recent`.
 - **WS-HIDE-4** A bot's delay does not depend on its hidden cards: choose it before the bot decides.
 
 ## Limits and closing

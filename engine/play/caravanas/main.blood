@@ -157,7 +157,7 @@ fn Book.hear_own(mut b: Book, event: engine.CaravanasEvent) fails { Broken } {
             b.lanterns[seat] += lanterns.to_u32()
             b.caravan = corner
         }
-        .CaravanCamped { corner } => must(corner == b.caravan, "BOOK: a camp elsewhere")?
+        .CaravanCamped { corner, .. } => must(corner == b.caravan, "BOOK: a camp elsewhere")?
         .ShipCame { hex, bundles, wrecked, beacon, gains } => {
             must(beacon == b.beacons[hex], "BOOK: another beacon burnt down")?
             must(wrecked == (beacon.is_none() && b.bundles[hex] < 2), "CF-FIRE-2: a wreck by the light, or none in the dark")?

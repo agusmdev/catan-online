@@ -1085,6 +1085,8 @@ class CaravanasEventCaravanLed(TypedDict):
 @with_config(_STRICT)
 class CaravanasEventCaravanCamped(TypedDict):
     type: Literal["caravan_camped"]
+    # The guide.
+    seat: Seat
     # Where.
     corner: Corner
 

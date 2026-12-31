@@ -1547,9 +1547,10 @@
       "type": "object",
       "properties": {
         "type": {"const": "caravan_camped"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "The guide."},
         "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
       },
-      "required": ["type", "corner"],
+      "required": ["type", "seat", "corner"],
       "additionalProperties": false
     },
     "CaravanasEventShipCame": {

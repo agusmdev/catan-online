@@ -1231,7 +1231,7 @@ pub enum CaravanasEvent {
     BidPlaced { seat: u8 }
     BidsOpened { counts: Vec<u8>, guide: Option<u8>, paid: ResourceCounts }
     CaravanLed { seat: u8, edge: u8, corner: u8, lanterns: u8 }
-    CaravanCamped { corner: u8 }
+    CaravanCamped { seat: u8, corner: u8 }
     ShipCame { hex: u8, bundles: u8, wrecked: bool, beacon: Option<u8>, gains: Vec<Gain> }
     RiderRecruited { seat: u8, edge: u8 }
     RiderRode { seat: u8, origin: u8, target: u8 }

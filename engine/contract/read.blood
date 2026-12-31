@@ -3154,10 +3154,12 @@ pub fn CaravanasEvent.read(mut r: Reader) -> CaravanasEvent fails { Bad } {
         return .CaravanLed { seat: v_seat, edge: v_edge, corner: v_corner, lanterns: v_lanterns }
     }
     if r.word("caravan_camped") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "corner")?
         let v_corner = r.count(0, 253)?.to_u8()
         r.close(o)?
-        return .CaravanCamped { corner: v_corner }
+        return .CaravanCamped { seat: v_seat, corner: v_corner }
     }
     if r.word("ship_came") {
         r.field(mut o, "hex")?

@@ -158,3 +158,49 @@ def _clock(table: Table) -> dict[str, float]:
     told = table.watch(0, table.players[0])["clocks"]
     (clock,) = [one for one in told["seats"] if one["seat"] == 0]
     return {**clock, "left_s": (clock["deadline"] - told["server_time"]) / 1000}
+
+
+def test_nobody_hears_that_the_clock_made_a_bid(
+    fast_server: LiveServer, db: Database, new_guest: Callable[..., Guest]
+) -> None:
+    """CF-LAN-2, WS-HIDE-6: a bid by the clock has no cards, and who still bids would
+    know it. Its own seat hears of the clock."""
+    examples = BACKEND_DIR.parent / "contracts/examples/engine/State"
+    state = json.loads((examples / "caravanas_lanterns_bid.json").read_text())
+    bids = state["phase"]["phase"]["phase"]["bids"]
+    seats = len(state["players"])
+    first, second = [bid["seat"] for bid in bids if bid["cards"] is None][:2]
+    guests = [new_guest() for _ in range(seats)]
+    with open_sockets(fast_server) as sockets:
+        for guest in guests:
+            socket = SocketClient(fast_server.base_url)
+            sockets.append(socket)
+            socket.hello(guest.session_id)
+        game_id = start_game(
+            db,
+            [guest.id for guest in guests],
+            state=state,
+            expansion=choice("lanterns", "chronicles"),
+            turn_seconds=60,
+        )
+        table = Table(game_id, sockets)
+        # Only the clock of the first runs out, as when the others were away for a while.
+        db.execute(
+            "UPDATE game_seats SET clock_deadline = clock_deadline - interval '60 s' "
+            "WHERE game_id = %s AND seat = %s",
+            (game_id, first),
+        )
+        db.execute(
+            "UPDATE games SET deadline = deadline - interval '60 s' WHERE id = %s",
+            (game_id,),
+        )
+        told = table.collect(1)
+        assert told[first]["origin"] == "timer"
+        others = {seat: one for seat, one in told.items() if seat != first}
+        assert {one["origin"] for one in others.values()} == {"player"}
+        # Nor does a page that comes back.
+        snapshot = table.watch(second, table.players[second])
+        assert snapshot["recent"][-1]["origin"] == "player"
+        assert table.watch(first, table.players[first])["recent"][-1]["origin"] == (
+            "timer"
+        )
