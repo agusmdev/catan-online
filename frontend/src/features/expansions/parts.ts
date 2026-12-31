@@ -7,6 +7,7 @@ import type {
   Seat,
 } from '@/lib/engine/contract'
 import type { Who } from '@/i18n/es/status'
+import type { RoomSettings } from '@/lib/socket/messages'
 import type { Density } from '@/lib/art'
 import type { Play } from '@/features/game/screen/table'
 
@@ -26,8 +27,12 @@ export interface Expansion<Type extends ExpansionType> {
   /** The options of the host, below the name of the expansion. */
   RoomOptions: ComponentType<{
     choice: Of<ExpansionChoice, Type>
+    /** People in the room: a choice for fewer is not possible. */
+    people: number
     onChange: (choice: Of<ExpansionChoice, Type>) => void
   }>
+  /** How many can play this choice. Without it, 3 to 6. */
+  players?(choice: Of<ExpansionChoice, Type>): readonly RoomSettings['players'][]
   /** The options in a few words, for the others. */
   summary(choice: Of<ExpansionChoice, Type>): string
   /** What a phase of the expansion asks of the reader, and what the others read. */

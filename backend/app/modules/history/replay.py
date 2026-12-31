@@ -95,6 +95,8 @@ class Replay:
         rules_version: int,
         steps: list[_Step],
         public_events: Sequence[Iterable[PublicEvent]],
+        *,
+        has_expansion: bool,
     ) -> None:
         self.rules_version = rules_version
         self._steps = steps
@@ -102,6 +104,7 @@ class Replay:
             self._view(0, None)["public"],
             public_events,
             self._view(self.last_seq, None)["public"],
+            self._points_after() if has_expansion else None,
         )
 
     @property
@@ -146,7 +149,23 @@ class Replay:
             )
         if steps[-1].state != _to_bytes(game.final_state.get_secret_value()):
             return None
-        return cls(game.rules_version, steps, public_events)
+        return cls(
+            game.rules_version,
+            steps,
+            public_events,
+            has_expansion=game.expansion is not None,
+        )
+
+    def _points_after(self) -> list[list[int]]:
+        """The points that everybody saw after each move. It asks the engine as often as
+        the replay did, so it takes the same breaks."""
+        points: list[list[int]] = []
+        for seq in range(1, len(self._steps)):
+            if seq % _MOVES_AT_ONCE == 0:
+                time.sleep(_BREAK_S)
+            players = self._view(seq, None)["public"]["players"]
+            points.append([player["public_points"] for player in players])
+        return points
 
     def steps(self, first: int, limit: int, seat: int | None) -> Iterator[bytes]:
         """What this viewer saw, or would have seen: their own view and events only.

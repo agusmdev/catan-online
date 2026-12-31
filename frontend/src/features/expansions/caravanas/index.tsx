@@ -18,6 +18,7 @@ export const caravanas: Expansion<'caravanas'> = {
     variants: { chronicles: false, gentle_robber: false, harbour_guild: false },
   },
   RoomOptions,
+  players: ({ scenario }) => (scenario === 'duel' ? [2] : [3, 4, 5, 6]),
   summary: ({ scenario }) => text.scenarios[scenario].name,
   prompt({ phase }, { names, me, view }) {
     const prompt = text.prompt

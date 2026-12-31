@@ -185,7 +185,7 @@ def to_room(game: Game, connected: AbstractSet[uuid.UUID]) -> Room:
         "settings": {
             "board": game.board,
             "expansion": game.expansion,
-            "players": cast("Literal[3, 4, 5, 6]", game.players),
+            "players": cast("Literal[2, 3, 4, 5, 6]", game.players),
             "turn_seconds": game.turn_seconds,
             "bots": game.bots.value if game.bots else None,
         },

@@ -633,10 +633,10 @@
     }
   },
   {
-    "why": "a room for two (R-COMP-1)",
+    "why": "a room for one",
     "from": "ServerMessage/room.waiting.json",
     "at": "/room/settings/players",
-    "set": 2
+    "set": 1
   },
   {
     "why": "a turn timer of 5 seconds",
