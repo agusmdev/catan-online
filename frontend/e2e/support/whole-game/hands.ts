@@ -37,16 +37,24 @@ export const named = (scope: Page | Locator, name: string) =>
   scope.getByRole('button', { name, exact: true })
 export const inBar = (page: Page) => page.getByRole('group', { name: actions.label, exact: true })
 
+/** Waits until a button takes a press. What it opens has come or gone by then too. */
+export const settled = (target: Locator) =>
+  expect
+    .poll(
+      () =>
+        target.evaluate(
+          button => !button.matches(':disabled') && !button.closest('[aria-disabled="true"]')
+        ),
+      { timeout: PATIENCE, intervals: [50] }
+    )
+    .toBe(true)
+
 /**
  * Presses once, as a person does who sees the button. One that has just changed takes no press for half
  * a second and says so (features/game/settle.ts): nobody can mean it yet, so they are not that fast.
  */
 export async function press({ page, touch }: Hands, target: Locator, sends = false) {
-  const isReady = () =>
-    target.evaluate(
-      button => !button.matches(':disabled') && !button.closest('[aria-disabled="true"]')
-    )
-  await expect.poll(isReady, { timeout: PATIENCE, intervals: [50] }).toBe(true)
+  await settled(target)
   if (!sends) return touch ? target.tap() : target.click()
   // Two presses, the second wherever the page is by then: that is the point of it.
   if (!touch) return target.dblclick()

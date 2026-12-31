@@ -7,7 +7,7 @@ import type { GameEvent, Move, PublicView, Seat, SeatView } from '../../../../sr
 import { expect, type Locator, type Page } from '../../../fixtures'
 import { GOODS, NONE, placeName } from '../board'
 import type { Choice, ExpansionPlay, ExpansionScreen, Fact, Who } from '../expansion'
-import { inBar, named, openShop, placeAt, press, send, type Hands } from '../hands'
+import { inBar, named, openShop, placeAt, press, send, settled, type Hands } from '../hands'
 import {
   ATTACK_DAY,
   citiesOf,
@@ -60,6 +60,8 @@ async function openPanel(hands: Hands, title: string, button: Locator) {
   const panel = page
     .getByRole('dialog', { name: title, exact: true })
     .or(page.getByRole('region', { name: title, exact: true }))
+  // On a wide table one that was open steps aside for the robber, and comes back with the buttons.
+  await settled(named(inBar(page), words.cities.button))
   if (!(await panel.isVisible())) await press(hands, button)
   await expect(panel).toBeVisible()
   return panel
