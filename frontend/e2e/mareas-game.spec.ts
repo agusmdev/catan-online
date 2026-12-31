@@ -250,6 +250,9 @@ test('two people play Mareas by hand, with two bots', async ({ api, loginAs }) =
   await desk.getByLabel(text.scenario).selectOption(SCENARIO)
   const { name } = text.scenarios[SCENARIO]
   await expect(phone.getByText(`${text.name}: ${name}`)).toBeVisible()
+  if (FOLDER)
+    for (const [who, page] of [desk, phone].entries())
+      await page.screenshot({ path: `${FOLDER}/0000-room-${who}.png`, fullPage: true })
   const headers = authHeaders(ana)
   await api.put(`/rooms/${room_id}/seats/2/bot`, { headers, data: {} })
   await api.put(`/rooms/${room_id}/seats/3/bot`, { headers, data: {} })
