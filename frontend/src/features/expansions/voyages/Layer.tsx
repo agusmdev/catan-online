@@ -2,9 +2,9 @@ import type { ReactNode } from 'react'
 import { layoutOf, type Point } from '@/features/board/geometry'
 import { boardStyle, Sprite, UNIT } from '@/features/board/Sprite'
 import { BOARD_ART, pictureUrl, type Density, type SpriteName } from '@/lib/art'
-import type { Hex, PublicView, VoyagesGame } from '@/lib/engine/contract'
+import type { PublicView } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
-import { leavingRaider, leavingShip } from './pieces'
+import { leavingRaider, leavingShip, onSea } from './pieces'
 import { SignOnHex } from './SignOnHex'
 
 const ART = BOARD_ART.voyages
@@ -35,16 +35,8 @@ function At({
   )
 }
 
-/** Everything that stands on a sea hex: ships in the order of the seats, and raiders. */
-export function onSea({ players, raiders }: VoyagesGame, hex: Hex) {
-  const ships = players.flatMap((player, seat) =>
-    player.ships.flatMap((ship, number) => (ship.hex === hex ? [{ seat, number, ship }] : []))
-  )
-  return { ships, raider: raiders.indexOf(hex) }
-}
-
 /** Where each ship of a hex goes, by how many share it. */
-export function shipSpots(count: number, withRaider: boolean): readonly Spot[] {
+function shipSpots(count: number, withRaider: boolean): readonly Spot[] {
   const places = withRaider ? ART.shipsUnderRaider : ART.ships
   return places[String(count) as keyof typeof places] ?? []
 }

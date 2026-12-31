@@ -9,10 +9,13 @@ The deck of `voyager` has three holds in a row. A thing of the cargo stands with
 
 `cargo_settlers` takes two holds: it stands in the middle between them, at x = -0.0125 (1 and 2) or -0.0975 (2 and 3).
 A ship has two holds, and three for a friend of the Oskani: fill them from 1 to 3.
+
+Each is also built for the low level, with fewer sides and the same outline: `few` says how many. The pieces of a player also have the plain blocks that the outline in the game goes around: `m.solid`, as in ../pieces.
 """
 import math
 
-from mesh import Part, ball, box, lathe, tube
+import mesh
+from mesh import LEVEL, Part, box
 from shapes import TAU, Piece, beam, extrude, hull, sheet, shell
 
 DECK = 0.066
@@ -20,7 +23,39 @@ HOLDS = [(0.030, -0.018, DECK), (-0.055, -0.018, DECK), (-0.140, -0.018, DECK)]
 PLAYER_HULL = ("player_hull", "player_beam", "player_beam", "player_deck")
 
 
+def few(count, least=3):
+    """How many sides or fields, on the level that is being built."""
+    return max(least, round(count * 0.55)) if LEVEL["low"] else count
+
+
+def lathe(profile, n, *rest, **more):
+    return mesh.lathe(profile, few(n, 4), *rest, **more)
+
+
+def tube(path, radii, n, *rest, **more):
+    return mesh.tube(path, radii, few(n), *rest, **more)
+
+
+def ball(*sizes, detail, **more):
+    return mesh.ball(*sizes, detail=1 if LEVEL["low"] else detail, **more)
+
+
 # ---------------------------------------------------------------- pieces of a player
+
+def upright(m, x0, x1, z0, z1, near, far):
+    m.solid([(x0, z0), (x1, z0), (x1, z1), (x0, z1)], near, far)
+
+
+def bar(m, a, b, thick, count):
+    """The blocks along a beam from a up to b that also goes in depth: `count` short ones, or one would be a wall."""
+    long = math.hypot(b[0] - a[0], b[2] - a[2])
+    nx, nz = (b[2] - a[2]) / long * thick / 2, -(b[0] - a[0]) / long * thick / 2
+    at = lambda k: tuple(p + (q - p) * k / count for p, q in zip(a, b))
+    for k in range(count):
+        p, q = at(k), at(k + 1)
+        m.solid([(p[0] + nx, p[2] + nz), (q[0] + nx, q[2] + nz), (q[0] - nx, q[2] - nz), (p[0] - nx, p[2] - nz)],
+                min(p[1], q[1]) - thick / 2, max(p[1], q[1]) + thick / 2)
+
 
 def wharf():
     """A small boathouse, a landing stage on piles and a tall derrick. Its outline is a gable with an arm beside
@@ -28,14 +63,17 @@ def wharf():
     m = Piece()
     # the stage
     m.put(box(0.300, 0.330, 0.030, "player_deck", z=0.052), 0.105, -0.030)
-    for i in range(7):  # planks, a little uneven, that stick out to the front
+    if LEVEL["low"]:
+        m.put(box(0.292, 0.344, 0.014, "player_beam", z=0.080), 0.1015, -0.028)
+    for i in range(0 if LEVEL["low"] else 7):  # planks, a little uneven, that stick out to the front
         x = -0.026 + i * 0.0425
         m.put(box(0.0375, 0.338 + 0.012 * (i % 2), 0.014, "player_beam", z=0.080), x, -0.028)
     for x in (-0.028, 0.105, 0.236):
         for y in (-0.176, 0.116):
             m.put(lathe([(0.018, 0), (0.017, 0.070)], 6, "player_dark"), x, y)
     for x in (0.105, 0.236):  # mooring posts at the edge of the water
-        m.put(lathe([(0.018, 0.06), (0.018, 0.128), (0.025, 0.134), (0.022, 0.150), (0, 0.156)], 7, "player_beam"), x, -0.180)
+        post = [(0.020, 0.06), (0.024, 0.148), (0, 0.156)] if LEVEL["low"] else [(0.018, 0.06), (0.018, 0.128), (0.025, 0.134), (0.022, 0.150), (0, 0.156)]
+        m.put(lathe(post, 7, "player_beam"), x, -0.180)
     # the boathouse: gable to the player, marks on both slopes
     x, w, d, h, rise = -0.128, 0.196, 0.262, 0.150, 0.150
     y0, y1 = -0.118, -0.118 + d
@@ -68,6 +106,12 @@ def wharf():
     wheel = Part().put(tube([(0, -0.017, 0), (0, 0.017, 0)], 0.062, 10, "player_beam", ends="player_wall"))  # the winch
     m.put(wheel, mast[0], mast[1] - 0.036, 0.168)
     m.put(tube([(mast[0], mast[1] - 0.062, 0.168), (mast[0], mast[1] - 0.040, 0.168)], 0.016, 6, "player_dark", ends="player_dark"))
+    upright(m, -0.045, 0.256, 0, 0.094, -0.200, 0.135)
+    m.solid([(x - w / 2, 0), (x + w / 2, 0), (x + w / 2, h), (x, h + rise), (x - w / 2, h)], y0, y1)
+    m.solid([(x - 0.130, 0.132), (x + 0.130, 0.132), (x + 0.130, 0.146), (x, 0.332), (x - 0.130, 0.146)], y0 - slope, y1 + slope)
+    upright(m, 0.053, 0.097, 0.09, 0.454, 0.030, 0.074)
+    bar(m, (0.082, 0.046, 0.170), tip, 0.036, 3)
+    upright(m, tip[0] - 0.044, tip[0] + 0.036, 0.213, 0.290, tip[1] - 0.037, tip[1] + 0.037)
     return m
 
 
@@ -88,27 +132,40 @@ def voyager():
         z = foot + (head - foot) * v + 0.036 * (1 - u) * (v - 0.25)
         return (x, my - 0.012 - 0.034 * math.sin(math.pi * u) * math.sin(math.pi * (0.15 + 0.8 * v)), z)
     middle = ((sail(0, 0.5)[0] + mx) / 2, (foot + head) / 2 + 0.004)
-    sheet(sail, 6, 4, "player", 0.012, "player_wall", marks=lambda q: (q.x - middle[0], q.z - middle[1]), part=m)
+    sheet(sail, few(6), few(4), "player", 0.012, "player_wall", marks=lambda q: (q.x - middle[0], q.z - middle[1]), part=m)
     a, b = sail(0, 0), sail(1, 0)
     m.put(tube([(a[0] - 0.012, a[1] + 0.006, a[2] - 0.004), (b[0] + 0.02, b[1] + 0.006, b[2] - 0.004)], 0.0095, 5, "player_beam", ends="player_beam"))
     a, b = sail(0, 1), sail(1, 1)
     m.put(tube([(a[0] - 0.014, a[1] + 0.006, a[2] + 0.004), (b[0] + 0.02, b[1] + 0.006, b[2] + 0.002)], 0.0095, 5, "player_beam", ends="player_beam"))
     m.put(tube([(mx, my, 0.385), (0.194, 0, 0.182)], 0.0042, 3, "player_beam"))
     m.add([(mx + 0.004, my, 0.414), (mx + 0.004, my, 0.384), (mx + 0.074, my - 0.004, 0.396)], [(0, 1, 2), (2, 1, 0)], "player")
+    # The hull is a lens from above, so its blocks get narrower to both ends: x, half of its width and height there. They
+    # are lower than the rail, and that of the sail begins above its foot, or their lines would fill the hold between them.
+    ribs = [(-0.206, 0.030, 0.120), (-0.160, 0.066, 0.100), (-0.090, 0.095, 0.086), (0.090, 0.095, 0.086), (0.160, 0.066, 0.100), (0.206, 0.030, 0.120)]
+    for (x0, w0, h0), (x1, w1, h1) in zip(ribs, ribs[1:]):
+        wide = max(w0, w1) if min(w0, w1) > 0.09 else (w0 + w1) / 2 + 0.006
+        m.solid([(x0, 0), (x1, 0), (x1, h1), (x0, h0)], -wide, wide)
+    bar(m, (0.176, 0, 0.112), (0.201, 0, 0.198), 0.026, 1)
+    m.solid([(-0.172, 0.212), (0.112, 0.222), (0.112, 0.384), (-0.108, 0.412)], my - 0.052, my + 0.008)
     return m
 
 
 def crew_marker():
     """One of a crew: a broad hat, a long coat, and an oar as tall as they are."""
-    m = Piece()
-    m.put(lathe([(0.049, 0), (0.049, 0.010), (0.040, 0.014), (0, 0.014)], 12, "player_wall"), -0.008, 0)
+    m, low = Piece(), LEVEL["low"]
+    foot = [(0.049, 0), (0.047, 0.012), (0, 0.014)] if low else [(0.049, 0), (0.049, 0.010), (0.040, 0.014), (0, 0.014)]
+    m.put(lathe(foot, 12, "player_wall"), -0.008, 0)
     m.put(lathe([(0.038, 0.010), (0.031, 0.060), (0.026, 0.074), (0.034, 0.108), (0.026, 0.124), (0.012, 0.130)], 10, ["player_wall", "player_wall", "player_beam", "player", "player"], oval=0.82), -0.010, 0)
     m.put(ball(0.0215, 0.0215, 0.024, "player_wall", detail=2), -0.010, -0.002, 0.145)
     m.put(lathe([(0.021, 0.158), (0.041, 0.153), (0.041, 0.160), (0.024, 0.166), (0.020, 0.183), (0, 0.188)], 11, ["player_dark", "player_beam", "player", "player", "player"]), -0.010, 0)
-    m.put(tube([(-0.036, -0.004, 0.112), (-0.046, -0.022, 0.080), (-0.024, -0.034, 0.068)], [0.0125, 0.0115, 0.010], 5, "player_beam", ends="player_beam"))
-    m.put(tube([(0.018, -0.004, 0.112), (0.034, -0.020, 0.096), (0.045, -0.014, 0.112)], [0.0125, 0.0115, 0.010], 5, "player_beam", ends="player_beam"))
+    if not low:  # the arms are a pixel there
+        m.put(tube([(-0.036, -0.004, 0.112), (-0.046, -0.022, 0.080), (-0.024, -0.034, 0.068)], [0.0125, 0.0115, 0.010], 5, "player_beam", ends="player_beam"))
+        m.put(tube([(0.018, -0.004, 0.112), (0.034, -0.020, 0.096), (0.045, -0.014, 0.112)], [0.0125, 0.0115, 0.010], 5, "player_beam", ends="player_beam"))
     m.put(tube([(0.045, -0.012, 0.0), (0.045, -0.012, 0.150)], 0.0062, 5, "player_beam"))
     m.put(box(0.028, 0.009, 0.062, "player", taper=0.72), 0.045, -0.012, 0.138)
+    m.solid([(-0.052, 0), (0.034, 0), (0.026, 0.128), (-0.046, 0.128)], -0.036, 0.036)
+    m.solid([(-0.034, 0.120), (0.014, 0.120), (0.031, 0.153), (0.031, 0.162), (0.010, 0.188), (-0.030, 0.188), (-0.051, 0.162), (-0.051, 0.153)], -0.040, 0.040)
+    upright(m, 0.030, 0.060, 0, 0.200, -0.019, -0.005)
     return m
 
 
@@ -227,7 +284,7 @@ def raider():
             belly = 0.020 * math.sin(math.pi * u) * (1 - 0.5 * v)
             return (at(z) + s * 0.90, -0.016 - s * 0.36 - belly, z)
         holes = ((1, 1), (4, 2)) if i == 0 else ((4, 1), (2, 2), (5, 0))
-        sheet(sail, 6, 4, ("rag2", "rag")[i], 0.006, ("rag2", "rag")[i], holes=holes, part=part)
+        sheet(sail, 6, few(4), ("rag2", "rag")[i], 0.006, ("rag2", "rag")[i], holes=() if LEVEL["low"] else holes, part=part)
         a, b = sail(0, 1), sail(1, 1)
         grow = lambda p, q, k: tuple(m + (n - m) * k for m, n in zip(p, q))
         part.put(tube([grow(a, b, -0.10), grow(a, b, 1.10)], 0.0085, 4, "beam", ends="beam"))

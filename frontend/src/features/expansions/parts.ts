@@ -31,6 +31,7 @@ import type { TableCamera } from '@/features/board3d/camera'
 import type { Level } from '@/features/board3d/level'
 import type { Lifts } from '@/features/board3d/lift'
 import type { Models } from '@/features/board3d/models'
+import type { Terrain } from '@/features/board3d/palette'
 import type { Spot } from '@/features/board3d/world'
 import type { Play } from '@/features/game/screen/table'
 
@@ -183,6 +184,13 @@ export interface Scene3D {
   stage?(board: Board): Stage3D
   /** Like `Ghost`, for all places at once. The marks on the ground are there already. */
   Ghost: ComponentType<Ghost3DProps>
+  /** Whether this piece goes in place of the settlement on its corner, which then makes room for it. */
+  replaces?(piece: string): boolean
+  /**
+   * Terrains that this board shows in the plain shape of the low level, on every level. Of so many
+   * hexes each is small on the screen, and all of them with every tree cost more than docs/ART3D.md allows.
+   */
+  plain?(board: Board): readonly Terrain[]
 }
 export interface Stage3D {
   /** The models of the water and of the rim. The shore is up to the `Layer`. */

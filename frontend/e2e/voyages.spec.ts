@@ -172,6 +172,34 @@ test('a ship sails to the hex that the player chooses', async ({ page }) => {
   await expect.poll(() => lastMove(page)).toEqual({ type: 'sail', ship: 1, hex: 28 })
 })
 
+test.describe('on the 3D table', () => {
+  test.use({ boardView: 'low', viewport: { width: 390, height: 844 } })
+
+  test('a player builds a ship', async ({ page }) => {
+    test.setTimeout(150_000)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const view = viewOf(2)
+    // With the ore that they hold. The engine refuses a view that miscounts the hand.
+    Object.assign(view.own.resources, { wood: 1, wool: 1 })
+    Object.assign(view.public.players[view.seat], { resource_cards: 3 })
+    await open(page, view)
+    // Nothing is offered yet, so the flat board makes room as soon as the table is laid.
+    await expect(page.locator('canvas')).toBeVisible({ timeout: 90_000 })
+    await page.getByRole('button', { name: t.game.screen.actions.build }).click()
+    const { ship, name } = text.piece
+    await page
+      .getByRole('button', { name: t.hand.buy.offerNamed(ship.confirm, name.ship), exact: true })
+      .click()
+    await expect(page.getByText(ship.ask)).toBeVisible()
+    await choose(page, 'hex-7')
+    await page.getByRole('button', { name: t.placing.here(ship.confirm) }).click()
+    await expect.poll(() => lastMove(page)).toEqual({ type: 'build_ship', hex: 7 })
+    // This game has no robber, and the table does not speak of one.
+    const board = page.getByRole('region', { name: t.board.label })
+    await expect(board).not.toContainText(t.board.description.blocked(''))
+  })
+})
+
 test('the panel for building has what this game has, and says what a piece needs', async ({
   page,
 }) => {

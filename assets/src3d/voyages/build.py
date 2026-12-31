@@ -4,6 +4,7 @@ pieces.py has what is moved by hand and the three holds of the ship, homes.py wh
 it stands, grounds.py the painted ground and brushes.py the paints. The carving tools, the trees and the stones are those of
 terrain_a, so that both look like the work of the same hands.
 """
+import json
 import math
 import sys
 from functools import partial
@@ -26,6 +27,7 @@ from pieces import PIECES
 bake.MARGIN = 4  # px at 2048. Thousands of small faces: wider gaps would take three quarters of the atlas
 noise.seed_set(1)  # without it wobble() of terrain_a gives another shape in each run
 PAINTS, MESHES = {}, {}
+OUTLINES = bake.SRC3D.parents[1] / "frontend/src/features/board3d/outlines.voyages.json"
 ROUND = {"leaves", "leaves2", "orchard", "turf", "cabbage", "herb", "heather", "scrub", "mist", "mist_low"}  # smooth; all the rest is cut
 # Pixels of the atlas: the calm ground needs few, what a player looks at from close by needs many.
 DETAIL = {"ground": 0.62, "chart": 1.0, "piece": 1.0, "wharf": 1.5, "voyager": 1.5, "crew_marker": 1.8, "raider": 1.35, "cargo": 1.9, "mist_bank": 0.7, "willow": 0.8, "crag": 0.9, "bush": 0.9, "rock": 0.9,
@@ -85,11 +87,23 @@ def tile(which, low=False):
         place(part, getattr(part, "name", "piece"), where, tint)
 
 
-def piece(which):
-    place(PIECES[which](), which)
+def piece(which, low=False):
+    LEVEL["low"] = low
+    made = PIECES[which]()
+    LEVEL["low"] = False
+    place(made, which)
 
 
-models = {name: partial(piece, name) for name in PIECES}
+def outlines():
+    """The blocks of the pieces of a player as three.js has it: Y up, Z towards the player."""
+    solids = {name: getattr(make(), "solids", None) for name, make in PIECES.items()}
+    return {name: [dict(front=[[round(c, 4) for c in p] for p in front], z=[round(-far, 4), round(-near, 4)]) for front, near, far in blocks]
+            for name, blocks in solids.items() if blocks}
+
+
+if "--only" not in sys.argv:
+    OUTLINES.write_text(json.dumps(outlines(), separators=(",", ":")) + "\n")
+models = {name + tail: partial(piece, name, bool(tail)) for name in PIECES for tail in ("", "_low")}
 for name in tiles.TILES:
     models[name] = partial(tile, name)
     models[name + "_low"] = partial(tile, name, True)

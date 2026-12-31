@@ -2,8 +2,8 @@
  * The outline of the pieces: a dark line, and a pale one around it. Together they part the colour of a
  * player from every land, by day and by night, also for people who see few colours.
  *
- * It goes around the plain blocks that a piece is made of (outlines.json, which assets/src3d/pieces
- * writes with the models). Each block is drawn a little larger and from inside, with its corners where
+ * It goes around the plain blocks that a piece is made of (outlines*.json, which the scripts in
+ * assets/src3d write with the models, one file for each family). Each block is drawn a little larger and from inside, with its corners where
  * its moved sides meet, so no corner is open or frayed.
  */
 import {
@@ -19,9 +19,11 @@ import {
   type Material,
 } from 'three'
 import { sameMaterial } from './materials'
-import outlines from './outlines.json'
+import base from './outlines.json'
+import voyages from './outlines.voyages.json'
 import { shared } from './shared'
 
+const outlines = { ...base, ...voyages }
 type Outlined = keyof typeof outlines
 type Pair = readonly number[]
 interface Block {
@@ -41,9 +43,17 @@ const FOOT = 0.03
 
 /**
  * No line runs over a piece of its own kind, so a castle is one shape and not a heap of blocks. A road
- * and a house have different bits: the line of the house shows on the road that leads to it.
+ * and a house have different bits: the line of the house shows on the road that leads to it, and that
+ * of a ship on the wharf behind it.
  */
-const BITS: Record<Outlined, number> = { settlement: 1, city: 1, road: 2 }
+const BITS: Record<Outlined, number> = {
+  settlement: 1,
+  city: 1,
+  wharf: 1,
+  road: 2,
+  voyager: 4,
+  crew_marker: 8,
+}
 
 export const isOutlined = (node: string): node is Outlined & string => node in outlines
 

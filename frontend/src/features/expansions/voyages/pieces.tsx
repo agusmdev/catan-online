@@ -6,9 +6,11 @@ import type { Density, IconName, SpriteName } from '@/lib/art'
 import {
   RESOURCE_VALUES,
   type Colour,
+  type Hex,
   type PublicView,
   type Resource,
   type VoyagesCargo,
+  type VoyagesGame,
   type VoyagesGoods,
   type VoyagesMove,
 } from '@/lib/engine/contract'
@@ -213,9 +215,25 @@ function offers(view: View): PieceOffer[] {
   ]
 }
 
+/** Everything that stands on a sea hex: ships in the order of the seats, and raiders. */
+export function onSea({ players, raiders }: VoyagesGame, hex: Hex) {
+  const ships = players.flatMap((player, seat) =>
+    player.ships.flatMap((ship, number) => (ship.hex === hex ? [{ seat, number, ship }] : []))
+  )
+  return { ships, raider: raiders.indexOf(hex) }
+}
+
+/** What goes on an offered place, by its name in the 3D models, or null when it is there already. */
+export function ghostPiece({ at, piece }: PieceSpot) {
+  const [name] = split(piece)
+  if (at === 'corner') return name === 'fleet' || name === 'landing' ? 'settlement' : 'wharf'
+  if (name === 'raider' || name === 'raider-or-hiding') return 'raider'
+  return name === 'ship' || name === 'first-ship' || name === 'sail' ? 'voyager' : null
+}
+
 /** The piece as it will stand. To load shows nothing: the ship is there already. */
 function Ghost({
-  spot: { at, id, piece },
+  spot,
   view,
   colour,
   density,
@@ -225,23 +243,19 @@ function Ghost({
   colour: Colour
   density: Density
 }) {
-  const [name] = split(piece)
   const { cornerPoints, hexCentres } = layoutOf(view.board)
+  const piece = ghostPiece(spot)
   const sprite: SpriteName | null =
-    at === 'corner'
-      ? name === 'fleet' || name === 'landing'
-        ? `pieces/settlement-${colour}`
-        : `voyages/wharf-${colour}`
-      : name === 'raider' || name === 'raider-or-hiding'
+    piece === 'settlement'
+      ? `pieces/settlement-${colour}`
+      : piece === 'raider'
         ? 'voyages/raider'
-        : name === 'ship' || name === 'first-ship' || name === 'sail'
-          ? `voyages/voyager-${colour}`
-          : null
+        : piece && `voyages/${piece}-${colour}`
   return (
     sprite && (
       <Sprite
         name={sprite}
-        {...(at === 'corner' ? cornerPoints : hexCentres)[id]}
+        {...(spot.at === 'corner' ? cornerPoints : hexCentres)[spot.id]}
         density={density}
       />
     )
