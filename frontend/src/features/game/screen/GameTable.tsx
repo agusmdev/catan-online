@@ -221,6 +221,12 @@ export function Table({
     setSheet(null)
     setTrading(null)
   }
+  // What was bought in the shop may ask for a place at once, and the board is behind that sheet.
+  const [wasPlacing, setWasPlacing] = useState(false)
+  if ((placing.piece !== null) !== wasPlacing) {
+    setWasPlacing(!wasPlacing)
+    if (!wasPlacing && sheet === 'build') setSheet(null)
+  }
   const isTrading = trading === 'new' || (trading === 'open' && hasOpenTrades(view))
   const isMaking = trading === 'new'
   const asked = play && askedTask(play)
