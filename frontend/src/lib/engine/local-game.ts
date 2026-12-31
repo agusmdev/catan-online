@@ -15,7 +15,10 @@ import type {
   ViewOk,
   Viewer,
 } from './contract'
-import type { Engine, EngineFailure } from './engine'
+import type { Engine, EngineExport, EngineFailure } from './engine'
+
+/** An engine from `loadLocalEngine`. */
+export type LocalEngine = Engine<EngineExport>
 
 /** Bytes that each call needs (NewEntropy and ApplyEntropy in the contract). */
 const NEW_BYTES = 192
@@ -28,7 +31,7 @@ export function entropy(bytes: number): string {
 }
 
 export function newGame(
-  engine: Engine,
+  engine: LocalEngine,
   config: Config,
   random = entropy(NEW_BYTES)
 ): NewOk | EngineFailure {
@@ -36,7 +39,7 @@ export function newGame(
 }
 
 export function applyMove(
-  engine: Engine,
+  engine: LocalEngine,
   state: State,
   seat: Seat,
   move: Move,
@@ -46,6 +49,6 @@ export function applyMove(
   return engine.call<ApplyOk>('engine_apply', input)
 }
 
-export function viewOf(engine: Engine, state: State, viewer: Viewer): ViewOk | EngineFailure {
+export function viewOf(engine: LocalEngine, state: State, viewer: Viewer): ViewOk | EngineFailure {
   return engine.call<ViewOk>('engine_view', { state, viewer } satisfies ViewInput)
 }

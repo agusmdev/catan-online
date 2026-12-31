@@ -1,0 +1,20 @@
+/// The rules engine for a whole game in the browser, which is the tutorial: the exports of engine.blood without
+/// `engine_bot`, which only the server calls.
+namespace local
+
+@export("engine_new")
+pub fn export_new(input: [u8], mut out: [u8]) -> u64 { deliver(engine.answer_new(input), mut out) }
+
+@export("engine_apply")
+pub fn export_apply(input: [u8], mut out: [u8]) -> u64 { deliver(engine.answer_apply(input), mut out) }
+
+@export("engine_view")
+pub fn export_view(input: [u8], mut out: [u8]) -> u64 { deliver(engine.answer_view(input), mut out) }
+
+@export("engine_legal")
+pub fn export_legal(input: [u8], mut out: [u8]) -> u64 { deliver(engine.answer_legal(input), mut out) }
+
+priv fn deliver(answer: std.bytes.Bytes, mut out: [u8]) -> u64 {
+    let _ = std.slice.copy_bytes(mut out, answer)
+    answer.len()
+}

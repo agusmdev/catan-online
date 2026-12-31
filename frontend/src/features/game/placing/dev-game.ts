@@ -10,8 +10,7 @@ import {
   type SeatView,
   type State,
 } from '@/lib/engine/contract'
-import type { Engine } from '@/lib/engine/engine'
-import { applyMove, newGame, viewOf } from '@/lib/engine/local-game'
+import { applyMove, newGame, viewOf, type LocalEngine } from '@/lib/engine/local-game'
 
 export const YOU: Seat = 0
 export const MOMENTS = ['setup', 'main', 'free', 'free_one', 'free_none', 'robber'] as const
@@ -35,7 +34,7 @@ const hex = (bytes: number, random: () => number) =>
       .padStart(2, '0')
   ).join('')
 
-export function seatView(engine: Engine, state: State, seat: Seat = YOU): SeatView {
+export function seatView(engine: LocalEngine, state: State, seat: Seat = YOU): SeatView {
   const result = viewOf(engine, state, { type: 'seat', seat })
   if (result.type !== 'ok' || result.view.type !== 'seat') throw new Error('engine: no view')
   return result.view
@@ -43,7 +42,7 @@ export function seatView(engine: Engine, state: State, seat: Seat = YOU): SeatVi
 
 /** The state after a move, or the engine's error code. */
 export function play(
-  engine: Engine,
+  engine: LocalEngine,
   state: State,
   seat: Seat,
   move: Move,
@@ -53,14 +52,19 @@ export function play(
   return result.type === 'ok' ? result.state : result.error.code
 }
 
-export function movesOf(engine: Engine, state: State, seat: Seat) {
+export function movesOf(engine: LocalEngine, state: State, seat: Seat) {
   const result = engine.legal(seatView(engine, state, seat))
   if (result.type !== 'ok') throw new Error('engine: no legal moves')
   return result.legal
 }
 
 /** One move of whoever must act: mostly building, so that the board fills up. */
-export function playOne(engine: Engine, state: State, seat: Seat, random: () => number): State {
+export function playOne(
+  engine: LocalEngine,
+  state: State,
+  seat: Seat,
+  random: () => number
+): State {
   const { moves, default: fallback } = movesOf(engine, state, seat)
   const builds = moves.filter(({ type }) => /^(place_|build_|buy_|move_robber|steal)/.test(type))
   const move = builds.length > 0 ? builds[Math.floor(random() * builds.length)] : fallback
@@ -70,10 +74,11 @@ export function playOne(engine: Engine, state: State, seat: Seat, random: () => 
   return next
 }
 
-export const mustAct = (engine: Engine, state: State) => seatView(engine, state).public.must_act
+export const mustAct = (engine: LocalEngine, state: State) =>
+  seatView(engine, state).public.must_act
 
 /** Whether seat 0 is at this moment, after `prepare`. */
-function isAt(engine: Engine, state: State, moment: Moment): boolean {
+function isAt(engine: LocalEngine, state: State, moment: Moment): boolean {
   const view = seatView(engine, state)
   const { phase, must_act } = view.public
   if (!must_act.includes(YOU)) return false
@@ -97,7 +102,12 @@ function deal(state: State, most: number): State {
   return next
 }
 
-function prepare(engine: Engine, state: State, moment: Moment, random: () => number): State | null {
+function prepare(
+  engine: LocalEngine,
+  state: State,
+  moment: Moment,
+  random: () => number
+): State | null {
   if (moment === 'setup' || moment === 'robber') return state
   /** One more road of seat 0, or null when none is possible. */
   const withRoad = (before: State): State | null => {
@@ -137,7 +147,7 @@ function prepare(engine: Engine, state: State, moment: Moment, random: () => num
 }
 
 /** A game of this seed at this moment, or null. */
-export function gameAt(engine: Engine, moment: Moment, seed: number): State | null {
+export function gameAt(engine: LocalEngine, moment: Moment, seed: number): State | null {
   for (let attempt = 0; attempt < 40; attempt++) {
     const random = randomFrom(seed * 1000 + attempt)
     const config: Config = { mode: 'variable', colours: ['blue', 'red', 'orange', 'white'] }

@@ -3,6 +3,7 @@
  * every move, so the game goes on without it. Screens use `useLegalMoves`.
  */
 import wasmUrl from 'virtual:engine.wasm?url'
+import localUrl from 'virtual:engine-local.wasm?url'
 import { reloadOrOffer } from '@/lib/reload'
 import type { ErrorCode, LegalOk, SeatView } from './contract'
 
@@ -21,7 +22,7 @@ export type EngineExport = 'engine_new' | 'engine_apply' | 'engine_view' | 'engi
 
 type Call = (input: number, inputSize: number, output: number, room: number) => bigint
 
-interface Exports extends Record<EngineExport, Call> {
+type Exports<Name extends EngineExport> = Record<Name, Call> & {
   memory: WebAssembly.Memory
   __wasm_call_ctors?: () => void
   blood_alloc: (size: number, align: number) => number
@@ -39,8 +40,9 @@ function fail(code: 'trap' | 'not_loaded', cause: unknown): EngineFailure {
   return { type: 'error', error: { code, rule: null } }
 }
 
-export class Engine {
-  private exports: Exports | null
+/** `Name`: what this file of the engine can do. That of real games has the legal moves and no more. */
+export class Engine<Name extends EngineExport = 'engine_legal'> {
+  private exports: Exports<Name | 'engine_legal'> | null
   /** Room for the answer. It grows when one does not fit. */
   private room = 16 * 1024
 
@@ -48,14 +50,16 @@ export class Engine {
     this.exports = this.start()
   }
 
-  private start(): Exports {
-    const exports = new WebAssembly.Instance(this.module).exports as unknown as Exports
+  private start(): Exports<Name | 'engine_legal'> {
+    const exports = new WebAssembly.Instance(this.module).exports as unknown as Exports<
+      Name | 'engine_legal'
+    >
     exports.__wasm_call_ctors?.()
     return exports
   }
 
   /** Runs `work`. A trap leaves the memory in any state, so it costs the instance. */
-  private guard<T>(work: (exports: Exports) => T): T | EngineFailure {
+  private guard<T>(work: (exports: Exports<Name | 'engine_legal'>) => T): T | EngineFailure {
     try {
       return work((this.exports ??= this.start()))
     } catch (cause) {
@@ -65,7 +69,7 @@ export class Engine {
   }
 
   /** One JSON object in, one out (contracts/README.md). `Ok` is the export's `ok` answer. */
-  call<Ok extends { type: 'ok' }>(name: EngineExport, input: object): Ok | EngineFailure {
+  call<Ok extends { type: 'ok' }>(name: Name | 'engine_legal', input: object): Ok | EngineFailure {
     const bytes = new TextEncoder().encode(JSON.stringify(input))
     return this.guard(exports => {
       const from = exports.blood_alloc(bytes.length, 16) >>> 0
@@ -127,8 +131,10 @@ async function download(url: string, cache: RequestCache): Promise<ArrayBuffer> 
 }
 
 /** Fetches and compiles one engine file, once. After a failure the next call tries again. */
-export function engineLoader(url: string): () => Promise<Engine | EngineFailure> {
-  let loading: Promise<Engine | EngineFailure> | null = null
+export function engineLoader<Name extends EngineExport = 'engine_legal'>(
+  url: string
+): () => Promise<Engine<Name> | EngineFailure> {
+  let loading: Promise<Engine<Name> | EngineFailure> | null = null
   let module: WebAssembly.Module | null = null
   let downloads = 0
   // The browser keeps the file for a year, a damaged one too. So only the first download may come
@@ -142,7 +148,7 @@ export function engineLoader(url: string): () => Promise<Engine | EngineFailure>
         if (cause instanceof WebAssembly.CompileError && downloads === 1) return fetchModule()
         throw cause
       })
-      return new Engine(module)
+      return new Engine<Name>(module)
     } catch (cause) {
       loading = null
       return fail('not_loaded', cause)
@@ -153,3 +159,6 @@ export function engineLoader(url: string): () => Promise<Engine | EngineFailure>
 
 /** The app's engine. Nothing is downloaded before the first call. */
 export const loadEngine = engineLoader(wasmUrl)
+
+/** One that plays a whole game in the browser, for `local-game.ts`. A real game never downloads it. */
+export const loadLocalEngine = engineLoader<EngineExport>(localUrl)

@@ -245,7 +245,7 @@ def budget():
     code = [f for f in BUILD.glob("*") if f.suffix in (".js", ".css") and not f.name.startswith("diseno")] if BUILD.exists() else []
     parts = {
         "fonts": [kb(f.read_bytes()) for f in FONTS.glob("*.woff2")],
-        "engine.wasm": [kb(f.read_bytes(), True) for f in ([ENGINE] if ENGINE.exists() else BUILD.glob("engine-*.wasm"))],
+        "engine.wasm": [kb(f.read_bytes(), True) for f in ([ENGINE] if ENGINE.exists() else [f for f in BUILD.glob("engine-*.wasm") if "local" not in f.name])],
         "JavaScript and CSS": [kb(f.read_bytes(), True) for f in code],
     }
     plain = [f.name for f in code if f.stat().st_size >= 1024 and not f.with_name(f.name + ".br").exists()]

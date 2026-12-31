@@ -6,9 +6,9 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { t } from '@/i18n/es'
 import type { LegalMoves, SeatView, View } from '@/lib/engine/contract'
-import { engineLoader, loadEngine, type Engine } from '@/lib/engine/engine'
+import { engineLoader, loadEngine, loadLocalEngine, type Engine } from '@/lib/engine/engine'
 import { lookUp } from '@/lib/engine/legal-lookup'
-import { applyMove, newGame, viewOf } from '@/lib/engine/local-game'
+import { applyMove, newGame, viewOf, type LocalEngine } from '@/lib/engine/local-game'
 import { useLegalMoves } from '@/lib/engine/useLegalMoves'
 
 // For developers: what useLegalMoves returns for a pasted view, such as those in
@@ -67,13 +67,13 @@ function EnginePage() {
         </Button>
         <Button
           variant="outline"
-          onClick={() =>
-            run(engine => {
-              const game = localGame(engine)
-              if (game.type === 'ok') setText(JSON.stringify(game.view, null, 1))
-              return game.type
-            })
-          }
+          onClick={async () => {
+            const engine = await loadLocalEngine()
+            if ('error' in engine) return setLog(engine)
+            const game = localGame(engine)
+            if (game.type === 'ok') setText(JSON.stringify(game.view, null, 1))
+            setLog(game.type)
+          }}
         >
           {t.dev.engine.localGame}
         </Button>
@@ -124,7 +124,7 @@ function measure(engine: Engine, view: SeatView) {
 }
 
 /** Starts a game of three on the beginner board and lets everyone roll for the first turn. */
-function localGame(engine: Engine) {
+function localGame(engine: LocalEngine) {
   const game = newGame(engine, { mode: 'fixed', colours: ['blue', 'red', 'orange'] })
   if (game.type === 'error') return game
   let { state } = game

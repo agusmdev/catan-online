@@ -22,7 +22,8 @@ import type { BuildPiece } from '@/features/game/placing/pieces'
 import { usePlacing } from '@/features/game/placing/usePlacing'
 import { t } from '@/i18n/es'
 import { RESOURCE_VALUES, type Move, type State } from '@/lib/engine/contract'
-import { loadEngine, type Engine } from '@/lib/engine/engine'
+import { loadLocalEngine } from '@/lib/engine/engine'
+import type { LocalEngine } from '@/lib/engine/local-game'
 import { useLegalMoves } from '@/lib/engine/useLegalMoves'
 import { cn } from '@/lib/utils'
 
@@ -47,9 +48,9 @@ export const Route = createFileRoute('/dev/construir')({
 function PlacingPage() {
   const { moment, seed, answer } = Route.useSearch()
   const navigate = Route.useNavigate()
-  const [engine, setEngine] = useState<Engine | null>(null)
+  const [engine, setEngine] = useState<LocalEngine | null>(null)
   useEffect(() => {
-    void loadEngine().then(loaded => {
+    void loadLocalEngine().then(loaded => {
       if (!('error' in loaded)) setEngine(loaded)
     })
   }, [])
@@ -113,7 +114,7 @@ function PlacingPage() {
 }
 
 interface TableProps {
-  engine: Engine
+  engine: LocalEngine
   start: State
   seed: number
   answer: (typeof ANSWERS)[number]
