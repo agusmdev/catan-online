@@ -65,8 +65,11 @@ def call(name: str, data: Json) -> Json:
     return answer
 
 
-def new_game(config: Json, entropy: bytes) -> Json:
-    return call("engine_new", {"config": config, "entropy": entropy.hex()})["state"]
+def new_game(config: Json, entropy: bytes, expansion: Json = None) -> Json:
+    data = {"config": config, "entropy": entropy.hex()}
+    if expansion is not None:
+        data["expansion"] = expansion
+    return call("engine_new", data)["state"]
 
 
 def apply(state: Json, seat: int, move: Json, entropy: bytes) -> Json:

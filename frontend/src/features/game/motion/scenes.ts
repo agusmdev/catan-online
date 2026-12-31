@@ -58,7 +58,7 @@ const cornersOf = ({ board, buildings }: PublicView, seat: Seat): Corner[] =>
 
 function cardOf({ board }: PublicView, hex: Hex): Resource | null {
   const content = board.hexes[hex]
-  return content.type === 'desert' ? null : BOARD.terrain_resources[content.terrain]
+  return content.type === 'land' ? BOARD.terrain_resources[content.terrain] : null
 }
 
 /** One card for each hex around this corner. */

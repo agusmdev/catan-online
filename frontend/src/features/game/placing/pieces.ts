@@ -116,7 +116,7 @@ export interface Yield {
 export const yieldsOf = ({ public: { board } }: SeatView, corner: Corner): Yield[] =>
   layoutOf(board).map.corners[corner].hexes.flatMap(hex => {
     const content = board.hexes[hex]
-    return content.type === 'desert'
-      ? []
-      : [{ resource: BOARD.terrain_resources[content.terrain], number: content.number }]
+    return content.type === 'land'
+      ? [{ resource: BOARD.terrain_resources[content.terrain], number: content.number }]
+      : []
   })

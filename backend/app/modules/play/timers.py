@@ -222,7 +222,9 @@ async def _play_timeout(locked: LockedGame, seat: GameSeat, tell: Tell) -> None:
     move = default_move(game, locked.state, seat.seat)
     by = ByTimer(deadline)
     result = await play(
-        locked, NewMove(seat.seat, move, draw_entropy("move"), by), tell
+        locked,
+        NewMove(seat.seat, move, draw_entropy("move", locked.game.expansion), by),
+        tell,
     )
     if not isinstance(result, MoveAppended):
         raise EngineBrokenError(f"the default move was not taken: {result}")
@@ -236,7 +238,9 @@ async def _play_thought(
 ) -> None:
     """Play a bot's move. If it does not count any more, the game is still due."""
     by = ByBot(question.decision)
-    new_move = NewMove(thought.seat, thought.move, draw_entropy("move"), by)
+    new_move = NewMove(
+        thought.seat, thought.move, draw_entropy("move", locked.game.expansion), by
+    )
     result = await play(locked, new_move, tell)
     game = locked.game
     if not isinstance(result, Refused) or game.seq != question.game.seq:
@@ -253,4 +257,8 @@ async def _play_thought(
         )
         return
     move = default_move(game, locked.state, thought.seat)
-    await play(locked, NewMove(thought.seat, move, draw_entropy("move"), by), tell)
+    await play(
+        locked,
+        NewMove(thought.seat, move, draw_entropy("move", locked.game.expansion), by),
+        tell,
+    )

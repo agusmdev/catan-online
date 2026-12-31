@@ -45,6 +45,7 @@ export function movesOf(legal: LegalLookup): LegalMoves {
     legal.acceptTrade,
     legal.declineTrade,
     ...one(legal.canWithdrawProposal, { type: 'withdraw_proposal' }),
+    ...legal.expansion,
   ]
   return {
     seat: legal.seat,

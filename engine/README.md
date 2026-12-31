@@ -13,6 +13,7 @@ Blood 0.0.23, one source, two builds: `libengine.so` for the server and `engine.
 | `core/events.blood` | Events and their audiences |
 | `core/` (rest) | JSON, cards, chance, state, placement, geometry, soundness of the input |
 | `rules/` | One file per topic. **This is where rules go** |
+| `expansions/` | One folder for each expansion. `dispatch.blood` is the only file through which the base rules reach them: [ARCHITECTURE.md](../docs/ARCHITECTURE.md#expansions) |
 | `bots/` | The bots behind `engine_bot`. See below |
 | `parity/` | Feeds the same calls to both builds. `echo.blood` is a test library, never shipped |
 | `play/` | Plays random games and checks every promise after every move. Never shipped. See below |
@@ -69,7 +70,7 @@ A game lasts 77 turns and 340 moves on average, and 135 turns at most. `engine_b
 | `engine_apply`, 4 KB state, `end_turn` | 63 us median, 95 us p99. With keys in `jsonb` order: 174 and 666 us |
 | `engine_view`, four tangled networks of 15 roads | 0.13 ms median, 0.33 ms at worst |
 | `engine_apply`, whole games, processor time | 80 us median, 0.17 ms p99, 0.33 ms at worst |
-| `engine.wasm` | 415 KB, 98 KB with gzip. Mostly the readers |
+| `engine.wasm` | 537 KB, 140 KB with gzip. Mostly the readers and the tables of the frames |
 
 `python3 parity/bench.py` repeats the timing.
 

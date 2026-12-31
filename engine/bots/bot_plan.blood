@@ -123,7 +123,7 @@ pub fn bot_search(goals: [BotGoal], side: BotSide, depth: u64, done: u32, since:
         let at = since + ticks + if ticks > 0 { 8 } else { 0 }
         let patience = goals[n].patience
         let value = goals[n].value * patience / (patience + at)
-        if side.points + goals[n].points >= 10 {
+        if side.points + goals[n].points >= side.target {
             value += BOT_WIN * patience / (patience + at)
         } else if depth > 1 {
             let after = bot_paid(side, goals[n].cost, ticks)
@@ -159,7 +159,7 @@ pub fn bot_plan(b: BotSight, goals: [BotGoal]) -> BotPlan {
     let side = b.sides[b.seat]
     // A win on the table comes before anything else.
     for n in 0..goals.len() {
-        if goals[n].after == 0 && side.points + goals[n].points >= 10 && bot_wait(side, goals[n].cost) == 0 {
+        if goals[n].after == 0 && side.points + goals[n].points >= side.target && bot_wait(side, goals[n].cost) == 0 {
             return BotPlan { value: BOT_WIN, first: .Some(n), ticks: 0 }
         }
     }

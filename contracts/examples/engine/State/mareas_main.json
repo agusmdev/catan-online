@@ -1,0 +1,157 @@
+{
+  "rules_version": 1,
+  "config": {"mode": "variable", "colours": ["blue", "red", "orange"]},
+  "board": {
+    "hexes": [
+      {"type": "sea"},
+      {"type": "land", "terrain": "forest", "number": 6},
+      {"type": "land", "terrain": "pasture", "number": 10},
+      {"type": "sea"},
+      {"type": "sea"},
+      {"type": "land", "terrain": "fields", "number": 6},
+      {"type": "land", "terrain": "forest", "number": 3},
+      {"type": "land", "terrain": "mountains", "number": 2},
+      {"type": "sea"},
+      {"type": "sea"},
+      {"type": "land", "terrain": "pasture", "number": 3},
+      {"type": "land", "terrain": "pasture", "number": 9},
+      {"type": "land", "terrain": "hills", "number": 4},
+      {"type": "land", "terrain": "hills", "number": 5},
+      {"type": "land", "terrain": "fields", "number": 4},
+      {"type": "sea"},
+      {"type": "sea"},
+      {"type": "land", "terrain": "fields", "number": 4},
+      {"type": "sea"},
+      {"type": "land", "terrain": "hills", "number": 9},
+      {"type": "land", "terrain": "mountains", "number": 10},
+      {"type": "land", "terrain": "forest", "number": 11},
+      {"type": "land", "terrain": "mountains", "number": 12},
+      {"type": "sea"},
+      {"type": "sea"},
+      {"type": "land", "terrain": "hills", "number": 10},
+      {"type": "land", "terrain": "pasture", "number": 11},
+      {"type": "land", "terrain": "fields", "number": 8},
+      {"type": "land", "terrain": "forest", "number": 5},
+      {"type": "land", "terrain": "fields", "number": 8},
+      {"type": "sea"},
+      {"type": "sea"},
+      {"type": "land", "terrain": "forest", "number": 5},
+      {"type": "desert"},
+      {"type": "land", "terrain": "pasture", "number": 3},
+      {"type": "sea"},
+      {"type": "sea"},
+      {"type": "sea"},
+      {"type": "land", "terrain": "mountains", "number": 8},
+      {"type": "sea"},
+      {"type": "sea"},
+      {"type": "sea"},
+      {"type": "sea"},
+      {"type": "fair", "number": 9}
+    ],
+    "ports": [
+      {"type": "resource", "edge": 3, "resource": "wool"},
+      {"type": "any", "edge": 17},
+      {"type": "resource", "edge": 22, "resource": "ore"},
+      {"type": "any", "edge": 35},
+      {"type": "resource", "edge": 66, "resource": "wheat"},
+      {"type": "any", "edge": 83},
+      {"type": "resource", "edge": 102, "resource": "wood"},
+      {"type": "any", "edge": 122},
+      {"type": "resource", "edge": 127, "resource": "brick"}
+    ]
+  },
+  "robber": 12,
+  "buildings": [
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    {"seat": 2, "piece": "settlement"}, null, null, null, null, null, null, null, null,
+    {"seat": 0, "piece": "city"}, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, {"seat": 1, "piece": "settlement"}, null, null, null, null, null, null, null,
+    null, null, {"seat": 1, "piece": "settlement"}, null, null, null, null, null, null,
+    {"seat": 0, "piece": "settlement"}, null, null, null, {"seat": 2, "piece": "settlement"}, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null
+  ],
+  "roads": [
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, 2, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, 0, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 1, null,
+    null, 1, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, 0, null, null, null, null, null, null, 2, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null
+  ],
+  "players": [
+    {
+      "resources": {"wood": 2, "brick": 4, "wool": 1, "wheat": 1, "ore": 0},
+      "development": {
+        "knight": 0,
+        "victory_point": 0,
+        "road_building": 0,
+        "year_of_plenty": 0,
+        "monopoly": 0
+      },
+      "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0}
+    },
+    {
+      "resources": {"wood": 2, "brick": 0, "wool": 0, "wheat": 5, "ore": 2},
+      "development": {
+        "knight": 0,
+        "victory_point": 0,
+        "road_building": 0,
+        "year_of_plenty": 0,
+        "monopoly": 0
+      },
+      "played": {"knight": 1, "road_building": 0, "year_of_plenty": 0, "monopoly": 0}
+    },
+    {
+      "resources": {"wood": 1, "brick": 0, "wool": 1, "wheat": 1, "ore": 4},
+      "development": {
+        "knight": 0,
+        "victory_point": 0,
+        "road_building": 0,
+        "year_of_plenty": 0,
+        "monopoly": 0
+      },
+      "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0}
+    }
+  ],
+  "supply": {"wood": 14, "brick": 15, "wool": 17, "wheat": 12, "ore": 13},
+  "deck": [
+    "victory_point", "year_of_plenty", "knight", "knight", "road_building", "knight", "knight",
+    "road_building", "knight", "knight", "victory_point", "knight", "monopoly", "knight", "victory_point",
+    "knight", "knight", "knight", "victory_point", "monopoly", "victory_point", "year_of_plenty", "knight",
+    "knight"
+  ],
+  "longest_road": null,
+  "largest_army": null,
+  "phase": {
+    "type": "main",
+    "turn": {
+      "number": 20,
+      "first": 1,
+      "active": 2,
+      "development_played": false,
+      "bought": {"knight": 0, "victory_point": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0}
+    },
+    "dice": [4, 1],
+    "trade": {"offer": null, "proposals": []}
+  },
+  "expansion": {
+    "type": "mareas",
+    "scenario": "dos_orillas",
+    "ships": [
+      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+      null, null, null, null, null, null, null, null, null, null, 2, null, null, null, null, null, null, null,
+      null, 2, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null
+    ]
+  }
+}

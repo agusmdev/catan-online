@@ -6,21 +6,21 @@ namespace engine
 
 pub fn legal_moves(view: SeatView) -> LegalMoves {
     let moves: Vec<Move> = []
-    let large = is_large(view.public.roads.len())
+    let frame = frame_of(view.public.roads.len())
     // In the order of `Move`, and each kind in ascending order, as the contract asks.
     legal_add(mut moves, view, .RollFirst)
-    for corner in 0..corners_on(large) { legal_add(mut moves, view, .PlaceSettlement(corner)) }
-    for edge in 0..edges_on(large) { legal_add(mut moves, view, .PlaceRoad(edge)) }
+    for corner in 0..corners_on(frame) { legal_add(mut moves, view, .PlaceSettlement(corner)) }
+    for edge in 0..edges_on(frame) { legal_add(mut moves, view, .PlaceRoad(edge)) }
     legal_add(mut moves, view, .RollDice)
     legal_add(mut moves, view, .PlayKnight)
     legal_add(mut moves, view, .PlayRoadBuilding)
     legal_add_year_of_plenty(mut moves, view)
     for resource in RESOURCE_ALL { legal_add(mut moves, view, .PlayMonopoly(resource)) }
-    for hex in 0..hexes_on(large) { legal_add(mut moves, view, .MoveRobber(hex)) }
+    for hex in 0..hexes_on(frame) { legal_add(mut moves, view, .MoveRobber(hex)) }
     for seat in 0..view.public.players.len().to_u8() { legal_add(mut moves, view, .Steal(seat)) }
-    for edge in 0..edges_on(large) { legal_add(mut moves, view, .BuildRoad(edge)) }
-    for corner in 0..corners_on(large) { legal_add(mut moves, view, .BuildSettlement(corner)) }
-    for corner in 0..corners_on(large) { legal_add(mut moves, view, .BuildCity(corner)) }
+    for edge in 0..edges_on(frame) { legal_add(mut moves, view, .BuildRoad(edge)) }
+    for corner in 0..corners_on(frame) { legal_add(mut moves, view, .BuildSettlement(corner)) }
+    for corner in 0..corners_on(frame) { legal_add(mut moves, view, .BuildCity(corner)) }
     legal_add(mut moves, view, .BuyDevelopment)
     legal_add_supply_trades(mut moves, view)
     legal_add(mut moves, view, .CancelOffer)
@@ -34,6 +34,7 @@ pub fn legal_moves(view: SeatView) -> LegalMoves {
         legal_add(mut moves, view, .DeclineTrade { turn: turn.number, give, get })
     }
     legal_add(mut moves, view, .WithdrawProposal)
+    for move_ in expansion_candidates(view) { legal_add(mut moves, view, move_) }
     let discard = Move.Discard(legal_discard(view.own.resources))
     let may_discard = legal_is(view, discard)
     LegalMoves {
@@ -84,7 +85,7 @@ priv fn legal_add_supply_trades(mut moves: Vec<Move>, view: SeatView) {
 /// The offers or proposals this seat may make. One that is as small as can be stands for all of them.
 priv fn legal_trade_limit(view: SeatView) -> Option<Limit> {
     let .Main { turn, .. } = view.public.phase else { return .None }
-    let most = cards_of_each(is_large(view.public.buildings.len()))
+    let most = cards_of_each(seats_need_large(view.public.players.len()))
     for give in RESOURCE_ALL {
         let get: Resource = if give == .Wood { .Brick } else { .Wood }
         if legal_is(view, .OfferTrade { give: cards_of(give, 1), get: cards_of(get, 1) }) { return .Some(.OfferTrade(most)) }
@@ -116,14 +117,14 @@ priv fn legal_worth(view: SeatView, move_: Move) -> u32 {
         .RollFirst | .RollDice | .EndTurn | .PlaceRoad { .. } => 1
         .PlaceSettlement { corner } => {
             let pips: u32 = 1
-            for hex in corner_hexes(is_large(view.public.buildings.len()), corner) {
+            for hex in corner_hexes(frame_of(view.public.buildings.len()), corner) {
                 if view.public.board.hexes[hex] is .Land { number, .. } { pips += PIPS[number].to_u32() }
             }
             pips
         }
         .MoveRobber { hex } => {
             if view.public.board.hexes[hex] == .Desert { return 3 }
-            for corner in hex_corners(is_large(view.public.buildings.len()), hex) {
+            for corner in hex_corners(frame_of(view.public.buildings.len()), hex) {
                 if view.public.buildings[corner] is .Some(building) && building.seat == view.seat { return 1 }
             }
             2
@@ -134,6 +135,7 @@ priv fn legal_worth(view: SeatView, move_: Move) -> u32 {
             let steps = (seat.to_u32() + seats - view.seat.to_u32()) % seats
             view.public.players[seat].resource_cards.to_u32() * seats + seats - steps
         }
+        .Expansion { move_: one } => expansion_worth(view, one)
         _ => 0
     }
 }

@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Any, get_args
 
 from app.engine.contract import (
+    ExpansionEvent,
     PublicEvent,
     PublicView,
     Resource,
@@ -130,6 +131,17 @@ def _count_cards(seats: list[_Seat], event: PublicEvent) -> None:
             seat.supply_trades += 1
             seat.add("given_to_supply", {event["give"]: event["rate"]})
             seat.add("got_from_supply", {event["get"]: 1})
+        case "expansion":
+            _count_expansion_cards(seats, event["event"])
+
+
+def _count_expansion_cards(seats: list[_Seat], event: ExpansionEvent) -> None:
+    """One case for each expansion."""
+    match event["type"]:
+        case "mareas":
+            if event["event"]["type"] == "good_chosen":
+                chosen = event["event"]
+                seats[chosen["seat"]].add("produced", {chosen["resource"]: 1})
 
 
 def _count_points(points: list[int], event: PublicEvent) -> None:

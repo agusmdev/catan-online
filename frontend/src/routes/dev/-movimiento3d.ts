@@ -90,7 +90,7 @@ export interface Happening {
 
 const numberOf = ({ board }: PublicView, hex: Hex) => {
   const content = board.hexes[hex]
-  return content.type === 'desert' ? null : content.number
+  return content.type !== 'land' ? null : content.number
 }
 const diceFor = (sum: number): Dice => {
   const first = Math.max(1, Math.min(6, Math.floor(sum / 2)))
@@ -109,7 +109,7 @@ function rolled(view: PublicView, seat: Seat, sum: number): Happening {
     const got = cards({})
     for (const hex of hexes) {
       const content = view.board.hexes[hex]
-      if (content.type === 'desert') continue
+      if (content.type !== 'land') continue
       for (const corner of BOARD.hexes[hex].corners) {
         const building = view.buildings[corner]
         if (building?.seat !== who) continue
@@ -140,7 +140,7 @@ function numberFor(view: PublicView, terrain: ResourceTerrain): number {
   const [best] = BOARD.hexes
     .filter(({ hex }) => {
       const content = view.board.hexes[hex]
-      return content.type !== 'desert' && content.terrain === terrain && hex !== view.robber
+      return content.type === 'land' && content.terrain === terrain && hex !== view.robber
     })
     .sort((a, b) => worth(b.hex) - worth(a.hex))
   return numberOf(view, best.hex) ?? 6
@@ -182,7 +182,7 @@ function settlement(view: PublicView, seat: Seat, isSetup = false): Happening {
   const got = cards({})
   for (const hex of BOARD.corners[corner].hexes) {
     const content = view.board.hexes[hex]
-    if (content.type !== 'desert') got[BOARD.terrain_resources[content.terrain]]++
+    if (content.type === 'land') got[BOARD.terrain_resources[content.terrain]]++
   }
   return {
     events: [

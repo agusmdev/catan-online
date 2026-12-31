@@ -171,6 +171,8 @@ def server_environment(
         "LOG_FORMAT": "json",
         # Empty: the engine built from this checkout.
         "ENGINE_LIBRARY_DIR": "",
+        # So that each part of an expansion is tested before all of it is there.
+        "UNFINISHED_EXPANSIONS": "true",
         "FRONTEND_URL": FRONTEND_URL,
         "SENTRY_DSN": "",
         # As in the Dockerfile. uvicorn reads them.

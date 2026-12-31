@@ -18,7 +18,7 @@ test "hexes have the corners of section 3" {
         }
         assert i == 6
         for next in 0..6u64 {
-            let edge = edge_between(false, corners[hex][next], corners[hex][(next + 1) % 6])
+            let edge = edge_between(.Small, corners[hex][next], corners[hex][(next + 1) % 6])
             assert edge.is_some() && HEX_EDGES[hex].has(edge ?? 99) && EDGE_HEXES[edge ?? 0].has(hex)
         }
     }
@@ -28,7 +28,7 @@ test "edges are numbered in ascending order of their corners" {
     for edge in 0..72u8 {
         let ends = EDGE_CORNERS[edge]
         assert ends[0] < ends[1]
-        assert edge_between(false, ends[0], ends[1]) == .Some(edge) && edge_far_end(false, edge, ends[0]) == ends[1]
+        assert edge_between(.Small, ends[0], ends[1]) == .Some(edge) && edge_far_end(.Small, edge, ends[0]) == ends[1]
         assert CORNER_EDGES[ends[0]].has(edge) && CORNER_EDGES[ends[1]].has(edge)
         if edge > 0 {
             let before = EDGE_CORNERS[edge - 1]
@@ -42,7 +42,7 @@ test "neighbours go both ways" {
     for corner in 0..54u8 {
         assert CORNER_NEIGHBOURS[corner].len() == CORNER_EDGES[corner].len()
         for near in CORNER_NEIGHBOURS[corner] {
-            assert CORNER_NEIGHBOURS[near].has(corner) && edge_between(false, corner, near).is_some()
+            assert CORNER_NEIGHBOURS[near].has(corner) && edge_between(.Small, corner, near).is_some()
             sides += 1
         }
     }
@@ -67,11 +67,11 @@ test "the coast has 30 positions, clockwise" {
         if hexes.len() == 1 { coastal += 1 }
     }
     assert coastal == 30
-    for i in 0..30u64 { assert edge_between(false, coast[i], coast[(i + 1) % 30]) == .Some(COAST_EDGES[i]) }
+    for i in 0..30u64 { assert edge_between(.Small, coast[i], coast[(i + 1) % 30]) == .Some(COAST_EDGES[i]) }
 }
 
 priv fn port_at(a: u8, b: u8, resource: Option<Resource>) -> Port {
-    let edge = edge_between(false, a, b) ?? 99
+    let edge = edge_between(.Small, a, b) ?? 99
     if resource is .Some(one) { .Resource { edge, resource: one } } else { .Any(edge) }
 }
 

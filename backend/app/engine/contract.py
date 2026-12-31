@@ -4,7 +4,7 @@ Keys are in the order of the schema. To validate untrusted data, build one
 `pydantic.TypeAdapter` per type when the module loads, such as `TypeAdapter(Move)`.
 """
 
-from typing import Annotated, Literal, TypedDict
+from typing import Annotated, Literal, NotRequired, TypedDict
 
 from pydantic import ConfigDict, Field, with_config
 
@@ -18,15 +18,16 @@ RulesVersion = Literal[1]
 # than the number of players.
 Seat = Annotated[int, Field(ge=0, le=5)]
 
-# Hex number: by row from the top, left to right (rules.md section 3).
-Hex = Annotated[int, Field(ge=0, le=29)]
+# Hex number: by row from the top, left to right (rules.md section 3). How many there are
+# depends on the frame of the board.
+Hex = Annotated[int, Field(ge=0, le=99)]
 
 # Corner number: by height from the top, then left to right (rules.md section 3).
-Corner = Annotated[int, Field(ge=0, le=79)]
+Corner = Annotated[int, Field(ge=0, le=253)]
 
 # Edge number: edges `a-b` with a < b, in ascending order of (a, b) (rules.md section 3).
 # contracts/board.json has the corners of each.
-Edge = Annotated[int, Field(ge=0, le=108)]
+Edge = Annotated[int, Field(ge=0, le=253)]
 
 # Piece colour. It only affects the board in the `fixed` setup (R-FIX-5). Green and brown came
 # with the large board (R-BIG-7).
@@ -142,12 +143,29 @@ class Config(TypedDict):
     colours: Annotated[list[Colour], Field(min_length=3, max_length=6)]
 
 
+# The board and the goal of a game of Mareas (R-MAR-1).
+MareasScenario = Literal["dos_orillas"]
+
+
+# The game is played with Mareas.
+@with_config(_STRICT)
+class MareasChoice(TypedDict):
+    type: Literal["mareas"]
+    # R-MAR-1.
+    scenario: MareasScenario
+
+
+# Which expansion a game uses, with the options of that expansion. A game has one or none
+# (O-EXP-1).
+ExpansionChoice = MareasChoice
+
 # Secret random bytes as lower case hex: 192 for 3 or 4 players, 416 for 5 or 6 (O-RAND-1,
-# O-RAND-3, O-BIG-3). Extra bytes are ignored (O-RAND-6). Audience: `server`.
+# O-RAND-3, O-BIG-3). Extra bytes are ignored (O-RAND-6). An expansion may need more (O-EXP-5).
+# Audience: `server`.
 NewEntropy = Annotated[str, Field(min_length=384, pattern="^([0-9a-f]{2})*$")]
 
 # 8 new secret random bytes as lower case hex, for every move (O-RAND-1, O-RAND-5). Extra bytes
-# are ignored (O-RAND-6). Audience: `server`.
+# are ignored (O-RAND-6). An expansion may need more (O-EXP-5). Audience: `server`.
 ApplyEntropy = Annotated[str, Field(min_length=16, pattern="^([0-9a-f]{2})*$")]
 
 
@@ -167,8 +185,26 @@ class DesertHex(TypedDict):
     type: Literal["desert"]
 
 
+# Open water: no resource and no disc. No road or settlement stands where all hexes around are
+# sea (O-EXP-6). Only boards of expansions have it.
+@with_config(_STRICT)
+class SeaHex(TypedDict):
+    type: Literal["sea"]
+
+
+# A fair: it produces cards of the kind each player chooses (R-MAR-20). Only Mareas has it.
+@with_config(_STRICT)
+class FairHex(TypedDict):
+    type: Literal["fair"]
+    # Its disc.
+    number: DiscNumber
+
+
 # What lies on one hex.
-HexContent = Annotated[LandHex | DesertHex, Field(discriminator="type")]
+HexContent = Annotated[
+    LandHex | DesertHex | SeaHex | FairHex,
+    Field(discriminator="type"),
+]
 
 
 # 3 cards of any one resource for 1 (R-TRADE-9).
@@ -196,10 +232,12 @@ Port = Annotated[ThreeToOnePort | ResourcePort, Field(discriminator="type")]
 # The part of the board that never changes during a game.
 @with_config(_STRICT)
 class Board(TypedDict):
-    # Indexed by hex number (R-COMP-2): 19, or 30 on the large board (R-BIG-1).
-    hexes: Annotated[list[HexContent], Field(min_length=19, max_length=30)]
-    # In ascending order of edge: 9 (R-COMP-8), or 11 on the large board (R-BIG-4).
-    ports: Annotated[list[Port], Field(min_length=9, max_length=11)]
+    # Indexed by hex number (R-COMP-2): 19, or 30 on the large board (R-BIG-1). An expansion may
+    # use another frame of board.json.
+    hexes: Annotated[list[HexContent], Field(min_length=19, max_length=100)]
+    # In ascending order of edge: 9 (R-COMP-8), or 11 on the large board (R-BIG-4). An expansion
+    # may have another number.
+    ports: Annotated[list[Port], Field(min_length=0, max_length=20)]
 
 
 # A building on a corner.
@@ -368,6 +406,45 @@ class PublicTurn(TypedDict):
     development_played: bool
 
 
+# Cards that a seat still has to choose at a fair.
+@with_config(_STRICT)
+class GoodsOwed(TypedDict):
+    # Who chooses.
+    seat: Seat
+    # How many are left (R-MAR-21).
+    count: Annotated[int, Field(ge=1, le=60)]
+
+
+# A fair produced: each of these seats chooses its cards, one at a time and in any order
+# (R-MAR-21).
+@with_config(_STRICT)
+class MareasPhaseChooseGood(TypedDict):
+    type: Literal["choose_good"]
+    # The roll of this turn.
+    dice: Dice
+    # Who still chooses, in ascending order.
+    owed: Annotated[list[GoodsOwed], Field(min_length=1, max_length=6)]
+
+
+# What a game of Mareas waits for, beyond the phases of the base game.
+MareasPhase = MareasPhaseChooseGood
+
+
+# A phase of Mareas.
+@with_config(_STRICT)
+class MareasPhases(TypedDict):
+    type: Literal["mareas"]
+    # Which one.
+    phase: MareasPhase
+
+
+# A phase that belongs to an expansion, in the state. Audience: `server`.
+ExpansionPhase = MareasPhases
+
+# A phase that belongs to an expansion, in a view. Audience: `everyone`.
+ExpansionViewPhase = MareasPhases
+
+
 # A discard that is still owed.
 @with_config(_STRICT)
 class DiscardOwed(TypedDict):
@@ -458,6 +535,16 @@ class PhaseRoadBuilding(TypedDict):
     resume: Resume
 
 
+# A phase of the expansion (O-EXP-3). Audience: `server`.
+@with_config(_STRICT)
+class PhaseExpansion(TypedDict):
+    type: Literal["expansion"]
+    # The current turn.
+    turn: Turn
+    # What it waits for.
+    phase: ExpansionPhase
+
+
 # The game is over. The winner is the active player (R-WIN-2). Audience: `server`.
 @with_config(_STRICT)
 class PhaseFinished(TypedDict):
@@ -537,6 +624,16 @@ class ViewPhaseRoadBuilding(TypedDict):
     resume: Resume
 
 
+# A phase of the expansion (O-EXP-3). `must_act` says who acts. Audience: `everyone`.
+@with_config(_STRICT)
+class ViewPhaseExpansion(TypedDict):
+    type: Literal["expansion"]
+    # The current turn.
+    turn: PublicTurn
+    # What it waits for.
+    phase: ExpansionViewPhase
+
+
 # The game is over. The winner is the active player (R-WIN-2). Audience: `everyone`.
 @with_config(_STRICT)
 class ViewPhaseFinished(TypedDict):
@@ -561,6 +658,7 @@ Phase = Annotated[
     | PhaseSteal
     | PhaseMain
     | PhaseRoadBuilding
+    | PhaseExpansion
     | PhaseFinished,
     Field(discriminator="type"),
 ]
@@ -577,6 +675,7 @@ ViewPhase = Annotated[
     | ViewPhaseSteal
     | ViewPhaseMain
     | ViewPhaseRoadBuilding
+    | ViewPhaseExpansion
     | ViewPhaseFinished,
     Field(discriminator="type"),
 ]
@@ -594,6 +693,33 @@ class PlayerState(TypedDict):
     played: PlayedCounts
 
 
+# What Mareas adds to the state. Audience: `server`.
+@with_config(_STRICT)
+class MareasState(TypedDict):
+    type: Literal["mareas"]
+    # R-MAR-1.
+    scenario: MareasScenario
+    # Indexed by edge number: the owner of the ship, or null (R-MAR-10).
+    ships: Annotated[list[Seat | None], Field(min_length=72, max_length=254)]
+
+
+# What Mareas shows to everyone. Audience: `everyone`.
+@with_config(_STRICT)
+class MareasView(TypedDict):
+    type: Literal["mareas"]
+    # R-MAR-1.
+    scenario: MareasScenario
+    # Indexed by edge number: the owner of the ship, or null (R-MAR-10).
+    ships: Annotated[list[Seat | None], Field(min_length=72, max_length=254)]
+
+
+# The part of the state that belongs to the expansion. Audience: `server`.
+ExpansionState = MareasState
+
+# The part of the view that belongs to the expansion. Audience: `everyone`.
+ExpansionView = MareasView
+
+
 # The whole game. It holds hidden cards and the deck: it never leaves the server. Send `View`
 # instead. Audience: `server`.
 @with_config(_STRICT)
@@ -607,9 +733,9 @@ class State(TypedDict):
     # Where the robber stands (R-FIX-4, R-VAR-8).
     robber: Hex
     # Indexed by corner number; null is an empty corner (R-BLD-5, R-BLD-7).
-    buildings: Annotated[list[Building | None], Field(min_length=54, max_length=80)]
+    buildings: Annotated[list[Building | None], Field(min_length=54, max_length=254)]
     # Indexed by edge number: the owner of the road, or null (R-BLD-3).
-    roads: Annotated[list[Seat | None], Field(min_length=72, max_length=109)]
+    roads: Annotated[list[Seat | None], Field(min_length=72, max_length=254)]
     # Indexed by seat; as many as `config.colours`.
     players: Annotated[list[PlayerState], Field(min_length=3, max_length=6)]
     # Cards left in the supply (R-COMP-5).
@@ -622,6 +748,8 @@ class State(TypedDict):
     largest_army: Seat | None
     # What the game waits for.
     phase: Phase
+    # The expansion of this game. The base game does not have this key (O-EXP-2).
+    expansion: NotRequired[ExpansionState]
 
 
 # Level of each supply stack (O-VIEW-3).
@@ -685,9 +813,9 @@ class PublicView(TypedDict):
     # Where the robber stands (R-FIX-4, R-VAR-8).
     robber: Hex
     # Indexed by corner number; null is an empty corner (R-BLD-5, R-BLD-7).
-    buildings: Annotated[list[Building | None], Field(min_length=54, max_length=80)]
+    buildings: Annotated[list[Building | None], Field(min_length=54, max_length=254)]
     # Indexed by edge number: the owner of the road, or null (R-BLD-3).
-    roads: Annotated[list[Seat | None], Field(min_length=72, max_length=109)]
+    roads: Annotated[list[Seat | None], Field(min_length=72, max_length=254)]
     # Indexed by seat.
     players: Annotated[list[PublicPlayer], Field(min_length=3, max_length=6)]
     # Never exact numbers (R-INFO-4).
@@ -704,6 +832,8 @@ class PublicView(TypedDict):
     # `finished`. In `main` that is the active player; opponents may answer trades without being
     # listed (O-TIME-3).
     must_act: Annotated[list[Seat], Field(min_length=0, max_length=6)]
+    # The expansion of this game. The base game does not have this key (O-EXP-2).
+    expansion: NotRequired[ExpansionView]
 
 
 # What only the owner sees (O-VIEW-1). Audience: `seat`.
@@ -972,6 +1102,50 @@ class MoveWithdrawProposal(TypedDict):
     type: Literal["withdraw_proposal"]
 
 
+# Build a ship (R-MAR-10 to R-MAR-12).
+@with_config(_STRICT)
+class MareasMoveBuildShip(TypedDict):
+    type: Literal["build_ship"]
+    # Where.
+    edge: Edge
+
+
+# Take one of the cards that a fair owes (R-MAR-21).
+@with_config(_STRICT)
+class MareasMoveChooseGood(TypedDict):
+    type: Literal["choose_good"]
+    # Which card.
+    resource: Resource
+
+
+# Every move that Mareas adds.
+MareasMove = Annotated[
+    MareasMoveBuildShip | MareasMoveChooseGood,
+    Field(discriminator="type"),
+]
+
+
+# A move of Mareas.
+@with_config(_STRICT)
+class MareasMoves(TypedDict):
+    type: Literal["mareas"]
+    # Which one.
+    move: MareasMove
+
+
+# A move that belongs to an expansion.
+ExpansionMove = MareasMoves
+
+
+# A move of the expansion of this game (O-EXP-3). In a game without that expansion it is
+# malformed.
+@with_config(_STRICT)
+class MoveExpansion(TypedDict):
+    type: Literal["expansion"]
+    # Which one.
+    move: ExpansionMove
+
+
 # Every move of rules.md section 14. The seat that moves is beside it in `ApplyInput`, never
 # inside.
 Move = Annotated[
@@ -998,7 +1172,8 @@ Move = Annotated[
     | MoveAcceptTrade
     | MoveDeclineTrade
     | MoveProposeTrade
-    | MoveWithdrawProposal,
+    | MoveWithdrawProposal
+    | MoveExpansion,
     Field(discriminator="type"),
 ]
 
@@ -1347,6 +1522,53 @@ class EventAwardChanged(TypedDict):
     holder: Seat | None
 
 
+# A ship was built. Audience: `everyone`.
+@with_config(_STRICT)
+class MareasEventShipBuilt(TypedDict):
+    type: Literal["ship_built"]
+    # Who did it.
+    seat: Seat
+    # Where.
+    edge: Edge
+
+
+# A seat took a card from a fair (R-MAR-21). Audience: `everyone`.
+@with_config(_STRICT)
+class MareasEventGoodChosen(TypedDict):
+    type: Literal["good_chosen"]
+    # Who.
+    seat: Seat
+    # What it took.
+    resource: Resource
+
+
+# Every event that Mareas adds. Audience: `everyone`.
+MareasEvent = Annotated[
+    MareasEventShipBuilt | MareasEventGoodChosen,
+    Field(discriminator="type"),
+]
+
+
+# An event of Mareas. Audience: `everyone`.
+@with_config(_STRICT)
+class MareasEvents(TypedDict):
+    type: Literal["mareas"]
+    # What happened.
+    event: MareasEvent
+
+
+# An event that belongs to an expansion, for everyone. Audience: `everyone`.
+ExpansionEvent = MareasEvents
+
+
+# Something of the expansion happened (O-EXP-3). Audience: `everyone`.
+@with_config(_STRICT)
+class EventExpansion(TypedDict):
+    type: Literal["expansion"]
+    # What.
+    event: ExpansionEvent
+
+
 # The game ended (R-WIN-2). It is always the last event. Audience: `everyone`.
 @with_config(_STRICT)
 class EventGameFinished(TypedDict):
@@ -1387,6 +1609,7 @@ PublicEvent = Annotated[
     | EventProposalWithdrawn
     | EventTradeCompleted
     | EventAwardChanged
+    | EventExpansion
     | EventGameFinished,
     Field(discriminator="type"),
 ]
@@ -1421,6 +1644,7 @@ GameEvent = Annotated[
     | EventProposalWithdrawn
     | EventTradeCompleted
     | EventAwardChanged
+    | EventExpansion
     | EventGameFinished
     | EventTheftSeen
     | EventDevelopmentBoughtSeen,
@@ -1545,6 +1769,8 @@ class NewInput(TypedDict):
     config: Config
     # For board and deck.
     entropy: NewEntropy
+    # The expansion of this game. Leave the key out for the base game (O-EXP-2).
+    expansion: NotRequired[ExpansionChoice]
 
 
 # Input of engine_apply. Audience: `server`.
@@ -1757,6 +1983,28 @@ class LargeBoardData(TypedDict):
     port_edges: Annotated[list[Edge], Field(min_length=11, max_length=11)]
 
 
+# Hexes in each row, from the top, of every frame that a board can have. The rest of the
+# geometry follows from them (rules.md section 3).
+@with_config(_STRICT)
+class BoardFrames(TypedDict):
+    # 3 and 4 players (R-COMP-2).
+    small: Annotated[
+        list[Annotated[int, Field(ge=1, le=12)]], Field(min_length=5, max_length=12)
+    ]
+    # 5 and 6 players (R-BIG-1).
+    large: Annotated[
+        list[Annotated[int, Field(ge=1, le=12)]], Field(min_length=5, max_length=12)
+    ]
+    # Mareas with 3 and 4 players (R-MAR-2).
+    mareas_small: Annotated[
+        list[Annotated[int, Field(ge=1, le=12)]], Field(min_length=5, max_length=12)
+    ]
+    # Mareas with 5 and 6 players (R-MAR-2).
+    mareas_large: Annotated[
+        list[Annotated[int, Field(ge=1, le=12)]], Field(min_length=5, max_length=12)
+    ]
+
+
 # contracts/board.json: facts that never change, so that nobody types them again. `x` counts
 # half hex widths and `y` half side lengths, downwards, so every point is an integer: for a side
 # of `s` pixels draw at (x * s * sqrt(3) / 2, y * s / 2).
@@ -1783,3 +2031,4 @@ class BoardData(TypedDict):
     points_to_win: Annotated[int, Field(ge=1)]
     # The board for 5 and 6 players.
     large: LargeBoardData
+    frames: BoardFrames

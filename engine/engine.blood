@@ -28,10 +28,11 @@ pub fn answer_new(input: [u8]) -> std.bytes.Bytes {
         let r = Reader { src: input }
         let call = NewInput.read(mut r)?
         call_is_sound(mut r, true)?
-        // The reader asks for what the small board needs (O-BIG-3).
-        if seats_need_large(call.config.colours.len()) && call.entropy.len() < 416 { fail Refusal { code: .NotEnoughEntropy, rule: "O-RAND-6" } }
+        if !expansion_takes(call.expansion, call.config) { fail Bad {} }
+        // The reader asks for what the small board needs.
+        if call.entropy.len() < expansion_entropy_new(call.expansion, call.config.colours.len()) { fail Refusal { code: .NotEnoughEntropy, rule: "O-RAND-6" } }
         let chance = Chance.new(call.entropy.clone())
-        let state = generation_new(call.config, mut chance)
+        let state = generation_with(call.config, call.expansion, mut chance)
         NewOutput.Ok(state).write(mut w)
     } catch {
         Bad { .. } => write_refusal(.InvalidInput, "", mut w)
@@ -47,6 +48,7 @@ pub fn answer_apply(input: [u8]) -> std.bytes.Bytes {
         let r = Reader { src: input }
         let call = ApplyInput.read(mut r)?
         call_is_sound(mut r, state_is_sound(call.state) && call.seat < call.state.seats())?
+        if call.entropy.len() < expansion_entropy_move(call.state.choice()) { fail Refusal { code: .NotEnoughEntropy, rule: "O-RAND-6" } }
         let legal = order_check(views_seat(call.state, call.seat), call.move_)?
         let s = Step { state: call.state.clone(), seat: call.seat, chance: Chance.new(call.entropy.clone()), log: Log.new() }
         s.run(legal)

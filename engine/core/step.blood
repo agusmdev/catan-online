@@ -47,5 +47,6 @@ priv fn Step.perform(mut s: Step, move_: Move) {
         .DeclineTrade { .. } => player_trade_decline(mut s)
         .ProposeTrade { give, get, .. } => player_trade_propose(mut s, give, get)
         .WithdrawProposal => player_trade_withdraw(mut s)
+        .Expansion { move_: one } => expansion_apply(mut s, one)
     }
 }

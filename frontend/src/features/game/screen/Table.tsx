@@ -9,6 +9,7 @@ import { GameBoard } from '@/features/board3d/GameBoard'
 import { useIsLargeText } from '@/hooks/useSize'
 import { GameNewsButton, GameNewsList, WaitingMark } from '@/features/friends/GameNews'
 import { useWaitingCount } from '@/hooks/useFriends'
+import { partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import type { Move } from '@/lib/engine/contract'
 import type { LegalLookup } from '@/lib/engine/legal-lookup'
@@ -434,6 +435,15 @@ export function Table({
       return {
         shows: `steal ${[...play.legal.victims.keys()].join()}`,
         buttons: <StealButtons {...table} view={play.view} legal={play.legal} />,
+      }
+    }
+    if (phase.type === 'expansion' && play.view.public.must_act.includes(play.view.seat)) {
+      const { Buttons } = partsOf(phase.phase)
+      if (Buttons) {
+        return {
+          shows: `expansion ${phase.phase.type} ${phase.phase.phase.type}`,
+          buttons: <Buttons play={play} className={actionClass} />,
+        }
       }
     }
     if (play.legal && !isTrading && isAsked(view)) {

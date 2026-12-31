@@ -33,6 +33,10 @@ export const termWords = {
   settlement: { gender: 'm', one: 'poblado', many: 'poblados' },
   city: { gender: 'f', one: 'ciudad', many: 'ciudades' },
   robber: { gender: 'm', one: 'ladrón', many: 'ladrones' },
+  // Expansions
+  sea: { gender: 'm', one: 'mar', many: 'mares' },
+  ship: { gender: 'm', one: 'barco', many: 'barcos' },
+  fair: { gender: 'f', one: 'feria', many: 'ferias' },
   // Cards. The names of single cards are proper names, in upper case.
   development: { gender: 'f', one: 'carta de desarrollo', many: 'cartas de desarrollo' },
   knight: { gender: 'm', one: 'Caballero', many: 'Caballeros' },

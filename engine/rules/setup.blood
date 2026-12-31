@@ -46,7 +46,7 @@ pub fn setup_roll_first(mut s: Step) {
 /// The corner: empty, and with no building one edge away.
 pub fn setup_settlement_check(view: SeatView, corner: u8) -> Checks {
     let buildings = view.public.buildings
-    let taken = broken(buildings[corner].is_some(), "R-SET-3")
+    let taken = broken(buildings[corner].is_some() || !corner_on_land(view.public.board, corner), "R-SET-3")
     Checks { illegal_target: if taken.is_some() { taken } else { broken(!corner_keeps_distance(buildings, corner), "R-BLD-6") } }
 }
 
@@ -67,7 +67,7 @@ pub fn setup_settlement(mut s: Step, corner: u8) {
 /// The edge: empty, and at the settlement just placed, not the other one.
 pub fn setup_road_check(view: SeatView, edge: u8) -> Checks {
     let .SetupRoad { settlement, .. } = view.public.phase else { return Checks {} }
-    let fits = view.public.roads[edge].is_none() && corner_edges(is_large(view.public.roads.len()), settlement).has(edge)
+    let fits = view.public.takes_road(edge) && corner_edges(frame_of(view.public.roads.len()), settlement).has(edge)
     Checks { illegal_target: broken(!fits, "R-SET-4") }
 }
 

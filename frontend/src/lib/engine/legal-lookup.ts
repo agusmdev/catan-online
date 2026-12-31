@@ -53,6 +53,8 @@ export interface LegalLookup {
   proposeTrade: LimitProposeTrade | null
   /** The move the server sends when time runs out, or null if the game does not wait for this seat. */
   defaultMove: Move | null
+  /** Every move of the expansion of this game. */
+  expansion: readonly MoveOf<'expansion'>[]
   /** Resources that Monopoly may name. */
   monopoly: ReadonlyMap<Resource, MoveOf<'play_monopoly'>>
 }
@@ -84,6 +86,7 @@ export function lookUp({ seat, moves, limit, default: defaultMove }: LegalMoves)
     yearOfPlenty: all('play_year_of_plenty'),
     monopoly: by(all('play_monopoly'), move => move.resource),
     supplyTrades: all('trade_supply'),
+    expansion: all('expansion'),
     confirmTrade: by(all('confirm_trade'), move => move.seat),
     canCancelOffer: can('cancel_offer'),
     acceptTrade: all('accept_trade')[0] ?? null,

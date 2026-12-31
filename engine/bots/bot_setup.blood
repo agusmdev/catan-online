@@ -6,16 +6,16 @@ const BOT_TASTE: [i64; 5] = [10, 10, 8, 12, 11]
 
 /// The corner for a settlement. The second one completes the first (R-SET-6 gives its cards at once).
 pub fn bot_setup_corner(b: BotSight, first: u8, round: u8, mut luck: BotLuck) -> u8 {
-    let scores: [i64; 80] = [0 - 1; 80]
-    for corner in 0..corners_on(b.large) {
-        if b.buildings[corner].is_some() || !corner_keeps_distance(b.buildings, corner) { continue }
+    let scores: [i64; 254] = [0 - 1; 254]
+    for corner in 0..corners_on(b.frame) {
+        if b.buildings[corner].is_some() || !b.land[corner] || !corner_keeps_distance(b.buildings, corner) { continue }
         // Two bots do not always see the same board alike.
         let jitter = if b.style.beginner { 60 + luck.below(80) } else { 98 + luck.below(5) }
         scores[corner] = bot_setup_score(b, b.sides[b.seat], corner, round) * jitter / 100
     }
     if b.style.ahead && round == 1 { bot_setup_ahead(b, first, mut scores) }
     let best: u8 = 0
-    for corner in 1..corners_on(b.large) {
+    for corner in 1..corners_on(b.frame) {
         if scores[corner] > scores[best] { best = corner }
     }
     best
@@ -52,7 +52,7 @@ priv fn bot_setup_ahead(b: BotSight, first: u8, mut scores: [i64]) {
     let place = (b.seat + b.seats - first) % b.seats
     let between = 2 * (b.seats - 1 - place)
     let order: Vec<u8> = []
-    for corner in 0..corners_on(b.large) {
+    for corner in 0..corners_on(b.frame) {
         if scores[corner] >= 0 { order.push(corner) }
     }
     let known = scores.to_vec()
@@ -88,12 +88,12 @@ priv fn bot_setup_ahead(b: BotSight, first: u8, mut scores: [i64]) {
 pub fn bot_setup_edge(b: BotSight, settlement: u8) -> u8 {
     let best: i64 = 0 - 1
     let pick: u8 = 0
-    for edge in corner_edges(b.large, settlement) {
+    for edge in corner_edges(b.frame, settlement) {
         if b.roads[edge].is_some() { continue }
-        let near = edge_far_end(b.large, edge, settlement)
+        let near = edge_far_end(b.frame, edge, settlement)
         let score: i64 = 0
-        for corner in corner_neighbours(b.large, near) {
-            if corner == settlement || b.buildings[corner].is_some() || !corner_keeps_distance(b.buildings, corner) { continue }
+        for corner in corner_neighbours(b.frame, near) {
+            if corner == settlement || b.buildings[corner].is_some() || !b.land[corner] || !corner_keeps_distance(b.buildings, corner) { continue }
             let hope = 10 + bot_setup_score(b, b.sides[b.seat], corner, 1)
             if !b.style.beginner && b.rival[corner] <= 1 { hope = hope / 3 }
             score = std.num.max(score, hope)

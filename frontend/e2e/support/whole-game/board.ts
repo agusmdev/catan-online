@@ -40,7 +40,7 @@ export const lacking = (hand: ResourceCounts, cost: ResourceCounts) =>
 /** What a hex gives and with which number, or null for the desert. */
 export function yieldOf({ board }: PublicView, hex: number) {
   const content = board.hexes[hex]
-  if (content.type === 'desert') return null
+  if (content.type !== 'land') return null
   return { resource: BOARD.terrain_resources[content.terrain], number: content.number }
 }
 

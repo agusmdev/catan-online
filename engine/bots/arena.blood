@@ -193,6 +193,7 @@ fn show_board(state: engine.State) -> str {
         match hex {
             .Desert => text.push(" desert")
             .Land { terrain, number } => text.push(" ${terrain.resource().code()}$number")
+            _ => text.push(" ?")
         }
     }
     text

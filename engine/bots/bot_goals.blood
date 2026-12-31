@@ -12,9 +12,9 @@ pub fn bot_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
     let speed = bot_speed(side.income, side.rates)
     let sites: Vec<BotGoal> = []
     if me.settlements_left > 0 {
-        for corner in 0..corners_on(b.large) {
+        for corner in 0..corners_on(b.frame) {
             let far = b.paths.far[corner]
-            if far > me.roads_left || far == BOT_TOO_FAR || b.buildings[corner].is_some() || !corner_keeps_distance(b.buildings, corner) { continue }
+            if far > me.roads_left || far == BOT_TOO_FAR || b.buildings[corner].is_some() || !b.land[corner] || !corner_keeps_distance(b.buildings, corner) { continue }
             sites.push(bot_goal_settlement(b, corner, speed))
         }
     }
@@ -23,7 +23,7 @@ pub fn bot_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
     sites.truncate(BOT_SITES)
     let cities: Vec<BotGoal> = []
     if me.cities_left > 0 {
-        for corner in 0..corners_on(b.large) {
+        for corner in 0..corners_on(b.frame) {
             if b.buildings[corner] != .Some(Building { seat: b.seat, piece: .Settlement }) { continue }
             let city = bot_goal_city(b, corner, speed)
             // The settlement comes back (R-BLD-7).
@@ -36,7 +36,7 @@ pub fn bot_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
     for site in sites { goals.push(site) }
     for i in 0..goals.len() {
         for j in 0..goals.len() {
-            if goals[i].aim is .Settlement { corner: one } && goals[j].aim is .Settlement { corner: two } && corner_neighbours(b.large, one).has(two) {
+            if goals[i].aim is .Settlement { corner: one } && goals[j].aim is .Settlement { corner: two } && corner_neighbours(b.frame, one).has(two) {
                 goals[i].bars = goals[i].bars | (1u32 << j.to_u32())
             }
         }
@@ -134,7 +134,7 @@ priv fn bot_goal_development(b: BotSight, view: SeatView) -> BotGoal {
 /// Own roads as a small graph.
 priv struct BotNet {
     roads: Vec<Option<u8>>
-    used: [bool; 109]
+    used: [bool; 254]
 }
 
 /// Taking the longest road, if a few roads do it.
@@ -152,12 +152,12 @@ priv fn bot_route_goal(b: BotSight, view: SeatView) -> Option<BotGoal> {
     }
     let most = b.style.route.to_u8()
     if target > me.route_length + most || me.roads_left == 0 { return .None }
-    let net = BotNet { roads: b.roads.clone(), used: [false; 109] }
+    let net = BotNet { roads: b.roads.clone(), used: [false; 254] }
     let first: Option<u8> = .None
     for built in 1..=std.num.min(most, me.roads_left) {
         let best: u8 = 0
         let pick: u8 = 0
-        for edge in 0..edges_on(b.large) {
+        for edge in 0..edges_on(b.frame) {
             if net.roads[edge].is_some() || !edge_joins_network(b.buildings, net.roads, b.seat, edge) { continue }
             let length = bot_route_through(b, mut net, edge)
             if length > best {
@@ -185,7 +185,7 @@ priv fn bot_route_goal(b: BotSight, view: SeatView) -> Option<BotGoal> {
 
 /// The longest line of own roads that contains this one, as if it were built.
 priv fn bot_route_through(b: BotSight, mut net: BotNet, edge: u8) -> u8 {
-    let ends = edge_corners(b.large, edge)
+    let ends = edge_corners(b.frame, edge)
     net.used[edge] = true
     let best = bot_route_side(b, mut net, ends[0], .Some(ends[1])) + 1
     net.used[edge] = false
@@ -197,10 +197,10 @@ priv fn bot_route_side(b: BotSight, mut net: BotNet, corner: u8, other: Option<u
     let best: u8 = 0
     if other is .Some(end) { best = bot_route_side(b, mut net, end, .None) }
     if b.buildings[corner] is .Some(building) && building.seat != b.seat { return best }
-    for edge in corner_edges(b.large, corner) {
+    for edge in corner_edges(b.frame, corner) {
         if net.used[edge] || net.roads[edge] != .Some(b.seat) { continue }
         net.used[edge] = true
-        best = std.num.max(best, bot_route_side(b, mut net, edge_far_end(b.large, edge, corner), other) + 1)
+        best = std.num.max(best, bot_route_side(b, mut net, edge_far_end(b.frame, edge, corner), other) + 1)
         net.used[edge] = false
     }
     best

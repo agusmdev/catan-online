@@ -5,17 +5,18 @@ namespace engine
 
 pub fn state_is_sound(state: State) -> bool {
     let seats = state.players.len()
-    state.config.colours.len() == seats && board_is_sound(state.board, state.buildings, state.roads, seats) && state.robber < state.board.hexes.len() && pieces_are_sound(state.buildings, state.roads, seats)
+    state.config.colours.len() == seats && board_is_sound(state.choice(), state.board, state.buildings, state.roads, seats) && state.robber < state.board.hexes.len() && pieces_are_sound(state.buildings, state.roads, seats)
         && seat_is_sound(state.longest_road, seats) && seat_is_sound(state.largest_army, seats) && state_cards_are_sound(state)
-        && state_phase_is_sound(state, seats)
+        && state_phase_is_sound(state, seats) && expansion_takes(state.choice(), state.config) && expansion_state_is_sound(state)
 }
 
 /// The board that this many players use (R-BIG-1), with terrains, discs and ports as in R-COMP-2, R-COMP-4 and
 /// R-COMP-8, or R-BIG-2 and R-BIG-4. Every list has the length of that board, so no number leads outside one.
-priv fn board_is_sound(board: Board, buildings: [Option<Building>], roads: [Option<u8>], seats: u64) -> bool {
+priv fn board_is_sound(choice: Option<ExpansionChoice>, board: Board, buildings: [Option<Building>], roads: [Option<u8>], seats: u64) -> bool {
     let large = seats_need_large(seats)
-    if board.hexes.len() != hexes_on(large) || buildings.len() != corners_on(large) || roads.len() != edges_on(large) { return false }
-    if board.ports.len() != if large { 11u64 } else { 9 } { return false }
+    let frame = expansion_frame(choice, seats)
+    if board.hexes.len() != hexes_on(frame) || buildings.len() != corners_on(frame) || roads.len() != edges_on(frame) { return false }
+    if choice.is_none() && board.ports.len() != if large { 11u64 } else { 9 } { return false }
     let terrains: [u8; 5] = [0; 5]
     let discs: [u8; 13] = [0; 13]
     for hex in board.hexes {
@@ -27,9 +28,13 @@ priv fn board_is_sound(board: Board, buildings: [Option<Building>], roads: [Opti
     let kinds: [u8; 5] = [0; 5]
     let after: u8 = 0
     for port in board.ports {
-        if port.edge() < after || port.edge() >= edges_on(large) || edge_hexes(large, port.edge()).len() != 1 { return false }
+        if port.edge() < after || port.edge() >= edges_on(frame) || !edge_on_coast(board, port.edge()) { return false }
         after = port.edge() + 1
         if port is .Resource { resource, .. } { kinds[resource.index()] += 1 }
+    }
+    if choice is .Some(one) { return expansion_board_is_sound(one, board, seats) }
+    for hex in board.hexes {
+        if hex == .Sea || hex is .Fair { .. } { return false }
     }
     if large { return terrains == [6, 5, 6, 6, 5] && discs == [0, 0, 2, 3, 3, 3, 3, 0, 3, 3, 3, 3, 2] && kinds == [1, 1, 2, 1, 1] }
     terrains == [4, 3, 4, 4, 3] && discs == [0, 0, 1, 2, 2, 2, 2, 0, 2, 2, 2, 2, 1] && kinds == [1; 5]
@@ -82,7 +87,7 @@ priv fn state_cards_are_sound(state: State) -> bool {
 }
 
 /// Whether the seats play and ascend, each once.
-priv fn seats_ascend(list: Vec<u8>, seats: u64) -> bool {
+pub fn seats_ascend(list: Vec<u8>, seats: u64) -> bool {
     for i in 0..list.len() {
         if list[i] >= seats || (i > 0 && list[i - 1] >= list[i]) { return false }
     }
@@ -126,7 +131,7 @@ priv fn state_phase_is_sound(state: State, seats: u64) -> bool {
             }
             true
         }
-        .Roll { .. } | .MoveRobber { .. } | .RoadBuilding { .. } | .Finished { .. } => true
+        .Roll { .. } | .MoveRobber { .. } | .RoadBuilding { .. } | .Expansion { .. } | .Finished { .. } => true
     }
 }
 
@@ -154,23 +159,22 @@ priv fn trade_is_sound(trade: Trade, active: u8, seats: u64) -> bool {
     seats_ascend(authors, seats) && seats_ascend(answering, seats) && !authors.contains(active) && !answering.contains(active)
 }
 
-/// The most points on the table: 5 settlements, 4 cities and both awards (R-COMP-7). A hand adds 5 cards.
-const VIEW_MOST_PUBLIC_POINTS: u32 = 17
-const VIEW_MOST_POINTS: u32 = 22
+/// The `victory_point` cards that a hand can add to the points on the table (R-COMP-6).
+const VIEW_MOST_HIDDEN_POINTS: u32 = 5
 
 pub fn view_is_sound(view: SeatView) -> bool {
     let all = view.public
     let seats = all.players.len()
-    if view.seat >= seats || !board_is_sound(all.board, all.buildings, all.roads, seats) || all.robber >= all.board.hexes.len() || !pieces_are_sound(all.buildings, all.roads, seats) { return false }
+    if view.seat >= seats || !board_is_sound(all.choice(), all.board, all.buildings, all.roads, seats) || all.robber >= all.board.hexes.len() || !pieces_are_sound(all.buildings, all.roads, seats) { return false }
     for i in 0..seats {
         // The bots calculate with the points, and the contract gives them no maximum.
-        if all.players[i].seat != i || all.players[i].public_points > VIEW_MOST_PUBLIC_POINTS { return false }
+        if all.players[i].seat != i || all.players[i].public_points > expansion_most_points(all.choice()) { return false }
     }
-    if view.own.points > VIEW_MOST_POINTS { return false }
+    if view.own.points > expansion_most_points(all.choice()) + VIEW_MOST_HIDDEN_POINTS { return false }
     let own = all.players[view.seat]
     if own.resource_cards != view.own.resources.total() { return false }
     seats_ascend(all.must_act, seats) && seat_is_sound(all.longest_road, seats) && seat_is_sound(all.largest_army, seats)
-        && view_phase_is_sound(view, seats)
+        && view_phase_is_sound(view, seats) && expansion_view_is_sound(all)
 }
 
 priv fn view_turn_is_sound(turn: PublicTurn, seats: u64) -> bool { turn.first < seats && turn.active < seats }
@@ -193,6 +197,7 @@ priv fn view_phase_is_sound(view: SeatView, seats: u64) -> bool {
         .Steal { turn, targets, .. } => view_turn_is_sound(turn, seats) && targets == robber_targets(view.public.buildings, view.public.robber, turn.active)
         .Main { turn, trade, .. } => view_turn_is_sound(turn, seats) && trade_is_sound(trade, turn.active, seats)
         .RoadBuilding { turn, .. } => view_turn_is_sound(turn, seats)
+        .Expansion { turn, .. } => view_turn_is_sound(turn, seats)
         .Finished { turn, winner, .. } => view_turn_is_sound(turn, seats) && winner < seats
     }
 }

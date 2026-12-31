@@ -13,7 +13,7 @@ pub fn building_turn(active: u8) -> Turn { Turn { number: 5, active, ..fixture_t
 
 /// A road on each edge between these corners, in a line.
 pub fn building_line(mut state: State, seat: u8, corners: [u8]) {
-    for i in 1..corners.len() { state.roads[edge_between(false, corners[i - 1], corners[i]) ?? 99] = .Some(seat) }
+    for i in 1..corners.len() { state.roads[edge_between(.Small, corners[i - 1], corners[i]) ?? 99] = .Some(seat) }
 }
 
 pub fn building_put(mut state: State, seat: u8, corner: u8, piece: Piece) { state.buildings[corner] = .Some(Building { seat, piece }) }
@@ -36,7 +36,7 @@ priv fn building_start(hand: ResourceCounts) -> State {
 
 const BUILDING_RICH: ResourceCounts = ResourceCounts { by: [9; 5] }
 
-priv fn building_edge(a: u8, b: u8) -> u8 { edge_between(false, a, b) ?? 99 }
+priv fn building_edge(a: u8, b: u8) -> u8 { edge_between(.Small, a, b) ?? 99 }
 
 test "R-BLD-1 a road costs exactly 1 wood and 1 brick, paid to the supply" {
     let edge = building_edge(18, 24)

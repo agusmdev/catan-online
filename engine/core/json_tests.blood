@@ -44,3 +44,25 @@ test "any number but 1 is another version, in any order of keys and among any nu
     assert !text_is_of_other_version("{\"seat\":0,\"state\":{$keys\"rules_version\":1}}", "state", "")
     assert !text_is_of_other_version("{\"seat\":0,\"state\":{$keys\"more\":2}}", "state", "")
 }
+
+test "O-EXP-2: the key of an expansion may be missing, wherever the others are" {
+    let first = b"{\"config\":{\"mode\":\"variable\",\"colours\":[\"blue\",\"red\",\"orange\"]},\"entropy\":\"\"}"
+    let turned = b"{\"entropy\":\"\",\"config\":{\"colours\":[\"blue\",\"red\",\"orange\"],\"mode\":\"variable\"}}"
+    let with = b"{\"expansion\":{\"scenario\":\"dos_orillas\",\"type\":\"mareas\"},\"entropy\":\"\",\"config\":{\"mode\":\"variable\",\"colours\":[\"blue\",\"red\",\"orange\"]}}"
+    let r = Reader { src: first[..] }
+    assert NewInput.read(mut r)?.expansion.is_none()
+    let s = Reader { src: turned[..] }
+    assert NewInput.read(mut s)?.expansion.is_none()
+    let q = Reader { src: with[..] }
+    assert NewInput.read(mut q)?.expansion == .Some(.Mareas(.DosOrillas))
+}
+
+test "O-EXP-2: a key that no contract has is refused next to a missing one" {
+    let strange = b"{\"config\":{\"mode\":\"variable\",\"colours\":[\"blue\",\"red\",\"orange\"]},\"entropy\":\"\",\"other\":1}"
+    let r = Reader { src: strange[..] }
+    let refused = try {
+        let _ = NewInput.read(mut r)?
+        false
+    } catch { Bad { .. } => true }
+    assert refused
+}

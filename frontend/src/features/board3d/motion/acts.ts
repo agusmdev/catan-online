@@ -163,7 +163,7 @@ function harvest(brush: Brush, goods: Good[]): Movement {
 /** The land that gives: it moves in its own way, and the light falls on it. */
 function answerOf(brush: Brush, hex: Hex, ms: number, length: number) {
   const content = brush.view.board.hexes[hex]
-  if (content.type === 'desert' || ms > length) return
+  if (content.type !== 'land' || ms > length) return
   const { x, z } = brush.world.hexSpots[hex]
   const amount = Math.min(easeOut(during(ms, 0, 160)), 1 - easeInOut(during(ms, 520, length - 520)))
   brush.answer(hex, amount)

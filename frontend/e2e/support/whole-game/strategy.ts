@@ -317,6 +317,8 @@ function decide(view: SeatView, memory: Memory): Move | null {
   }
   if (!game.must_act.includes(seat)) return answer(view, memory)
   switch (phase.type) {
+    case 'expansion':
+      throw new Error('These are games without an expansion')
     case 'first_player':
       return { type: 'roll_first' }
     case 'setup_settlement': {

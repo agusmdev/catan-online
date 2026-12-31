@@ -271,7 +271,8 @@ export class Brush {
 
   /** The chimneys and the peaks of a hex. */
   peaksOf(hex: Hex) {
-    const geometry = this.models.get(terrainNodes(this.view.board)[hex])?.parts[0]?.geometry
+    const node = terrainNodes(this.view.board)[hex]
+    const geometry = node && this.models.get(node)?.parts[0]?.geometry
     if (!geometry) return []
     const known = this.peaks.get(geometry) ?? peaksOf(geometry, 5)
     this.peaks.set(geometry, known)
@@ -282,8 +283,9 @@ export class Brush {
   /** The land of a hex moves. It takes the place of the still one for as long as that lasts. */
   answer(hex: Hex, amount: number) {
     const content = this.view.board.hexes[hex]
-    if (!this.isFull || content.type === 'desert' || this.landsUsed >= ANSWERS) return
-    const model = this.models.get(terrainNodes(this.view.board)[hex])
+    if (!this.isFull || content.type !== 'land' || this.landsUsed >= ANSWERS) return
+    const node = terrainNodes(this.view.board)[hex]
+    const model = node && this.models.get(node)
     if (!model) return
     const land = (this.lands[this.landsUsed++] ??= this.newLand())
     model.parts.forEach((part, index) => {
@@ -386,7 +388,7 @@ export class Brush {
     const known = new Set<string>()
     terrainNodes(view.board).forEach((node, hex) => {
       const content = view.board.hexes[hex]
-      if (content.type === 'desert' || known.has(node)) return
+      if (content.type !== 'land' || !node || known.has(node)) return
       known.add(node)
       this.peaksOf(hex)
       for (const part of this.models.get(node)?.parts ?? []) {

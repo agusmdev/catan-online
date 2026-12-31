@@ -7,7 +7,7 @@ pub fn supply_trade_rates(board: Board, buildings: [Option<Building>], seat: u8)
     let two: [bool; 5] = [false; 5]
     for port in board.ports {
         let owned = false
-        for corner in edge_corners(is_large(buildings.len()), port.edge()) {
+        for corner in edge_corners(frame_of(buildings.len()), port.edge()) {
             if buildings[corner] is .Some(building) && building.seat == seat { owned = true }
         }
         if !owned { continue }

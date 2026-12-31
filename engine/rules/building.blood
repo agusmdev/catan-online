@@ -6,7 +6,7 @@ namespace engine
 /// Pieces, place and cards.
 pub fn building_road_check(view: SeatView, edge: u8) -> Checks {
     let all = view.public
-    let place = if all.roads[edge].is_some() {
+    let place = if !all.takes_road(edge) {
         broken(true, "R-BLD-3")
     } else {
         broken(!edge_joins_network(all.buildings, all.roads, view.seat, edge), "R-BLD-4")
@@ -28,7 +28,8 @@ pub fn building_road(mut s: Step, edge: u8) {
 /// Pieces, place and cards.
 pub fn building_settlement_check(view: SeatView, corner: u8) -> Checks {
     let all = view.public
-    let place = if all.buildings[corner].is_some() || !corner_on_own_road(all.roads, view.seat, corner) {
+    let reached = corner_on_own_road(all.roads, view.seat, corner) || (all.expansion is .Some(part) && part.leads_to(view.seat, corner))
+    let place = if all.buildings[corner].is_some() || !corner_on_land(all.board, corner) || !reached {
         broken(true, "R-BLD-5")
     } else {
         broken(!corner_keeps_distance(all.buildings, corner), "R-BLD-6")
