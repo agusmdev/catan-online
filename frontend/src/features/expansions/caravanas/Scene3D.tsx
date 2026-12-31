@@ -12,9 +12,9 @@ import type { Colour, Corner, Edge, PublicView, Seat } from '@/lib/engine/contra
 import type { Ghost3DProps, Layer3DProps, PieceSpot, Scene3D } from '../parts'
 import {
   beaconStand,
+  cargoStands,
   caravanStand,
   millStand,
-  raiderStands,
   riderStand,
   wagonStands,
   type Stand,
@@ -33,7 +33,7 @@ addOutlines(outlines, {
 })
 
 /** As dark as the land, so they need the pale edge of the robber. */
-const RIMMED = new Set(['coast_raider', 'mill', 'caravan'])
+const RIMMED = new Set(['cargo', 'mill', 'caravan'])
 
 /** One model on the table. */
 interface Piece {
@@ -166,10 +166,10 @@ function laid(view: PublicView, placing: string | null) {
       node: 'mill',
       item: { key: `mill-${corner}`, ...millStand(view, corner) },
     })),
-    ...things.raiders.flatMap(({ hex, count }) =>
-      raiderStands(view, hex, count).map((stand, index) => ({
-        node: 'coast_raider',
-        item: { key: `raider-${hex}-${index}`, ...stand },
+    ...things.cargo.flatMap(({ hex, count }) =>
+      cargoStands(view, hex, count).map((stand, index) => ({
+        node: 'cargo',
+        item: { key: `cargo-${hex}-${index}`, ...stand },
       }))
     ),
     ...things.beacons.map(({ hex, seat }) => ({

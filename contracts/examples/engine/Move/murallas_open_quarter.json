@@ -1,0 +1,4 @@
+{
+  "type": "expansion",
+  "move": {"type": "murallas", "move": {"type": "open_quarter", "corner": 45, "quarter": "works"}}
+}

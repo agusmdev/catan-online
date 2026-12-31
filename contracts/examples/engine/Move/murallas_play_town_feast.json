@@ -1,7 +1,0 @@
-{
-  "type": "expansion",
-  "move": {
-    "type": "murallas",
-    "move": {"type": "play_action", "action": {"type": "town_feast", "cards": ["tile", "steel"]}}
-  }
-}

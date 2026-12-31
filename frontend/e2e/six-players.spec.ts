@@ -100,3 +100,37 @@ test('the partner builds and trades with the bank, but not with players', async 
   await expect(gamePage(next).roll).toBeVisible()
   await expect(gamePage(owner).roll).toHaveCount(0)
 })
+
+test.describe('on a small phone', () => {
+  test.use({ viewport: { width: 360, height: 740 }, hasTouch: true })
+
+  test('the question about a place never lies on the island', async ({ api, loginAs }) => {
+    test.setTimeout(90_000)
+    const users: TestUser[] = []
+    while (users.length < 6) users.push(await registerUser(api))
+    const game = await startGame(api, users, 'variable')
+    deal(game, state => {
+      state.phase = { type: 'setup_settlement', first: 0, round: 1, active: 0 } as never
+    })
+    const page = await loginAs(users[0])
+    await page.goto(`/partida/${game}`)
+
+    const bar = page.locator('p[role=status]').locator('xpath=../..')
+    const places = page.locator('[data-table="board"] [data-target]')
+    /** How far the lowest place is above the bar. */
+    const air = async () => {
+      const [boxes, top] = await Promise.all([
+        places.evaluateAll(all => all.map(one => one.getBoundingClientRect())),
+        bar.evaluate(element => element.getBoundingClientRect().top),
+      ])
+      return top - Math.max(...boxes.map(({ y, height }) => y + height / 2))
+    }
+    // The whole island is free: 80 corners. Five rows of seats leave it little room.
+    await expect(places).toHaveCount(80)
+    await expect.poll(air).toBeGreaterThan(0)
+    // With a place chosen the bar says what it gives, on two rows.
+    await places.last().tap()
+    await expect(page.locator('[data-target][aria-pressed="true"]')).toHaveCount(1)
+    await expect(page.getByRole('button', { name: t.placing.confirmHere.settlement })).toBeVisible()
+  })
+})

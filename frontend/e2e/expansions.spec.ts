@@ -1,6 +1,6 @@
 /** Expansions (rules.md section 18): the room, and a game on a board with sea. */
-import { t } from '../src/i18n/es'
-import { authHeaders, createRoom, expect, joinRoom, registerUser, test } from './fixtures'
+import { later, t } from '../src/i18n/es'
+import { authHeaders, createRoom, expect, gamePage, joinRoom, registerUser, test } from './fixtures'
 
 const text = t.room.settings.expansion
 const MAREAS = { type: 'mareas', scenario: 'dos_orillas' } as const
@@ -15,7 +15,9 @@ test('a room offers no expansion that is not complete, and everybody reads the o
   const host = await loginAs(ana)
   await host.goto(`/sala/${plain.room_id}`)
   await expect(host.getByRole('heading', { name: t.room.settings.title })).toBeVisible()
-  await expect(host.getByText(text.label, { exact: true })).toBeHidden()
+  for (const { name } of [t.mareas, t.caravanas, t.murallas])
+    await expect(host.getByRole('radio', { name })).toBeVisible()
+  await expect(host.getByRole('radio', { name: t.voyages.name })).toHaveCount(0)
 
   const room = await createRoom(api, ana, { expansion: MAREAS })
   await joinRoom(api, luis, room.code)
@@ -34,7 +36,7 @@ test('a room offers no expansion that is not complete, and everybody reads the o
 
 test('only a room with an expansion downloads its code', async ({ api, loginAs }) => {
   const ana = await registerUser(api)
-  const variants = { chronicles: false, gentle_robber: false, harbour_guild: false }
+  const variants = { chronicles: false, truce: false, harbour_guild: false }
   const choices = [
     MAREAS,
     { type: 'caravanas', scenario: 'fair', variants },
@@ -81,7 +83,7 @@ test('a room for a duel has two places, and the open road needs a variant', asyn
   loginAs,
 }) => {
   const ana = await registerUser(api)
-  const variants = { chronicles: false, gentle_robber: false, harbour_guild: false }
+  const variants = { chronicles: false, truce: false, harbour_guild: false }
   const fair = { type: 'caravanas', scenario: 'fair', variants } as const
   const room = await createRoom(api, ana, { expansion: fair })
   const host = await loginAs(ana)
@@ -101,6 +103,35 @@ test('a room for a duel has two places, and the open road needs a variant', asyn
   await expect(chronicles).toBeEnabled()
 })
 
+test('from a new room to a duel of Caravanas, all by hand', async ({ api, loginAs }) => {
+  const [ana, luis] = [await registerUser(api), await registerUser(api)]
+  const room = await createRoom(api, ana)
+  await joinRoom(api, luis, room.code)
+  const [host, friend] = [await loginAs(ana), await loginAs(luis)]
+  for (const page of [host, friend]) await page.goto(`/sala/${room.room_id}`)
+
+  await host.locator('label').filter({ hasText: t.caravanas.name }).click()
+  const { duel } = t.caravanas.scenarios
+  await host.getByLabel(t.caravanas.scenario).selectOption({ label: duel.name })
+  await host.getByRole('switch', { name: t.caravanas.variants.chronicles.name }).click()
+  // The friend reads what they are about to play, and where to begin.
+  const chosen = t.caravanas.summary(duel.name, [t.caravanas.variants.chronicles.name])
+  await expect(friend.getByText(`${t.caravanas.name}: ${chosen}`)).toBeVisible()
+  await friend.getByRole('button', { name: text.guide, exact: true }).click()
+  const guide = friend.getByRole('dialog', { name: t.caravanas.name })
+  await expect(guide).toContainText(duel.start)
+  await guide.getByRole('button', { name: t.common.close }).click()
+
+  // A duel has two places, and both are taken.
+  await friend.getByRole('button', { name: t.room.ready.action, exact: true }).click()
+  await host.getByRole('button', { name: t.room.begin.action, exact: true }).click()
+  for (const page of [host, friend]) {
+    await expect(page).toHaveURL(/\/partida\//)
+    const { board } = gamePage(page)
+    await expect(board.getByText(/de los colonos libres/)).toHaveCount(2)
+  }
+})
+
 test('Murallas: a room says how it is won, and its game opens with the placement', async ({
   api,
   loginAs,
@@ -110,7 +141,9 @@ test('Murallas: a room says how it is won, and its game opens with the placement
   await joinRoom(api, luis, room.code)
   const friend = await loginAs(luis)
   await friend.goto(`/sala/${room.room_id}`)
-  await expect(friend.getByText(`${t.murallas.name}: ${t.murallas.summary}`)).toBeVisible()
+  await expect(
+    friend.getByText(`${t.murallas.name}: ${(await later.murallas()).summary}`)
+  ).toBeVisible()
   await expect(friend.getByText(t.murallas.about)).toBeVisible()
 
   const headers = authHeaders(ana)

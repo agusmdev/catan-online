@@ -26,7 +26,13 @@ Clock = RunningClock | PausedClock
 # Their clock is the time for the turn. Every other phase has the short one. In the voyage
 # of an expansion a player has up to three ships to move.
 _LONG_PHASES = {"main", "setup_settlement", "voyage"}
-_INTERRUPTIONS = {"move_robber", "steal", "steal_at_sea", "road_building"}
+_INTERRUPTIONS = {
+    "move_robber",
+    "steal",
+    "capture_ship",
+    "road_building",
+    "settlers",
+}
 
 
 def to_ms(moment: datetime) -> int:
@@ -144,8 +150,7 @@ def clocks_after_move(
     elif _name(after) in _INTERRUPTIONS:
         if _name(before) in _INTERRUPTIONS:
             stopped = stored_stopped_clock(game)
-        elif after["resume"]["type"] == before["type"]:
-            # A card. After a 7 the turn goes on to a `main` that never started.
+        elif _goes_back(before, after):
             clock = old.get(before["turn"]["active"])
             stopped = clock and StoppedClock(left_ms(clock, now), clock.raised)
     elif _name(before) in _INTERRUPTIONS and (left := stored_stopped_clock(game)):
@@ -155,6 +160,16 @@ def clocks_after_move(
             for seat, clock in total.items()
         }
     return clocks_for(game, after, awaited, known, now), stopped
+
+
+def _goes_back(before: Any, after: Any) -> bool:
+    """Whether the interruption ``after`` ends in ``before``. A card does, and so do
+    settlers called for a favour (CF-DUEL-5). After a 7, or settlers who come with
+    doubles, the turn goes on to a `main` that never started.
+    """
+    if _name(after) == "settlers":
+        return before["type"] == "main"
+    return after["resume"]["type"] == before["type"]
 
 
 def _name(phase: Any) -> str:

@@ -1,0 +1,4 @@
+{
+  "type": "expansion",
+  "event": {"type": "murallas", "event": {"type": "campaign_started", "campaign": 5, "target": 9}}
+}

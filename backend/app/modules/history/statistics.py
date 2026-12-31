@@ -23,6 +23,7 @@ from app.engine.contract import (
 from app.modules.history.schemas import (
     CardsReceived,
     DiceCount,
+    MurallasCounts,
     PointsAt,
     PointSources,
     ResourceTotals,
@@ -153,14 +154,8 @@ def _count_cards(seats: list[_Seat], event: PublicEvent) -> None:
 
 
 def _count_expansion_cards(seats: list[_Seat], event: ExpansionEvent) -> None:
-    """One case for each expansion."""
+    """One case for each expansion. Mareas has none: its own moves give no cards."""
     match event["type"]:
-        case "mareas":
-            what = event["event"]
-            if what["type"] == "good_chosen":
-                seats[what["seat"]].add("produced", {what["resource"]: 1})
-            elif what["type"] == "fog_lifted" and what["card"] is not None:
-                seats[what["seat"]].add("produced", {what["card"]: 1})
         case "caravanas":
             _count_caravanas_cards(seats, event["event"])
         case "voyages":
@@ -176,33 +171,33 @@ def _count_expansion_cards(seats: list[_Seat], event: ExpansionEvent) -> None:
 def _count_caravanas_cards(seats: list[_Seat], event: CaravanasEvent) -> None:
     """Coins and favours buy from the supply. All else that gives cards is produced."""
     match event["type"]:
-        case "cards_granted":
+        case "cards_granted" | "ship_came":
             for gain in event["gains"]:
                 seats[gain["seat"]].add("produced", gain["cards"])
         case "gift_taken":
-            kind = "produced" if event["source"] == "gift" else "got_from_supply"
-            seats[event["seat"]].add(kind, {event["resource"]: 1})
-        case "raider_driven":
+            if event["source"] == "gift":
+                seats[event["seat"]].add("produced", {event["resource"]: 1})
+            else:
+                seats[event["seat"]].supply_trades += 1
+                seats[event["seat"]].add("got_from_supply", {event["resource"]: 1})
+        case "cargo_taken":
             if event["resource"]:
                 seats[event["seat"]].add("produced", {event["resource"]: 1})
         case "card_bought":
+            seats[event["seat"]].supply_trades += 1
             seats[event["seat"]].add("got_from_supply", {event["resource"]: 1})
         case "card_sold":
+            seats[event["seat"]].supply_trades += 1
             seats[event["seat"]].add("given_to_supply", {event["resource"]: 1})
 
 
 def _count_murallas_cards(seats: list[_Seat], event: MurallasEvent) -> None:
+    """What a workshop makes is produced. A toll has the events of a theft."""
     match event["type"]:
+        case "good_made":
+            seats[event["seat"]].add("produced", {event["good"]: 1})
         case "cards_taken":
             seats[event["seat"]].add("produced", event["cards"])
-        case "bartered":
-            got, gave = {event["get"]: event["count"]}, {event["give"]: event["count"]}
-            for number, given, received in (
-                (event["seat"], gave, got),
-                (event["victim"], got, gave),
-            ):
-                seats[number].add("given_to_players", given)
-                seats[number].add("got_from_players", received)
 
 
 def _count_points(points: list[int], event: PublicEvent) -> None:
@@ -219,13 +214,23 @@ def _count_points(points: list[int], event: PublicEvent) -> None:
             points[:] = [result["points"] for result in event["results"]]
 
 
-def _ruins_of(seat: int, end: PublicView) -> int:
-    """The cities that are worth 1 point less (R-RUIN-1)."""
+def _murallas_counts(seat: int, end: PublicView) -> MurallasCounts | None:
     part = end.get("expansion")
     if part is None or part["type"] != "murallas":
-        return 0
-    owners = [end["buildings"][corner] for corner in part["ruins"]]
-    return sum(owner is not None and owner["seat"] == seat for owner in owners)
+        return None
+    own = {
+        corner
+        for corner, building in enumerate(end["buildings"])
+        if building and building["seat"] == seat
+    }
+    standing = own - {*part["ruins"]}
+    works, fair, watch = part["quarters"].values()
+    return MurallasCounts(
+        laurels=part["laurels"][seat],
+        landmarks=len(standing & {*part["landmarks"].values()}),
+        thriving=len(standing.intersection(works, fair, watch)),
+        ruins=len(own) - len(standing),
+    )
 
 
 def _seat_statistics(number: int, seat: _Seat, end: PublicView) -> SeatStatistics:
@@ -238,7 +243,9 @@ def _seat_statistics(number: int, seat: _Seat, end: PublicView) -> SeatStatistic
     if phase["type"] != "finished":
         raise ValueError("The game has not finished")
     result = phase["results"][number]
-    cities = 2 * pieces["city"] - _ruins_of(number, end)
+    murallas = _murallas_counts(number, end)
+    # A ruin is worth 1 point less (R-RUIN-1).
+    cities = 2 * pieces["city"] - (murallas.ruins if murallas else 0)
     # What pieces, awards and cards of the base game do not explain.
     base = (
         pieces["settlement"]
@@ -278,4 +285,5 @@ def _seat_statistics(number: int, seat: _Seat, end: PublicView) -> SeatStatistic
             expansion=result["points"] - base,
             total=result["points"],
         ),
+        murallas=murallas,
     )

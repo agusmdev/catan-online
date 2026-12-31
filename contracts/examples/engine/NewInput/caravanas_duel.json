@@ -4,6 +4,6 @@
   "expansion": {
     "type": "caravanas",
     "scenario": "duel",
-    "variants": {"chronicles": true, "gentle_robber": true, "harbour_guild": false}
+    "variants": {"chronicles": true, "truce": true, "harbour_guild": false}
   }
 }

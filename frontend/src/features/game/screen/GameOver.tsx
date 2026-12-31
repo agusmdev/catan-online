@@ -5,6 +5,7 @@ import { Sheet, SheetClose, SheetContent } from '@/components/ui/sheet'
 import { AddPerson } from '@/features/friends/AddPerson'
 import { GuestUpgrade } from '@/features/friends/GuestUpgrade'
 import { PersonDialog } from '@/features/moderation/PersonDialog'
+import { partsOf } from '@/features/expansions/registry'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { useRematch } from '@/hooks/useRooms'
 import { t } from '@/i18n/es'
@@ -21,7 +22,8 @@ interface GameOverProps {
 /** Final points, with the victory point cards of everyone (O-VIEW-7). I5 REPLACES it. */
 export function GameOver({ game, names, open, onOpenChange }: GameOverProps) {
   const text = t.game.screen.over
-  const { players, phase } = game.view.public
+  const { players, phase, expansion } = game.view.public
+  const resultOf = expansion && partsOf(expansion).resultOf
   const own = game.view.type === 'seat' ? game.view.seat : null
   const isWon = phase.type === 'finished' && game.outcome?.ending !== 'stopped'
   const { data: user } = useCurrentUser()
@@ -62,6 +64,7 @@ export function GameOver({ game, names, open, onOpenChange }: GameOverProps) {
             .sort((a, b) => b.points - a.points)
             .map(({ seat, points, victory_point_cards }) => {
               const player = game.players[seat]
+              const result = resultOf?.(game.view.public, seat)
               const rating = game.outcome?.ratings.find(change => change.seat === seat)
               return (
                 <li key={seat} className="flex items-center gap-3 py-3">
@@ -75,6 +78,7 @@ export function GameOver({ game, names, open, onOpenChange }: GameOverProps) {
                         {text.pointCards(victory_point_cards)}
                       </p>
                     )}
+                    {result && <p className="text-sm text-muted-foreground">{result}</p>}
                     {rating && (
                       <p className="text-sm text-muted-foreground">
                         {text.rating(rating.before, rating.after)}

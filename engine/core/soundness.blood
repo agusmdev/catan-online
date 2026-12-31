@@ -73,7 +73,7 @@ priv fn state_cards_are_sound(state: State) -> bool {
         for player in state.players { sum += player.resources.by[i].to_u64() }
         if sum != game.by[i].to_u64() { return false }
     }
-    let kinds = if expansion_has_base_extra(state.choice(), .Development) { deck_kinds(seats_need_large(state.players.len())) } else { [0u8; 5] }
+    let kinds = if expansion_has_base_extras(state.choice()) { deck_kinds(seats_need_large(state.players.len())) } else { [0u8; 5] }
     for card in DEVELOPMENT_CARD_ALL {
         let sum = bought.of(card).to_u64()
         for player in state.players { sum += player.development.of(card).to_u64() }

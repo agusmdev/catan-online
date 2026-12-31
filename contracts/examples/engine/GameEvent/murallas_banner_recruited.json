@@ -1,4 +1,4 @@
 {
   "type": "expansion",
-  "event": {"type": "murallas", "event": {"type": "banner_recruited", "seat": 1, "corner": 12}}
+  "event": {"type": "murallas", "event": {"type": "banner_recruited", "seat": 0, "hex": 17, "rank": 2}}
 }

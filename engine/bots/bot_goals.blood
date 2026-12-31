@@ -22,12 +22,11 @@ pub fn bot_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
     sites.sort_by_key(|g| 0 - g.value * 12 / (12 + g.roads.to_i64() * 4))
     sites.truncate(BOT_SITES)
     let cities: Vec<BotGoal> = []
-    let extras = expansion_has_base_extra(view.public.choice(), .LongestRoad)
+    let extras = expansion_has_base_extras(view.public.choice())
     if me.cities_left > 0 && extras {
         for corner in 0..corners_on(b.frame) {
             if b.buildings[corner] != .Some(Building { seat: b.seat, piece: .Settlement }) { continue }
             let city = bot_goal_city(b, corner, speed)
-            city.cost = view.public.city_cost(b.seat)
             // The settlement comes back (R-BLD-7).
             if me.settlements_left == 0 { city.value += 250 }
             cities.push(city)
@@ -48,7 +47,6 @@ pub fn bot_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
         for i in 0..std.num.min(sites.len(), 2) {
             if sites[i].aim is .Settlement { corner } {
                 let city = bot_goal_city(b, corner, speed)
-                city.cost = view.public.city_cost(b.seat)
                 city.after = 1u32 << i.to_u32()
                 goals.push(city)
             }
@@ -103,7 +101,9 @@ priv fn bot_goal_settlement(b: BotSight, corner: u8, speed: i64) -> BotGoal {
 }
 
 priv fn bot_goal_city(b: BotSight, corner: u8, speed: i64) -> BotGoal {
-    BotGoal { aim: .City(corner), cost: COST_CITY, points: 1, value: 1000 + bot_growth(b, corner, speed), income: b.yields[corner], patience: bot_patience(b) }
+    // An expansion may give more than the point.
+    let more = b.bonus[corner]
+    BotGoal { aim: .City(corner), cost: COST_CITY, points: 1 + more, value: 1000 + b.city + more * 10 * b.style.sea + bot_growth(b, corner, speed), income: b.yields[corner], patience: bot_patience(b) }
 }
 
 /// How many development cards of each kind this seat has not seen: in the deck or with an opponent (R-COMP-6, R-BIG-3).
@@ -164,7 +164,7 @@ priv fn bot_route_goal(b: BotSight, view: SeatView) -> Option<BotGoal> {
         let best: u8 = 0
         let pick: u8 = 0
         for edge in 0..edges_on(b.frame) {
-            if net.roads[edge].is_some() || !edge_joins_network(b.buildings, net.roads, b.seat, edge, b.barred) { continue }
+            if net.roads[edge].is_some() || !edge_joins_network(b.buildings, net.roads, b.seat, edge) { continue }
             let length = bot_route_through(b, mut net, edge)
             if length > best {
                 best = length

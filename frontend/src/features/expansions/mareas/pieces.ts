@@ -4,10 +4,10 @@ import type { ExpansionPieces, MoveOf, PiecePlace } from '../parts'
 import { Ghost } from './flat'
 import { shipsOf } from './goal'
 import { MOVES_TO } from './places'
-import { ShipSign } from './signs'
+import { CragSign, ShipSign } from './signs'
 
 const text = t.mareas.pieces
-const { ship: cost, ships: all } = BOARD.mareas
+const { ship: cost, ram, ships: all } = BOARD.mareas
 
 const only = <Type extends MareasMove['type']>(moves: readonly MoveOf<'mareas'>[], type: Type) =>
   moves.flatMap((move): { move: MoveExpansion; inner: Extract<MareasMove, { type: Type }> }[] => {
@@ -17,7 +17,7 @@ const only = <Type extends MareasMove['type']>(moves: readonly MoveOf<'mareas'>[
       : []
   })
 
-/** What the player puts on the board: ships, bought or free, a ship that moves, and the corsair. */
+/** What the player puts on the board: ships, bought or free, and the corsair. Or a ship that is there: to move, to capture or to spend. */
 export const pieces: ExpansionPieces<'mareas'> = {
   offers: ({ seat, public: { expansion } }) => [
     {
@@ -28,8 +28,11 @@ export const pieces: ExpansionPieces<'mareas'> = {
       left: all - shipsOf(expansion, seat).length,
     },
     { piece: 'ship-from', name: text['ship-from'].name, icon: ShipSign, cost: {} },
+    ...(expansion.scene.type === 'penon' && expansion.scene.left > 0
+      ? [{ piece: 'ram', name: text.ram.name, icon: CragSign, cost: ram, needs: text.ram.needs }]
+      : []),
   ],
-  asked: () => null,
+  asked: () => 'capture',
   instead: asked => (asked === 'road' ? 'free-ship' : asked === 'robber' ? 'corsair' : null),
   places(piece, moves): PiecePlace[] {
     if (piece === 'ship') {
@@ -52,6 +55,16 @@ export const pieces: ExpansionPieces<'mareas'> = {
         id: inner.hex,
         move,
       }))
+    }
+    if (piece === 'capture') {
+      return only(moves, 'capture_ship').map(({ move, inner }) => ({
+        at: 'edge',
+        id: inner.edge,
+        move,
+      }))
+    }
+    if (piece === 'ram') {
+      return only(moves, 'ram').map(({ move, inner }) => ({ at: 'edge', id: inner.edge, move }))
     }
     const moving = only(moves, 'move_ship')
     if (piece === 'ship-from') {

@@ -1,4 +1,4 @@
 {
   "type": "expansion",
-  "event": {"type": "mareas", "event": {"type": "corsair_moved", "seat": 1, "origin": 14, "hex": 15}}
+  "event": {"type": "mareas", "event": {"type": "corsair_moved", "seat": 2, "origin": 14, "hex": 37}}
 }

@@ -435,8 +435,6 @@ pub fn Book.deliveries(b: Book) -> Vec<engine.Delivery> {
                     let mine = match event {
                         .TheftSeen { thief, victim, .. } => seat == thief || seat == victim
                         .DevelopmentBoughtSeen { seat: buyer, .. } => seat == buyer
-                        .ExpansionSecret { event: .Murallas { event: .ActionDrawn { seat: owner, .. } } } => seat == owner
-                        .ExpansionSecret { event: .Murallas { event: .ActionSold { seat: owner, .. } } } => seat == owner
                     }
                     if mine { .Secret(event) } else { .Public(for_others(event)) }
                 }
@@ -455,10 +453,5 @@ priv fn for_others(event: engine.SecretEvent) -> engine.PublicEvent {
     match event {
         .TheftSeen { thief, victim, .. } => .TheftHidden { thief, victim }
         .DevelopmentBoughtSeen { seat, .. } => .DevelopmentBoughtHidden(seat)
-        .ExpansionSecret { event: .Murallas { event: .ActionDrawn { seat, card } } } => .Expansion(.Murallas(.ActionDrawnHidden { seat, branch: branch_of(card) }))
-        .ExpansionSecret { event: .Murallas { event: .ActionSold { seat, card } } } => .Expansion(.Murallas(.ActionSoldHidden { seat, branch: branch_of(card) }))
     }
 }
-
-/// Five kinds of each branch, in the order of the contract (murallas.md section 9).
-priv fn branch_of(card: engine.MurallasActionCard) -> engine.MurallasBranch { if card.index() < 5 { .Works } else if card.index() < 10 { .Fair } else { .Watch } }

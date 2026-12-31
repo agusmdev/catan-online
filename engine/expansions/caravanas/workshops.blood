@@ -1,17 +1,19 @@
-/// La ronda de los talleres (CF-SHOP): orders between workshops, wagons, and roads that are paved.
+/// La ronda de los talleres (CF-SHOP): wagons carry orders between workshops, and pave a way to each with what they earn.
 namespace engine
 
 const WORKSHOPS_SMALL: [u8; 5] = [13, 17, 19, 34, 36]
 const WORKSHOPS_LARGE: [u8; 6] = [12, 14, 34, 38, 60, 62]
 const WORKSHOPS_COINS: u32 = 2
-/// Strength at levels 1 to 3 (CF-SHOP-4).
-const WORKSHOPS_STRENGTH: [u8; 3] = [6, 8, 10]
-pub const WORKSHOPS_COST_LEVEL: ResourceCounts = ResourceCounts { by: [1, 0, 1, 0, 1, 0, 0, 0] }
-pub const WORKSHOPS_COST_PAVING: ResourceCounts = ResourceCounts { by: [0, 1, 0, 0, 0, 0, 0, 0] }
-const WORKSHOPS_CARD_COINS: u32 = 4
+/// Of a wagon, in each part of its player (CF-SHOP-4).
+const WORKSHOPS_STRENGTH: u8 = 8
+/// Orders on a wagon (CF-SHOP-6).
+pub const WORKSHOPS_ROOM: u64 = 2
+/// Coins for paving, and for a card (CF-SHOP-8).
+pub const WORKSHOPS_PAVING_COINS: u32 = 4
+pub const WORKSHOPS_CARD_COINS: u32 = 6
 const WORKSHOPS_FEWEST_CLOSED: u64 = 3
-/// For joining all of them (CF-SHOP-7).
-const WORKSHOPS_ROUND_POINTS: u32 = 2
+/// For a player joined to all of them (CF-SHOP-9).
+pub const WORKSHOPS_ROUND_POINTS: u32 = 2
 
 pub fn workshops_corners(large: bool) -> Vec<u8> { if large { WORKSHOPS_LARGE.to_vec() } else { WORKSHOPS_SMALL.to_vec() } }
 
@@ -70,7 +72,7 @@ pub fn workshops_setup(seats: u64, mut chance: Chance) -> CaravanasTable {
         let next = closed[0]
         open.push(closed.remove(0) ?? next)
     }
-    let wagon = CaravanasWagon { corner: .None, level: 1, strength: 0, load: [], hosts: [], joined: [] }
+    let wagon = CaravanasWagon { corner: workshops_corners(large)[0], strength: 0, load: [], hosts: [] }
     let wagons: Vec<CaravanasWagon> = [wagon.clone() for _seat in 0..seats]
     .Workshops { coins: Vec.filled(seats, WORKSHOPS_COINS), wagons, open, closed, paved: [] }
 }
@@ -81,45 +83,39 @@ pub fn workshops_turn_started(mut s: Step, active: u8) {
     let .Workshops { coins, wagons, open, closed, paved } = part.table else { return }
     // What the last one had left is lost.
     let after = [CaravanasWagon { strength: 0, ..one.clone() } for one in wagons]
-    after[active].strength = WORKSHOPS_STRENGTH[after[active].level - 1]
+    after[active].strength = WORKSHOPS_STRENGTH
     s.state.set_table(.Workshops { coins: coins.clone(), wagons: after, open: open.clone(), closed: closed.clone(), paved: paved.clone() })
 }
 
 /// What a step along the edge costs (CF-SHOP-4).
 pub fn workshops_step(roads: [Option<u8>], paved: [u8], edge: u8) -> u8 { if caravanas_has(paved, edge) { 1 } else if roads[edge].is_some() { 2 } else { 3 } }
 
-pub fn workshops_room(level: u8) -> u64 { if level == 3 { 2 } else { 1 } }
-
 pub fn workshops_check(view: SeatView, table: CaravanasTable, move_: CaravanasMove) -> Option<Checks> {
     let .Workshops { coins, wagons, open, paved, .. } = table else { return .None }
     let all = view.public
     let wagon = wagons[view.seat].clone()
-    let corner = wagon.corner ?? 0
+    let around = corner_edges(frame_of(all.roads.len()), wagon.corner)
     match move_ {
         .LoadOrder { order } => {
             let count = workshops_corners(is_large_board(all.buildings.len())).len()
             if order.origin >= count || order.destination >= count || order.origin == order.destination { return .Some(Checks { malformed_move: .Some("O-MOVE-1") }) }
             .Some(Checks {
-                nothing_left: broken(wagon.load.len() >= workshops_room(wagon.level), "CF-SHOP-6")
-                illegal_target: broken(!open.contains(order) || workshops_at(all.buildings.len(), corner) != .Some(order.origin), "CF-SHOP-6")
+                nothing_left: broken(wagon.load.len() >= WORKSHOPS_ROOM, "CF-SHOP-6")
+                illegal_target: broken(!open.contains(order) || workshops_at(all.buildings.len(), wagon.corner) != .Some(order.origin), "CF-SHOP-6")
             })
         }
         .Drive { edge } => {
             if edge >= all.roads.len() { return .Some(Checks { malformed_move: .Some("O-MOVE-1") }) }
             .Some(Checks {
                 nothing_left: broken(wagon.strength < workshops_step(all.roads, paved, edge), "CF-SHOP-4")
-                illegal_target: broken(!corner_edges(frame_of(all.roads.len()), corner).has(edge), "CF-SHOP-4")
+                illegal_target: broken(!around.has(edge), "CF-SHOP-4")
             })
         }
-        .RaiseWagon => .Some(Checks {
-            nothing_left: broken(wagon.level == 3, "CF-SHOP-8")
-            not_enough_cards: broken(!view.own.resources.holds(WORKSHOPS_COST_LEVEL), "CF-SHOP-8")
-        })
         .Pave { edge } => {
             if edge >= all.roads.len() { return .Some(Checks { malformed_move: .Some("O-MOVE-1") }) }
             .Some(Checks {
-                illegal_target: broken(all.roads[edge] != .Some(view.seat) || paved.contains(edge), "CF-SHOP-8")
-                not_enough_cards: broken(!view.own.resources.holds(WORKSHOPS_COST_PAVING), "CF-SHOP-8")
+                illegal_target: broken(all.roads[edge] != .Some(view.seat) || paved.contains(edge) || !around.has(edge), "CF-SHOP-8")
+                not_enough_cards: broken(coins[view.seat] < WORKSHOPS_PAVING_COINS, "CF-SHOP-8")
             })
         }
         .BuyWithCoins { resource } => .Some(Checks {
@@ -162,24 +158,23 @@ pub fn workshops_load(mut s: Step, order: CaravanasOrder) {
     s.tell_caravanas(.OrderLoaded { seat: s.seat, order, opened, shuffled })
 }
 
-/// A point for each pair, and more once they link all the workshops (CF-SHOP-7).
-pub fn workshops_points(joined: [CaravanasOrder], corners: u64) -> u32 {
-    let count = workshops_corners(is_large_board(corners)).len()
-    let reached: Vec<bool> = [i == 0 for i in 0..count]
-    // A path through all of them has fewer steps than there are workshops.
-    for _step in 0..count {
-        for pair in joined {
-            if reached[pair.origin] || reached[pair.destination] {
-                reached[pair.origin] = true
-                reached[pair.destination] = true
-            }
+/// The workshops that a seat is joined to: a paved road of its own touches their corner (CF-SHOP-9).
+pub fn workshops_joined(roads: [Option<u8>], paved: [u8], seat: u8) -> Vec<u8> {
+    let frame = frame_of(roads.len())
+    let list = workshops_corners(is_large_board(roads.len()))
+    let joined: Vec<u8> = []
+    for i in 0..list.len().to_u8() {
+        for edge in corner_edges(frame, list[i]) {
+            if roads[edge] == .Some(seat) && caravanas_has(paved, edge) && !joined.contains(i) { joined.push(i) }
         }
     }
-    let round = true
-    for one in reached {
-        if !one { round = false }
-    }
-    joined.len().to_u32() + if round { WORKSHOPS_ROUND_POINTS } else { 0 }
+    joined
+}
+
+/// A point for each, and more once the round is closed (CF-SHOP-9).
+pub fn workshops_points(roads: [Option<u8>], paved: [u8], seat: u8) -> u32 {
+    let joined = workshops_joined(roads, paved, seat).len()
+    joined.to_u32() + if joined == workshops_corners(is_large_board(roads.len())).len() { WORKSHOPS_ROUND_POINTS } else { 0 }
 }
 
 /// One step, and what arrives (CF-SHOP-4, CF-SHOP-5, CF-SHOP-7).
@@ -189,67 +184,52 @@ pub fn workshops_drive(mut s: Step, edge: u8) {
     let corners = s.state.buildings.len()
     let all = wagons.clone()
     let wagon = all[s.seat].clone()
-    let corner = edge_far_end(frame_of(corners), edge, wagon.corner ?? 0)
     wagon.strength -= workshops_step(s.state.roads, paved, edge)
-    wagon.corner = .Some(corner)
+    wagon.corner = edge_far_end(frame_of(corners), edge, wagon.corner)
     if s.state.roads[edge] is .Some(owner) && owner != s.seat && !wagon.hosts.contains(owner) {
         wagon.hosts.push(owner)
         wagon.hosts.sort()
     }
-    s.tell_caravanas(.WagonDrove { seat: s.seat, edge, corner })
+    s.tell_caravanas(.WagonDrove { seat: s.seat, edge, corner: wagon.corner })
     let purse = coins.clone()
-    let here = workshops_at(corners, corner)
+    let here = workshops_at(corners, wagon.corner)
     let kept: Vec<CaravanasOrder> = []
-    let won = false
-    for order in wagon.load.clone() {
-        if won || here != .Some(order.destination) {
+    for order in wagon.load {
+        if here != .Some(order.destination) {
             kept.push(order)
             continue
         }
-        let paid = workshops_pay(corners, order)
-        let earned = caravanas_earned(purse[s.seat], paid.to_u32())
+        let earned = caravanas_earned(purse[s.seat], workshops_pay(corners, order).to_u32())
         purse[s.seat] += earned
         // A full purse receives nothing, and is not told of.
         let hosts = [host for host in wagon.hosts if caravanas_earned(purse[host], 1) > 0]
         for host in hosts { purse[host] += 1 }
-        let pair = CaravanasOrder { origin: std.num.min(order.origin, order.destination), destination: std.num.max(order.origin, order.destination) }
-        let joined = !wagon.joined.contains(pair)
-        if joined {
-            wagon.joined.push(pair)
-            wagon.joined.sort_by_key(|o| o.origin * 6 + o.destination)
-        }
         wagon.hosts = []
-        s.tell_caravanas(.OrderDelivered { seat: s.seat, order, coins: earned.to_u8(), joined, hosts })
-        // A win drops what else the wagon brings (R-WIN-3): it stays on it.
-        all[s.seat] = wagon.clone()
-        s.state.set_table(.Workshops { coins: purse.clone(), wagons: all.clone(), open: open.clone(), closed: closed.clone(), paved: paved.clone() })
-        won = s.has_won()
+        s.tell_caravanas(.OrderDelivered { seat: s.seat, order, coins: earned.to_u8(), hosts })
     }
     wagon.load = kept
     all[s.seat] = wagon
     s.state.set_table(.Workshops { coins: purse, wagons: all, open: open.clone(), closed: closed.clone(), paved: paved.clone() })
 }
 
-pub fn workshops_raise(mut s: Step) {
-    let .Some(part) = s.state.caravanas() else { return }
-    let .Workshops { coins, wagons, open, closed, paved } = part.table else { return }
-    s.state.pay(s.seat, WORKSHOPS_COST_LEVEL)
-    let after = wagons.clone()
-    after[s.seat].level += 1
-    let level = after[s.seat].level
-    s.state.set_table(.Workshops { coins: coins.clone(), wagons: after, open: open.clone(), closed: closed.clone(), paved: paved.clone() })
-    s.tell_caravanas(.WagonRaised { seat: s.seat, level })
-}
-
+/// Paves, which may join a workshop (CF-SHOP-8, CF-SHOP-9). No road touches two of them.
 pub fn workshops_pave(mut s: Step, edge: u8) {
     let .Some(part) = s.state.caravanas() else { return }
     let .Workshops { coins, wagons, open, closed, paved } = part.table else { return }
-    s.state.pay(s.seat, WORKSHOPS_COST_PAVING)
+    let purse = coins.clone()
+    purse[s.seat] -= WORKSHOPS_PAVING_COINS
     let after = paved.clone()
     after.push(edge)
     after.sort()
-    s.state.set_table(.Workshops { coins: coins.clone(), wagons: wagons.clone(), open: open.clone(), closed: closed.clone(), paved: after })
-    s.tell_caravanas(.RoadPaved { seat: s.seat, edge })
+    let before = workshops_joined(s.state.roads, paved, s.seat)
+    let joined = workshops_joined(s.state.roads, after, s.seat)
+    let workshop: Option<u8> = .None
+    for one in joined {
+        if !before.contains(one) { workshop = .Some(one) }
+    }
+    let all = workshops_corners(is_large_board(s.state.roads.len())).len()
+    s.state.set_table(.Workshops { coins: purse, wagons: wagons.clone(), open: open.clone(), closed: closed.clone(), paved: after })
+    s.tell_caravanas(.RoadPaved { seat: s.seat, edge, workshop, closed: workshop.is_some() && joined.len() == all })
 }
 
 pub fn workshops_buy(mut s: Step, resource: Resource) {

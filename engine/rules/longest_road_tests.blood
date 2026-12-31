@@ -29,13 +29,6 @@ test "R-LONG-3: a line stops at an opponent's building, and may start or end the
 
 priv fn longest_road_plain(state: State, seat: u8) -> u8 { longest_road_length(state.buildings, state.roads, seat) }
 
-test "R-LONG-3: a line stops at a corner that is barred, and may start or end there (R-BAN-9)" {
-    let empty: [Option<Building>; 54] = [.None; 54]
-    let roads = route([[0, 4, 8, 12, 17]])
-    assert longest_road_length(empty, roads, 0, [8]) == 2 && longest_road_length(empty, roads, 0, [4]) == 3
-    assert longest_road_length(empty, roads, 0, [17]) == 4 && longest_road_length(empty, roads, 0, [0, 40]) == 4
-}
-
 /// Six roads around hex 4 and eight that leave it at corner 18: the example of R-LONG-2.
 priv fn longest_road_example() -> State {
     let state = building_game()

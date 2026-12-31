@@ -6079,10 +6079,10 @@ pub const COST_CITY: ResourceCounts = ResourceCounts { by: [0, 0, 0, 2, 3, 0, 0,
 pub const COST_DEVELOPMENT: ResourceCounts = ResourceCounts { by: [0, 0, 1, 1, 1, 0, 0, 0] }
 
 /// What a ship costs (contracts/mareas.md).
-pub const MAREAS_COST_SHIP: ResourceCounts = ResourceCounts { by: [1, 0, 1, 0, 0, 0, 0, 0] }
+pub const MAREAS_COST_SHIP: ResourceCounts = ResourceCounts { by: [2, 0, 0, 0, 0, 0, 0, 0] }
 
-/// What a strike costs (contracts/mareas.md).
-pub const MAREAS_COST_STRIKE: ResourceCounts = ResourceCounts { by: [1, 0, 0, 0, 1, 0, 0, 0] }
+/// What a ram costs (contracts/mareas.md).
+pub const MAREAS_COST_RAM: ResourceCounts = ResourceCounts { by: [0, 0, 0, 0, 1, 0, 0, 0] }
 
 /// R-MAR-1.
 pub fn mareas_points_to_win(scenario: MareasScenario) -> u32 {
@@ -6091,14 +6091,14 @@ pub fn mareas_points_to_win(scenario: MareasScenario) -> u32 {
         .Collar => 11
         .Bruma => 13
         .Faros => 14
-        .Guarida => 14
+        .Penon => 13
         .Ferias => 14
-        .Archipielago => 11
+        .Archipielago => 12
     }
 }
 
 /// Ships of each player (R-MAR-10).
-pub const MAREAS_SHIPS: u8 = 15
+pub const MAREAS_SHIPS: u8 = 12
 
 /// How many pieces a player has of each kind, on the board or left.
 @derive(Copy, Eq)

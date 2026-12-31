@@ -1,6 +1,5 @@
 import { Icon } from '@/components/Icon'
-import { t } from '@/i18n/es'
-import { pictureUrl, type IconName, type PictureName } from '@/lib/art'
+import { pictureUrl, sprite, type IconName, type PictureName, type SpriteName } from '@/lib/art'
 import type { CaravanasScenario, ChronicleEvent } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 
@@ -16,7 +15,7 @@ export type SignName = Extract<
   | 'wagon'
   | 'order'
   | 'caravan'
-  | 'raider'
+  | 'bundle'
   | 'fair'
   | 'chronicle'
   | 'charter'
@@ -25,7 +24,6 @@ export type SignName = Extract<
   | 'harbour-guild'
   | 'seal-link'
   | 'wheel'
-  | 'robber'
   | 'hand'
 >
 
@@ -52,11 +50,18 @@ export const Emblem = ({
   />
 )
 
-/** What an event does. In the scenario with the river the desert is a lake (CF-MILL-5). */
-export const aboutChronicle = (event: ChronicleEvent, scenario: CaravanasScenario) =>
-  event === 'amnesty' && scenario === 'river_mills'
-    ? t.caravanas.panel.amnestyAtLake
-    : t.caravanas.chronicle[event].about
+/** A workshop as it stands on the board, for a list that names it. Decorative: the name is next to it. */
+export function WorkshopPicture({ id, className }: { id: number; className?: string }) {
+  const { size, style } = sprite(`caravanas/workshop-${id + 1}` as SpriteName, '2x')
+  return (
+    <span
+      aria-hidden
+      data-workshop={id}
+      className={cn('art inline-block h-7 shrink-0', className)}
+      style={{ aspectRatio: `${size[0]} / ${size[1]}`, ...style }}
+    />
+  )
+}
 
 /** `quiet` when nothing else happens. */
 export const chroniclePicture = (event: ChronicleEvent | 'quiet') =>

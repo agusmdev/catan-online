@@ -7,7 +7,8 @@ The second plays 50 games at once on one server, with a move about every second 
 and stops after 30 s. It starts its own Postgres and servers, with the rate limit of
 sockets off, and removes them at the end. ``--processes 2`` gives each database two
 server processes, with the players of every game in both. Every game has a socket in each
-seat and a spectator. Without ``--pace``, one player in four games leaves after a while, a
+seat and a spectator. ``--murallas`` plays that expansion, with 3 to 6 people, and compares
+the statistics too: it needs whole games. Without ``--pace``, one player in four games leaves after a while, a
 bot plays on, and HTTP is asked what it shows about bluffs. ``audit.py`` says what it looks for. The time of a move goes from sending it
 until the last of the viewers has its update, on this machine, with the database.
 """
@@ -15,6 +16,7 @@ until the last of the viewers has its update, on this machine, with the database
 from __future__ import annotations
 
 import argparse
+import json
 import multiprocessing
 import os
 import queue
@@ -34,6 +36,8 @@ import httpx
 from tests.e2e import transcript
 from tests.e2e.audit import Replay, audit
 from tests.e2e.helpers import guest_session, public_profile
+from tests.e2e.murallas import MURALLAS
+from tests.e2e.past_games import count_from_states
 from tests.e2e.sockets import SocketClient
 from tests.e2e.stack import (
     PATIENCE_S,
@@ -50,6 +54,7 @@ if TYPE_CHECKING:
 
 # What a game must put at stake, over all games, for the search to mean anything.
 SECRETS = ("hands", "victory_points", "thefts", "purchases", "bluffs")
+MURALLAS_SECRETS = (*SECRETS, "goods", "other cards")
 
 
 # So many games of a client process take their seats at once. With hundreds, a server on a
@@ -78,10 +83,12 @@ def play_and_audit(
     pace: float = 0,
     seconds: float = float("inf"),
     meet: Callable[[], object] = lambda: None,
+    expansion: Any = None,
+    players: int | None = None,
 ) -> Result:
-    """Play one game and audit it: to its end, or for some seconds. 3 or 4 players, on
-    either board."""
-    players = 3 + seed % 2
+    """Play one game and audit it: to its end, or for some seconds. Without ``players``
+    3 or 4, on either board."""
+    players = players or 3 + seed % 2
     leaves = not pace and seed % 4 == 1
     with _ARRIVING, httpx.Client(base_url=base_urls[0], timeout=PATIENCE_S) as api:
         sessions = [guest_session(api) for _ in range(players + 1)]
@@ -116,12 +123,14 @@ def play_and_audit(
         return socket
 
     try:
-        mode = "fixed" if seed % 4 < 2 else "variable"
+        mode = "fixed" if seed % 4 < 2 and not expansion else "variable"
         user_ids = [person["user_id"] for person in people[:players]]
         everybody = [person["user_id"] for person in people]
         with _ARRIVING:
             seated = [sit_down(number) for number in range(players + 1)]
-            game_id = start_game(db, user_ids, mode, spectators=everybody)
+            game_id = start_game(
+                db, user_ids, mode, spectators=everybody, expansion=expansion
+            )
             table = Table(game_id, seated[:players], seated[players], seed)
         table.reopen = sit_down
         table.pace = pace
@@ -166,6 +175,11 @@ def play_and_audit(
         replay.short_logs = len(base_urls) > 1
         assert table.seq == len(replay.states) - 1, "a move that nobody saw"
         at_stake = audit(replay, table.sockets, sessions)
+        if expansion and not left:
+            shown = json.loads(ask("GET", f"/games/{game_id}/statistics", 0))
+            moves = [(seat, move) for seat, _, move in replay.moves[1:]]
+            counted = count_from_states(replay.states, moves)
+            assert {key: shown[key] for key in counted} == counted
         return Result(
             moves=table.seq,
             received_bytes=sum(len(text) for s in sockets for text in s.received),
@@ -202,7 +216,15 @@ def _worker(
 
         try:
             result = play_and_audit(
-                db, base_urls, seed, options.pace, options.seconds, meet
+                db,
+                base_urls,
+                seed,
+                options.pace,
+                options.seconds,
+                meet,
+                expansion=MURALLAS if options.murallas else None,
+                # Not in step with who leaves, which goes by the seed too.
+                players=3 + seed // 4 % 4 if options.murallas else None,
             )
         except Exception as exc:
             while meetings < 2:  # The others would wait for this one for ever.
@@ -351,6 +373,7 @@ def main() -> int:
         "--seconds", type=float, default=float("inf"), help="stop each game after this"
     )
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--murallas", action="store_true", help="play the expansion")
     options = parser.parse_args()
 
     started = time.monotonic()
@@ -376,7 +399,8 @@ def main() -> int:
             )
             sys.stdout.flush()
 
-    never = [secret for secret in SECRETS if not total.at_stake[secret]]
+    secrets = MURALLAS_SECRETS if options.murallas else SECRETS
+    never = [secret for secret in secrets if not total.at_stake[secret]]
     refused = len(total.after_refusal)
     if refused < options.games:
         never.append("refused bluffs (fewer than one for each game)")

@@ -31,7 +31,21 @@ A pack is what is downloaded together. The base game is one, and each expansion 
 
 The JSON says where each sound begins and what was measured in the files as a browser decodes them. Commit the program and its files together. A pack knows when its own recipes or the shared program changed, so a change to one pack leaves the others as they are. After a change to `build.py`, `check.py`, `measure.py` or `synth.py`, make them all.
 
-The game does not play `murallas` or `voyages` yet: nothing imports their files. Those of `caravanas` and `mareas` are fetched only in their games: `sound` in `frontend/src/features/expansions/parts.ts`. Their texts are in `sound.dev.caravanas` and `sound.dev.mareas`, apart from `sound.dev.names`, because `/dev/sonidos` shows only the base game and its test presses every name of that list.
+Those of the expansions are fetched only in their games: `sound` in `frontend/src/features/expansions/parts.ts`. Their texts are in `sound.dev.caravanas` and `sound.dev.mareas`, apart from `sound.dev.names`, because `/dev/sonidos` shows only the base game and its test presses every name of that list.
+
+### Murallas
+
+| Sound | When |
+|---|---|
+| `raid-day` | `raid_moved`, but not on the day of the attack |
+| `raid-attack`, `defence-holds` | `raid_attacked`, by whether the city held |
+| `sack` | `city_ruined` |
+| `laurel` | `laurel_won` |
+| `muster` | `campaign_started` with a city that is named |
+| `wall`, `repair` | `wall_built`, `city_repaired` |
+| `quarter`, `landmark` | `quarter_opened`, `landmark_built` |
+| `recruit`, `march`, `rise`, `home` | `banner_recruited`, `banner_marched`, `banner_rose`, `banner_lost` |
+| `edict` | `edict_proclaimed` |
 
 ### Mareas
 
@@ -40,12 +54,12 @@ The game does not play `murallas` or `voyages` yet: nothing imports their files.
 | `ship-build` | `ship_built`, also for a ship that is placed |
 | `ship-move` | `ship_moved` |
 | `corsair` | `corsair_moved` |
-| `good-chosen` | `good_chosen`: a card at a fair |
+| `ship-captured` | `ship_captured`: the corsair takes an open ship |
 | `flag` | `flag_won` |
 | `fog-lifts` | `fog_lifted`. Once for a move that lifts several |
 | `lighthouse` | `light_lit` |
-| `lair-strike` | `lair_struck` |
-| `lair-falls` | `lair_fallen`, in place of `lair-strike` |
+| `lair-strike` | `crag_rammed` |
+| `lair-falls` | `crag_fallen`, in place of `lair-strike` |
 | `prize` | `prize_won`: the goal of a scenario |
 
 ## Limits

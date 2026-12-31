@@ -69,14 +69,14 @@ export function riderStand(view: PublicView, edge: Edge): Stand {
 }
 
 const ON_TILE = {
-  raiders: [
+  cargo: [
     [-0.25, 0.55],
     [0.02, 0.62],
   ],
   beacon: [0.38, 0.52],
 } as const
-export const raiderStands = (view: PublicView, hex: Hex, count: number): Stand[] =>
-  ON_TILE.raiders.slice(0, count).map(place => from(worldOf(view.board).hexSpots[hex], place))
+export const cargoStands = (view: PublicView, hex: Hex, count: number): Stand[] =>
+  ON_TILE.cargo.slice(0, count).map(place => from(worldOf(view.board).hexSpots[hex], place))
 export const beaconStand = (view: PublicView, hex: Hex): Stand =>
   from(worldOf(view.board).hexSpots[hex], ON_TILE.beacon)
 

@@ -37,11 +37,13 @@ WAGONS = {  # in the order they are filled
     "above": [(0.225, -0.215), (-0.225, -0.215), (0.0, 0.250), (0.400, -0.270), (-0.400, -0.270), (0.0, -0.215)],
     "below": [(0.225, -0.010), (-0.225, -0.010), (0.0, -0.370), (0.400, 0.110), (-0.400, 0.110), (0.0, -0.170)],
 }
-ON_TILE = {"beacon": -0.15, "raiders": -0.20, "fair": -0.28}  # their feet, from the centre of the tile: who is painted first
+ON_TILE = {"beacon": -0.15, "cargo": -0.20, "fair": -0.28}  # their feet, from the centre of the tile: who is painted first
 RIDER = {"v": (-0.130, -0.060), "up": (0.050, -0.030), "down": (-0.050, -0.030)}
 
-# The corsair of Mareas stands in the middle of its sea hex, or here if a harbour ship, a lighthouse or the lair is there.
+# The corsair of Mareas stands in the middle of its sea hex, or here if a lighthouse or the lair is there.
 CORSAIR_BESIDE = (0.23, -0.21)
+# Beside a harbour ship it goes farther: what the harbour takes stands low on its sail, and has to be read.
+CORSAIR_AT_HARBOUR = (0.35, -0.29)
 
 # ---- colours ----
 INK, VELLUM = "#1d1420", "#f8eccb"

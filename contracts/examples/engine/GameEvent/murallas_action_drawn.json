@@ -1,4 +1,0 @@
-{
-  "type": "expansion_secret",
-  "event": {"type": "murallas", "event": {"type": "action_drawn", "seat": 1, "card": "market_day"}}
-}

@@ -58,7 +58,7 @@ pub fn chronicles_feeds(event: ChronicleEvent, terrain: ResourceTerrain) -> bool
 /// What happens before production.
 pub fn chronicles_event(mut s: Step, event: ChronicleEvent) {
     match event {
-        .FairWind | .SoftRain | .DeepVein | .OpenHand => {}
+        .FairWind | .SoftRain | .DeepVein | .Pilgrims | .OpenHand => {}
         .RoadCrew => {
             let cards = NO_CARDS
             for resource in [Resource.Wood, .Brick] {
@@ -69,7 +69,6 @@ pub fn chronicles_event(mut s: Step, event: ChronicleEvent) {
             s.tell_caravanas(.CardsGranted([Gain { seat: s.seat, cards }]))
         }
         .Merchantmen => chronicles_merchantmen(mut s)
-        .Amnesty => caravanas_banish(mut s, .None)
     }
 }
 
@@ -96,17 +95,9 @@ priv fn chronicles_merchantmen(mut s: Step) {
     if !gains.is_empty() { s.tell_caravanas(.CardsGranted(gains)) }
 }
 
-/// The robber goes to the desert, if it is elsewhere (CF-CHR-3, CF-DUEL-5). `seat` spent a favour for it.
-pub fn caravanas_banish(mut s: Step, seat: Option<u8>) {
-    let hex = caravanas_desert(s.state.board)
-    if s.state.robber == hex { return }
-    s.tell_caravanas(.RobberBanished { seat, origin: s.state.robber, hex })
-    s.state.robber = hex
-}
-
 // ---- Gifts ----
 
-/// Who takes how many after this roll: an open hand (CF-CHR-3), and the lakes with doubles (CF-MILL-5).
+/// Who takes how many after this roll: an open hand or pilgrims (CF-CHR-3), and mills with high water (CF-MILL-5).
 pub fn gifts_due(state: State, part: CaravanasPart, dice: [u8; 2]) -> Vec<CaravanasGiftOwed> {
     let due: [u8; 6] = [0; 6]
     if part.event == .Some(.OpenHand) {
@@ -114,13 +105,15 @@ pub fn gifts_due(state: State, part: CaravanasPart, dice: [u8; 2]) -> Vec<Carava
             if state.trails(seat) { due[seat] += 1 }
         }
     }
-    if part.table is .RiverMills { .. } && dice[0] == dice[1] {
-        for hex in 0..state.board.hexes.len().to_u8() {
-            if state.board.hexes[hex] != .Desert || state.robber == hex { continue }
-            for corner in hex_corners(frame_of(state.board.hexes.len()), hex) {
-                if state.buildings[corner] is .Some(building) { due[building.seat] += if building.piece == .City { 2 } else { 1 } }
+    if part.event == .Some(.Pilgrims) {
+        for seat in 0..state.seats() {
+            for corner in hex_corners(frame_of(state.buildings.len()), state.robber) {
+                if state.buildings[corner] is .Some(building) && building.seat == seat { due[seat] = 1 }
             }
         }
+    }
+    if part.table is .RiverMills { mills, .. } && dice[0] == dice[1] {
+        for seat in 0..state.seats() { due[seat] += mills_of(state.buildings, mills, seat) }
     }
     let owed: Vec<CaravanasGiftOwed> = []
     for seat in 0..state.seats() {
@@ -150,7 +143,7 @@ pub fn gifts_take(mut s: Step, resource: Resource) {
     }
     s.state.phase = if !left.is_empty() && !s.state.supply.is_empty() {
         .Expansion { turn, phase: .Caravanas(.Gift { dice, owed: left, grow }) }
-    } else if grow && duel_can_grow(s.state) {
+    } else if grow && duel_can_grow(s.state.buildings, s.state.roads) {
         .Expansion { turn, phase: .Caravanas(.Settlers(dice)) }
     } else {
         .Main { turn, dice, trade: Trade.none() }

@@ -10,6 +10,9 @@ export const game = (terms: Terms) => ({
     wool: terms.wool.title,
     wheat: terms.wheat.title,
     ore: terms.ore.title,
+    tile: terms.tile.title,
+    ale: terms.ale.title,
+    steel: terms.steel.title,
   },
   /** By piece code. */
   piece: {

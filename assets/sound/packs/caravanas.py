@@ -155,27 +155,22 @@ def chronicle():
 # ---- The border ----
 
 
-def horn(length, seed, pitch, up=0.09):
-    """An ox horn: a breath, a tone that climbs to its place, and no two waves alike."""
+def ship():
+    """A ship at the coast by night: a wave runs up the beach, the hull creaks, and its bell answers from far away."""
+    length = 0.79
     t = s.seconds(length)
-    wander = s.band(s.noise(length, seed), 3, 9, 1)
-    wander = wander / np.max(np.abs(wander))
-    f = pitch * (1 - 0.10 * np.exp(-t / 0.05) + 0.006 * wander)
-    phase = 2 * np.pi * np.cumsum(f) / s.RATE
-    tone = sum(size * np.sin(k * phase + k) for k, size in ((1, 0.45), (2, 0.8), (3, 0.75), (4, 0.5), (5, 0.34), (6, 0.2), (7, 0.12)))
-    breath = level(s.band(s.noise(length, seed + 1), 400, 1700), 0.28)
-    return (tone + breath) * s.rises(length, up / length, 0.42, 1.0)
-
-
-def raiders():
-    """A horn from behind the fog, and two strokes of the oars."""
-    call = s.band(horn(0.62, 901, 196), 120, 1500, 1.4)
-    parts = [(0.0, 0.22, call)]
-    for i, at in enumerate((0.17, 0.53)):
-        thole = s.wood(0.2, 905 + i * 5, pitch=365, body=128, hard=0.15, boom=0.8, dry=0.04)
-        splash = level(s.band(s.noise(0.24, 907 + i * 5), 380, 2100, 1.2), 1) * s.rises(0.24, 0.2, 0.75) * 0.075
-        parts += [(at, 0.5, thole), (at + 0.02, 1.0, splash)]
-    return s.in_hall(s.mix(0.79, *parts), 52, 0.3, 0.45)
+    # Surf: it comes, breaks, and runs back over the gravel.
+    wave = level(s.band(s.noise(length, 901), 260, 1700, 1.1), 1) * s.rises(length, 0.42, 0.5, 1.2) * 0.085
+    back = level(s.grains(length, 903, 1500, 500, 2600, 0.0022), 1) * s.rises(length, 0.75, 0.22, 1.4) * 0.028
+    # Wood that rubs on wood: it catches and slips, slower and slower.
+    slips = np.cumsum(34 - 16 * t / length) / s.RATE
+    rub = np.exp(-(slips % 1.0) * 5.0)
+    creak = level(s.band(s.noise(length, 905), 330, 900, 2.0) * rub, 1) * np.exp(-(((t - 0.27) / 0.10) ** 2)) * 0.10
+    beam = s.wood(0.24, 907, pitch=350, body=126, hard=0.1, boom=0.8, dry=0.05)
+    # Bronze over the water: hardly a stroke, and dull at the top.
+    stroke = lambda seed: s.band(s.modes(0.5, [(622, 0.16, 0.7), (1244, 0.10, 0.34), (1490, 0.08, 0.26), (311, 0.18, 0.35), (1866, 0.05, 0.12)], seed, strike=0.0009, uneven=0.004), 250, 2000, 1.2)
+    parts = [(0.0, 1.0, wave), (0.0, 1.0, back), (0.0, 1.0, creak), (0.17, 0.35, beam), (0.10, 0.16, stroke(911)), (0.36, 0.11, stroke(913))]
+    return s.in_hall(s.mix(length, *parts), 52, 0.3, 0.45)
 
 
 def beacon():
@@ -209,7 +204,7 @@ RECIPES = {
     "lantern": lantern,
     "caravan": caravan,
     "bid": bid,
-    "raiders": raiders,
+    "ship": ship,
     "rider": rider,
     "beacon": beacon,
     "wagon": wagon,

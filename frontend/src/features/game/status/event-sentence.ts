@@ -10,24 +10,22 @@ export interface SentenceContext {
   me: Seat | null
   /** With the board, the robber's sentence says where it went. */
   board?: Board
-  /** The state after it, or after `later`. */
+  /** For an expansion, to say whose a place is. The state after the event or a later one. */
   view?: PublicView
-  /** What happened between it and that state. */
-  later?: () => readonly GameEvent[]
 }
 
 const placeOf = (board: Board | undefined, hex: Hex) => {
   const content = board?.hexes[hex]
   // The robber does not go to sea or into fog (O-EXP-6).
   if (content?.type === 'land') return { terrain: content.terrain, disc: content.number }
-  if (content?.type === 'fair') return { terrain: content.type, disc: content.number }
+  if (content?.type === 'fair') return { terrain: content.type, disc: null }
   return content?.type === 'desert' ? { terrain: content.type, disc: null } : null
 }
 
 /** What happened, in one short Spanish text. For the log and for screen readers. */
 export function eventSentence(
   event: GameEvent,
-  { names, me, board, view, later }: SentenceContext
+  { names, me, board, view }: SentenceContext
 ): string {
   const say = t.status.event
   const who = (seat: Seat) => whoIs(names, me, seat)
@@ -88,8 +86,7 @@ export function eventSentence(
         event.results.find(({ seat }) => seat === event.winner)?.points ?? 0
       )
     case 'expansion':
-    case 'expansion_secret':
-      return partsOf(event.event).sentence(event.event, who, { view, later })
+      return partsOf(event.event).sentence(event.event, who, view)
     case 'first_player_chosen':
     case 'city_built':
     case 'development_bought_hidden':
@@ -117,7 +114,6 @@ export function eventActor(event: GameEvent): Seat | null {
     case 'game_finished':
       return event.winner
     case 'expansion':
-    case 'expansion_secret':
       return partsOf(event.event).actor(event.event)
     default:
       return event.seat

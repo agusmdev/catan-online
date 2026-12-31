@@ -1,5 +1,4 @@
 import {
-  BOARD,
   PLAYABLE_CARD_VALUES,
   type LegalMoves,
   type Move,
@@ -14,7 +13,8 @@ import type { PieceOffer } from '@/features/expansions/parts'
 import { t } from '@/i18n/es'
 import { hasBaseExtras } from '@/features/expansions/registry'
 import { offersOf, textOf } from '../placing/expansion'
-import { mapResources, totalOf } from './resources'
+import { costOf } from './kinds'
+import { missingFrom, totalOf } from './resources'
 
 /**
  * What the hand panels show. Whether something is possible comes only from
@@ -87,10 +87,8 @@ export function buyOptions(view: SeatView, legal: LegalMoves | null): BuyOption[
   const text = t.hand.buy
   const items = hasBaseExtras(view.public) ? BUY_ITEMS : (['road', 'settlement'] as const)
   const base = items.map((item): BuyOption => {
-    const cost = BOARD.costs[item]
-    const missing = mapResources(resource =>
-      Math.max(0, cost[resource] - view.own.resources[resource])
-    )
+    const cost = costOf(view, item)
+    const missing = missingFrom(view.own.resources, cost)
     const possible = allows(legal, BUY_MOVE[item])
     const reason = () => {
       if (possible) return null

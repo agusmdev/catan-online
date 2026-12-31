@@ -14,12 +14,12 @@ pub fn Step.run(mut s: Step, move_: Move) {
     let kind = move_.kind()
     // O-TRADE-7. A rule that needs the open terms finds them in the move.
     if !order_is_answer(kind) && !(kind is .OfferTrade | .CancelOffer) { s.state.set_trade(Trade.none()) }
-    let in_turn = s.state.phase.turn().is_some()
     s.perform(move_)
-    expansion_after_move(mut s, move_, in_turn)
-    if expansion_holds_awards(s.state) { return }
-    if expansion_has_base_extra(s.state.choice(), .LongestRoad) { longest_road_update(mut s) }
-    if expansion_has_base_extra(s.state.choice(), .Development) { awards_army_update(mut s) }
+    expansion_after_move(mut s, move_)
+    if expansion_has_base_extras(s.state.choice()) {
+        longest_road_update(mut s)
+        awards_army_update(mut s)
+    }
     awards_victory_update(mut s)
 }
 

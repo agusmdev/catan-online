@@ -342,6 +342,13 @@ export function Board({
                     .filter(({ as }) => as === 'city')
                     .map(({ id }) => id)}
                 />
+                {flat?.Above && (
+                  <flat.Above
+                    view={view.public}
+                    density={density}
+                    placing={placingOf(targets, pending)}
+                  />
+                )}
                 {hasRobber && (
                   <Robber
                     at={robberPoint(robber)}

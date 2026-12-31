@@ -5,8 +5,9 @@ import { BOARD_ART, type Density } from '@/lib/art'
 import type { Board, Colour, PublicView } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 import type { FlatParts, PieceSpot, Standing } from '../parts'
-import { mareasOf } from './goal'
-import { MOVES_TO } from './places'
+import { companyOf } from './company'
+import { mareasOf, standingFlags } from './goal'
+import { MOVES_TO, STANDS } from './places'
 
 const isLand = ({ type }: Board['hexes'][number]) => type !== 'sea' && type !== 'fog'
 
@@ -23,7 +24,7 @@ function Shore({ board, density }: { board: Board; density: Density }) {
   )
 }
 
-/** Fairs, fog, lighthouses and the lair. */
+/** Fairs, fog, lighthouses and the crag. */
 function Ground({ view, density }: { view: PublicView; density: Density }) {
   const mareas = mareasOf(view)
   if (!mareas) return null
@@ -54,10 +55,10 @@ function Ground({ view, density }: { view: PublicView; density: Density }) {
           density={density}
         />
       ))}
-      {scene.type === 'guarida' && (
+      {scene.type === 'penon' && (
         <Sprite
           name={scene.left > 0 ? 'sea/lair' : 'sea/lair-fallen'}
-          {...hexCentres[scene.lair]}
+          {...hexCentres[scene.crag]}
           density={density}
         />
       )}
@@ -97,13 +98,9 @@ export function Layer({
 
 /** Where the corsair stands in a hex: aside if something else is there. */
 function corsairPoint(view: PublicView, hex: number) {
-  const { hexCentres, map } = layoutOf(view.board)
-  const scene = mareasOf(view)?.scene
-  const isShared =
-    view.board.ports.some(({ edge }) => map.hexes[hex].edges.includes(edge)) ||
-    (scene?.type === 'faros' && scene.lights.some(light => light.hex === hex)) ||
-    (scene?.type === 'guarida' && scene.lair === hex)
-  const [dx, dy] = BOARD_ART.corsair[isShared ? 'beside' : 'alone']
+  const { hexCentres } = layoutOf(view.board)
+  const { ports, isShared } = companyOf(view, hex)
+  const [dx, dy] = BOARD_ART.corsair[ports.length > 0 ? 'harbour' : isShared ? 'beside' : 'alone']
   return { x: hexCentres[hex].x + dx, y: hexCentres[hex].y + dy }
 }
 
@@ -114,23 +111,24 @@ function standing(view: PublicView, placing: string | null): Standing[] {
   const mareas = mareasOf(view)
   if (!mareas) return []
   const { cornerPoints } = layoutOf(view.board)
-  const { corsair, flags } = mareas
-  const things: Standing[] = flags.map(({ corner, seat }) => ({
-    key: `flag-${corner}`,
-    sprites: [`pieces/flag-${view.players[seat].colour}`],
-    at: cornerPoints[corner],
-    foot: cornerPoints[corner].y + AFTER,
-  }))
-  if (corsair !== null) {
-    const at = corsairPoint(view, corsair)
-    things.push({
-      key: 'corsair',
-      sprites: ['pieces/corsair'],
-      at,
-      foot: at.y,
-      isLeaving: placing === 'corsair',
-    })
-  }
+  const { corsair } = mareas
+  const things: Standing[] = standingFlags(mareas).map(({ key, corner, seat, before }) => {
+    const { x, y } = cornerPoints[corner]
+    return {
+      key,
+      sprites: [`pieces/flag-${view.players[seat].colour}`],
+      at: { x: x + before * 0.12, y },
+      foot: y + AFTER * (1 + before),
+    }
+  })
+  const at = corsairPoint(view, corsair)
+  things.push({
+    key: 'corsair',
+    sprites: ['pieces/corsair'],
+    at,
+    foot: at.y,
+    isLeaving: placing === 'corsair',
+  })
   return things
 }
 
@@ -159,8 +157,8 @@ export function Ghost({
   if (at === 'hex') {
     return <Sprite name="pieces/corsair" {...corsairPoint(view, id)} density={density} />
   }
-  // The ship that moves stands there already.
-  if (piece === 'ship-from') return null
+  // The ship stands there already.
+  if (STANDS.includes(piece)) return null
   return (
     <Sprite name={`pieces/ship-${colour}-${edgeRuns[id]}`} {...edgeMiddles[id]} density={density} />
   )

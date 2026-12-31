@@ -1,0 +1,7 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "murallas",
+    "event": {"type": "quarter_opened", "seat": 0, "corner": 45, "quarter": "works"}
+  }
+}

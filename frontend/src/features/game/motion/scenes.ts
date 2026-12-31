@@ -7,6 +7,7 @@ import {
   type GameEvent,
   type Hex,
   type PublicView,
+  type CardKind,
   type Resource,
   type ResourceCounts,
   type Seat,
@@ -16,7 +17,8 @@ import { partsOf } from '@/features/expansions/registry'
 import type { Paper } from '@/features/board3d/motion/story'
 import type { PictureName } from '@/lib/art'
 import type { GameStep } from '@/lib/socket/hooks'
-import { isResource } from '../hand/resources'
+import { cardPartsOf } from '../hand/kinds'
+import { countOf } from '../hand/resources'
 
 /** In ms. With the longest row of cards, a roll and what it gives take 1.2 s. */
 export const TIME = {
@@ -39,7 +41,7 @@ export const TIME = {
 }
 
 /** Where something starts or ends: a hex, a player (with a card: that pile of theirs), the board. */
-export type Spot = { hex: Hex } | { seat: Seat; card?: Resource } | 'board'
+export type Spot = { hex: Hex } | { seat: Seat; card?: CardKind } | 'board'
 
 export type Scene =
   /** `stays`: these dice are also the ones that lie on the table afterwards. */
@@ -47,7 +49,7 @@ export type Scene =
   /** A card of an expansion that took the place of the dice, with their numbers on it. */
   | { kind: 'drawn'; seat: Seat; dice: Dice; picture: PictureName }
   /** `card` is null when this viewer may not know it. `order` is its place in the row. */
-  | { kind: 'card'; card: Resource | null; from: Spot; to: Spot; order: number; afterDice: boolean }
+  | { kind: 'card'; card: CardKind | null; from: Spot; to: Spot; order: number; afterDice: boolean }
   /** `own`: it already stands there, as the player's pending piece. */
   | { kind: 'piece'; place: Place; own: boolean }
   | { kind: 'award'; award: Award; from: Spot; to: Spot }
@@ -56,7 +58,7 @@ export type Scene =
   | { kind: 'paper'; paper: Paper }
 
 export type MoveStep = Extract<GameStep, { type: 'move' }>
-export type Harvest = { hex: Hex; card: Resource }
+export type Harvest = { hex: Hex; card: CardKind }
 
 const cornersOf = ({ board, buildings }: PublicView, seat: Seat): Corner[] =>
   layoutOf(board).map.corners.flatMap(({ corner }) =>
@@ -78,7 +80,11 @@ const around = (view: PublicView, corner: Corner): Harvest[] =>
 /** Keeps the cards that really came: the supply may not have had them all (R-PROD-5, R-PROD-6). */
 function received(due: Harvest[], cards: ResourceCounts): Harvest[] {
   const left = { ...cards }
-  return due.filter(({ card }) => left[card]-- > 0)
+  return due.filter(({ card }) => {
+    const more = countOf(left, card)
+    left[card] = more - 1
+    return more > 0
+  })
 }
 
 /** The hex of each card that this seat got from a roll. */
@@ -90,13 +96,15 @@ export function produced(
 ): Harvest[] {
   const due = cornersOf(view, seat).flatMap(corner => {
     const cards = around(view, corner).filter(({ hex }) => hexes.includes(hex))
-    return view.buildings[corner]?.piece === 'city' ? cards.flatMap(card => [card, card]) : cards
+    const usual = view.buildings[corner]?.piece === 'city' ? 2 : 1
+    const each = cardPartsOf(view).yieldOf?.(view, corner) ?? usual
+    return cards.flatMap(card => Array.from({ length: each }, () => card))
   })
   // An expansion may give more than the buildings do: the rest comes from the same hexes.
   const left = { ...cards }
-  for (const { card } of due) left[card]--
+  for (const { card } of due) left[card] = countOf(left, card) - 1
   const more = due.flatMap(({ card, hex }) => {
-    const extra = Math.max(0, left[card])
+    const extra = Math.max(0, countOf(left, card))
     left[card] = 0
     return Array.from({ length: extra }, () => ({ card, hex }))
   })
@@ -129,7 +137,7 @@ export function scenesOf({ events, origin, view }: MoveStep, me: Seat | null): S
   let picture: PictureName | null = null
   let built: Corner | undefined
 
-  const card = (card: Resource | null, from: Spot, to: Spot) =>
+  const card = (card: CardKind | null, from: Spot, to: Spot) =>
     scenes.push({ kind: 'card', card, from, to, order: order++, afterDice })
   const give = (seat: Seat, harvests: Harvest[]) => {
     for (const { hex, card: resource } of harvests) {
@@ -156,8 +164,6 @@ export function scenesOf({ events, origin, view }: MoveStep, me: Seat | null): S
         return give(event.seat, started(table, event.seat, event.cards, built))
       case 'theft_seen': {
         const { resource, victim, thief } = event
-        // Goods have no picture yet: they pass face down.
-        if (!isResource(resource)) return card(null, { seat: victim }, { seat: thief })
         return card(resource, { seat: victim, card: resource }, { seat: thief, card: resource })
       }
       case 'theft_hidden':
@@ -176,7 +182,7 @@ export function scenesOf({ events, origin, view }: MoveStep, me: Seat | null): S
           const own = { seat, card: resource }
           card(resource, isLost ? own : 'board', isLost ? 'board' : own)
         }
-        const place = parts.placeOf?.(event.event)
+        const place = parts.placeOf?.(event.event, table)
         const actor = parts.actor(event.event)
         if (place?.isNew && actor !== null) piece(actor, place)
         return

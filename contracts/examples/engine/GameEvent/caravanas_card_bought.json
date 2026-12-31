@@ -1,4 +1,4 @@
 {
   "type": "expansion",
-  "event": {"type": "caravanas", "event": {"type": "card_bought", "seat": 3, "resource": "wood", "coins": 3}}
+  "event": {"type": "caravanas", "event": {"type": "card_bought", "seat": 1, "resource": "ore", "coins": 3}}
 }

@@ -35,7 +35,7 @@ from app.modules.play.game_messages import (
     write_move,
 )
 from app.modules.play.messages import GamePlayer, RequestError
-from app.modules.play.news import MoveTold
+from app.modules.play.news import MoveTold, origin_seen
 
 if TYPE_CHECKING:
     from app.engine.contract import Config
@@ -283,7 +283,8 @@ def _apply(rules_version: int, state: Secret[State], move: PastMove) -> Applied:
 
 
 def _recent_move(seq: int, origin: str, applied: Applied) -> dict[str, Any]:
-    return {"seq": seq, "origin": origin, "events": events_of(applied)[None]}
+    events = events_of(applied)[None]
+    return {"seq": seq, "origin": origin_seen(origin, events, None), "events": events}
 
 
 def _players_at_start(past: PastGame) -> list[GamePlayer]:

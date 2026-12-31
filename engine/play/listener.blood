@@ -75,8 +75,6 @@ pub fn Listener.hear_all(mut l: Listener, delivery: engine.Delivery) {
                         l.loses(victim, one_of(resource.index().to_u64()))
                         l.gets(thief, one_of(resource.index().to_u64()))
                     }
-                    // The book tells none, and every event is compared with the book.
-                    .Secret(.ExpansionSecret { .. }) => {}
                     .Secret(.DevelopmentBoughtSeen { seat, card }) => {
                         l.bought(seat)
                         if seat == l.who { l.new[card.index()] += 1 }

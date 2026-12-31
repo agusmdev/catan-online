@@ -15,9 +15,9 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from tests.e2e import engine
+from tests.e2e import engine, murallas
 from tests.e2e.helpers import create_game
-from tests.e2e.player import RESOURCES, cards
+from tests.e2e.player import GOODS, RESOURCES, cards
 from tests.e2e.stack import BACKEND_DIR
 from tests.e2e.table import COLOURS
 
@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
 Json = Any
 
-_THEFTS_AT_SEA = ("move_corsair", "steal_at_sea", "move_raider", "raid")
+_THEFTS_AT_SEA = ("move_raider", "raid")
 # Ten whole games, which the tests of the engine and of the board replay too.
 RECORDED_GAMES = BACKEND_DIR.parent / "contracts" / "games"
 
@@ -160,8 +160,9 @@ def origin_of(seq: int) -> str:
 # --- The other count ---------------------------------------------------------
 
 
-def count_from_states(states: list[Json], moves: list[tuple[int, Json, bytes]]) -> Json:
-    """The fields of GET /games/{id}/statistics that depend on the moves."""
+def count_from_states(states: list[Json], moves: Sequence[tuple[Any, ...]]) -> Json:
+    """The fields of GET /games/{id}/statistics that depend on the moves. Each begins with
+    the seat and the move."""
     seats = range(len(states[0]["players"]))
     counted: dict[str, list[Counter[str]]] = {}
 
@@ -174,7 +175,7 @@ def count_from_states(states: list[Json], moves: list[tuple[int, Json, bytes]]) 
     times = [Counter[str]() for _ in seats]
     dice: Counter[int] = Counter()
     over_time = [{"seq": 0, "turn": 0, "points": _public_points(states[0])}]
-    for seq, (seat, move, _) in enumerate(moves, 1):
+    for seq, (seat, move, *_) in enumerate(moves, 1):
         before, after = states[seq - 1], states[seq]
         changes = [_change(before, after, other) for other in seats]
         gains = [{r: n for r, n in change.items() if n > 0} for change in changes]
@@ -188,15 +189,32 @@ def count_from_states(states: list[Json], moves: list[tuple[int, Json, bytes]]) 
             for other in seats:
                 add("starting", other, gains[other])
         elif kind == "roll_dice":
-            plundered = _plundered(before, after)
             for other in seats:
-                # What raiders took hides a card that came with the same roll.
-                got = Counter(changes[other]) + plundered[other]
-                add("produced", other, +got)
+                add("produced", other, gains[other])
+        elif kind == "expansion" and _is_murallas(after):
+            what = move["move"]["move"]
+            edict = what.get("edict", {}).get("type")
+            if edict == "toll":
+                for other in seats:
+                    if other != seat:
+                        # The thief pays with a good, and may get the same one back.
+                        times[seat]["stolen"] += sum(losses[other].values())
+                        times[other]["lost_to_theft"] += sum(losses[other].values())
+            elif what["type"] in ("make", "proclaim"):
+                paid = Counter(
+                    murallas.edict_cost(before, seat, edict) if edict else {}
+                )
+                for other in seats:
+                    got = Counter(changes[other]) + (
+                        paid if other == seat else Counter()
+                    )
+                    add("produced", other, +got)
         elif kind == "expansion":
             paid = _EXPANSION_COSTS.get(move["move"]["move"]["type"], {})
             for name, some in _by_purpose(move["move"]["move"], changes[seat], paid):
                 add(name, seat, some)
+            if move["move"]["move"]["type"] in _DEALS_OF_CARAVANAS:
+                times[seat]["trade_supply"] += 1
             if move["move"]["move"]["type"] in _THEFTS_AT_SEA:
                 for other in seats:
                     times[other]["stolen"] += sum(gains[other].values())
@@ -218,10 +236,6 @@ def count_from_states(states: list[Json], moves: list[tuple[int, Json, bytes]]) 
                 times[other][kind] += 1
                 add(f"{kind} given", other, losses[other])
                 add(f"{kind} received", other, gains[other])
-        if _is_mareas(after) and (cost := _cost_of(move)) is not None:
-            # Fog that lifts gives a card (R-MAR-52): what the piece cost comes on top.
-            change = {r: n + cost.get(r, 0) for r, n in changes[seat].items()}
-            add("produced", seat, {r: n for r, n in change.items() if n > 0})
         points = _public_points(after)
         if after["phase"]["type"] == "finished":
             points = [engine.view(after, other)["own"]["points"] for other in seats]
@@ -256,24 +270,20 @@ def count_from_states(states: list[Json], moves: list[tuple[int, Json, bytes]]) 
                 "player_trades": trades("confirm_trade", seat),
                 "supply_trades": trades("trade_supply", seat),
                 "points": _sources(states[-1], seat),
+                "murallas": murallas.counts(states[-1], seat)
+                if _is_murallas(states[-1])
+                else None,
             }
             for seat in seats
         ],
     }
 
 
-_BOARD = json.loads(
-    (BACKEND_DIR.parent / "contracts" / "board.json").read_text(encoding="utf-8")
-)
-
-
-def hex_corners(hexes: int, number: int) -> list[int]:
-    board = _BOARD if hexes == len(_BOARD["hexes"]) else _BOARD["large"]
-    return board["hexes"][number]["corners"]
-
+# Each is one trade with the supply, for coins or favours.
+_DEALS_OF_CARAVANAS = {"sell", "buy", "ask_favour", "buy_with_coins"}
 
 # Cards that a move of an expansion pays while it may also bring some.
-_EXPANSION_COSTS = {"recruit": {"wool": 1, "ore": 1}}
+_EXPANSION_COSTS = {"recruit": {"wool": 1, "wheat": 1}}
 
 
 def _by_purpose(
@@ -282,7 +292,7 @@ def _by_purpose(
     """Under which numbers of the statistics the cards of a move of an expansion go."""
     got = +(Counter(change) + Counter(paid))
     match move["type"]:
-        case "choose_good" | "take_gift" | "recruit" | "ride":
+        case "take_gift" | "recruit" | "ride":
             return [("produced", got)]
         case "ask_favour" | "buy_with_coins" | "buy" | "buy_card":
             return [("trade_supply received", got)]
@@ -298,52 +308,19 @@ def _dice_of(phase: Json) -> Json:
     return phase.get("dice")
 
 
-def _plundered(before: Json, after: Json) -> list[Counter[str]]:
-    """The card that each seat lost when raiders sailed away (CF-FIRE-2)."""
-    lost = [Counter[str]() for _ in before["players"]]
-    old, new = (
-        state.get("expansion", {}).get("table", {}).get("raiders", [])
-        for state in (before, after)
-    )
-    for hex_, (was, is_) in enumerate(zip(old, new, strict=True)):
-        if was == 2 and is_ == 0:
-            for seat in {
-                building["seat"]
-                for corner in hex_corners(len(old), hex_)
-                if (building := before["buildings"][corner])
-            }:
-                hand = before["players"][seat]["resources"]
-                most = max(RESOURCES, key=lambda resource: hand[resource])
-                lost[seat].update({most: 1} if hand[most] else {})
-    return lost
-
-
-def _is_mareas(state: Json) -> bool:
-    return state.get("expansion", {}).get("type") == "mareas"
-
-
-def _cost_of(move: Json) -> dict[str, int] | None:
-    """What a move that can lift fog costs, or None for any other move."""
-    kind = move["type"]
-    if kind == "expansion":
-        kind = move["move"]["move"]["type"]
-    costs: dict[str, dict[str, int]] = {
-        "build_road": {"wood": 1, "brick": 1},
-        "build_settlement": {"wood": 1, "brick": 1, "wool": 1, "wheat": 1},
-        "place_road": {},
-        "build_ship": {"wood": 1, "wool": 1},
-        "place_ship": {},
-        "move_ship": {},
-    }
-    return costs.get(kind)
+def _is_murallas(state: Json) -> bool:
+    return bool(state.get("expansion", {}).get("type") == "murallas")
 
 
 def _change(before: Json, after: Json, seat: int) -> dict[str, int]:
     old, new = (state["players"][seat]["resources"] for state in (before, after))
-    return {resource: new[resource] - old[resource] for resource in RESOURCES}
+    return {kind: new.get(kind, 0) - old.get(kind, 0) for kind in (*RESOURCES, *GOODS)}
 
 
 def _public_points(state: Json) -> list[int]:
+    if _is_murallas(state):
+        every = [_sources(state, seat) for seat in range(len(state["players"]))]
+        return [one["total"] - one["victory_point_cards"] for one in every]
     players = engine.view(state, None)["public"]["players"]
     return [player["public_points"] for player in players]
 
@@ -351,8 +328,8 @@ def _public_points(state: Json) -> list[int]:
 def _sources(state: Json, seat: int) -> dict[str, int]:
     own = [b["piece"] for b in state["buildings"] if b and b["seat"] == seat]
     hidden = state["players"][seat]["development"]["victory_point"]
-    turn = state["phase"]["turn"]
-    if turn["active"] == seat:
+    turn = state["phase"].get("turn")
+    if turn and turn["active"] == seat:
         hidden += turn["bought"]["victory_point"]
     sources = {
         "settlements": own.count("settlement"),
@@ -361,5 +338,9 @@ def _sources(state: Json, seat: int) -> dict[str, int]:
         "largest_army": 2 * (state["largest_army"] == seat),
         "victory_point_cards": hidden,
     }
+    if _is_murallas(state):
+        ruins, extra = murallas.points(state, seat)
+        sources |= {"cities": sources["cities"] - ruins, "expansion": extra}
+        return {**sources, "total": sum(sources.values())}
     total = engine.view(state, seat)["own"]["points"]
     return {**sources, "expansion": total - sum(sources.values()), "total": total}

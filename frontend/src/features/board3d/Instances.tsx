@@ -31,6 +31,8 @@ export interface Item extends Spot {
   colour?: Colour
   /** Darkens or lights everything of it. */
   shade?: number
+  /** Of a land: which places of `Scene3D.clearings` are taken, a bit for each. */
+  cleared?: number
 }
 
 interface InstancesProps {
@@ -82,7 +84,7 @@ export function Instances({
       // A pale piece has no outline: with one it looks like a piece that somebody has built.
       (model?.parts ?? [])
         .filter(part => !ghost || !part.isOutline)
-        .map(({ geometry, material, isPlayer, isOutline = false }) => {
+        .map(({ geometry, material, isPlayer, isOutline = false, depth }) => {
           const mesh = new InstancedMesh(
             withPattern(geometry, room),
             ghost ? ghostOf(material) : material,
@@ -92,6 +94,7 @@ export function Instances({
           mesh.frustumCulled = false // The camera nearly always sees some of them.
           mesh.receiveShadow = !ghost && !isSign && !isOutline
           if (mesh.receiveShadow) throwShadow(mesh)
+          if (depth) mesh.customDepthMaterial = depth
           mesh.renderOrder = isOutline ? 1 : 0
           mesh.userData.isPlayer = isPlayer
           return mesh
@@ -137,6 +140,9 @@ export function Instances({
 function withPattern(source: BufferGeometry, room: number): BufferGeometry {
   const own = source.clone()
   own.setAttribute('pattern', new InstancedBufferAttribute(new Float32Array(room), 1))
+  if (own.hasAttribute('loose')) {
+    own.setAttribute('cleared', new InstancedBufferAttribute(new Float32Array(room), 1))
+  }
   return own
 }
 
@@ -174,14 +180,17 @@ function dress(meshes: InstancedMesh[], all: readonly Item[], lifts?: Lifts) {
   const items = seen(all, lifts)
   for (const mesh of meshes) {
     const pattern = mesh.geometry.getAttribute('pattern')
-    items.forEach(({ key, colour, shade: own = 1 }, index) => {
+    const cleared = mesh.geometry.getAttribute('cleared')
+    items.forEach(({ key, colour, shade: own = 1, cleared: places = 0 }, index) => {
       const shade = lifts?.now.get(key)?.shade ?? own
       const isPainted = mesh.userData.isPlayer && colour
       paint.set(isPainted ? PLAYER[colour] : '#ffffff').multiplyScalar(shade)
       mesh.setColorAt(index, paint)
       if (colour) pattern.setX(index, PATTERN[colour])
+      if (cleared) cleared.setX(index, places)
     })
     pattern.needsUpdate = true
+    if (cleared) cleared.needsUpdate = true
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
   }
 }

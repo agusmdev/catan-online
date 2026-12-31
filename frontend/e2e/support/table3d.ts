@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { t } from '../../src/i18n/es'
 import { expect, type Page } from '../fixtures'
-import type { Rgb } from './colour'
+import { difference, type Rgb } from './colour'
 
 /** The colour of each CSS pixel of the window. */
 export type Picture = (x: number, y: number) => Rgb
@@ -40,6 +40,28 @@ export async function atRest(page: Page): Promise<Picture> {
     const at = (y * width + x) * 4
     return [data[at], data[at + 1], data[at + 2]]
   }
+}
+
+/** Which share of the pixels in the oval of a box is another one in the second picture. */
+export function changed(
+  one: Picture,
+  other: Picture,
+  [left, top, right, bottom]: number[]
+): number {
+  let [count, all] = [0, 0]
+  for (let y = Math.round(top); y <= bottom; y++) {
+    for (let x = Math.round(left); x <= right; x++) {
+      const [dx, dy] = [
+        (2 * x - left - right) / (right - left),
+        (2 * y - top - bottom) / (bottom - top),
+      ]
+      if (Math.hypot(dx, dy) > 1) continue
+      const [a, b]: Rgb[] = [one(x, y), other(x, y)]
+      all++
+      if (difference(a, b) > 5) count++
+    }
+  }
+  return count / all
 }
 
 /** docs/ART3D.md, "How it is built": of one frame, with its shadow pass. */
@@ -98,9 +120,10 @@ function solved(rows: number[][]): number[] {
 
 /**
  * Where a place on the ground is in the window, and how many pixels a side of a hexagon has there, to
- * the right and away from the player. The page says where the corners are; four of them give the rest.
+ * the right and away from the player. The page says where the corners are; four of them give the rest:
+ * two on the far coast and two on the near one.
  */
-export async function groundOf(page: Page) {
+export async function groundOf(page: Page, corners = ISLAND.corners, four = [0, 2, 51, 53]) {
   const boxes = await page.locator('[data-parts]').evaluate(frame => {
     const { x, y } = frame.getBoundingClientRect()
     const parts = JSON.parse((frame as HTMLElement).dataset.parts!) as number[][]
@@ -109,11 +132,9 @@ export async function groundOf(page: Page) {
       (top + bottom) / 2 + y,
     ])
   })
-  // Two on the far coast and two on the near one.
-  const far = [0, 2, 51, 53]
   const [a, b, c, d, e, f, g, h] = solved(
-    far.flatMap(corner => {
-      const { x, z } = ISLAND.corners[corner]
+    four.flatMap(corner => {
+      const { x, z } = corners[corner]
       const [u, v] = boxes[corner]
       return [
         [x, z, 1, 0, 0, 0, -u * x, -u * z, u],
@@ -130,4 +151,18 @@ export async function groundOf(page: Page) {
     wide: (at(x + 0.1, z).x - at(x - 0.1, z).x) / 0.2,
     deep: (at(x, z + 0.1).y - at(x, z - 0.1).y) / 0.2,
   })
+}
+
+/** The box in the window around a place: right, up and towards the player from a spot on the ground. */
+export function boxAt(
+  onScreen: Awaited<ReturnType<typeof groundOf>>,
+  spot: Spot,
+  [right, up, near]: readonly [x: number, y: number, z: number],
+  reach: number
+) {
+  const { x, y, wide, deep } = onScreen(spot.x + right, spot.z + near)
+  // What the ground loses of its depth is the height.
+  const top = y - up * Math.sqrt(Math.max(0, wide ** 2 - deep ** 2))
+  const [dx, dy] = [reach * wide, reach * deep]
+  return [x - dx, top - dy, x + dx, top + dy]
 }
