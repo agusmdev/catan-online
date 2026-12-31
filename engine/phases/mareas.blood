@@ -39,7 +39,7 @@ fn started(scenario: engine.MareasScenario) -> engine.State {
     state
 }
 
-fn give(mut state: engine.State, seat: u8, cards: [u8; 5]) { state.receive(seat, engine.ResourceCounts { by: cards }) }
+fn give(mut state: engine.State, seat: u8, cards: [u8; 5]) { state.receive(seat, engine.ResourceCounts { by: [cards[0], cards[1], cards[2], cards[3], cards[4], 0, 0, 0] }) }
 
 /// Seat 0 has this card from an earlier turn.
 fn hold(mut state: engine.State, card: engine.DevelopmentCard) {
@@ -106,7 +106,7 @@ fn worlds() -> Vec<World> {
     rest.by[0] -= 1
     rest.by[3] -= 1
     scarce.players[2].resources = rest
-    scarce.supply = engine.ResourceCounts { by: [1, 0, 0, 1, 0] }
+    scarce.supply = engine.ResourceCounts { by: [1, 0, 0, 1, 0, 0, 0, 0] }
     // Two opponents share a hex of the sea, one is alone on the next, and the active player has every way to send the
     // corsair there: a 7, and a Knight before or after the roll.
     let raid = started(.DosOrillas)
