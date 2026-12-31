@@ -59,7 +59,9 @@ export function Shop({ play }: { play: Play }) {
           note={text.price}
         >
           <p className="text-sm text-muted-foreground">{text.oskani.about}</p>
-          {(!isMyMain || favours.oskani === FRESH) && <p className="text-sm">{text.notNow}</p>}
+          {(!isMyMain || favours.oskani === FRESH) && (
+            <p className="text-sm">{favours.oskani === FRESH ? text.notNow : text.soon}</p>
+          )}
           {isMyMain && favours.oskani !== FRESH && !canStow && (
             <p className="text-sm">{text.noRoom}</p>
           )}
@@ -96,7 +98,7 @@ export function Shop({ play }: { play: Play }) {
         >
           <p className="text-sm text-muted-foreground">{text.veluma.about}</p>
           {!isMyMain || favours.veluma === FRESH ? (
-            <p className="text-sm">{text.notNow}</p>
+            <p className="text-sm">{favours.veluma === FRESH ? text.notNow : text.soon}</p>
           ) : (
             <>
               {empty.length > 0 && <p className="text-sm">{text.empty(empty)}</p>}
