@@ -10,7 +10,7 @@ from buildings import cobbles, dove, timber_wall, turf, window  # noqa: F401
 from monopoly import coins, heap, stack, tufts  # noqa: F401
 from roads import mallet  # noqa: F401
 
-CLOTH_VERSION = 8  # a change below that changes the clothes: they are kept between runs
+CLOTH_VERSION = 10  # a change below that changes the clothes: they are kept between runs
 
 
 def cloth(colour, sheen=0.15):
@@ -66,7 +66,7 @@ def hood(centre, turn, colour, open_=50, tail=True, cape=True, neck=None, up=Non
     rx, ry, rz = 0.112, 0.138, 0.152
     n, k = 56, 36
     front = Vector((0, -1, -0.16)).normalized()
-    v, f = [], []
+    v, f, seen_ = [], [], []
     for j in range(k + 1):
         th = math.pi * j / k
         for i in range(n):
@@ -74,6 +74,7 @@ def hood(centre, turn, colour, open_=50, tail=True, cape=True, neck=None, up=Non
             d = Vector((math.sin(th) * math.cos(a), math.sin(th) * math.sin(a), math.cos(th)))
             r = Vector((d.x * rx, d.y * ry, d.z * rz))
             ang = math.degrees(d.angle(front))
+            seen_.append(ang)
             r += Vector((0, -1, 0)) * 0.050 * max(0, 1 - max(0, ang - open_) / 38) ** 2   # the edge reaches past the brow
             r *= 1 + 0.018 * math.sin(a * 5 + th * 4) + (0.05 * max(0, d.z - 0.6) if d.y > -0.2 else 0)
             v.append(r)
@@ -81,8 +82,7 @@ def hood(centre, turn, colour, open_=50, tail=True, cape=True, neck=None, up=Non
         for i in range(n):
             q = (j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n)
             c = sum((v[p] for p in q), Vector()) / 4
-            d = Vector((c.x / rx, (c.y + 0.0) / ry, c.z / rz))
-            if math.degrees(d.angle(front)) > open_ and c.z > -rz * 0.93:
+            if min(seen_[p] for p in q) > open_ - 3 and c.z > -rz * 0.93:
                 f.append(q)
     o = mesh("hood", v, f, m, True)
     mod(o, "SOLIDIFY", thickness=0.010, offset=1)
@@ -94,7 +94,7 @@ def hood(centre, turn, colour, open_=50, tail=True, cape=True, neck=None, up=Non
         a = 2 * math.pi * i / 40
         d = front * math.cos(math.radians(open_ + 1)) + (side * math.cos(a) + upw * math.sin(a)) * math.sin(math.radians(open_ + 1))
         rim.append(Vector((d.x * rx, d.y * ry - 0.050, d.z * rz)))
-    objs = [o, tube(rim, 0.013, m, closed=True, res=8)]
+    objs = [o, tube(rim, 0.011, m, closed=True, res=8)]
     if tail:
         objs.append(tube(smooth_path([(0, 0.06, 0.13), (0, 0.15, 0.14), (0, 0.22, 0.05), (0, 0.23, -0.10)], 6), 0.036, m, res=10, taper=[1.6 - 1.25 * i / 18 for i in range(19)]))
     for q in objs:
@@ -176,6 +176,13 @@ def person(s, version):
     f.region(["hips", "thigh", "shin"], 0.012, cloth(s.get("hose", "#5b4a34")), 1)
     boots = leather(s.get("boots", 0.6))
     shoe = f.region(["foot"], 0.020, boots, 0)  # closed and smooth: no toes
+    bm = bmesh.new()
+    bm.from_mesh(shoe.data)
+    bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
+    bmesh.ops.triangulate(bm, faces=[q for q in bm.faces if len(q.verts) > 4])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(shoe.data)
+    bm.free()
     mod(shoe, "REMESH", mode="VOXEL", voxel_size=0.012 * s.get("size", 1.0), use_smooth_shade=True)
     mod(shoe, "SMOOTH", factor=0.6, iterations=9)
     f.region(["shin"], 0.021, boots, 1)
@@ -185,15 +192,16 @@ def person(s, version):
     f.region(["arm"], 0.013, under, 1)
     if s.get("undersleeve"):
         f.region(["arm", "fore"], 0.014, under, 1)
-    f.hide_skin(["hips", "belly", "chest", "collar", "arm", "thigh", "shin", "foot"])
     body = f.world.to_3x3()
     ahead = (body @ Vector((0, -1, 0))).normalized()
     hip, _ = f.bone("hips")
     if s.get("belt", True):
-        b = lathe([(0.186, -0.024), (0.194, -0.012), (0.194, 0.018), (0.186, 0.030)], leather(0.5), seg=60, sy=0.86)
-        b.matrix_world = hip @ Matrix.Translation((0, 0, 0.05)) @ Matrix.Scale(size * (1 + 0.10 * c), 4)
-        q = box((0, 0, 0), (0.060, 0.016, 0.052), gold(), bev=0.006)
-        q.matrix_world = Matrix.Translation(hip @ Vector((0, 0, 0.055)) + ahead * 0.178 * size * (1 + 0.1 * c)) @ frame_of((0, 0, 1), -ahead)
+        z = (hip.to_3x3() @ Vector((0, 0, 1))).normalized()
+        middle = hip @ Vector((0, 0, 0.06 * size))
+        b = layer(coat, leather(0.5), 0.004 * size, 0.014 * size, [(middle + z * 0.026 * size, z), (middle - z * 0.026 * size, -z)])
+        hit = min((v.co for v in b.data.vertices), key=lambda p: -(p - middle).dot(ahead) + 3 * abs((p - middle).dot(ahead.cross(z))))
+        q = box((0, 0, 0), (0.066, 0.020, 0.060), gold(), bev=0.006)
+        q.matrix_world = Matrix.Translation(hit + ahead * 0.012 * size - z * (hit - middle).dot(z)) @ frame_of(z, -ahead) @ Matrix.Scale(size, 4)
     if s.get("apron"):
         apron(coat, f, leather(s.get("apron_light", 0.95), s["apron"]), size)
     # the head: its own up and front
@@ -234,6 +242,7 @@ def person(s, version):
         over = Vector((0, 0, 0.075 * size))
         pts = [L + ahead * 0.10 * size + over, L + over * 1.1, neck - ahead * 0.10 * size + Vector((0, 0, 0.03)), R + over * 1.1, R + ahead * 0.10 * size + over]
         cape(pts, s.get("cape_long", 1.05) * size, cloth(s["cape"]), [f.body, coat], wide=s.get("cape_wide", 2.0), frames=20, wind=s.get("wind", (0.2, 0.2, 0)), folds=6, deep=0.10, stiff=9)
+    f.hide_skin(["hips", "belly", "chest", "collar", "arm", "thigh", "shin", "foot"])  # last: region() counts on a whole body
     for side_ in "LR":
         b, _ = f.bone(f"hand.{side_}")
         way = (b.to_3x3() @ Vector((0, 0, 1))).normalized()
@@ -257,28 +266,46 @@ def _brow(m, front, here, hs):
     return cut
 
 
-def apron(coat, f, mat, size):
-    """Leather over the front of the coat, with a cord."""
+def layer(coat, mat, out, thick, cuts):
+    """A part of the coat once more, a little outside it. Everything beyond the `cuts` (place, way out) goes away."""
     bm = bmesh.new()
     bm.from_mesh(coat.data)
     bm.normal_update()
     for v in bm.verts:
-        v.co += v.normal * 0.020 * size
-    w = f.world
-    turn = w.to_3x3()
-    # clean cuts: the back away, the top at the chest, a side that runs out to the hem
-    for at, no in (((0, 0.0, 1), (0, 1, 0)), ((0, 0, 1.29), (0, 0, 1)), ((0.125, 0, 1.29), (1, 0, 0.13)), ((-0.125, 0, 1.29), (-1, 0, 0.13))):
-        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=w @ Vector(at), plane_no=turn @ Vector(no), clear_outer=True)
-    me = bpy.data.meshes.new("apron")
+        v.co += v.normal * out
+    for at, no in cuts:
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=at, plane_no=no, clear_outer=True)
+    left, best = set(bm.verts), []  # the largest piece only: a sleeve at the same height is no belt
+    while left:
+        todo = [left.pop()]
+        piece = list(todo)
+        while todo:
+            for e in todo.pop().link_edges:
+                for v in e.verts:
+                    if v in left:
+                        left.remove(v)
+                        todo.append(v)
+                        piece.append(v)
+        best = max(best, piece, key=len)
+    keep = set(best)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v not in keep], context="VERTS")
+    me = bpy.data.meshes.new("layer")
     bm.to_mesh(me)
     bm.free()
     me.materials.clear()
     me.materials.append(mat)
     me.shade_smooth()
-    o = link(bpy.data.objects.new("apron", me))
-    mod(o, "SOLIDIFY", thickness=0.010, offset=1)
+    o = link(bpy.data.objects.new("layer", me))
+    mod(o, "SOLIDIFY", thickness=thick, offset=1)
     mod(o, "SUBSURF", levels=1, render_levels=1)
     return o
+
+
+def apron(coat, f, mat, size):
+    """Leather over the front of the coat: the back away, the top at the chest, sides that run out to the hem."""
+    w, turn = f.world, f.world.to_3x3()
+    return layer(coat, mat, 0.020 * size, 0.010 * size, [(w @ Vector(at), turn @ Vector(no)) for at, no in
+                 (((0, 0.0, 1), (0, 1, 0)), ((0, 0, 1.29), (0, 0, 1)), ((0.125, 0, 1.29), (1, 0, 0.13)), ((-0.125, 0, 1.29), (-1, 0, 0.13)))])
 
 
 def folk(name, wishes, index=12):

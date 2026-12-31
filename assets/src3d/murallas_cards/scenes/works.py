@@ -29,7 +29,7 @@ def carrier(name, at, turn, coat, hood_, index=8):
 # ---- Cuadrilla de caminos ----
 def road_crew():
     """A road of timber through the wood: one drives the logs home with a great maul, another brings the next one."""
-    _, a = folk("m-road-maul", dict(at=(-0.34, 0.10, 0.10), turn=28, coat="#c8541e", hose="#4a4334", length=0.30, sleeves=1.25, carved=0.8, coif="#d9c79c", hat="straw", hat_colour="#7a1c16", beard="#6a3a1c", gloves=None,
+    _, a = folk("m-road-maul", dict(at=(-0.36, 0.10, 0.055), turn=28, coat="#b84a1c", hose="#4a4334", length=0.30, sleeves=1.25, carved=0.8, coif="#d9c79c", hat="straw", hat_colour="#7a1c16", beard="#6a3a1c", gloves=None,
         pose={"hips": (4, 0, 0), "belly": (-2, 0, -4), "chest": (-2, -8, 0), "neck": (6, 6, 0), "head": (6, 8, 0)},
         step={"L": ((0.26, -0.30, 0.09), (0.35, -1.4, 0.5)), "R": ((-0.24, 0.20, 0.10), (-0.45, -1.3, 0.5))},
         reach={"R": ((-0.27, -0.26, 1.64), (-0.95, 0.0, 1.20)), "L": ((-0.02, -0.36, 1.46), (0.85, -0.15, 1.05))}, hand={"R": GRIP, "L": GRIP},
@@ -47,8 +47,8 @@ def road_crew():
     g.matrix_world = Matrix.Translation(top) @ side.to_track_quat("Z", "Y").to_matrix().to_4x4()
     mark(15, g)
     wood = scan("rough_wood", 0.7, tint="#8a5228", mix=0.55, bright=1.15, vary=0.30)
-    c, ahead = carrier("m-road-log", (0.92, 2.7, 0.06), -52, "#2f6a6e", "#8c3a1e")
-    pole(c + ahead * 1.05 + Vector((0, 0, 0.10)), c - ahead * 1.30 - Vector((0, 0, 0.10)), 0.098, wood, 9)
+    c, ahead = carrier("m-road-log", (0.98, 2.7, 0.04), -52, "#2f6a6e", "#8c3a1e")
+    pole(c + ahead * 0.62 + Vector((0, 0, 0.06)), c - ahead * 1.30 - Vector((0, 0, 0.10)), 0.098, wood, 9)
     # the road: logs side by side, away to the right
     way = lambda y: 0.05 + 0.055 * max(0, y) ** 1.75 * 0.5
     y, k = -1.35, 0
@@ -276,10 +276,10 @@ def good_seam():
         hit, at, normal, *_ = bpy.context.scene.ray_cast(ray, cam, (goal - cam).normalized())
         seam.append((at if hit else goal) + (cam - (at if hit else goal)).normalized() * 0.02)
     line = smooth_path(seam, 7)
-    vein = join([tube(line, 0.11, hard, res=10, taper=[0.75 + 0.45 * math.sin(i * 0.9) ** 2 for i in range(len(line))])])
+    vein = join([tube(line, 0.055, hard, res=10, taper=[0.75 + 0.45 * math.sin(i * 0.9) ** 2 for i in range(len(line))])])
     rough_up(vein, 0.10, 9)
     mark(13, vein)
-    nuggets(line, 0.21, 900, hard, (0.014, 0.060), 13, (0.25, -0.95, 0.1))
+    nuggets(line, 0.22, 1300, hard, (0.016, 0.068), 13, (0.25, -0.95, 0.1))
     for k, i in enumerate((10, 24, 36)):  # thin veins that leave it
         s = line[i]
         b = []
@@ -434,14 +434,14 @@ def new_route():
     only(light("AREA", (-1.7, -2.0, 3.2), (x0 + 0.2, 0, 1.8), 60, (1.0, 0.82, 0.54), 0.6), seen(11))
     only(light("AREA", (1.7, 1.6, 3.0), (x0, 0, 1.8), 42, (0.58, 0.74, 1.0), 0.8), seen(11))
     camera((0.10, -4.9, 1.62), (0.04, 0.2, 1.42), 55)
-    return {"back": {"at": (0.70, 0.42), "reach": 1.0, "light": "#ffe2a4", "dark": "#3f86bc"}, "mist": {"from": 16, "to": 80, "curve": 1.0, "most": 0.45}, "canvas": "#5a5a30", "darks": "#1c2820",
+    return {"back": {"at": (0.72, 0.46), "reach": 0.95, "light": "#ffc878", "dark": "#2a659c"}, "mist": {"from": 16, "to": 80, "curve": 1.0, "most": 0.45}, "canvas": "#5a5a30", "darks": "#182430", "exposure": 0.80, "contrast": 0.60, "saturation": 1.28,
             "brush": {3: 0.85, 4: 0.7, 5: 0.7, 7: 0.5, 8: 0.7, 9: 0.45}}
 
 
 # ---- Hornos llenos ----
 def dome_kiln(r=1.25, index=12, mouth=0.46):
     """A white kiln like a beehive, with an arched mouth to -Y and a short chimney."""
-    lime = scan("plastered_wall_04", 1.8, tint="#f0d8a8", mix=0.8, bright=1.75, sat=1.1, bump=1.0, dirt=0.25)
+    lime = flat("#dcae70", 0.9, bump=1.0, bump_scale=5)
     n, k = 120, 60
     v, f = [], []
     prof = [(r * 1.04, 0.0), (r * 1.05, 0.30)]
@@ -513,9 +513,9 @@ def full_kilns():
             set_tile(kinds[k], (mouth.x + x, mouth.y + 0.20, z + 0.135), (82, 0, 0), 0.265, 17 + k)
             k += 1
     mark(8, box((mouth.x, mouth.y + 0.75, 0.55), (1.2, 0.03, 1.2), flat("#ff7a1e", 1, glow=1.9, bump_scale=3), bev=0))
-    light("AREA", (mouth.x, mouth.y + 0.05, 1.02), (mouth.x, mouth.y + 0.25, 0.3), 3.5, (1, 0.62, 0.30), 0.5)
+    light("AREA", (mouth.x, mouth.y + 0.10, 1.04), (mouth.x, mouth.y + 0.25, 0.3), 1.6, (1, 0.66, 0.36), 0.5)
     light("AREA", (mouth.x, mouth.y - 0.12, 0.55), (mouth.x, mouth.y - 2.0, 0.0), 46, (1, 0.48, 0.16), 0.7)
-    light("POINT", (mouth.x - 0.1, mouth.y - 0.62, 0.62), power=14, colour=(1, 0.52, 0.20), size=0.2)
+    light("POINT", (mouth.x + 0.25, mouth.y - 0.55, 0.30), power=9, colour=(1, 0.52, 0.20), size=0.2)
     # piles in front, a basket with straw, a peel against the wall
     for i, (x, y, n, t) in enumerate(((1.02, -0.36, 8, -18), (0.78, -0.86, 3, 30))):
         for j in range(n):
@@ -525,7 +525,7 @@ def full_kilns():
         pose={"hips": (4, 0, 0), "belly": (8, 0, 0), "chest": (8, -10, 0), "neck": (4, -10, 0), "head": (4, -18, 0)}, step={"L": ((0.17, -0.34, 0.085), (0.3, -1.4, 0.6)), "R": ((-0.17, 0.22, 0.10), (-0.3, -1.3, 0.4))},
         reach={"R": ((-0.24, -0.16, 1.02), (-0.8, 0.5, 1.0)), "L": ((0.06, -0.50, 0.98), (0.8, -0.05, 0.9))}, hand={"R": GRIP, "L": GRIP}, palm={"R": ((0.35, -0.9, -0.1), (0.2, 0.1, 1)), "L": ((-0.5, -0.8, 0.1), (-0.1, 0.1, 1))}), 25)
     p, q = a["grip.R"], a["grip.L"]
-    end = Vector((mouth.x - 0.17, mouth.y - 0.30, 0.86))
+    end = Vector((mouth.x - 0.24, mouth.y - 0.44, 0.84))
     d = (end - q).normalized()
     mark(11, tube([q - d * 0.75, end], 0.021, ok, res=10), stand(box((0, 0, 0), (0.30, 0.022, 0.34), ok, bev=0.01), end + d * 0.13, d, (0, 0, 1)))
     turn = math.degrees(math.atan2(d.y, d.x)) - 90

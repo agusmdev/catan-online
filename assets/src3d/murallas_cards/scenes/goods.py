@@ -141,7 +141,7 @@ def rest_on(top):
 
 def kiln_mouth(x, y):
     """The kiln at the back: an arch of bricks, embers, and tiles on edge in the heat."""
-    clay = scan("clay_roof_tiles_02", 0.7, tint="#a04a2c", mix=0.85, bright=0.85, vary=0.2)
+    clay = fired("#93432a")
     CHUNK[0] = 0.42
     hole = inside_arch(0.36, 0.42, 0, 0.10)
     w = wall(3.0, 2.0, clay, 0.20, 0.42, 0.30, hole=lambda a, b, c, d: hole(a, b, c, d))
@@ -209,7 +209,7 @@ def jug(at, turn=0, size=1.0, colour="#b8662c", index=12):
     drip = []
     for k in range(17):  # the glaze ends in drops
         a = 2 * math.pi * k / 17
-        d = rng.uniform(0.02, 0.085)
+        d = rng.choice((0.012, 0.02, 0.035, 0.06, 0.10))
         drip.append(tube([(0.171 * math.cos(a), 0.171 * math.sin(a), 0.205), (0.173 * math.cos(a), 0.173 * math.sin(a), 0.17), (0.171 * math.cos(a), 0.171 * math.sin(a), 0.17 - d)], 0.020, glaze, res=8, taper=[1.4, 1.1, 0.8]))
     for q in hi.data.vertices:  # a lip to pour from
         if q.co.z > 0.36:
@@ -332,7 +332,8 @@ def ale():
     b2 = barrel(0.36, 0.8)
     b2.location = (0.95, 0.80, 0.74)
     mark(5, b2)
-    stage((-0.08, 0.0, 0.50), 1.0, key=1.45, rim=1.4, fill=1.6)
+    _, edge, _ = stage((-0.08, 0.0, 0.50), 1.0, key=1.45, rim=1.4, fill=1.6)
+    only(edge, seen(10))
     camera((-0.10, -2.45, 0.92), (0.0, 0.10, 0.50), 48)
     return {"back": {"at": (0.4, 0.3), "reach": 0.7, "light": "#4a3420", "dark": "#120e0c"}, "canvas": "#3a2410", "darks": "#141420", "bloom": 0.3, "saturation": 1.18,
             "brush": {3: 0.85, 5: 0.7, 6: 0.7, 8: 0.6}}

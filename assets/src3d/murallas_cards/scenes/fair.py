@@ -165,7 +165,7 @@ def market_day():
     only(light("AREA", (-2.6, -1.9, 1.9), (0, 0.1, 0.9), 78, (1.0, 0.78, 0.48), 0.5), seen(8))
     only(light("AREA", (2.4, 2.4, 3.2), (0, 0.3, 1.3), 60, (0.56, 0.68, 1.0), 0.9), seen(8))
     camera((-1.55, -4.3, 1.72), (-0.02, 0.2, 1.13), 52)
-    return {"back": {"at": (0.4, 0.15), "reach": 0.9, "light": "#ffe8b8", "dark": "#5a9cc4"}, "mist": {"from": 12, "to": 45, "curve": 1.0, "most": 0.45}, "canvas": "#5a3a20", "darks": "#1c1c2c", "saturation": 1.18,
+    return {"back": {"at": (0.4, 0.15), "reach": 0.9, "light": "#ffe8b8", "dark": "#5a9cc4"}, "mist": {"from": 12, "to": 45, "curve": 1.0, "most": 0.45}, "canvas": "#5a3a20", "darks": "#1c1c2c", "saturation": 1.18, "exposure": 0.80, "contrast": 0.50,
             "brush": {3: 0.9, 4: 0.7, 5: 0.65, 6: 0.65, 7: 0.5, 8: 0.45, 9: 0.45}}
 
 

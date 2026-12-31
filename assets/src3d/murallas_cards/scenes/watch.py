@@ -129,9 +129,9 @@ def levy():
     soldier("m-levy-far2", (1.35, 2.7, 0.0), -8, "#8a5a34", 8, None, "kettle", spear_top=2.4)
     # the banner behind the first one
     mark(18, tube([(0.34, 0.62, 0.0), (0.34, 0.62, 3.05)], 0.028, oak(1.0)), ball((0.34, 0.62, 3.09), 0.055, gold(), 20))
-    flag((0.34, 0.56, 2.96), 0.98, 1.36, "#1f4d8c", None, tower_sign, 0.09, -4, True, 19)
+    flag((0.34, 0.46, 2.96), 0.98, 1.36, "#1f4d8c", None, tower_sign, 0.09, -4, True, 19)
     # the city gate and its walls in the morning
-    st = stone(1.9, 0.92)
+    st = stone(1.9, 0.62, tint="#8a8290", mix=0.45)
     hole = inside_arch(0.95, 1.6, 0.2, 0.28)
     w = wall(14, 4.0, st, 0.30, 0.52, 0.5, hole=lambda x, z, u, v: hole(x + 1.2, z, u, v))
     w.location = (0, 7.2, 0)
@@ -147,10 +147,10 @@ def levy():
     turf(130, (-3.2, 3.4, -1.0, 6.5), lambda x, y: abs(x + 0.2) < 0.9 and y < 6, size=(0.7, 1.3), index=4)
     for x, y, h in ((-5.0, 14, 8), (-2.4, 17, 9), (3.2, 15, 9), (6.4, 14, 8)):
         fir((x, y, 0), h, 2, int(x * 3))
-    sky("belfast_sunset_puresky", 0.5, 60)
-    light("SUN", (0, 0, 9), (5.2, 1.6, 3.4), 3.8, (1.0, 0.78, 0.48), size=1.0)
+    sky("belfast_sunset_puresky", 0.3, 60)
+    light("SUN", (0, 0, 9), (5.2, 1.6, 3.4), 2.6, (1.0, 0.74, 0.42), size=1.0)
     hero = seen(8)
-    only(light("AREA", (-2.0, -2.4, 2.8), (-0.1, 0.2, 1.4), 105, (1.0, 0.82, 0.54), 0.7), hero)
+    only(light("AREA", (-2.4, -2.2, 2.6), (-0.1, 0.2, 1.4), 125, (1.0, 0.78, 0.48), 0.6), hero)
     only(light("AREA", (2.0, 2.8, 3.4), (0, 0.4, 1.6), 130, (0.58, 0.72, 1.0), 1.0), hero)
     camera((-0.06, -5.0, 1.52), (0.0, 0.2, 1.50), 57)
     return {"back": {"at": (0.35, 0.35), "reach": 1.0, "light": "#ffe2a8", "dark": "#5a90bc"}, "mist": {"from": 11, "to": 45, "curve": 0.9, "most": 0.48}, "canvas": "#4a3a28", "darks": "#182036", "saturation": 1.15,
@@ -233,24 +233,28 @@ def ambush():
     only(light("AREA", (1.7, 2.0, 2.7), (-0.2, 0, 1.4), 105, (0.80, 0.92, 0.80), 0.8), hero)
     light("AREA", (-3, -2, 5), (0, 2, 1), 60, (0.62, 0.78, 0.70), 2)
     camera((-0.10, -4.4, 1.66), (0.02, 0.2, 1.36), 58)
-    return {"back": {"at": (0.70, 0.48), "reach": 0.75, "light": "#f4e2a0", "dark": "#38584a"}, "mist": {"from": 12, "to": 40, "curve": 1.0, "most": 0.42}, "rays": [((0.80, 0.0), 1.1, 105, 0.10, "#fff0b0")], "canvas": "#2c3018", "darks": "#101c1a", "saturation": 1.15,
+    return {"back": {"at": (0.70, 0.48), "reach": 0.75, "light": "#f4e2a0", "dark": "#38584a"}, "mist": {"from": 14, "to": 45, "curve": 1.0, "most": 0.28}, "rays": [((0.80, 0.0), 1.1, 105, 0.10, "#fff0b0")], "canvas": "#2c3018", "darks": "#101c1a", "saturation": 1.15,
             "brush": {2: 0.8, 3: 0.65, 4: 0.7, 5: 0.6, 6: 0.65, 7: 0.5, 8: 0.3, 9: 0.5}}
 
 
 def raiders(at, n, index=8, scale=1.0, banner=True):
-    """Dark people with spears, far away: a cloak, a head, a point. Their banner has a raven."""
+    """The Mesnada on the march, seen from the side: dark cloaks, hoods and spears, and their banner with a raven."""
     x, y, z = at
-    dark, ir = cloth("#2a2430"), iron()
+    objs, spots = folk("m-raider", dict(at=(0, 0, 0), turn=-74, coat="#3a2c38", hose="#241e22", length=0.50, sleeves=1.5, carved=0.8, hood="#2a2430", boots=0.35, undersleeve="#4a4450", gloves="#3a2a20",
+        pose={"hips": (5, 0, 0), "chest": (6, 0, 0)}, step={"L": ((0.12, -0.30, 0.09), (0.15, -1.6, 0.6)), "R": ((-0.12, 0.30, 0.15), (-0.14, -1.4, 0.5))}, reach={"R": ((-0.34, -0.30, 1.22), (-0.8, 0.2, 0.8))}, hand={"R": GRIP}, palm={"R": ((0.15, -0.8, 0.45), (0.9, 0.2, 0))}), index)
+    g = spots["grip.R"]
     for k in range(n):
-        px = x + (k - (n - 1) / 2) * 0.78 * scale
-        c = lathe([(0.34, 0), (0.30, 0.5), (0.24, 1.05), (0.23, 1.32), (0.10, 1.48), (0.0005, 1.50)], dark, (px, y + 0.2 * (k % 2), z), 20, sy=0.8)
-        c.scale = (scale,) * 3
-        h = ball((px, y + 0.2 * (k % 2) - 0.02, z + 1.62 * scale), 0.135 * scale, ir, 16, 1.15)
-        mark(index, c, h)
+        at_ = Vector((x + (k - (n - 1) / 2) * 0.92 * scale, y + 0.35 * (k % 2), z))
+        for o in objs:
+            if o.type != "EMPTY":
+                c = link(o.copy())
+                c.matrix_world = Matrix.Translation(at_) @ Matrix.Scale(scale, 4) @ o.matrix_world
         if k != 1:
-            spear((px - 0.30 * scale, y, z), (px - 0.24 * scale, y, z + 2.5 * scale), index, 0.026 * scale, 0.34 * scale)
+            spear((at_.x + g.x * scale, at_.y + g.y * scale, z), (at_.x + (g.x - 0.05) * scale, at_.y + g.y * scale, z + 2.6 * scale), index, 0.024 * scale, 0.34 * scale)
+    for o in objs:
+        bpy.data.objects.remove(o)
     if banner:
-        px = x - (n - 1) / 2 * 0.78 * scale + 0.78 * scale
+        px = x - (n - 1) / 2 * 0.92 * scale + 0.80 * scale
         mark(index, tube([(px, y - 0.2, z), (px, y - 0.2, z + 3.3 * scale)], 0.035 * scale, oak(0.5)))
         g = flag((px, y - 0.26, z + 3.25 * scale), 1.05 * scale, 1.35 * scale, "#1c1a22", None, raven_sign, 0.06, 0, True, index + 1, sign_colour="#c9402c")
 
@@ -258,8 +262,8 @@ def raiders(at, n, index=8, scale=1.0, banner=True):
 # ---- Exploradores ----
 def scouts():
     """Two scouts on a ledge at first light. One shades the eyes, the other points: the fires of the Mesnada fill the valley."""
-    _, a = folk("m-scout", dict(at=(-0.38, 0.0, 0.02), turn=150, coat="#7a4a24", hose="#4a4034", length=0.36, sleeves=1.3, carved=0.8, hood="#2c5a6a", cape="#2c5a6a", cape_long=0.98, cape_wide=2.3, wind=(0.9, 0.3, 0),
-        pose={"hips": (4, 0, 0), "chest": (4, 0, 0), "neck": (2, -4, 0), "head": (4, -14, 0), "collar.R": (0, 0, 6)}, step={"L": ((0.20, -0.34, 0.27), (0.3, -1.5, 0.8)), "R": ((-0.16, 0.10, 0.09), (-0.3, -1.4, 0.4))},
+    _, a = folk("m-scout", dict(at=(-0.38, 0.0, 0.02), turn=150, coat="#7a4a24", hose="#4a4034", length=0.36, sleeves=1.3, carved=0.8, hood="#2c5a6a", cape="#2c5a6a", cape_long=0.98, cape_wide=2.3, wind=(0.9, 0.3, 0), belt=False,
+        pose={"hips": (4, 0, 0), "chest": (4, 0, 0), "neck": (2, -4, 0), "head": (4, -14, 0), "collar.R": (0, 0, 6)}, step={"L": ((0.22, -0.16, 0.09), (0.3, -1.5, 0.8)), "R": ((-0.16, 0.10, 0.09), (-0.3, -1.4, 0.4))},
         reach={"R": ((-0.105, -0.24, 1.665), (-0.95, -0.10, 1.45)), "L": ((0.42, -0.30, 1.16), (0.9, 0.2, 0.9))}, hand={"R": FLAT, "L": GRIP}, palm={"R": ((0.95, -0.20, 0.05), (0.0, 0.1, -1)), "L": ((-0.1, -0.8, 0.5), (-0.9, 0, 0))}), 12)
     g = a["grip.L"]
     mark(14, tube([(g.x - 0.02, g.y, 0.0), (g.x + 0.02, g.y, 2.02)], 0.018, oak(1.1), res=10, taper=[0.9, 1.15]))
@@ -290,8 +294,8 @@ def scouts():
     bpy.data.objects.remove(next(o for o in bpy.context.scene.objects if o.name.startswith("water")))
     tents, fires = [], []
     r = random.Random(5)
-    for k in range(64):
-        y = r.uniform(17, 52)
+    for k in range(84):
+        y = r.uniform(19, 62)
         x = r.uniform(-0.24, 0.17) * y
         z = land(x, y)
         s = r.uniform(0.85, 1.3)
@@ -300,21 +304,21 @@ def scouts():
         tents.append(o)
         if k % 2 == 0:
             fx, fy = x + r.uniform(-1.8, 1.8), y - r.uniform(1.4, 2.4)
-            flame((fx, fy, land(fx, fy) + 0.1), 1.30 * (0.75 + y / 60), 0.40 * (0.75 + y / 60), 8, 0)
+            flame((fx, fy, land(fx, fy) + 0.1), 1.55 * (0.75 + y / 60), 0.40 * (0.75 + y / 60), 8, 0)
             light("POINT", (fx, fy - 0.3, land(fx, fy) + 1.3), power=150, colour=(1, 0.46, 0.14), size=0.3)
     mark(6, tents)
-    for x, y in ((-3.6, 20), (1.4, 25), (-6.4, 33)):
+    for x, y in ((-4.6, 26), (0.9, 31), (4.6, 38)):
         z = land(x, y)
         mark(7, tube([(x, y, z), (x, y, z + 5.2)], 0.09, oak(0.4)))
         flag((x, y - 0.15, z + 5.1), 2.3, 2.9, "#16141c", None, raven_sign, 0.12, 0, True, 7, sign_colour="#d8452c")
-    mark(2, ground((200, 40), scan("rocky_trail", 9.0, tint="#6a6488", mix=0.7, bright=0.9), (0, 122, 0), 1.4, 0.2, 7, lambda x, y: -4 + 24 * abs(math.sin(x * 0.036 + 0.4)) ** 1.6 + 7 * math.sin(x * 0.11) - 0.03 * (y - 122) ** 2))
+    mark(2, ground((200, 40), scan("rocky_trail", 9.0, tint="#6a6488", mix=0.7, bright=0.9), (0, 122, 0), 1.0, 0.2, 7, lambda x, y: 3 + 9 * abs(math.sin(x * 0.062 + 0.5)) ** 1.4 + 3.0 * abs(math.sin(x * 0.17)) - 0.02 * (y - 122) ** 2))
     sky("belfast_sunset_puresky", 0.40, 150)
     light("SUN", (0, 0, 9), (-9, -6.0, 6.5), 1.6, (1.0, 0.62, 0.40), size=1.0)
     hero = seen(9)
     only(light("AREA", (-2.2, -2.3, 2.6), (-0.1, 0, 1.0), 84, (1.0, 0.80, 0.56), 0.7), hero)
     only(light("AREA", (1.8, 3.0, 2.8), (-0.1, 0.1, 1.1), 170, (1.0, 0.62, 0.36), 0.8), hero)
     only(light("AREA", (2.6, -2.0, 2.0), (0, 0, 1.0), 26, (0.52, 0.64, 1.0), 1.0), hero)
-    camera((-0.06, -4.7, 2.05), (0.0, 0.3, 1.02), 53)
+    camera((-0.04, -4.5, 2.50), (0.0, 0.3, 1.20), 55)
     return {"back": {"at": (0.72, 0.24), "reach": 0.95, "light": "#ffb878", "dark": "#4a5a8c"}, "mist": {"from": 30, "to": 140, "curve": 0.85, "most": 0.62}, "canvas": "#3a2c34", "darks": "#1a1c38", "bloom": 0.5, "saturation": 1.18,
             "brush": {2: 0.9, 4: 0.75, 5: 0.6, 6: 0.45, 7: 0.3, 8: 0.2, 9: 0.5}}
 
@@ -444,7 +448,7 @@ def safe_conduct():
         _, g = folk(name, dict(at=(sx * 1.10, 1.75, 0.0), turn=-sx * 26, coat="#5a626e", hose="#3a3a40", length=0.46, sleeves=1.3, carved=0.8, hat="kettle", undersleeve="#7c8088", coif="#8a8f98",
             pose={"head": (4, 0, 0)}, reach={"R" if sx > 0 else "L": ((-sx * 0.34, -0.30, 1.30), (-sx * 0.9, 0.2, 0.9))}, hand={"R": GRIP, "L": GRIP}, palm={"R" if sx > 0 else "L": ((sx * 0.1, -0.8, 0.5), (sx * 0.95, 0.1, 0))}), 9)
         p = g["grip.R" if sx > 0 else "grip.L"]
-        halberd((p.x + sx * 0.02, p.y, 0.0), (p.x + sx * 0.10, p.y, 2.45), (0, -1, 0), 10)
+        halberd((p.x + sx * 0.02, p.y, 0.0), (p.x + sx * 0.02, p.y, 2.16), (0, -1, 0), 10)
     # the gate stands open, the day is behind it
     CHUNK[0] = 1.25
     st, dressed = stone(1.8, 0.62), stone(1.5, 0.92)
@@ -472,7 +476,7 @@ def safe_conduct():
     only(light("AREA", (1.7, 2.4, 2.9), (0, 0.5, 1.3), 110, (0.62, 0.74, 1.0), 0.9), hero)
     light("AREA", (0.3, -3.4, 1.0), (0, 0.2, 1.1), 7, (1.0, 0.85, 0.7), 1.0)
     camera((-0.04, -4.0, 1.50), (-0.02, 0.2, 1.16), 60)
-    return {"back": {"at": (0.5, 0.35), "reach": 0.8, "light": "#fff0c0", "dark": "#6aa4c8"}, "mist": {"from": 14, "to": 60, "curve": 0.9, "most": 0.48}, "canvas": "#3a3024", "darks": "#161c30", "bloom": 0.35, "saturation": 1.12,
+    return {"back": {"at": (0.5, 0.35), "reach": 0.8, "light": "#f6d692", "dark": "#4a86b4"}, "mist": {"from": 14, "to": 60, "curve": 0.9, "most": 0.48}, "canvas": "#3a3024", "darks": "#161c30", "bloom": 0.3, "saturation": 1.18, "exposure": 0.88, "contrast": 0.45,
             "brush": {2: 0.85, 3: 0.8, 4: 0.7, 5: 0.65, 6: 0.55, 9: 0.45}}
 
 

@@ -46,7 +46,7 @@ if not a.paint:
     if not (raw / "back-frame.npz").exists():  # the carved frame, once for all cards
         turns.insert(0, "back:frame")
     for scene in turns:  # one turn each, so that others get theirs
-        width, samples = (840, 24) if scene.startswith("back") else (840, 16)  # the painter evens out what 16 samples leave
+        width, samples = (840, 24) if scene.startswith("back") else (840, 12)  # the painter evens out what 12 samples leave
         if a.draft:
             width, samples = width * 2 // 5, 8
         run(ROOT / "tools/slot", "--light", "blender", "-b", "--factory-startup", "-t", "2", "--python-exit-code", "1", "-P", KIT / "render.py",
