@@ -16,7 +16,8 @@ export interface Things {
   fair: Hex | null
   /** Where the fair goes with the next round. */
   nextFair: Hex | null
-  raiders: { hex: Hex; count: number }[]
+  /** Bundles of cargo on the beach. */
+  cargo: { hex: Hex; count: number }[]
   beacons: { hex: Hex; seat: Seat }[]
   riders: { edge: Edge; seat: Seat; rode: boolean }[]
   workshops: { corner: Corner; id: number }[]
@@ -35,7 +36,7 @@ const NOTHING: Things = {
   caravan: null,
   fair: null,
   nextFair: null,
-  raiders: [],
+  cargo: [],
   beacons: [],
   riders: [],
   workshops: [],
@@ -92,7 +93,7 @@ function partOf(view: PublicView): Partial<Things> {
       return { caravan: table.caravan }
     case 'coast_fires':
       return {
-        raiders: table.raiders.flatMap((count, hex) => (count > 0 ? [{ hex, count }] : [])),
+        cargo: table.bundles.flatMap((count, hex) => (count > 0 ? [{ hex, count }] : [])),
         beacons: table.beacons.flatMap((seat, hex) => (seat === null ? [] : [{ hex, seat }])),
         riders: table.riders,
       }
@@ -101,11 +102,10 @@ function partOf(view: PublicView): Partial<Things> {
       return {
         workshops: workshopsOf(view).map((corner, id) => ({ corner, id })),
         paved: table.paved,
-        wagons: table.wagons.flatMap(({ corner, load }, seat) => {
-          if (corner === null) return []
+        wagons: table.wagons.map(({ corner, load }, seat) => {
           const place = standing.get(corner) ?? 0
           standing.set(corner, place + 1)
-          return [{ corner, seat, place, load }]
+          return { corner, seat, place, load }
         }),
       }
     }

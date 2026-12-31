@@ -516,9 +516,9 @@
     "set": 6
   },
   {
-    "why": "three raiders on a hex (CF-FIRE-2)",
+    "why": "three bundles on a hex (CF-FIRE-2)",
     "from": "State/caravanas_coast_fires_main.json",
-    "at": "/expansion/table/raiders/0",
+    "at": "/expansion/table/bundles/0",
     "set": 3
   },
   {

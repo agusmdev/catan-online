@@ -14,7 +14,7 @@ type ChronicleCode =
   | 'fair_wind'
   | 'soft_rain'
   | 'road_crew'
-  | 'amnesty'
+  | 'pilgrims'
   | 'deep_vein'
   | 'merchantmen'
   | 'open_hand'
@@ -25,7 +25,7 @@ const coins = (value: number) => count(value, { one: 'moneda', other: 'monedas' 
 const lanterns = (value: number) => count(value, { one: 'farol', other: 'faroles' })
 const beacons = (value: number) => count(value, { one: 'fogata', other: 'fogatas' })
 const favours = (value: number) => count(value, { one: 'favor', other: 'favores' })
-const raiders = (value: number) => count(value, { one: 'saqueador', other: 'saqueadores' })
+const bundles = (value: number) => count(value, { one: 'bulto', other: 'bultos' })
 const cards = (value: number) => count(value, { one: 'carta', other: 'cartas' })
 const steps = (value: number) => count(value, { one: 'paso', other: 'pasos' })
 const points = (value: number) => count(value, { one: 'punto', other: 'puntos' })
@@ -62,7 +62,7 @@ export const caravanas = (terms: Terms) => {
   return {
     name: 'Caravanas y Fronteras',
     about:
-      'Escenarios de comercio, viajes y defensa de la costa, y pequeñas variantes para la partida de siempre.',
+      'Escenarios de comercio, viajes y luces en la costa, y pequeñas variantes para la partida de siempre.',
     scenario: 'Escenario',
     variant: 'Variantes',
     /** With the variants of the room. */
@@ -76,17 +76,20 @@ export const caravanas = (terms: Terms) => {
         name: 'Rumbo abierto',
         about: 'La isla de siempre, con las variantes que elijas.',
         help: ['Se juega como siempre. Las variantes que elegiste cambian los detalles.'],
+        start: 'Lee abajo qué cambia cada variante. Lo demás ya lo conoces.',
       },
       duel: {
         name: 'Duelo de sendas',
         about:
           'Para dos: colonos libres crecen entre ustedes, y quien va por detrás recibe favores.',
         help: [
-          'Los colonos libres no son de nadie, pero ocupan lugar.',
+          `Los colonos libres no son de nadie, pero ocupan lugar. Si ${terms.road.a} ${terms.road.agree('tuy')} llega a un ${terms.settlement.one} suyo, comercias 3 por 1.`,
           'Con dados iguales, quien tiene el turno coloca una pieza de los colonos.',
           'Desde el tercer turno, si empiezas con menos puntos que tu rival recibes 1 favor, o 2 si te lleva 3 o más. Puedes guardar 5.',
-          `Con 1 favor mandas ${terms.robber.toThe} ${terms.desert.toThe}. Con 2 tomas una carta ${terms.supply.ofThe}.`,
+          `Con 1 favor haces crecer a los colonos cuando quieras. Con 2 tomas una carta ${terms.supply.ofThe}.`,
         ],
+        start:
+          'Mira dónde están los colonos: una ruta hasta ellos te abre el comercio 3 por 1, y puedes hacerlos crecer para cerrarle el paso a tu rival. Si vas por detrás, usa tus favores.',
       },
       fair: {
         name: `${capitalize(FAIR)} errante`,
@@ -97,67 +100,76 @@ export const caravanas = (terms: Terms) => {
           `En cada ronda ${FAIR} pasa al siguiente hexágono de su recorrido, marcado en el tablero: ahí cada ${terms.settlement.one} gana 2 monedas y cada ${terms.city.one}, 4.`,
           'Una carta de privilegio vale 1 punto. La primera cuesta 14 monedas, la segunda 18 y la tercera 22.',
         ],
+        start: `Construye junto al recorrido de ${FAIR}. Vende lo que te sobra cuando está caro y junta monedas para un privilegio.`,
       },
       river_mills: {
         name: 'Molinos del río',
-        about: 'Cruza el río con puentes, levanta molinos en la orilla y pesca regalos en el lago.',
+        about:
+          'Cruza el río con puentes y levanta molinos en la orilla: la crecida los hace trabajar.',
         help: [
-          `Por el río solo pasan puentes. Un puente cuesta ${terms.wood.count(2)} y ${terms.brick.count(1)}, y cuenta como ${terms.road.one}.`,
+          `Por el río solo pasan puentes. Un puente cuesta ${terms.wood.count(1)}, ${terms.brick.count(1)} y ${terms.ore.count(1)}, y cuenta como ${terms.road.one}.`,
           `Un molino va junto a un edificio tuyo en la orilla. Cuesta ${terms.wood.count(2)}, ${terms.wheat.count(1)} y ${terms.ore.count(1)}, vale 1 punto y te deja comerciar 3 por 1. Tienes 2.`,
+          'Con dados iguales el río crece: cada molino te da 1 carta a elección.',
           'Quien junta 2 puentes es Guardián de los puentes y gana 2 puntos, hasta que alguien tenga más.',
-          `Con dados iguales el lago da regalos: 1 carta a elección por ${terms.settlement.one} y 2 por ${terms.city.one}.`,
         ],
+        start: `Pon tu primer ${terms.settlement.one} en la orilla: ahí puedes levantar un molino y tender los puentes.`,
       },
       lanterns: {
-        name: 'La caravana de los faroles',
-        about: 'Una sola caravana recorre la isla. Puja en secreto para decidir su rumbo.',
+        name: 'Vendedores de faroles',
+        about:
+          'Una caravana vende faroles de pueblo en pueblo. Puja en secreto para guiarla y quédate con las ventas.',
         help: [
           'Desde la segunda ronda, antes de tirar todos pujan a la vez con 0 a 5 cartas. Solo paga quien gana.',
           'Con igual número de cartas gana quien tiene menos puntos a la vista, y luego quien sigue en la mesa a quien guio la última vez.',
           'Quien gana guía la caravana, un paso por cada carta que pujó como máximo.',
-          `Cada paso por ${terms.road.a} da 1 farol a su dueño. Al acampar, ${terms.settlement.the} de esa ${terms.corner.one} recibe 2 y ${terms.city.the} 3; los edificios a un paso reciben 1.`,
-          'Los hexágonos junto al campamento dan una carta más por edificio.',
-          'Cada 6 faroles valen 1 punto. Con 5 o 6 jugadores, cada 3.',
+          `Cuando la caravana llega a un edificio de otra persona, quien guía gana faroles: 1 por ${terms.settlement.a} y 2 por ${terms.city.a}. Tus edificios no compran.`,
+          'Donde la caravana acampa, los hexágonos vecinos dan una carta más por edificio.',
+          'Cada 3 faroles valen 1 punto. Con 5 o 6 jugadores, cada 2.',
         ],
+        start:
+          'Puja cuando la caravana esté a pocos pasos de los edificios de tus rivales. Si no te alcanza, deja que paguen los demás.',
       },
       coast_fires: {
         name: 'Fuegos en la costa',
         about:
-          'Llegan saqueadores por mar. Recluta jinetes, échalos y enciende fogatas en la costa.',
+          'De noche los barcos mercantes buscan una luz. Guíalos con tus fogatas y corre por la carga de los que encallan.',
         help: [
-          'Con 4 o menos, o con 10 o más, una barca llega a un hexágono de la costa. Si arde una fogata, la apaga y se va; si no, deja un saqueador.',
-          'Con 2 saqueadores un hexágono no produce. Si llega otra barca, saquean y se van: quien tiene un edificio ahí pierde una carta.',
-          `Un jinete cuesta ${terms.wool.count(1)} y ${terms.ore.count(1)}. Tienes 3. En cada turno cada uno cabalga 2 tramos a campo abierto, o 5 si en todos hay ${terms.road.one}.`,
-          `Al llegar junto a un hexágono, el jinete echa a un saqueador y tomas una carta de esa tierra, si queda en ${terms.supply.the}.`,
-          'Quien echa al último enciende ahí su fogata: vale 1 punto mientras arde.',
+          'Con 4 o menos, o con 10 o más, un barco se acerca a un hexágono de la costa.',
+          'Si ahí arde una fogata, llega a salvo: quien la encendió toma 2 cartas de esa tierra y la fogata se apaga.',
+          'Si está a oscuras, encalla y deja un bulto en la playa. Caben 2 en cada hexágono.',
+          `Un jinete cuesta ${terms.wool.count(1)} y ${terms.wheat.count(1)}. Tienes 3. En cada turno cada uno cabalga 2 tramos a campo abierto, o 4 si en todos hay ${terms.road.one}.`,
+          `Al llegar junto a un hexágono con carga, el jinete recoge un bulto y tomas una carta de esa tierra, si queda en ${terms.supply.the}.`,
+          'Quien recoge el último bulto de un hexágono enciende ahí su fogata: vale 1 punto mientras arde.',
         ],
+        start: `Recluta pronto un jinete en ${terms.settlement.a} de la costa. Tus ${terms.road.many} lo llevan más lejos.`,
       },
       workshops: {
         name: 'La ronda de los talleres',
-        about: `Une los talleres llevando encargos en tu carro. Cobra, mejora el carro y empiedra tus ${terms.road.many}.`,
+        about: `Tu carro lleva encargos y empiedra tus ${terms.road.many}. Llega empedrando a cada taller.`,
         help: [
-          'En cada turno tu carro tiene fuerza para moverse: 6, 8 o 10 según su nivel.',
-          `Un paso cuesta 3 a campo abierto, 2 por ${terms.road.a} y 1 si está ${terms.road.agree('empedrad')}.`,
-          'Carga un encargo en el taller donde empieza y llévalo a su destino para cobrar sus monedas.',
-          'La primera vez que unes dos talleres ganas 1 punto. Si los unes todos cierras la ronda y ganas 2 más.',
+          `Un taller es tuyo cuando lo toca ${terms.road.a} ${terms.road.agree('tuy')} ${terms.road.agree('empedrad')}: vale 1 punto. Si llegas a todos cierras la ronda y ganas 2 más.`,
+          `Tu carro empiedra: donde esté parado, paga 4 monedas por ${terms.road.a} ${terms.road.agree('tuy')} que toque esa ${terms.corner.one}.`,
+          'Las monedas salen de los encargos. Carga uno en el taller donde empieza y llévalo a su destino para cobrar. Caben 2.',
+          `En cada turno tu carro tiene fuerza 8. Un paso cuesta 3 a campo abierto, 2 por ${terms.road.a} y 1 si está ${terms.road.agree('empedrad')}.`,
           `Al entregar, cada rival con ${terms.road.many} por donde pasaste cobra 1 moneda.`,
-          `Mejorar el carro cuesta ${terms.wood.count(1)}, ${terms.wool.count(1)} y ${terms.ore.count(1)}. Empedrar ${terms.road.a} ${terms.road.agree('tuy')}, ${terms.brick.count(1)}. Con 4 monedas compras una carta.`,
+          'Con 6 monedas compras una carta.',
         ],
+        start: `Todos los carros salen de ${workshop(0)}. Construye ${terms.road.many} que lleguen a los talleres, y busca encargos que terminen donde quieres empedrar.`,
       },
-    } satisfies Record<Scenario, { name: string; about: string; help: string[] }>,
+    } satisfies Record<Scenario, { name: string; about: string; help: string[]; start: string }>,
     variants: {
       chronicles: {
         name: 'Crónicas del viaje',
         about:
           'Un mazo de 36 cartas reemplaza los dados. Cuando un número se repite, gira la rueda de sucesos.',
       },
-      gentle_robber: {
-        name: `${terms.robber.title} compasivo`,
-        about: 'A quien va último no le roban, y su hexágono todavía le da 1 carta.',
+      truce: {
+        name: 'Tregua con el último',
+        about: `A quien va último no le roban ni le hacen descartar con un 7, y el hexágono ${terms.robber.ofThe} todavía le da 1 carta.`,
       },
       harbour_guild: {
         name: `Gremio de ${terms.port.many}`,
-        about: `Tener ${terms.port.count(2)} distintos vale 1 punto, y 3 o más valen 2. Se gana con 1 punto más.`,
+        about: `Tener ${terms.port.many} 2 por 1 de dos recursos distintos vale 1 punto, y de cuatro o más valen 2. Se gana con 1 punto más.`,
       },
     },
 
@@ -165,6 +177,7 @@ export const caravanas = (terms: Terms) => {
     panel: {
       title: 'Escenario',
       help: 'Cómo se juega',
+      start: 'Para empezar:',
       /** The strip of a phone, which opens the rest. */
       open: (name: string) => `${name}: ver el escenario y sus reglas`,
       players: 'Cómo va cada uno',
@@ -178,10 +191,10 @@ export const caravanas = (terms: Terms) => {
       lastBid: 'La última puja',
       bidCount: (value: number) => (value === 0 ? 'No pujó' : cards(value)),
       paid: (name: string, amounts: string) => `${name} pagó ${amounts}`,
-      raidedHexes: (value: number) =>
+      wrecks: (value: number) =>
         value === 0
-          ? 'No hay saqueadores en la costa'
-          : `Hay saqueadores en ${count(value, { one: 'hexágono', other: 'hexágonos' })}`,
+          ? 'No hay carga en la playa'
+          : `Hay carga en ${count(value, { one: 'hexágono', other: 'hexágonos' })} de la costa`,
       ridersLeft: (value: number) =>
         value === 0
           ? 'Ya reclutaste a tus 3 jinetes'
@@ -190,13 +203,10 @@ export const caravanas = (terms: Terms) => {
         `Colonos libres: ${terms.settlement.count(settlements)} y ${terms.road.count(roads)}`,
       noKeeper: 'Nadie es Guardián de los puentes todavía: hacen falta 2 puentes',
       keeperIs: (name: string) => `Guardián de los puentes: ${name}`,
-      ownJoined: 'Lo que ya uniste',
-      pair: (a: number, b: number) => `${signOf(a)} y ${signOf(b).toLowerCase()}`,
       happening: (name: string) => `Ahora: ${name}`,
       chapterHint: 'Si uno de estos números se repite, gira la rueda.',
       nextTitle: 'Próximo suceso',
       nextShort: (name: string) => `Próximo: ${name}`,
-      amnestyAtLake: `${capitalize(terms.robber.the)} vuelve al lago.`,
       nextFair: (place: string) => `Próxima ronda: ${place}`,
       variantsOn: 'También se juega con',
       wheel: 'Los sucesos, en el orden de la rueda',
@@ -208,16 +218,16 @@ export const caravanas = (terms: Terms) => {
         `${number(have % each)} de ${number(each)} para 1 punto`,
       charters: (value: number) =>
         count(value, { one: 'carta de privilegio', other: 'cartas de privilegio' }),
-      joined: (value: number) =>
-        count(value, { one: 'par de talleres unido', other: 'pares de talleres unidos' }),
+      joined: (value: number) => count(value, { one: 'taller unido', other: 'talleres unidos' }),
+      ofWorkshops: (have: number, all: number) => `${number(have)} de ${number(all)} talleres`,
       round: 'Cerró la ronda',
       mills: (value: number) => count(value, { one: 'molino', other: 'molinos' }),
       bridges: (value: number) => count(value, { one: 'puente', other: 'puentes' }),
       riders: (value: number) => count(value, { one: 'jinete', other: 'jinetes' }),
-      wagon: (level: number) => `Carro de nivel ${number(level)}`,
       strength: (value: number) => `Fuerza: ${number(value)}`,
       keeper: 'Guardián de los puentes',
-      ports: (value: number) => `${terms.port.count(value)} con edificio`,
+      ports: (value: number) =>
+        `${count(value, { one: 'recurso', other: 'recursos' })} con ${terms.port.one} 2 por 1`,
       drawnChronicles: (totals: number[]) =>
         totals.length === 0
           ? 'Las crónicas están recién barajadas'
@@ -256,22 +266,16 @@ export const caravanas = (terms: Terms) => {
         `Vale 1 punto. Cuesta ${coins(price)} y tienes ${number(have)}.`,
       charterShort: 'Comprar',
       load: 'Cargar',
-      raiseAbout: (level: number) =>
-        level === 2
-          ? 'Nivel 2: fuerza 8 desde tu próximo turno.'
-          : 'Nivel 3: fuerza 10 desde tu próximo turno, y lugar para 2 encargos.',
-      raiseTop: 'Tu carro ya tiene el nivel más alto.',
-      raiseShort: 'Mejorar',
-      cards: (have: number) => `Una carta por 4 monedas (tienes ${number(have)})`,
+      cards: (have: number) => `Una carta por 6 monedas (tienes ${number(have)})`,
       favourCards: (have: number) => `Una carta por 2 favores (tienes ${number(have)})`,
-      banishAbout: `${capitalize(terms.robber.the)} se va ${terms.desert.toThe} y nadie pierde cartas.`,
-      banishShort: 'Mandar',
+      settlersAbout: `Colocas ya una pieza de los colonos libres, ${terms.road.one} o ${terms.settlement.one}.`,
+      settlersShort: 'Crecer',
+      settlersStuck: 'Ahora los colonos no tienen dónde crecer.',
       notNow: 'Solo en tu turno, después de tirar los dados.',
       missingCoins: (value: number) =>
         `${plural(value, { one: 'Te falta', other: 'Te faltan' })} ${coins(value)}.`,
       missingFavours: (value: number) =>
         `${plural(value, { one: 'Te falta', other: 'Te faltan' })} ${favours(value)}.`,
-      robberIsHome: `${capitalize(terms.robber.the)} ya está en ${terms.desert.the}.`,
       noOrderHere: 'Lleva el carro a un taller con un encargo abierto para cargarlo.',
       sell: (resource: ResourceCode, price: number) =>
         `Vender ${good(resource)} por ${coins(price)}`,
@@ -288,10 +292,18 @@ export const caravanas = (terms: Terms) => {
         `Cargar ${GOODS[origin]} para ${workshop(destination)}`,
       /** The same without the verb, beside the button. */
       orderTo: (destination: number, pay: number) => `Para ${workshop(destination)}: ${coins(pay)}`,
-      raise: 'Mejorar el carro',
       pave: capitalize(terms.road.a),
-      buyWithCoins: (resource: ResourceCode) => `Comprar ${good(resource)} por 4 monedas`,
-      banish: `Mandar ${terms.robber.toThe} ${terms.desert.toThe} (1 favor)`,
+      /** Why a piece has no place now. */
+      needs: {
+        bridge: `Necesitas ${terms.road.a} o un edificio que llegue a la orilla.`,
+        mill: 'Necesitas un edificio tuyo en la orilla y sin molino.',
+        recruit: 'Necesitas un edificio con un lado sin jinete.',
+        ride: 'Tus jinetes ya cabalgaron en este turno.',
+        drive: 'A tu carro no le queda fuerza para otro paso.',
+        pave: `Lleva el carro hasta ${terms.road.a} ${terms.road.agree('tuy')} sin empedrar.`,
+      },
+      buyWithCoins: (resource: ResourceCode) => `Comprar ${good(resource)} por 6 monedas`,
+      settlers: 'Hacer crecer a los colonos (1 favor)',
       askFavour: (resource: ResourceCode) => `Pedir ${good(resource)} (2 favores)`,
     },
 
@@ -328,6 +340,7 @@ export const caravanas = (terms: Terms) => {
         settlers: 'Colocar',
       },
       free: 'Sin costo',
+      coins,
       strength: (value: number) => `Fuerza: ${number(value)}`,
     },
 
@@ -361,7 +374,7 @@ export const caravanas = (terms: Terms) => {
           `${listAnd(names)} ${plural(names.length, { one: 'elige un regalo', other: 'eligen regalos' })}`,
       },
       settlers: {
-        own: 'Dados iguales: haz crecer a los colonos libres',
+        own: 'Haz crecer a los colonos libres',
         other: (name: string) => `${name} hace crecer a los colonos libres`,
       },
     },
@@ -388,9 +401,9 @@ export const caravanas = (terms: Terms) => {
         name: 'Barcos mercantes',
         about: `Cada ${terms.port.one} de 2 por 1 da 1 carta a quien tiene un edificio ahí.`,
       },
-      amnesty: {
-        name: 'Amnistía',
-        about: `${capitalize(terms.robber.the)} vuelve ${terms.desert.toThe}.`,
+      pilgrims: {
+        name: 'Peregrinos',
+        about: `Quien tiene un edificio junto ${terms.robber.toThe} elige una carta ${terms.supply.ofThe}.`,
       },
       open_hand: {
         name: 'Mano tendida',
@@ -404,16 +417,12 @@ export const caravanas = (terms: Terms) => {
         `${shuffled ? 'Se barajaron las crónicas. ' : ''}Crónica: ${name}.`,
       cards_granted: (shares: { who: Who; amounts: string }[]) =>
         `${capitalize(listAnd(shares.map(({ who, amounts }) => `${did(who, 'recibes', 'recibe')} ${amounts}`)))}.`,
-      robber_banished: (who: Who | null, toLake: boolean) => {
-        const home = toLake ? 'al lago' : terms.desert.toThe
-        return who
-          ? `${did(who, 'Gastaste', 'gastó')} 1 favor y ${terms.robber.the} se fue ${home}.`
-          : `${capitalize(terms.robber.the)} volvió ${home}.`
-      },
       gift_taken: (who: Who, resource: ResourceCode, source: 'gift' | 'favours' | 'coins') =>
-        `${did(who, 'Tomaste', 'tomó')} ${good(resource)}${{ gift: ' de regalo', favours: ' por 2 favores', coins: ' por 4 monedas' }[source]}.`,
+        `${did(who, 'Tomaste', 'tomó')} ${good(resource)}${{ gift: ' de regalo', favours: ' por 2 favores', coins: ' por 6 monedas' }[source]}.`,
       favours_gained: (who: Who, value: number) =>
         `${did(who, 'Vas', 'va')} por detrás y ${who.me ? 'recibes' : 'recibe'} ${favours(value)}.`,
+      settlers_called: (who: Who) =>
+        `${did(who, 'Gastaste', 'gastó')} 1 favor para hacer crecer a los colonos libres.`,
       settlers_road: `Los colonos libres tienen ${terms.road.a} más.`,
       settlers_settlement: `Los colonos libres fundaron ${terms.settlement.a}.`,
       fair_moved: (shares: Shares) =>
@@ -434,26 +443,25 @@ export const caravanas = (terms: Terms) => {
         guide
           ? `${did(guide, 'Ganaste', 'ganó')} la puja con ${cards(value)}.`
           : 'Nadie pujó: la caravana no se mueve.',
-      caravan_led: (owner: Who | null) =>
-        owner
-          ? `La caravana avanzó: ${did(owner, 'recibes', 'recibe')} 1 farol por ${owner.me ? 'tu' : 'su'} ${terms.road.one}.`
+      caravan_led: (guide: Who, sold: number) =>
+        sold > 0
+          ? `La caravana llegó a un pueblo: ${did(guide, 'vendes', 'vende')} ${lanterns(sold)}.`
           : 'La caravana avanzó.',
-      caravan_camped: (shares: Shares) =>
-        shares.length > 0
-          ? `La caravana acampó: ${shared(shares, lanterns)}.`
-          : 'La caravana acampó lejos de todos.',
-      raider_landed: (value: number, beacon: Who | null, lost: { who: Who; amounts: string }[]) => {
-        if (beacon)
-          return `Una barca apagó ${beacon.me ? 'tu fogata' : `la fogata de ${beacon.name}`}.`
-        if (value > 0) return `Llegó una barca: ya hay ${raiders(value)} en ese hexágono.`
-        return ['Los saqueadores se fueron con el botín.']
-          .concat(lost.map(({ who, amounts }) => `${did(who, 'Perdiste', 'perdió')} ${amounts}.`))
-          .join(' ')
+      caravan_camped: 'La caravana acampó. Las tierras vecinas dan una carta más por edificio.',
+      /** `gain` is what the light brought, in words. */
+      ship_came: (wrecked: boolean, keeper: Who | null, gain?: string) => {
+        if (keeper) {
+          const light = `Un barco llegó guiado por ${keeper.me ? 'tu fogata' : `la fogata de ${keeper.name}`}, que se apagó.`
+          return gain ? `${light} ${did(keeper, 'Recibes', 'recibe')} ${gain}.` : light
+        }
+        return wrecked
+          ? 'Un barco encalló a oscuras y dejó un bulto en la playa.'
+          : 'Un barco encalló a oscuras y su carga se perdió en el mar.'
       },
       rider_recruited: (who: Who) => `${did(who, 'Reclutaste', 'reclutó')} un jinete.`,
       rider_rode: (who: Who) => `${did(who, 'Moviste', 'movió')} un jinete.`,
-      raider_driven: (who: Who, resource: ResourceCode | null, lit: boolean) =>
-        `${did(who, 'Echaste', 'echó')} a un saqueador${resource ? ` y ${who.me ? 'ganaste' : 'ganó'} ${good(resource)}` : ''}.${lit ? ` Arde ${who.me ? 'tu' : 'su'} fogata.` : ''}`,
+      cargo_taken: (who: Who, resource: ResourceCode | null, lit: boolean) =>
+        `${did(who, 'Recogiste', 'recogió')} un bulto${resource ? ` y ${who.me ? 'ganaste' : 'ganó'} ${good(resource)}` : ''}.${lit ? ` Arde ${who.me ? 'tu' : 'su'} fogata.` : ''}`,
       order_loaded: (who: Who, origin: number, destination: number) =>
         `${did(who, 'Cargaste', 'cargó')} ${GOODS[origin]} para ${workshop(destination)}.`,
       wagon_drove: (who: Who) => `${did(who, 'Moviste', 'movió')} ${who.me ? 'tu' : 'su'} carro.`,
@@ -461,30 +469,19 @@ export const caravanas = (terms: Terms) => {
         who: Who,
         origin: number,
         destination: number,
-        {
-          coins: paid,
-          joined,
-          closed,
-          hosts,
-        }: { coins: number; joined: boolean; closed: boolean; hosts: Who[] }
-      ) =>
+        { coins: paid, hosts }: { coins: number; hosts: Who[] }
+      ) => {
+        const delivered = `${did(who, 'Entregaste', 'entregó')} ${GOODS[origin]} en ${workshop(destination)}: ${coins(paid)}.`
+        if (hosts.length === 0) return delivered
+        const tolls = hosts.map(host => ({ who: host, count: 1 }))
+        return `${delivered} ${capitalize(shared(tolls, coins))}.`
+      },
+      /** `joined` is the number of the workshop that it reached. */
+      road_paved: (who: Who, joined: number | null, closed: boolean) =>
         [
-          `${did(who, 'Entregaste', 'entregó')} ${GOODS[origin]} en ${workshop(destination)}: ${coins(paid)}${joined ? ` y ${points(closed ? 3 : 1)}` : ''}.`,
+          `${did(who, 'Empedraste', 'empedró')} ${terms.road.a}${joined === null ? '' : ` y ${who.me ? 'uniste' : 'unió'} ${workshop(joined)}: ${points(closed ? 3 : 1)}`}.`,
           ...(closed ? ['Con eso se cierra la ronda de los talleres.'] : []),
-          ...(hosts.length > 0
-            ? [
-                `${capitalize(
-                  shared(
-                    hosts.map(host => ({ who: host, count: 1 })),
-                    coins
-                  )
-                )}.`,
-              ]
-            : []),
         ].join(' '),
-      wagon_raised: (who: Who, level: number) =>
-        `${did(who, 'Mejoraste', 'mejoró')} ${who.me ? 'tu' : 'su'} carro al nivel ${number(level)}.`,
-      road_paved: (who: Who) => `${did(who, 'Empedraste', 'empedró')} ${terms.road.a}.`,
     },
 
     /** For who does not see the board. */
@@ -504,8 +501,7 @@ export const caravanas = (terms: Terms) => {
       caravan: (place: string) => `Aquí está la caravana. ${place}`,
       fair: (place: string) => `${capitalize(FAIR)} está en ${place}`,
       nextFair: (place: string) => `En la próxima ronda ${FAIR} va a ${place}`,
-      raiders: (value: number, place: string) =>
-        `${capitalize(raiders(value))} en ${place}${value === 2 ? ', que no produce' : ''}`,
+      cargo: (value: number, place: string) => `${capitalize(bundles(value))} de carga en ${place}`,
       rider: (name: string, rode: boolean, place: string) =>
         `Jinete de color ${name}${rode ? ', que ya cabalgó' : ''}. ${place}`,
       paved: (place: string) => `${terms.road.title} ${terms.road.agree('empedrad')}. ${place}`,

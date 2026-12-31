@@ -4,8 +4,8 @@
     "type": "caravanas",
     "event": {
       "type": "order_loaded",
-      "seat": 1,
-      "order": {"origin": 4, "destination": 3},
+      "seat": 0,
+      "order": {"origin": 0, "destination": 4},
       "opened": {"origin": 2, "destination": 0},
       "shuffled": false
     }

@@ -149,13 +149,11 @@ function FairDeals({ play: { view, moves, busy, send } }: { play: Play }) {
 function WagonOrders({ play: { view, moves, busy, send } }: { play: Play }) {
   const table = tableOf(view.public, 'workshops')
   if (!table) return null
-  const { load, level, strength } = table.wagons[view.seat]
+  const { load, strength } = table.wagons[view.seat]
   const here = find(moves, 'load_order')
   return (
     <div className="space-y-3">
-      <p className="font-bold">
-        {panel.wagon(level)}. {panel.strength(strength)}.
-      </p>
+      <p className="font-bold">{panel.strength(strength)}.</p>
       <section>
         <h3 className="font-bold">{panel.load}</h3>
         {load.length === 0 ? (

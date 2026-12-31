@@ -1,4 +1,4 @@
 {
   "type": "expansion",
-  "event": {"type": "caravanas", "event": {"type": "settlers_settlement", "seat": 0, "corner": 10}}
+  "event": {"type": "caravanas", "event": {"type": "settlers_settlement", "seat": 1, "corner": 9}}
 }

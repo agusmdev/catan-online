@@ -42,20 +42,19 @@ struct Book {
     caravan: u8
     lanterns: Vec<u32>
     guide: Option<u8>
-    raiders: Vec<u8>
+    bundles: Vec<u8>
     riders: Vec<(u8, u8)>
     beacons: Vec<Option<u8>>
-    corners: Vec<Option<u8>>
-    levels: Vec<u8>
+    corners: Vec<u8>
     loads: Vec<Vec<engine.CaravanasOrder>>
     paved: Vec<u8>
-    joined: Vec<Vec<engine.CaravanasOrder>>
+    joined: Vec<Vec<u8>>
     roads: Vec<Option<u8>>
+    /// The city or settlement on each corner, and whose.
+    buildings: Vec<Option<engine.Building>>
     /// Cards in each hand.
     hands: Vec<u32>
     robber: u8
-    /// The second settlement of each seat, for the wagon.
-    settled: Vec<u8>
 }
 
 fn part_of(all: engine.PublicView) -> engine.CaravanasViewTable fails { Broken } {
@@ -69,8 +68,8 @@ fn Book.open(all: engine.PublicView) -> Book fails { Broken } {
     let none: Vec<u8> = Vec.filled(n, 0)
     let book = Book {
         favours: none.clone(), coins: zeros.clone(), charters: none.clone(), hex: 0, mills: [], keeper: .None, caravan: 0, lanterns: zeros.clone(), guide: .None
-        raiders: Vec.filled(all.board.hexes.len(), 0), riders: [], beacons: Vec.filled(all.board.hexes.len(), .None), corners: Vec.filled(n, .None), levels: Vec.filled(n, 1), loads: [[] for _i in 0..n], paved: []
-        joined: [[] for _i in 0..n], roads: all.roads.clone(), hands: zeros.clone(), robber: all.robber, settled: none.clone()
+        bundles: Vec.filled(all.board.hexes.len(), 0), riders: [], beacons: Vec.filled(all.board.hexes.len(), .None), corners: none.clone(), loads: [[] for _i in 0..n], paved: []
+        joined: [[] for _i in 0..n], roads: all.roads.clone(), buildings: all.buildings.clone(), hands: zeros.clone(), robber: all.robber
     }
     match part_of(all)? {
         .Fair { hex, .. } => {
@@ -78,7 +77,11 @@ fn Book.open(all: engine.PublicView) -> Book fails { Broken } {
             book.coins = Vec.filled(n, 3)
         }
         .Lanterns { caravan, .. } => book.caravan = caravan
-        .Workshops { .. } => book.coins = Vec.filled(n, 2)
+        .Workshops { .. } => {
+            book.coins = Vec.filled(n, 2)
+            // CF-SHOP-3: together on the first workshop of the list in CF-SHOP-1.
+            book.corners = Vec.filled(n, if n > 4 { 12 } else { 13 })
+        }
         _ => {}
     }
     book
@@ -90,10 +93,6 @@ fn total(cards: engine.ResourceCounts) -> u32 {
     sum
 }
 
-fn add_counts(mut to: Vec<u32>, counts: Vec<engine.CaravanasSeatCount>) {
-    for one in counts { to[one.seat] += one.count }
-}
-
 /// A purse holds 500 (CF-COIN-1).
 fn earn(mut coins: Vec<u32>, seat: u8, more: u32) { coins[seat] = std.num.min(coins[seat] + more, 500) }
 
@@ -103,19 +102,15 @@ fn Book.hear_own(mut b: Book, event: engine.CaravanasEvent) fails { Broken } {
         .CardsGranted { gains } => {
             for one in gains { b.hands[one.seat] += total(one.cards) }
         }
-        .RobberBanished { seat, origin, hex } => {
-            if seat is .Some(one) { b.favours[one] -= 1 }
-            must(origin == b.robber, "BOOK: the robber was elsewhere")?
-            b.robber = hex
-        }
+        .SettlersCalled { seat } => b.favours[seat] -= 1
         .GiftTaken { seat, source, .. } => {
             b.hands[seat] += 1
             if source == .Favours { b.favours[seat] -= 2 }
-            if source == .Coins { b.coins[seat] -= 4 }
+            if source == .Coins { b.coins[seat] -= 6 }
         }
         .FavoursGained { seat, count } => b.favours[seat] += count
         .SettlersRoad { edge, .. } => b.roads[edge] = .Some(2)
-        .SettlersSettlement { .. } => {}
+        .SettlersSettlement { corner, .. } => b.buildings[corner] = .Some(engine.Building { seat: 2, piece: .Settlement })
         .FairMoved { hex, coins } => {
             b.hex = hex
             for one in coins { earn(mut b.coins, one.seat, one.count) }
@@ -155,21 +150,25 @@ fn Book.hear_own(mut b: Book, event: engine.CaravanasEvent) fails { Broken } {
                 b.guide = guide
             } else { must(most == 0, "CF-LAN-3: a bid without a guide")? }
         }
-        .CaravanLed { corner, lantern, edge, .. } => {
-            must(lantern == b.roads[edge], "CF-LAN-5: the lantern of a road")?
-            if lantern is .Some(seat) { b.lanterns[seat] += 1 }
+        .CaravanLed { seat, corner, lanterns, .. } => {
+            must(b.guide == .Some(seat), "CF-LAN-3: somebody else leads")?
+            let wants: u8 = if b.buildings[corner] is .Some(there) && there.seat != seat { village(there) } else { 0 }
+            must(lanterns == wants, "CF-LAN-5: the lanterns that a village buys")?
+            b.lanterns[seat] += lanterns.to_u32()
             b.caravan = corner
         }
-        .CaravanCamped { corner, lanterns } => {
-            must(corner == b.caravan, "BOOK: a camp elsewhere")?
-            add_counts(mut b.lanterns, lanterns)
-        }
-        .RaiderLanded { hex, raiders, beacon, lost } => {
-            must(beacon == b.beacons[hex], "BOOK: another beacon went out")?
-            if beacon.is_some() { b.beacons[hex] = .None } else { b.raiders[hex] = if b.raiders[hex] == 2 { 0 } else { b.raiders[hex] + 1 } }
-            must(b.raiders[hex] == raiders, "CF-FIRE-2: raiders after a boat")?
-            must(lost.is_empty() || (raiders == 0 && beacon.is_none()), "CF-FIRE-2: a loss without plunder")?
-            for one in lost { b.hands[one.seat] -= total(one.cards) }
+        .CaravanCamped { corner } => must(corner == b.caravan, "BOOK: a camp elsewhere")?
+        .ShipCame { hex, bundles, wrecked, beacon, gains } => {
+            must(beacon == b.beacons[hex], "BOOK: another beacon burnt down")?
+            must(wrecked == (beacon.is_none() && b.bundles[hex] < 2), "CF-FIRE-2: a wreck by the light, or none in the dark")?
+            must(beacon.is_some() || gains.is_empty(), "CF-FIRE-2: cards without a beacon")?
+            if wrecked { b.bundles[hex] += 1 }
+            b.beacons[hex] = .None
+            must(b.bundles[hex] == bundles, "CF-FIRE-2: bundles after a ship")?
+            for one in gains {
+                must(beacon == .Some(one.seat) && total(one.cards) <= 2, "CF-FIRE-2: the cards of a ship")?
+                b.hands[one.seat] += total(one.cards)
+            }
         }
         .RiderRecruited { seat, edge } => {
             b.riders.push((edge, seat))
@@ -179,37 +178,37 @@ fn Book.hear_own(mut b: Book, event: engine.CaravanasEvent) fails { Broken } {
             b.riders = [one for one in b.riders if one.0 != origin]
             b.riders.push((target, seat))
         }
-        .RaiderDriven { seat, hex, raiders, resource, beacon } => {
-            b.raiders[hex] -= 1
-            must(b.raiders[hex] == raiders && beacon == (raiders == 0), "CF-FIRE-7: the last raider and the beacon")?
+        .CargoTaken { seat, hex, bundles, resource, beacon } => {
+            b.bundles[hex] -= 1
+            must(b.bundles[hex] == bundles && beacon == (bundles == 0), "CF-FIRE-7: the last bundle and the beacon")?
             if beacon { b.beacons[hex] = .Some(seat) }
             if resource.is_some() { b.hands[seat] += 1 }
         }
         .OrderLoaded { seat, order, .. } => b.loads[seat].push(order)
-        .WagonDrove { seat, corner, .. } => b.corners[seat] = .Some(corner)
-        .OrderDelivered { seat, order, coins, joined, hosts } => {
+        .WagonDrove { seat, corner, .. } => b.corners[seat] = corner
+        .OrderDelivered { seat, order, coins, hosts } => {
             must(b.loads[seat].contains(order), "BOOK: an order that was not loaded")?
             b.loads[seat] = [one for one in b.loads[seat] if one != order]
             earn(mut b.coins, seat, coins.to_u32())
             for host in hosts { earn(mut b.coins, host, 1) }
-            let pair = engine.CaravanasOrder { origin: std.num.min(order.origin, order.destination), destination: std.num.max(order.origin, order.destination) }
-            must(joined != b.joined[seat].contains(pair), "CF-SHOP-7: a pair that counts twice")?
-            if joined {
-                b.joined[seat].push(pair)
-                b.joined[seat].sort_by_key(|o| o.origin * 6 + o.destination)
-            }
         }
-        .WagonRaised { seat, level } => {
-            b.levels[seat] = level
-            b.hands[seat] -= 3
-        }
-        .RoadPaved { seat, edge } => {
+        .RoadPaved { seat, edge, workshop, closed } => {
+            must(b.roads[edge] == .Some(seat), "CF-SHOP-8: a road of somebody else is paved")?
             b.paved.push(edge)
             b.paved.sort()
-            b.hands[seat] -= 1
+            b.coins[seat] -= 4
+            if workshop is .Some(one) {
+                must(!b.joined[seat].contains(one), "CF-SHOP-9: a workshop that is joined twice")?
+                b.joined[seat].push(one)
+            }
+            let all: u64 = if b.lanterns.len() > 4 { 6 } else { 5 }
+            must(closed == (workshop.is_some() && b.joined[seat].len() == all), "CF-SHOP-9: the round")?
         }
     }
 }
+
+/// Lanterns for one village (CF-LAN-5, CF-LAN-6).
+fn village(there: engine.Building) -> u8 { if there.piece == .City { 2 } else { 1 } }
 
 fn Book.hear(mut b: Book, event: engine.PublicEvent) fails { Broken } {
     match event {
@@ -222,13 +221,13 @@ fn Book.hear(mut b: Book, event: engine.PublicEvent) fails { Broken } {
         }
         .SettlementBuilt { seat, corner, source } => {
             if source == .Purchase { b.hands[seat] -= 4 }
-            b.settled[seat] = corner
+            b.buildings[corner] = .Some(engine.Building { seat, piece: .Settlement })
         }
-        .CityBuilt { seat, .. } => b.hands[seat] -= 5
-        .StartingResources { seat, cards } => {
-            b.hands[seat] += total(cards)
-            b.corners[seat] = .Some(b.settled[seat])
+        .CityBuilt { seat, corner } => {
+            b.hands[seat] -= 5
+            b.buildings[corner] = .Some(engine.Building { seat, piece: .City })
         }
+        .StartingResources { seat, cards } => b.hands[seat] += total(cards)
         .ResourcesProduced { gains, .. } => {
             for one in gains { b.hands[one.seat] += total(one.cards) }
         }
@@ -255,26 +254,43 @@ fn Book.hear(mut b: Book, event: engine.PublicEvent) fails { Broken } {
     }
 }
 
+/// Points of the buildings and the awards of a seat (R-WIN-1).
+fn pieces_points(all: engine.PublicView, seat: u8) -> u32 {
+    let points: u32 = if all.longest_road == .Some(seat) { 2 } else { 0 }
+    if all.largest_army == .Some(seat) { points += 2 }
+    for one in all.buildings {
+        if one is .Some(there) && there.seat == seat { points += village(there).to_u32() }
+    }
+    points
+}
+
 /// The view shows what the events told.
 fn Book.agrees(b: Book, all: engine.PublicView) fails { Broken } {
-    must(b.roads == all.roads && b.robber == all.robber, "BOOK: roads or robber")?
+    must(b.roads == all.roads && b.buildings == all.buildings && b.robber == all.robber, "BOOK: pieces or robber")?
+    if part_of(all)? is .Workshops { .. } {
+        for player in all.players {
+            let joined = b.joined[player.seat].len()
+            // The other points: pieces and awards, and the guild, which is at most 2 (CF-SHOP-9).
+            let rest = pieces_points(all, player.seat) + joined.to_u32() + if joined == (if all.players.len() > 4 { 6u64 } else { 5 }) { 2 } else { 0 }
+            must(player.public_points >= rest && player.public_points <= rest + 2, "CF-WIN-1: the points of the workshops")?
+        }
+    }
     for player in all.players { must(player.resource_cards.to_u32() == b.hands[player.seat], "BOOK: cards in a hand")? }
-    let set_up = all.phase is .FirstPlayer { .. } || all.phase is .SetupSettlement { .. } || all.phase is .SetupRoad { .. }
     let same = match part_of(all)? {
         .OpenRoad => true
         .Duel { favours } => favours == b.favours
         .Fair { coins, charters, hex, .. } => coins == b.coins && charters == b.charters && hex == b.hex
         .RiverMills { mills, keeper } => mills == b.mills && keeper == b.keeper
         .Lanterns { caravan, lanterns, guide } => caravan == b.caravan && lanterns == b.lanterns && guide == b.guide
-        .CoastFires { raiders, beacons, riders } => {
+        .CoastFires { bundles, beacons, riders } => {
             let list = b.riders.clone()
             list.sort_by_key(|one| one.0)
-            raiders == b.raiders && beacons == b.beacons && [(one.edge, one.seat) for one in riders] == list
+            bundles == b.bundles && beacons == b.beacons && [(one.edge, one.seat) for one in riders] == list
         }
         .Workshops { coins, wagons, paved, .. } => {
             let fits = coins == b.coins && paved == b.paved
             for seat in 0..wagons.len() {
-                if wagons[seat].level != b.levels[seat] || wagons[seat].load != b.loads[seat] || wagons[seat].joined != b.joined[seat] || (!set_up && wagons[seat].corner != b.corners[seat]) { fits = false }
+                if wagons[seat].load != b.loads[seat] || wagons[seat].corner != b.corners[seat] { fits = false }
             }
             fits
         }
@@ -309,13 +325,17 @@ fn holds(state: engine.State) fails { Broken } {
             // Only Murallas has the goods, which come after the five resources (O-EXP-3).
             for i in 0..8u64 { must(if i < 5 { prices.by[i] >= 1 && prices.by[i] <= 5 } else { prices.by[i] == 0 }, "CF-INV-3: a price")? }
         }
-        .CoastFires { raiders, riders, .. } => {
+        .CoastFires { bundles, beacons, riders } => {
             let own: [u8; 6] = [0; 6]
             for one in riders { own[one.seat] += 1 }
             for one in own { must(one <= 3, "CF-INV-3: riders of a player")? }
-            for one in raiders { must(one <= 2, "CF-INV-3: raiders on a hex")? }
+            for hex in 0..bundles.len() {
+                must(bundles[hex] <= 2, "CF-INV-3: bundles on a hex")?
+                must(bundles[hex] == 0 || beacons[hex].is_none(), "CF-INV-3: cargo beside a beacon")?
+            }
         }
-        .Workshops { open, closed, wagons, .. } => {
+        .Workshops { open, closed, wagons, paved, .. } => {
+            for edge in paved { must(state.roads[edge].is_some(), "CF-INV-3: paved where no road is")? }
             let seen: Vec<engine.CaravanasOrder> = open.clone()
             for one in closed { seen.push(one) }
             for wagon in wagons {
@@ -406,14 +426,14 @@ fn pick(legal: engine.LegalMoves, mut luck: Luck) -> Option<engine.Move> {
 fn wild(mut luck: Luck) -> engine.CaravanasMove {
     let place = luck.below(112).to_u8()
     let resource = engine.RESOURCE_ALL[luck.below(5)]
-    match luck.below(20) {
+    match luck.below(19) {
         0 => .PlaceBid(engine.ResourceCounts { by: [luck.below(4).to_u8(), 0, luck.below(3).to_u8(), 0, luck.below(3).to_u8(), 0, 0, 0] })
         1 => .LeadCaravan(place)
         2 => .Camp
         3 => .TakeGift(resource)
         4 => .GrowRoad(place)
         5 => .GrowSettlement(place)
-        6 => .BanishRobber
+        6 => .CallSettlers
         7 => .AskFavour(resource)
         8 => .Sell(resource)
         9 => .Buy(resource)
@@ -424,8 +444,7 @@ fn wild(mut luck: Luck) -> engine.CaravanasMove {
         14 => .Ride { origin: place, target: luck.below(112).to_u8() }
         15 => .LoadOrder(engine.CaravanasOrder { origin: luck.below(6).to_u8(), destination: luck.below(6).to_u8() })
         16 => .Drive(place)
-        17 => .RaiseWagon
-        18 => .Pave(place)
+        17 => .Pave(place)
         _ => .BuyWithCoins(resource)
     }
 }
@@ -497,8 +516,8 @@ fn trace_move(one: Played) needs { std.sys.Stdio } fails { std.sys.IoError } {
 fn game(seed: u64, only: Option<engine.CaravanasScenario>, shows: bool, traces: bool, mut tally: Tally) needs { std.sys.Stdio } fails { Broken, std.sys.IoError } {
     let luck = Luck { at: seed * 7919 + 13 }
     let scenario = only ?? engine.CARAVANAS_SCENARIO_ALL[seed % 7]
-    let variants = engine.CaravanasVariants { chronicles: luck.below(2) == 0, gentle_robber: luck.below(2) == 0, harbour_guild: luck.below(2) == 0 }
-    if scenario == .OpenRoad && !(variants.chronicles || variants.gentle_robber || variants.harbour_guild) { variants.chronicles = true }
+    let variants = engine.CaravanasVariants { chronicles: luck.below(2) == 0, truce: luck.below(2) == 0, harbour_guild: luck.below(2) == 0 }
+    if scenario == .OpenRoad && !(variants.chronicles || variants.truce || variants.harbour_guild) { variants.chronicles = true }
     let seats = if scenario == .Duel { 2u64 } else { 3 + luck.below(4) }
     let from = if seats > 4 { luck.below(6) } else { 0 }
     let config = engine.Config { mode: .Variable, colours: [engine.COLOUR_ALL[(from + i) % 6] for i in 0..seats] }

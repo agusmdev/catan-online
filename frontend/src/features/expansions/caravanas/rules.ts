@@ -18,7 +18,7 @@ import { NO_RESOURCES } from '@/features/game/hand/resources'
 /** The variants, in the order of the contract (CF-CFG-1). */
 export const VARIANTS = [
   'chronicles',
-  'gentle_robber',
+  'truce',
   'harbour_guild',
 ] as const satisfies (keyof CaravanasVariants)[]
 
@@ -59,25 +59,23 @@ export const workshopsOf = (view: PublicView) => (isLarge(view) ? LARGE_WORKSHOP
 
 const cost = (cards: Partial<ResourceCounts>): ResourceCounts => ({ ...NO_RESOURCES, ...cards })
 export const COST = {
-  bridge: cost({ wood: 2, brick: 1 }),
+  bridge: cost({ wood: 1, brick: 1, ore: 1 }),
   mill: cost({ wood: 2, wheat: 1, ore: 1 }),
-  rider: cost({ wool: 1, ore: 1 }),
-  wagon: cost({ wood: 1, wool: 1, ore: 1 }),
-  paving: cost({ brick: 1 }),
+  rider: cost({ wool: 1, wheat: 1 }),
 }
 /** How many each player has (CF-MILL-3, CF-FIRE-4), and of the settlers (CF-DUEL-1). */
-export const MOST = { mills: 2, riders: 3, charters: 3, level: 3, bid: 5 }
+export const MOST = { mills: 2, riders: 3, charters: 3, bid: 5 }
 /** CF-FAIR-6: the first, the second and the third. */
 export const CHARTER_COINS = [14, 18, 22]
 /** CF-FAIR-3. */
 const DEALS = { usual: 3, atFair: 5 }
 /** CF-SHOP-8 and CF-DUEL-5. */
-export const PRICE = { cardCoins: 4, cardFavours: 2, banishFavours: 1 }
+export const PRICE = { cardCoins: 6, pavingCoins: 4, cardFavours: 2, settlersFavours: 1 }
 /** The seat number of the free settlers, who are nobody (CF-DUEL-1). */
 export const SETTLERS = 2
 
 /** CF-LAN-8. */
-export const lanternsForPoint = ({ players }: PublicView) => (players.length > 4 ? 3 : 6)
+export const lanternsForPoint = ({ players }: PublicView) => (players.length > 4 ? 2 : 3)
 
 /** The part of Caravanas in a view, or null in any other game. */
 export const caravanasOf = ({ expansion }: PublicView): CaravanasView | null =>
@@ -103,12 +101,16 @@ export function dealsLeft(view: PublicView, seat: number): number {
   return Math.max(0, (isThere ? DEALS.atFair : DEALS.usual) - fair.deals)
 }
 
-/** Different ports with a building of this player (CF-GUILD-1). */
+/** Resources with a 2:1 port of this player (CF-GUILD-1). Each resource has one port at most. */
 export function portsOf({ board, buildings }: PublicView, seat: number): number {
   const { map } = layoutOf(board)
-  return board.ports.filter(({ edge }) =>
-    map.edges[edge].corners.some(corner => buildings[corner]?.seat === seat)
-  ).length
+  const own = board.ports.flatMap(port =>
+    port.type === 'resource' &&
+    map.edges[port.edge].corners.some(corner => buildings[corner]?.seat === seat)
+      ? [port.resource]
+      : []
+  )
+  return new Set(own).size
 }
 
 /** Coins of an order: the edges on the shortest way between both workshops (CF-SHOP-2). */
@@ -123,14 +125,14 @@ export function payOf(view: PublicView, { origin, destination }: CaravanasOrder)
   return 0
 }
 
-/** Whether pairs of workshops link all of them (CF-SHOP-7). */
-export function isRound(view: PublicView, pairs: readonly CaravanasOrder[]): boolean {
-  const reached = new Set([0])
-  // Each pass reaches at least one more, or it is over.
-  for (let pass = 0; pass < pairs.length; pass++)
-    for (const { origin, destination } of pairs)
-      if (reached.has(origin) || reached.has(destination)) reached.add(origin).add(destination)
-  return reached.size === workshopsOf(view).length
+/** The workshops that a player has joined with a paved road of their own (CF-SHOP-9), by number. */
+export function joinedBy(view: PublicView, seat: number): number[] {
+  const paved = tableOf(view, 'workshops')?.paved ?? []
+  const { edges } = layoutOf(view.board).map
+  const reached = new Set(
+    paved.flatMap(edge => (view.roads[edge] === seat ? edges[edge].corners : []))
+  )
+  return workshopsOf(view).flatMap((corner, id) => (reached.has(corner) ? [id] : []))
 }
 
 /** Whether a player trails (CF-GEN-1): nobody has fewer public points, and somebody has more. */

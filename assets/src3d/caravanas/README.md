@@ -7,8 +7,8 @@
 | `water.py` | The river, its corners and its mouth, and the lake |
 | `roads.py` | The bridge, the paving, the road of the free settlers |
 | `houses.py` | The six workshops, the mill, the house of the free settlers |
-| `folk.py` | Caravan, wagon and load, rider, raider, fair |
-| `shapes.py` | What they share: walls, roofs, wheels, tents, lanterns, barrels |
+| `folk.py` | Caravan, wagon and load, rider, cargo of a wreck, fair |
+| `shapes.py` | What they share: walls, roofs, wheels, tents, lanterns, barrels, crates, sacks |
 | `paints.py` | Which paint each colour is, and what burns by night |
 | `build.py` | Puts it together. `--only NAME,...` builds some of them, always as a draft |
 | `proof.ts` | `tools/slot bun assets/src3d/caravanas/proof.ts [--draft] [--low] [--only SCENE,...]`: each scenario on a board, with the pieces of the base game, by day and by night |

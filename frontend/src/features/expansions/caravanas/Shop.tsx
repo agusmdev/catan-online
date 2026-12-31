@@ -1,17 +1,11 @@
-import { ResourceChip } from '@/components/ResourceChip'
 import { ActionRow } from '@/features/game/hand/ActionRow'
 import type { Play } from '@/features/game/screen/table'
 import { MoveButton } from '@/features/game/trade/MoveButton'
 import { ResourceSign } from '@/features/game/trade/ResourceTiles'
 import { t } from '@/i18n/es'
-import {
-  RESOURCE_VALUES,
-  type MoveExpansion,
-  type Resource,
-  type ResourceCounts,
-} from '@/lib/engine/contract'
+import { RESOURCE_VALUES, type MoveExpansion, type Resource } from '@/lib/engine/contract'
 import { find } from './moves'
-import { caravanasOf, CHARTER_COINS, COST, MOST, PRICE } from './rules'
+import { caravanasOf, CHARTER_COINS, PRICE } from './rules'
 import { Sign, type SignName } from './signs'
 
 const { act, panel } = t.caravanas
@@ -29,21 +23,9 @@ interface RowProps {
   terms: number
   /** Why it is not possible, when neither the price nor the moment says it. */
   reason?: string | false
-  children?: React.ReactNode
 }
 
-const Row = ({
-  play,
-  icon,
-  title,
-  about,
-  action,
-  name,
-  move,
-  terms,
-  reason,
-  children,
-}: RowProps) => (
+const Row = ({ play, icon, title, about, action, name, move, terms, reason }: RowProps) => (
   <ActionRow
     picture={<Sign name={icon} className="size-7" />}
     title={title}
@@ -61,7 +43,6 @@ const Row = ({
       </MoveButton>
     }
   >
-    {children}
     <p className="text-sm text-muted-foreground">{about}</p>
     {!move && reason && <p className="text-sm">{reason}</p>}
   </ActionRow>
@@ -119,23 +100,10 @@ function CardRow({
   )
 }
 
-const Cost = ({ cost, own }: { cost: ResourceCounts; own: ResourceCounts }) => (
-  <span className="flex flex-wrap gap-x-1">
-    {RESOURCE_VALUES.filter(resource => cost[resource] > 0).map(resource => (
-      <ResourceChip
-        key={resource}
-        resource={resource}
-        count={cost[resource]}
-        missing={own[resource] < cost[resource]}
-      />
-    ))}
-  </span>
-)
-
 /** What is bought without a place on the board. */
 export function Shop({ play }: { play: Play }) {
   const { view, moves } = play
-  const { seat, own } = view
+  const { seat } = view
   const table = caravanasOf(view.public)?.table
   const { phase } = view.public
   const waits = !(phase.type === 'main' && phase.turn.active === seat) && act.notNow
@@ -165,27 +133,9 @@ export function Shop({ play }: { play: Play }) {
       )
     }
     case 'workshops': {
-      const { level } = table.wagons[seat]
       const coins = table.coins[seat]
       return (
         <ul className="divide-y divide-line">
-          {level < MOST.level ? (
-            <Row
-              play={play}
-              icon="wagon"
-              title={act.raise}
-              about={act.raiseAbout(level + 1)}
-              action={act.raiseShort}
-              name={act.raise}
-              move={find(moves, 'raise_wagon')[0]?.move}
-              terms={level}
-              reason={waits}
-            >
-              <Cost cost={COST.wagon} own={own.resources} />
-            </Row>
-          ) : (
-            <li className="py-2.5 text-sm text-muted-foreground">{act.raiseTop}</li>
-          )}
           <CardRow
             play={play}
             icon="coin"
@@ -206,18 +156,16 @@ export function Shop({ play }: { play: Play }) {
           <Row
             play={play}
             icon="favour"
-            title={act.banish}
-            about={act.banishAbout}
-            action={act.banishShort}
-            name={act.banish}
-            move={find(moves, 'banish_robber')[0]?.move}
+            title={act.settlers}
+            about={act.settlersAbout}
+            action={act.settlersShort}
+            name={act.settlers}
+            move={find(moves, 'call_settlers')[0]?.move}
             terms={favours}
             reason={
-              favours < PRICE.banishFavours
-                ? act.missingFavours(PRICE.banishFavours)
-                : view.public.board.hexes[view.public.robber].type === 'desert'
-                  ? act.robberIsHome
-                  : waits
+              favours < PRICE.settlersFavours
+                ? act.missingFavours(PRICE.settlersFavours)
+                : waits || act.settlersStuck
             }
           />
           <CardRow
