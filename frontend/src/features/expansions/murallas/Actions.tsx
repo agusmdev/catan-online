@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ActionRow } from '@/features/game/hand/ActionRow'
 import type { Play } from '@/features/game/screen/table'
-import { t } from '@/i18n/es'
 import {
   MURALLAS_ACTION_CARD_VALUES,
   type MurallasActionCard,
@@ -13,8 +12,9 @@ import { ActionDialog } from './ActionDialog'
 import { actionsOf, branchOf, findMoves, GOOD_OF, MOST, murallasOf, ownMoves } from './facts'
 import { PLACED } from './pieces'
 import { actionPicture, ActionPicture } from './signs'
+import { words } from './texts'
 
-const text = t.murallas.hand
+const text = words.hand
 
 const heldOf = (view: SeatView) => {
   const actions = actionsOf(view)
@@ -71,10 +71,10 @@ function Actions({ play, onPlace }: { play: Play; onPlace: (piece: string) => vo
                   <ActionPicture card={card} />
                 </span>
               }
-              title={t.murallas.actions[card]}
+              title={words.actions[card]}
               note={count > 1 ? text.copies(count) : text.of(branch)}
             >
-              <p className="text-sm">{t.murallas.effect[card]}</p>
+              <p className="text-sm">{words.effect[card]}</p>
               {!canPlay(card) && (
                 <p className="text-sm text-muted-foreground">{blockedReason(view, card)}</p>
               )}
@@ -130,9 +130,9 @@ export const ownCards: OwnCards = {
     heldOf(view).flatMap(({ card, count }) =>
       Array.from({ length: count }, (_, copy) => ({
         id: `${card}${copy}`,
-        name: t.murallas.actions[card],
+        name: words.actions[card],
         picture: actionPicture(card),
-        about: t.murallas.effect[card],
+        about: words.effect[card],
       }))
     ),
   Panel: Actions,

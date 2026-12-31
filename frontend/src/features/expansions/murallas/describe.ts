@@ -1,9 +1,9 @@
 import type { Place } from '@/features/board/geometry'
-import { t } from '@/i18n/es'
 import type { MurallasRank, PublicView } from '@/lib/engine/contract'
 import { BRANCHES, canAct, murallasOf } from './facts'
+import { words } from './texts'
 
-const text = t.murallas.board
+const text = words.board
 
 /** Everything that flat.tsx paints, in words. */
 export function describe(

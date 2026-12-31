@@ -16,6 +16,7 @@ import { mapResources, totalOf } from '@/features/game/hand/resources'
 import { SMALL } from '@/features/board/geometry'
 import samples from '../-paneles/examples.json'
 import json from './examples.json'
+import type { Moment } from './moments'
 
 /**
  * Moments of a game of Murallas. `examples.json` copies files of contracts/examples, because the
@@ -27,20 +28,6 @@ export const examples = json as unknown as {
     Record<'main.spectator', View>
   GameEvent: Record<string, GameEvent>
 }
-
-export const MOMENTS = [
-  'contrato',
-  'turno',
-  'ruina',
-  'primera',
-  'saqueo',
-  'retirada',
-  'ahuyentar',
-  'descartar',
-  'espera',
-  'mirar',
-] as const
-export type Moment = (typeof MOMENTS)[number]
 
 const ME = 0
 const NO_ACTIONS = examples.View['main.owner'].own.expansion?.actions
@@ -58,7 +45,7 @@ function changed(
 }
 
 const RICH: ResourceCounts = mapResources(
-  kind => ({ wood: 3, brick: 2, wool: 3, wheat: 2, ore: 3, tile: 4, ale: 2, steel: 2 })[kind]
+  kind => ({ wood: 3, brick: 2, wool: 3, wheat: 2, ore: 3, tile: 4, ale: 2, steel: 3 })[kind]
 )
 
 function holdActions(view: SeatView, all: MurallasView, cards: MurallasActionCard[]) {
@@ -83,6 +70,8 @@ const rich = (cards: MurallasActionCard[]) =>
       { corner: 35, seat: ME, rank: 1, ready: false, today: 'idle' },
       { corner: 39, seat: ME, rank: 2, ready: true, today: 'idle' },
     ]
+    // The next level of this branch takes its landmark, and so it asks for a city.
+    all.levels[ME] = { works: 3, fair: 0, watch: 2 }
     all.raid.shares = [3, 0, 4]
     all.turn = { ...all.turn, actions_played: 0, road_crew: false }
     holdActions(view, all, cards)

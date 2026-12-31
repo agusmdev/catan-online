@@ -1,10 +1,10 @@
 import { CardPicture } from '@/features/game/hand/art'
 import { SpriteFace } from '@/components/DiceRoll'
-import { t } from '@/i18n/es'
 import { sprite, type SpriteName } from '@/lib/art'
 import { ActionPicture, Medal } from './signs'
+import { words } from './texts'
 
-const { help } = t.murallas
+const { help } = words
 
 /** A piece of the board, as large as its box. */
 function Piece({ name }: { name: SpriteName }) {

@@ -3,6 +3,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import { LocalSteps, LocalStepsContext } from '@/features/game/motion/source'
 import { GameScreen, type GameActions } from '@/features/game/screen/GameScreen'
+import { words } from '@/features/expansions/murallas/texts'
 import { t } from '@/i18n/es'
 import {
   MURALLAS_ACTION_CARD_VALUES,
@@ -11,7 +12,8 @@ import {
 } from '@/lib/engine/contract'
 import { loadEngine } from '@/lib/engine/engine'
 import type { LoadRules } from '@/lib/engine/useLegalMoves'
-import { liveOf, MOMENTS, rollStep, type Moment } from './-murallas/cases'
+import { liveOf, rollStep } from './-murallas/cases'
+import { MOMENTS, type Moment } from './-murallas/moments'
 import { exampleMoves } from './-murallas/moves'
 
 const text = t.dev.murallas
@@ -51,7 +53,7 @@ function MurallasPage() {
     )
   return (
     <div className="mx-auto max-w-2xl px-4 pt-28 pb-12">
-      <h1 className="text-3xl">{t.murallas.name}</h1>
+      <h1 className="text-3xl">{words.name}</h1>
       <p className="text-muted-foreground">{text.intro}</p>
       <ul className="mt-4 divide-y divide-line">
         {MOMENTS.map(moment => (

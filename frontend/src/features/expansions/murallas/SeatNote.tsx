@@ -1,10 +1,10 @@
 import { Stat } from '@/features/game/status/Stat'
-import { t } from '@/i18n/es'
 import type { MurallasView, PublicView, Seat } from '@/lib/engine/contract'
 import { bannersOf, BRANCHES, murallasOf } from './facts'
 import { Sign, type SignName } from './signs'
+import { words } from './texts'
 
-const text = t.murallas.seat
+const text = words.seat
 
 interface Fact {
   icon: SignName
@@ -40,7 +40,7 @@ function allFacts(view: PublicView, all: MurallasView, seat: Seat): Fact[] {
         icon: branch,
         value: level,
         words: text.branch(branch, level),
-        award: isHolder && t.murallas.landmarks[branch],
+        award: isHolder && words.landmarks[branch],
       }
     }),
     ...shortFacts(all, seat).filter(({ icon }) => icon !== 'banner'),

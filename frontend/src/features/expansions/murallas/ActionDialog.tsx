@@ -27,9 +27,10 @@ import {
 } from '@/lib/engine/contract'
 import { branchOf, findMoves, GOOD_OF, murallasOf, ownMoves, type OwnMove } from './facts'
 import { ActionPicture } from './signs'
+import { words } from './texts'
 
-const text = t.murallas.hand
-const words = text.dialog
+const text = words.hand
+const ask = text.dialog
 
 interface Option {
   move: OwnMove
@@ -80,14 +81,14 @@ function Barter({ play, options, onChange }: ChoiceProps) {
   return (
     <div className="grid gap-3">
       <Choice
-        legend={words.rival}
+        legend={ask.rival}
         name="barter-seat"
         className="grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))]"
         value={whom}
         onChange={value => choose({ seat: value })}
         options={seats.map(value => ({
           value,
-          label: words.rivalCards(play.names[value], players[value].resource_cards),
+          label: ask.rivalCards(play.names[value], players[value].resource_cards),
           disabled: false,
           content: (
             <span className="flex min-w-0 items-center gap-2 px-1">
@@ -103,7 +104,7 @@ function Barter({ play, options, onChange }: ChoiceProps) {
         }))}
       />
       <Choice
-        legend={words.want}
+        legend={ask.want}
         name="barter-get"
         className={fiveTiles}
         value={get}
@@ -116,7 +117,7 @@ function Barter({ play, options, onChange }: ChoiceProps) {
         }))}
       />
       <Choice
-        legend={words.give}
+        legend={ask.give}
         name="barter-give"
         className={fiveTiles}
         value={give}
@@ -132,7 +133,7 @@ function Barter({ play, options, onChange }: ChoiceProps) {
         })}
       />
       <p role="status" className="min-h-10 text-sm text-pretty text-muted-foreground">
-        {whom !== null && get && give && words.barter(play.names[whom], get, give)}
+        {whom !== null && get && give && ask.barter(play.names[whom], get, give)}
       </p>
     </div>
   )
@@ -149,7 +150,7 @@ function Feast({ options, onChange }: ChoiceProps) {
   )
   return (
     <CardPicker
-      label={words.feast}
+      label={ask.feast}
       kinds={GOOD_VALUES}
       available={most}
       value={cards}
@@ -175,7 +176,7 @@ function Scouts({ play, options, onChange }: ChoiceProps) {
     options.find(({ action }) => action.type === 'scouts' && action.direction === value)
   return (
     <Choice
-      legend={words.way}
+      legend={ask.way}
       name="scouts-way"
       className="grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))]"
       value={way}
@@ -184,16 +185,14 @@ function Scouts({ play, options, onChange }: ChoiceProps) {
         onChange(found(value)?.move ?? null)
       }}
       options={(['back', 'forward'] as const).map(value => {
-        const reaches = words.reaches(
-          value === 'back' ? Math.max(0, day - 2) : Math.min(5, day + 2)
-        )
+        const reaches = ask.reaches(value === 'back' ? Math.max(0, day - 2) : Math.min(5, day + 2))
         return {
           value,
-          label: `${words[value]}. ${reaches}`,
+          label: `${ask[value]}. ${reaches}`,
           disabled: !found(value),
           content: (
             <>
-              <span className="font-bold">{words[value]}</span>
+              <span className="font-bold">{ask[value]}</span>
               <span className="text-xs text-muted-foreground">{reaches}</span>
             </>
           ),
@@ -237,9 +236,9 @@ export function ActionDialog({
             <ActionPicture card={card} />
           </span>
           <DialogHeader className="min-w-0 flex-1 basis-40 pr-[40px]">
-            <DialogTitle>{words[to](card)}</DialogTitle>
+            <DialogTitle>{ask[to](card)}</DialogTitle>
             <DialogDescription>
-              {to === 'sell' ? words.sale(GOOD_OF[branchOf(card)]) : t.murallas.effect[card]}
+              {to === 'sell' ? ask.sale(GOOD_OF[branchOf(card)]) : words.effect[card]}
             </DialogDescription>
           </DialogHeader>
         </div>
@@ -247,7 +246,7 @@ export function ActionDialog({
         <DialogFooter className="sticks-low -mb-5 self-end bg-background pt-1 pb-5 [--sticks-at:-1.25rem] sm:-mb-6 sm:pb-6 sm:[--sticks-at:-1.5rem]">
           <NewsLine className="sm:mr-auto sm:self-center" />
           <Button variant="ghost" onClick={onClose}>
-            {words.cancel}
+            {ask.cancel}
           </Button>
           <Button
             disabled={play.busy || !move}

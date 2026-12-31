@@ -32,7 +32,6 @@ import { home } from './es/home'
 import { mareas } from './es/mareas'
 import { matchmaking } from './es/matchmaking'
 import { moderation } from './es/moderation'
-import { wallsAndBanners } from './es/murallas'
 import { phrases } from './es/phrases'
 import { placing } from './es/placing'
 import { ranking } from './es/ranking'
@@ -69,7 +68,6 @@ export function createCatalogue(words: TermWords) {
     history: history(terms),
     home: home(terms),
     mareas: mareas(terms),
-    murallas: wallsAndBanners(terms),
     matchmaking: matchmaking(terms),
     moderation: moderation(terms),
     phrases: phrases(terms),

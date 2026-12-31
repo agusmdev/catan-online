@@ -1,7 +1,6 @@
 /** What Murallas puts on the board, for the common mechanism of features/game/placing. */
 import { layoutOf } from '@/features/board/geometry'
 import { Sprite } from '@/features/board/Sprite'
-import { t } from '@/i18n/es'
 import type { SpriteName } from '@/lib/art'
 import type { Corner, MurallasBranch, PublicView } from '@/lib/engine/contract'
 import type { ExpansionPieces, PieceOffer, PiecePlace, PieceText, SeatViewOf } from '../parts'
@@ -20,8 +19,9 @@ import {
 } from './facts'
 import { FROM } from './flat'
 import { bannerSprite, Sign, type SignName } from './signs'
+import { words } from './texts'
 
-const { piece: text } = t.murallas
+const { piece: text } = words
 
 /** The road that changes its place is chosen: `route-from:12`. */
 const ROUTE = 'route-from:'

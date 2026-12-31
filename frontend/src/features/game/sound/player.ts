@@ -341,7 +341,7 @@ class Sounds {
   }
 
   /** For the settings, and for the page that plays each one: the player asks for it right now. */
-  sample(sound: SoundName) {
+  sample(sound: Cue['sound']) {
     if (!this.canPlay) return this.note(sound, 'no_audio')
     if (!this.context) this.build()
     const file = this.fileOf(sound)

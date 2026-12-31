@@ -1,15 +1,15 @@
 import { Crest } from '@/components/Crest'
 import { handLimitOf } from '@/features/game/hand/kinds'
 import { whoIs } from '@/features/game/status/names'
-import { t } from '@/i18n/es'
 import type { MurallasView, PublicView, Seat } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 import type { Expansion } from '../parts'
 import { defenceOf, MOST, murallasOf, outcomeOf } from './facts'
 import { SeatFacts } from './SeatNote'
 import { Sign, type SignName } from './signs'
+import { words } from './texts'
 
-const text = t.murallas.raid
+const text = words.raid
 
 type StatusProps = React.ComponentProps<NonNullable<Expansion<'murallas'>['Status']>>
 interface PartProps extends Pick<StatusProps, 'view' | 'names' | 'me'> {
@@ -36,7 +36,7 @@ export function Status({ view, names, me, brief, withSeats }: StatusProps) {
       {me !== null && <Own {...part} me={me} />}
       {withSeats && (
         <section>
-          <h3 className="font-bold">{t.murallas.seat.title}</h3>
+          <h3 className="font-bold">{words.seat.title}</h3>
           <ul className="divide-y divide-line">
             {view.players.map(({ seat, colour }) => (
               <li key={seat} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">

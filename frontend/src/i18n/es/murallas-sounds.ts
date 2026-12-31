@@ -1,0 +1,48 @@
+import { capitalize } from '../format'
+import type { Terms } from '../terms'
+
+/** The sounds of Murallas y Estandartes, for the page for developers. Only that page loads them. */
+export const murallasSounds = ({ action_card, banner, city, landmark, raid, wall }: Terms) => ({
+  names: {
+    'event-die': 'Dado de sucesos',
+    'raid-day': `${raid.title}: avanza`,
+    'raid-attack': `${raid.title}: rompe la defensa`,
+    'defence-holds': 'La defensa resiste',
+    sack: 'Saqueo',
+    wall: wall.title,
+    repair: 'Reparación',
+    recruit: `${banner.title} nuevo`,
+    promote: `${banner.title}: sube de rango`,
+    rally: `${banner.title}: en guardia`,
+    muster: 'Alarde',
+    march: 'Marcha',
+    displace: `${banner.title} desplazado`,
+    branch: 'Gremio que sube',
+    landmark: landmark.title,
+    laurel: 'Laurel',
+    'action-draw': `${action_card.title}: llega`,
+    'action-play': `${action_card.title}: se juega`,
+    'action-sell': `${action_card.title}: se vende`,
+  },
+  when: {
+    'event-die': 'Cae junto con los otros dos dados.',
+    'raid-day': `${capitalize(raid.the)} avanza o retrocede.`,
+    'raid-attack': 'Ataca, y la defensa cae.',
+    'defence-holds': 'Ataca, y la defensa resiste.',
+    sack: `Alguien pierde ${wall.a}, o una ${city.one} queda en ruinas.`,
+    wall: 'Queda levantada.',
+    repair: `Una ${city.one} vuelve a estar en pie.`,
+    recruit: 'Alguien recluta uno.',
+    promote: 'Alguien sube uno de rango.',
+    rally: 'Alguien pone uno en guardia.',
+    muster: 'El dado pone uno en guardia.',
+    march: 'Uno marcha o se retira.',
+    displace: 'Uno más fuerte lo desplaza, o cae en una emboscada.',
+    branch: 'Alguien sube un nivel.',
+    landmark: 'Alguien lo gana.',
+    laurel: 'Alguien gana uno por la mejor defensa.',
+    'action-draw': 'Alguien recibe uno. No dice cuál.',
+    'action-play': 'Alguien juega uno.',
+    'action-sell': 'Alguien vende uno. No dice cuál.',
+  },
+})

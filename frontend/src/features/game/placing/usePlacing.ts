@@ -127,7 +127,9 @@ export function usePlacing(
   const phase = view?.public.phase
   const isAsked = !!view?.public.must_act.includes(view.seat)
   const moment = view ? momentOf(view) : ''
-  const isDone = !!view && !!draft?.sent && draft.sent.state !== expansionStateOf(view)
+  // Others may move while this one is on its way: when the raid sacks, every seat chooses at once.
+  const isAnswered = !!draft?.sent && draft.sent.move !== pendingMove
+  const isDone = !!view && isAnswered && draft?.sent?.state !== expansionStateOf(view)
   if (isDone) setDraft(null)
   const current = draft?.moment === moment && !isDone ? draft : null
   const asked = view && legal && isAsked ? askedPiece(view) : null

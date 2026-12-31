@@ -1,4 +1,5 @@
 /** Expansions (rules.md section 18): the room, and a game on a board with sea. */
+import { words as murallas } from '../src/features/expansions/murallas/texts'
 import { t } from '../src/i18n/es'
 import { authHeaders, createRoom, expect, joinRoom, registerUser, test } from './fixtures'
 
@@ -110,8 +111,8 @@ test('Murallas: a room says how it is won, and its game opens with the placement
   await joinRoom(api, luis, room.code)
   const friend = await loginAs(luis)
   await friend.goto(`/sala/${room.room_id}`)
-  await expect(friend.getByText(`${t.murallas.name}: ${t.murallas.summary}`)).toBeVisible()
-  await expect(friend.getByText(t.murallas.about)).toBeVisible()
+  await expect(friend.getByText(`${murallas.name}: ${murallas.summary}`)).toBeVisible()
+  await expect(friend.getByText(murallas.about)).toBeVisible()
 
   const headers = authHeaders(ana)
   for (const seat of [2, 3])

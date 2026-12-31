@@ -1,6 +1,5 @@
 import { lazy } from 'react'
 import { SheetIcon } from '@/features/game/hand/art'
-import { t } from '@/i18n/es'
 import type { MurallasRank } from '@/lib/engine/contract'
 import type { Expansion } from '../parts'
 import { ownCards } from './Actions'
@@ -13,8 +12,9 @@ import { pieces } from './pieces'
 import { SeatNote } from './SeatNote'
 import { DIE_FRAMES, faceSprite } from './signs'
 import { pack } from './sounds'
+import { words } from './texts'
 
-const text = t.murallas
+const text = words
 /** Only its games and its rooms download them. */
 const Status = lazy(async () => ({ default: (await import('./Raid')).Status }))
 const Guide = lazy(async () => ({ default: (await import('./Guide')).Guide }))

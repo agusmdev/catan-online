@@ -5,7 +5,6 @@ import { countOf, kindsIn, missingFrom, totalOf } from '@/features/game/hand/res
 import type { Play } from '@/features/game/screen/table'
 import { whoIs } from '@/features/game/status/names'
 import { MoveButton } from '@/features/game/trade/MoveButton'
-import { t } from '@/i18n/es'
 import type { MurallasBranch } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 import {
@@ -21,8 +20,9 @@ import {
 } from './facts'
 import { siteOf } from './pieces'
 import { Medal, Sign } from './signs'
+import { words } from './texts'
 
-const text = t.murallas.branch
+const text = words.branch
 
 /** Four steps, those that were taken in gold. The third has the mark of the landmark. */
 export function Steps({ level, className }: { level: number; className?: string }) {
@@ -86,7 +86,7 @@ function Branch({
   return (
     <ActionRow
       picture={<Medal name={branch} className="size-[42px]" />}
-      title={t.murallas.branches[branch]}
+      title={words.branches[branch]}
       note={
         <span className="inline-flex items-center gap-2">
           <Steps level={level} />
