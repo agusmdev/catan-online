@@ -2,7 +2,7 @@
 ///
 ///     phases            the games of engine/verify.sh
 ///     phases large      larger ones
-///     phases [large] WORLD
+///     phases [large] WORLD     one of them, or `voyages`
 namespace phases
 
 /// What must come up at least once. A promise about a phase that no game reaches would mean nothing.
@@ -70,6 +70,13 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let calls: u64 = 0
         for kind in asked.keys() { calls += asked.lookup(kind) ?? 0 }
         std.sys.Stdio.write_out("phases: $states states and $played moves, all there are; engine_apply refused $calls more\n")?
+        if only.is_empty() || only.contains("voyages") {
+            let bad = sea_explore(large)?
+            if !bad.is_empty() {
+                std.sys.Stdio.write_out("BROKEN $bad\n")?
+                return 1
+            }
+        }
         if only.is_empty() {
             for name in EXPECTED {
                 if seen.lookup(name) is .None {

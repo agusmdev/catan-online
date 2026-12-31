@@ -1,0 +1,164 @@
+import { capitalize, count, listAnd, listOr, plural } from '../format'
+import type { ResourceCode, Terms } from '../terms'
+import { did, type Who } from './status'
+
+type Cargo = { type: 'settlers' | 'crew' | 'bloom' } | { type: 'crate'; resource: ResourceCode }
+type PeopleCode = 'nerevi' | 'oskani' | 'veluma' | 'tirrun'
+type MissionCode = 'charts' | 'dens' | 'blooms' | 'trust'
+type Content =
+  | { type: 'sea' | 'fog' | 'infirmary' | 'uncharted' | 'desert' }
+  | { type: 'fair'; number: number }
+  | {
+      type: 'land'
+      terrain: 'forest' | 'hills' | 'pasture' | 'fields' | 'mountains'
+      number: number
+    }
+  | { type: 'den'; strength: number }
+  | { type: 'village'; people: PeopleCode }
+  | { type: 'grove'; blooms: number }
+
+const peoples: Record<PeopleCode, string> = {
+  nerevi: 'los Nerevi',
+  oskani: 'los Oskani',
+  veluma: 'los Veluma',
+  tirrun: 'los Tirrun',
+}
+
+/** Silver has no plural: it is counted in coins. */
+const silver = (amount: number) =>
+  count(amount, { one: 'moneda de plata', other: 'monedas de plata' })
+
+/** The expansion Voyages: ships, charts and missions (contracts/voyages.md). */
+export const voyages = (terms: Terms) => {
+  const cargo = (one: Cargo) =>
+    one.type === 'crate' ? `${terms.crate.a} de ${terms[one.resource].one}` : loads[one.type]
+  const loads = {
+    settlers: terms.settlers.many,
+    crew: terms.crew.a,
+    bloom: terms.bloom.a,
+  }
+  const content = (one: Content) => {
+    if (one.type === 'land') return terms[one.terrain].one
+    if (one.type === 'den') return terms.den.one
+    if (one.type === 'village') return `${terms.village.one} de ${peoples[one.people]}`
+    if (one.type === 'grove') return terms.grove.one
+    if (one.type === 'infirmary') return terms.infirmary.one
+    return 'mar'
+  }
+  const missions: Record<MissionCode, { name: string; about: string }> = {
+    charts: {
+      name: 'El gran mapa',
+      about: 'Da un paso por cada hexágono sin explorar que descubras.',
+    },
+    dens: {
+      name: 'Costas libres',
+      about: `Lleva ${terms.crew.many} a ${terms.den.a}. Cuando reúnen su fuerza, cae: 2 pasos para quien más llevó y 1 para quien ayudó. Ahuyentar ${terms.raider.a} también da 1.`,
+    },
+    blooms: {
+      name: capitalize(terms.bloom.many),
+      about: `Recoge ${terms.bloom.many} en ${terms.grove.a} y llévalas a ${terms.infirmary.the}. Cada una es un paso.`,
+    },
+    trust: {
+      name: 'Manos amigas',
+      about: `Lleva a cada ${terms.village.one} ${terms.crate.the} que pide. Cada uno es un paso, y el primero te gana para siempre la amistad de su pueblo.`,
+    },
+  }
+
+  return {
+    name: 'Aguas sin nombre',
+    about: `Explora en ${terms.voyager.one} un mar que nadie ha dibujado, funda ${terms.settlement.many} lejos de casa y cumple misiones.`,
+    scenario: 'Escenario',
+    scenarios: {
+      first_light: {
+        name: 'Primera luz',
+        about: 'La introducción: una isla y, alrededor, un mar por descubrir.',
+      },
+      watchfires: {
+        name: 'Costas en vela',
+        about: `Hay hogueras en la otra orilla: libera la costa de ${terms.raider.many}.`,
+      },
+      moon_gardens: {
+        name: terms.grove.titleMany,
+        about: 'Una fiebre recorre dos islas, y solo la cura una flor que se abre de noche.',
+      },
+      four_hearths: {
+        name: 'Cuatro hogares',
+        about: 'Cuatro pueblos viven en los confines del mar. Gánate su confianza.',
+      },
+      whole_horizon: {
+        name: 'Todo el horizonte',
+        about: 'El juego completo, con las cuatro misiones.',
+      },
+    },
+    goal: (points: number) => `Gana quien llega a ${points} puntos.`,
+    missionsOf: (codes: MissionCode[]) =>
+      `${plural(codes.length, { one: 'Misión', other: 'Misiones' })}: ${listAnd(codes.map(code => missions[code].name))}.`,
+    missions,
+    peoples,
+    silver,
+    cargo,
+    /** A hex of this expansion, as a screen reader says it. */
+    hex: {
+      uncharted: 'hexágono sin explorar',
+      den: (strength: number, crews: number) =>
+        `${terms.den.one} de fuerza ${strength}, con ${crews === 0 ? 'nadie' : terms.crew.count(crews)}`,
+      village: (people: PeopleCode, wants: ResourceCode) =>
+        `${terms.village.one} de ${peoples[people]}, que pide ${terms[wants].one}`,
+      grove: (blooms: number) => `${terms.grove.one} con ${terms.bloom.count(blooms)}`,
+      infirmary: terms.infirmary.one,
+    },
+    prompt: {
+      move_raider: {
+        own: `Salió un 7: mueve ${terms.raider.a}`,
+        other: (name: string) => `${name} mueve ${terms.raider.a}`,
+      },
+      raid: {
+        own: (names: string[]) => `Elige a quién roba ${terms.raider.the}: ${listOr(names)}`,
+        other: (name: string) => `${name} elige a quién roba ${terms.raider.the}`,
+      },
+      voyage: {
+        own: `Mueve tus ${terms.voyager.many} o termina el turno`,
+        other: (name: string) => `${name} navega`,
+      },
+    },
+    event: {
+      wharf_built: (who: Who) => `${did(who, 'Construiste', 'construyó')} ${terms.wharf.a}.`,
+      ship_built: (who: Who) => `${did(who, 'Botaste', 'botó')} ${terms.voyager.a}.`,
+      silver_paid: (all: { who: Who; silver: number }[]) =>
+        all.map(one => `${did(one.who, 'Recibiste', 'recibió')} ${silver(one.silver)}.`).join(' '),
+      card_bought: (who: Who, resource: ResourceCode) =>
+        `${did(who, 'Compraste', 'compró')} ${terms[resource].one} con plata.`,
+      loaded: (who: Who, what: Cargo) => `${did(who, 'Cargaste', 'cargó')} ${cargo(what)}.`,
+      thrown_away: (who: Who, what: Cargo) =>
+        `${did(who, 'Tiraste', 'tiró')} ${cargo(what)} por la borda.`,
+      sail_set: (who: Who) => `${did(who, 'Zarpaste', 'zarpó')}.`,
+      sailed: (who: Who, toll: number) =>
+        toll > 0
+          ? `${did(who, 'Navegaste', 'navegó')} y ${who.me ? 'pagaste' : 'pagó'} ${silver(toll)} ${terms.raider.toThe}.`
+          : `${did(who, 'Navegaste', 'navegó')}.`,
+      hexes_charted: (who: Who, found: Content[], paid: number) =>
+        `${did(who, 'Descubriste', 'descubrió')} ${listAnd(found.map(content))}${paid > 0 ? ` y ${who.me ? 'ganaste' : 'ganó'} ${silver(paid)}` : ''}.`,
+      wind_bought: (who: Who) => `${did(who, 'Pagaste', 'pagó')} por viento a favor.`,
+      founded: (who: Who) =>
+        `${did(who, 'Fundaste', 'fundó')} ${terms.settlement.a} con ${terms.settlers.many}.`,
+      crew_landed: (who: Who) =>
+        `${did(who, 'Desembarcaste', 'desembarcó')} ${terms.crew.a} en ${terms.den.a}.`,
+      den_fell: (winners: { who: Who; steps: number }[]) =>
+        `Cayó ${terms.den.a}: ${listAnd(winners.map(({ who, steps }) => `${who.me ? 'tú' : who.name}, ${count(steps, { one: 'paso', other: 'pasos' })}`))}.`,
+      crate_given: (who: Who, people: PeopleCode, befriended: boolean) =>
+        befriended
+          ? `${did(who, 'Te ganaste', 'se ganó')} la amistad de ${peoples[people]}.`
+          : `${did(who, 'Llevaste', 'llevó')} otro ${terms.crate.one} a ${peoples[people]}.`,
+      bloom_picked: (who: Who) => `${did(who, 'Recogiste', 'recogió')} ${terms.bloom.a}.`,
+      bloom_delivered: (who: Who) =>
+        `${did(who, 'Entregaste', 'entregó')} ${terms.bloom.a} en ${terms.infirmary.the}.`,
+      raider_moved: (who: Who) => `${did(who, 'Moviste', 'movió')} ${terms.raider.the}.`,
+      raider_chased: (who: Who, driven_off: boolean) =>
+        driven_off
+          ? `${did(who, 'Ahuyentaste', 'ahuyentó')} ${terms.raider.toThe}.`
+          : `${capitalize(terms.raider.the)} escapó de ${who.me ? 'ti' : who.name}.`,
+      banner_taken: (who: Who, mission: MissionCode) =>
+        `${did(who, 'Tomaste', 'tomó')} el estandarte de «${missions[mission].name}».`,
+    },
+  }
+}

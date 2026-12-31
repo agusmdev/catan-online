@@ -53,7 +53,7 @@ priv fn views_player(state: State, seat: u8) -> PublicPlayer {
         cities_left: PIECES.cities - on.cities
         route_length: longest_road_of(state, seat)
         public_points: state.public_points(seat)
-        rates: supply_trade_rates(state.board, state.buildings, seat, expansion_has_three(state, seat))
+        rates: expansion_rates(state) ?? supply_trade_rates(state.board, state.buildings, seat, expansion_has_three(state, seat))
     }
 }
 

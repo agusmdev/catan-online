@@ -123,6 +123,12 @@ The 40 games of `verify.sh` do not replace the long run. 29 bugs were planted, o
 
 `dist/play mareas FIRST COUNT` plays whole games of Mareas, one scenario after the other, by bots and with moves by chance in some. `play/waters.blood` has the geometry and the rules of `contracts/mareas.md` a second time: after every move it compares cards, points, routes, fog and defaults, and every 16 moves the whole list of legal moves of every seat and the errors of wild ones. At the end the log must give the same state again. `verify.sh` plays one game of each scenario. `dist/arena hmhm 40 5 mareas=bruma` is the tournament for one scenario.
 
+## Random games of Voyages
+
+`play/voyages.py` is the same idea for the expansion Voyages, in Python and through the real exports: bots and chance play, and a second implementation of `contracts/voyages.md` must give the same state, events, legal moves and errors after every move. `verify.sh` plays six games, and hands every call to the browser build. The long run is `python3 play/voyages.py 1 500`, some 4 seconds a game on a free core. It needs `dist/libengine.so`. `SHOW=1` lists what came up. Change it from the contract, not from the engine.
+
+`dist/arena mmmm 100 1 voyages=whole_horizon` plays a scenario with bots alone. That is how its numbers were chosen.
+
 ## Phase machine
 
 `play/` samples large games. `phases/` takes five small ones and visits every state they can reach, with the `explore` of Blood's package `verify`. The rules are the engine's own: a move goes through `order_check` and `Step.run`. `verify.sh` runs it.
@@ -139,6 +145,8 @@ phases/run large    # 711,924 states and 1,118,439 moves, about a minute. Add th
 | `development` | Every playable card, a purchase, free roads with 2, 1 and 0 roads possible |
 | `trade` | Offers, requests, answers, proposals, confirmations |
 | `victory` | 10 points by a settlement, a city, a purchase, a free road, and in another player's turn |
+
+`phases/run voyages` explores the phases of Voyages in two worlds of its own: a sea of five hexes, and a table where everybody rolls 7 (`phases/voyages.blood`).
 
 In every state and after every move:
 

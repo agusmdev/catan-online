@@ -15,11 +15,9 @@ export interface SentenceContext {
 const placeOf = (board: Board | undefined, hex: Hex) => {
   const content = board?.hexes[hex]
   // The robber does not go to sea or into fog (O-EXP-6).
-  if (!content || content.type === 'sea' || content.type === 'fog') return null
-  return {
-    terrain: content.type === 'land' ? content.terrain : content.type,
-    disc: 'number' in content ? content.number : null,
-  }
+  if (content?.type === 'land') return { terrain: content.terrain, disc: content.number }
+  if (content?.type === 'fair') return { terrain: content.type, disc: content.number }
+  return content?.type === 'desert' ? { terrain: content.type, disc: null } : null
 }
 
 /** What happened, in one short Spanish text. For the log and for screen readers. */

@@ -10,6 +10,7 @@ pub fn State.choice(state: State) -> Option<ExpansionChoice> {
     match part {
         .Mareas { scene, .. } => .Some(.Mareas(scene.scenario()))
         .Caravanas { variants, table, .. } => .Some(.Caravanas { scenario: table.scenario(), variants })
+        .Voyages { game, .. } => .Some(.Voyages(game.scenario))
     }
 }
 
@@ -18,6 +19,7 @@ pub fn PublicView.choice(all: PublicView) -> Option<ExpansionChoice> {
     match part {
         .Mareas { scene, .. } => .Some(.Mareas(scene.scenario()))
         .Caravanas { variants, table, .. } => .Some(.Caravanas { scenario: table.scenario(), variants })
+        .Voyages { game, .. } => .Some(.Voyages(game.scenario))
     }
 }
 
@@ -30,6 +32,7 @@ pub fn expansion_frame(choice: Option<ExpansionChoice>, seats: u64) -> Frame {
     match one {
         .Mareas { .. } => if large { .MareasLarge } else { .MareasSmall }
         .Caravanas { .. } => if large { .Large } else { .Small }
+        .Voyages { .. } => if large { .VoyagesLarge } else { .VoyagesSmall }
     }
 }
 
@@ -38,7 +41,7 @@ pub fn expansion_takes(choice: Option<ExpansionChoice>, config: Config) -> bool 
     // Two players are only for who asks for them (CF-CFG-1).
     let .Some(one) = choice else { return config.colours.len() >= 3 }
     match one {
-        .Mareas { .. } => config.mode == .Variable && config.colours.len() >= 3
+        .Mareas { .. } | .Voyages { .. } => config.mode == .Variable && config.colours.len() >= 3
         .Caravanas { scenario, variants } => caravanas_takes(scenario, variants, config)
     }
 }
@@ -49,6 +52,7 @@ pub fn expansion_entropy_new(choice: Option<ExpansionChoice>, seats: u64) -> u64
     match one {
         .Mareas { .. } => MAREAS_ENTROPY
         .Caravanas { .. } => CARAVANAS_ENTROPY_NEW
+        .Voyages { .. } => VOYAGES_ENTROPY
     }
 }
 
@@ -56,7 +60,7 @@ pub fn expansion_entropy_new(choice: Option<ExpansionChoice>, seats: u64) -> u64
 pub fn expansion_entropy_move(choice: Option<ExpansionChoice>) -> u64 {
     let .Some(one) = choice else { return 8 }
     match one {
-        .Mareas { .. } => 8
+        .Mareas { .. } | .Voyages { .. } => 8
         .Caravanas { .. } => CARAVANAS_ENTROPY_MOVE
     }
 }
@@ -67,6 +71,7 @@ pub fn expansion_points_to_win(choice: Option<ExpansionChoice>) -> u32 {
     match one {
         .Mareas { scenario } => mareas_points_to_win(scenario)
         .Caravanas { scenario, variants } => caravanas_points_to_win(scenario, variants)
+        .Voyages { scenario } => voyages_points_to_win(scenario)
     }
 }
 
@@ -79,6 +84,31 @@ pub fn expansion_most_points(choice: Option<ExpansionChoice>) -> u32 {
         .Mareas { .. } => 40
         // Lanterns, standards and deliveries have no end of their own.
         .Caravanas { .. } => 1200
+        // 5 settlements, 4 wharves, and 3 points and a banner for each of 4 missions (R-VOY-75).
+        .Voyages { .. } => 29
+    }
+}
+
+/// Whether the game has the development cards, the longest road and the largest army of the base game.
+pub fn expansion_has_base_extras(choice: Option<ExpansionChoice>) -> bool { !(choice is .Some(one) && one is .Voyages { .. }) }
+
+/// Whether a game has this kind of building.
+pub fn expansion_has_piece(choice: Option<ExpansionChoice>, piece: Piece) -> bool {
+    let voyages = choice is .Some(one) && one is .Voyages { .. }
+    match piece {
+        .Settlement => true
+        .City => !voyages
+        .Wharf => voyages
+    }
+}
+
+/// Whether a board of this game can have such a hex. The sea and fairs are for boards of expansions, which look
+/// themselves at how many there are.
+pub fn expansion_has_hex(choice: Option<ExpansionChoice>, hex: HexContent) -> bool {
+    match hex {
+        .Uncharted | .Den { .. } | .Village { .. } | .Grove { .. } | .Infirmary => choice is .Some(one) && one is .Voyages { .. }
+        .Fog => choice is .Some(one) && one is .Mareas { .. }
+        _ => true
     }
 }
 
@@ -97,6 +127,7 @@ pub fn expansion_setup(choice: ExpansionChoice, config: Config, mut chance: Chan
     match choice {
         .Mareas { scenario } => mareas_setup(scenario, config, mut chance)
         .Caravanas { scenario, variants } => caravanas_setup(scenario, variants, config, mut chance)
+        .Voyages { scenario } => voyages_setup(scenario, config, mut chance)
     }
 }
 
@@ -112,6 +143,10 @@ pub fn expansion_check(view: SeatView, move_: ExpansionMove) fails { Refusal } {
             mareas_check(view, one)?
         }
         .Caravanas { move_: one } => caravanas_check(view, one)?
+        .Voyages { move_: one } => {
+            let .Voyages { game } = part else { fail Refusal { code: .MalformedMove, rule: "O-MOVE-1" } }
+            voyages_check(view, game, one)?
+        }
     }
 }
 
@@ -120,6 +155,7 @@ pub fn expansion_apply(mut s: Step, move_: ExpansionMove) {
     match move_ {
         .Mareas { move_: one } => mareas_apply(mut s, one)
         .Caravanas { move_: one } => caravanas_apply(mut s, one)
+        .Voyages { move_: one } => voyages_apply(mut s, one)
     }
 }
 
@@ -129,6 +165,7 @@ pub fn expansion_candidates(view: SeatView) -> Vec<Move> {
     match part {
         .Mareas { .. } => [.Expansion(.Mareas(one)) for one in mareas_candidates(view)]
         .Caravanas { .. } => [.Expansion(.Caravanas(one)) for one in caravanas_candidates(view)]
+        .Voyages { game } => [.Expansion(.Voyages(one)) for one in voyages_candidates(view, game)]
     }
 }
 
@@ -138,6 +175,7 @@ pub fn expansion_worth(view: SeatView, move_: ExpansionMove) -> u32 {
     match move_ {
         .Mareas { move_: one } => mareas_worth(view, one)
         .Caravanas { move_: one } => caravanas_worth(view, one)
+        .Voyages { move_: one } => if view.public.expansion is .Some(part) && part is .Voyages { game } { voyages_worth(view, game, one) } else { 0 }
     }
 }
 
@@ -149,6 +187,7 @@ pub fn expansion_view(state: State) -> Option<ExpansionView> {
     match part {
         .Mareas { .. } => .Some(mareas_view(state.tide()))
         .Caravanas { .. } => if state.caravanas() is .Some(own) { .Some(caravanas_view(own)) } else { .None }
+        .Voyages { game, .. } => .Some(.Voyages(game.clone()))
     }
 }
 
@@ -156,6 +195,7 @@ pub fn expansion_view_phase(phase: ExpansionPhase) -> ExpansionViewPhase {
     match phase {
         .Mareas { phase: one } => .Mareas(one.clone())
         .Caravanas { phase: one } => .Caravanas(caravanas_view_phase(one))
+        .Voyages { phase: one } => .Voyages(one.clone())
     }
 }
 
@@ -164,6 +204,7 @@ pub fn expansion_must_act(phase: ExpansionPhase, turn: Turn) -> Vec<u8> {
     match phase {
         .Mareas { phase: one } => mareas_must_act(one, turn)
         .Caravanas { phase: one } => caravanas_must_act(one, turn)
+        .Voyages { .. } => [turn.active]
     }
 }
 
@@ -173,6 +214,7 @@ pub fn expansion_points(state: State, seat: u8) -> u32 {
     match part {
         .Mareas { .. } => mareas_points(state, seat)
         .Caravanas { .. } => if state.caravanas() is .Some(own) { caravanas_points(state, own, seat) } else { 0 }
+        .Voyages { game, .. } => voyages_points(game, seat)
     }
 }
 
@@ -183,6 +225,7 @@ pub fn ExpansionState.takes_edge(part: ExpansionState, edges: u64, edge: u8) -> 
     match part {
         .Mareas { ships, .. } => ships[edge].is_some()
         .Caravanas { table, .. } => caravanas_takes_edge(table is .RiverMills { .. }, edges, edge)
+        .Voyages { .. } => false
     }
 }
 
@@ -190,6 +233,7 @@ pub fn ExpansionView.takes_edge(part: ExpansionView, edges: u64, edge: u8) -> bo
     match part {
         .Mareas { ships, .. } => ships[edge].is_some()
         .Caravanas { table, .. } => caravanas_takes_edge(table is .RiverMills { .. }, edges, edge)
+        .Voyages { .. } => false
     }
 }
 
@@ -197,7 +241,7 @@ pub fn ExpansionView.takes_edge(part: ExpansionView, edges: u64, edge: u8) -> bo
 pub fn PublicView.takes_corner(all: PublicView, corner: u8) -> bool {
     let .Some(part) = all.expansion else { return false }
     match part {
-        .Mareas { .. } => false
+        .Mareas { .. } | .Voyages { .. } => false
         .Caravanas { table, .. } => caravanas_takes_corner(table is .Workshops { .. }, all.buildings.len(), corner)
     }
 }
@@ -206,7 +250,7 @@ pub fn PublicView.takes_corner(all: PublicView, corner: u8) -> bool {
 pub fn expansion_dice(mut s: Step) -> [u8; 2] {
     let .Some(part) = s.state.expansion else { return s.chance.dice() }
     match part {
-        .Mareas { .. } => s.chance.dice()
+        .Mareas { .. } | .Voyages { .. } => s.chance.dice()
         .Caravanas { .. } => chronicles_dice(mut s)
     }
 }
@@ -257,6 +301,7 @@ pub fn ExpansionView.leads_to(part: ExpansionView, seat: u8, corner: u8) -> bool
     match part {
         .Mareas { ships, .. } => corner_on_own_road(ships, seat, corner)
         .Caravanas { .. } => false
+        .Voyages { .. } => false
     }
 }
 
@@ -301,13 +346,50 @@ pub fn expansion_after_move(mut s: Step, move_: Move, in_turn: bool) {
     }
 }
 
+/// The checks of a move of the base game that the expansion does in another way.
+pub fn expansion_replaces_checks(view: SeatView, move_: Move) -> Option<Checks> {
+    if view.public.expansion is .Some(part) && part is .Voyages { .. } { voyages_replaces_checks(view, move_) } else { .None }
+}
+
+/// Carries out such a move. False leaves it to the base game.
+pub fn expansion_replaces(mut s: Step, move_: Move) -> bool {
+    if s.state.expansion is .Some(part) && part is .Voyages { .. } { voyages_replaces(mut s, move_) } else { false }
+}
+
+/// Whether a phase of the expansion can end the turn.
+pub fn expansion_may_end_turn(phase: ViewPhase) -> bool { phase is .Expansion { phase: inner, .. } && inner is .Voyages { phase: one } && one is .Voyage { .. } }
+
+/// The dice of a turn that ends in a phase of the expansion.
+pub fn expansion_phase_dice(phase: Phase) -> Option<[u8; 2]> {
+    if phase is .Expansion { phase: inner, .. } && inner is .Voyages { phase: one } && one is .Voyage { dice, .. } { .Some(dice) } else { .None }
+}
+
+/// Before every turn, and before the second part of a paired one.
+pub fn expansion_turn_starts(mut s: Step) {
+    if s.state.expansion is .Some(part) && part is .Voyages { .. } { voyages_turn_starts(mut s) }
+}
+
+/// What follows the discards of a 7, if it is not the robber.
+pub fn expansion_after_discards(state: State, turn: Turn, dice: [u8; 2]) -> Option<Phase> {
+    if state.expansion is .Some(part) && part is .Voyages { game, .. } { .Some(voyages_after_discards(game, turn, dice)) } else { .None }
+}
+
+/// The rates of the supply, if they do not come from ports.
+pub fn expansion_rates(state: State) -> Option<TradeRates> {
+    if state.expansion is .Some(part) && part is .Voyages { .. } { .Some(TradeRates { by: [[VOYAGES_RATE], [VOYAGES_RATE], [VOYAGES_RATE], [VOYAGES_RATE], [VOYAGES_RATE]] }) } else { .None }
+}
+
 /// After the hexes with this number paid. An expansion that has more to do before `main` sets its own phase and
 /// answers true.
-pub fn expansion_after_production(mut s: Step, turn: Turn, dice: [u8; 2]) -> bool {
+pub fn expansion_after_production(mut s: Step, turn: Turn, dice: [u8; 2], paid: [ResourceCounts; 6]) -> bool {
     let .Some(part) = s.state.expansion else { return false }
     match part {
         .Mareas { .. } => mareas_fairs(mut s, turn, dice)
         .Caravanas { .. } => caravanas_after_production(mut s, turn, dice)
+        .Voyages { .. } => {
+            voyages_console(mut s, paid)
+            false
+        }
     }
 }
 
@@ -319,6 +401,7 @@ pub fn expansion_bot(view: SeatView, style: BotStyle, mut luck: BotLuck) -> Opti
     match part {
         .Mareas { .. } => mareas_bot(view, style, mut luck)
         .Caravanas { .. } => caravan_bot(view, style)
+        .Voyages { game } => voyages_bot(view, game, style, mut luck)
     }
 }
 
@@ -327,7 +410,7 @@ pub fn expansion_bot_paths(view: SeatView, b: BotSight, seat: u8, own: bool) -> 
     let .Some(part) = view.public.expansion else { return .None }
     match part {
         .Mareas { .. } => .Some(mareas_bot_paths(view, b, seat, own))
-        .Caravanas { .. } => .None
+        .Caravanas { .. } | .Voyages { .. } => .None
     }
 }
 
@@ -336,7 +419,7 @@ pub fn expansion_bot_sight(view: SeatView, mut b: BotSight) {
     let .Some(part) = view.public.expansion else { return }
     match part {
         .Mareas { .. } => mareas_bot_sight(view, mut b)
-        .Caravanas { .. } => {}
+        .Caravanas { .. } | .Voyages { .. } => {}
     }
 }
 
@@ -345,7 +428,7 @@ pub fn expansion_ships_left(view: SeatView) -> u8 {
     let .Some(part) = view.public.expansion else { return 0 }
     match part {
         .Mareas { ships, .. } => MAREAS_SHIPS - mareas_ships_built(ships, view.seat)
-        .Caravanas { .. } => 0
+        .Caravanas { .. } | .Voyages { .. } => 0
     }
 }
 
@@ -353,11 +436,21 @@ pub fn expansion_ships_left(view: SeatView) -> u8 {
 pub fn expansion_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
     if view.public.caravanas() is .Some(own) { return caravan_goals(b, view, own) }
     if view.public.expansion is .Some(part) && part is .Mareas { .. } { return mareas_bot_goals(b, view) }
+    if view.public.expansion is .Some(part) && part is .Voyages { game } { return voyages_goals(b, view, game) }
     []
 }
 
 /// What the moves of the expansion cost, for the bot's offers.
-pub fn expansion_costs(all: PublicView) -> Vec<ResourceCounts> { if all.caravanas() is .Some(own) { caravan_costs(own.table) } else { [] } }
+pub fn expansion_costs(all: PublicView) -> Vec<ResourceCounts> {
+    if all.caravanas() is .Some(own) { return caravan_costs(own.table) }
+    if all.expansion is .Some(part) && part is .Voyages { .. } { voyages_costs() } else { [] }
+}
+
+/// Whether the bot may think of a building on this corner of the land.
+pub fn expansion_bot_site(all: PublicView, corner: u8) -> bool {
+    let first = all.phase is .SetupSettlement { round: 1, .. } && all.expansion is .Some(part) && part is .Voyages { .. }
+    !first || voyages_corner_at_sea(all.board.hexes, corner)
+}
 
 // ---- Soundness (core/soundness.blood) ----
 
@@ -365,7 +458,7 @@ pub fn expansion_costs(all: PublicView) -> Vec<ResourceCounts> { if all.caravana
 pub fn expansion_has_own_board(choice: Option<ExpansionChoice>) -> bool {
     let .Some(one) = choice else { return false }
     match one {
-        .Mareas { .. } => true
+        .Mareas { .. } | .Voyages { .. } => true
         .Caravanas { .. } => false
     }
 }
@@ -378,6 +471,7 @@ pub fn expansion_board_is_sound(choice: ExpansionChoice, board: Board, seats: u6
     match choice {
         .Mareas { scenario } => mareas_board_is_sound(scenario, board, seats)
         .Caravanas { .. } => true
+        .Voyages { .. } => voyages_board_is_sound(board, seats)
     }
 }
 
@@ -395,6 +489,7 @@ pub fn expansion_state_is_sound(state: State) -> bool {
             phase is .Mareas { phase: one } && mareas_phase_is_sound(one, tide, now.active, seats, state.supply.is_empty())
         }
         .Caravanas { .. } => caravanas_state_is_sound(state)
+        .Voyages { game, hidden } => voyages_game_is_sound(game, state.board.hexes, state.players.len()) && voyages_hidden_is_sound(hidden, state.board.hexes, state.players.len()) && voyages_state_phase_is_sound(state.phase, game)
     }
 }
 
@@ -411,5 +506,6 @@ pub fn expansion_view_is_sound(all: PublicView) -> bool {
             phase is .Mareas { phase: one } && mareas_phase_is_sound(one, tide, now.active, seats, all.supply.by == [.None; 5])
         }
         .Caravanas { .. } => caravanas_view_is_sound(all)
+        .Voyages { game } => voyages_game_is_sound(game, all.board.hexes, all.players.len()) && voyages_view_phase_is_sound(all.phase, game)
     }
 }

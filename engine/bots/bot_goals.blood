@@ -22,7 +22,8 @@ pub fn bot_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
     sites.sort_by_key(|g| 0 - g.value * 12 / (12 + g.roads.to_i64() * 4))
     sites.truncate(BOT_SITES)
     let cities: Vec<BotGoal> = []
-    if me.cities_left > 0 {
+    let extras = expansion_has_base_extras(view.public.choice())
+    if me.cities_left > 0 && extras {
         for corner in 0..corners_on(b.frame) {
             if b.buildings[corner] != .Some(Building { seat: b.seat, piece: .Settlement }) { continue }
             let city = bot_goal_city(b, corner, speed)
@@ -42,7 +43,7 @@ pub fn bot_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
         }
     }
     // A city on a settlement still to be built.
-    if me.cities_left > 0 && !b.style.beginner {
+    if me.cities_left > 0 && extras && !b.style.beginner {
         for i in 0..std.num.min(sites.len(), 2) {
             if sites[i].aim is .Settlement { corner } {
                 let city = bot_goal_city(b, corner, speed)
@@ -53,7 +54,7 @@ pub fn bot_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
     }
     for city in cities { goals.push(city) }
     if view.public.deck_cards > 0 { goals.push(bot_goal_development(b, view)) }
-    if !b.style.beginner && bot_route_goal(b, view) is .Some(route) { goals.push(route) }
+    if extras && !b.style.beginner && bot_route_goal(b, view) is .Some(route) { goals.push(route) }
     for goal in expansion_goals(b, view) { goals.push(goal) }
     if b.style.beginner {
         // A beginner has favourites.
@@ -62,10 +63,10 @@ pub fn bot_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
     goals
 }
 
-priv fn bot_patience(b: BotSight) -> i64 { std.num.clamp(b.horizon / 3, b.style.patience_low, b.style.patience_high) }
+pub fn bot_patience(b: BotSight) -> i64 { std.num.clamp(b.horizon / 3, b.style.patience_low, b.style.patience_high) }
 
 /// What more income is worth until the end of the game.
-priv fn bot_growth(b: BotSight, corner: u8, speed: i64) -> i64 {
+pub fn bot_growth(b: BotSight, corner: u8, speed: i64) -> i64 {
     let side = b.sides[b.seat]
     for i in 0..5u64 { side.income[i] += b.yields[corner][i] }
     let faster = bot_speed(side.income, bot_better_rates(side.rates, b.ports[corner])) - speed

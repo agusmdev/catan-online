@@ -1,0 +1,7 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "voyages",
+    "event": {"type": "wharf_built", "seat": 1, "corner": 110, "source": "purchase"}
+  }
+}

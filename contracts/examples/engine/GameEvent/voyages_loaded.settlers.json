@@ -1,0 +1,7 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "voyages",
+    "event": {"type": "loaded", "seat": 0, "ship": 0, "cargo": {"type": "settlers"}}
+  }
+}

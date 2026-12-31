@@ -9,13 +9,13 @@ pub fn production_roll(mut s: Step) {
     let total = dice[0] + dice[1]
     if total == 7 { return robber_seven(mut s, dice) }
     expansion_before_production(mut s, dice)
-    production_pay(mut s, total)
-    if expansion_after_production(mut s, turn, dice) { return }
+    let paid = production_pay(mut s, total)
+    if expansion_after_production(mut s, turn, dice, paid) { return }
     s.state.phase = .Main { turn, dice, trade: Trade.none() }
 }
 
 /// Everyone gets the cards of the hexes with this number, as far as the supply allows (R-PROD-2 to R-PROD-7).
-priv fn production_pay(mut s: Step, number: u8) {
+priv fn production_pay(mut s: Step, number: u8) -> [ResourceCounts; 6] {
     let (hexes, due) = production_due(s.state, number)
     let paid: [ResourceCounts; 6] = [NO_CARDS; 6]
     let shortages: Vec<Shortage> = []
@@ -44,6 +44,7 @@ priv fn production_pay(mut s: Step, number: u8) {
         gains.push(Gain { seat, cards: paid[seat] })
     }
     s.log.tell(.ResourcesProduced { hexes, gains, shortages })
+    paid
 }
 
 /// The hexes that produce, ascending, and what each seat is due from them before looking at the supply (R-PROD-2,

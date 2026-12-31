@@ -86,8 +86,8 @@ export type PlayableCard = (typeof PLAYABLE_CARD_VALUES)[number]
 export const AWARD_VALUES = ['longest_road', 'largest_army'] as const
 export type Award = (typeof AWARD_VALUES)[number]
 
-/** A building (rules.md section 2). */
-export const PIECE_VALUES = ['settlement', 'city'] as const
+/** A building (rules.md section 2). Only Voyages has the wharf, in place of the city (R-VOY-1). */
+export const PIECE_VALUES = ['settlement', 'city', 'wharf'] as const
 export type Piece = (typeof PIECE_VALUES)[number]
 
 /** What everyone may know of a supply stack (O-VIEW-3). */
@@ -1124,11 +1124,36 @@ export interface CaravanasEvents {
   event: CaravanasEvent
 }
 
+/** The map, the missions and the goal of a game of Voyages (R-VOY-10). */
+export const VOYAGES_SCENARIO_VALUES = [
+  'first_light',
+  'watchfires',
+  'moon_gardens',
+  'four_hearths',
+  'whole_horizon',
+] as const
+export type VoyagesScenario = (typeof VOYAGES_SCENARIO_VALUES)[number]
+
+/** A mission (R-VOY-50). */
+export const VOYAGES_MISSION_VALUES = ['charts', 'dens', 'blooms', 'trust'] as const
+export type VoyagesMission = (typeof VOYAGES_MISSION_VALUES)[number]
+
+/** One of the four peoples of the islands (R-VOY-60). */
+export const VOYAGES_PEOPLE_VALUES = ['nerevi', 'oskani', 'veluma', 'tirrun'] as const
+export type VoyagesPeople = (typeof VOYAGES_PEOPLE_VALUES)[number]
+
+/** The game is played with Voyages. */
+export interface VoyagesChoice {
+  type: 'voyages'
+  /** R-VOY-10. */
+  scenario: VoyagesScenario
+}
+
 /**
  * Which expansion a game uses, with the options of that expansion. A game has one or none
  * (O-EXP-1).
  */
-export type ExpansionChoice = MareasChoice | CaravanasChoice
+export type ExpansionChoice = MareasChoice | CaravanasChoice | VoyagesChoice
 
 /**
  * Secret random bytes as lower case hex: 192 for 3 or 4 players, 416 for 5 or 6 (O-RAND-1,
@@ -1177,8 +1202,60 @@ export interface FogHex {
   type: 'fog'
 }
 
+/**
+ * A hex nobody has seen. What lies there is known to the server alone (O-VOY-1). Only Voyages
+ * has it.
+ */
+export interface UnchartedHex {
+  type: 'uncharted'
+}
+
+/** A den of raiders (R-VOY-55). Only Voyages has it. */
+export interface DenHex {
+  type: 'den'
+  /** Its terrain once it falls. */
+  terrain: ResourceTerrain
+  /** Its disc once it falls. */
+  number: DiscNumber
+  /** Crews that make it fall (R-VOY-57). */
+  strength: number
+  /** Crews there, indexed by seat (R-VOY-56). Seats that are not in the game have 0. */
+  crews: number[]
+}
+
+/** A village of one of the peoples (R-VOY-60). Only Voyages has it. */
+export interface VillageHex {
+  type: 'village'
+  /** Who lives there. */
+  people: VoyagesPeople
+  /** What it asks for (R-VOY-61). */
+  wants: Resource
+}
+
+/** A garden of moonblooms (R-VOY-70). Only Voyages has it. */
+export interface GroveHex {
+  type: 'grove'
+  /** Blooms left. */
+  blooms: number
+}
+
+/** Where moonblooms are delivered (R-VOY-72). Only Voyages has it. */
+export interface InfirmaryHex {
+  type: 'infirmary'
+}
+
 /** What lies on one hex. */
-export type HexContent = LandHex | DesertHex | SeaHex | FairHex | FogHex
+export type HexContent =
+  | LandHex
+  | DesertHex
+  | SeaHex
+  | FairHex
+  | FogHex
+  | UnchartedHex
+  | DenHex
+  | VillageHex
+  | GroveHex
+  | InfirmaryHex
 
 /** 3 cards of any one resource for 1 (R-TRADE-9). */
 export interface ThreeToOnePort {
@@ -1418,11 +1495,64 @@ export interface MareasPhases {
   phase: MareasPhase
 }
 
+/** After a 7 the active player moves a raider (R-VOY-25). */
+export interface VoyagesPhaseMoveRaider {
+  type: 'move_raider'
+  /** The roll of this turn. */
+  dice: Dice
+}
+
+/** The active player chooses whom the raider robs (R-VOY-27). */
+export interface VoyagesPhaseRaid {
+  type: 'raid'
+  /** The roll of this turn. */
+  dice: Dice
+  /** The opponents to choose from, ascending. */
+  targets: Seat[]
+}
+
+/** What a ship can still do in this voyage. */
+export interface VoyagesSailing {
+  /** Movement left (R-VOY-40). */
+  movement: number
+  /** Whether it had a fair wind (R-VOY-44). */
+  fair_wind: boolean
+  /** Whether it chased a raider (R-VOY-47). */
+  chased: boolean
+  /**
+   * Whether it charted something or failed in a chase, so that it cannot sail on (R-VOY-43,
+   * R-VOY-47).
+   */
+  stopped: boolean
+}
+
+/** The active player's ships sail (R-VOY-40). */
+export interface VoyagesPhaseVoyage {
+  type: 'voyage'
+  /** The roll of this turn. */
+  dice: Dice
+  /** One for each ship of the active player. */
+  ships: VoyagesSailing[]
+}
+
+/**
+ * What a game of Voyages waits for, beyond the phases of the base game. The active player acts
+ * in all of them.
+ */
+export type VoyagesPhase = VoyagesPhaseMoveRaider | VoyagesPhaseRaid | VoyagesPhaseVoyage
+
+/** A phase of Voyages. */
+export interface VoyagesPhases {
+  type: 'voyages'
+  /** Which one. */
+  phase: VoyagesPhase
+}
+
 /** A phase that belongs to an expansion, in the state. Audience: `server`. */
-export type ExpansionPhase = MareasPhases | CaravanasPhases
+export type ExpansionPhase = MareasPhases | CaravanasPhases | VoyagesPhases
 
 /** A phase that belongs to an expansion, in a view. Audience: `everyone`. */
-export type ExpansionViewPhase = MareasPhases | CaravanasViewPhases
+export type ExpansionViewPhase = MareasPhases | CaravanasViewPhases | VoyagesPhases
 
 /** A discard that is still owed. */
 export interface DiscardOwed {
@@ -1722,11 +1852,128 @@ export interface MareasView {
   points_to_win: number
 }
 
+/** Settlers: 2 holds. */
+export interface CargoSettlers {
+  type: 'settlers'
+}
+
+/** A crew: 1 hold. */
+export interface CargoCrew {
+  type: 'crew'
+}
+
+/** A crate of 2 cards of one resource: 1 hold. */
+export interface CargoCrate {
+  type: 'crate'
+  /** What is in it. */
+  resource: Resource
+}
+
+/** A moonbloom: 1 hold. */
+export interface CargoBloom {
+  type: 'bloom'
+}
+
+/** What a ship carries (R-VOY-3). */
+export type VoyagesCargo = CargoSettlers | CargoCrew | CargoCrate | CargoBloom
+
+/** What a player can load at a wharf (R-VOY-35). */
+export type VoyagesGoods = CargoSettlers | CargoCrew | CargoCrate
+
+/** A ship. Its number is its place in the list of its owner. */
+export interface VoyagesShip {
+  /** Where it is. */
+  hex: Hex
+  /** In the order in which it came on board. */
+  cargo: VoyagesCargo[]
+}
+
+/** Steps in each mission (R-VOY-50). */
+export interface VoyagesSteps {
+  /** Steps in `charts`. */
+  charts: number
+  /** Steps in `dens`. */
+  dens: number
+  /** Steps in `blooms`. */
+  blooms: number
+  /** Steps in `trust`. */
+  trust: number
+}
+
+/** Crates given to each people. One or more makes the player their friend (R-VOY-63). */
+export interface VoyagesCrates {
+  /** Given to the Nerevi. */
+  nerevi: number
+  /** Given to the Oskani. */
+  oskani: number
+  /** Given to the Veluma. */
+  veluma: number
+  /** Given to the Tirrun. */
+  tirrun: number
+}
+
+/** Who has the banner of each mission, or null (R-VOY-51). */
+export interface VoyagesBanners {
+  /** Its holder. */
+  charts: Seat | null
+  /** Its holder. */
+  dens: Seat | null
+  /** Its holder. */
+  blooms: Seat | null
+  /** Its holder. */
+  trust: Seat | null
+}
+
+/** What a player has in Voyages. All of it is public (O-VOY-2). */
+export interface VoyagesPlayer {
+  /** R-VOY-3. */
+  silver: number
+  /** In the order in which they were built. */
+  ships: VoyagesShip[]
+  steps: VoyagesSteps
+  crates: VoyagesCrates
+}
+
+/** What Voyages adds to a game and everyone sees. */
+export interface VoyagesGame {
+  /** R-VOY-10. */
+  scenario: VoyagesScenario
+  /** Indexed by seat. */
+  players: VoyagesPlayer[]
+  banners: VoyagesBanners
+  /**
+   * Where each raider is, or null while it hides (R-VOY-15). Empty in a scenario without
+   * raiders.
+   */
+  raiders: (Hex | null)[]
+  /** Cards that the active player bought with silver in this turn (R-VOY-37). */
+  cards_bought: number
+}
+
+/**
+ * What lies on the uncharted hexes: indexed by hex number, and null for the others. Hidden from
+ * everyone (O-VOY-1). Audience: `server`.
+ */
+export type VoyagesHidden = (HexContent | null)[]
+
+/** The part of the state that belongs to Voyages. Audience: `server`. */
+export interface VoyagesState {
+  type: 'voyages'
+  game: VoyagesGame
+  hidden: VoyagesHidden
+}
+
+/** The part of the view that belongs to Voyages. Audience: `everyone`. */
+export interface VoyagesView {
+  type: 'voyages'
+  game: VoyagesGame
+}
+
 /** The part of the state that belongs to the expansion. Audience: `server`. */
-export type ExpansionState = MareasState | CaravanasState
+export type ExpansionState = MareasState | CaravanasState | VoyagesState
 
 /** The part of the view that belongs to the expansion. Audience: `everyone`. */
-export type ExpansionView = MareasView | CaravanasView
+export type ExpansionView = MareasView | CaravanasView | VoyagesView
 
 /**
  * The whole game. It holds hidden cards and the deck: it never leaves the server. Send `View`
@@ -2170,8 +2417,170 @@ export interface MareasMoves {
   move: MareasMove
 }
 
+/** Setup, round 1: the first ship (R-VOY-13). */
+export interface VoyagesMovePlaceShip {
+  type: 'place_ship'
+  /** Where. */
+  hex: Hex
+}
+
+/** Turn an own settlement into a wharf (R-VOY-32). */
+export interface VoyagesMoveBuildWharf {
+  type: 'build_wharf'
+  /** Where. */
+  corner: Corner
+}
+
+/** Build a ship (R-VOY-33). */
+export interface VoyagesMoveBuildShip {
+  type: 'build_ship'
+  /** Where. */
+  hex: Hex
+}
+
+/** Pay for cargo and load it (R-VOY-35). */
+export interface VoyagesMoveLoad {
+  type: 'load'
+  /** Number of the ship among those of the player. */
+  ship: number
+  /** What. */
+  cargo: VoyagesGoods
+}
+
+/** Throw cargo away (R-VOY-36). */
+export interface VoyagesMoveThrowAway {
+  type: 'throw_away'
+  /** Number of the ship among those of the player. */
+  ship: number
+  /** What. */
+  cargo: VoyagesCargo
+}
+
+/** Buy a card with silver (R-VOY-37). */
+export interface VoyagesMoveBuyCard {
+  type: 'buy_card'
+  /** Which. */
+  resource: Resource
+}
+
+/** End building and start the voyage (R-VOY-20). */
+export interface VoyagesMoveSetSail {
+  type: 'set_sail'
+}
+
+/** Sail to a hex by a shortest way (R-VOY-41). */
+export interface VoyagesMoveSail {
+  type: 'sail'
+  /** Number of the ship among those of the player. */
+  ship: number
+  /** Where it ends. */
+  hex: Hex
+}
+
+/** Buy movement with silver (R-VOY-44). */
+export interface VoyagesMoveFairWind {
+  type: 'fair_wind'
+  /** Number of the ship among those of the player. */
+  ship: number
+}
+
+/** Found a settlement with settlers (R-VOY-46). */
+export interface VoyagesMoveFound {
+  type: 'found'
+  /** Number of the ship among those of the player. */
+  ship: number
+  /** Where. */
+  corner: Corner
+}
+
+/** Land a crew at a den (R-VOY-56). */
+export interface VoyagesMoveLandCrew {
+  type: 'land_crew'
+  /** Number of the ship among those of the player. */
+  ship: number
+  /** The den. */
+  hex: Hex
+}
+
+/** Give a village the crate it asks for (R-VOY-62). */
+export interface VoyagesMoveGiveCrate {
+  type: 'give_crate'
+  /** Number of the ship among those of the player. */
+  ship: number
+  /** The village. */
+  hex: Hex
+}
+
+/** Pick a moonbloom (R-VOY-71). */
+export interface VoyagesMovePickBloom {
+  type: 'pick_bloom'
+  /** Number of the ship among those of the player. */
+  ship: number
+  /** The grove. */
+  hex: Hex
+}
+
+/** Deliver a moonbloom to the infirmary (R-VOY-72). */
+export interface VoyagesMoveDeliverBloom {
+  type: 'deliver_bloom'
+  /** Number of the ship among those of the player. */
+  ship: number
+}
+
+/** Chase a raider (R-VOY-47). */
+export interface VoyagesMoveChase {
+  type: 'chase'
+  /** Number of the ship among those of the player. */
+  ship: number
+  /** Which raider. */
+  raider: number
+}
+
+/** Move a raider after a 7 (R-VOY-26). */
+export interface VoyagesMoveMoveRaider {
+  type: 'move_raider'
+  /** Which raider. */
+  raider: number
+  /** Where. */
+  hex: Hex
+}
+
+/** Choose whom the raider robs (R-VOY-27). */
+export interface VoyagesMoveRaid {
+  type: 'raid'
+  /** Whom. */
+  seat: Seat
+}
+
+/** Every move that Voyages adds. */
+export type VoyagesMove =
+  | VoyagesMovePlaceShip
+  | VoyagesMoveBuildWharf
+  | VoyagesMoveBuildShip
+  | VoyagesMoveLoad
+  | VoyagesMoveThrowAway
+  | VoyagesMoveBuyCard
+  | VoyagesMoveSetSail
+  | VoyagesMoveSail
+  | VoyagesMoveFairWind
+  | VoyagesMoveFound
+  | VoyagesMoveLandCrew
+  | VoyagesMoveGiveCrate
+  | VoyagesMovePickBloom
+  | VoyagesMoveDeliverBloom
+  | VoyagesMoveChase
+  | VoyagesMoveMoveRaider
+  | VoyagesMoveRaid
+
+/** A move of Voyages. */
+export interface VoyagesMoves {
+  type: 'voyages'
+  /** Which one. */
+  move: VoyagesMove
+}
+
 /** A move that belongs to an expansion. */
-export type ExpansionMove = MareasMoves | CaravanasMoves
+export type ExpansionMove = MareasMoves | CaravanasMoves | VoyagesMoves
 
 /**
  * A move of the expansion of this game (O-EXP-3). In a game without that expansion it is
@@ -2274,7 +2683,7 @@ export interface EventResourcesProduced {
   type: 'resources_produced'
   /**
    * Hexes that produce: those with the number and no robber, ascending. At most 2, or 3 on the
-   * large board (R-BIG-2).
+   * large board (R-BIG-2). The maps of Voyages have up to 6 with one number (R-VOY-11).
    */
   hexes: Hex[]
   /** Cards actually received, ascending by seat; players who receive nothing are not listed. */
@@ -2660,8 +3069,280 @@ export interface MareasEvents {
   event: MareasEvent
 }
 
+/** Where a piece comes from: free in setup, or bought. */
+export const VOYAGES_SOURCE_VALUES = ['setup', 'purchase'] as const
+export type VoyagesSource = (typeof VOYAGES_SOURCE_VALUES)[number]
+
+/** One hex that was turned over. */
+export interface VoyagesCharted {
+  /** Which. */
+  hex: Hex
+  /** What lies there. */
+  content: HexContent
+}
+
+/** Steps that a player won at a den. */
+export interface VoyagesStepsWon {
+  /** Who. */
+  seat: Seat
+  /** How many (R-VOY-57). */
+  steps: number
+}
+
+/** Silver that a player got. */
+export interface VoyagesSilver {
+  /** Who. */
+  seat: Seat
+  /** How much. */
+  silver: number
+}
+
+/** A wharf was built, or placed in setup. Audience: `everyone`. */
+export interface VoyagesEventWharfBuilt {
+  type: 'wharf_built'
+  /** Who. */
+  seat: Seat
+  /** Where. */
+  corner: Corner
+  /** Free in setup, or bought. */
+  source: VoyagesSource
+}
+
+/** A ship was built, or placed in setup. Audience: `everyone`. */
+export interface VoyagesEventShipBuilt {
+  type: 'ship_built'
+  /** Who. */
+  seat: Seat
+  /** Number of the ship among those of the player. */
+  ship: number
+  /** Where. */
+  hex: Hex
+  /** Free in setup, or bought. */
+  source: VoyagesSource
+}
+
+/** A roll gave these players nothing, so they got silver (R-VOY-24). Audience: `everyone`. */
+export interface VoyagesEventSilverPaid {
+  type: 'silver_paid'
+  /** Ascending by seat. */
+  paid: VoyagesSilver[]
+}
+
+/** A card was bought with silver. Audience: `everyone`. */
+export interface VoyagesEventCardBought {
+  type: 'card_bought'
+  /** Who. */
+  seat: Seat
+  /** Which. */
+  resource: Resource
+}
+
+/** Cargo was paid for and loaded. Audience: `everyone`. */
+export interface VoyagesEventLoaded {
+  type: 'loaded'
+  /** Who. */
+  seat: Seat
+  /** Number of the ship among those of the player. */
+  ship: number
+  /** What. */
+  cargo: VoyagesGoods
+}
+
+/** Cargo was thrown away. Audience: `everyone`. */
+export interface VoyagesEventThrownAway {
+  type: 'thrown_away'
+  /** Who. */
+  seat: Seat
+  /** Number of the ship among those of the player. */
+  ship: number
+  /** What. */
+  cargo: VoyagesCargo
+}
+
+/** The voyage began. Audience: `everyone`. */
+export interface VoyagesEventSailSet {
+  type: 'sail_set'
+  /** Who. */
+  seat: Seat
+}
+
+/** A ship sailed. Audience: `everyone`. */
+export interface VoyagesEventSailed {
+  type: 'sailed'
+  /** Who. */
+  seat: Seat
+  /** Number of the ship among those of the player. */
+  ship: number
+  /** Every hex from the first to the last. */
+  way: Hex[]
+  /** Silver paid to a raider (R-VOY-45). */
+  toll: number
+}
+
+/** A ship charted hexes (R-VOY-43). Audience: `everyone`. */
+export interface VoyagesEventHexesCharted {
+  type: 'hexes_charted'
+  /** Who. */
+  seat: Seat
+  /** Number of the ship among those of the player. */
+  ship: number
+  /** In ascending order. */
+  hexes: VoyagesCharted[]
+  /** Silver won. */
+  silver: number
+}
+
+/** A ship got a fair wind. Audience: `everyone`. */
+export interface VoyagesEventWindBought {
+  type: 'wind_bought'
+  /** Who. */
+  seat: Seat
+  /** Number of the ship among those of the player. */
+  ship: number
+}
+
+/** Settlers founded a settlement. Audience: `everyone`. */
+export interface VoyagesEventFounded {
+  type: 'founded'
+  /** Who. */
+  seat: Seat
+  /** Number of the ship among those of the player. */
+  ship: number
+  /** Where. */
+  corner: Corner
+}
+
+/** A crew landed at a den. Audience: `everyone`. */
+export interface VoyagesEventCrewLanded {
+  type: 'crew_landed'
+  /** Who. */
+  seat: Seat
+  /** Number of the ship among those of the player. */
+  ship: number
+  /** The den. */
+  hex: Hex
+}
+
+/** A den fell (R-VOY-57). Audience: `everyone`. */
+export interface VoyagesEventDenFell {
+  type: 'den_fell'
+  /** Who. */
+  seat: Seat
+  /** Where. */
+  hex: Hex
+  /** Ascending by seat. */
+  winners: VoyagesStepsWon[]
+}
+
+/** A village got a crate. Audience: `everyone`. */
+export interface VoyagesEventCrateGiven {
+  type: 'crate_given'
+  /** Who. */
+  seat: Seat
+  /** Number of the ship among those of the player. */
+  ship: number
+  /** The village. */
+  hex: Hex
+  /** Whose. */
+  people: VoyagesPeople
+  /** Whether it was the first one, which makes them friends (R-VOY-63). */
+  befriended: boolean
+}
+
+/** A moonbloom was picked. Audience: `everyone`. */
+export interface VoyagesEventBloomPicked {
+  type: 'bloom_picked'
+  /** Who. */
+  seat: Seat
+  /** Number of the ship among those of the player. */
+  ship: number
+  /** The grove. */
+  hex: Hex
+}
+
+/** A moonbloom was delivered. Audience: `everyone`. */
+export interface VoyagesEventBloomDelivered {
+  type: 'bloom_delivered'
+  /** Who. */
+  seat: Seat
+  /** Number of the ship among those of the player. */
+  ship: number
+  /** Silver won. */
+  silver: number
+}
+
+/** A raider was moved. Audience: `everyone`. */
+export interface VoyagesEventRaiderMoved {
+  type: 'raider_moved'
+  /** Who. */
+  seat: Seat
+  /** Which raider. */
+  raider: number
+  /** Where it was, or null if it was hiding. */
+  origin: Hex | null
+  /** Where it is. */
+  hex: Hex
+}
+
+/** A ship chased a raider (R-VOY-47). Audience: `everyone`. */
+export interface VoyagesEventRaiderChased {
+  type: 'raider_chased'
+  /** Who. */
+  seat: Seat
+  /** Number of the ship among those of the player. */
+  ship: number
+  /** Which raider. */
+  raider: number
+  /** What was rolled. */
+  die: Die
+  /** With everything added. */
+  total: number
+  /** Whether it went into hiding. */
+  driven_off: boolean
+  /** Silver won. */
+  silver: number
+}
+
+/** A player took the banner of a mission (R-VOY-51). Audience: `everyone`. */
+export interface VoyagesEventBannerTaken {
+  type: 'banner_taken'
+  /** Who. */
+  seat: Seat
+  /** Which. */
+  mission: VoyagesMission
+}
+
+/** Every event that Voyages adds. A theft uses the events of the base game. Audience: `everyone`. */
+export type VoyagesEvent =
+  | VoyagesEventWharfBuilt
+  | VoyagesEventShipBuilt
+  | VoyagesEventSilverPaid
+  | VoyagesEventCardBought
+  | VoyagesEventLoaded
+  | VoyagesEventThrownAway
+  | VoyagesEventSailSet
+  | VoyagesEventSailed
+  | VoyagesEventHexesCharted
+  | VoyagesEventWindBought
+  | VoyagesEventFounded
+  | VoyagesEventCrewLanded
+  | VoyagesEventDenFell
+  | VoyagesEventCrateGiven
+  | VoyagesEventBloomPicked
+  | VoyagesEventBloomDelivered
+  | VoyagesEventRaiderMoved
+  | VoyagesEventRaiderChased
+  | VoyagesEventBannerTaken
+
+/** An event of Voyages. Audience: `everyone`. */
+export interface VoyagesEvents {
+  type: 'voyages'
+  /** What happened. */
+  event: VoyagesEvent
+}
+
 /** An event that belongs to an expansion, for everyone. Audience: `everyone`. */
-export type ExpansionEvent = MareasEvents | CaravanasEvents
+export type ExpansionEvent = MareasEvents | CaravanasEvents | VoyagesEvents
 
 /** Something of the expansion happened (O-EXP-3). Audience: `everyone`. */
 export interface EventExpansion {
@@ -3093,6 +3774,10 @@ export interface BoardFrames {
   mareas_small: number[]
   /** Mareas with 5 and 6 players (R-MAR-2). */
   mareas_large: number[]
+  /** Voyages with 3 and 4 players (R-VOY-10). */
+  voyages_small: number[]
+  /** Voyages with 5 and 6 players (R-VOY-10). */
+  voyages_large: number[]
 }
 
 /** Points that win each scenario of Mareas (R-MAR-1). */
@@ -3148,5 +3833,5 @@ export interface BoardData {
 
 /** contracts/board.json, embedded because the browser build cannot see that folder. */
 export const BOARD: BoardData = /* @__PURE__ */ JSON.parse(
-  '{"hexes":[{"hex":0,"x":3,"y":2,"corners":[0,4,8,12,7,3],"edges":[1,7,12,11,6,0],"neighbours":[null,1,4,3,null,null]},{"hex":1,"x":5,"y":2,"corners":[1,5,9,13,8,4],"edges":[3,8,14,13,7,2],"neighbours":[null,2,5,4,0,null]},{"hex":2,"x":7,"y":2,"corners":[2,6,10,14,9,5],"edges":[5,9,16,15,8,4],"neighbours":[null,null,6,5,1,null]},{"hex":3,"x":2,"y":5,"corners":[7,12,17,22,16,11],"edges":[11,19,25,24,18,10],"neighbours":[0,4,8,7,null,null]},{"hex":4,"x":4,"y":5,"corners":[8,13,18,23,17,12],"edges":[13,20,27,26,19,12],"neighbours":[1,5,9,8,3,0]},{"hex":5,"x":6,"y":5,"corners":[9,14,19,24,18,13],"edges":[15,21,29,28,20,14],"neighbours":[2,6,10,9,4,1]},{"hex":6,"x":8,"y":5,"corners":[10,15,20,25,19,14],"edges":[17,22,31,30,21,16],"neighbours":[null,null,11,10,5,2]},{"hex":7,"x":1,"y":8,"corners":[16,22,28,33,27,21],"edges":[24,34,40,39,33,23],"neighbours":[3,8,12,null,null,null]},{"hex":8,"x":3,"y":8,"corners":[17,23,29,34,28,22],"edges":[26,35,42,41,34,25],"neighbours":[4,9,13,12,7,3]},{"hex":9,"x":5,"y":8,"corners":[18,24,30,35,29,23],"edges":[28,36,44,43,35,27],"neighbours":[5,10,14,13,8,4]},{"hex":10,"x":7,"y":8,"corners":[19,25,31,36,30,24],"edges":[30,37,46,45,36,29],"neighbours":[6,11,15,14,9,5]},{"hex":11,"x":9,"y":8,"corners":[20,26,32,37,31,25],"edges":[32,38,48,47,37,31],"neighbours":[null,null,null,15,10,6]},{"hex":12,"x":2,"y":11,"corners":[28,34,39,43,38,33],"edges":[41,50,55,54,49,40],"neighbours":[8,13,16,null,null,7]},{"hex":13,"x":4,"y":11,"corners":[29,35,40,44,39,34],"edges":[43,51,57,56,50,42],"neighbours":[9,14,17,16,12,8]},{"hex":14,"x":6,"y":11,"corners":[30,36,41,45,40,35],"edges":[45,52,59,58,51,44],"neighbours":[10,15,18,17,13,9]},{"hex":15,"x":8,"y":11,"corners":[31,37,42,46,41,36],"edges":[47,53,61,60,52,46],"neighbours":[11,null,null,18,14,10]},{"hex":16,"x":3,"y":14,"corners":[39,44,48,51,47,43],"edges":[56,63,67,66,62,55],"neighbours":[13,17,null,null,null,12]},{"hex":17,"x":5,"y":14,"corners":[40,45,49,52,48,44],"edges":[58,64,69,68,63,57],"neighbours":[14,18,null,null,16,13]},{"hex":18,"x":7,"y":14,"corners":[41,46,50,53,49,45],"edges":[60,65,71,70,64,59],"neighbours":[15,null,null,null,17,14]}],"corners":[{"corner":0,"x":3,"y":0,"hexes":[0],"edges":[0,1],"neighbours":[3,4]},{"corner":1,"x":5,"y":0,"hexes":[1],"edges":[2,3],"neighbours":[4,5]},{"corner":2,"x":7,"y":0,"hexes":[2],"edges":[4,5],"neighbours":[5,6]},{"corner":3,"x":2,"y":1,"hexes":[0],"edges":[0,6],"neighbours":[0,7]},{"corner":4,"x":4,"y":1,"hexes":[0,1],"edges":[1,2,7],"neighbours":[0,1,8]},{"corner":5,"x":6,"y":1,"hexes":[1,2],"edges":[3,4,8],"neighbours":[1,2,9]},{"corner":6,"x":8,"y":1,"hexes":[2],"edges":[5,9],"neighbours":[2,10]},{"corner":7,"x":2,"y":3,"hexes":[0,3],"edges":[6,10,11],"neighbours":[3,11,12]},{"corner":8,"x":4,"y":3,"hexes":[0,1,4],"edges":[7,12,13],"neighbours":[4,12,13]},{"corner":9,"x":6,"y":3,"hexes":[1,2,5],"edges":[8,14,15],"neighbours":[5,13,14]},{"corner":10,"x":8,"y":3,"hexes":[2,6],"edges":[9,16,17],"neighbours":[6,14,15]},{"corner":11,"x":1,"y":4,"hexes":[3],"edges":[10,18],"neighbours":[7,16]},{"corner":12,"x":3,"y":4,"hexes":[0,3,4],"edges":[11,12,19],"neighbours":[7,8,17]},{"corner":13,"x":5,"y":4,"hexes":[1,4,5],"edges":[13,14,20],"neighbours":[8,9,18]},{"corner":14,"x":7,"y":4,"hexes":[2,5,6],"edges":[15,16,21],"neighbours":[9,10,19]},{"corner":15,"x":9,"y":4,"hexes":[6],"edges":[17,22],"neighbours":[10,20]},{"corner":16,"x":1,"y":6,"hexes":[3,7],"edges":[18,23,24],"neighbours":[11,21,22]},{"corner":17,"x":3,"y":6,"hexes":[3,4,8],"edges":[19,25,26],"neighbours":[12,22,23]},{"corner":18,"x":5,"y":6,"hexes":[4,5,9],"edges":[20,27,28],"neighbours":[13,23,24]},{"corner":19,"x":7,"y":6,"hexes":[5,6,10],"edges":[21,29,30],"neighbours":[14,24,25]},{"corner":20,"x":9,"y":6,"hexes":[6,11],"edges":[22,31,32],"neighbours":[15,25,26]},{"corner":21,"x":0,"y":7,"hexes":[7],"edges":[23,33],"neighbours":[16,27]},{"corner":22,"x":2,"y":7,"hexes":[3,7,8],"edges":[24,25,34],"neighbours":[16,17,28]},{"corner":23,"x":4,"y":7,"hexes":[4,8,9],"edges":[26,27,35],"neighbours":[17,18,29]},{"corner":24,"x":6,"y":7,"hexes":[5,9,10],"edges":[28,29,36],"neighbours":[18,19,30]},{"corner":25,"x":8,"y":7,"hexes":[6,10,11],"edges":[30,31,37],"neighbours":[19,20,31]},{"corner":26,"x":10,"y":7,"hexes":[11],"edges":[32,38],"neighbours":[20,32]},{"corner":27,"x":0,"y":9,"hexes":[7],"edges":[33,39],"neighbours":[21,33]},{"corner":28,"x":2,"y":9,"hexes":[7,8,12],"edges":[34,40,41],"neighbours":[22,33,34]},{"corner":29,"x":4,"y":9,"hexes":[8,9,13],"edges":[35,42,43],"neighbours":[23,34,35]},{"corner":30,"x":6,"y":9,"hexes":[9,10,14],"edges":[36,44,45],"neighbours":[24,35,36]},{"corner":31,"x":8,"y":9,"hexes":[10,11,15],"edges":[37,46,47],"neighbours":[25,36,37]},{"corner":32,"x":10,"y":9,"hexes":[11],"edges":[38,48],"neighbours":[26,37]},{"corner":33,"x":1,"y":10,"hexes":[7,12],"edges":[39,40,49],"neighbours":[27,28,38]},{"corner":34,"x":3,"y":10,"hexes":[8,12,13],"edges":[41,42,50],"neighbours":[28,29,39]},{"corner":35,"x":5,"y":10,"hexes":[9,13,14],"edges":[43,44,51],"neighbours":[29,30,40]},{"corner":36,"x":7,"y":10,"hexes":[10,14,15],"edges":[45,46,52],"neighbours":[30,31,41]},{"corner":37,"x":9,"y":10,"hexes":[11,15],"edges":[47,48,53],"neighbours":[31,32,42]},{"corner":38,"x":1,"y":12,"hexes":[12],"edges":[49,54],"neighbours":[33,43]},{"corner":39,"x":3,"y":12,"hexes":[12,13,16],"edges":[50,55,56],"neighbours":[34,43,44]},{"corner":40,"x":5,"y":12,"hexes":[13,14,17],"edges":[51,57,58],"neighbours":[35,44,45]},{"corner":41,"x":7,"y":12,"hexes":[14,15,18],"edges":[52,59,60],"neighbours":[36,45,46]},{"corner":42,"x":9,"y":12,"hexes":[15],"edges":[53,61],"neighbours":[37,46]},{"corner":43,"x":2,"y":13,"hexes":[12,16],"edges":[54,55,62],"neighbours":[38,39,47]},{"corner":44,"x":4,"y":13,"hexes":[13,16,17],"edges":[56,57,63],"neighbours":[39,40,48]},{"corner":45,"x":6,"y":13,"hexes":[14,17,18],"edges":[58,59,64],"neighbours":[40,41,49]},{"corner":46,"x":8,"y":13,"hexes":[15,18],"edges":[60,61,65],"neighbours":[41,42,50]},{"corner":47,"x":2,"y":15,"hexes":[16],"edges":[62,66],"neighbours":[43,51]},{"corner":48,"x":4,"y":15,"hexes":[16,17],"edges":[63,67,68],"neighbours":[44,51,52]},{"corner":49,"x":6,"y":15,"hexes":[17,18],"edges":[64,69,70],"neighbours":[45,52,53]},{"corner":50,"x":8,"y":15,"hexes":[18],"edges":[65,71],"neighbours":[46,53]},{"corner":51,"x":3,"y":16,"hexes":[16],"edges":[66,67],"neighbours":[47,48]},{"corner":52,"x":5,"y":16,"hexes":[17],"edges":[68,69],"neighbours":[48,49]},{"corner":53,"x":7,"y":16,"hexes":[18],"edges":[70,71],"neighbours":[49,50]}],"edges":[{"edge":0,"corners":[0,3],"hexes":[0],"neighbours":[1,6],"coast":true},{"edge":1,"corners":[0,4],"hexes":[0],"neighbours":[0,2,7],"coast":true},{"edge":2,"corners":[1,4],"hexes":[1],"neighbours":[1,3,7],"coast":true},{"edge":3,"corners":[1,5],"hexes":[1],"neighbours":[2,4,8],"coast":true},{"edge":4,"corners":[2,5],"hexes":[2],"neighbours":[3,5,8],"coast":true},{"edge":5,"corners":[2,6],"hexes":[2],"neighbours":[4,9],"coast":true},{"edge":6,"corners":[3,7],"hexes":[0],"neighbours":[0,10,11],"coast":true},{"edge":7,"corners":[4,8],"hexes":[0,1],"neighbours":[1,2,12,13],"coast":false},{"edge":8,"corners":[5,9],"hexes":[1,2],"neighbours":[3,4,14,15],"coast":false},{"edge":9,"corners":[6,10],"hexes":[2],"neighbours":[5,16,17],"coast":true},{"edge":10,"corners":[7,11],"hexes":[3],"neighbours":[6,11,18],"coast":true},{"edge":11,"corners":[7,12],"hexes":[0,3],"neighbours":[6,10,12,19],"coast":false},{"edge":12,"corners":[8,12],"hexes":[0,4],"neighbours":[7,11,13,19],"coast":false},{"edge":13,"corners":[8,13],"hexes":[1,4],"neighbours":[7,12,14,20],"coast":false},{"edge":14,"corners":[9,13],"hexes":[1,5],"neighbours":[8,13,15,20],"coast":false},{"edge":15,"corners":[9,14],"hexes":[2,5],"neighbours":[8,14,16,21],"coast":false},{"edge":16,"corners":[10,14],"hexes":[2,6],"neighbours":[9,15,17,21],"coast":false},{"edge":17,"corners":[10,15],"hexes":[6],"neighbours":[9,16,22],"coast":true},{"edge":18,"corners":[11,16],"hexes":[3],"neighbours":[10,23,24],"coast":true},{"edge":19,"corners":[12,17],"hexes":[3,4],"neighbours":[11,12,25,26],"coast":false},{"edge":20,"corners":[13,18],"hexes":[4,5],"neighbours":[13,14,27,28],"coast":false},{"edge":21,"corners":[14,19],"hexes":[5,6],"neighbours":[15,16,29,30],"coast":false},{"edge":22,"corners":[15,20],"hexes":[6],"neighbours":[17,31,32],"coast":true},{"edge":23,"corners":[16,21],"hexes":[7],"neighbours":[18,24,33],"coast":true},{"edge":24,"corners":[16,22],"hexes":[3,7],"neighbours":[18,23,25,34],"coast":false},{"edge":25,"corners":[17,22],"hexes":[3,8],"neighbours":[19,24,26,34],"coast":false},{"edge":26,"corners":[17,23],"hexes":[4,8],"neighbours":[19,25,27,35],"coast":false},{"edge":27,"corners":[18,23],"hexes":[4,9],"neighbours":[20,26,28,35],"coast":false},{"edge":28,"corners":[18,24],"hexes":[5,9],"neighbours":[20,27,29,36],"coast":false},{"edge":29,"corners":[19,24],"hexes":[5,10],"neighbours":[21,28,30,36],"coast":false},{"edge":30,"corners":[19,25],"hexes":[6,10],"neighbours":[21,29,31,37],"coast":false},{"edge":31,"corners":[20,25],"hexes":[6,11],"neighbours":[22,30,32,37],"coast":false},{"edge":32,"corners":[20,26],"hexes":[11],"neighbours":[22,31,38],"coast":true},{"edge":33,"corners":[21,27],"hexes":[7],"neighbours":[23,39],"coast":true},{"edge":34,"corners":[22,28],"hexes":[7,8],"neighbours":[24,25,40,41],"coast":false},{"edge":35,"corners":[23,29],"hexes":[8,9],"neighbours":[26,27,42,43],"coast":false},{"edge":36,"corners":[24,30],"hexes":[9,10],"neighbours":[28,29,44,45],"coast":false},{"edge":37,"corners":[25,31],"hexes":[10,11],"neighbours":[30,31,46,47],"coast":false},{"edge":38,"corners":[26,32],"hexes":[11],"neighbours":[32,48],"coast":true},{"edge":39,"corners":[27,33],"hexes":[7],"neighbours":[33,40,49],"coast":true},{"edge":40,"corners":[28,33],"hexes":[7,12],"neighbours":[34,39,41,49],"coast":false},{"edge":41,"corners":[28,34],"hexes":[8,12],"neighbours":[34,40,42,50],"coast":false},{"edge":42,"corners":[29,34],"hexes":[8,13],"neighbours":[35,41,43,50],"coast":false},{"edge":43,"corners":[29,35],"hexes":[9,13],"neighbours":[35,42,44,51],"coast":false},{"edge":44,"corners":[30,35],"hexes":[9,14],"neighbours":[36,43,45,51],"coast":false},{"edge":45,"corners":[30,36],"hexes":[10,14],"neighbours":[36,44,46,52],"coast":false},{"edge":46,"corners":[31,36],"hexes":[10,15],"neighbours":[37,45,47,52],"coast":false},{"edge":47,"corners":[31,37],"hexes":[11,15],"neighbours":[37,46,48,53],"coast":false},{"edge":48,"corners":[32,37],"hexes":[11],"neighbours":[38,47,53],"coast":true},{"edge":49,"corners":[33,38],"hexes":[12],"neighbours":[39,40,54],"coast":true},{"edge":50,"corners":[34,39],"hexes":[12,13],"neighbours":[41,42,55,56],"coast":false},{"edge":51,"corners":[35,40],"hexes":[13,14],"neighbours":[43,44,57,58],"coast":false},{"edge":52,"corners":[36,41],"hexes":[14,15],"neighbours":[45,46,59,60],"coast":false},{"edge":53,"corners":[37,42],"hexes":[15],"neighbours":[47,48,61],"coast":true},{"edge":54,"corners":[38,43],"hexes":[12],"neighbours":[49,55,62],"coast":true},{"edge":55,"corners":[39,43],"hexes":[12,16],"neighbours":[50,54,56,62],"coast":false},{"edge":56,"corners":[39,44],"hexes":[13,16],"neighbours":[50,55,57,63],"coast":false},{"edge":57,"corners":[40,44],"hexes":[13,17],"neighbours":[51,56,58,63],"coast":false},{"edge":58,"corners":[40,45],"hexes":[14,17],"neighbours":[51,57,59,64],"coast":false},{"edge":59,"corners":[41,45],"hexes":[14,18],"neighbours":[52,58,60,64],"coast":false},{"edge":60,"corners":[41,46],"hexes":[15,18],"neighbours":[52,59,61,65],"coast":false},{"edge":61,"corners":[42,46],"hexes":[15],"neighbours":[53,60,65],"coast":true},{"edge":62,"corners":[43,47],"hexes":[16],"neighbours":[54,55,66],"coast":true},{"edge":63,"corners":[44,48],"hexes":[16,17],"neighbours":[56,57,67,68],"coast":false},{"edge":64,"corners":[45,49],"hexes":[17,18],"neighbours":[58,59,69,70],"coast":false},{"edge":65,"corners":[46,50],"hexes":[18],"neighbours":[60,61,71],"coast":true},{"edge":66,"corners":[47,51],"hexes":[16],"neighbours":[62,67],"coast":true},{"edge":67,"corners":[48,51],"hexes":[16],"neighbours":[63,66,68],"coast":true},{"edge":68,"corners":[48,52],"hexes":[17],"neighbours":[63,67,69],"coast":true},{"edge":69,"corners":[49,52],"hexes":[17],"neighbours":[64,68,70],"coast":true},{"edge":70,"corners":[49,53],"hexes":[18],"neighbours":[64,69,71],"coast":true},{"edge":71,"corners":[50,53],"hexes":[18],"neighbours":[65,70],"coast":true}],"coast_corners":[3,0,4,1,5,2,6,10,15,20,26,32,37,42,46,50,53,49,52,48,51,47,43,38,33,27,21,16,11,7],"coast_edges":[0,1,2,3,4,5,9,17,22,32,38,48,53,61,65,71,70,69,68,67,66,62,54,49,39,33,23,18,10,6],"terrain_resources":{"forest":"wood","hills":"brick","pasture":"wool","fields":"wheat","mountains":"ore"},"costs":{"road":{"wood":1,"brick":1,"wool":0,"wheat":0,"ore":0},"settlement":{"wood":1,"brick":1,"wool":1,"wheat":1,"ore":0},"city":{"wood":0,"brick":0,"wool":0,"wheat":2,"ore":3},"development":{"wood":0,"brick":0,"wool":1,"wheat":1,"ore":1}},"pips":[0,0,1,2,3,4,5,0,5,4,3,2,1],"pieces":{"road":15,"settlement":5,"city":4},"points_to_win":10,"large":{"hexes":[{"hex":0,"x":4,"y":2,"corners":[0,4,8,12,7,3],"edges":[1,7,12,11,6,0],"neighbours":[null,1,4,3,null,null]},{"hex":1,"x":6,"y":2,"corners":[1,5,9,13,8,4],"edges":[3,8,14,13,7,2],"neighbours":[null,2,5,4,0,null]},{"hex":2,"x":8,"y":2,"corners":[2,6,10,14,9,5],"edges":[5,9,16,15,8,4],"neighbours":[null,null,6,5,1,null]},{"hex":3,"x":3,"y":5,"corners":[7,12,17,22,16,11],"edges":[11,19,25,24,18,10],"neighbours":[0,4,8,7,null,null]},{"hex":4,"x":5,"y":5,"corners":[8,13,18,23,17,12],"edges":[13,20,27,26,19,12],"neighbours":[1,5,9,8,3,0]},{"hex":5,"x":7,"y":5,"corners":[9,14,19,24,18,13],"edges":[15,21,29,28,20,14],"neighbours":[2,6,10,9,4,1]},{"hex":6,"x":9,"y":5,"corners":[10,15,20,25,19,14],"edges":[17,22,31,30,21,16],"neighbours":[null,null,11,10,5,2]},{"hex":7,"x":2,"y":8,"corners":[16,22,28,34,27,21],"edges":[24,34,41,40,33,23],"neighbours":[3,8,13,12,null,null]},{"hex":8,"x":4,"y":8,"corners":[17,23,29,35,28,22],"edges":[26,35,43,42,34,25],"neighbours":[4,9,14,13,7,3]},{"hex":9,"x":6,"y":8,"corners":[18,24,30,36,29,23],"edges":[28,36,45,44,35,27],"neighbours":[5,10,15,14,8,4]},{"hex":10,"x":8,"y":8,"corners":[19,25,31,37,30,24],"edges":[30,37,47,46,36,29],"neighbours":[6,11,16,15,9,5]},{"hex":11,"x":10,"y":8,"corners":[20,26,32,38,31,25],"edges":[32,38,49,48,37,31],"neighbours":[null,null,17,16,10,6]},{"hex":12,"x":1,"y":11,"corners":[27,34,41,47,40,33],"edges":[40,52,59,58,51,39],"neighbours":[7,13,18,null,null,null]},{"hex":13,"x":3,"y":11,"corners":[28,35,42,48,41,34],"edges":[42,53,61,60,52,41],"neighbours":[8,14,19,18,12,7]},{"hex":14,"x":5,"y":11,"corners":[29,36,43,49,42,35],"edges":[44,54,63,62,53,43],"neighbours":[9,15,20,19,13,8]},{"hex":15,"x":7,"y":11,"corners":[30,37,44,50,43,36],"edges":[46,55,65,64,54,45],"neighbours":[10,16,21,20,14,9]},{"hex":16,"x":9,"y":11,"corners":[31,38,45,51,44,37],"edges":[48,56,67,66,55,47],"neighbours":[11,17,22,21,15,10]},{"hex":17,"x":11,"y":11,"corners":[32,39,46,52,45,38],"edges":[50,57,69,68,56,49],"neighbours":[null,null,null,22,16,11]},{"hex":18,"x":2,"y":14,"corners":[41,48,54,59,53,47],"edges":[60,71,77,76,70,59],"neighbours":[13,19,23,null,null,12]},{"hex":19,"x":4,"y":14,"corners":[42,49,55,60,54,48],"edges":[62,72,79,78,71,61],"neighbours":[14,20,24,23,18,13]},{"hex":20,"x":6,"y":14,"corners":[43,50,56,61,55,49],"edges":[64,73,81,80,72,63],"neighbours":[15,21,25,24,19,14]},{"hex":21,"x":8,"y":14,"corners":[44,51,57,62,56,50],"edges":[66,74,83,82,73,65],"neighbours":[16,22,26,25,20,15]},{"hex":22,"x":10,"y":14,"corners":[45,52,58,63,57,51],"edges":[68,75,85,84,74,67],"neighbours":[17,null,null,26,21,16]},{"hex":23,"x":3,"y":17,"corners":[54,60,65,69,64,59],"edges":[78,87,92,91,86,77],"neighbours":[19,24,27,null,null,18]},{"hex":24,"x":5,"y":17,"corners":[55,61,66,70,65,60],"edges":[80,88,94,93,87,79],"neighbours":[20,25,28,27,23,19]},{"hex":25,"x":7,"y":17,"corners":[56,62,67,71,66,61],"edges":[82,89,96,95,88,81],"neighbours":[21,26,29,28,24,20]},{"hex":26,"x":9,"y":17,"corners":[57,63,68,72,67,62],"edges":[84,90,98,97,89,83],"neighbours":[22,null,null,29,25,21]},{"hex":27,"x":4,"y":20,"corners":[65,70,74,77,73,69],"edges":[93,100,104,103,99,92],"neighbours":[24,28,null,null,null,23]},{"hex":28,"x":6,"y":20,"corners":[66,71,75,78,74,70],"edges":[95,101,106,105,100,94],"neighbours":[25,29,null,null,27,24]},{"hex":29,"x":8,"y":20,"corners":[67,72,76,79,75,71],"edges":[97,102,108,107,101,96],"neighbours":[26,null,null,null,28,25]}],"corners":[{"corner":0,"x":4,"y":0,"hexes":[0],"edges":[0,1],"neighbours":[3,4]},{"corner":1,"x":6,"y":0,"hexes":[1],"edges":[2,3],"neighbours":[4,5]},{"corner":2,"x":8,"y":0,"hexes":[2],"edges":[4,5],"neighbours":[5,6]},{"corner":3,"x":3,"y":1,"hexes":[0],"edges":[0,6],"neighbours":[0,7]},{"corner":4,"x":5,"y":1,"hexes":[0,1],"edges":[1,2,7],"neighbours":[0,1,8]},{"corner":5,"x":7,"y":1,"hexes":[1,2],"edges":[3,4,8],"neighbours":[1,2,9]},{"corner":6,"x":9,"y":1,"hexes":[2],"edges":[5,9],"neighbours":[2,10]},{"corner":7,"x":3,"y":3,"hexes":[0,3],"edges":[6,10,11],"neighbours":[3,11,12]},{"corner":8,"x":5,"y":3,"hexes":[0,1,4],"edges":[7,12,13],"neighbours":[4,12,13]},{"corner":9,"x":7,"y":3,"hexes":[1,2,5],"edges":[8,14,15],"neighbours":[5,13,14]},{"corner":10,"x":9,"y":3,"hexes":[2,6],"edges":[9,16,17],"neighbours":[6,14,15]},{"corner":11,"x":2,"y":4,"hexes":[3],"edges":[10,18],"neighbours":[7,16]},{"corner":12,"x":4,"y":4,"hexes":[0,3,4],"edges":[11,12,19],"neighbours":[7,8,17]},{"corner":13,"x":6,"y":4,"hexes":[1,4,5],"edges":[13,14,20],"neighbours":[8,9,18]},{"corner":14,"x":8,"y":4,"hexes":[2,5,6],"edges":[15,16,21],"neighbours":[9,10,19]},{"corner":15,"x":10,"y":4,"hexes":[6],"edges":[17,22],"neighbours":[10,20]},{"corner":16,"x":2,"y":6,"hexes":[3,7],"edges":[18,23,24],"neighbours":[11,21,22]},{"corner":17,"x":4,"y":6,"hexes":[3,4,8],"edges":[19,25,26],"neighbours":[12,22,23]},{"corner":18,"x":6,"y":6,"hexes":[4,5,9],"edges":[20,27,28],"neighbours":[13,23,24]},{"corner":19,"x":8,"y":6,"hexes":[5,6,10],"edges":[21,29,30],"neighbours":[14,24,25]},{"corner":20,"x":10,"y":6,"hexes":[6,11],"edges":[22,31,32],"neighbours":[15,25,26]},{"corner":21,"x":1,"y":7,"hexes":[7],"edges":[23,33],"neighbours":[16,27]},{"corner":22,"x":3,"y":7,"hexes":[3,7,8],"edges":[24,25,34],"neighbours":[16,17,28]},{"corner":23,"x":5,"y":7,"hexes":[4,8,9],"edges":[26,27,35],"neighbours":[17,18,29]},{"corner":24,"x":7,"y":7,"hexes":[5,9,10],"edges":[28,29,36],"neighbours":[18,19,30]},{"corner":25,"x":9,"y":7,"hexes":[6,10,11],"edges":[30,31,37],"neighbours":[19,20,31]},{"corner":26,"x":11,"y":7,"hexes":[11],"edges":[32,38],"neighbours":[20,32]},{"corner":27,"x":1,"y":9,"hexes":[7,12],"edges":[33,39,40],"neighbours":[21,33,34]},{"corner":28,"x":3,"y":9,"hexes":[7,8,13],"edges":[34,41,42],"neighbours":[22,34,35]},{"corner":29,"x":5,"y":9,"hexes":[8,9,14],"edges":[35,43,44],"neighbours":[23,35,36]},{"corner":30,"x":7,"y":9,"hexes":[9,10,15],"edges":[36,45,46],"neighbours":[24,36,37]},{"corner":31,"x":9,"y":9,"hexes":[10,11,16],"edges":[37,47,48],"neighbours":[25,37,38]},{"corner":32,"x":11,"y":9,"hexes":[11,17],"edges":[38,49,50],"neighbours":[26,38,39]},{"corner":33,"x":0,"y":10,"hexes":[12],"edges":[39,51],"neighbours":[27,40]},{"corner":34,"x":2,"y":10,"hexes":[7,12,13],"edges":[40,41,52],"neighbours":[27,28,41]},{"corner":35,"x":4,"y":10,"hexes":[8,13,14],"edges":[42,43,53],"neighbours":[28,29,42]},{"corner":36,"x":6,"y":10,"hexes":[9,14,15],"edges":[44,45,54],"neighbours":[29,30,43]},{"corner":37,"x":8,"y":10,"hexes":[10,15,16],"edges":[46,47,55],"neighbours":[30,31,44]},{"corner":38,"x":10,"y":10,"hexes":[11,16,17],"edges":[48,49,56],"neighbours":[31,32,45]},{"corner":39,"x":12,"y":10,"hexes":[17],"edges":[50,57],"neighbours":[32,46]},{"corner":40,"x":0,"y":12,"hexes":[12],"edges":[51,58],"neighbours":[33,47]},{"corner":41,"x":2,"y":12,"hexes":[12,13,18],"edges":[52,59,60],"neighbours":[34,47,48]},{"corner":42,"x":4,"y":12,"hexes":[13,14,19],"edges":[53,61,62],"neighbours":[35,48,49]},{"corner":43,"x":6,"y":12,"hexes":[14,15,20],"edges":[54,63,64],"neighbours":[36,49,50]},{"corner":44,"x":8,"y":12,"hexes":[15,16,21],"edges":[55,65,66],"neighbours":[37,50,51]},{"corner":45,"x":10,"y":12,"hexes":[16,17,22],"edges":[56,67,68],"neighbours":[38,51,52]},{"corner":46,"x":12,"y":12,"hexes":[17],"edges":[57,69],"neighbours":[39,52]},{"corner":47,"x":1,"y":13,"hexes":[12,18],"edges":[58,59,70],"neighbours":[40,41,53]},{"corner":48,"x":3,"y":13,"hexes":[13,18,19],"edges":[60,61,71],"neighbours":[41,42,54]},{"corner":49,"x":5,"y":13,"hexes":[14,19,20],"edges":[62,63,72],"neighbours":[42,43,55]},{"corner":50,"x":7,"y":13,"hexes":[15,20,21],"edges":[64,65,73],"neighbours":[43,44,56]},{"corner":51,"x":9,"y":13,"hexes":[16,21,22],"edges":[66,67,74],"neighbours":[44,45,57]},{"corner":52,"x":11,"y":13,"hexes":[17,22],"edges":[68,69,75],"neighbours":[45,46,58]},{"corner":53,"x":1,"y":15,"hexes":[18],"edges":[70,76],"neighbours":[47,59]},{"corner":54,"x":3,"y":15,"hexes":[18,19,23],"edges":[71,77,78],"neighbours":[48,59,60]},{"corner":55,"x":5,"y":15,"hexes":[19,20,24],"edges":[72,79,80],"neighbours":[49,60,61]},{"corner":56,"x":7,"y":15,"hexes":[20,21,25],"edges":[73,81,82],"neighbours":[50,61,62]},{"corner":57,"x":9,"y":15,"hexes":[21,22,26],"edges":[74,83,84],"neighbours":[51,62,63]},{"corner":58,"x":11,"y":15,"hexes":[22],"edges":[75,85],"neighbours":[52,63]},{"corner":59,"x":2,"y":16,"hexes":[18,23],"edges":[76,77,86],"neighbours":[53,54,64]},{"corner":60,"x":4,"y":16,"hexes":[19,23,24],"edges":[78,79,87],"neighbours":[54,55,65]},{"corner":61,"x":6,"y":16,"hexes":[20,24,25],"edges":[80,81,88],"neighbours":[55,56,66]},{"corner":62,"x":8,"y":16,"hexes":[21,25,26],"edges":[82,83,89],"neighbours":[56,57,67]},{"corner":63,"x":10,"y":16,"hexes":[22,26],"edges":[84,85,90],"neighbours":[57,58,68]},{"corner":64,"x":2,"y":18,"hexes":[23],"edges":[86,91],"neighbours":[59,69]},{"corner":65,"x":4,"y":18,"hexes":[23,24,27],"edges":[87,92,93],"neighbours":[60,69,70]},{"corner":66,"x":6,"y":18,"hexes":[24,25,28],"edges":[88,94,95],"neighbours":[61,70,71]},{"corner":67,"x":8,"y":18,"hexes":[25,26,29],"edges":[89,96,97],"neighbours":[62,71,72]},{"corner":68,"x":10,"y":18,"hexes":[26],"edges":[90,98],"neighbours":[63,72]},{"corner":69,"x":3,"y":19,"hexes":[23,27],"edges":[91,92,99],"neighbours":[64,65,73]},{"corner":70,"x":5,"y":19,"hexes":[24,27,28],"edges":[93,94,100],"neighbours":[65,66,74]},{"corner":71,"x":7,"y":19,"hexes":[25,28,29],"edges":[95,96,101],"neighbours":[66,67,75]},{"corner":72,"x":9,"y":19,"hexes":[26,29],"edges":[97,98,102],"neighbours":[67,68,76]},{"corner":73,"x":3,"y":21,"hexes":[27],"edges":[99,103],"neighbours":[69,77]},{"corner":74,"x":5,"y":21,"hexes":[27,28],"edges":[100,104,105],"neighbours":[70,77,78]},{"corner":75,"x":7,"y":21,"hexes":[28,29],"edges":[101,106,107],"neighbours":[71,78,79]},{"corner":76,"x":9,"y":21,"hexes":[29],"edges":[102,108],"neighbours":[72,79]},{"corner":77,"x":4,"y":22,"hexes":[27],"edges":[103,104],"neighbours":[73,74]},{"corner":78,"x":6,"y":22,"hexes":[28],"edges":[105,106],"neighbours":[74,75]},{"corner":79,"x":8,"y":22,"hexes":[29],"edges":[107,108],"neighbours":[75,76]}],"edges":[{"edge":0,"corners":[0,3],"hexes":[0],"neighbours":[1,6],"coast":true},{"edge":1,"corners":[0,4],"hexes":[0],"neighbours":[0,2,7],"coast":true},{"edge":2,"corners":[1,4],"hexes":[1],"neighbours":[1,3,7],"coast":true},{"edge":3,"corners":[1,5],"hexes":[1],"neighbours":[2,4,8],"coast":true},{"edge":4,"corners":[2,5],"hexes":[2],"neighbours":[3,5,8],"coast":true},{"edge":5,"corners":[2,6],"hexes":[2],"neighbours":[4,9],"coast":true},{"edge":6,"corners":[3,7],"hexes":[0],"neighbours":[0,10,11],"coast":true},{"edge":7,"corners":[4,8],"hexes":[0,1],"neighbours":[1,2,12,13],"coast":false},{"edge":8,"corners":[5,9],"hexes":[1,2],"neighbours":[3,4,14,15],"coast":false},{"edge":9,"corners":[6,10],"hexes":[2],"neighbours":[5,16,17],"coast":true},{"edge":10,"corners":[7,11],"hexes":[3],"neighbours":[6,11,18],"coast":true},{"edge":11,"corners":[7,12],"hexes":[0,3],"neighbours":[6,10,12,19],"coast":false},{"edge":12,"corners":[8,12],"hexes":[0,4],"neighbours":[7,11,13,19],"coast":false},{"edge":13,"corners":[8,13],"hexes":[1,4],"neighbours":[7,12,14,20],"coast":false},{"edge":14,"corners":[9,13],"hexes":[1,5],"neighbours":[8,13,15,20],"coast":false},{"edge":15,"corners":[9,14],"hexes":[2,5],"neighbours":[8,14,16,21],"coast":false},{"edge":16,"corners":[10,14],"hexes":[2,6],"neighbours":[9,15,17,21],"coast":false},{"edge":17,"corners":[10,15],"hexes":[6],"neighbours":[9,16,22],"coast":true},{"edge":18,"corners":[11,16],"hexes":[3],"neighbours":[10,23,24],"coast":true},{"edge":19,"corners":[12,17],"hexes":[3,4],"neighbours":[11,12,25,26],"coast":false},{"edge":20,"corners":[13,18],"hexes":[4,5],"neighbours":[13,14,27,28],"coast":false},{"edge":21,"corners":[14,19],"hexes":[5,6],"neighbours":[15,16,29,30],"coast":false},{"edge":22,"corners":[15,20],"hexes":[6],"neighbours":[17,31,32],"coast":true},{"edge":23,"corners":[16,21],"hexes":[7],"neighbours":[18,24,33],"coast":true},{"edge":24,"corners":[16,22],"hexes":[3,7],"neighbours":[18,23,25,34],"coast":false},{"edge":25,"corners":[17,22],"hexes":[3,8],"neighbours":[19,24,26,34],"coast":false},{"edge":26,"corners":[17,23],"hexes":[4,8],"neighbours":[19,25,27,35],"coast":false},{"edge":27,"corners":[18,23],"hexes":[4,9],"neighbours":[20,26,28,35],"coast":false},{"edge":28,"corners":[18,24],"hexes":[5,9],"neighbours":[20,27,29,36],"coast":false},{"edge":29,"corners":[19,24],"hexes":[5,10],"neighbours":[21,28,30,36],"coast":false},{"edge":30,"corners":[19,25],"hexes":[6,10],"neighbours":[21,29,31,37],"coast":false},{"edge":31,"corners":[20,25],"hexes":[6,11],"neighbours":[22,30,32,37],"coast":false},{"edge":32,"corners":[20,26],"hexes":[11],"neighbours":[22,31,38],"coast":true},{"edge":33,"corners":[21,27],"hexes":[7],"neighbours":[23,39,40],"coast":true},{"edge":34,"corners":[22,28],"hexes":[7,8],"neighbours":[24,25,41,42],"coast":false},{"edge":35,"corners":[23,29],"hexes":[8,9],"neighbours":[26,27,43,44],"coast":false},{"edge":36,"corners":[24,30],"hexes":[9,10],"neighbours":[28,29,45,46],"coast":false},{"edge":37,"corners":[25,31],"hexes":[10,11],"neighbours":[30,31,47,48],"coast":false},{"edge":38,"corners":[26,32],"hexes":[11],"neighbours":[32,49,50],"coast":true},{"edge":39,"corners":[27,33],"hexes":[12],"neighbours":[33,40,51],"coast":true},{"edge":40,"corners":[27,34],"hexes":[7,12],"neighbours":[33,39,41,52],"coast":false},{"edge":41,"corners":[28,34],"hexes":[7,13],"neighbours":[34,40,42,52],"coast":false},{"edge":42,"corners":[28,35],"hexes":[8,13],"neighbours":[34,41,43,53],"coast":false},{"edge":43,"corners":[29,35],"hexes":[8,14],"neighbours":[35,42,44,53],"coast":false},{"edge":44,"corners":[29,36],"hexes":[9,14],"neighbours":[35,43,45,54],"coast":false},{"edge":45,"corners":[30,36],"hexes":[9,15],"neighbours":[36,44,46,54],"coast":false},{"edge":46,"corners":[30,37],"hexes":[10,15],"neighbours":[36,45,47,55],"coast":false},{"edge":47,"corners":[31,37],"hexes":[10,16],"neighbours":[37,46,48,55],"coast":false},{"edge":48,"corners":[31,38],"hexes":[11,16],"neighbours":[37,47,49,56],"coast":false},{"edge":49,"corners":[32,38],"hexes":[11,17],"neighbours":[38,48,50,56],"coast":false},{"edge":50,"corners":[32,39],"hexes":[17],"neighbours":[38,49,57],"coast":true},{"edge":51,"corners":[33,40],"hexes":[12],"neighbours":[39,58],"coast":true},{"edge":52,"corners":[34,41],"hexes":[12,13],"neighbours":[40,41,59,60],"coast":false},{"edge":53,"corners":[35,42],"hexes":[13,14],"neighbours":[42,43,61,62],"coast":false},{"edge":54,"corners":[36,43],"hexes":[14,15],"neighbours":[44,45,63,64],"coast":false},{"edge":55,"corners":[37,44],"hexes":[15,16],"neighbours":[46,47,65,66],"coast":false},{"edge":56,"corners":[38,45],"hexes":[16,17],"neighbours":[48,49,67,68],"coast":false},{"edge":57,"corners":[39,46],"hexes":[17],"neighbours":[50,69],"coast":true},{"edge":58,"corners":[40,47],"hexes":[12],"neighbours":[51,59,70],"coast":true},{"edge":59,"corners":[41,47],"hexes":[12,18],"neighbours":[52,58,60,70],"coast":false},{"edge":60,"corners":[41,48],"hexes":[13,18],"neighbours":[52,59,61,71],"coast":false},{"edge":61,"corners":[42,48],"hexes":[13,19],"neighbours":[53,60,62,71],"coast":false},{"edge":62,"corners":[42,49],"hexes":[14,19],"neighbours":[53,61,63,72],"coast":false},{"edge":63,"corners":[43,49],"hexes":[14,20],"neighbours":[54,62,64,72],"coast":false},{"edge":64,"corners":[43,50],"hexes":[15,20],"neighbours":[54,63,65,73],"coast":false},{"edge":65,"corners":[44,50],"hexes":[15,21],"neighbours":[55,64,66,73],"coast":false},{"edge":66,"corners":[44,51],"hexes":[16,21],"neighbours":[55,65,67,74],"coast":false},{"edge":67,"corners":[45,51],"hexes":[16,22],"neighbours":[56,66,68,74],"coast":false},{"edge":68,"corners":[45,52],"hexes":[17,22],"neighbours":[56,67,69,75],"coast":false},{"edge":69,"corners":[46,52],"hexes":[17],"neighbours":[57,68,75],"coast":true},{"edge":70,"corners":[47,53],"hexes":[18],"neighbours":[58,59,76],"coast":true},{"edge":71,"corners":[48,54],"hexes":[18,19],"neighbours":[60,61,77,78],"coast":false},{"edge":72,"corners":[49,55],"hexes":[19,20],"neighbours":[62,63,79,80],"coast":false},{"edge":73,"corners":[50,56],"hexes":[20,21],"neighbours":[64,65,81,82],"coast":false},{"edge":74,"corners":[51,57],"hexes":[21,22],"neighbours":[66,67,83,84],"coast":false},{"edge":75,"corners":[52,58],"hexes":[22],"neighbours":[68,69,85],"coast":true},{"edge":76,"corners":[53,59],"hexes":[18],"neighbours":[70,77,86],"coast":true},{"edge":77,"corners":[54,59],"hexes":[18,23],"neighbours":[71,76,78,86],"coast":false},{"edge":78,"corners":[54,60],"hexes":[19,23],"neighbours":[71,77,79,87],"coast":false},{"edge":79,"corners":[55,60],"hexes":[19,24],"neighbours":[72,78,80,87],"coast":false},{"edge":80,"corners":[55,61],"hexes":[20,24],"neighbours":[72,79,81,88],"coast":false},{"edge":81,"corners":[56,61],"hexes":[20,25],"neighbours":[73,80,82,88],"coast":false},{"edge":82,"corners":[56,62],"hexes":[21,25],"neighbours":[73,81,83,89],"coast":false},{"edge":83,"corners":[57,62],"hexes":[21,26],"neighbours":[74,82,84,89],"coast":false},{"edge":84,"corners":[57,63],"hexes":[22,26],"neighbours":[74,83,85,90],"coast":false},{"edge":85,"corners":[58,63],"hexes":[22],"neighbours":[75,84,90],"coast":true},{"edge":86,"corners":[59,64],"hexes":[23],"neighbours":[76,77,91],"coast":true},{"edge":87,"corners":[60,65],"hexes":[23,24],"neighbours":[78,79,92,93],"coast":false},{"edge":88,"corners":[61,66],"hexes":[24,25],"neighbours":[80,81,94,95],"coast":false},{"edge":89,"corners":[62,67],"hexes":[25,26],"neighbours":[82,83,96,97],"coast":false},{"edge":90,"corners":[63,68],"hexes":[26],"neighbours":[84,85,98],"coast":true},{"edge":91,"corners":[64,69],"hexes":[23],"neighbours":[86,92,99],"coast":true},{"edge":92,"corners":[65,69],"hexes":[23,27],"neighbours":[87,91,93,99],"coast":false},{"edge":93,"corners":[65,70],"hexes":[24,27],"neighbours":[87,92,94,100],"coast":false},{"edge":94,"corners":[66,70],"hexes":[24,28],"neighbours":[88,93,95,100],"coast":false},{"edge":95,"corners":[66,71],"hexes":[25,28],"neighbours":[88,94,96,101],"coast":false},{"edge":96,"corners":[67,71],"hexes":[25,29],"neighbours":[89,95,97,101],"coast":false},{"edge":97,"corners":[67,72],"hexes":[26,29],"neighbours":[89,96,98,102],"coast":false},{"edge":98,"corners":[68,72],"hexes":[26],"neighbours":[90,97,102],"coast":true},{"edge":99,"corners":[69,73],"hexes":[27],"neighbours":[91,92,103],"coast":true},{"edge":100,"corners":[70,74],"hexes":[27,28],"neighbours":[93,94,104,105],"coast":false},{"edge":101,"corners":[71,75],"hexes":[28,29],"neighbours":[95,96,106,107],"coast":false},{"edge":102,"corners":[72,76],"hexes":[29],"neighbours":[97,98,108],"coast":true},{"edge":103,"corners":[73,77],"hexes":[27],"neighbours":[99,104],"coast":true},{"edge":104,"corners":[74,77],"hexes":[27],"neighbours":[100,103,105],"coast":true},{"edge":105,"corners":[74,78],"hexes":[28],"neighbours":[100,104,106],"coast":true},{"edge":106,"corners":[75,78],"hexes":[28],"neighbours":[101,105,107],"coast":true},{"edge":107,"corners":[75,79],"hexes":[29],"neighbours":[101,106,108],"coast":true},{"edge":108,"corners":[76,79],"hexes":[29],"neighbours":[102,107],"coast":true}],"coast_corners":[3,0,4,1,5,2,6,10,15,20,26,32,39,46,52,58,63,68,72,76,79,75,78,74,77,73,69,64,59,53,47,40,33,27,21,16,11,7],"coast_edges":[0,1,2,3,4,5,9,17,22,32,38,50,57,69,75,85,90,98,102,108,107,106,105,104,103,99,91,86,76,70,58,51,39,33,23,18,10,6],"port_edges":[0,3,17,38,75,98,106,103,76,51,18]},"frames":{"small":[3,4,5,4,3],"large":[3,4,5,6,5,4,3],"mareas_small":[5,6,7,8,7,6,5],"mareas_large":[7,8,9,10,9,8,7]},"mareas":{"ship":{"wood":1,"brick":0,"wool":1,"wheat":0,"ore":0},"strike":{"wood":1,"brick":0,"wool":0,"wheat":0,"ore":1},"ships":15,"points_to_win":{"dos_orillas":12,"collar":11,"bruma":13,"faros":14,"guarida":14,"ferias":14,"archipielago":11}}}'
+  '{"hexes":[{"hex":0,"x":3,"y":2,"corners":[0,4,8,12,7,3],"edges":[1,7,12,11,6,0],"neighbours":[null,1,4,3,null,null]},{"hex":1,"x":5,"y":2,"corners":[1,5,9,13,8,4],"edges":[3,8,14,13,7,2],"neighbours":[null,2,5,4,0,null]},{"hex":2,"x":7,"y":2,"corners":[2,6,10,14,9,5],"edges":[5,9,16,15,8,4],"neighbours":[null,null,6,5,1,null]},{"hex":3,"x":2,"y":5,"corners":[7,12,17,22,16,11],"edges":[11,19,25,24,18,10],"neighbours":[0,4,8,7,null,null]},{"hex":4,"x":4,"y":5,"corners":[8,13,18,23,17,12],"edges":[13,20,27,26,19,12],"neighbours":[1,5,9,8,3,0]},{"hex":5,"x":6,"y":5,"corners":[9,14,19,24,18,13],"edges":[15,21,29,28,20,14],"neighbours":[2,6,10,9,4,1]},{"hex":6,"x":8,"y":5,"corners":[10,15,20,25,19,14],"edges":[17,22,31,30,21,16],"neighbours":[null,null,11,10,5,2]},{"hex":7,"x":1,"y":8,"corners":[16,22,28,33,27,21],"edges":[24,34,40,39,33,23],"neighbours":[3,8,12,null,null,null]},{"hex":8,"x":3,"y":8,"corners":[17,23,29,34,28,22],"edges":[26,35,42,41,34,25],"neighbours":[4,9,13,12,7,3]},{"hex":9,"x":5,"y":8,"corners":[18,24,30,35,29,23],"edges":[28,36,44,43,35,27],"neighbours":[5,10,14,13,8,4]},{"hex":10,"x":7,"y":8,"corners":[19,25,31,36,30,24],"edges":[30,37,46,45,36,29],"neighbours":[6,11,15,14,9,5]},{"hex":11,"x":9,"y":8,"corners":[20,26,32,37,31,25],"edges":[32,38,48,47,37,31],"neighbours":[null,null,null,15,10,6]},{"hex":12,"x":2,"y":11,"corners":[28,34,39,43,38,33],"edges":[41,50,55,54,49,40],"neighbours":[8,13,16,null,null,7]},{"hex":13,"x":4,"y":11,"corners":[29,35,40,44,39,34],"edges":[43,51,57,56,50,42],"neighbours":[9,14,17,16,12,8]},{"hex":14,"x":6,"y":11,"corners":[30,36,41,45,40,35],"edges":[45,52,59,58,51,44],"neighbours":[10,15,18,17,13,9]},{"hex":15,"x":8,"y":11,"corners":[31,37,42,46,41,36],"edges":[47,53,61,60,52,46],"neighbours":[11,null,null,18,14,10]},{"hex":16,"x":3,"y":14,"corners":[39,44,48,51,47,43],"edges":[56,63,67,66,62,55],"neighbours":[13,17,null,null,null,12]},{"hex":17,"x":5,"y":14,"corners":[40,45,49,52,48,44],"edges":[58,64,69,68,63,57],"neighbours":[14,18,null,null,16,13]},{"hex":18,"x":7,"y":14,"corners":[41,46,50,53,49,45],"edges":[60,65,71,70,64,59],"neighbours":[15,null,null,null,17,14]}],"corners":[{"corner":0,"x":3,"y":0,"hexes":[0],"edges":[0,1],"neighbours":[3,4]},{"corner":1,"x":5,"y":0,"hexes":[1],"edges":[2,3],"neighbours":[4,5]},{"corner":2,"x":7,"y":0,"hexes":[2],"edges":[4,5],"neighbours":[5,6]},{"corner":3,"x":2,"y":1,"hexes":[0],"edges":[0,6],"neighbours":[0,7]},{"corner":4,"x":4,"y":1,"hexes":[0,1],"edges":[1,2,7],"neighbours":[0,1,8]},{"corner":5,"x":6,"y":1,"hexes":[1,2],"edges":[3,4,8],"neighbours":[1,2,9]},{"corner":6,"x":8,"y":1,"hexes":[2],"edges":[5,9],"neighbours":[2,10]},{"corner":7,"x":2,"y":3,"hexes":[0,3],"edges":[6,10,11],"neighbours":[3,11,12]},{"corner":8,"x":4,"y":3,"hexes":[0,1,4],"edges":[7,12,13],"neighbours":[4,12,13]},{"corner":9,"x":6,"y":3,"hexes":[1,2,5],"edges":[8,14,15],"neighbours":[5,13,14]},{"corner":10,"x":8,"y":3,"hexes":[2,6],"edges":[9,16,17],"neighbours":[6,14,15]},{"corner":11,"x":1,"y":4,"hexes":[3],"edges":[10,18],"neighbours":[7,16]},{"corner":12,"x":3,"y":4,"hexes":[0,3,4],"edges":[11,12,19],"neighbours":[7,8,17]},{"corner":13,"x":5,"y":4,"hexes":[1,4,5],"edges":[13,14,20],"neighbours":[8,9,18]},{"corner":14,"x":7,"y":4,"hexes":[2,5,6],"edges":[15,16,21],"neighbours":[9,10,19]},{"corner":15,"x":9,"y":4,"hexes":[6],"edges":[17,22],"neighbours":[10,20]},{"corner":16,"x":1,"y":6,"hexes":[3,7],"edges":[18,23,24],"neighbours":[11,21,22]},{"corner":17,"x":3,"y":6,"hexes":[3,4,8],"edges":[19,25,26],"neighbours":[12,22,23]},{"corner":18,"x":5,"y":6,"hexes":[4,5,9],"edges":[20,27,28],"neighbours":[13,23,24]},{"corner":19,"x":7,"y":6,"hexes":[5,6,10],"edges":[21,29,30],"neighbours":[14,24,25]},{"corner":20,"x":9,"y":6,"hexes":[6,11],"edges":[22,31,32],"neighbours":[15,25,26]},{"corner":21,"x":0,"y":7,"hexes":[7],"edges":[23,33],"neighbours":[16,27]},{"corner":22,"x":2,"y":7,"hexes":[3,7,8],"edges":[24,25,34],"neighbours":[16,17,28]},{"corner":23,"x":4,"y":7,"hexes":[4,8,9],"edges":[26,27,35],"neighbours":[17,18,29]},{"corner":24,"x":6,"y":7,"hexes":[5,9,10],"edges":[28,29,36],"neighbours":[18,19,30]},{"corner":25,"x":8,"y":7,"hexes":[6,10,11],"edges":[30,31,37],"neighbours":[19,20,31]},{"corner":26,"x":10,"y":7,"hexes":[11],"edges":[32,38],"neighbours":[20,32]},{"corner":27,"x":0,"y":9,"hexes":[7],"edges":[33,39],"neighbours":[21,33]},{"corner":28,"x":2,"y":9,"hexes":[7,8,12],"edges":[34,40,41],"neighbours":[22,33,34]},{"corner":29,"x":4,"y":9,"hexes":[8,9,13],"edges":[35,42,43],"neighbours":[23,34,35]},{"corner":30,"x":6,"y":9,"hexes":[9,10,14],"edges":[36,44,45],"neighbours":[24,35,36]},{"corner":31,"x":8,"y":9,"hexes":[10,11,15],"edges":[37,46,47],"neighbours":[25,36,37]},{"corner":32,"x":10,"y":9,"hexes":[11],"edges":[38,48],"neighbours":[26,37]},{"corner":33,"x":1,"y":10,"hexes":[7,12],"edges":[39,40,49],"neighbours":[27,28,38]},{"corner":34,"x":3,"y":10,"hexes":[8,12,13],"edges":[41,42,50],"neighbours":[28,29,39]},{"corner":35,"x":5,"y":10,"hexes":[9,13,14],"edges":[43,44,51],"neighbours":[29,30,40]},{"corner":36,"x":7,"y":10,"hexes":[10,14,15],"edges":[45,46,52],"neighbours":[30,31,41]},{"corner":37,"x":9,"y":10,"hexes":[11,15],"edges":[47,48,53],"neighbours":[31,32,42]},{"corner":38,"x":1,"y":12,"hexes":[12],"edges":[49,54],"neighbours":[33,43]},{"corner":39,"x":3,"y":12,"hexes":[12,13,16],"edges":[50,55,56],"neighbours":[34,43,44]},{"corner":40,"x":5,"y":12,"hexes":[13,14,17],"edges":[51,57,58],"neighbours":[35,44,45]},{"corner":41,"x":7,"y":12,"hexes":[14,15,18],"edges":[52,59,60],"neighbours":[36,45,46]},{"corner":42,"x":9,"y":12,"hexes":[15],"edges":[53,61],"neighbours":[37,46]},{"corner":43,"x":2,"y":13,"hexes":[12,16],"edges":[54,55,62],"neighbours":[38,39,47]},{"corner":44,"x":4,"y":13,"hexes":[13,16,17],"edges":[56,57,63],"neighbours":[39,40,48]},{"corner":45,"x":6,"y":13,"hexes":[14,17,18],"edges":[58,59,64],"neighbours":[40,41,49]},{"corner":46,"x":8,"y":13,"hexes":[15,18],"edges":[60,61,65],"neighbours":[41,42,50]},{"corner":47,"x":2,"y":15,"hexes":[16],"edges":[62,66],"neighbours":[43,51]},{"corner":48,"x":4,"y":15,"hexes":[16,17],"edges":[63,67,68],"neighbours":[44,51,52]},{"corner":49,"x":6,"y":15,"hexes":[17,18],"edges":[64,69,70],"neighbours":[45,52,53]},{"corner":50,"x":8,"y":15,"hexes":[18],"edges":[65,71],"neighbours":[46,53]},{"corner":51,"x":3,"y":16,"hexes":[16],"edges":[66,67],"neighbours":[47,48]},{"corner":52,"x":5,"y":16,"hexes":[17],"edges":[68,69],"neighbours":[48,49]},{"corner":53,"x":7,"y":16,"hexes":[18],"edges":[70,71],"neighbours":[49,50]}],"edges":[{"edge":0,"corners":[0,3],"hexes":[0],"neighbours":[1,6],"coast":true},{"edge":1,"corners":[0,4],"hexes":[0],"neighbours":[0,2,7],"coast":true},{"edge":2,"corners":[1,4],"hexes":[1],"neighbours":[1,3,7],"coast":true},{"edge":3,"corners":[1,5],"hexes":[1],"neighbours":[2,4,8],"coast":true},{"edge":4,"corners":[2,5],"hexes":[2],"neighbours":[3,5,8],"coast":true},{"edge":5,"corners":[2,6],"hexes":[2],"neighbours":[4,9],"coast":true},{"edge":6,"corners":[3,7],"hexes":[0],"neighbours":[0,10,11],"coast":true},{"edge":7,"corners":[4,8],"hexes":[0,1],"neighbours":[1,2,12,13],"coast":false},{"edge":8,"corners":[5,9],"hexes":[1,2],"neighbours":[3,4,14,15],"coast":false},{"edge":9,"corners":[6,10],"hexes":[2],"neighbours":[5,16,17],"coast":true},{"edge":10,"corners":[7,11],"hexes":[3],"neighbours":[6,11,18],"coast":true},{"edge":11,"corners":[7,12],"hexes":[0,3],"neighbours":[6,10,12,19],"coast":false},{"edge":12,"corners":[8,12],"hexes":[0,4],"neighbours":[7,11,13,19],"coast":false},{"edge":13,"corners":[8,13],"hexes":[1,4],"neighbours":[7,12,14,20],"coast":false},{"edge":14,"corners":[9,13],"hexes":[1,5],"neighbours":[8,13,15,20],"coast":false},{"edge":15,"corners":[9,14],"hexes":[2,5],"neighbours":[8,14,16,21],"coast":false},{"edge":16,"corners":[10,14],"hexes":[2,6],"neighbours":[9,15,17,21],"coast":false},{"edge":17,"corners":[10,15],"hexes":[6],"neighbours":[9,16,22],"coast":true},{"edge":18,"corners":[11,16],"hexes":[3],"neighbours":[10,23,24],"coast":true},{"edge":19,"corners":[12,17],"hexes":[3,4],"neighbours":[11,12,25,26],"coast":false},{"edge":20,"corners":[13,18],"hexes":[4,5],"neighbours":[13,14,27,28],"coast":false},{"edge":21,"corners":[14,19],"hexes":[5,6],"neighbours":[15,16,29,30],"coast":false},{"edge":22,"corners":[15,20],"hexes":[6],"neighbours":[17,31,32],"coast":true},{"edge":23,"corners":[16,21],"hexes":[7],"neighbours":[18,24,33],"coast":true},{"edge":24,"corners":[16,22],"hexes":[3,7],"neighbours":[18,23,25,34],"coast":false},{"edge":25,"corners":[17,22],"hexes":[3,8],"neighbours":[19,24,26,34],"coast":false},{"edge":26,"corners":[17,23],"hexes":[4,8],"neighbours":[19,25,27,35],"coast":false},{"edge":27,"corners":[18,23],"hexes":[4,9],"neighbours":[20,26,28,35],"coast":false},{"edge":28,"corners":[18,24],"hexes":[5,9],"neighbours":[20,27,29,36],"coast":false},{"edge":29,"corners":[19,24],"hexes":[5,10],"neighbours":[21,28,30,36],"coast":false},{"edge":30,"corners":[19,25],"hexes":[6,10],"neighbours":[21,29,31,37],"coast":false},{"edge":31,"corners":[20,25],"hexes":[6,11],"neighbours":[22,30,32,37],"coast":false},{"edge":32,"corners":[20,26],"hexes":[11],"neighbours":[22,31,38],"coast":true},{"edge":33,"corners":[21,27],"hexes":[7],"neighbours":[23,39],"coast":true},{"edge":34,"corners":[22,28],"hexes":[7,8],"neighbours":[24,25,40,41],"coast":false},{"edge":35,"corners":[23,29],"hexes":[8,9],"neighbours":[26,27,42,43],"coast":false},{"edge":36,"corners":[24,30],"hexes":[9,10],"neighbours":[28,29,44,45],"coast":false},{"edge":37,"corners":[25,31],"hexes":[10,11],"neighbours":[30,31,46,47],"coast":false},{"edge":38,"corners":[26,32],"hexes":[11],"neighbours":[32,48],"coast":true},{"edge":39,"corners":[27,33],"hexes":[7],"neighbours":[33,40,49],"coast":true},{"edge":40,"corners":[28,33],"hexes":[7,12],"neighbours":[34,39,41,49],"coast":false},{"edge":41,"corners":[28,34],"hexes":[8,12],"neighbours":[34,40,42,50],"coast":false},{"edge":42,"corners":[29,34],"hexes":[8,13],"neighbours":[35,41,43,50],"coast":false},{"edge":43,"corners":[29,35],"hexes":[9,13],"neighbours":[35,42,44,51],"coast":false},{"edge":44,"corners":[30,35],"hexes":[9,14],"neighbours":[36,43,45,51],"coast":false},{"edge":45,"corners":[30,36],"hexes":[10,14],"neighbours":[36,44,46,52],"coast":false},{"edge":46,"corners":[31,36],"hexes":[10,15],"neighbours":[37,45,47,52],"coast":false},{"edge":47,"corners":[31,37],"hexes":[11,15],"neighbours":[37,46,48,53],"coast":false},{"edge":48,"corners":[32,37],"hexes":[11],"neighbours":[38,47,53],"coast":true},{"edge":49,"corners":[33,38],"hexes":[12],"neighbours":[39,40,54],"coast":true},{"edge":50,"corners":[34,39],"hexes":[12,13],"neighbours":[41,42,55,56],"coast":false},{"edge":51,"corners":[35,40],"hexes":[13,14],"neighbours":[43,44,57,58],"coast":false},{"edge":52,"corners":[36,41],"hexes":[14,15],"neighbours":[45,46,59,60],"coast":false},{"edge":53,"corners":[37,42],"hexes":[15],"neighbours":[47,48,61],"coast":true},{"edge":54,"corners":[38,43],"hexes":[12],"neighbours":[49,55,62],"coast":true},{"edge":55,"corners":[39,43],"hexes":[12,16],"neighbours":[50,54,56,62],"coast":false},{"edge":56,"corners":[39,44],"hexes":[13,16],"neighbours":[50,55,57,63],"coast":false},{"edge":57,"corners":[40,44],"hexes":[13,17],"neighbours":[51,56,58,63],"coast":false},{"edge":58,"corners":[40,45],"hexes":[14,17],"neighbours":[51,57,59,64],"coast":false},{"edge":59,"corners":[41,45],"hexes":[14,18],"neighbours":[52,58,60,64],"coast":false},{"edge":60,"corners":[41,46],"hexes":[15,18],"neighbours":[52,59,61,65],"coast":false},{"edge":61,"corners":[42,46],"hexes":[15],"neighbours":[53,60,65],"coast":true},{"edge":62,"corners":[43,47],"hexes":[16],"neighbours":[54,55,66],"coast":true},{"edge":63,"corners":[44,48],"hexes":[16,17],"neighbours":[56,57,67,68],"coast":false},{"edge":64,"corners":[45,49],"hexes":[17,18],"neighbours":[58,59,69,70],"coast":false},{"edge":65,"corners":[46,50],"hexes":[18],"neighbours":[60,61,71],"coast":true},{"edge":66,"corners":[47,51],"hexes":[16],"neighbours":[62,67],"coast":true},{"edge":67,"corners":[48,51],"hexes":[16],"neighbours":[63,66,68],"coast":true},{"edge":68,"corners":[48,52],"hexes":[17],"neighbours":[63,67,69],"coast":true},{"edge":69,"corners":[49,52],"hexes":[17],"neighbours":[64,68,70],"coast":true},{"edge":70,"corners":[49,53],"hexes":[18],"neighbours":[64,69,71],"coast":true},{"edge":71,"corners":[50,53],"hexes":[18],"neighbours":[65,70],"coast":true}],"coast_corners":[3,0,4,1,5,2,6,10,15,20,26,32,37,42,46,50,53,49,52,48,51,47,43,38,33,27,21,16,11,7],"coast_edges":[0,1,2,3,4,5,9,17,22,32,38,48,53,61,65,71,70,69,68,67,66,62,54,49,39,33,23,18,10,6],"terrain_resources":{"forest":"wood","hills":"brick","pasture":"wool","fields":"wheat","mountains":"ore"},"costs":{"road":{"wood":1,"brick":1,"wool":0,"wheat":0,"ore":0},"settlement":{"wood":1,"brick":1,"wool":1,"wheat":1,"ore":0},"city":{"wood":0,"brick":0,"wool":0,"wheat":2,"ore":3},"development":{"wood":0,"brick":0,"wool":1,"wheat":1,"ore":1}},"pips":[0,0,1,2,3,4,5,0,5,4,3,2,1],"pieces":{"road":15,"settlement":5,"city":4},"points_to_win":10,"large":{"hexes":[{"hex":0,"x":4,"y":2,"corners":[0,4,8,12,7,3],"edges":[1,7,12,11,6,0],"neighbours":[null,1,4,3,null,null]},{"hex":1,"x":6,"y":2,"corners":[1,5,9,13,8,4],"edges":[3,8,14,13,7,2],"neighbours":[null,2,5,4,0,null]},{"hex":2,"x":8,"y":2,"corners":[2,6,10,14,9,5],"edges":[5,9,16,15,8,4],"neighbours":[null,null,6,5,1,null]},{"hex":3,"x":3,"y":5,"corners":[7,12,17,22,16,11],"edges":[11,19,25,24,18,10],"neighbours":[0,4,8,7,null,null]},{"hex":4,"x":5,"y":5,"corners":[8,13,18,23,17,12],"edges":[13,20,27,26,19,12],"neighbours":[1,5,9,8,3,0]},{"hex":5,"x":7,"y":5,"corners":[9,14,19,24,18,13],"edges":[15,21,29,28,20,14],"neighbours":[2,6,10,9,4,1]},{"hex":6,"x":9,"y":5,"corners":[10,15,20,25,19,14],"edges":[17,22,31,30,21,16],"neighbours":[null,null,11,10,5,2]},{"hex":7,"x":2,"y":8,"corners":[16,22,28,34,27,21],"edges":[24,34,41,40,33,23],"neighbours":[3,8,13,12,null,null]},{"hex":8,"x":4,"y":8,"corners":[17,23,29,35,28,22],"edges":[26,35,43,42,34,25],"neighbours":[4,9,14,13,7,3]},{"hex":9,"x":6,"y":8,"corners":[18,24,30,36,29,23],"edges":[28,36,45,44,35,27],"neighbours":[5,10,15,14,8,4]},{"hex":10,"x":8,"y":8,"corners":[19,25,31,37,30,24],"edges":[30,37,47,46,36,29],"neighbours":[6,11,16,15,9,5]},{"hex":11,"x":10,"y":8,"corners":[20,26,32,38,31,25],"edges":[32,38,49,48,37,31],"neighbours":[null,null,17,16,10,6]},{"hex":12,"x":1,"y":11,"corners":[27,34,41,47,40,33],"edges":[40,52,59,58,51,39],"neighbours":[7,13,18,null,null,null]},{"hex":13,"x":3,"y":11,"corners":[28,35,42,48,41,34],"edges":[42,53,61,60,52,41],"neighbours":[8,14,19,18,12,7]},{"hex":14,"x":5,"y":11,"corners":[29,36,43,49,42,35],"edges":[44,54,63,62,53,43],"neighbours":[9,15,20,19,13,8]},{"hex":15,"x":7,"y":11,"corners":[30,37,44,50,43,36],"edges":[46,55,65,64,54,45],"neighbours":[10,16,21,20,14,9]},{"hex":16,"x":9,"y":11,"corners":[31,38,45,51,44,37],"edges":[48,56,67,66,55,47],"neighbours":[11,17,22,21,15,10]},{"hex":17,"x":11,"y":11,"corners":[32,39,46,52,45,38],"edges":[50,57,69,68,56,49],"neighbours":[null,null,null,22,16,11]},{"hex":18,"x":2,"y":14,"corners":[41,48,54,59,53,47],"edges":[60,71,77,76,70,59],"neighbours":[13,19,23,null,null,12]},{"hex":19,"x":4,"y":14,"corners":[42,49,55,60,54,48],"edges":[62,72,79,78,71,61],"neighbours":[14,20,24,23,18,13]},{"hex":20,"x":6,"y":14,"corners":[43,50,56,61,55,49],"edges":[64,73,81,80,72,63],"neighbours":[15,21,25,24,19,14]},{"hex":21,"x":8,"y":14,"corners":[44,51,57,62,56,50],"edges":[66,74,83,82,73,65],"neighbours":[16,22,26,25,20,15]},{"hex":22,"x":10,"y":14,"corners":[45,52,58,63,57,51],"edges":[68,75,85,84,74,67],"neighbours":[17,null,null,26,21,16]},{"hex":23,"x":3,"y":17,"corners":[54,60,65,69,64,59],"edges":[78,87,92,91,86,77],"neighbours":[19,24,27,null,null,18]},{"hex":24,"x":5,"y":17,"corners":[55,61,66,70,65,60],"edges":[80,88,94,93,87,79],"neighbours":[20,25,28,27,23,19]},{"hex":25,"x":7,"y":17,"corners":[56,62,67,71,66,61],"edges":[82,89,96,95,88,81],"neighbours":[21,26,29,28,24,20]},{"hex":26,"x":9,"y":17,"corners":[57,63,68,72,67,62],"edges":[84,90,98,97,89,83],"neighbours":[22,null,null,29,25,21]},{"hex":27,"x":4,"y":20,"corners":[65,70,74,77,73,69],"edges":[93,100,104,103,99,92],"neighbours":[24,28,null,null,null,23]},{"hex":28,"x":6,"y":20,"corners":[66,71,75,78,74,70],"edges":[95,101,106,105,100,94],"neighbours":[25,29,null,null,27,24]},{"hex":29,"x":8,"y":20,"corners":[67,72,76,79,75,71],"edges":[97,102,108,107,101,96],"neighbours":[26,null,null,null,28,25]}],"corners":[{"corner":0,"x":4,"y":0,"hexes":[0],"edges":[0,1],"neighbours":[3,4]},{"corner":1,"x":6,"y":0,"hexes":[1],"edges":[2,3],"neighbours":[4,5]},{"corner":2,"x":8,"y":0,"hexes":[2],"edges":[4,5],"neighbours":[5,6]},{"corner":3,"x":3,"y":1,"hexes":[0],"edges":[0,6],"neighbours":[0,7]},{"corner":4,"x":5,"y":1,"hexes":[0,1],"edges":[1,2,7],"neighbours":[0,1,8]},{"corner":5,"x":7,"y":1,"hexes":[1,2],"edges":[3,4,8],"neighbours":[1,2,9]},{"corner":6,"x":9,"y":1,"hexes":[2],"edges":[5,9],"neighbours":[2,10]},{"corner":7,"x":3,"y":3,"hexes":[0,3],"edges":[6,10,11],"neighbours":[3,11,12]},{"corner":8,"x":5,"y":3,"hexes":[0,1,4],"edges":[7,12,13],"neighbours":[4,12,13]},{"corner":9,"x":7,"y":3,"hexes":[1,2,5],"edges":[8,14,15],"neighbours":[5,13,14]},{"corner":10,"x":9,"y":3,"hexes":[2,6],"edges":[9,16,17],"neighbours":[6,14,15]},{"corner":11,"x":2,"y":4,"hexes":[3],"edges":[10,18],"neighbours":[7,16]},{"corner":12,"x":4,"y":4,"hexes":[0,3,4],"edges":[11,12,19],"neighbours":[7,8,17]},{"corner":13,"x":6,"y":4,"hexes":[1,4,5],"edges":[13,14,20],"neighbours":[8,9,18]},{"corner":14,"x":8,"y":4,"hexes":[2,5,6],"edges":[15,16,21],"neighbours":[9,10,19]},{"corner":15,"x":10,"y":4,"hexes":[6],"edges":[17,22],"neighbours":[10,20]},{"corner":16,"x":2,"y":6,"hexes":[3,7],"edges":[18,23,24],"neighbours":[11,21,22]},{"corner":17,"x":4,"y":6,"hexes":[3,4,8],"edges":[19,25,26],"neighbours":[12,22,23]},{"corner":18,"x":6,"y":6,"hexes":[4,5,9],"edges":[20,27,28],"neighbours":[13,23,24]},{"corner":19,"x":8,"y":6,"hexes":[5,6,10],"edges":[21,29,30],"neighbours":[14,24,25]},{"corner":20,"x":10,"y":6,"hexes":[6,11],"edges":[22,31,32],"neighbours":[15,25,26]},{"corner":21,"x":1,"y":7,"hexes":[7],"edges":[23,33],"neighbours":[16,27]},{"corner":22,"x":3,"y":7,"hexes":[3,7,8],"edges":[24,25,34],"neighbours":[16,17,28]},{"corner":23,"x":5,"y":7,"hexes":[4,8,9],"edges":[26,27,35],"neighbours":[17,18,29]},{"corner":24,"x":7,"y":7,"hexes":[5,9,10],"edges":[28,29,36],"neighbours":[18,19,30]},{"corner":25,"x":9,"y":7,"hexes":[6,10,11],"edges":[30,31,37],"neighbours":[19,20,31]},{"corner":26,"x":11,"y":7,"hexes":[11],"edges":[32,38],"neighbours":[20,32]},{"corner":27,"x":1,"y":9,"hexes":[7,12],"edges":[33,39,40],"neighbours":[21,33,34]},{"corner":28,"x":3,"y":9,"hexes":[7,8,13],"edges":[34,41,42],"neighbours":[22,34,35]},{"corner":29,"x":5,"y":9,"hexes":[8,9,14],"edges":[35,43,44],"neighbours":[23,35,36]},{"corner":30,"x":7,"y":9,"hexes":[9,10,15],"edges":[36,45,46],"neighbours":[24,36,37]},{"corner":31,"x":9,"y":9,"hexes":[10,11,16],"edges":[37,47,48],"neighbours":[25,37,38]},{"corner":32,"x":11,"y":9,"hexes":[11,17],"edges":[38,49,50],"neighbours":[26,38,39]},{"corner":33,"x":0,"y":10,"hexes":[12],"edges":[39,51],"neighbours":[27,40]},{"corner":34,"x":2,"y":10,"hexes":[7,12,13],"edges":[40,41,52],"neighbours":[27,28,41]},{"corner":35,"x":4,"y":10,"hexes":[8,13,14],"edges":[42,43,53],"neighbours":[28,29,42]},{"corner":36,"x":6,"y":10,"hexes":[9,14,15],"edges":[44,45,54],"neighbours":[29,30,43]},{"corner":37,"x":8,"y":10,"hexes":[10,15,16],"edges":[46,47,55],"neighbours":[30,31,44]},{"corner":38,"x":10,"y":10,"hexes":[11,16,17],"edges":[48,49,56],"neighbours":[31,32,45]},{"corner":39,"x":12,"y":10,"hexes":[17],"edges":[50,57],"neighbours":[32,46]},{"corner":40,"x":0,"y":12,"hexes":[12],"edges":[51,58],"neighbours":[33,47]},{"corner":41,"x":2,"y":12,"hexes":[12,13,18],"edges":[52,59,60],"neighbours":[34,47,48]},{"corner":42,"x":4,"y":12,"hexes":[13,14,19],"edges":[53,61,62],"neighbours":[35,48,49]},{"corner":43,"x":6,"y":12,"hexes":[14,15,20],"edges":[54,63,64],"neighbours":[36,49,50]},{"corner":44,"x":8,"y":12,"hexes":[15,16,21],"edges":[55,65,66],"neighbours":[37,50,51]},{"corner":45,"x":10,"y":12,"hexes":[16,17,22],"edges":[56,67,68],"neighbours":[38,51,52]},{"corner":46,"x":12,"y":12,"hexes":[17],"edges":[57,69],"neighbours":[39,52]},{"corner":47,"x":1,"y":13,"hexes":[12,18],"edges":[58,59,70],"neighbours":[40,41,53]},{"corner":48,"x":3,"y":13,"hexes":[13,18,19],"edges":[60,61,71],"neighbours":[41,42,54]},{"corner":49,"x":5,"y":13,"hexes":[14,19,20],"edges":[62,63,72],"neighbours":[42,43,55]},{"corner":50,"x":7,"y":13,"hexes":[15,20,21],"edges":[64,65,73],"neighbours":[43,44,56]},{"corner":51,"x":9,"y":13,"hexes":[16,21,22],"edges":[66,67,74],"neighbours":[44,45,57]},{"corner":52,"x":11,"y":13,"hexes":[17,22],"edges":[68,69,75],"neighbours":[45,46,58]},{"corner":53,"x":1,"y":15,"hexes":[18],"edges":[70,76],"neighbours":[47,59]},{"corner":54,"x":3,"y":15,"hexes":[18,19,23],"edges":[71,77,78],"neighbours":[48,59,60]},{"corner":55,"x":5,"y":15,"hexes":[19,20,24],"edges":[72,79,80],"neighbours":[49,60,61]},{"corner":56,"x":7,"y":15,"hexes":[20,21,25],"edges":[73,81,82],"neighbours":[50,61,62]},{"corner":57,"x":9,"y":15,"hexes":[21,22,26],"edges":[74,83,84],"neighbours":[51,62,63]},{"corner":58,"x":11,"y":15,"hexes":[22],"edges":[75,85],"neighbours":[52,63]},{"corner":59,"x":2,"y":16,"hexes":[18,23],"edges":[76,77,86],"neighbours":[53,54,64]},{"corner":60,"x":4,"y":16,"hexes":[19,23,24],"edges":[78,79,87],"neighbours":[54,55,65]},{"corner":61,"x":6,"y":16,"hexes":[20,24,25],"edges":[80,81,88],"neighbours":[55,56,66]},{"corner":62,"x":8,"y":16,"hexes":[21,25,26],"edges":[82,83,89],"neighbours":[56,57,67]},{"corner":63,"x":10,"y":16,"hexes":[22,26],"edges":[84,85,90],"neighbours":[57,58,68]},{"corner":64,"x":2,"y":18,"hexes":[23],"edges":[86,91],"neighbours":[59,69]},{"corner":65,"x":4,"y":18,"hexes":[23,24,27],"edges":[87,92,93],"neighbours":[60,69,70]},{"corner":66,"x":6,"y":18,"hexes":[24,25,28],"edges":[88,94,95],"neighbours":[61,70,71]},{"corner":67,"x":8,"y":18,"hexes":[25,26,29],"edges":[89,96,97],"neighbours":[62,71,72]},{"corner":68,"x":10,"y":18,"hexes":[26],"edges":[90,98],"neighbours":[63,72]},{"corner":69,"x":3,"y":19,"hexes":[23,27],"edges":[91,92,99],"neighbours":[64,65,73]},{"corner":70,"x":5,"y":19,"hexes":[24,27,28],"edges":[93,94,100],"neighbours":[65,66,74]},{"corner":71,"x":7,"y":19,"hexes":[25,28,29],"edges":[95,96,101],"neighbours":[66,67,75]},{"corner":72,"x":9,"y":19,"hexes":[26,29],"edges":[97,98,102],"neighbours":[67,68,76]},{"corner":73,"x":3,"y":21,"hexes":[27],"edges":[99,103],"neighbours":[69,77]},{"corner":74,"x":5,"y":21,"hexes":[27,28],"edges":[100,104,105],"neighbours":[70,77,78]},{"corner":75,"x":7,"y":21,"hexes":[28,29],"edges":[101,106,107],"neighbours":[71,78,79]},{"corner":76,"x":9,"y":21,"hexes":[29],"edges":[102,108],"neighbours":[72,79]},{"corner":77,"x":4,"y":22,"hexes":[27],"edges":[103,104],"neighbours":[73,74]},{"corner":78,"x":6,"y":22,"hexes":[28],"edges":[105,106],"neighbours":[74,75]},{"corner":79,"x":8,"y":22,"hexes":[29],"edges":[107,108],"neighbours":[75,76]}],"edges":[{"edge":0,"corners":[0,3],"hexes":[0],"neighbours":[1,6],"coast":true},{"edge":1,"corners":[0,4],"hexes":[0],"neighbours":[0,2,7],"coast":true},{"edge":2,"corners":[1,4],"hexes":[1],"neighbours":[1,3,7],"coast":true},{"edge":3,"corners":[1,5],"hexes":[1],"neighbours":[2,4,8],"coast":true},{"edge":4,"corners":[2,5],"hexes":[2],"neighbours":[3,5,8],"coast":true},{"edge":5,"corners":[2,6],"hexes":[2],"neighbours":[4,9],"coast":true},{"edge":6,"corners":[3,7],"hexes":[0],"neighbours":[0,10,11],"coast":true},{"edge":7,"corners":[4,8],"hexes":[0,1],"neighbours":[1,2,12,13],"coast":false},{"edge":8,"corners":[5,9],"hexes":[1,2],"neighbours":[3,4,14,15],"coast":false},{"edge":9,"corners":[6,10],"hexes":[2],"neighbours":[5,16,17],"coast":true},{"edge":10,"corners":[7,11],"hexes":[3],"neighbours":[6,11,18],"coast":true},{"edge":11,"corners":[7,12],"hexes":[0,3],"neighbours":[6,10,12,19],"coast":false},{"edge":12,"corners":[8,12],"hexes":[0,4],"neighbours":[7,11,13,19],"coast":false},{"edge":13,"corners":[8,13],"hexes":[1,4],"neighbours":[7,12,14,20],"coast":false},{"edge":14,"corners":[9,13],"hexes":[1,5],"neighbours":[8,13,15,20],"coast":false},{"edge":15,"corners":[9,14],"hexes":[2,5],"neighbours":[8,14,16,21],"coast":false},{"edge":16,"corners":[10,14],"hexes":[2,6],"neighbours":[9,15,17,21],"coast":false},{"edge":17,"corners":[10,15],"hexes":[6],"neighbours":[9,16,22],"coast":true},{"edge":18,"corners":[11,16],"hexes":[3],"neighbours":[10,23,24],"coast":true},{"edge":19,"corners":[12,17],"hexes":[3,4],"neighbours":[11,12,25,26],"coast":false},{"edge":20,"corners":[13,18],"hexes":[4,5],"neighbours":[13,14,27,28],"coast":false},{"edge":21,"corners":[14,19],"hexes":[5,6],"neighbours":[15,16,29,30],"coast":false},{"edge":22,"corners":[15,20],"hexes":[6],"neighbours":[17,31,32],"coast":true},{"edge":23,"corners":[16,21],"hexes":[7],"neighbours":[18,24,33],"coast":true},{"edge":24,"corners":[16,22],"hexes":[3,7],"neighbours":[18,23,25,34],"coast":false},{"edge":25,"corners":[17,22],"hexes":[3,8],"neighbours":[19,24,26,34],"coast":false},{"edge":26,"corners":[17,23],"hexes":[4,8],"neighbours":[19,25,27,35],"coast":false},{"edge":27,"corners":[18,23],"hexes":[4,9],"neighbours":[20,26,28,35],"coast":false},{"edge":28,"corners":[18,24],"hexes":[5,9],"neighbours":[20,27,29,36],"coast":false},{"edge":29,"corners":[19,24],"hexes":[5,10],"neighbours":[21,28,30,36],"coast":false},{"edge":30,"corners":[19,25],"hexes":[6,10],"neighbours":[21,29,31,37],"coast":false},{"edge":31,"corners":[20,25],"hexes":[6,11],"neighbours":[22,30,32,37],"coast":false},{"edge":32,"corners":[20,26],"hexes":[11],"neighbours":[22,31,38],"coast":true},{"edge":33,"corners":[21,27],"hexes":[7],"neighbours":[23,39,40],"coast":true},{"edge":34,"corners":[22,28],"hexes":[7,8],"neighbours":[24,25,41,42],"coast":false},{"edge":35,"corners":[23,29],"hexes":[8,9],"neighbours":[26,27,43,44],"coast":false},{"edge":36,"corners":[24,30],"hexes":[9,10],"neighbours":[28,29,45,46],"coast":false},{"edge":37,"corners":[25,31],"hexes":[10,11],"neighbours":[30,31,47,48],"coast":false},{"edge":38,"corners":[26,32],"hexes":[11],"neighbours":[32,49,50],"coast":true},{"edge":39,"corners":[27,33],"hexes":[12],"neighbours":[33,40,51],"coast":true},{"edge":40,"corners":[27,34],"hexes":[7,12],"neighbours":[33,39,41,52],"coast":false},{"edge":41,"corners":[28,34],"hexes":[7,13],"neighbours":[34,40,42,52],"coast":false},{"edge":42,"corners":[28,35],"hexes":[8,13],"neighbours":[34,41,43,53],"coast":false},{"edge":43,"corners":[29,35],"hexes":[8,14],"neighbours":[35,42,44,53],"coast":false},{"edge":44,"corners":[29,36],"hexes":[9,14],"neighbours":[35,43,45,54],"coast":false},{"edge":45,"corners":[30,36],"hexes":[9,15],"neighbours":[36,44,46,54],"coast":false},{"edge":46,"corners":[30,37],"hexes":[10,15],"neighbours":[36,45,47,55],"coast":false},{"edge":47,"corners":[31,37],"hexes":[10,16],"neighbours":[37,46,48,55],"coast":false},{"edge":48,"corners":[31,38],"hexes":[11,16],"neighbours":[37,47,49,56],"coast":false},{"edge":49,"corners":[32,38],"hexes":[11,17],"neighbours":[38,48,50,56],"coast":false},{"edge":50,"corners":[32,39],"hexes":[17],"neighbours":[38,49,57],"coast":true},{"edge":51,"corners":[33,40],"hexes":[12],"neighbours":[39,58],"coast":true},{"edge":52,"corners":[34,41],"hexes":[12,13],"neighbours":[40,41,59,60],"coast":false},{"edge":53,"corners":[35,42],"hexes":[13,14],"neighbours":[42,43,61,62],"coast":false},{"edge":54,"corners":[36,43],"hexes":[14,15],"neighbours":[44,45,63,64],"coast":false},{"edge":55,"corners":[37,44],"hexes":[15,16],"neighbours":[46,47,65,66],"coast":false},{"edge":56,"corners":[38,45],"hexes":[16,17],"neighbours":[48,49,67,68],"coast":false},{"edge":57,"corners":[39,46],"hexes":[17],"neighbours":[50,69],"coast":true},{"edge":58,"corners":[40,47],"hexes":[12],"neighbours":[51,59,70],"coast":true},{"edge":59,"corners":[41,47],"hexes":[12,18],"neighbours":[52,58,60,70],"coast":false},{"edge":60,"corners":[41,48],"hexes":[13,18],"neighbours":[52,59,61,71],"coast":false},{"edge":61,"corners":[42,48],"hexes":[13,19],"neighbours":[53,60,62,71],"coast":false},{"edge":62,"corners":[42,49],"hexes":[14,19],"neighbours":[53,61,63,72],"coast":false},{"edge":63,"corners":[43,49],"hexes":[14,20],"neighbours":[54,62,64,72],"coast":false},{"edge":64,"corners":[43,50],"hexes":[15,20],"neighbours":[54,63,65,73],"coast":false},{"edge":65,"corners":[44,50],"hexes":[15,21],"neighbours":[55,64,66,73],"coast":false},{"edge":66,"corners":[44,51],"hexes":[16,21],"neighbours":[55,65,67,74],"coast":false},{"edge":67,"corners":[45,51],"hexes":[16,22],"neighbours":[56,66,68,74],"coast":false},{"edge":68,"corners":[45,52],"hexes":[17,22],"neighbours":[56,67,69,75],"coast":false},{"edge":69,"corners":[46,52],"hexes":[17],"neighbours":[57,68,75],"coast":true},{"edge":70,"corners":[47,53],"hexes":[18],"neighbours":[58,59,76],"coast":true},{"edge":71,"corners":[48,54],"hexes":[18,19],"neighbours":[60,61,77,78],"coast":false},{"edge":72,"corners":[49,55],"hexes":[19,20],"neighbours":[62,63,79,80],"coast":false},{"edge":73,"corners":[50,56],"hexes":[20,21],"neighbours":[64,65,81,82],"coast":false},{"edge":74,"corners":[51,57],"hexes":[21,22],"neighbours":[66,67,83,84],"coast":false},{"edge":75,"corners":[52,58],"hexes":[22],"neighbours":[68,69,85],"coast":true},{"edge":76,"corners":[53,59],"hexes":[18],"neighbours":[70,77,86],"coast":true},{"edge":77,"corners":[54,59],"hexes":[18,23],"neighbours":[71,76,78,86],"coast":false},{"edge":78,"corners":[54,60],"hexes":[19,23],"neighbours":[71,77,79,87],"coast":false},{"edge":79,"corners":[55,60],"hexes":[19,24],"neighbours":[72,78,80,87],"coast":false},{"edge":80,"corners":[55,61],"hexes":[20,24],"neighbours":[72,79,81,88],"coast":false},{"edge":81,"corners":[56,61],"hexes":[20,25],"neighbours":[73,80,82,88],"coast":false},{"edge":82,"corners":[56,62],"hexes":[21,25],"neighbours":[73,81,83,89],"coast":false},{"edge":83,"corners":[57,62],"hexes":[21,26],"neighbours":[74,82,84,89],"coast":false},{"edge":84,"corners":[57,63],"hexes":[22,26],"neighbours":[74,83,85,90],"coast":false},{"edge":85,"corners":[58,63],"hexes":[22],"neighbours":[75,84,90],"coast":true},{"edge":86,"corners":[59,64],"hexes":[23],"neighbours":[76,77,91],"coast":true},{"edge":87,"corners":[60,65],"hexes":[23,24],"neighbours":[78,79,92,93],"coast":false},{"edge":88,"corners":[61,66],"hexes":[24,25],"neighbours":[80,81,94,95],"coast":false},{"edge":89,"corners":[62,67],"hexes":[25,26],"neighbours":[82,83,96,97],"coast":false},{"edge":90,"corners":[63,68],"hexes":[26],"neighbours":[84,85,98],"coast":true},{"edge":91,"corners":[64,69],"hexes":[23],"neighbours":[86,92,99],"coast":true},{"edge":92,"corners":[65,69],"hexes":[23,27],"neighbours":[87,91,93,99],"coast":false},{"edge":93,"corners":[65,70],"hexes":[24,27],"neighbours":[87,92,94,100],"coast":false},{"edge":94,"corners":[66,70],"hexes":[24,28],"neighbours":[88,93,95,100],"coast":false},{"edge":95,"corners":[66,71],"hexes":[25,28],"neighbours":[88,94,96,101],"coast":false},{"edge":96,"corners":[67,71],"hexes":[25,29],"neighbours":[89,95,97,101],"coast":false},{"edge":97,"corners":[67,72],"hexes":[26,29],"neighbours":[89,96,98,102],"coast":false},{"edge":98,"corners":[68,72],"hexes":[26],"neighbours":[90,97,102],"coast":true},{"edge":99,"corners":[69,73],"hexes":[27],"neighbours":[91,92,103],"coast":true},{"edge":100,"corners":[70,74],"hexes":[27,28],"neighbours":[93,94,104,105],"coast":false},{"edge":101,"corners":[71,75],"hexes":[28,29],"neighbours":[95,96,106,107],"coast":false},{"edge":102,"corners":[72,76],"hexes":[29],"neighbours":[97,98,108],"coast":true},{"edge":103,"corners":[73,77],"hexes":[27],"neighbours":[99,104],"coast":true},{"edge":104,"corners":[74,77],"hexes":[27],"neighbours":[100,103,105],"coast":true},{"edge":105,"corners":[74,78],"hexes":[28],"neighbours":[100,104,106],"coast":true},{"edge":106,"corners":[75,78],"hexes":[28],"neighbours":[101,105,107],"coast":true},{"edge":107,"corners":[75,79],"hexes":[29],"neighbours":[101,106,108],"coast":true},{"edge":108,"corners":[76,79],"hexes":[29],"neighbours":[102,107],"coast":true}],"coast_corners":[3,0,4,1,5,2,6,10,15,20,26,32,39,46,52,58,63,68,72,76,79,75,78,74,77,73,69,64,59,53,47,40,33,27,21,16,11,7],"coast_edges":[0,1,2,3,4,5,9,17,22,32,38,50,57,69,75,85,90,98,102,108,107,106,105,104,103,99,91,86,76,70,58,51,39,33,23,18,10,6],"port_edges":[0,3,17,38,75,98,106,103,76,51,18]},"frames":{"small":[3,4,5,4,3],"large":[3,4,5,6,5,4,3],"mareas_small":[5,6,7,8,7,6,5],"mareas_large":[7,8,9,10,9,8,7],"voyages_small":[6,7,8,9,8,7,6],"voyages_large":[8,9,10,11,10,9,8]},"mareas":{"ship":{"wood":1,"brick":0,"wool":1,"wheat":0,"ore":0},"strike":{"wood":1,"brick":0,"wool":0,"wheat":0,"ore":1},"ships":15,"points_to_win":{"dos_orillas":12,"collar":11,"bruma":13,"faros":14,"guarida":14,"ferias":14,"archipielago":11}}}'
 )

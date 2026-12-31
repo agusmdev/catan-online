@@ -127,7 +127,7 @@ impl verify.Model<Spot, Act> for Machine {
 
 pub fn at_rest(world: World, state: engine.State) -> bool { state.phase is .Finished { .. } || (world.opening && state.phase is .Roll { .. }) }
 
-priv fn refusal(view: engine.SeatView, move_: engine.Move) -> Option<engine.ErrorCode> {
+pub fn refusal(view: engine.SeatView, move_: engine.Move) -> Option<engine.ErrorCode> {
     try {
         let _ = engine.order_check(view, .Good(move_))?
         .None
@@ -137,7 +137,7 @@ priv fn refusal(view: engine.SeatView, move_: engine.Move) -> Option<engine.Erro
 pub fn luck_bytes(luck: [u8; 2]) -> Vec<u8> { [0, 0, 0, luck[0], 0, 0, 0, luck[1]] }
 
 /// The way of answer_apply in engine.blood. After a refusal `state` is what it was.
-priv fn attempt(mut state: engine.State, view: engine.SeatView, move_: engine.Move, luck: [u8; 2]) -> Option<engine.ErrorCode> {
+pub fn attempt(mut state: engine.State, view: engine.SeatView, move_: engine.Move, luck: [u8; 2]) -> Option<engine.ErrorCode> {
     let legal = engine.order_check(view, .Good(move_)) catch { engine.Refusal { code, .. } => return .Some(code) }
     let step = engine.Step { state: state.clone(), seat: view.seat, chance: engine.Chance.new(luck_bytes(luck)), log: engine.Log.new() }
     step.run(legal)
@@ -145,7 +145,7 @@ priv fn attempt(mut state: engine.State, view: engine.SeatView, move_: engine.Mo
     .None
 }
 
-priv fn renumbered(state: engine.State, by: i64) -> engine.State {
+pub fn renumbered(state: engine.State, by: i64) -> engine.State {
     let other = state.clone()
     if turn_of(state.phase) is .Some(turn) {
         let now = turn
@@ -268,7 +268,7 @@ pub fn moves(world: World, state: engine.State, seat: u8) -> Vec<engine.Move> {
 }
 
 /// Every way to give up half of the hand, or one card if the hand is small.
-priv fn discards(hand: engine.ResourceCounts, mut all: Vec<engine.Move>) {
+pub fn discards(hand: engine.ResourceCounts, mut all: Vec<engine.Move>) {
     let total = hand.total()
     let count = if total > 7 { total / 2 } else { 1 }
     for a in 0..hand.by[0] + 1 { for b in 0..hand.by[1] + 1 { for c in 0..hand.by[2] + 1 { for d in 0..hand.by[3] + 1 {

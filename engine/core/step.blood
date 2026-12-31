@@ -17,13 +17,16 @@ pub fn Step.run(mut s: Step, move_: Move) {
     let in_turn = s.state.phase.turn().is_some()
     s.perform(move_)
     expansion_after_move(mut s, move_, in_turn)
-    longest_road_update(mut s)
-    awards_army_update(mut s)
+    if expansion_has_base_extras(s.state.choice()) {
+        longest_road_update(mut s)
+        awards_army_update(mut s)
+    }
     awards_victory_update(mut s)
 }
 
 /// Asks the module of each move to carry it out.
 priv fn Step.perform(mut s: Step, move_: Move) {
+    if expansion_replaces(mut s, move_) { return }
     match move_ {
         .RollFirst => setup_roll_first(mut s)
         .PlaceSettlement { corner } => setup_settlement(mut s, corner)

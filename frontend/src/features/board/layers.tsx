@@ -4,6 +4,7 @@ import {
   type Building,
   type Colour,
   type Corner,
+  type Piece,
   type PublicPlayer,
   type PublicView,
   type ResourceTerrain,
@@ -120,6 +121,10 @@ const spriteOf = (
   name: (colour: Colour) => SpriteName
 ): SpriteName | null => (seat < players.length ? name(players[seat].colour) : null)
 
+/** The wharf comes in the sheet of its expansion. */
+const pieceSprite = (piece: Piece, colour: Colour): SpriteName =>
+  piece === 'wharf' ? `voyages/wharf-${colour}` : `pieces/${piece}-${colour}`
+
 export function Buildings({
   board,
   buildings,
@@ -139,7 +144,7 @@ export function Buildings({
     if (!building || replaced.includes(corner)) return []
     const name =
       flat?.building?.(view, corner) ??
-      spriteOf(players, building.seat, colour => `pieces/${building.piece}-${colour}`)
+      spriteOf(players, building.seat, colour => pieceSprite(building.piece, colour))
     if (!name) return []
     const node = (
       <div key={corner} data-piece={`corner-${corner}`}>

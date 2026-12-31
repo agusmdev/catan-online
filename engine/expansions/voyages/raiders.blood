@@ -1,0 +1,85 @@
+/// Raiders (R-VOY-25 to R-VOY-27, R-VOY-47), and what a roll pays in silver (R-VOY-24).
+namespace engine
+
+/// Silver for who got no card from a roll that was not 7. `paid` is what each seat received.
+pub fn voyages_console(mut s: Step, paid: [ResourceCounts; 6]) {
+    let .Some(kept) = s.state.expansion else { return }
+    let .Voyages { game, hidden } = kept else { return }
+    let part = VoyagesPart { game: game.clone(), hidden: hidden.clone() }
+    let told: Vec<VoyagesSilver> = []
+    for seat in 0..s.state.seats() {
+        if !paid[seat].is_empty() { continue }
+        let due = if voyages_is_friend(part.game.players[seat], .Veluma) { VOYAGES_SILVER_NOTHING + 1 } else { VOYAGES_SILVER_NOTHING }
+        let silver = voyages_pay_silver(mut part, seat, due)
+        if silver > 0 { told.push(VoyagesSilver { seat, silver }) }
+    }
+    if told.is_empty() { return }
+    voyages_tell(mut s, .SilverPaid(told))
+    s.state.expansion = .Some(.Voyages { game: part.game, hidden: part.hidden })
+}
+
+/// The phase after the discards of a 7 (R-VOY-25).
+pub fn voyages_after_discards(game: VoyagesGame, turn: Turn, dice: [u8; 2]) -> Phase {
+    if game.raiders.is_empty() { return .Main { turn, dice, trade: Trade.none() } }
+    voyages_phase(turn, .MoveRaider(dice))
+}
+
+pub fn voyages_move_raider_check(view: SeatView, game: VoyagesGame, raider: u8, hex: u8) -> Checks {
+    if hex >= view.public.board.hexes.len() || raider >= game.raiders.len() { return Checks { malformed_move: .Some("O-MOVE-1") } }
+    Checks { illegal_target: broken(view.public.board.hexes[hex] != .Sea || voyages_raider_at(game, hex), "R-VOY-26") }
+}
+
+/// Moves it, and robs the only opponent there. With more of them it asks (R-VOY-27).
+pub fn voyages_move_raider(mut s: Step, mut part: VoyagesPart, raider: u8, hex: u8) {
+    let .Expansion { turn, phase } = s.state.phase else { return }
+    let .Voyages { phase: one } = phase else { return }
+    let .MoveRaider { dice } = one else { return }
+    voyages_tell(mut s, .RaiderMoved { seat: s.seat, raider, origin: part.game.raiders[raider], hex })
+    part.game.raiders[raider] = .Some(hex)
+    let targets: Vec<u8> = []
+    for seat in 0..s.state.seats() {
+        if seat != s.seat && voyages_touches(s.state.buildings, part.game, seat, hex) && !voyages_is_friend(part.game.players[seat], .Tirrun) { targets.push(seat) }
+    }
+    if targets.len() > 1 {
+        s.state.phase = voyages_phase(turn, .Raid { dice, targets })
+        return
+    }
+    if targets.len() == 1 { robber_take(mut s, targets[0]) }
+    s.state.phase = .Main { turn, dice, trade: Trade.none() }
+}
+
+pub fn voyages_raid_check(view: SeatView, victim: u8) -> Checks {
+    if voyages_seen_phase(view.public) is .Some(phase) && phase is .Raid { targets, .. } { return Checks { illegal_target: broken(!targets.contains(victim), "R-VOY-27") } }
+    Checks {}
+}
+
+pub fn voyages_raid(mut s: Step, victim: u8) {
+    let .Expansion { turn, phase } = s.state.phase else { return }
+    let .Voyages { phase: one } = phase else { return }
+    let .Raid { dice, .. } = one else { return }
+    robber_take(mut s, victim)
+    s.state.phase = .Main { turn, dice, trade: Trade.none() }
+}
+
+pub fn voyages_chase_check(view: SeatView, game: VoyagesGame, ship: u8, raider: u8) -> Checks {
+    let ships = game.players[view.seat].ships
+    if raider >= game.raiders.len() { return Checks { malformed_move: .Some("O-MOVE-1") } }
+    if ship >= ships.len() { return Checks { illegal_target: .Some("R-VOY-47") } }
+    let .Some(there) = game.raiders[raider] else { return Checks { illegal_target: .Some("R-VOY-47") } }
+    let near = ships[ship].hex == there || voyages_around(view.public.board.hexes.len().to_u8(), there).has(ships[ship].hex)
+    let chased = if voyages_seen_phase(view.public) is .Some(phase) && phase is .Voyage { ships: now, .. } { now[ship].chased } else { true }
+    Checks { illegal_target: broken(!near || chased || voyages_aboard(ships[ship], .Crew) == 0, "R-VOY-47") }
+}
+
+pub fn voyages_chase(mut s: Step, mut part: VoyagesPart, ship: u8, raider: u8) {
+    let own = part.game.players[s.seat]
+    let die = s.chance.draw(6).to_u8() + 1
+    let total = die + voyages_aboard(own.ships[ship], .Crew) - 1 + if voyages_is_friend(own, .Tirrun) { 1 } else { 0 }
+    let driven_off = total >= VOYAGES_CHASE_TOTAL
+    let silver = if driven_off { voyages_pay_silver(mut part, s.seat, VOYAGES_CHASE_SILVER) } else { 0 }
+    voyages_tell(mut s, .RaiderChased { seat: s.seat, ship, raider, die, total, driven_off, silver })
+    voyages_set_sailing(mut s, ship) { one => if driven_off { VoyagesSailing { chased: true, ..one } } else { VoyagesSailing { chased: true, stopped: true, movement: 0, ..one } } }
+    if !driven_off { return }
+    part.game.raiders[raider] = .None
+    voyages_advance(mut s, mut part, s.seat, .Dens, 1)
+}

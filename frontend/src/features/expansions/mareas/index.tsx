@@ -43,9 +43,13 @@ export const mareas: Expansion<'mareas'> = {
         return say.good_chosen(who(event.seat), event.resource)
       case 'fog_lifted': {
         const { content } = event
-        // Fog never hides fog.
+        // Fog hides land, deserts, fairs and sea.
         const what =
-          content.type === 'land' ? content : content.type === 'fog' ? 'sea' : content.type
+          content.type === 'land'
+            ? content
+            : content.type === 'desert' || content.type === 'fair'
+              ? content.type
+              : 'sea'
         return say.fog_lifted(who(event.seat), what, event.card)
       }
       case 'lair_struck':

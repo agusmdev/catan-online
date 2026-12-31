@@ -41,6 +41,10 @@ whole_games_of_caravanas() {
   PLAY="$PWD/dist/play-caravanas" python3 play/exports.py dist/caravanas.bin 1 7 60
   node parity/wasm.mjs dist/engine.wasm dist/parity.wasm dist/caravanas.bin
 }
+voyages_games() { # Voyages, against a second implementation of its rules. The long run: play/voyages.py 1 500.
+  python3 play/voyages.py "$1" "$2" "dist/voyages-$1.bin"
+  node parity/wasm.mjs dist/engine.wasm dist/parity.wasm "dist/voyages-$1.bin"
+}
 recorded_games() { # contracts/games, which the server and the board replay too.
   python3 play/samples.py check dist/samples.bin
   node parity/wasm.mjs dist/engine.wasm dist/parity.wasm dist/samples.bin
@@ -66,5 +70,7 @@ start whole_games
 start caravanas_games
 start whole_games_of_caravanas
 start recorded_games
+start voyages_games 1 3
+start voyages_games 4 3
 together
 echo "engine.wasm: $(stat -c %s dist/engine.wasm) bytes, $(gzip -9c dist/engine.wasm | wc -c) with gzip"

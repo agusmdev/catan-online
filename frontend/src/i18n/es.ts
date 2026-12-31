@@ -42,6 +42,7 @@ import { spectator } from './es/spectator'
 import { status } from './es/status'
 import { trade } from './es/trade'
 import { tutorial } from './es/tutorial'
+import { voyages } from './es/voyages'
 import { createTerms, termWords, type TermWords } from './terms'
 
 /** The whole catalogue for a set of words. The app uses `t`; the tests swap a word. */
@@ -79,6 +80,7 @@ export function createCatalogue(words: TermWords) {
     status: status(terms),
     trade: trade(terms),
     tutorial: tutorial(terms),
+    voyages: voyages(terms),
   }
 }
 
