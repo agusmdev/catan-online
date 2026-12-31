@@ -188,15 +188,14 @@ def count_from_states(states: list[Json], moves: list[tuple[int, Json, bytes]]) 
             for other in seats:
                 add("starting", other, gains[other])
         elif kind == "roll_dice":
-            plundered = _plundered(before, after)
             for other in seats:
-                # What raiders took hides a card that came with the same roll.
-                got = Counter(changes[other]) + plundered[other]
-                add("produced", other, +got)
+                add("produced", other, gains[other])
         elif kind == "expansion":
             paid = _EXPANSION_COSTS.get(move["move"]["move"]["type"], {})
             for name, some in _by_purpose(move["move"]["move"], changes[seat], paid):
                 add(name, seat, some)
+            if move["move"]["move"]["type"] in _DEALS_OF_CARAVANAS:
+                times[seat]["trade_supply"] += 1
             if move["move"]["move"]["type"] in _THEFTS_AT_SEA:
                 for other in seats:
                     times[other]["stolen"] += sum(gains[other].values())
@@ -258,18 +257,11 @@ def count_from_states(states: list[Json], moves: list[tuple[int, Json, bytes]]) 
     }
 
 
-_BOARD = json.loads(
-    (BACKEND_DIR.parent / "contracts" / "board.json").read_text(encoding="utf-8")
-)
-
-
-def hex_corners(hexes: int, number: int) -> list[int]:
-    board = _BOARD if hexes == len(_BOARD["hexes"]) else _BOARD["large"]
-    return board["hexes"][number]["corners"]
-
+# Each is one trade with the supply, for coins or favours.
+_DEALS_OF_CARAVANAS = {"sell", "buy", "ask_favour", "buy_with_coins"}
 
 # Cards that a move of an expansion pays while it may also bring some.
-_EXPANSION_COSTS = {"recruit": {"wool": 1, "ore": 1}}
+_EXPANSION_COSTS = {"recruit": {"wool": 1, "wheat": 1}}
 
 
 def _by_purpose(
@@ -292,26 +284,6 @@ def _dice_of(phase: Json) -> Json:
     if phase["type"] == "expansion":
         return phase["phase"]["phase"].get("dice")
     return phase.get("dice")
-
-
-def _plundered(before: Json, after: Json) -> list[Counter[str]]:
-    """The card that each seat lost when raiders sailed away (CF-FIRE-2)."""
-    lost = [Counter[str]() for _ in before["players"]]
-    old, new = (
-        state.get("expansion", {}).get("table", {}).get("raiders", [])
-        for state in (before, after)
-    )
-    for hex_, (was, is_) in enumerate(zip(old, new, strict=True)):
-        if was == 2 and is_ == 0:
-            for seat in {
-                building["seat"]
-                for corner in hex_corners(len(old), hex_)
-                if (building := before["buildings"][corner])
-            }:
-                hand = before["players"][seat]["resources"]
-                most = max(RESOURCES, key=lambda resource: hand[resource])
-                lost[seat].update({most: 1} if hand[most] else {})
-    return lost
 
 
 def _change(before: Json, after: Json, seat: int) -> dict[str, int]:

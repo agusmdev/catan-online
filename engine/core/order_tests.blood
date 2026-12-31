@@ -128,7 +128,7 @@ test "O-EXP-3: a base game with a good in a hand or in the supply is not a sound
 }
 
 test "O-EXP-3: the other expansions have no goods: not in the supply, not in the rates, and not in a move" {
-    let none = CaravanasVariants { chronicles: false, gentle_robber: false, harbour_guild: false }
+    let none = CaravanasVariants { chronicles: false, truce: false, harbour_guild: false }
     for choice in [ExpansionChoice.Mareas(.DosOrillas), .Caravanas { scenario: .Lanterns, variants: none }, .Voyages(.FirstLight)] {
         let bytes = [7u8 for _i in 0..expansion_entropy_new(.Some(choice), 4)]
         let chance = Chance.new(move bytes)

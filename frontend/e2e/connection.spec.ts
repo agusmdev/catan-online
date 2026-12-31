@@ -59,7 +59,7 @@ const times = (sent: { at: number; type: string }[], type: string) =>
 
 test('says hello first, then asks for the game (WS-AUTH-2, WS-WATCH-1)', async ({ page }) => {
   const before = await run(page, connected.slice(0, 3))
-  expect(before.trace.at(-1)?.effect.message).toEqual({ type: 'hello', protocol: 4, token: 'one' })
+  expect(before.trace.at(-1)?.effect.message).toEqual({ type: 'hello', protocol: 5, token: 'one' })
 
   const { state, sent } = await run(page, playing)
   expect(sent).toEqual([{ at: 0, ...watchGame }])

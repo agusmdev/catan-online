@@ -15,7 +15,7 @@ import type {
 } from '@/lib/engine/contract'
 
 /** Version of these messages. When to raise it: WS-VER-3. */
-export type ProtocolVersion = 4
+export type ProtocolVersion = 5
 
 /**
  * An id made by the server, or a `client_move_id` made by the browser with

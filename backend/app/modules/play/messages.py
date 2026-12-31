@@ -24,7 +24,7 @@ from app.engine.contract import (
 _STRICT = ConfigDict(extra="forbid", strict=True)
 
 # Version of these messages. When to raise it: WS-VER-3.
-ProtocolVersion = Literal[4]
+ProtocolVersion = Literal[5]
 
 # An id made by the server, or a `client_move_id` made by the browser with
 # `crypto.randomUUID()`.

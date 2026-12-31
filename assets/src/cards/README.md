@@ -11,7 +11,7 @@ uv run --script assets/src/cards/proof.py     # sheets to look at, in assets/src
 
 | Group | Names | Shape |
 |---|---|---|
-| `cards/` | the five resource codes; `knight`, `road-building`, `year-of-plenty`, `monopoly`; `victory-point-<fountain, belfry, bridge, inn, dovecote>`; `back-resource`, `back-development`; `chronicle-<fair-wind, soft-rain, deep-vein, road-crew, merchantmen, amnesty, open-hand, quiet>` and `back-chronicle` | 2:3 |
+| `cards/` | the five resource codes; `knight`, `road-building`, `year-of-plenty`, `monopoly`; `victory-point-<fountain, belfry, bridge, inn, dovecote>`; `back-resource`, `back-development`; `chronicle-<fair-wind, soft-rain, deep-vein, road-crew, merchantmen, pilgrims, open-hand, quiet>` and `back-chronicle` | 2:3 |
 | `awards/` | `longest-road`, `largest-army`, `bridge-keeper` | 1:1 |
 | `scenarios/` | The scenarios of Caravanas y Fronteras: `open-road`, `duel`, `fair`, `river-mills`, `lanterns`, `coast-fires`, `workshops`. For 48 px and more | 1:1 |
 | `crests/` | `shield-<colour>`, `seal-<colour>`. Use the seal below 32 px | 1:1.05 and 1:1 |

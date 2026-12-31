@@ -37,22 +37,34 @@
   },
   "robber": 18,
   "buildings": [
-    null, null, null, null, null, null, null, null, null, null, null, {"seat": 1, "piece": "settlement"},
-    {"seat": 0, "piece": "settlement"}, null, {"seat": 2, "piece": "settlement"}, null, null, null, null,
-    null, null, null, {"seat": 3, "piece": "settlement"}, null, null, null, null, null, null, null, null,
-    null, null, null, null, {"seat": 1, "piece": "settlement"}, null, {"seat": 0, "piece": "settlement"},
-    null, {"seat": 3, "piece": "settlement"}, null, null, null, null, null, null, null, null, null, null,
-    null, null, null, {"seat": 2, "piece": "settlement"}
+    null, null, null, null, null, null, null, null, null, null, null, null,
+    {"seat": 0, "piece": "settlement"}, null, {"seat": 1, "piece": "settlement"}, null, null, null,
+    {"seat": 1, "piece": "settlement"}, null, null, null, null, null, null, null, null, null,
+    {"seat": 3, "piece": "settlement"}, null, null, {"seat": 3, "piece": "settlement"}, null, null, null,
+    {"seat": 2, "piece": "settlement"}, null, null, {"seat": 0, "piece": "settlement"},
+    {"seat": 2, "piece": "settlement"}, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null
   ],
   "roads": [
-    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 2, null, null,
-    1, 0, null, null, null, null, null, 3, null, null, null, null, null, null, null, null, null, null, null,
-    null, null, null, null, null, null, null, null, null, null, 0, null, null, 3, 1, null, null, null, null,
-    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 2
+    null, null, null, null, null, null, null, null, null, null, null, null, 0, null, null, null, null, null,
+    null, null, 1, 1, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, 3, null, null, null, 3, null, 2, null, null, null, null, null, 0, null, null, null, null, null,
+    null, 2, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null
   ],
   "players": [
     {
-      "resources": {"wood": 2, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+      "resources": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 2},
+      "development": {
+        "knight": 0,
+        "victory_point": 0,
+        "road_building": 0,
+        "year_of_plenty": 0,
+        "monopoly": 0
+      },
+      "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0}
+    },
+    {
+      "resources": {"wood": 0, "brick": 0, "wool": 0, "wheat": 3, "ore": 1},
       "development": {
         "knight": 0,
         "victory_point": 0,
@@ -74,18 +86,7 @@
       "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0}
     },
     {
-      "resources": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 0},
-      "development": {
-        "knight": 0,
-        "victory_point": 0,
-        "road_building": 0,
-        "year_of_plenty": 0,
-        "monopoly": 0
-      },
-      "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0}
-    },
-    {
-      "resources": {"wood": 0, "brick": 1, "wool": 1, "wheat": 1, "ore": 1},
+      "resources": {"wood": 1, "brick": 0, "wool": 1, "wheat": 0, "ore": 2},
       "development": {
         "knight": 0,
         "victory_point": 0,
@@ -96,7 +97,7 @@
       "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0}
     }
   ],
-  "supply": {"wood": 17, "brick": 17, "wool": 17, "wheat": 16, "ore": 18},
+  "supply": {"wood": 18, "brick": 17, "wool": 17, "wheat": 15, "ore": 14},
   "deck": [
     "knight", "knight", "victory_point", "monopoly", "knight", "year_of_plenty", "knight", "knight",
     "road_building", "knight", "victory_point", "knight", "knight", "knight", "knight", "year_of_plenty",
@@ -119,7 +120,7 @@
   },
   "expansion": {
     "type": "caravanas",
-    "variants": {"chronicles": true, "gentle_robber": false, "harbour_guild": false},
+    "variants": {"chronicles": true, "truce": false, "harbour_guild": false},
     "chronicles": {
       "deck": [
         [5, 6], [1, 1], [4, 5], [5, 3], [3, 6], [3, 2], [4, 3], [1, 6], [2, 6], [5, 4], [6, 1], [5, 5],
@@ -127,17 +128,17 @@
         [3, 3], [2, 3], [2, 4], [3, 1], [2, 5], [2, 2], [1, 2], [6, 6], [3, 4], [4, 6], [4, 2]
       ],
       "drawn": [[3, 5]],
-      "next": "amnesty"
+      "next": "pilgrims"
     },
     "event": null,
     "table": {
       "type": "workshops",
       "coins": [2, 2, 2, 2],
       "wagons": [
-        {"corner": 37, "level": 1, "strength": 6, "load": [], "hosts": [], "joined": []},
-        {"corner": 35, "level": 1, "strength": 0, "load": [], "hosts": [], "joined": []},
-        {"corner": 53, "level": 1, "strength": 0, "load": [], "hosts": [], "joined": []},
-        {"corner": 39, "level": 1, "strength": 0, "load": [], "hosts": [], "joined": []}
+        {"corner": 13, "strength": 8, "load": [], "hosts": []},
+        {"corner": 13, "strength": 0, "load": [], "hosts": []},
+        {"corner": 13, "strength": 0, "load": [], "hosts": []},
+        {"corner": 13, "strength": 0, "load": [], "hosts": []}
       ],
       "open": [
         {"origin": 4, "destination": 3}, {"origin": 1, "destination": 2}, {"origin": 0, "destination": 4}

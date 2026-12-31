@@ -84,7 +84,7 @@ One unit is the side of a hexagon, which is also the distance from its centre to
 | `mill` | | centre of its bottom, beside a building: see below | 0.26 x 0.25, 0.27 high | 900, 225 |
 | `caravan` | | centre of its bottom. It goes to +X | 0.50 x 0.18, 0.44 high | 2,000, 500 |
 | `fair` | | centre of the tile. A pale one stands where it goes next | keeps the free places of a tile and the robber's, 0.50 high | 2,500, 625 |
-| `coast_raider` | | centre of its bottom, looks at the player | circle of 0.10, 0.34 high | 500, 125 |
+| `cargo` | | centre of its bottom, looks at the player. One bundle: two on a hex are the same node twice | circle of 0.145, 0.25 high | 500, 125 |
 | `beacon` | yes | the same | circle of 0.12, 0.42 high | 600, 150 |
 | `rider` | yes | the same. It rides to +X | circle of 0.14, but only 0.10 wide across X, 0.42 high | 1,200, 300 |
 | `workshop_1` to `workshop_6` | | the corner, front towards +Z | fits 0.52 x 0.34, 0.55 high | 1,800, 450 |
@@ -106,11 +106,11 @@ The workshops are 1 potter, 2 weaver, 3 bookbinder, 4 cooper, 5 glazier, 6 smith
 | Load | in the wagon, Y = 0.068, at X = -0.024 for one, and at X = -0.070 and 0.022 for two |
 | Wagon on an empty corner | (0, 0) |
 | Rider | the middle of the edge, 0.13 to the side that looks at the player, turned as the edge. On an edge without a road (0, 0) |
-| Raiders and beacon on a tile | raiders (-0.25, 0.55) and (0.02, 0.62), beacon (0.38, 0.52): the ground is lowest there on all twelve tiles. On the far tiles a beacon nearer to the middle touches the number |
+| Cargo and beacon on a tile | cargo (-0.25, 0.55) and (0.02, 0.62), beacon (0.38, 0.52): the ground is lowest there on all twelve tiles. On the far tiles a beacon nearer to the middle touches the number |
 
-The raiders, the mill and the caravan have the pale edge that the code draws around the robber (`Rimmed.tsx`): without it they are lost on a crowded land.
+The cargo, the mill and the caravan have the pale edge that the code draws around the robber (`Rimmed.tsx`): without it they are lost on a crowded land.
 
-**By night** lanterns, torch, embers, windows and the glass of `workshop_5` burn: the material `caravanas` has an emissive picture with strength 0, as that of `pieces`, and `models.ts` gives both the same `emissiveIntensity` (`SHINING`).
+**By night** lanterns, embers, windows and the glass of `workshop_5` burn: the material `caravanas` has an emissive picture with strength 0, as that of `pieces`, and `models.ts` gives both the same `emissiveIntensity` (`SHINING`).
 
 ## Where the code puts the things of Voyages
 

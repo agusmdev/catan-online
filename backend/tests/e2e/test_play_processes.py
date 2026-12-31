@@ -576,7 +576,7 @@ def test_a_database_that_stalls_does_not_freeze_a_process(
     try:
         for session in sessions:  # The server tells the others of each, over the line.
             arriving.append(SocketClient(live.base_url))
-            hello = {"type": "hello", "protocol": 4, "token": session}
+            hello = {"type": "hello", "protocol": 5, "token": session}
             arriving[-1].send(hello)
             time.sleep(0.5)
         _wait_until(lambda: len(db.fetch_all(find)) == 2, seconds=PATIENCE_S)

@@ -68,6 +68,8 @@ export interface Placing {
   measureBar: (bar: HTMLElement | null) => (() => void) | undefined
   /** Its height in CSS pixels, or 0 while there is none. */
   barHeight: number
+  /** From its upper edge to the lower edge of the window, or 0 while there is none. */
+  barReach: number
   /** For the board: `<Board view={view} {...placing.board} />`. */
   board: Required<
     Pick<BoardProps, 'targets' | 'quiet' | 'selection' | 'pending' | 'onPick' | 'onAim' | 'insets'>
@@ -79,6 +81,7 @@ const BUILD: readonly BuildPiece[] = ['road', 'settlement', 'city']
 /** The least room for the PlacingBar at the bottom of the board, in CSS pixels, and its margins. */
 const BAR = { least: 124, margins: 16 }
 const NO_BAR = {}
+const NO_SIZE = { barHeight: 0, barReach: 0 }
 /** After a confirmation the bar stays this long, so that the second tap of a double tap hits it. */
 const SETTLE = 450
 
@@ -113,14 +116,18 @@ export function usePlacing(
   const [aimedAt, setAimed] = useState<BoardTarget | null>(null)
   const [settling, setSettling] = useState<(Pick<Placing, 'offer'> & { piece: Piece }) | null>(null)
 
-  const [barHeight, setBarHeight] = useState(0)
+  const [{ barHeight, barReach }, setBar] = useState(NO_SIZE)
   const measureBar = useCallback((bar: HTMLElement | null) => {
     if (!bar) return
-    const observer = new ResizeObserver(() => setBarHeight(bar.offsetHeight))
+    const observer = new ResizeObserver(() => {
+      // The bar itself still rises to its place. What it stands in does not move.
+      const { top } = (bar.parentElement ?? bar).getBoundingClientRect()
+      setBar({ barHeight: bar.offsetHeight, barReach: Math.ceil(window.innerHeight - top) })
+    })
     observer.observe(bar)
     return () => {
       observer.disconnect()
-      setBarHeight(0)
+      setBar(NO_SIZE)
     }
   }, [])
 
@@ -246,6 +253,7 @@ export function usePlacing(
     confirm,
     measureBar,
     barHeight,
+    barReach,
     board: {
       targets,
       quiet,

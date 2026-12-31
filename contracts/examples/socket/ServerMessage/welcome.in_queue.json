@@ -1,6 +1,6 @@
 {
   "type": "welcome",
-  "protocol": 4,
+  "protocol": 5,
   "user_id": "00000000-0000-4000-8000-000000000001",
   "room_id": null,
   "game_id": null,

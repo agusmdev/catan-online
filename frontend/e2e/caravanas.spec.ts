@@ -49,8 +49,8 @@ interface Table {
   prices: Cards
   favours: number[]
   lanterns: number[]
-  raiders: number[]
-  wagons: { corner: number; level: number; strength: number; load: Order[] }[]
+  bundles: number[]
+  wagons: { corner: number; strength: number; load: Order[] }[]
   open: Order[]
   mills: number[]
   beacons: (number | null)[]
@@ -106,13 +106,12 @@ test.describe('the panel says what the view says', () => {
         text.panel.price(resource, prices[resource])
       ),
     river_mills: () => [text.panel.noKeeper],
-    lanterns: ({ lanterns }, me) => [text.panel.ofLanterns(lanterns[me], 6)],
-    coast_fires: ({ raiders }) => [
-      text.panel.raidedHexes(raiders.filter(count => count > 0).length),
-    ],
+    lanterns: ({ lanterns }, me) => [text.panel.ofLanterns(lanterns[me], 3)],
+    coast_fires: ({ bundles }) => [text.panel.wrecks(bundles.filter(count => count > 0).length)],
     workshops: ({ closed, wagons }, me) => [
       text.panel.closedOrders(closed),
-      text.panel.wagon(wagons[me].level),
+      text.panel.strength(wagons[me].strength),
+      text.panel.ofWorkshops(0, 5),
     ],
   }
 
@@ -150,9 +149,9 @@ test.describe('the panel says what the view says', () => {
       await strip(page).click()
       const sheet = page.getByRole('dialog', { name: text.name })
       for (const words of said) await expect(sheet).toContainText(words)
-      const { name, help } = text.scenarios[scenario]
+      const { name, help, start } = text.scenarios[scenario]
       await expect(sheet.getByRole('heading', { name, exact: true })).toBeVisible()
-      for (const rule of help) await expect(sheet).toContainText(rule)
+      for (const rule of [...help, start]) await expect(sheet).toContainText(rule)
       await expect(sheet).toContainText(text.variants.chronicles.about)
       const width = await page.evaluate(() => document.documentElement.scrollWidth)
       expect(width).toBeLessThanOrEqual(390)
@@ -162,6 +161,10 @@ test.describe('the panel says what the view says', () => {
   test('who only watches has the panel and the help too', async ({ page }) => {
     const view = read('engine/View/caravanas_workshops_main.spectator')
     const { game_id } = message('spectator_snapshot').message
+    // Nothing of the reader's own, and no chronicles: the strip has a name all the same.
+    view.public.expansion.chronicles = null
+    view.public.expansion.event = null
+    view.public.expansion.variants.chronicles = false
     await page.setViewportSize({ width: 390, height: 844 })
     await run(page, [
       { type: 'token', token: 'one' },
@@ -170,6 +173,7 @@ test.describe('the panel says what the view says', () => {
       message('welcome'),
       message('spectator_snapshot', { view, recent: [] }),
     ])
+    await seen(strip(page).getByText(text.scenarios.workshops.name))
     await strip(page).click()
     const sheet = page.getByRole('dialog', { name: text.name })
     await expect(sheet).toContainText(text.panel.closedOrders(view.public.expansion.table.closed))
@@ -236,32 +240,63 @@ test.describe('the panel says what the view says', () => {
     expect(sign!.y + sign!.height).toBeLessThanOrEqual(box!.y + box!.height)
   })
 
-  test('the delivery that closes the round says all its points', async ({ page }) => {
+  test('the log says which workshop a paved road reached, and that the round is closed', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    const view = viewOf('workshops')
-    const pairs = [1, 2, 3, 4].map(destination => ({ origin: 0, destination }))
-    view.public.expansion.table.wagons[1].joined = pairs
-    const delivered = (order: object) => ({
+    const paved = (workshop: number | null, closed: boolean) => ({
       type: 'expansion',
       event: {
         type: 'caravanas',
-        event: { type: 'order_delivered', seat: 1, order, coins: 3, joined: true, hosts: [] },
+        event: { type: 'road_paved', seat: 1, edge: 20, workshop, closed },
       },
     })
-    const moves = [pairs[1], pairs[3]].map((order, index) => ({
+    const ways = [
+      { workshop: null, closed: false },
+      { workshop: 2, closed: false },
+      { workshop: 4, closed: true },
+    ]
+    const moves = ways.map(({ workshop, closed }, index) => ({
       seq: 40 + index,
       origin: 'player',
-      events: [delivered(order)],
+      events: [paved(workshop, closed)],
     }))
-    await show(page, view, moves)
+    await show(page, viewOf('workshops'), moves)
     const who = { name: 'Bruno', me: false }
-    const say = (destination: number, closed: boolean) =>
-      text.event.order_delivered(who, 0, destination, { coins: 3, joined: true, closed, hosts: [] })
     await page.getByRole('button', { name: new RegExp(`^${t.game.screen.log}`) }).click()
     // The scroll and the list in it have the same name.
     const log = page.getByRole('region', { name: t.status.log.title }).last()
-    await expect(log).toContainText(say(4, true))
-    await expect(log).toContainText(say(2, false))
+    for (const { workshop, closed } of ways)
+      await expect(log).toContainText(text.event.road_paved(who, workshop, closed))
+  })
+
+  test('a ship by the light, in the dark, and over a full beach: the log tells them apart', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const cards = { wood: 0, brick: 0, wool: 2, wheat: 0, ore: 0 }
+    const came = (seq: number, own: object) => ({
+      seq,
+      origin: 'player',
+      events: [
+        {
+          type: 'expansion',
+          event: { type: 'caravanas', event: { type: 'ship_came', hex: 0, ...own } },
+        },
+      ],
+    })
+    await show(page, viewOf('coast_fires'), [
+      came(40, { bundles: 0, wrecked: false, beacon: 1, gains: [{ seat: 1, cards }] }),
+      came(41, { bundles: 1, wrecked: true, beacon: null, gains: [] }),
+      came(42, { bundles: 2, wrecked: false, beacon: null, gains: [] }),
+    ])
+    const { ship_came } = text.event
+    await page.getByRole('button', { name: new RegExp(`^${t.game.screen.log}`) }).click()
+    const log = page.getByRole('region', { name: t.status.log.title }).last()
+    const keeper = { name: 'Bruno', me: false }
+    await expect(log).toContainText(ship_came(false, keeper, t.game.resources(cards)))
+    await expect(log).toContainText(ship_came(true, null))
+    await expect(log).toContainText(ship_came(false, null))
   })
 
   test('the opened bids stay in view: how many of each one, and what the guide paid', async ({
@@ -305,7 +340,7 @@ async function prepare(api: APIRequestContext, user: TestUser, options: Prepare)
   const { scenario, variants, cards = RICH, seconds = null, change } = options
   const headers = authHeaders(user)
   const { players = scenario === 'duel' ? 2 : 4 } = options
-  const none = { chronicles: false, gentle_robber: false, harbour_guild: false }
+  const none = { chronicles: false, truce: false, harbour_guild: false }
   const { room_id } = await createRoom(api, user, {
     expansion: { type: 'caravanas', scenario, variants: { ...none, ...variants } },
     players,
@@ -387,7 +422,7 @@ test.describe('a person against bots, on a phone', () => {
     expect(tableOf(game).coins[0]).toBe(5)
   })
 
-  test('workshops: loads an order, raises the wagon and buys a card', async ({ api, loginAs }) => {
+  test('workshops: loads an order and buys a card', async ({ api, loginAs }) => {
     const order = { origin: 0, destination: 1 }
     const { game, page } = await play(api, loginAs, {
       scenario: 'workshops',
@@ -401,7 +436,7 @@ test.describe('a person against bots, on a phone', () => {
         table.wagons.forEach((wagon, seat) => {
           wagon.corner = seat === 0 ? 13 : 30
         })
-        table.coins[0] = 4
+        table.coins[0] = 6
       },
     })
     await button(page, text.act.open.workshops).click()
@@ -409,34 +444,37 @@ test.describe('a person against bots, on a phone', () => {
     await expect(page.getByRole('dialog')).not.toContainText(text.panel.emptyWagon)
     await page.keyboard.press('Escape')
     await openShop(page)
-    await button(page, text.act.raise).click()
-    await expect(page.getByText(text.act.raiseAbout(3))).toBeVisible()
+    // Rich enough, but the wagon stands at no road of its player: the row says what to do.
+    const sheet = page.getByRole('dialog', { name: t.hand.buy.title })
+    await expect(sheet.getByText(text.act.needs.pave)).toBeVisible()
     await button(page, text.act.buyWithCoins('wheat')).click()
+    await expect(sheet.getByText(text.act.missingCoins(4))).toBeVisible()
     await expect(button(page, text.act.buyWithCoins('wheat'))).toHaveCount(0)
-    expect(tableOf(game).wagons[0]).toMatchObject({ level: 2, load: [order] })
+    expect(tableOf(game).wagons[0]).toMatchObject({ load: [order] })
     expect(tableOf(game).coins[0]).toBe(0)
-    expect(handOf(game)).toMatchObject({ wheat: RICH + 1, wood: RICH - 1 })
+    expect(handOf(game)).toMatchObject({ wheat: RICH + 1, wood: RICH })
   })
 
-  test('duel: spends favours on the robber and on a card', async ({ api, loginAs }) => {
+  test('duel: spends favours on the settlers and on a card', async ({ api, loginAs }) => {
     const { game, page } = await play(api, loginAs, {
       scenario: 'duel',
-      change: state => {
-        state.expansion.table.favours[0] = 3
-        state.robber = state.board.hexes.findIndex(({ number }) => number !== undefined)
-      },
+      change: ({ expansion: { table } }) => void (table.favours[0] = 3),
     })
     // The free settlers are there from the start, in words of their own and with no name.
-    const { board } = gamePage(page)
+    const { board, places } = gamePage(page)
     await expect(board.getByText(/de los colonos libres/)).toHaveCount(2)
     await openShop(page)
-    await button(page, text.act.banish).click()
-    await expect(page.getByText(text.act.favourCards(2))).toBeVisible()
     await button(page, text.act.askFavour('ore')).click()
-    await expect.poll(() => tableOf(game).favours[0]).toBe(0)
+    await expect(button(page, text.act.askFavour('ore'))).toHaveCount(0)
+    await button(page, text.act.settlers).click()
+    // The sheet makes room for the board, which asks where they grow.
+    await expect(places.first()).toBeVisible()
+    const place = await places.first().getAttribute('data-target')
+    await put(page, text.place.confirm.settlers, place ?? '')
+    await expect.poll(() => readState(game).phase.type).toBe('main')
+    await expect(board.getByText(/de los colonos libres/)).toHaveCount(3)
+    expect(tableOf(game).favours[0]).toBe(0)
     expect(handOf(game).ore).toBe(RICH + 1)
-    const { board: land, robber } = readState(game)
-    expect(land.hexes[robber].number).toBeUndefined()
   })
 
   test('lanterns: seals a bid, and then everybody sees all of them', async ({ api, loginAs }) => {
@@ -512,6 +550,11 @@ async function offer(page: Page, confirm: string, name: string) {
   if (!isWide) await openShop(page)
   return button(page, t.hand.buy.offerNamed(confirm, name))
 }
+/** Asks for it with the keyboard, which the page then takes to the first place. Who presses before that presses the first one. */
+async function ask(page: Page, confirm: string, name: string) {
+  await (await offer(page, confirm, name)).press('Enter')
+  await expect(page.locator('[data-target]:focus')).toHaveCount(1)
+}
 const { confirm } = text.place
 const settle = (state: Prepared, corner: number) => {
   state.buildings[corner] = { seat: 0, piece: 'settlement' }
@@ -561,15 +604,15 @@ for (const { boardView, viewport } of BOARDS) {
       })
       await isThere(page)
       const { board } = gamePage(page)
-      await (await offer(page, confirm.build, text.act.bridge)).press('Enter')
+      await ask(page, confirm.build, text.act.bridge)
       await put(page, confirm.build, 'edge-20')
       await stands(page, '[data-piece="edge-20"]')
-      await (await offer(page, confirm.build, text.act.mill)).press('Enter')
+      await ask(page, confirm.build, text.act.mill)
       await put(page, confirm.build, 'corner-13')
       await stands(page, '[data-thing="mill-13"]')
       await expect(board.getByText(/^Molino de color/)).toBeAttached()
       expect(tableOf(game).mills).toEqual([13])
-      expect(handOf(game)).toMatchObject({ wood: RICH - 4, brick: RICH - 1, ore: RICH - 1 })
+      expect(handOf(game)).toMatchObject({ wood: RICH - 3, brick: RICH - 1, ore: RICH - 2 })
     })
 
     test('coast_fires: recruits a rider, and one rides in two steps', async ({ api, loginAs }) => {
@@ -581,14 +624,14 @@ for (const { boardView, viewport } of BOARDS) {
           hex = [0, 1, 2].find(id => state.board.hexes[id].number !== undefined) ?? 0
           ;[home] = hexes[hex].corners
           settle(state, home)
-          state.expansion.table.raiders[hex] = 1
+          state.expansion.table.bundles[hex] = 1
         },
       })
       await isThere(page)
       const [edge] = corners[home].edges
-      await (await offer(page, confirm.recruit, text.act.recruit)).press('Enter')
+      await ask(page, confirm.recruit, text.act.recruit)
       await put(page, confirm.recruit, `edge-${edge}`)
-      // It drives the last raider off, so the fire of its player burns.
+      // It picks up the last bundle, so the fire of its player burns.
       await stands(page, `[data-thing="beacon-${hex}"]`)
       expect(tableOf(game).beacons[hex]).toBe(0)
       // One that was recruited now rests until the next turn (CF-FIRE-5).
@@ -596,7 +639,7 @@ for (const { boardView, viewport } of BOARDS) {
       deal(game, state => ((state as Prepared).expansion.table.riders[0].rode = false))
       await page.reload()
       await isThere(page)
-      await (await offer(page, confirm.ride, text.act.ride)).press('Enter')
+      await ask(page, confirm.ride, text.act.ride)
       const [next] = BOARD.edges[edge].neighbours
       await put(page, confirm.ride, `edge-${edge}`, `edge-${next}`)
       await stands(page, `[data-thing="rider-${next}"]`)
@@ -609,6 +652,7 @@ for (const { boardView, viewport } of BOARDS) {
         scenario: 'workshops',
         change: state => {
           state.roads[road] = 0
+          state.expansion.table.coins[0] = 4
           state.expansion.table.wagons.forEach((wagon, seat) => {
             wagon.corner = seat === 0 ? 13 : 30
             wagon.strength = 6
@@ -616,10 +660,13 @@ for (const { boardView, viewport } of BOARDS) {
         },
       })
       await isThere(page)
-      await (await offer(page, confirm.pave, text.act.pave)).press('Enter')
+      await ask(page, confirm.pave, text.act.pave)
       await put(page, confirm.pave, `edge-${road}`)
       await expect.poll(() => tableOf(game).paved).toEqual([road])
-      await (await offer(page, confirm.drive, text.act.drive)).press('Enter')
+      expect(tableOf(game).coins[0]).toBe(0)
+      // Corner 13 is the first workshop: the paved road joins it (CF-SHOP-9).
+      if (isFlat) await expect(panel(page)).toContainText(text.panel.ofWorkshops(1, 5))
+      await ask(page, confirm.drive, text.act.drive)
       await put(page, confirm.drive, `edge-${way}`)
       const there = BOARD.edges[way].corners.find(corner => corner !== 13)
       await expect.poll(() => tableOf(game).wagons[0].corner).toBe(there)
@@ -751,6 +798,26 @@ test.describe('when something goes wrong', () => {
     expect(handOf(game).wood).toBe(RICH)
   })
 
+  test('the clock camps for the guide, who hears that the time is over', async ({
+    api,
+    loginAs,
+  }) => {
+    const { game, page } = await play(api, loginAs, {
+      scenario: 'lanterns',
+      seconds: 60,
+      change: state => {
+        state.expansion.table.guide = 0
+        state.phase = phaseOf({ type: 'march', guide: 0, steps: 3, used: [] })
+      },
+    })
+    const [edge] = BOARD.corners[tableOf(game).caravan].edges
+    await put(page, confirm.lead, `edge-${edge}`)
+    await expect(button(page, text.prompt.march.camp)).toBeEnabled()
+    const heard = await hear(page)
+    runOut(game)
+    await expect.poll(async () => (await heard()).join(' ')).toContain(t.aloud.timeOver)
+  })
+
   test('the clock rolls a chronicle for the reader, who hears that it did', async ({
     api,
     loginAs,
@@ -833,10 +900,10 @@ test.describe('when something goes wrong', () => {
   })
 })
 
-test('gentle_robber: nobody is promised a theft from who trails', async ({ api, loginAs }) => {
+test('truce: nobody is promised a theft from who trails', async ({ api, loginAs }) => {
   const { page } = await play(api, loginAs, {
     scenario: 'open_road',
-    variants: { gentle_robber: true },
+    variants: { truce: true },
     cards: 1,
     change: state => {
       const { hexes } = BOARD
@@ -891,18 +958,66 @@ test.describe('on the large island', () => {
     await expect(board.locator('[data-piece="edge-45"]')).toBeAttached()
   })
 
-  test('5 players: 3 lanterns make a point, and all five bid', async ({ api, loginAs }) => {
+  test('5 players: 2 lanterns make a point, and all five bid', async ({ api, loginAs }) => {
     const { page } = await play(api, loginAs, {
       scenario: 'lanterns',
       players: 5,
       change: bidding(5),
     })
-    await expect(panel(page)).toContainText(text.panel.ofLanterns(0, 3))
+    await expect(panel(page)).toContainText(text.panel.ofLanterns(0, 2))
     await expect(panel(page).getByRole('listitem')).toHaveCount(5)
     await button(page, text.bid.send(0)).click()
     // Nobody has cards to bid, so the caravan stays and the turn goes on.
     await expect(gamePage(page).roll).toBeVisible()
   })
+})
+
+test('the wagons leave the first workshop with the first turn, and do not hide it before', async ({
+  api,
+  loginAs,
+}) => {
+  const { game, page } = await play(api, loginAs, {
+    scenario: 'workshops',
+    // Nobody has any before the second settlement.
+    cards: 0,
+    change: state => {
+      state.phase = {
+        type: 'setup_settlement',
+        first: 0,
+        round: 1,
+        active: 0,
+      } as unknown as Prepared['phase']
+    },
+  })
+  const { board } = gamePage(page)
+  await expect(board.locator('[data-thing="workshop-0"]')).toBeAttached()
+  await expect(board.locator('[data-thing^="wagon-"]')).toHaveCount(0)
+  deal(game, state => {
+    state.phase = { type: 'main', turn: TURN, dice: [2, 3], trade: NO_TRADE }
+  })
+  await page.reload()
+  await expect(board.locator('[data-thing^="wagon-"]')).toHaveCount(4)
+})
+
+test('a full wagon is told to deliver', async ({ api, loginAs }) => {
+  const { page } = await play(api, loginAs, {
+    scenario: 'workshops',
+    change: ({ expansion: { table } }) => {
+      const all = [...table.open, ...table.closed].filter(order => order.destination !== 0)
+      table.wagons[0].load = all.slice(0, 2)
+      table.open = all.slice(2, 5)
+      table.closed = all.slice(5) as Table['closed']
+    },
+  })
+  await button(page, text.act.open.workshops).click()
+  const sheet = page.getByRole('dialog', { name: text.act.titles.workshops })
+  await expect(sheet).toContainText(text.act.wagonFull)
+})
+
+test('with the truce alone, the strip of a phone has a name', async ({ api, loginAs }) => {
+  const { page } = await play(api, loginAs, { scenario: 'open_road', variants: { truce: true } })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(strip(page).getByText(text.scenarios.open_road.name)).toBeVisible()
 })
 
 test('a low window tells the guide how many steps are left', async ({ api, loginAs }) => {
@@ -967,7 +1082,7 @@ test.describe('the robber beside the free settlers, who are nobody', () => {
 
 test('a whole game can be seen again, with its panel, to the win', async ({ api, loginAs }) => {
   const ana = await registerUser(api)
-  const variants = { chronicles: true, gentle_robber: false, harbour_guild: true }
+  const variants = { chronicles: true, truce: false, harbour_guild: true }
   const expansion = { type: 'caravanas', scenario: 'lanterns', variants } as const
   const game = await storeFinishedGame(api, [ana, null, null, null], { expansion })
   const page = await loginAs(ana)
@@ -983,7 +1098,7 @@ test('a whole game can be seen again, with its panel, to the win', async ({ api,
 
 test('the room explains the scenario to the host and to the others', async ({ api, loginAs }) => {
   const ana = await registerUser(api)
-  const variants = { chronicles: true, gentle_robber: false, harbour_guild: false }
+  const variants = { chronicles: true, truce: false, harbour_guild: false }
   const expansion = { type: 'caravanas', scenario: 'coast_fires', variants } as const
   const room = await createRoom(api, ana, { expansion })
   const page = await loginAs(ana)
@@ -991,7 +1106,7 @@ test('the room explains the scenario to the host and to the others', async ({ ap
   await button(page, t.room.settings.expansion.guide).click()
   const guide = page.getByRole('dialog', { name: text.name })
   for (const rule of text.scenarios.coast_fires.help) await expect(guide).toContainText(rule)
-  await expect(guide).toContainText(text.chronicle.amnesty.about)
+  await expect(guide).toContainText(text.chronicle.pilgrims.about)
   const luis = await registerUser(api)
   await joinRoom(api, luis, room.code)
   const friend = await loginAs(luis)

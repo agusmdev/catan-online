@@ -125,7 +125,7 @@ pub fn CaravanasScenario.index(v: CaravanasScenario) -> u8 {
 @derive(Copy, Eq)
 pub struct CaravanasVariants {
     pub chronicles: bool
-    pub gentle_robber: bool
+    pub truce: bool
     pub harbour_guild: bool
 }
 
@@ -536,21 +536,21 @@ pub enum ChronicleEvent {
     FairWind
     SoftRain
     RoadCrew
-    Amnesty
+    Pilgrims
     DeepVein
     Merchantmen
     OpenHand
 }
 
 /// Every ChronicleEvent, in the order of the contract.
-pub const CHRONICLE_EVENT_ALL: [ChronicleEvent; 7] = [.FairWind, .SoftRain, .RoadCrew, .Amnesty, .DeepVein, .Merchantmen, .OpenHand]
+pub const CHRONICLE_EVENT_ALL: [ChronicleEvent; 7] = [.FairWind, .SoftRain, .RoadCrew, .Pilgrims, .DeepVein, .Merchantmen, .OpenHand]
 
 pub fn ChronicleEvent.index(v: ChronicleEvent) -> u8 {
     match v {
         .FairWind => 0
         .SoftRain => 1
         .RoadCrew => 2
-        .Amnesty => 3
+        .Pilgrims => 3
         .DeepVein => 4
         .Merchantmen => 5
         .OpenHand => 6
@@ -565,7 +565,7 @@ pub enum CaravanasTable {
     Fair { coins: Vec<u32>, charters: Vec<u8>, prices: ResourceCounts, hex: u8, deals: u8 }
     RiverMills { mills: Vec<u8>, keeper: Option<u8> }
     Lanterns { caravan: u8, lanterns: Vec<u32>, guide: Option<u8> }
-    CoastFires { raiders: Vec<u8>, beacons: Vec<Option<u8>>, riders: Vec<CaravanasRider> }
+    CoastFires { bundles: Vec<u8>, beacons: Vec<Option<u8>>, riders: Vec<CaravanasRider> }
     Workshops { coins: Vec<u32>, wagons: Vec<CaravanasWagon>, open: Vec<CaravanasOrder>, closed: Vec<CaravanasOrder>, paved: Vec<u8> }
 }
 
@@ -580,12 +580,10 @@ pub struct CaravanasRider {
 /// The wagon of a player (CF-SHOP-3, CF-SHOP-4).
 @derive(Eq)
 pub struct CaravanasWagon {
-    pub corner: Option<u8>
-    pub level: u8
+    pub corner: u8
     pub strength: u8
     pub load: Vec<CaravanasOrder>
     pub hosts: Vec<u8>
-    pub joined: Vec<CaravanasOrder>
 }
 
 /// Goods that one workshop sends to another (CF-SHOP-2).
@@ -868,7 +866,7 @@ pub enum CaravanasMove {
     TakeGift { resource: Resource }
     GrowRoad { edge: u8 }
     GrowSettlement { corner: u8 }
-    BanishRobber
+    CallSettlers
     AskFavour { resource: Resource }
     Sell { resource: Resource }
     Buy { resource: Resource }
@@ -879,7 +877,6 @@ pub enum CaravanasMove {
     Ride { origin: u8, target: u8 }
     LoadOrder { order: CaravanasOrder }
     Drive { edge: u8 }
-    RaiseWagon
     Pave { edge: u8 }
     BuyWithCoins { resource: Resource }
 }
@@ -1207,7 +1204,7 @@ pub enum MareasEvent {
 pub enum CaravanasEvent {
     ChronicleDrawn { event: Option<ChronicleEvent>, shuffled: bool }
     CardsGranted { gains: Vec<Gain> }
-    RobberBanished { seat: Option<u8>, origin: u8, hex: u8 }
+    SettlersCalled { seat: u8 }
     GiftTaken { seat: u8, resource: Resource, source: CaravanasGiftSource }
     FavoursGained { seat: u8, count: u8 }
     SettlersRoad { seat: u8, edge: u8 }
@@ -1221,17 +1218,16 @@ pub enum CaravanasEvent {
     KeeperChanged { previous: Option<u8>, holder: u8 }
     BidPlaced { seat: u8 }
     BidsOpened { counts: Vec<u8>, guide: Option<u8>, paid: ResourceCounts }
-    CaravanLed { seat: u8, edge: u8, corner: u8, lantern: Option<u8> }
-    CaravanCamped { corner: u8, lanterns: Vec<CaravanasSeatCount> }
-    RaiderLanded { hex: u8, raiders: u8, beacon: Option<u8>, lost: Vec<Gain> }
+    CaravanLed { seat: u8, edge: u8, corner: u8, lanterns: u8 }
+    CaravanCamped { seat: u8, corner: u8 }
+    ShipCame { hex: u8, bundles: u8, wrecked: bool, beacon: Option<u8>, gains: Vec<Gain> }
     RiderRecruited { seat: u8, edge: u8 }
     RiderRode { seat: u8, origin: u8, target: u8 }
-    RaiderDriven { seat: u8, hex: u8, raiders: u8, resource: Option<Resource>, beacon: bool }
+    CargoTaken { seat: u8, hex: u8, bundles: u8, resource: Option<Resource>, beacon: bool }
     OrderLoaded { seat: u8, order: CaravanasOrder, opened: Option<CaravanasOrder>, shuffled: bool }
     WagonDrove { seat: u8, edge: u8, corner: u8 }
-    OrderDelivered { seat: u8, order: CaravanasOrder, coins: u8, joined: bool, hosts: Vec<u8> }
-    WagonRaised { seat: u8, level: u8 }
-    RoadPaved { seat: u8, edge: u8 }
+    OrderDelivered { seat: u8, order: CaravanasOrder, coins: u8, hosts: Vec<u8> }
+    RoadPaved { seat: u8, edge: u8, workshop: Option<u8>, closed: bool }
 }
 
 /// What a card from the supply was taken for.
@@ -1606,7 +1602,7 @@ pub enum CaravanasViewTable {
     Fair { coins: Vec<u32>, charters: Vec<u8>, prices: ResourceCounts, hex: u8, deals: u8 }
     RiverMills { mills: Vec<u8>, keeper: Option<u8> }
     Lanterns { caravan: u8, lanterns: Vec<u32>, guide: Option<u8> }
-    CoastFires { raiders: Vec<u8>, beacons: Vec<Option<u8>>, riders: Vec<CaravanasRider> }
+    CoastFires { bundles: Vec<u8>, beacons: Vec<Option<u8>>, riders: Vec<CaravanasRider> }
     Workshops { coins: Vec<u32>, wagons: Vec<CaravanasWagon>, open: Vec<CaravanasOrder>, closed: u8, paved: Vec<u8> }
 }
 

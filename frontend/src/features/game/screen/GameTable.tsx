@@ -5,6 +5,7 @@ import { PaintedIcon } from '@/components/PaintedPicture'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { Tabs } from '@/components/ui/tabs'
+import type { Insets } from '@/features/board/camera'
 import { GameBoard } from '@/features/board3d/GameBoard'
 import { useIsLargeText } from '@/hooks/useSize'
 import { GameNewsButton, GameNewsList, WaitingMark } from '@/features/friends/GameNews'
@@ -73,6 +74,8 @@ const NO_PARTS: Partial<Expansion<ExpansionType>> = {}
 
 /** So long after the costs opened by themselves a press on their button does not close them. */
 const COSTS_ALONE_MS = 1500
+/** Between the lowest harbour and the bar that asks about a place, in px. */
+const BAR_AIR = 8
 
 const text = t.game.screen
 
@@ -219,6 +222,12 @@ export function Table({
     setSheet(null)
     setTrading(null)
   }
+  // What was bought in the shop may ask for a place at once, and the board is behind that sheet.
+  const [wasPlacing, setWasPlacing] = useState(false)
+  if ((placing.piece !== null) !== wasPlacing) {
+    setWasPlacing(!wasPlacing)
+    if (!wasPlacing && sheet === 'build') setSheet(null)
+  }
   const isTrading = trading === 'new' || (trading === 'open' && hasOpenTrades(view))
   const isMaking = trading === 'new'
   const asked = play && askedTask(play)
@@ -305,6 +314,14 @@ export function Table({
   const isPlacing = placing.piece !== null
   // Then the page scrolls, and the places may be out of view or under the bar.
   const boardBox = useRef<HTMLDivElement>(null)
+  // On a phone the bar stands higher than the hand, and with 5 or 6 players the island reaches down to it.
+  const isBarOver = isColumn && isPlacing && !isBarBelow
+  const roomFor = (insets: Insets): Insets => {
+    // The hand goes down while a piece is placed, and a low window needs its room.
+    if (isSide && isPlacing && !isLargeText) return { ...insets, bottom: 8 }
+    if (!isBarOver) return insets
+    return { ...insets, bottom: Math.max(insets.bottom ?? 0, placing.barReach + BAR_AIR) }
+  }
   const barHeight = isPlacing && isLargeText ? placing.barHeight : 0
   useEffect(() => {
     const box = boardBox.current
@@ -377,14 +394,21 @@ export function Table({
     buyOptions(play.view, play.moves).some(({ possible }) => possible)
   const showsCosts =
     isWide && !isPlacing && !isOver && (costs?.at === momentKey ? costs.open : canBuy)
-  // After a roll they may open just before the player presses the button for them. That press asks
-  // for what is there now, and does not close it. The first half second the bar takes no press at all.
+  // After a roll they may open just before the player presses the button for them, and after a piece
+  // is placed they come back. That press asks for what is there now, and does not close it. The first
+  // half second the bar takes no press at all.
   const costsSince = useRef(0)
+  const placedAt = useRef(0)
   useEffect(() => {
     if (showsCosts) costsSince.current = performance.now()
   }, [showsCosts])
-  const justOpenedAlone = () =>
-    costs?.at !== momentKey && performance.now() - costsSince.current < COSTS_ALONE_MS
+  useEffect(() => {
+    if (!isPlacing) placedAt.current = performance.now()
+  }, [isPlacing])
+  const justOpenedAlone = () => {
+    const since = costs?.at === momentKey ? placedAt.current : costsSince.current
+    return performance.now() - since < COSTS_ALONE_MS
+  }
   const openCosts = () => {
     setTrading(null)
     setCosts({ at: momentKey, open: true })
@@ -670,8 +694,7 @@ export function Table({
               {...placing.board}
               // A lesson begins with its words.
               opensBefore={guide ? null : opensBefore}
-              // The hand goes down while a piece is placed, and a low window needs its room.
-              insets={isSide && isPlacing && !isLargeText ? { ...insets, bottom: 8 } : insets}
+              insets={roomFor(insets)}
             />
             <SoundButton />
           </>

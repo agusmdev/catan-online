@@ -1,6 +1,6 @@
 import { t } from '@/i18n/es'
 import type { PublicView, Seat } from '@/lib/engine/contract'
-import { caravanasOf, portsOf } from './rules'
+import { caravanasOf, joinedBy, portsOf } from './rules'
 import type { SignName } from './signs'
 import { thingsOf } from './things'
 
@@ -57,11 +57,10 @@ export function factsOf(view: PublicView, seat: Seat): Fact[] {
         ]
       }
       case 'workshops': {
-        const { joined, level } = table.wagons[seat]
+        const joined = joinedBy(view, seat).length
         return [
           { icon: 'coin', value: table.coins[seat], text: text.coins(table.coins[seat]) },
-          { icon: 'seal-link', value: joined.length, text: text.joined(joined.length) },
-          { icon: 'wagon', value: level, text: text.wagon(level) },
+          { icon: 'seal-link', value: joined, text: text.joined(joined) },
         ]
       }
     }

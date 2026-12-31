@@ -110,7 +110,7 @@ function scenario(
       must_act: [0],
       expansion: {
         type: 'caravanas',
-        variants: { chronicles: false, gentle_robber: false, harbour_guild: false },
+        variants: { chronicles: false, truce: false, harbour_guild: false },
         chronicles: null,
         event: null,
         table: tableOf((...way) => edgeBetween(layout, way)),
@@ -125,7 +125,7 @@ const wagon = (corner: Corner, carried: number) => {
     { origin: 0, destination: 1 },
     { origin: 1, destination: 2 },
   ]
-  return { corner, level: 3, strength: 10, load: load.slice(0, carried), hosts: [], joined: [] }
+  return { corner, strength: 8, load: load.slice(0, carried), hosts: [] }
 }
 const byHex = <Value, Rest>(count: number, some: Record<number, Value>, rest: Rest) =>
   Array.from({ length: count }, (_, hex): Value | Rest => some[hex] ?? rest)
@@ -227,7 +227,7 @@ export const scenarios = {
     ],
     edge => ({
       type: 'coast_fires',
-      raiders: byHex(19, { 12: 2, 16: 2, 18: 1, 17: 2, 7: 2, 11: 1, 1: 1 }, 0),
+      bundles: byHex(19, { 12: 2, 16: 2, 18: 1, 17: 2, 7: 2, 11: 1, 1: 1 }, 0),
       beacons: byHex(19, { 2: 0, 15: 1, 3: 2, 6: 3 }, null),
       riders: [
         { edge: edge(16, 22), seat: 2, rode: false },

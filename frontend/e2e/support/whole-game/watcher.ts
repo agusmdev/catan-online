@@ -14,8 +14,11 @@ import type {
   ServerMessage,
   ViewPhase,
 } from '../../../src/types/play'
+import type { ExpansionPlay } from './expansion'
 import type { Moment } from './referee'
 
+/** The page keeps so many moves (LOG_LENGTH of lib/socket/machine.ts). Long games have more. */
+const LOG_LENGTH = 400
 const TURN = ['number', 'first', 'active', 'development_played']
 const PHASE: Record<ViewPhase['type'], string[]> = {
   first_player: ['round'],
@@ -97,7 +100,7 @@ const COUNTS = 'wood brick wool wheat ore'.split(' ')
 const SECRET = /"(deck|entropy|supply|resources|development|development_new|own|state)"\s*:/
 
 /** Every key that is not in the contract, and every event meant for somebody else. */
-function leaksIn(message: ServerMessage): string[] {
+function leaksIn(message: ServerMessage, play: ExpansionPlay | null): string[] {
   const leaks: string[] = []
   const only = (value: object, keys: string[], where: string) => {
     for (const key of Object.keys(value))
@@ -131,7 +134,8 @@ function leaksIn(message: ServerMessage): string[] {
   }
   only(view, ['type', 'seat', 'own', 'public'], 'view')
   only(view.own, ['resources', 'development', 'development_new', 'points'], 'own')
-  only(game, PUBLIC, 'public')
+  only(game, play ? [...PUBLIC, 'expansion'] : PUBLIC, 'public')
+  if (play) leaks.push(...play.leaks(game))
   only(game.phase, ['type', ...PHASE[game.phase.type]], game.phase.type)
   if ('turn' in game.phase) only(game.phase.turn, TURN, 'turn')
   for (const player of game.players) only(player, PLAYER, `player ${player.seat}`)
@@ -179,7 +183,8 @@ export class Watcher {
     private readonly page: Page,
     backendUrl: string,
     /** The line of this page is bad now, or the server is down. */
-    private readonly isLineBad: () => boolean
+    private readonly isLineBad: () => boolean,
+    private readonly play: ExpansionPlay | null = null
   ) {
     page.on('domcontentloaded', () => (this.log = []))
     page.on('websocket', socket => {
@@ -229,7 +234,7 @@ export class Watcher {
   }
 
   private receive(message: ServerMessage) {
-    this.found.push(...leaksIn(message).map(leak => `HIDDEN INFORMATION: ${leak}`))
+    this.found.push(...leaksIn(message, this.play).map(leak => `HIDDEN INFORMATION: ${leak}`))
     switch (message.type) {
       case 'seat_snapshot': {
         const { seq, view, recent, players, clocks } = message
@@ -237,7 +242,7 @@ export class Watcher {
         this.players = players
         this.clocks = { message: clocks, at: performance.now() }
         const from = recent[0]?.seq ?? seq + 1
-        this.log = [...this.log.filter(move => move.seq < from), ...recent]
+        this.log = [...this.log.filter(move => move.seq < from), ...recent].slice(-LOG_LENGTH)
         this.show(seq, view)
         const last = recent.at(-1)
         if (last?.seq === seq) this.moments.set(seq, { events: last.events, view })
@@ -247,7 +252,7 @@ export class Watcher {
         const { seq, view, origin, events } = message
         // WS-SEQ-1: an old one is ignored, and after a gap the page asks for a snapshot.
         if (seq !== this.seq + 1) return
-        this.log.push({ seq, origin, events })
+        this.log = [...this.log, { seq, origin, events }].slice(-LOG_LENGTH)
         this.moments.set(seq, { view, events })
         this.clocks = { message: message.clocks, at: performance.now() }
         this.show(seq, view)

@@ -13,7 +13,6 @@ import type {
   ExpansionViewPhase,
   Corner,
   Edge,
-  GameEvent,
   Hex,
   Move,
   MoveExpansion,
@@ -83,14 +82,6 @@ export type MoveOf<Type extends ExpansionType> = MoveExpansion & { move: Of<Expa
 
 /** What a phase of the base game may ask for. */
 export type BaseAsked = 'settlement' | 'road' | 'robber'
-
-/** What is known beside an event when it is told. */
-export interface Told {
-  /** The state after it, or after what came later. */
-  view?: PublicView
-  /** What happened between it and that state. */
-  later?: () => readonly GameEvent[]
-}
 
 /** Something that the player may start from the panel for building. */
 export interface PieceOffer {
@@ -268,7 +259,7 @@ export interface Expansion<Type extends ExpansionType> {
    * What happened, in one short text, and the seat that it is about. `told` is what the event itself
    * does not say.
    */
-  sentence(event: Happening<Type>, who: (seat: Seat) => Who, told: Told): string
+  sentence(event: Happening<Type>, who: (seat: Seat) => Who): string
   actor(event: Happening<Type>): Seat | null
   /** The sign beside it in the log. */
   EventIcon: ComponentType<{ event: Happening<Type> }>

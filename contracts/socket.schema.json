@@ -8,7 +8,7 @@
     "typescript": "frontend/src/lib/socket/messages.ts"
   },
   "$defs": {
-    "ProtocolVersion": {"description": "Version of these messages. When to raise it: WS-VER-3.", "const": 4},
+    "ProtocolVersion": {"description": "Version of these messages. When to raise it: WS-VER-3.", "const": 5},
     "Uuid": {
       "description": "An id made by the server, or a `client_move_id` made by the browser with `crypto.randomUUID()`.",
       "type": "string",

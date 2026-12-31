@@ -36,6 +36,7 @@ Always through `tools/slot`: see the next section. Times are of a MacBook with a
 | Some specs | `tools/mac tools/slot bash -c 'cd frontend && bun run test:e2e mareas'` | |
 | One of its eight parts | `tools/mac tools/slot bash -c 'cd frontend && bun run test:e2e:part 1/8 --output=test-results/part-1'` | 2 to 3 min |
 | Backup and restore | `tools/mac tools/check-restore` | 130 s |
+| One whole game by people in browsers | `tools/mac env WHOLE_GAME_FOLDER=$PWD/frontend/test-results/game tools/whole-game --players 3`. Without the folder its pictures stay in the machine. It takes its own turns: no `tools/slot` | 5 to 15 min |
 | Contracts | `tools/mac tools/contracts --check` | 6 s |
 | Art and sounds | `tools/mac assets/pack --check`, `assets/pack3d --check`, `assets/packsound --check` | 1 to 4 s each |
 | Which tests a change needs | `tools/mac tools/select-tests` | 1 s |
@@ -96,7 +97,6 @@ Blender has no build for Linux on ARM64. The machine runs the pinned x86-64 buil
 - **`tools/land`** is for Linux. From a Mac push a branch.
 - **`assets/pack --check` after `make check`** also weighs the JavaScript of the build, and that is over its limit on `main` (830 KB of 700). CI has no build at that point, so it does not see it. It has nothing to do with the Mac.
 - **`tools/check-images`** builds the images and starts them, and then fails with `one engine file expected in the image`. The tutorial brought a second one, and the check does not know it. The cause is in the repo, so expect the same on Linux.
-- **`tools/whole-game`** was not tried.
 - **`engine/verify.sh` on the Mac itself**, without `tools/mac`, uses Docker and fails: the image of `engine/toolchain` has no git, which `phases/run` needs. The cause is in the repo here too.
 - **The clock.** Lima corrects the clock of its machines every 10 s, against Ubuntu's own service. It jumped by 0.15 s each time, and tests of the game's clocks failed. `tools/setup/mac-vm.yaml` takes that right away from Lima, and each `tools/mac` sets the clock if it is more than 5 s off, as after a sleep of the Mac. Let no tests run while the Mac sleeps.
 - No x86-64 `libLLVM` may be installed in the machine (`/usr/lib/x86_64-linux-gnu`): Blood loads it before its own and refuses every test. Blender's libraries are therefore in a folder of their own.

@@ -1,3 +1,4 @@
+import { LightbulbIcon } from 'lucide-react'
 import { t } from '@/i18n/es'
 import {
   CHRONICLE_EVENT_VALUES,
@@ -5,7 +6,7 @@ import {
   type PublicView,
 } from '@/lib/engine/contract'
 import { caravanasOf, pointsToWin, VARIANTS } from './rules'
-import { aboutChronicle, ChronicleCard, Emblem } from './signs'
+import { ChronicleCard, Emblem } from './signs'
 
 const { panel, scenarios, variants: words, chronicle, goal } = t.caravanas
 
@@ -15,7 +16,7 @@ export function RoomGuide({
 }: {
   choice: Pick<CaravanasChoice, 'scenario' | 'variants'>
 }) {
-  const { name, about, help } = scenarios[scenario]
+  const { name, about, start, help } = scenarios[scenario]
   const chosen = VARIANTS.filter(variant => variants[variant])
   return (
     <div className="space-y-4">
@@ -33,6 +34,12 @@ export function RoomGuide({
             <li key={rule}>{rule}</li>
           ))}
         </ul>
+        <p className="mt-3 flex items-start gap-2 rounded-md border border-line bg-raised p-3">
+          <LightbulbIcon aria-hidden className="mt-0.5 size-5 shrink-0 text-gold-ink" />
+          <span>
+            <span className="font-bold">{panel.start}</span> {start}
+          </span>
+        </p>
       </section>
       {chosen.length > 0 && (
         <section>
@@ -56,7 +63,7 @@ export function RoomGuide({
                 <ChronicleCard event={event} className="w-12" />
                 <p className="min-w-0 flex-1">
                   <span className="block font-bold">{chronicle[event].name}</span>
-                  <span className="text-sm">{aboutChronicle(event, scenario)}</span>
+                  <span className="text-sm">{chronicle[event].about}</span>
                 </p>
               </li>
             ))}

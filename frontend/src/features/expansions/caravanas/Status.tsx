@@ -20,7 +20,7 @@ import {
   caravanasOf,
   chapterOf,
   dealsLeft,
-  isRound,
+  joinedBy,
   lanternsForPoint,
   MOST,
   payOf,
@@ -28,7 +28,7 @@ import {
   workshopsOf,
 } from './rules'
 import { SeatFacts } from './SeatNote'
-import { aboutChronicle, ChronicleCard, Emblem, Sign, type SignName } from './signs'
+import { ChronicleCard, Emblem, Sign, WorkshopPicture, type SignName } from './signs'
 import { thingsOf } from './things'
 
 const text = t.caravanas.panel
@@ -81,16 +81,20 @@ export default function Status({ view, names, me, moves, brief, withSeats }: Sta
 }
 
 /** Not in that line: the rest says them too, and a phone has little room. */
-const LESS = new Set<SignName>(['charter', 'wagon'])
+const LESS = new Set<SignName>(['charter'])
 
 /** One line for a phone: my numbers, and what everybody looks at in this scenario. */
 function Brief({ view, me, expansion }: PartProps) {
   const { table, chronicles } = expansion
   const facts = me === null ? [] : factsOf(view, me).filter(({ icon }) => !LESS.has(icon))
   const wagon = table.type === 'workshops' && me !== null ? table.wagons[me] : null
-  const raided = thingsOf(view).raiders.length
+  const wrecks = thingsOf(view).cargo.length
+  // The strip is the way to the rules, so it is never empty.
+  const isEmpty =
+    facts.length === 0 && !chronicles && table.type !== 'fair' && table.type !== 'coast_fires'
   return (
     <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
+      {isEmpty && t.caravanas.scenarios[table.type].name}
       {facts.map(({ icon, value, text: words, isAward }) => (
         <Number key={icon} icon={icon} value={value} words={words} isStrong={isAward} />
       ))}
@@ -114,7 +118,7 @@ function Brief({ view, me, expansion }: PartProps) {
         </span>
       )}
       {table.type === 'coast_fires' && (
-        <Number icon="raider" value={raided} words={text.raidedHexes(raided)} />
+        <Number icon="bundle" value={wrecks} words={text.wrecks(wrecks)} />
       )}
       {chronicles && (
         <span className="inline-flex min-w-0 items-center gap-1">
@@ -317,11 +321,11 @@ function Lanterns({ view, names, me, moves, expansion }: PartProps) {
 }
 
 function Coast({ view, me }: PartProps) {
-  const { raiders, riders } = thingsOf(view)
+  const { cargo, riders } = thingsOf(view)
   const own = riders.filter(({ seat }) => seat === me).length
   return (
     <div className="space-y-1.5">
-      <Line icon="raider">{text.raidedHexes(raiders.length)}</Line>
+      <Line icon="bundle">{text.wrecks(cargo.length)}</Line>
       {me !== null && <Line icon="rider">{text.ridersLeft(MOST.riders - own)}</Line>}
     </div>
   )
@@ -334,9 +338,11 @@ function OrderLine({ view, order }: { view: PublicView; order: CaravanasOrder })
   return (
     <>
       <span aria-hidden className="flex items-center gap-1">
+        <WorkshopPicture id={origin} className="h-6" />
         <span className="min-w-0 flex-1 leading-tight">
           {text.workshop(origin)} → {text.workshop(destination)}
         </span>
+        <WorkshopPicture id={destination} className="h-6" />
         <span className="inline-flex shrink-0 items-center gap-0.5 font-bold">
           {pay}
           <Sign name="coin" className="size-3.5 text-muted-foreground" />
@@ -366,7 +372,7 @@ function Workshops({ view, me, expansion }: PartProps) {
       </section>
       {wagon && (
         <section>
-          <h3 className="font-bold">{text.wagon(wagon.level)}</h3>
+          <h3 className="font-bold">{t.caravanas.act.titles.workshops}</h3>
           <p className="text-sm">
             {text.strength(wagon.strength)}
             {wagon.load.length === 0 && `. ${text.emptyWagon}`}
@@ -378,52 +384,32 @@ function Workshops({ view, me, expansion }: PartProps) {
               </li>
             ))}
           </ul>
-          {wagon.joined.length > 0 && <Joined view={view} pairs={wagon.joined} />}
-          {me !== null && isRound(view, wagon.joined) && (
-            <p className="font-bold text-gold-ink">{text.round}</p>
-          )}
+          {me !== null && <Joined view={view} joined={joinedBy(view, me)} />}
         </section>
       )}
     </div>
   )
 }
 
-/** The workshops in a ring, with a line between those that are joined. */
-function Joined({ view, pairs }: { view: PublicView; pairs: CaravanasOrder[] }) {
+/** How far the round is: a mark for each workshop, and the names of those that are joined. */
+function Joined({ view, joined }: { view: PublicView; joined: number[] }) {
   const { length } = workshopsOf(view)
-  const at = (id: number) => {
-    const turn = (id / length) * 2 * Math.PI - Math.PI / 2
-    return { x: 24 + 18 * Math.cos(turn), y: 24 + 18 * Math.sin(turn) }
-  }
   return (
-    <div className="mt-1 flex items-center gap-3 text-sm">
-      <svg aria-hidden viewBox="0 0 48 48" className="size-12 shrink-0">
-        {pairs.map(({ origin, destination }) => {
-          const [a, b] = [at(origin), at(destination)]
-          return (
-            <path
-              key={`${origin} ${destination}`}
-              d={`M${a.x} ${a.y}L${b.x} ${b.y}`}
-              className="stroke-gold-ink"
-              strokeWidth="3"
-            />
-          )
-        })}
+    <div className="mt-1 text-sm">
+      <span className="flex flex-wrap gap-1">
         {Array.from({ length }, (_, id) => (
-          <circle
+          <WorkshopPicture
             key={id}
-            cx={at(id).x}
-            cy={at(id).y}
-            r="4.5"
-            className="fill-raised stroke-quill"
-            strokeWidth="1.5"
+            id={id}
+            className={cn(!joined.includes(id) && 'opacity-35 grayscale')}
           />
         ))}
-      </svg>
+      </span>
       <p>
-        <span className="sr-only">{text.ownJoined}: </span>
-        {pairs.map(({ origin, destination }) => text.pair(origin, destination)).join(' · ')}
+        {text.ofWorkshops(joined.length, length)}
+        {joined.length > 0 && `: ${joined.map(text.workshop).join(' · ')}`}
       </p>
+      {joined.length === length && <p className="font-bold text-gold-ink">{text.round}</p>}
     </div>
   )
 }
@@ -447,9 +433,7 @@ function Chapter({ expansion, withHint }: Pick<PartProps, 'expansion'> & { withH
         <div className="min-w-0 flex-1">
           <p className="text-sm leading-4 text-muted-foreground">{text.nextTitle}</p>
           <h3 className="font-bold">{next.name}</h3>
-          <p className="text-sm leading-snug text-muted-foreground">
-            {aboutChronicle(chronicles.next, expansion.table.type)}
-          </p>
+          <p className="text-sm leading-snug text-muted-foreground">{next.about}</p>
         </div>
       </div>
       <p className="sr-only">

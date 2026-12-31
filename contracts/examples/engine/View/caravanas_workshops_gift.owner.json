@@ -1,8 +1,8 @@
 {
   "type": "seat",
-  "seat": 2,
+  "seat": 0,
   "own": {
-    "resources": {"wood": 0, "brick": 0, "wool": 0, "wheat": 7, "ore": 0},
+    "resources": {"wood": 1, "brick": 3, "wool": 0, "wheat": 1, "ore": 1},
     "development": {"knight": 0, "victory_point": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
     "development_new": {
       "knight": 0,
@@ -50,52 +50,53 @@
         {"type": "any", "edge": 71}
       ]
     },
-    "robber": 4,
+    "robber": 13,
     "buildings": [
-      null, null, null, null, null, null, null, null, null, null, null, {"seat": 1, "piece": "settlement"},
-      {"seat": 0, "piece": "settlement"}, null, {"seat": 2, "piece": "settlement"}, null, null, null, null,
-      null, null, null, {"seat": 3, "piece": "city"}, null, null, null, null, null, null, null, null, null,
-      null, null, null, {"seat": 1, "piece": "settlement"}, null, {"seat": 0, "piece": "settlement"}, null,
-      {"seat": 3, "piece": "city"}, null, null, null, null, null, null, null, null, null, null, null, null,
-      null, {"seat": 2, "piece": "settlement"}
+      null, null, null, null, null, null, null, null, null, null, null, null,
+      {"seat": 0, "piece": "settlement"}, null, {"seat": 1, "piece": "settlement"}, null, null, null,
+      {"seat": 1, "piece": "settlement"}, null, null, null, null, null, null, null, null, null,
+      {"seat": 3, "piece": "settlement"}, null, null, {"seat": 3, "piece": "settlement"}, null, null, null,
+      {"seat": 2, "piece": "settlement"}, null, null, {"seat": 0, "piece": "settlement"},
+      {"seat": 2, "piece": "settlement"}, null, null, null, null, null, null, null, null, null, null, null,
+      null, null, null
     ],
     "roads": [
-      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 2, null, null,
-      1, 0, null, null, null, null, null, 3, 0, null, null, null, null, null, null, null, null, null, null,
-      null, null, null, null, null, null, null, null, null, null, 0, null, null, 3, 1, null, null, null, null,
-      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 2
+      null, null, null, null, null, null, null, null, null, null, null, null, 0, null, null, null, null, null,
+      null, null, 1, 1, null, null, null, null, null, null, null, null, 3, null, null, null, null, null, null,
+      3, null, null, null, 3, null, 2, null, null, 3, null, null, 0, null, null, null, null, null, null, 2,
+      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null
     ],
     "players": [
       {
         "seat": 0,
         "colour": "blue",
-        "resource_cards": 7,
+        "resource_cards": 6,
         "development_cards": 0,
-        "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
-        "roads_left": 12,
+        "played": {"knight": 1, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
+        "roads_left": 13,
         "settlements_left": 3,
         "cities_left": 4,
-        "route_length": 2,
-        "public_points": 3,
-        "rates": {"wood": [3, 4], "brick": [3, 4], "wool": [3, 4], "wheat": [3, 4], "ore": [3, 4]}
+        "route_length": 1,
+        "public_points": 2,
+        "rates": {"wood": [2, 4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
       },
       {
         "seat": 1,
         "colour": "red",
-        "resource_cards": 9,
+        "resource_cards": 8,
         "development_cards": 0,
         "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
         "roads_left": 13,
         "settlements_left": 3,
         "cities_left": 4,
         "route_length": 1,
-        "public_points": 3,
-        "rates": {"wood": [4], "brick": [2, 4], "wool": [4], "wheat": [4], "ore": [4]}
+        "public_points": 4,
+        "rates": {"wood": [4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
       },
       {
         "seat": 2,
         "colour": "orange",
-        "resource_cards": 7,
+        "resource_cards": 5,
         "development_cards": 0,
         "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
         "roads_left": 13,
@@ -103,19 +104,19 @@
         "cities_left": 4,
         "route_length": 1,
         "public_points": 2,
-        "rates": {"wood": [3, 4], "brick": [3, 4], "wool": [3, 4], "wheat": [3, 4], "ore": [3, 4]}
+        "rates": {"wood": [4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
       },
       {
         "seat": 3,
         "colour": "white",
-        "resource_cards": 15,
+        "resource_cards": 8,
         "development_cards": 0,
         "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
-        "roads_left": 13,
-        "settlements_left": 5,
-        "cities_left": 2,
-        "route_length": 1,
-        "public_points": 4,
+        "roads_left": 11,
+        "settlements_left": 3,
+        "cities_left": 4,
+        "route_length": 3,
+        "public_points": 3,
         "rates": {"wood": [4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
       }
     ],
@@ -126,58 +127,47 @@
       "wheat": "two_or_more",
       "ore": "two_or_more"
     },
-    "deck_cards": 25,
+    "deck_cards": 24,
     "longest_road": null,
     "largest_army": null,
     "phase": {
       "type": "expansion",
-      "turn": {"number": 27, "first": 0, "active": 2, "development_played": false},
+      "turn": {"number": 19, "first": 0, "active": 2, "development_played": false},
       "phase": {
         "type": "caravanas",
-        "phase": {"type": "gift", "dice": [1, 2], "owed": [{"seat": 2, "count": 1}], "grow": false}
+        "phase": {
+          "type": "gift",
+          "dice": [4, 4],
+          "owed": [{"seat": 0, "count": 1}, {"seat": 2, "count": 1}],
+          "grow": false
+        }
       }
     },
-    "must_act": [2],
+    "must_act": [0, 2],
     "expansion": {
       "type": "caravanas",
-      "variants": {"chronicles": true, "gentle_robber": false, "harbour_guild": false},
-      "chronicles": {"drawn": [[2, 1], [5, 3], [1, 5], [6, 4], [1, 2]], "next": "fair_wind"},
+      "variants": {"chronicles": true, "truce": false, "harbour_guild": false},
+      "chronicles": {"drawn": [[6, 3], [2, 6], [3, 3], [5, 3], [2, 2], [6, 6], [4, 4]], "next": "fair_wind"},
       "event": "open_hand",
       "table": {
         "type": "workshops",
-        "coins": [1, 2, 3, 2],
+        "coins": [6, 0, 6, 1],
         "wagons": [
           {
-            "corner": 8,
-            "level": 2,
+            "corner": 35,
             "strength": 0,
-            "load": [{"origin": 0, "destination": 1}],
-            "hosts": [],
-            "joined": [{"origin": 0, "destination": 2}]
+            "load": [{"origin": 3, "destination": 2}, {"origin": 3, "destination": 0}],
+            "hosts": [2]
           },
-          {
-            "corner": 23,
-            "level": 1,
-            "strength": 0,
-            "load": [{"origin": 3, "destination": 0}],
-            "hosts": [],
-            "joined": [{"origin": 3, "destination": 4}]
-          },
-          {"corner": 14, "level": 1, "strength": 6, "load": [], "hosts": [0], "joined": []},
-          {
-            "corner": 18,
-            "level": 1,
-            "strength": 0,
-            "load": [{"origin": 1, "destination": 2}],
-            "hosts": [0],
-            "joined": []
-          }
+          {"corner": 18, "strength": 0, "load": [{"origin": 2, "destination": 3}], "hosts": []},
+          {"corner": 29, "strength": 8, "load": [{"origin": 3, "destination": 4}], "hosts": [3]},
+          {"corner": 25, "strength": 0, "load": [], "hosts": [1]}
         ],
         "open": [
-          {"origin": 0, "destination": 4}, {"origin": 3, "destination": 4}, {"origin": 2, "destination": 3}
+          {"origin": 1, "destination": 3}, {"origin": 4, "destination": 0}, {"origin": 1, "destination": 4}
         ],
-        "closed": 12,
-        "paved": [18, 50, 51]
+        "closed": 8,
+        "paved": [20, 21, 30]
       }
     }
   }

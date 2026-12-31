@@ -51,7 +51,7 @@
     { "name": "mill", "triangles": 900, "low": 225, "box": [0.26, 0.28, 0.26], "base": 0 },
     { "name": "caravan", "triangles": 2000, "low": 500, "box": [0.5, 0.45, 0.2], "base": 0 },
     { "name": "fair", "triangles": 2500, "low": 625, "clear": true, "height": 0.55, "base": 0 },
-    { "name": "coast_raider", "triangles": 500, "low": 125, "radius": 0.1, "height": 0.34, "base": 0 },
+    { "name": "cargo", "triangles": 500, "low": 125, "radius": 0.145, "height": 0.25, "base": 0 },
     { "name": "rider", "player": true, "triangles": 1200, "low": 300, "radius": 0.14, "height": 0.42, "base": 0 },
     { "name": "beacon", "player": true, "triangles": 600, "low": 150, "radius": 0.12, "height": 0.42, "base": 0 },
     { "name": "workshop_[1-6]", "triangles": 1800, "low": 450, "box": [0.52, 0.56, 0.34], "base": 0 },
