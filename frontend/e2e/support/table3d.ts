@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { t } from '../../src/i18n/es'
 import { expect, type Page } from '../fixtures'
-import type { Rgb } from './colour'
+import { difference, type Rgb } from './colour'
 
 /** The colour of each CSS pixel of the window. */
 export type Picture = (x: number, y: number) => Rgb
@@ -40,6 +40,28 @@ export async function atRest(page: Page): Promise<Picture> {
     const at = (y * width + x) * 4
     return [data[at], data[at + 1], data[at + 2]]
   }
+}
+
+/** Which share of the pixels in the oval of a box is another one in the second picture. */
+export function changed(
+  one: Picture,
+  other: Picture,
+  [left, top, right, bottom]: number[]
+): number {
+  let [count, all] = [0, 0]
+  for (let y = Math.round(top); y <= bottom; y++) {
+    for (let x = Math.round(left); x <= right; x++) {
+      const [dx, dy] = [
+        (2 * x - left - right) / (right - left),
+        (2 * y - top - bottom) / (bottom - top),
+      ]
+      if (Math.hypot(dx, dy) > 1) continue
+      const [a, b]: Rgb[] = [one(x, y), other(x, y)]
+      all++
+      if (difference(a, b) > 5) count++
+    }
+  }
+  return count / all
 }
 
 /** docs/ART3D.md, "How it is built": of one frame, with its shadow pass. */

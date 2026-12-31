@@ -77,6 +77,12 @@ export const dev = {
       final: 'Después de la última campaña',
       mirar: 'Mirar una partida',
     },
+    tables: {
+      walls: 'Murallas: 4',
+      walls_large: 'Murallas: 6',
+      walls_full: 'Murallas: 4, con todo',
+      walls_full_large: 'Murallas: 6, con todo',
+    },
   },
   table3d: {
     title: 'La mesa en 3D',

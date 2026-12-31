@@ -5,15 +5,14 @@
  */
 import { t } from '../src/i18n/es'
 import { expect, test, type Page } from './fixtures'
-import { difference, type Rgb } from './support/colour'
 import {
   atRest,
+  changed,
   groundOf,
   isLaid,
   ISLAND,
   keepsBudget,
   measured,
-  type Picture,
   type Spot,
 } from './support/table3d'
 
@@ -75,24 +74,6 @@ const SCENARIOS: Record<string, Seen[]> = {
     { what: 'a house of the settlers', corner: 24, at: [0, HOUSE, 0] },
     { what: 'a road of the settlers', corner: 24, at: [0, 0.08, 0.5] },
   ],
-}
-
-/** Which share of the pixels in the oval of a box is another one in the second picture. */
-function changed(one: Picture, other: Picture, [left, top, right, bottom]: number[]): number {
-  let [count, all] = [0, 0]
-  for (let y = Math.round(top); y <= bottom; y++) {
-    for (let x = Math.round(left); x <= right; x++) {
-      const [dx, dy] = [
-        (2 * x - left - right) / (right - left),
-        (2 * y - top - bottom) / (bottom - top),
-      ]
-      if (Math.hypot(dx, dy) > 1) continue
-      const [a, b]: Rgb[] = [one(x, y), other(x, y)]
-      all++
-      if (difference(a, b) > 5) count++
-    }
-  }
-  return count / all
 }
 
 async function table(page: Page, search: string) {

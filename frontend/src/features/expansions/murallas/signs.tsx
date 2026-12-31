@@ -1,6 +1,6 @@
 import { Icon } from '@/components/Icon'
-import { PlainCard } from '@/features/game/hand/art'
-import { pictureUrl, type IconName, type PictureName } from '@/lib/art'
+import { PaintedCard } from '@/features/game/hand/art'
+import { pictureUrl, type IconName } from '@/lib/art'
 import type { Colour, MurallasCard, MurallasQuarter } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 
@@ -16,10 +16,7 @@ export const Sign = ({ name, className }: { name: SignName; className?: string }
 )
 
 export const EdictPicture = ({ card, className }: { card: MurallasCard; className?: string }) => (
-  <PlainCard
-    name={`murallas/action-${card.replaceAll('_', '-')}` as PictureName}
-    className={className}
-  />
+  <PaintedCard name={`cards/murallas/${card.replaceAll('_', '-')}`} className={className} />
 )
 
 /** The painted medal of a landmark, or the laurel. For 32 px and more. */

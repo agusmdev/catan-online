@@ -1,5 +1,5 @@
 /** What Murallas puts on the board, for the common mechanism of features/game/placing. */
-import type { Hex } from '@/lib/engine/contract'
+import type { Hex, PublicView } from '@/lib/engine/contract'
 import type { ExpansionPieces, PieceOffer, PiecePlace, PieceText, SeatViewOf } from '../parts'
 import { bannersOf, costOf, findMoves, groundOf, citiesOf, marchCost, type OwnMove } from './facts'
 import { Banner, FROM } from './flat'
@@ -77,7 +77,7 @@ function wordsOf(piece: string): PieceText {
 }
 
 /** A new banner has rank 2 where a `watch` of the player is (R-BAN-2, R-CARD-13). */
-const startRank = (view: SeatViewOf<'murallas'>['public'], seat: number, hex: Hex) =>
+const startRank = (view: PublicView, seat: number, hex: Hex) =>
   citiesOf(view, seat).some(
     ({ corner, isRuin, quarters }) =>
       !isRuin && quarters.includes('watch') && groundOf(view, corner).includes(hex)
@@ -85,17 +85,19 @@ const startRank = (view: SeatViewOf<'murallas'>['public'], seat: number, hex: He
     ? 2
     : 1
 
+/** The rank of the banner that this piece puts on a hex, or null when it puts none there. */
+export function offeredRank(view: PublicView, piece: string, seat: number, hex: Hex) {
+  // These only choose the land, or the banner that stands there already.
+  if (piece === 'good_seam' || piece === 'march') return null
+  if (!piece.startsWith(FROM)) return startRank(view, seat, hex)
+  const origin = originOf(piece)
+  return bannersOf(view, seat).find(banner => banner.hex === origin)?.rank ?? 1
+}
+
 const Ghost: ExpansionPieces<'murallas'>['Ghost'] = ({ spot: { piece, id }, view, colour }) => {
   const seat = view.players.findIndex(player => player.colour === colour)
-  const all = view as SeatViewOf<'murallas'>['public']
-  // It only chooses the land, or the banner that stands there already.
-  if (piece === 'good_seam' || piece === 'march') return null
-  const moved = piece.startsWith(FROM) ? originOf(piece) : null
-  const rank =
-    moved === null
-      ? startRank(all, seat, id)
-      : (bannersOf(view, seat).find(({ hex }) => hex === moved)?.rank ?? 1)
-  return <Banner view={view} hex={id} seat={seat} rank={rank} isChosen />
+  const rank = offeredRank(view, piece, seat, id)
+  return rank && <Banner view={view} hex={id} seat={seat} rank={rank} isChosen />
 }
 
 export const pieces: ExpansionPieces<'murallas'> = {
