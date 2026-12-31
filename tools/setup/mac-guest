@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
-# The part of tools/mac that runs inside the Linux machine: mac-guest FOLDER COMMAND... | --status | --clean
+# The part of tools/mac that runs inside the Linux machine: mac-guest TIME FOLDER COMMAND... | TIME --status | TIME --clean
+# TIME is the clock of the Mac, in seconds.
 set -euo pipefail
+# While the Mac sleeps the clock here stands still. Smaller differences are the job of systemd-timesyncd.
+behind=$(($1 - $(date +%s)))
+[ "${behind#-}" -le 5 ] || sudo date -s "@$1" >/dev/null
+shift
 tools="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Blood keeps some 100 MB for each folder and slot in which it built, and `blood cache prune` does not see
 # them. This deletes those of folders that are gone: removed worktrees, and the copies that
@@ -20,7 +25,7 @@ case "$1" in
     df -h --output=avail,size / | awk 'NR == 2 { print "disk: " $1 " of " $2 " are free" }'
     echo "Blood's builds: $(du -sh ~/.cache/blood 2>/dev/null | cut -f1)"
     exit ;;
-  --clean) clean; exec bash "${BASH_SOURCE[0]}" --status ;;
+  --clean) clean; exec bash "${BASH_SOURCE[0]}" "$(date +%s)" --status ;;
 esac
 [ -n "$(find ~/.cache/comarca-cleaned -mmin -60 2>/dev/null)" ] || clean # once an hour
 cd "$1"

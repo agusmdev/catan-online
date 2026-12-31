@@ -59,11 +59,11 @@ setup() {
 }
 
 # A connection of its own for each command, so that the machine notices when this side is gone.
-run() { # folder command...
-  local folder="$1" tty=-T; shift
+run() { # folder command... | --status | --clean
+  local tty=-T
   [ ! -t 0 ] || [ ! -t 1 ] || tty=-tt
   exec ssh -F "$LIMA_HOME/$NAME/ssh.config" -o ControlMaster=no -o ControlPath=none -o ServerAliveInterval=30 \
-    -o LogLevel=ERROR "$tty" "lima-$NAME" "$(printf '%q ' bash "$here/setup/mac-guest" "$folder" "$@")"
+    -o LogLevel=ERROR "$tty" "lima-$NAME" "$(printf '%q ' bash "$here/setup/mac-guest" "$(date +%s)" "$@")"
 }
 
 case "${1:-}" in
@@ -71,8 +71,8 @@ case "${1:-}" in
   setup) locked "$@"; setup ;;
   start) locked "$@"; start ;;
   stop) locked "$@"; "$limactl" stop "$NAME" ;;
-  status) "$limactl" list "$NAME"; run "$root" bash "$here/setup/mac-guest" --status ;;
-  clean) run "$root" bash "$here/setup/mac-guest" --clean ;;
+  status) "$limactl" list "$NAME"; run --status ;;
+  clean) run --clean ;;
   *)
     [ -x "$limactl" ] && [ -n "$(machine)" ] || die "run tools/mac setup first"
     [ "$(machine)" = Running ] || "${BASH_SOURCE[0]}" start

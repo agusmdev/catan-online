@@ -51,6 +51,13 @@ provision:
       # Many worktrees, each with its own servers and browsers.
       printf 'fs.inotify.max_user_watches=524288\nfs.inotify.max_user_instances=1024\n' >/etc/sysctl.d/60-comarca.conf
       sysctl -q --system
+      # Two programs set the clock, and fought: Lima's agent copied the Mac's every 10 s and timesyncd took
+      # it back. The clock jumped by 0.15 s each time, and tests of the game's clocks failed. Only timesyncd
+      # stays, which moves it smoothly. tools/setup/mac-guest sets it after the Mac slept.
+      mkdir -p /etc/systemd/system/lima-guestagent.service.d
+      printf '[Service]\nCapabilityBoundingSet=~CAP_SYS_TIME\n' >/etc/systemd/system/lima-guestagent.service.d/no-clock.conf
+      systemctl daemon-reload
+      systemctl try-restart lima-guestagent
       # Nothing may start by itself in the middle of a test.
       systemctl disable --now unattended-upgrades apt-daily.timer apt-daily-upgrade.timer || true
       touch /var/lib/comarca-ready
