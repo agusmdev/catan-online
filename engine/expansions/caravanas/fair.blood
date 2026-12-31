@@ -7,7 +7,7 @@ const FAIR_LOWEST: u8 = 1
 const FAIR_HIGHEST: u8 = 5
 const FAIR_DEALS: u8 = 3
 const FAIR_DEALS_THERE: u8 = 5
-const FAIR_CHARTERS: [u32; 3] = [10, 12, 14]
+const FAIR_CHARTERS: [u32; 3] = [14, 18, 22]
 /// The way of the fair (CF-FAIR-4).
 const FAIR_RING: [u8; 6] = [5, 4, 8, 13, 14, 10]
 const FAIR_RING_LARGE: [u8; 10] = [4, 5, 10, 16, 21, 25, 24, 19, 13, 8]

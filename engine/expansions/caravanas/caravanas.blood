@@ -105,8 +105,9 @@ pub fn caravanas_takes(scenario: CaravanasScenario, variants: CaravanasVariants,
 pub fn caravanas_points_to_win(scenario: CaravanasScenario, variants: CaravanasVariants) -> u32 {
     let points: u32 = match scenario {
         .OpenRoad | .Duel => 10
-        .Fair | .RiverMills | .Lanterns | .CoastFires => 12
-        .Workshops => 13
+        .RiverMills => 11
+        .Fair | .Lanterns | .CoastFires => 12
+        .Workshops => 15
     }
     points + if variants.harbour_guild { 1 } else { 0 }
 }
@@ -341,7 +342,7 @@ pub fn caravanas_points(state: State, part: CaravanasPart, seat: u8) -> u32 {
         .OpenRoad | .Duel { .. } => 0
         .Fair { charters, .. } => charters[seat].to_u32()
         .RiverMills { mills, keeper } => mills_points(state.buildings, mills, keeper, seat)
-        .Lanterns { lanterns, .. } => lanterns[seat] / LANTERNS_A_POINT
+        .Lanterns { lanterns, .. } => lanterns[seat] / lanterns_a_point(lanterns.len())
         .CoastFires { standards, .. } => standards[seat] / COAST_STANDARDS_A_POINT
         .Workshops { deliveries, .. } => deliveries[seat]
     }

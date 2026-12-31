@@ -5,7 +5,7 @@ pub const COAST_STANDARDS_A_POINT: u32 = 2
 const COAST_RIDERS: u8 = 4
 const COAST_REACH: u8 = 3
 const COAST_MOST_RAIDERS: u8 = 3
-const COAST_COST_RIDER: ResourceCounts = ResourceCounts { by: [0, 0, 1, 0, 1] }
+pub const COAST_COST_RIDER: ResourceCounts = ResourceCounts { by: [0, 0, 1, 0, 1] }
 
 /// Whether the hex has a side to the sea.
 pub fn coast_is_coastal(hexes: u64, hex: u8) -> bool {

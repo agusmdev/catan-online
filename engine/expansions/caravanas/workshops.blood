@@ -6,8 +6,8 @@ const WORKSHOPS_LARGE: [u8; 6] = [12, 14, 34, 38, 60, 62]
 const WORKSHOPS_COINS: u32 = 2
 /// Strength at levels 1 to 3 (CF-SHOP-4).
 const WORKSHOPS_STRENGTH: [u8; 3] = [6, 8, 10]
-const WORKSHOPS_COST_LEVEL: ResourceCounts = ResourceCounts { by: [1, 0, 1, 0, 1] }
-const WORKSHOPS_COST_PAVING: ResourceCounts = ResourceCounts { by: [0, 1, 0, 0, 0] }
+pub const WORKSHOPS_COST_LEVEL: ResourceCounts = ResourceCounts { by: [1, 0, 1, 0, 1] }
+pub const WORKSHOPS_COST_PAVING: ResourceCounts = ResourceCounts { by: [0, 1, 0, 0, 0] }
 const WORKSHOPS_CARD_COINS: u32 = 4
 
 pub fn workshops_corners(large: bool) -> Vec<u8> { if large { WORKSHOPS_LARGE.to_vec() } else { WORKSHOPS_SMALL.to_vec() } }

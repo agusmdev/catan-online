@@ -1,7 +1,8 @@
 /// La caravana de los faroles (CF-LAN): sealed bids, the march and the camp.
 namespace engine
 
-pub const LANTERNS_A_POINT: u32 = 5
+/// Lanterns for a point (CF-LAN-8). More players have fewer rounds.
+pub fn lanterns_a_point(seats: u64) -> u32 { if seats_need_large(seats) { 3 } else { 6 } }
 const LANTERNS_MOST_BID: u8 = 5
 
 /// Where the caravan starts (CF-LAN-1).

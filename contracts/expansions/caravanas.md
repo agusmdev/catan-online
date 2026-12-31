@@ -15,10 +15,10 @@ An expansion of our own about trade, transport and the border. Nothing here come
 | `open_road` | Camino abierto | 3 to 6 | 10 | The base game with one or more variants |
 | `duel` | Duelo de sendas | 2 | 10 | Two players, and free settlers that grow between them |
 | `fair` | La feria errante | 3 to 6 | 12 | Coins, prices that move, and charters |
-| `river_mills` | Molinos del río | 3 to 6 | 12 | A river to bridge, mills, and a lake that gives |
+| `river_mills` | Molinos del río | 3 to 6 | 11 | A river to bridge, mills, and a lake that gives |
 | `lanterns` | La caravana de los faroles | 3 to 6 | 12 | Sealed bids for the way of one caravan |
 | `coast_fires` | Fuegos en la costa | 3 to 6 | 12 | Riders drive raiders off the coast |
-| `workshops` | La ronda de los talleres | 3 to 6 | 13 | Wagons carry orders between workshops |
+| `workshops` | La ronda de los talleres | 3 to 6 | 15 | Wagons carry orders between workshops |
 
 - **CF-CFG-2** `open_road` needs at least one variant. The others take any number, none included.
 - **CF-CFG-3** With `harbour_guild` a game needs one point more to win.
@@ -75,7 +75,7 @@ An expansion of our own about trade, transport and the border. Nothing here come
 - **CF-FAIR-3** A player makes at most 3 deals (sales and purchases) in each part of a turn, or 5 while they have a building at the fair.
 - **CF-FAIR-4** The fair stands on a hex and walks a fixed ring: hexes `5 4 8 13 14 10` on the small board and `4 5 10 16 21 25 24 19 13 8` on the large one. It starts on one of them at random.
 - **CF-FAIR-5** When a round after the first starts, each price moves 1 towards 3, the fair goes to the next hex of the ring, and each building there earns its owner coins: 2 a settlement, 4 a city.
-- **CF-FAIR-6** In the action phase the active player may buy a charter, worth 1 point. The first costs a player 10 coins, the second 12, the third 14. Nobody has more than three.
+- **CF-FAIR-6** In the action phase the active player may buy a charter, worth 1 point. The first costs a player 14 coins, the second 18, the third 22. Nobody has more than three.
 
 ## 6. Mills of the river (`river_mills`)
 
@@ -94,7 +94,7 @@ An expansion of our own about trade, transport and the border. Nothing here come
 - **CF-LAN-5** A step along a road gives the owner of the road 1 lantern, whoever leads.
 - **CF-LAN-6** Where the march ends the caravan camps. A building on that corner earns its owner lanterns: 2 a settlement, 3 a city. A building on a corner one edge away earns 1.
 - **CF-LAN-7** While the caravan camps, the hexes that touch its corner give one more card for each building when they produce.
-- **CF-LAN-8** Every 5 lanterns are worth 1 point. Lanterns are public and are never lost.
+- **CF-LAN-8** Every 6 lanterns are worth 1 point, or every 3 with 5 or 6 players, who have fewer rounds. Lanterns are public and are never lost.
 
 ## 8. Fires on the coast (`coast_fires`)
 
@@ -143,17 +143,17 @@ The order after a roll is: card or dice, event, landing, production, gifts, sett
 
 ## 12. Points
 
-- **CF-WIN-1** The points of a player are those of R-WIN-1, plus: the harbour guild, charters, mills, `bridge_keeper`, a fifth of the lanterns, half of the standards and deliveries, each rounded down. All of these are public.
+- **CF-WIN-1** The points of a player are those of R-WIN-1, plus: the harbour guild, charters, mills, `bridge_keeper`, the points of lanterns (CF-LAN-8) and standards (CF-FIRE-7), and deliveries. All of these are public.
 - **CF-WIN-2** R-WIN-2 to R-WIN-6 hold with the points to win of CF-CFG-1 and CF-CFG-3.
 
 ## 13. Chance
 
-- **CF-RAND-1** `engine_new` receives 704 bytes. After what the base game uses (O-RAND-3, O-BIG-3) it uses, in this order and only if the game has them: the shuffle of the chronicles, listed by first die and then second; the hex of the fair, `draw(ring)`; the settlers' two corners, each `draw(n)` among the legal ones in ascending order; the shuffle of the orders, listed by origin and then destination.
+- **CF-RAND-1** `engine_new` receives 704 bytes. It uses, in this order and only if the game has them: the board, as in O-RAND-3 or O-BIG-3; the shuffle of the chronicles, listed by first die and then second; the hex of the fair, `draw(ring)`; the settlers' two corners, each `draw(n)` among the legal ones in ascending order; the shuffle of the orders, listed by origin and then destination; and the shuffle of the development deck.
 - **CF-RAND-2** `engine_apply` receives 160 bytes. A roll uses, in this order: the shuffle of the chronicles if it is due, or the two dice; the landing, `draw(n)` among the possible hexes in ascending order. A shuffle of the orders uses its own when one is loaded.
 
 ## 14. What players may know
 
-- **CF-INFO-1** Hidden from everybody: the order of the chronicles and of the closed orders. Hidden from the others until all have bid: whether a bid has cards, and which. A player sees their own bid.
+- **CF-INFO-1** Hidden from everybody: the order of the chronicles and of the closed orders. Hidden from the others until all have bid: whether a bid has cards, and which. The view does not repeat a player's own bid either.
 - **CF-INFO-2** Everything else of the expansion is public.
 
 ## 15. Invariants
