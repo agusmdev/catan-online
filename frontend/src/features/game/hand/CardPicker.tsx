@@ -3,9 +3,9 @@ import { MinusIcon } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
 import { t } from '@/i18n/es'
 import { cn } from '@/lib/utils'
-import { RESOURCE_VALUES, type Resource, type ResourceCounts } from '@/lib/engine/contract'
+import { RESOURCE_VALUES, type CardKind, type ResourceCounts } from '@/lib/engine/contract'
 import { CardPicture } from './art'
-import { totalOf, withResource } from './resources'
+import { countOf, totalOf, withResource } from './resources'
 
 interface CardPickerProps {
   /** Names the group: "Elige 4 cartas". On screen too when there is a `total`. */
@@ -17,7 +17,9 @@ interface CardPickerProps {
   /** Most cards in all. Shows "2 de 4". Without it only `available` limits. */
   total?: number
   /** Resources that cannot be chosen, such as those on the other side of a trade. */
-  excluded?: Resource[]
+  excluded?: CardKind[]
+  /** The kinds of card of this game. */
+  kinds?: readonly CardKind[]
   /** Hide "de 3" under the number when `available` is not a real hand. */
   hideAvailable?: boolean
   disabled?: boolean
@@ -37,6 +39,7 @@ export function CardPicker({
   onChange,
   total,
   excluded = [],
+  kinds = RESOURCE_VALUES,
   hideAvailable = false,
   disabled = false,
   className,
@@ -46,21 +49,24 @@ export function CardPicker({
   const chosen = totalOf(value)
   const isFull = total !== undefined && chosen >= total
 
-  const canAdd = (resource: Resource) =>
-    !disabled && !isFull && !excluded.includes(resource) && value[resource] < available[resource]
-  const canRemove = (resource: Resource) => !disabled && value[resource] > 0
-  const add = (resource: Resource) => {
+  const canAdd = (resource: CardKind) =>
+    !disabled &&
+    !isFull &&
+    !excluded.includes(resource) &&
+    countOf(value, resource) < countOf(available, resource)
+  const canRemove = (resource: CardKind) => !disabled && countOf(value, resource) > 0
+  const add = (resource: CardKind) => {
     if (canAdd(resource)) onChange(withResource(value, resource, 1))
   }
-  const remove = (resource: Resource) => {
+  const remove = (resource: CardKind) => {
     if (canRemove(resource)) onChange(withResource(value, resource, -1))
   }
 
   const handleKeyDown = (event: React.KeyboardEvent, index: number) => {
-    const resource = RESOURCE_VALUES[index]
+    const resource = kinds[index]
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
     if (step) {
-      const next = (index + step + RESOURCE_VALUES.length) % RESOURCE_VALUES.length
+      const next = (index + step + kinds.length) % kinds.length
       group.current?.querySelectorAll<HTMLElement>('[data-add]')[next]?.focus()
     } else if (event.key === 'ArrowUp' || event.key === '+') add(resource)
     else if (event.key === 'ArrowDown' || event.key === '-') remove(resource)
@@ -80,8 +86,8 @@ export function CardPicker({
         </p>
       )}
       <ul className="grid grid-cols-[repeat(auto-fit,minmax(3.1rem,1fr))] gap-1.5 sm:gap-2">
-        {RESOURCE_VALUES.map((resource, index) => {
-          const count = value[resource]
+        {kinds.map((resource, index) => {
+          const count = countOf(value, resource)
           // aria-disabled and not disabled: a button that stops working keeps the focus.
           return (
             <li key={resource} className="flex flex-col items-center gap-1">
@@ -89,7 +95,7 @@ export function CardPicker({
                 type="button"
                 data-add
                 aria-disabled={!canAdd(resource)}
-                aria-label={text.add(resource, count, available[resource])}
+                aria-label={text.add(resource, count, countOf(available, resource))}
                 onClick={() => add(resource)}
                 onKeyDown={event => handleKeyDown(event, index)}
                 className={cn(
@@ -111,7 +117,7 @@ export function CardPicker({
                 {!hideAvailable && (
                   <span className="text-xs text-muted-foreground">
                     {' '}
-                    {text.available(available[resource])}
+                    {text.available(countOf(available, resource))}
                   </span>
                 )}
               </p>

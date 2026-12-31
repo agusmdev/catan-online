@@ -2,6 +2,7 @@ import { UserIcon } from 'lucide-react'
 import { Crest, PlayerBand } from '@/components/Crest'
 import { GameIcon } from '@/components/GameIcon'
 import { PlayerAvatar } from '@/components/PlayerAvatar'
+import { hasDevelopments } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import type { Who } from '@/i18n/es/status'
 import { cn } from '@/lib/utils'
@@ -187,17 +188,21 @@ export function PlayerPlate({
           value={facts.resource_cards}
           label={text.handCards(facts.resource_cards)}
         />
-        <Stat
-          icon={<GameIcon name="development" />}
-          value={facts.development_cards}
-          label={text.development(facts.development_cards)}
-        />
-        <Stat
-          icon={<SheetIcon name="knight" />}
-          value={facts.played.knight}
-          label={text.knights(facts.played.knight)}
-          award={view.largest_army === seat && t.game.award.largest_army}
-        />
+        {hasDevelopments(view) && (
+          <>
+            <Stat
+              icon={<GameIcon name="development" />}
+              value={facts.development_cards}
+              label={text.development(facts.development_cards)}
+            />
+            <Stat
+              icon={<SheetIcon name="knight" />}
+              value={facts.played.knight}
+              label={text.knights(facts.played.knight)}
+              award={view.largest_army === seat && t.game.award.largest_army}
+            />
+          </>
+        )}
         <Stat
           icon={<GameIcon name="road" />}
           value={facts.route_length}

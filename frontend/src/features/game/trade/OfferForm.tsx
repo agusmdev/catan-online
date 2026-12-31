@@ -3,19 +3,21 @@ import { ArrowLeftIcon } from 'lucide-react'
 import { ResourceChip } from '@/components/ResourceChip'
 import { Button } from '@/components/ui/button'
 import { t } from '@/i18n/es'
-import {
-  RESOURCE_VALUES,
-  type Move,
-  type Resource,
-  type ResourceCounts,
-  type SeatView,
-  type ViewPhaseMain,
-} from '@/lib/engine/contract'
+import type { CardKind, Move, ResourceCounts, SeatView, ViewPhaseMain } from '@/lib/engine/contract'
 import type { LegalLookup } from '@/lib/engine/legal-lookup'
 import { useDraft } from '../drafts'
-import { mapResources, NO_RESOURCES, sameResources, totalOf } from '../hand/resources'
+import { kindsOf } from '../hand/kinds'
+import {
+  countOf,
+  kindsIn,
+  mapResources,
+  missingFrom,
+  NO_RESOURCES,
+  sameResources,
+  totalOf,
+} from '../hand/resources'
 import { ResourceTiles } from './ResourceTiles'
-import { mirrored, missingFrom, quickProposals, termsOf, type Terms } from './trade-state'
+import { mirrored, quickProposals, termsOf, type Terms } from './trade-state'
 
 const text = t.trade.form
 
@@ -34,7 +36,10 @@ function startingTerms({ seat, own }: SeatView, { trade, turn }: ViewPhaseMain):
   if (mine) return termsOf(mine)
   if (turn.active === seat || !trade.offer) return { give: NO_RESOURCES, receive: NO_RESOURCES }
   const { give, receive } = mirrored(termsOf(trade.offer))
-  return { give: mapResources(one => Math.min(give[one], own.resources[one])), receive }
+  return {
+    give: mapResources(one => Math.min(countOf(give, one), countOf(own.resources, one))),
+    receive,
+  }
 }
 
 /**
@@ -48,19 +53,20 @@ export function OfferForm({ view, phase, names, legal, busy, onMove }: OfferForm
   const { offer, proposals } = phase.trade
   const { number: turn, active } = phase.turn
   const hand = view.own.resources
+  const kinds = kindsOf(view.public)
   const isMine = active === view.seat
   const most = legal.offerTrade?.max_each ?? legal.proposeTrade?.max_each ?? 0
 
   /** One resource cannot be on both sides (R-TRADE-5). */
   const limit = (cards: ResourceCounts, other: ResourceCounts) =>
-    mapResources(resource => (other[resource] > 0 ? 0 : cards[resource]))
+    mapResources(kind => (countOf(other, kind) > 0 ? 0 : countOf(cards, kind)))
   const all = mapResources(() => most)
   const change = (terms: Terms) => {
     setTerms(terms)
     setBlocked(null)
   }
-  const explain = (resource: Resource, other: ResourceCounts) =>
-    setBlocked(other[resource] > 0 ? text.bothSides(resource) : text.noMore(resource))
+  const explain = (resource: CardKind, other: ResourceCounts) =>
+    setBlocked(countOf(other, resource) > 0 ? text.bothSides(resource) : text.noMore(resource))
 
   const isFull = totalOf(give) > 0 && totalOf(receive) > 0
   const isEmpty = totalOf(give) === 0 && totalOf(receive) === 0
@@ -81,10 +87,11 @@ export function OfferForm({ view, phase, names, legal, busy, onMove }: OfferForm
 
   const propose = (terms: Terms) =>
     onMove({ type: 'propose_trade', turn, give: terms.give, get: terms.receive })
-  const quick = !isMine && offer && !open ? quickProposals(offer, hand, most) : []
+  const quick = !isMine && offer && !open ? quickProposals(offer, hand, most, kinds) : []
 
   const giving = (
     <ResourceTiles
+      kinds={kinds}
       label={t.trade.give}
       value={give}
       max={limit(isMine ? all : (legal.proposeTrade?.cards ?? NO_RESOURCES), receive)}
@@ -95,6 +102,7 @@ export function OfferForm({ view, phase, names, legal, busy, onMove }: OfferForm
   )
   const receiving = (
     <ResourceTiles
+      kinds={kinds}
       label={t.trade.receive}
       value={receive}
       max={limit(all, give)}
@@ -173,11 +181,11 @@ function Amounts({ title, cards }: { title: string; cards: ResourceCounts }) {
     <span aria-hidden className="grid justify-items-center gap-0.5">
       <span className="text-xs">{title}</span>
       <span className="flex flex-wrap justify-center">
-        {RESOURCE_VALUES.filter(resource => cards[resource] > 0).map(resource => (
+        {kindsIn(cards).map(resource => (
           <ResourceChip
             key={resource}
             resource={resource}
-            count={cards[resource]}
+            count={countOf(cards, resource)}
             className="gap-1"
           />
         ))}

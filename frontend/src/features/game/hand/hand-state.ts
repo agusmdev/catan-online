@@ -1,5 +1,4 @@
 import {
-  BOARD,
   PLAYABLE_CARD_VALUES,
   type LegalMoves,
   type Move,
@@ -13,7 +12,9 @@ import type { ExpansionPiece } from '@/features/board/aim'
 import type { PieceOffer } from '@/features/expansions/parts'
 import { t } from '@/i18n/es'
 import { offersOf, textOf } from '../placing/expansion'
-import { mapResources, totalOf } from './resources'
+import { hasDevelopments } from '@/features/expansions/registry'
+import { costOf } from './kinds'
+import { missingFrom, totalOf } from './resources'
 
 /**
  * What the hand panels show. Whether something is possible comes only from
@@ -84,11 +85,11 @@ export function buyOptions(view: SeatView, legal: LegalMoves | null): BuyOption[
   const isMoment = legal !== null && buyingBlocked(view) === null
 
   const text = t.hand.buy
-  const base = BUY_ITEMS.map((item): BuyOption => {
-    const cost = BOARD.costs[item]
-    const missing = mapResources(resource =>
-      Math.max(0, cost[resource] - view.own.resources[resource])
-    )
+  const isCard = (item: BuyOption['item']) => item === 'development'
+  const items = BUY_ITEMS.filter(item => hasDevelopments(view.public) || !isCard(item))
+  const base = items.map((item): BuyOption => {
+    const cost = costOf(view, item)
+    const missing = missingFrom(view.own.resources, cost)
     const possible = allows(legal, BUY_MOVE[item])
     const reason = () => {
       if (possible) return null
@@ -124,7 +125,11 @@ export function buyOptions(view: SeatView, legal: LegalMoves | null): BuyOption[
     }
   })
   // The cards come last, after everything that goes on the board.
-  return [...base.slice(0, -1), ...own, ...base.slice(-1)]
+  return [
+    ...base.filter(({ item }) => !isCard(item)),
+    ...own,
+    ...base.filter(({ item }) => isCard(item)),
+  ]
 }
 
 export interface HeldCard {

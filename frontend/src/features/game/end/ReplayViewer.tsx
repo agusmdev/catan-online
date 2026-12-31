@@ -14,11 +14,12 @@ import { Tabs } from '@/components/ui/tabs'
 import { GameBoard } from '@/features/board3d/GameBoard'
 import { layoutOf, type Place } from '@/features/board/geometry'
 import { boardStyle, UNIT } from '@/features/board/Sprite'
-import { partsOf } from '@/features/expansions/registry'
+import { hasDevelopments, partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import type { Board, GameEvent } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 import type { FinishedGame, ReplayStep } from '@/types/finished-game'
+import { kindsOf } from '../hand/kinds'
 import { ResourceHand } from '../hand/ResourceHand'
 import { SupplyPanel } from '../hand/SupplyPanel'
 import { diceOf } from '../screen/table'
@@ -103,7 +104,11 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
   )
   const hand = view.type === 'seat' && (
     <div className="shrink-0 overflow-x-auto overflow-y-clip px-2 pb-1">
-      <ResourceHand cards={view.own.resources} className={cn('mx-auto', isSide && 'max-w-76')} />
+      <ResourceHand
+        cards={view.own.resources}
+        kinds={kindsOf(view.public)}
+        className={cn('mx-auto', isSide && 'max-w-76')}
+      />
     </div>
   )
 
@@ -268,7 +273,11 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
                 value: 'bank',
                 label: t.game.screen.bank,
                 content: (
-                  <SupplyPanel supply={view.public.supply} deckCards={view.public.deck_cards} />
+                  <SupplyPanel
+                    supply={view.public.supply}
+                    deckCards={hasDevelopments(view.public) ? view.public.deck_cards : null}
+                    kinds={kindsOf(view.public)}
+                  />
                 ),
               },
             ]}

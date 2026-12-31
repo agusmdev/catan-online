@@ -21,7 +21,7 @@ export const exampleView: SeatView = {
     players: positions.late.public.players.map((player, seat) => ({
       ...player,
       resource_cards: PLAYERS[seat].cards,
-      development_cards: seat === 0 ? 0 : PLAYERS[seat].developments,
+      development_cards: seat === 0 ? 0 : (PLAYERS[seat].developments ?? 0),
       played: { ...player.played, knight: PLAYERS[seat].knights },
       route_length: PLAYERS[seat].road,
     })),

@@ -11,7 +11,8 @@ export interface PlatePlayer {
   points: number
   /** Cards in hand. Everybody may see how many. */
   cards: number
-  developments: number
+  /** Not in a game without them. */
+  developments?: number
   knights: number
   road: number
 }
@@ -117,11 +118,13 @@ export function PlayerPlate({
       >
         {compact && points}
         <Stat icon="resource" value={player.cards} label={parts.cards(player.cards)} />
-        <Stat
-          icon="development"
-          value={player.developments}
-          label={parts.developments(player.developments)}
-        />
+        {player.developments !== undefined && (
+          <Stat
+            icon="development"
+            value={player.developments}
+            label={parts.developments(player.developments)}
+          />
+        )}
         {!compact && (
           <>
             <Stat icon="knight" value={player.knights} label={parts.knights(player.knights)} />

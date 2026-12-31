@@ -15,6 +15,7 @@ import { clockText, useSecondsUntil, type ArrivedClocks } from '../status/clocks
 import { isBot, isOnTurn } from '../status/PlayerPlate'
 import { pointsOf } from '../status/points'
 import { ReactionBubble } from '../status/Reactions'
+import { hasDevelopments } from '@/features/expansions/registry'
 import { hasSeatNote, SeatNote } from '../status/SeatNote'
 import { AnswerSign, type Answer } from '../trade/OpenTrades'
 import { CardBacks } from './CardBacks'
@@ -226,7 +227,8 @@ export function Place(props: PlaceProps) {
     </p>
   )
   const avatar = player.type === 'person' ? (player.player.avatar as Avatar) : undefined
-  const knights = (
+  const hasCards = hasDevelopments(view.public)
+  const knights = hasCards && (
     <Stat
       icon={small ? <SheetIcon name="knight" /> : <PaintedIcon name="knight" />}
       value={facts.played.knight}
@@ -283,11 +285,13 @@ export function Place(props: PlaceProps) {
               value={facts.resource_cards}
               label={text.handCards(facts.resource_cards)}
             />
-            <Stat
-              icon={<GameIcon name="development" />}
-              value={facts.development_cards}
-              label={text.development(facts.development_cards)}
-            />
+            {hasCards && (
+              <Stat
+                icon={<GameIcon name="development" />}
+                value={facts.development_cards}
+                label={text.development(facts.development_cards)}
+              />
+            )}
             {knights}
             {(awards.road || !awards.knight) && route}
             <SeatNote view={view.public} seat={seat} />
@@ -329,13 +333,15 @@ export function Place(props: PlaceProps) {
               />
               <Count value={facts.resource_cards} label={text.handCards(facts.resource_cards)} />
             </span>
-            <span className="flex items-end gap-1.5">
-              <CardBacks kind="development" count={Math.min(3, facts.development_cards)} />
-              <Count
-                value={facts.development_cards}
-                label={text.development(facts.development_cards)}
-              />
-            </span>
+            {hasCards && (
+              <span className="flex items-end gap-1.5">
+                <CardBacks kind="development" count={Math.min(3, facts.development_cards)} />
+                <Count
+                  value={facts.development_cards}
+                  label={text.development(facts.development_cards)}
+                />
+              </span>
+            )}
             {knights}
             {route}
             <SeatNote view={view.public} seat={seat} />

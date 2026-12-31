@@ -12,11 +12,14 @@ import type {
   ExpansionViewPhase,
   Corner,
   Edge,
+  CardKind,
+  Good,
   Move,
   MoveExpansion,
   PublicView,
   Resource,
   ResourceCounts,
+  ViewPhase,
   Seat,
   SeatView,
 } from '@/lib/engine/contract'
@@ -47,6 +50,8 @@ export interface Standing {
   count?: number
   /** The player chooses where it goes next: it turns pale, as the robber does. */
   isLeaving?: boolean
+  /** A gold dot at its foot: it can still do something in this turn. */
+  canAct?: boolean
 }
 
 /** What an expansion changes on the flat board, beside its `Layer`. */
@@ -83,6 +88,8 @@ export interface PieceOffer {
   cost: Partial<ResourceCounts> | string
   /** How many the player still has, if they can run out. */
   left?: number
+  /** What it needs on the board, for when it has no place: "Necesitas un embarcadero". */
+  needs?: string
 }
 
 /** A place on the board, and the piece of the expansion that it is about. */
@@ -121,6 +128,13 @@ export interface ExpansionPieces<Type extends ExpansionType> {
    * of every seat in `must_act`, whoever has the turn.
    */
   asked(phase: Of<ExpansionViewPhase, Type>, view: SeatViewOf<Type>): string | null
+  /** The piece that a phase of the base game asks this player for in place of its own, or null. */
+  askedInstead?(view: SeatViewOf<Type>): string | null
+  /**
+   * Pieces that go where a settlement of the base game may go, with the same move, but have words and
+   * a picture of their own. They need nothing in `places`.
+   */
+  asSettlement?: readonly string[]
   /**
    * Where it may go now: only what `moves` allow. Something may stand there, such as a city that gets a
    * wall: then the mark is wider and the piece stays in view under the `Ghost`, which draws beside it.
@@ -159,6 +173,42 @@ export interface Ghost3DProps {
   /** Under the mouse, on trial or on its way: draw it as it will stand. */
   whole: readonly PieceSpot[]
 }
+/** What an expansion changes about cards. Where a part is missing, the rule of the base game holds. */
+export interface CardParts {
+  /** Kinds of card beyond the five resources. */
+  goods?: readonly Good[]
+  /** Who holds more than this discards on a 7. */
+  handLimit?(view: PublicView, seat: Seat): number
+  /** The prices that are not those of the base game now. */
+  costs?(view: PublicView, seat: Seat): Partial<Record<'road' | 'city', ResourceCounts>>
+  /** What the building on this corner gives for a hex of this resource. */
+  yields?(view: PublicView, corner: Corner, resource: Resource): CardKind[]
+  /** Why a player has this rate with the supply, when no port gives it. */
+  rateNote?(view: PublicView, seat: Seat, kind: CardKind, rate: number): string | null
+  /** How many cards the next trade with the supply gives. */
+  tradeGives?(view: PublicView, kind: CardKind): number
+}
+
+/** Cards of its own that a player holds and plays, in a game that has no development cards. */
+export interface OwnCards {
+  /** The button of a small screen, and the title of what it opens. */
+  title: string
+  count(view: PublicView, seat: Seat): number
+  /** In the hand, beside the resources. A tap opens the `Panel`. */
+  held(view: SeatView): { id: string; name: string; picture: PictureName; about: string }[]
+  /** All of them, with what each does. `onPlace` begins to choose a place for a piece of `pieces`. */
+  Panel: ComponentType<{ play: Play; onPlace: (piece: string) => void }>
+}
+
+/** The side that a die of an expansion shows. */
+export interface OwnDie {
+  sprite: SpriteName
+  /** The pictures while it rolls. */
+  frames: readonly SpriteName[]
+  /** What the side means, in words. */
+  name: string
+}
+
 /** What happened, for everybody or only for the reader. */
 type Happening<Type> = Of<ExpansionEvent | ExpansionSecret, Type>
 
@@ -188,6 +238,11 @@ export interface Expansion<Type extends ExpansionType> {
     phase: Of<ExpansionViewPhase, Type>,
     input: { view: PublicView; names: string[]; me: Seat | null }
   ): { own: string; other: string }
+  /** The same for a phase of the placement rounds where the players place something else, or null. */
+  setupPrompt?(
+    phase: Of<ViewPhase, 'setup_settlement' | 'setup_road'>,
+    names: string[]
+  ): { own: string; other: string } | null
   /** What happened, in one short text, and the seat that it is about. */
   sentence(event: Happening<Type>, who: (seat: Seat) => Who): string
   actor(event: Happening<Type>): Seat | null
@@ -199,9 +254,15 @@ export interface Expansion<Type extends ExpansionType> {
   MainButtons?: ComponentType<{ play: Play; className?: string }>
   /**
    * What the player buys without a place on the board, under the prices of the pieces. It lists also
-   * what they cannot pay now, and says why, as the prices do.
+   * what they cannot pay now, and says why, as the prices do. `onPlace`: see `OwnCards`.
    */
-  Shop?: ComponentType<{ play: Play }>
+  Shop?: ComponentType<{ play: Play; onPlace: (piece: string) => void }>
+  cards?: CardParts
+  ownCards?: OwnCards
+  /** A die of its own, beside the two, if this event rolled it. */
+  dieOf?(event: Happening<Type>): OwnDie | null
+  /** Whether the robber takes nothing from this player now. */
+  isSpared?(view: PublicView, seat: Seat): boolean
   /**
    * What a player has beyond cards and pieces, such as coins: one or two signs in the row of their
    * numbers. Everybody sees them, so only what is public. Use `Stat` of features/game/status.
@@ -254,7 +315,7 @@ export interface Expansion<Type extends ExpansionType> {
    */
   placeOf?(event: Of<ExpansionEvent, Type>): (Place & { isNew?: boolean }) | null
   /** Cards that came from the supply, or went there. They are seen to fly. */
-  cardsOf?(event: Of<ExpansionEvent, Type>): { seat: Seat; card: Resource; isLost?: boolean }[]
+  cardsOf?(event: Of<ExpansionEvent, Type>): { seat: Seat; card: CardKind; isLost?: boolean }[]
   /** The picture of the card that this event drew in place of the dice, which stand on it. */
   drawnOf?(event: Of<ExpansionEvent, Type>): PictureName | null
   /** Little news: said aloud only when there is time for it. */

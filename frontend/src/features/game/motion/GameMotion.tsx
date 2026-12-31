@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Crest } from '@/components/Crest'
-import { DieFace } from '@/components/DiceRoll'
+import { DieFace, SpriteFace } from '@/components/DiceRoll'
 import { layoutOf, type Layout, type Place } from '@/features/board/geometry'
 import { UNIT } from '@/features/board/Sprite'
 import { t } from '@/i18n/es'
-import { BOARD_ART, pictureUrl, sprite } from '@/lib/art'
+import { BOARD_ART, pictureUrl, sprite, type SpriteName } from '@/lib/art'
 import type { PublicView, Seat } from '@/lib/engine/contract'
 import { useGameSteps, type GameStep } from '@/lib/socket/hooks'
 import { cn } from '@/lib/utils'
@@ -106,6 +106,17 @@ type SceneProps<Kind extends Scene['kind']> = { stage: Stage } & Extract<Shown, 
 
 const PAINTS = ['ivory', 'red'] as const
 
+/** A die in the air. It is seen only while it rolls. */
+function DieFrame({ name }: { name: SpriteName }) {
+  const { size, style } = sprite(name, '1x')
+  return (
+    <span
+      className="art absolute -inset-1 m-auto opacity-0"
+      style={{ aspectRatio: `${size[0]} / ${size[1]}`, ...style }}
+    />
+  )
+}
+
 /** The dice fall on the board, with their sum at once, and go to their place on the table. */
 function DiceScene({
   stage,
@@ -113,6 +124,7 @@ function DiceScene({
   seat,
   dice,
   stays,
+  own,
   view,
 }: SceneProps<'dice'> & { view: PublicView }) {
   const sum = dice[0] + dice[1]
@@ -153,6 +165,7 @@ function DiceScene({
       ref={ref}
       data-motion="dice"
       data-values={dice.join()}
+      data-own-die={own?.sprite}
       className={cn(
         sceneClass,
         'surface-vellum flex items-center gap-3 rounded-lg border border-line-strong px-4 py-2 shadow-float'
@@ -162,18 +175,19 @@ function DiceScene({
       {PAINTS.map((paint, index) => (
         <span key={paint} data-die className="relative h-[52px]">
           <DieFace value={dice[index]} paint={paint} />
-          {BOARD_ART.dice.frames.map(frame => {
-            const { size, style } = sprite(`dice/${paint}-${frame}`, '1x')
-            return (
-              <span
-                key={frame}
-                className="art absolute -inset-1 m-auto opacity-0"
-                style={{ aspectRatio: `${size[0]} / ${size[1]}`, ...style }}
-              />
-            )
-          })}
+          {BOARD_ART.dice.frames.map(frame => (
+            <DieFrame key={frame} name={`dice/${paint}-${frame}`} />
+          ))}
         </span>
       ))}
+      {own && (
+        <span data-die className="relative h-[52px]">
+          <SpriteFace name={own.sprite} />
+          {own.frames.map(frame => (
+            <DieFrame key={frame} name={frame} />
+          ))}
+        </span>
+      )}
       <span className={cn('min-w-8 text-center font-display text-4xl', sum === 7 && 'text-link')}>
         {sum}
       </span>

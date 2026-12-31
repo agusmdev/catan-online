@@ -4,12 +4,12 @@ import { GameIcon } from '@/components/GameIcon'
 import { RESOURCE_FILL } from '@/components/ResourceChip'
 import { buttonVariants } from '@/components/ui/button'
 import { t } from '@/i18n/es'
-import { RESOURCE_VALUES, type Resource, type ResourceCounts } from '@/lib/engine/contract'
+import { RESOURCE_VALUES, type CardKind, type ResourceCounts } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
-import { totalOf, withResource } from '../hand/resources'
+import { countOf, totalOf, withResource } from '../hand/resources'
 
 /** The sign of a resource, in its colour. */
-export function ResourceSign({ resource, className }: { resource: Resource; className?: string }) {
+export function ResourceSign({ resource, className }: { resource: CardKind; className?: string }) {
   return (
     <span
       aria-hidden
@@ -40,7 +40,9 @@ interface ResourceTilesProps {
   held?: ResourceCounts
   onChange: (value: ResourceCounts) => void
   /** A tap on a resource that cannot grow: the parent says why. */
-  onBlocked: (resource: Resource) => void
+  onBlocked: (resource: CardKind) => void
+  /** The kinds of card of this game. */
+  kinds?: readonly CardKind[]
 }
 
 /**
@@ -54,27 +56,28 @@ export function ResourceTiles({
   held,
   onChange,
   onBlocked,
+  kinds = RESOURCE_VALUES,
 }: ResourceTilesProps) {
   const group = useRef<HTMLDivElement>(null)
   const total = totalOf(value)
-  const add = (resource: Resource) =>
-    value[resource] < max[resource]
+  const add = (resource: CardKind) =>
+    countOf(value, resource) < countOf(max, resource)
       ? onChange(withResource(value, resource, 1))
       : onBlocked(resource)
-  const remove = (resource: Resource) => {
-    if (value[resource] === 0) return
+  const remove = (resource: CardKind) => {
+    if (countOf(value, resource) === 0) return
     onChange(withResource(value, resource, -1))
     // The last one is back: on a phone the row of the minus goes, and the keyboard goes on above it.
     if (total === 1) {
-      const index = RESOURCE_VALUES.indexOf(resource)
+      const index = kinds.indexOf(resource)
       group.current?.querySelectorAll<HTMLElement>('[data-add]')[index]?.focus()
     }
   }
   const handleKeyDown = (event: React.KeyboardEvent, index: number) => {
-    const resource = RESOURCE_VALUES[index]
+    const resource = kinds[index]
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
     if (step) {
-      const next = (index + step + RESOURCE_VALUES.length) % RESOURCE_VALUES.length
+      const next = (index + step + kinds.length) % kinds.length
       group.current?.querySelectorAll<HTMLElement>('[data-add]')[next]?.focus()
     } else if (event.key === 'ArrowUp' || event.key === '+') add(resource)
     else if (event.key === 'ArrowDown' || event.key === '-') remove(resource)
@@ -88,16 +91,17 @@ export function ResourceTiles({
         {label}
       </p>
       <ul className={cn('grid gap-1.5', fiveTiles)}>
-        {RESOURCE_VALUES.map((resource, index) => {
-          const count = value[resource]
-          const canAdd = count < max[resource]
+        {kinds.map((resource, index) => {
+          const count = countOf(value, resource)
+          const most = countOf(max, resource)
+          const canAdd = count < most
           return (
             <li key={resource} className="grid gap-1">
               <button
                 type="button"
                 data-add
                 aria-disabled={!canAdd}
-                aria-label={t.hand.picker.add(resource, count, max[resource])}
+                aria-label={t.hand.picker.add(resource, count, most)}
                 onClick={() => add(resource)}
                 onKeyDown={event => handleKeyDown(event, index)}
                 className={cn(
@@ -124,7 +128,7 @@ export function ResourceTiles({
                 </span>
                 {held && (
                   <span className="text-xs text-muted-foreground">
-                    {t.trade.supply.held(held[resource])}
+                    {t.trade.supply.held(countOf(held, resource))}
                   </span>
                 )}
               </button>

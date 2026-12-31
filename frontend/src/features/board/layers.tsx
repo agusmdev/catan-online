@@ -170,6 +170,7 @@ function Thing({
   at,
   count,
   isLeaving,
+  canAct,
   density,
 }: Omit<Standing, 'key' | 'foot'> & { name: string; density: Density }) {
   return (
@@ -184,6 +185,9 @@ function Thing({
       {sprites.map(name => (
         <Sprite key={name} name={name} x={0} y={0} density={density} />
       ))}
+      {canAct && (
+        <span className="absolute top-[4px] left-[-11px] size-[22px] rounded-full border-4 border-ink bg-gold" />
+      )}
       {!!count && (
         <span className="absolute top-[-58px] left-[10px] grid size-[34px] place-items-center rounded-full border-3 border-ink bg-parchment text-[24px] leading-none font-bold text-ink">
           {count}

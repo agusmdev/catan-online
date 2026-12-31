@@ -1,6 +1,6 @@
 import type { Dice, Die } from '@/lib/engine/contract'
 import { t } from '@/i18n/es'
-import { isSprite, sprite } from '@/lib/art'
+import { isSprite, sprite, type SpriteName } from '@/lib/art'
 import { cn } from '@/lib/utils'
 
 const PAINTS = ['ivory', 'red'] as const
@@ -8,7 +8,11 @@ const PAINTS = ['ivory', 'red'] as const
 /** One painted die. The browser takes the file that its screen needs. */
 export function DieFace({ value, paint }: { value: Die; paint: (typeof PAINTS)[number] }) {
   const name = `dice/${paint}-${value}`
-  if (!isSprite(name)) return null
+  return isSprite(name) && <SpriteFace name={name} />
+}
+
+/** The side of any die that is a sprite, as high as its parent. */
+export function SpriteFace({ name }: { name: SpriteName }) {
   const { size, style } = sprite(name, '1x')
   const files = `image-set(url("${sprite(name, '1x').url}") 1x, url("${sprite(name, '2x').url}") 2x)`
   return (

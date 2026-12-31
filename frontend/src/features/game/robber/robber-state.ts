@@ -1,18 +1,19 @@
 /** What the robber's panels work out from the view and the log. */
 import { layoutOf } from '@/features/board/geometry'
+import { partsOf } from '@/features/expansions/registry'
 import type { GameEvent, Hex, ResourceCounts, Seat, View } from '@/lib/engine/contract'
 import type { LoggedMove } from '@/lib/socket/machine'
 
 /** The opponents of `active` with a building on a hex, in the order of their seats. */
-export function neighboursOf(
-  { public: { board, buildings } }: View,
-  hex: Hex,
-  active: Seat
-): Seat[] {
+export function neighboursOf({ public: view }: View, hex: Hex, active: Seat): Seat[] {
+  const { board, buildings, expansion } = view
+  const isSpared = expansion && partsOf(expansion).isSpared
   const seats = layoutOf(board).map.hexes[hex].corners.flatMap(
     corner => buildings[corner]?.seat ?? []
   )
-  return [...new Set(seats)].filter(seat => seat !== active).sort((a, b) => a - b)
+  return [...new Set(seats)]
+    .filter(seat => seat !== active && !isSpared?.(view, seat))
+    .sort((a, b) => a - b)
 }
 
 /** Who already discarded for the seven on the table. */
