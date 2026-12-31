@@ -107,7 +107,61 @@ export const voyages = (terms: Terms) => {
       grove: (blooms: number) => `${terms.grove.one} con ${terms.bloom.count(blooms)}`,
       infirmary: terms.infirmary.one,
     },
+    piece: {
+      name: {
+        wharf: terms.wharf.title,
+        ship: terms.voyager.title,
+        settlers: terms.settlers.title,
+        crew: terms.crew.title,
+      },
+      crateOf: (resource: ResourceCode) => `${terms.crate.title} de ${terms[resource].one}`,
+      wharf: {
+        ask: `Elige qué ${terms.settlement.one} será ${terms.wharf.one}`,
+        trial: `¿${terms.wharf.title} aquí?`,
+        confirm: 'Construir',
+      },
+      firstWharf: {
+        ask: `Coloca tu ${terms.wharf.one} en la costa`,
+        trial: `¿${terms.wharf.title} aquí?`,
+        confirm: 'Colocar',
+      },
+      ship: {
+        ask: `Elige dónde va tu ${terms.voyager.one}`,
+        trial: `¿${terms.voyager.title} aquí?`,
+        confirm: 'Botar',
+      },
+      load: (goods: string) => ({
+        ask: `${goods}: elige ${terms.voyager.a}`,
+        trial: `¿Cargar en este ${terms.voyager.one}?`,
+        confirm: 'Cargar',
+      }),
+      /** The ships that can go on, and the corners where settlers can land. */
+      fleet: {
+        ask: `Elige ${terms.voyager.a} para moverlo`,
+        trial: `¿Fundar ${terms.settlement.a} aquí?`,
+        confirm: 'Fundar',
+      },
+      sail: { ask: 'Elige hasta dónde navega', trial: '¿Navegar hasta aquí?', confirm: 'Navegar' },
+      raider: {
+        ask: `Elige a dónde va ${terms.raider.the}`,
+        trial: `¿${terms.raider.title} aquí?`,
+        confirm: 'Mover',
+      },
+      anyRaider: {
+        ask: `Elige qué ${terms.raider.one} mueves`,
+        trial: `¿${terms.raider.title} aquí?`,
+        confirm: 'Mover',
+      },
+    },
     prompt: {
+      setup_settlement: {
+        own: `Coloca tu ${terms.wharf.one} en la costa`,
+        other: (name: string) => `${name} coloca su ${terms.wharf.one}`,
+      },
+      setup_road: {
+        own: `Coloca tu primer ${terms.voyager.one} junto a ese ${terms.wharf.one}`,
+        other: (name: string) => `${name} coloca su primer ${terms.voyager.one}`,
+      },
       move_raider: {
         own: `Salió un 7: mueve ${terms.raider.a}`,
         other: (name: string) => `${name} mueve ${terms.raider.a}`,

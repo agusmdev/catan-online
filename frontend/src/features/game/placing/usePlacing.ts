@@ -130,7 +130,7 @@ export function usePlacing(
   const isDone = !!view && !!draft?.sent && draft.sent.state !== expansionStateOf(view)
   if (isDone) setDraft(null)
   const current = draft?.moment === moment && !isDone ? draft : null
-  const asked = view && legal && isAsked ? askedPiece(view) : null
+  const asked = view && legal && isAsked ? askedPiece(view, legal) : null
   const mayBuild = !!legal && phase?.type === 'main' && isAsked
   const wanted = mayBuild ? (current?.piece ?? null) : null
   const steps = (asked || wanted ? current?.steps : null) ?? NO_STEPS

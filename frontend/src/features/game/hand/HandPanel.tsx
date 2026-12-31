@@ -1,3 +1,4 @@
+import { hasBaseExtras } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import type { LegalMoves, Move, SeatView } from '@/lib/engine/contract'
 import { BuyPanel } from './BuyPanel'
@@ -43,10 +44,12 @@ export function HandPanel({ view, legal, placing, busy, onPlace, onMove, task }:
             <h2 className="text-xl">{t.hand.buy.title}</h2>
             <BuyPanel {...{ view, legal, placing, busy, onPlace, onMove }} />
           </section>
-          <section>
-            <h2 className="text-xl">{t.hand.development.title}</h2>
-            <DevelopmentCards {...{ view, legal, busy, onMove }} />
-          </section>
+          {hasBaseExtras(game) && (
+            <section>
+              <h2 className="text-xl">{t.hand.development.title}</h2>
+              <DevelopmentCards {...{ view, legal, busy, onMove }} />
+            </section>
+          )}
         </>
       )}
       <section>

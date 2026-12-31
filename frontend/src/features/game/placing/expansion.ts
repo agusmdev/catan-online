@@ -69,13 +69,20 @@ export function offersOf(view: SeatView, moves: Moves): ExpansionOffer[] {
   })
 }
 
-/** The piece that the phase of the expansion asks for, or null. */
-export function askedOf(view: SeatView): ExpansionPiece | null {
+/** The piece of the expansion that the phase asks for, or null. */
+export function askedOf(view: SeatView, moves: Moves): ExpansionPiece | null {
   const { phase } = view.public
-  if (phase.type !== 'expansion' || !hasExpansion(view)) return null
-  const asked = partsOf(phase.phase).pieces?.asked(phase.phase, view)
+  if (!hasExpansion(view)) return null
+  const asked =
+    phase.type === 'expansion'
+      ? partsOf(phase.phase).pieces?.asked(phase.phase, view, moves)
+      : partsOf(view.public.expansion).pieces?.askedInstead?.(view)
   return asked ? expansionPiece(asked) : null
 }
+
+/** Whether the piece goes where a settlement may go, with the move of a settlement. */
+export const isAsSettlement = ({ public: { expansion } }: SeatView, piece: ExpansionPiece) =>
+  !!expansion && !!partsOf(expansion).pieces?.asSettlement?.includes(pieceName(piece))
 
 function placesOf(view: SeatView, moves: Moves, piece: ExpansionPiece): PiecePlace[] {
   if (!hasExpansion(view)) return []

@@ -193,7 +193,7 @@ export function silentEnding(before: View, reader: Reader): Change | null {
 const isActing = ({ me, view }: Reader) => me !== null && view.public.must_act.includes(me)
 
 /** PlacingBar is on the screen, and reads its question. */
-const asksForPiece = (view: View) => view.type === 'seat' && askedPiece(view) !== null
+const asksForPiece = (view: View) => view.type === 'seat' && askedPiece(view, null) !== null
 
 const turnOf = (phase: ViewPhase) => ('turn' in phase ? phase.turn.number : null)
 

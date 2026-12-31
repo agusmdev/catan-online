@@ -10,7 +10,7 @@ import { useIsLargeText } from '@/hooks/useSize'
 import { GameNewsButton, GameNewsList, WaitingMark } from '@/features/friends/GameNews'
 import { useWaitingCount } from '@/hooks/useFriends'
 import type { Expansion, ExpansionType } from '@/features/expansions/parts'
-import { partsOf } from '@/features/expansions/registry'
+import { hasBaseExtras, partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import type { Move } from '@/lib/engine/contract'
 import type { LegalLookup } from '@/lib/engine/legal-lookup'
@@ -540,7 +540,7 @@ export function Table({
             <PaintedIcon name="trade" className={paintedClass} />
             {text.actions.trade}
           </Button>
-          {!isWide && (
+          {!isWide && hasBaseExtras(view.public) && (
             <Button
               variant="secondary"
               className={actionClass}
@@ -558,8 +558,16 @@ export function Table({
     }
   })()
   const hasSheet = sheet !== null || isTrading || (!!asked && isOpenNow)
+  // A phase that asks for a piece and has buttons too, such as the end of the turn, keeps them until
+  // the player begins to choose. The words over them say what may be done.
+  const hasOtherWays =
+    phase.type === 'expansion' &&
+    !!partsOf(phase.phase).Buttons &&
+    !placing.selection &&
+    !placing.pending &&
+    !placing.isLaterStep
   const bar =
-    seated && isPlacing && isBarBelow ? (
+    seated && isPlacing && isBarBelow && !hasOtherWays ? (
       <PlacingBar view={seated} placing={placing} aside={victims} below />
     ) : (
       <ActionBar shows={shows} covered={isOver ? isOpenNow : !isWide && hasSheet}>

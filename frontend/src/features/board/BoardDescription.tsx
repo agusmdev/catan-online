@@ -1,14 +1,14 @@
 import { memo } from 'react'
 import { t } from '@/i18n/es'
-import type { PublicView } from '@/lib/engine/contract'
+import type { Hex, PublicView } from '@/lib/engine/contract'
 import { layoutOf, type Layout } from './geometry'
 import { placeName } from './names'
 import { stretchesOf } from './stretches'
 
-type Described = Pick<
-  PublicView,
-  'board' | 'robber' | 'buildings' | 'roads' | 'players' | 'longest_road'
->
+type Described = Pick<PublicView, 'board' | 'buildings' | 'roads' | 'players' | 'longest_road'> & {
+  /** Null in a game without him. */
+  robber: Hex | null
+}
 
 const rowsOf = ({ map: { hexes } }: Layout) =>
   [...new Set(hexes.map(({ y }) => y))].map(y => hexes.filter(hex => hex.y === y))

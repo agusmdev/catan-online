@@ -12,6 +12,7 @@ import {
 import type { ExpansionPiece } from '@/features/board/aim'
 import type { PieceOffer } from '@/features/expansions/parts'
 import { t } from '@/i18n/es'
+import { hasBaseExtras } from '@/features/expansions/registry'
 import { offersOf, textOf } from '../placing/expansion'
 import { mapResources, totalOf } from './resources'
 
@@ -84,7 +85,8 @@ export function buyOptions(view: SeatView, legal: LegalMoves | null): BuyOption[
   const isMoment = legal !== null && buyingBlocked(view) === null
 
   const text = t.hand.buy
-  const base = BUY_ITEMS.map((item): BuyOption => {
+  const items = hasBaseExtras(view.public) ? BUY_ITEMS : (['road', 'settlement'] as const)
+  const base = items.map((item): BuyOption => {
     const cost = BOARD.costs[item]
     const missing = mapResources(resource =>
       Math.max(0, cost[resource] - view.own.resources[resource])
@@ -124,7 +126,8 @@ export function buyOptions(view: SeatView, legal: LegalMoves | null): BuyOption[
     }
   })
   // The cards come last, after everything that goes on the board.
-  return [...base.slice(0, -1), ...own, ...base.slice(-1)]
+  const isCard = ({ item }: BuyOption) => item === 'development'
+  return [...base.filter(option => !isCard(option)), ...own, ...base.filter(isCard)]
 }
 
 export interface HeldCard {

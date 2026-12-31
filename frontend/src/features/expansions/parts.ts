@@ -12,6 +12,7 @@ import type {
   ResourceCounts,
   Seat,
   SeatView,
+  ViewPhase,
 } from '@/lib/engine/contract'
 import type { Who } from '@/i18n/es/status'
 import type { RoomSettings } from '@/lib/socket/messages'
@@ -79,9 +80,20 @@ export interface ExpansionPieces<Type extends ExpansionType> {
   offers(view: SeatViewOf<Type>, moves: readonly MoveOf<Type>[]): PieceOffer[]
   /**
    * The piece that a phase of the expansion asks this player for, with no choice, or null. It is asked
-   * of every seat in `must_act`, whoever has the turn.
+   * of every seat in `must_act`, whoever has the turn. A piece without a place is not asked for.
    */
-  asked(phase: Of<ExpansionViewPhase, Type>, view: SeatViewOf<Type>): string | null
+  asked(
+    phase: Of<ExpansionViewPhase, Type>,
+    view: SeatViewOf<Type>,
+    moves: readonly MoveOf<Type>[]
+  ): string | null
+  /** The piece that a phase of the base game asks this player for in place of its own, or null. */
+  askedInstead?(view: SeatViewOf<Type>): string | null
+  /**
+   * Pieces that go where a settlement of the base game may go, with the same move, but have words and
+   * a picture of their own. They need nothing in `places`.
+   */
+  asSettlement?: readonly string[]
   /**
    * Where it may go now: only what `moves` allow. Something may stand there, such as a city that gets a
    * wall: then the mark is wider and the piece stays in view under the `Ghost`, which draws beside it.
@@ -146,6 +158,11 @@ export interface Expansion<Type extends ExpansionType> {
     phase: Of<ExpansionViewPhase, Type>,
     input: { view: PublicView; names: string[]; me: Seat | null }
   ): { own: string; other: string }
+  /** The same for a phase of the placement rounds where the players place something else, or null. */
+  setupPrompt?(
+    phase: Of<ViewPhase, 'setup_settlement' | 'setup_road'>,
+    names: string[]
+  ): { own: string; other: string } | null
   /** What happened, in one short text, and the seat that it is about. */
   sentence(event: Of<ExpansionEvent, Type>, who: (seat: Seat) => Who): string
   actor(event: Of<ExpansionEvent, Type>): Seat | null
@@ -165,6 +182,8 @@ export interface Expansion<Type extends ExpansionType> {
    * numbers. Everybody sees them, so only what is public. Use `Stat` of features/game/status.
    */
   SeatNote?: ComponentType<{ view: PublicView; seat: Seat }>
+  /** False: its games have no robber, cities, development cards or awards, so no page shows them. */
+  hasBaseExtras?: false
   /** Painted over the roads of the flat board, and under its buildings. */
   Layer?: ComponentType<{
     view: PublicView

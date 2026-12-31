@@ -1,4 +1,4 @@
-import type { ExpansionChoice } from '@/lib/engine/contract'
+import type { ExpansionChoice, PublicView } from '@/lib/engine/contract'
 import { caravanas } from './caravanas'
 import { mareas } from './mareas'
 import type { Expansion, ExpansionType } from './parts'
@@ -10,6 +10,10 @@ const EXPANSIONS: { [Type in ExpansionType]: Expansion<Type> } = { mareas, carav
 /** The parts of the expansion that a choice, phase, event or part of a view belongs to. */
 export const partsOf = <Type extends ExpansionType>({ type }: { type: Type }): Expansion<Type> =>
   EXPANSIONS[type]
+
+/** Whether the game has the robber, cities, development cards and awards of the base game. */
+export const hasBaseExtras = ({ expansion }: Pick<PublicView, 'expansion'>) =>
+  !expansion || partsOf(expansion).hasBaseExtras !== false
 
 /** What a room may choose. */
 export const OFFERED = (Object.keys(EXPANSIONS) as ExpansionType[]).filter(
