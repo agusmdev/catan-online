@@ -55,6 +55,12 @@ pub fn ExpansionChoice.write(v: ExpansionChoice, mut w: std.bytes.Bytes) {
 pub fn MareasScenario.code(v: MareasScenario) -> str {
     match v {
         .DosOrillas => "dos_orillas"
+        .Collar => "collar"
+        .Bruma => "bruma"
+        .Faros => "faros"
+        .Guarida => "guarida"
+        .Ferias => "ferias"
+        .Archipielago => "archipielago"
     }
 }
 
@@ -174,6 +180,9 @@ pub fn HexContent.write(v: HexContent, mut w: std.bytes.Bytes) {
             w.push_str("{\"type\":\"fair\",\"number\":")
             w.push_u64(number.to_u64())
             w.push_str("}")
+        }
+        .Fog => {
+            w.push_str("{\"type\":\"fog\"}")
         }
     }
 }
@@ -560,6 +569,16 @@ pub fn MareasPhase.write(v: MareasPhase, mut w: std.bytes.Bytes) {
             }
             w.push_str("]}")
         }
+        .StealAtSea { resume, targets } => {
+            w.push_str("{\"type\":\"steal_at_sea\",\"resume\":")
+            resume.write(mut w)
+            w.push_str(",\"targets\":[")
+            for i_0 in 0..targets.len() {
+                if i_0 > 0 { w.push_byte(',') }
+                w.push_u64(targets[i_0].to_u64())
+            }
+            w.push_str("]}")
+        }
     }
 }
 
@@ -573,9 +592,9 @@ pub fn GoodsOwed.write(v: GoodsOwed, mut w: std.bytes.Bytes) {
 
 pub fn ExpansionState.write(v: ExpansionState, mut w: std.bytes.Bytes) {
     match v {
-        .Mareas { scenario, ships } => {
-            w.push_str("{\"type\":\"mareas\",\"scenario\":")
-            scenario.write(mut w)
+        .Mareas { scene, ships, fresh, moved, corsair, flags, hidden } => {
+            w.push_str("{\"type\":\"mareas\",\"scene\":")
+            scene.write(mut w)
             w.push_str(",\"ships\":[")
             for i_0 in 0..ships.len() {
                 if i_0 > 0 { w.push_byte(',') }
@@ -586,9 +605,115 @@ pub fn ExpansionState.write(v: ExpansionState, mut w: std.bytes.Bytes) {
                     }
                 }
             }
+            w.push_str("],\"fresh\":[")
+            for i_0 in 0..fresh.len() {
+                if i_0 > 0 { w.push_byte(',') }
+                w.push_u64(fresh[i_0].to_u64())
+            }
+            w.push_str("],\"moved\":")
+            w.push_str(if moved { "true" } else { "false" })
+            w.push_str(",\"corsair\":")
+            match corsair {
+                .None => w.push_str("null")
+                .Some(some_0) => {
+                    w.push_u64(some_0.to_u64())
+                }
+            }
+            w.push_str(",\"flags\":[")
+            for i_0 in 0..flags.len() {
+                if i_0 > 0 { w.push_byte(',') }
+                w.push_u64(flags[i_0].to_u64())
+            }
+            w.push_str("],\"hidden\":[")
+            for i_0 in 0..hidden.len() {
+                if i_0 > 0 { w.push_byte(',') }
+                hidden[i_0].write(mut w)
+            }
             w.push_str("]}")
         }
     }
+}
+
+pub fn MareasScene.write(v: MareasScene, mut w: std.bytes.Bytes) {
+    match v {
+        .DosOrillas { prize } => {
+            w.push_str("{\"type\":\"dos_orillas\",\"prize\":")
+            match prize {
+                .None => w.push_str("null")
+                .Some(some_0) => {
+                    w.push_u64(some_0.to_u64())
+                }
+            }
+            w.push_str("}")
+        }
+        .Collar { prize } => {
+            w.push_str("{\"type\":\"collar\",\"prize\":")
+            match prize {
+                .None => w.push_str("null")
+                .Some(some_0) => {
+                    w.push_u64(some_0.to_u64())
+                }
+            }
+            w.push_str("}")
+        }
+        .Bruma { lifted } => {
+            w.push_str("{\"type\":\"bruma\",\"lifted\":[")
+            for i_0 in 0..lifted.len() {
+                if i_0 > 0 { w.push_byte(',') }
+                w.push_u64(lifted[i_0].to_u64())
+            }
+            w.push_str("]}")
+        }
+        .Faros { lights } => {
+            w.push_str("{\"type\":\"faros\",\"lights\":[")
+            for i_0 in 0..lights.len() {
+                if i_0 > 0 { w.push_byte(',') }
+                lights[i_0].write(mut w)
+            }
+            w.push_str("]}")
+        }
+        .Guarida { lair, left, hits, struck } => {
+            w.push_str("{\"type\":\"guarida\",\"lair\":")
+            w.push_u64(lair.to_u64())
+            w.push_str(",\"left\":")
+            w.push_u64(left.to_u64())
+            w.push_str(",\"hits\":[")
+            for i_0 in 0..hits.len() {
+                if i_0 > 0 { w.push_byte(',') }
+                w.push_u64(hits[i_0].to_u64())
+            }
+            w.push_str("],\"struck\":")
+            w.push_str(if struck { "true" } else { "false" })
+            w.push_str("}")
+        }
+        .Ferias => {
+            w.push_str("{\"type\":\"ferias\"}")
+        }
+        .Archipielago => {
+            w.push_str("{\"type\":\"archipielago\"}")
+        }
+    }
+}
+
+pub fn Lighthouse.write(v: Lighthouse, mut w: std.bytes.Bytes) {
+    w.push_str("{\"hex\":")
+    w.push_u64(v.hex.to_u64())
+    w.push_str(",\"seat\":")
+    match v.seat {
+        .None => w.push_str("null")
+        .Some(some_0) => {
+            w.push_u64(some_0.to_u64())
+        }
+    }
+    w.push_str("}")
+}
+
+pub fn HiddenHex.write(v: HiddenHex, mut w: std.bytes.Bytes) {
+    w.push_str("{\"hex\":")
+    w.push_u64(v.hex.to_u64())
+    w.push_str(",\"content\":")
+    v.content.write(mut w)
+    w.push_str("}")
 }
 
 pub fn EngineError.write(v: EngineError, mut w: std.bytes.Bytes) {
@@ -782,10 +907,35 @@ pub fn MareasMove.write(v: MareasMove, mut w: std.bytes.Bytes) {
             w.push_u64(edge.to_u64())
             w.push_str("}")
         }
+        .PlaceShip { edge } => {
+            w.push_str("{\"type\":\"place_ship\",\"edge\":")
+            w.push_u64(edge.to_u64())
+            w.push_str("}")
+        }
+        .MoveShip { origin, edge } => {
+            w.push_str("{\"type\":\"move_ship\",\"origin\":")
+            w.push_u64(origin.to_u64())
+            w.push_str(",\"edge\":")
+            w.push_u64(edge.to_u64())
+            w.push_str("}")
+        }
+        .MoveCorsair { hex } => {
+            w.push_str("{\"type\":\"move_corsair\",\"hex\":")
+            w.push_u64(hex.to_u64())
+            w.push_str("}")
+        }
+        .StealAtSea { seat } => {
+            w.push_str("{\"type\":\"steal_at_sea\",\"seat\":")
+            w.push_u64(seat.to_u64())
+            w.push_str("}")
+        }
         .ChooseGood { resource } => {
             w.push_str("{\"type\":\"choose_good\",\"resource\":")
             resource.write(mut w)
             w.push_str("}")
+        }
+        .Strike => {
+            w.push_str("{\"type\":\"strike\"}")
         }
     }
 }
@@ -959,11 +1109,31 @@ pub fn ExpansionEvent.write(v: ExpansionEvent, mut w: std.bytes.Bytes) {
 
 pub fn MareasEvent.write(v: MareasEvent, mut w: std.bytes.Bytes) {
     match v {
-        .ShipBuilt { seat, edge } => {
+        .ShipBuilt { seat, edge, source } => {
             w.push_str("{\"type\":\"ship_built\",\"seat\":")
             w.push_u64(seat.to_u64())
             w.push_str(",\"edge\":")
             w.push_u64(edge.to_u64())
+            w.push_str(",\"source\":")
+            source.write(mut w)
+            w.push_str("}")
+        }
+        .ShipMoved { seat, origin, edge } => {
+            w.push_str("{\"type\":\"ship_moved\",\"seat\":")
+            w.push_u64(seat.to_u64())
+            w.push_str(",\"origin\":")
+            w.push_u64(origin.to_u64())
+            w.push_str(",\"edge\":")
+            w.push_u64(edge.to_u64())
+            w.push_str("}")
+        }
+        .CorsairMoved { seat, origin, hex } => {
+            w.push_str("{\"type\":\"corsair_moved\",\"seat\":")
+            w.push_u64(seat.to_u64())
+            w.push_str(",\"origin\":")
+            w.push_u64(origin.to_u64())
+            w.push_str(",\"hex\":")
+            w.push_u64(hex.to_u64())
             w.push_str("}")
         }
         .GoodChosen { seat, resource } => {
@@ -971,6 +1141,58 @@ pub fn MareasEvent.write(v: MareasEvent, mut w: std.bytes.Bytes) {
             w.push_u64(seat.to_u64())
             w.push_str(",\"resource\":")
             resource.write(mut w)
+            w.push_str("}")
+        }
+        .FlagWon { seat, corner } => {
+            w.push_str("{\"type\":\"flag_won\",\"seat\":")
+            w.push_u64(seat.to_u64())
+            w.push_str(",\"corner\":")
+            w.push_u64(corner.to_u64())
+            w.push_str("}")
+        }
+        .FogLifted { seat, hex, content, card } => {
+            w.push_str("{\"type\":\"fog_lifted\",\"seat\":")
+            w.push_u64(seat.to_u64())
+            w.push_str(",\"hex\":")
+            w.push_u64(hex.to_u64())
+            w.push_str(",\"content\":")
+            content.write(mut w)
+            w.push_str(",\"card\":")
+            match card {
+                .None => w.push_str("null")
+                .Some(some_0) => {
+                    some_0.write(mut w)
+                }
+            }
+            w.push_str("}")
+        }
+        .LightLit { seat, hex } => {
+            w.push_str("{\"type\":\"light_lit\",\"seat\":")
+            w.push_u64(seat.to_u64())
+            w.push_str(",\"hex\":")
+            w.push_u64(hex.to_u64())
+            w.push_str("}")
+        }
+        .LairStruck { seat, left } => {
+            w.push_str("{\"type\":\"lair_struck\",\"seat\":")
+            w.push_u64(seat.to_u64())
+            w.push_str(",\"left\":")
+            w.push_u64(left.to_u64())
+            w.push_str("}")
+        }
+        .LairFallen { seat } => {
+            w.push_str("{\"type\":\"lair_fallen\",\"seat\":")
+            match seat {
+                .None => w.push_str("null")
+                .Some(some_0) => {
+                    w.push_u64(some_0.to_u64())
+                }
+            }
+            w.push_str("}")
+        }
+        .PrizeWon { seat } => {
+            w.push_str("{\"type\":\"prize_won\",\"seat\":")
+            w.push_u64(seat.to_u64())
             w.push_str("}")
         }
     }
@@ -1599,9 +1821,9 @@ pub fn ExpansionViewPhase.write(v: ExpansionViewPhase, mut w: std.bytes.Bytes) {
 
 pub fn ExpansionView.write(v: ExpansionView, mut w: std.bytes.Bytes) {
     match v {
-        .Mareas { scenario, ships } => {
-            w.push_str("{\"type\":\"mareas\",\"scenario\":")
-            scenario.write(mut w)
+        .Mareas { scene, ships, fresh, moved, corsair, flags, points_to_win } => {
+            w.push_str("{\"type\":\"mareas\",\"scene\":")
+            scene.write(mut w)
             w.push_str(",\"ships\":[")
             for i_0 in 0..ships.len() {
                 if i_0 > 0 { w.push_byte(',') }
@@ -1612,7 +1834,28 @@ pub fn ExpansionView.write(v: ExpansionView, mut w: std.bytes.Bytes) {
                     }
                 }
             }
-            w.push_str("]}")
+            w.push_str("],\"fresh\":[")
+            for i_0 in 0..fresh.len() {
+                if i_0 > 0 { w.push_byte(',') }
+                w.push_u64(fresh[i_0].to_u64())
+            }
+            w.push_str("],\"moved\":")
+            w.push_str(if moved { "true" } else { "false" })
+            w.push_str(",\"corsair\":")
+            match corsair {
+                .None => w.push_str("null")
+                .Some(some_0) => {
+                    w.push_u64(some_0.to_u64())
+                }
+            }
+            w.push_str(",\"flags\":[")
+            for i_0 in 0..flags.len() {
+                if i_0 > 0 { w.push_byte(',') }
+                w.push_u64(flags[i_0].to_u64())
+            }
+            w.push_str("],\"points_to_win\":")
+            w.push_u64(points_to_win.to_u64())
+            w.push_str("}")
         }
     }
 }

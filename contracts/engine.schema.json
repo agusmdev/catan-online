@@ -269,7 +269,124 @@
     "MareasScenario": {
       "description": "The board and the goal of a game of Mareas (R-MAR-1).",
       "type": "string",
-      "enum": ["dos_orillas"]
+      "enum": ["dos_orillas", "collar", "bruma", "faros", "guarida", "ferias", "archipielago"]
+    },
+    "Lighthouse": {
+      "description": "A lighthouse on a sea hex (R-MAR-73).",
+      "type": "object",
+      "properties": {
+        "hex": {"$ref": "#/$defs/Hex", "description": "Where."},
+        "seat": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Who lit it, or null while it is dark."
+        }
+      },
+      "required": ["hex", "seat"],
+      "additionalProperties": false
+    },
+    "SceneDosOrillas": {
+      "description": "Two shores (R-MAR-70).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "dos_orillas"},
+        "prize": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Who has the colony, or null."
+        }
+      },
+      "required": ["type", "prize"],
+      "additionalProperties": false
+    },
+    "SceneCollar": {
+      "description": "The necklace of islands (R-MAR-71).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "collar"},
+        "prize": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Who closed the necklace, or null."
+        }
+      },
+      "required": ["type", "prize"],
+      "additionalProperties": false
+    },
+    "SceneBruma": {
+      "description": "The sea of fog (R-MAR-72).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "bruma"},
+        "lifted": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 0, "maximum": 40},
+          "minItems": 3,
+          "maxItems": 6,
+          "description": "Fog hexes that each seat lifted."
+        }
+      },
+      "required": ["type", "lifted"],
+      "additionalProperties": false
+    },
+    "SceneFaros": {
+      "description": "The lights (R-MAR-73).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "faros"},
+        "lights": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Lighthouse"},
+          "minItems": 1,
+          "maxItems": 10,
+          "description": "In ascending order of hex."
+        }
+      },
+      "required": ["type", "lights"],
+      "additionalProperties": false
+    },
+    "SceneGuarida": {
+      "description": "The lair of the corsair (R-MAR-74).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "guarida"},
+        "lair": {"$ref": "#/$defs/Hex", "description": "Where it is."},
+        "left": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9,
+          "description": "Strength that is left: 0 when it has fallen."
+        },
+        "hits": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 0, "maximum": 9},
+          "minItems": 3,
+          "maxItems": 6,
+          "description": "Strikes of each seat."
+        },
+        "struck": {"type": "boolean", "description": "The active player struck it this turn."}
+      },
+      "required": ["type", "lair", "left", "hits", "struck"],
+      "additionalProperties": false
+    },
+    "SceneFerias": {
+      "description": "The road of the fairs (R-MAR-75).",
+      "type": "object",
+      "properties": {"type": {"const": "ferias"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "SceneArchipielago": {
+      "description": "Islands that chance draws (R-MAR-8).",
+      "type": "object",
+      "properties": {"type": {"const": "archipielago"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "MareasScene": {
+      "description": "The scenario of a game with what its goal keeps.",
+      "oneOf": [
+        {"$ref": "#/$defs/SceneDosOrillas"}, {"$ref": "#/$defs/SceneCollar"}, {"$ref": "#/$defs/SceneBruma"},
+        {"$ref": "#/$defs/SceneFaros"}, {"$ref": "#/$defs/SceneGuarida"}, {"$ref": "#/$defs/SceneFerias"},
+        {"$ref": "#/$defs/SceneArchipielago"}
+      ]
     },
     "MareasChoice": {
       "description": "The game is played with Mareas.",
@@ -334,11 +451,18 @@
       "required": ["type", "number"],
       "additionalProperties": false
     },
+    "FogHex": {
+      "description": "Fog: nobody knows what is under it (R-MAR-50). Only Mareas has it.",
+      "type": "object",
+      "properties": {"type": {"const": "fog"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
     "HexContent": {
       "description": "What lies on one hex.",
       "oneOf": [
         {"$ref": "#/$defs/LandHex"}, {"$ref": "#/$defs/DesertHex"}, {"$ref": "#/$defs/SeaHex"},
-        {"$ref": "#/$defs/FairHex"}
+        {"$ref": "#/$defs/FairHex"}, {"$ref": "#/$defs/FogHex"}
       ]
     },
     "ThreeToOnePort": {
@@ -636,9 +760,27 @@
       "required": ["type", "dice", "owed"],
       "additionalProperties": false
     },
+    "MareasPhaseStealAtSea": {
+      "description": "The active player chooses whom the corsair robs (R-MAR-43).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "steal_at_sea"},
+        "resume": {"$ref": "#/$defs/Resume", "description": "The phase after it."},
+        "targets": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Seat"},
+          "minItems": 2,
+          "maxItems": 5,
+          "uniqueItems": true,
+          "description": "Opponents with a ship there, in ascending order."
+        }
+      },
+      "required": ["type", "resume", "targets"],
+      "additionalProperties": false
+    },
     "MareasPhase": {
       "description": "What a game of Mareas waits for, beyond the phases of the base game.",
-      "oneOf": [{"$ref": "#/$defs/MareasPhaseChooseGood"}]
+      "oneOf": [{"$ref": "#/$defs/MareasPhaseChooseGood"}, {"$ref": "#/$defs/MareasPhaseStealAtSea"}]
     },
     "MareasPhases": {
       "description": "A phase of Mareas.",
@@ -985,16 +1127,54 @@
       "type": "object",
       "properties": {
         "type": {"const": "mareas"},
-        "scenario": {"$ref": "#/$defs/MareasScenario", "description": "R-MAR-1."},
+        "scene": {"$ref": "#/$defs/MareasScene", "description": "The scenario and its goal."},
         "ships": {
           "type": "array",
           "items": {"anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}]},
           "minItems": 72,
           "maxItems": 254,
           "description": "Indexed by edge number: the owner of the ship, or null (R-MAR-10)."
+        },
+        "fresh": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Edge"},
+          "minItems": 0,
+          "maxItems": 15,
+          "uniqueItems": true,
+          "description": "Ships that the active player built this turn, in the order they were built (R-MAR-16)."
+        },
+        "moved": {"type": "boolean", "description": "The active player moved a ship this turn (R-MAR-15)."},
+        "corsair": {
+          "anyOf": [{"$ref": "#/$defs/Hex"}, {"type": "null"}],
+          "description": "Where the corsair is, or null when it left the game (R-MAR-74)."
+        },
+        "flags": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 0, "maximum": 9},
+          "minItems": 3,
+          "maxItems": 6,
+          "description": "Flags of each seat (R-MAR-30)."
+        },
+        "hidden": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/HiddenHex"},
+          "minItems": 0,
+          "maxItems": 40,
+          "description": "Every hex that is under fog, in ascending order."
         }
       },
-      "required": ["type", "scenario", "ships"],
+      "required": ["type", "scene", "ships", "fresh", "moved", "corsair", "flags", "hidden"],
+      "additionalProperties": false
+    },
+    "HiddenHex": {
+      "description": "What a fog hex hides (R-MAR-50).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "hex": {"$ref": "#/$defs/Hex", "description": "Which one."},
+        "content": {"$ref": "#/$defs/HexContent", "description": "What is there."}
+      },
+      "required": ["hex", "content"],
       "additionalProperties": false
     },
     "MareasView": {
@@ -1003,16 +1183,37 @@
       "type": "object",
       "properties": {
         "type": {"const": "mareas"},
-        "scenario": {"$ref": "#/$defs/MareasScenario", "description": "R-MAR-1."},
+        "scene": {"$ref": "#/$defs/MareasScene", "description": "The scenario and its goal."},
         "ships": {
           "type": "array",
           "items": {"anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}]},
           "minItems": 72,
           "maxItems": 254,
           "description": "Indexed by edge number: the owner of the ship, or null (R-MAR-10)."
-        }
+        },
+        "fresh": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Edge"},
+          "minItems": 0,
+          "maxItems": 15,
+          "uniqueItems": true,
+          "description": "Ships that the active player built this turn, in the order they were built (R-MAR-16)."
+        },
+        "moved": {"type": "boolean", "description": "The active player moved a ship this turn (R-MAR-15)."},
+        "corsair": {
+          "anyOf": [{"$ref": "#/$defs/Hex"}, {"type": "null"}],
+          "description": "Where the corsair is, or null when it left the game (R-MAR-74)."
+        },
+        "flags": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 0, "maximum": 9},
+          "minItems": 3,
+          "maxItems": 6,
+          "description": "Flags of each seat (R-MAR-30)."
+        },
+        "points_to_win": {"type": "integer", "minimum": 1, "maximum": 30, "description": "R-MAR-1."}
       },
-      "required": ["type", "scenario", "ships"],
+      "required": ["type", "scene", "ships", "fresh", "moved", "corsair", "flags", "points_to_win"],
       "additionalProperties": false
     },
     "ExpansionState": {
@@ -1174,8 +1375,8 @@
         "route_length": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 15,
-          "description": "Longest route (R-LONG-1 to R-LONG-3)."
+          "maximum": 30,
+          "description": "Longest route (R-LONG-1 to R-LONG-3). More than 15 only with ships (R-MAR-17)."
         },
         "public_points": {
           "type": "integer",
@@ -1605,6 +1806,54 @@
       "required": ["type", "edge"],
       "additionalProperties": false
     },
+    "MareasMovePlaceShip": {
+      "description": "Place a ship in setup or from a card (R-MAR-14).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "place_ship"},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where."}
+      },
+      "required": ["type", "edge"],
+      "additionalProperties": false
+    },
+    "MareasMoveMoveShip": {
+      "description": "Move an open ship (R-MAR-15).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "move_ship"},
+        "origin": {"$ref": "#/$defs/Edge", "description": "Where it is."},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where it goes."}
+      },
+      "required": ["type", "origin", "edge"],
+      "additionalProperties": false
+    },
+    "MareasMoveMoveCorsair": {
+      "description": "Move the corsair instead of the robber (R-MAR-41).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "move_corsair"},
+        "hex": {"$ref": "#/$defs/Hex", "description": "Where it goes."}
+      },
+      "required": ["type", "hex"],
+      "additionalProperties": false
+    },
+    "MareasMoveStealAtSea": {
+      "description": "Choose whom the corsair robs (R-MAR-43).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "steal_at_sea"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "The victim."}
+      },
+      "required": ["type", "seat"],
+      "additionalProperties": false
+    },
+    "MareasMoveStrike": {
+      "description": "Strike the lair (R-MAR-74).",
+      "type": "object",
+      "properties": {"type": {"const": "strike"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
     "MareasMoveChooseGood": {
       "description": "Take one of the cards that a fair owes (R-MAR-21).",
       "type": "object",
@@ -1617,7 +1866,15 @@
     },
     "MareasMove": {
       "description": "Every move that Mareas adds.",
-      "oneOf": [{"$ref": "#/$defs/MareasMoveBuildShip"}, {"$ref": "#/$defs/MareasMoveChooseGood"}]
+      "oneOf": [
+        {"$ref": "#/$defs/MareasMoveBuildShip"},
+        {"$ref": "#/$defs/MareasMovePlaceShip"},
+        {"$ref": "#/$defs/MareasMoveMoveShip"},
+        {"$ref": "#/$defs/MareasMoveMoveCorsair"},
+        {"$ref": "#/$defs/MareasMoveStealAtSea"},
+        {"$ref": "#/$defs/MareasMoveChooseGood"},
+        {"$ref": "#/$defs/MareasMoveStrike"}
+      ]
     },
     "MareasMoves": {
       "description": "A move of Mareas.",
@@ -2104,15 +2361,20 @@
       "additionalProperties": false
     },
     "MareasEventShipBuilt": {
-      "description": "A ship was built.",
+      "description": "A ship was placed or built.",
       "x-audience": "everyone",
       "type": "object",
       "properties": {
         "type": {"const": "ship_built"},
         "seat": {"$ref": "#/$defs/Seat", "description": "Who did it."},
-        "edge": {"$ref": "#/$defs/Edge", "description": "Where."}
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where."},
+        "source": {
+          "type": "string",
+          "enum": ["setup", "purchase", "road_building"],
+          "description": "As for a road."
+        }
       },
-      "required": ["type", "seat", "edge"],
+      "required": ["type", "seat", "edge", "source"],
       "additionalProperties": false
     },
     "MareasEventGoodChosen": {
@@ -2127,10 +2389,122 @@
       "required": ["type", "seat", "resource"],
       "additionalProperties": false
     },
+    "MareasEventShipMoved": {
+      "description": "An open ship moved (R-MAR-15).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "ship_moved"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who did it."},
+        "origin": {"$ref": "#/$defs/Edge", "description": "From where."},
+        "edge": {"$ref": "#/$defs/Edge", "description": "To where."}
+      },
+      "required": ["type", "seat", "origin", "edge"],
+      "additionalProperties": false
+    },
+    "MareasEventCorsairMoved": {
+      "description": "The corsair moved (R-MAR-41).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "corsair_moved"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who did it."},
+        "origin": {"$ref": "#/$defs/Hex", "description": "From where."},
+        "hex": {"$ref": "#/$defs/Hex", "description": "To where."}
+      },
+      "required": ["type", "seat", "origin", "hex"],
+      "additionalProperties": false
+    },
+    "MareasEventFlagWon": {
+      "description": "A first settlement on a new island (R-MAR-30).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "flag_won"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "corner": {"$ref": "#/$defs/Corner", "description": "The settlement."}
+      },
+      "required": ["type", "seat", "corner"],
+      "additionalProperties": false
+    },
+    "MareasEventFogLifted": {
+      "description": "Fog lifted (R-MAR-51).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "fog_lifted"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who came there."},
+        "hex": {"$ref": "#/$defs/Hex", "description": "Where."},
+        "content": {"$ref": "#/$defs/HexContent", "description": "What was under it."},
+        "card": {
+          "anyOf": [{"$ref": "#/$defs/Resource"}, {"type": "null"}],
+          "description": "The card that they took, if any (R-MAR-52)."
+        }
+      },
+      "required": ["type", "seat", "hex", "content", "card"],
+      "additionalProperties": false
+    },
+    "MareasEventLightLit": {
+      "description": "A lighthouse was lit (R-MAR-73).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "light_lit"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "hex": {"$ref": "#/$defs/Hex", "description": "Where."}
+      },
+      "required": ["type", "seat", "hex"],
+      "additionalProperties": false
+    },
+    "MareasEventLairStruck": {
+      "description": "The lair was struck (R-MAR-74).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "lair_struck"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "left": {"type": "integer", "minimum": 0, "maximum": 9, "description": "The strength that is left."}
+      },
+      "required": ["type", "seat", "left"],
+      "additionalProperties": false
+    },
+    "MareasEventLairFallen": {
+      "description": "The lair fell, and the corsair left the game (R-MAR-74).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "lair_fallen"},
+        "seat": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Who gets the 2 points, or null on a tie."
+        }
+      },
+      "required": ["type", "seat"],
+      "additionalProperties": false
+    },
+    "MareasEventPrizeWon": {
+      "description": "The goal of `dos_orillas` or `collar` was reached (R-MAR-70, R-MAR-71).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {"type": {"const": "prize_won"}, "seat": {"$ref": "#/$defs/Seat", "description": "Who."}},
+      "required": ["type", "seat"],
+      "additionalProperties": false
+    },
     "MareasEvent": {
       "description": "Every event that Mareas adds.",
       "x-audience": "everyone",
-      "oneOf": [{"$ref": "#/$defs/MareasEventShipBuilt"}, {"$ref": "#/$defs/MareasEventGoodChosen"}]
+      "oneOf": [
+        {"$ref": "#/$defs/MareasEventShipBuilt"},
+        {"$ref": "#/$defs/MareasEventShipMoved"},
+        {"$ref": "#/$defs/MareasEventCorsairMoved"},
+        {"$ref": "#/$defs/MareasEventGoodChosen"},
+        {"$ref": "#/$defs/MareasEventFlagWon"},
+        {"$ref": "#/$defs/MareasEventFogLifted"},
+        {"$ref": "#/$defs/MareasEventLightLit"},
+        {"$ref": "#/$defs/MareasEventLairStruck"},
+        {"$ref": "#/$defs/MareasEventLairFallen"},
+        {"$ref": "#/$defs/MareasEventPrizeWon"}
+      ]
     },
     "MareasEvents": {
       "description": "An event of Mareas.",
@@ -2791,6 +3165,22 @@
       "required": ["small", "large", "mareas_small", "mareas_large"],
       "additionalProperties": false
     },
+    "MareasData": {
+      "description": "Numbers of Mareas that never change.",
+      "type": "object",
+      "properties": {
+        "ship": {"$ref": "#/$defs/ResourceCounts", "description": "What a ship costs (R-MAR-10)."},
+        "strike": {"$ref": "#/$defs/ResourceCounts", "description": "What a strike costs (R-MAR-74)."},
+        "ships": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 15,
+          "description": "Ships of each player (R-MAR-10)."
+        }
+      },
+      "required": ["ship", "strike", "ships"],
+      "additionalProperties": false
+    },
     "BoardData": {
       "description": "contracts/board.json: facts that never change, so that nobody types them again. `x` counts half hex widths and `y` half side lengths, downwards, so every point is an integer: for a side of `s` pixels draw at (x * s * sqrt(3) / 2, y * s / 2).",
       "type": "object",
@@ -2846,11 +3236,12 @@
           "description": "Points that win the game (R-WIN-2)."
         },
         "large": {"$ref": "#/$defs/LargeBoardData", "description": "The board for 5 and 6 players."},
-        "frames": {"$ref": "#/$defs/BoardFrames"}
+        "frames": {"$ref": "#/$defs/BoardFrames"},
+        "mareas": {"$ref": "#/$defs/MareasData"}
       },
       "required": [
         "hexes", "corners", "edges", "coast_corners", "coast_edges", "terrain_resources", "costs", "pips",
-        "pieces", "points_to_win", "large", "frames"
+        "pieces", "points_to_win", "large", "frames", "mareas"
       ],
       "additionalProperties": false
     }
