@@ -145,12 +145,18 @@ test('without motion an attack leaves nothing of the state before it', async ({ 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/dev/murallas?momento=turno')
   const board = page.getByRole('region', { name: t.board.label })
-  const isDrawn = () => expect(page.locator('[data-view=low]')).toBeVisible({ timeout: 90_000 })
+  const isDrawn = async () => {
+    await expect(page.locator('[data-view=low]')).toBeVisible({ timeout: 90_000 })
+    // The flat board stands in until the table is laid.
+    await expect(page.locator('[data-sprite^="tiles/"]')).toHaveCount(0, { timeout: 90_000 })
+  }
   await isDrawn()
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   // The last of them is an attack that ruins a city and sends a banner home.
   for (let step = 0; step < 11; step++) await button(t.dev.walls.next).click()
   await expect(board.getByRole('listitem').filter({ hasText: /ruinas/ })).toHaveCount(1)
+  // The line about it goes by itself, and the island then has more room.
+  await expect(page.getByText(/^Cayó la ciudad/)).toHaveCount(0, { timeout: 20_000 })
   const after = await atRest(page)
   // A table that is laid anew knows only the newest state.
   for (const view of ['flat', 'low'] as const) {

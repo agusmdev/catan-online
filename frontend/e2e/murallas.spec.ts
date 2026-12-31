@@ -399,7 +399,9 @@ test('on a wide table the panel of the siege leaves the tools of the board free'
   for (const moment of ['llena', 'seis']) {
     await open(page, moment)
     // A press that something covers fails.
-    for (const tool of await page.locator('[data-board-tools] button:enabled').all())
+    for (const tool of await page
+      .locator('[data-board-tools] button:not([aria-disabled=true])')
+      .all())
       await tool.click({ trial: true })
   }
 })
@@ -819,7 +821,8 @@ test('a whole game: where each point came from, and its attacks in the replay', 
   }
   const phase = attack?.view.public.phase
   if (!phase || !('turn' in phase)) throw new Error('This game has no attack')
-  await page.goto(`/partida/${game}/repeticion?turno=${phase.turn.number}`)
+  // An attack at the start of a round is there already when its turn opens.
+  await page.goto(`/partida/${game}/repeticion?turno=${phase.turn.number - 1}`)
   await expect(boardOf(page)).toBeVisible()
   // What the page opened with is old news. Seen as it happens, it says how the attack went.
   await expect(async () => {
