@@ -15,6 +15,7 @@ import { clockText, useSecondsUntil, type ArrivedClocks } from '../status/clocks
 import { isBot, isOnTurn } from '../status/PlayerPlate'
 import { pointsOf } from '../status/points'
 import { ReactionBubble } from '../status/Reactions'
+import { SeatNote } from '../status/SeatNote'
 import { AnswerSign, type Answer } from '../trade/OpenTrades'
 import { CardBacks } from './CardBacks'
 
@@ -284,6 +285,7 @@ export function Place(props: PlaceProps) {
             />
             {knights}
             {(awards.road || !awards.knight) && route}
+            <SeatNote view={view.public} seat={seat} />
           </div>
           <div
             className={cn(
@@ -331,6 +333,7 @@ export function Place(props: PlaceProps) {
             </span>
             {knights}
             {route}
+            <SeatNote view={view.public} seat={seat} />
           </div>
         </>
       )}
