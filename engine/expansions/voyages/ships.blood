@@ -198,8 +198,9 @@ pub fn voyages_sail_check(view: SeatView, game: VoyagesGame, ship: u8, hex: u8) 
     let own = game.players[view.seat]
     let left = voyages_range_left(own.ships[ship])
     if hexes[hex] != .Sea || own.ships[ship].hex == hex || left == 0 || voyages_raider_at(game, hex) { return Checks { illegal_target: .Some("R-VOY-141") } }
-    if voyages_own_ship_at(own, hex) { return Checks { illegal_target: .Some("R-VOY-142") } }
-    Checks { illegal_target: broken(voyages_ways(hexes, game, own.ships[ship].hex).steps[hex] > left, "R-VOY-141") }
+    // The rows of section 12 go from the top: too far comes before an own ship.
+    if voyages_ways(hexes, game, own.ships[ship].hex).steps[hex] > left { return Checks { illegal_target: .Some("R-VOY-141") } }
+    Checks { illegal_target: broken(voyages_own_ship_at(own, hex), "R-VOY-142") }
 }
 
 pub fn voyages_sail(mut s: Step, mut part: VoyagesPart, ship: u8, hex: u8) {
