@@ -27,7 +27,7 @@ export interface TradeCount {
   received: ResourceCounts
 }
 
-/** Points, not pieces: a city gives 2. */
+/** Points, not pieces: a city gives 2, and one in ruins 1. */
 export interface PointSources {
   settlements: number
   cities: number
@@ -37,6 +37,14 @@ export interface PointSources {
   /** Whatever the expansion of the game gave. */
   expansion: number
   total: number
+}
+
+/** What a player had at the end of a game with Murallas. What is in a ruin counts only as `ruins`. */
+export interface MurallasCounts {
+  laurels: number
+  landmarks: number
+  thriving: number
+  ruins: number
 }
 
 export interface SeatStatistics {
@@ -50,6 +58,8 @@ export interface SeatStatistics {
   player_trades: TradeCount
   supply_trades: TradeCount
   points: PointSources
+  /** Null in any other game. */
+  murallas: MurallasCounts | null
 }
 
 /** The points of each seat after move `seq`, until the next entry. Turn 0 is before the first. */

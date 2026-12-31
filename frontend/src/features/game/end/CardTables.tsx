@@ -36,6 +36,7 @@ export function ReceivedCards({ seats, players }: CardTablesProps) {
     1,
     ...seats.flatMap(seat => kinds.map(resource => received(seat, resource)))
   )
+  const hasWalls = seats.some(({ murallas }) => murallas)
   return (
     <div className="space-y-6">
       <SeatTable
@@ -85,7 +86,7 @@ export function ReceivedCards({ seats, players }: CardTablesProps) {
         players={players}
         rows={SOURCES.map(source => ({
           key: source,
-          label: text[source],
+          label: source === 'produced' && hasWalls ? text.producedWalls : text[source],
           values: seats.map(seat => totalOf(seat.received[source])),
         }))}
       />
@@ -112,6 +113,23 @@ export function MovedCards({ seats, players }: CardTablesProps) {
       head={text.what}
       players={players}
       rows={rows.map(([label, value]) => ({ key: label, label, values: seats.map(value) }))}
+    />
+  )
+}
+
+/** What each player had in the end of a game with Murallas. */
+export function WallsTable({ seats, players }: CardTablesProps) {
+  const text = t.end.walls
+  return (
+    <SeatTable
+      caption={text.title}
+      head={text.what}
+      players={players}
+      rows={(['laurels', 'landmarks', 'thriving', 'ruins'] as const).map(what => ({
+        key: what,
+        label: text[what],
+        values: seats.map(({ murallas }) => murallas?.[what] ?? 0),
+      }))}
     />
   )
 }
