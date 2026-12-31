@@ -2,6 +2,7 @@
 ///
 ///     caravanas FIRST COUNT [SCENARIO]          the games of these seeds, then what came up
 ///     caravanas FIRST COUNT SCENARIO show       the same, and every state, view, move and event as JSON (examples.py)
+///     caravanas trace SEED                      one game as a log, in the form of play/main.blood (exports.py)
 ///
 /// Seats play by pure chance or as a bot, by seed. Nothing here calls a rule of the engine: the book below knows the
 /// table only from the events that a spectator receives, and must agree with the view (`BOOK`).
@@ -394,10 +395,10 @@ fn pick(legal: engine.LegalMoves, mut luck: Luck) -> Option<engine.Move> {
         let kind = kind_of(one)
         if !kinds.contains(kind) { kinds.push(kind) }
     }
-    if kinds.is_empty() { return legal.default.clone() }
+    if kinds.is_empty() { return legal.default }
     let kind = kinds[luck.below(kinds.len())].clone()
     let list = [one for one in legal.moves if kind_of(one) == kind]
-    .Some(list[luck.below(list.len())].clone())
+    .Some(list[luck.below(list.len())])
 }
 
 /// A move with places at random, mostly illegal: it must be refused without a trap, or be on the list.
@@ -438,20 +439,44 @@ fn step(state: engine.State, one: Played) -> engine.Step {
 
 const MOST_MOVES: u64 = 1500
 
-fn show(kind: str, text: str) needs { std.sys.Stdio } { let _ = std.sys.Stdio.write_out("$kind $text\n") catch { std.sys.IoError { .. } => {} } }
+fn show(kind: str, text: str) needs { std.sys.Stdio } fails { std.sys.IoError } { std.sys.Stdio.write_out("$kind $text\n")? }
 
-fn show_state(state: engine.State) needs { std.sys.Stdio } {
-    show("State", text_of(state))
+fn show_state(state: engine.State) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    show("State", text_of(state))?
     let seat = if engine.views_public(state).must_act.is_empty() { 0u8 } else { engine.views_public(state).must_act[0] }
     let one = std.bytes.Bytes.new()
     engine.views_for(state, .Seat(seat)).write(mut one)
-    show("View", one.to_str() ?? "")
+    show("View", one.to_str() ?? "")?
     let all = std.bytes.Bytes.new()
     engine.views_for(state, .Spectator).write(mut all)
-    show("View", all.to_str() ?? "")
+    show("View", all.to_str() ?? "")?
 }
 
-fn game(seed: u64, only: Option<engine.CaravanasScenario>, shows: bool, mut tally: Tally) needs { std.sys.Stdio } fails { Broken } {
+/// The input of engine_new.
+fn trace_call(config: engine.Config, choice: Option<engine.ExpansionChoice>, entropy: Vec<u8>) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let w = std.bytes.Bytes.new()
+    w.push_str("{\"config\":")
+    config.write(mut w)
+    w.push_str(",\"entropy\":")
+    engine.write_hex(entropy, mut w)
+    if choice is .Some(one) {
+        w.push_str(",\"expansion\":")
+        one.write(mut w)
+    }
+    std.sys.Stdio.write_out("${w.to_str() ?? ""}}\n")?
+}
+
+/// `seat entropy move`.
+fn trace_move(one: Played) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let w = std.bytes.Bytes.new()
+    engine.write_hex(one.bytes, mut w)
+    let hex = (w.to_str() ?? "").replace("\"", "")
+    let m = std.bytes.Bytes.new()
+    one.move_.write(mut m)
+    std.sys.Stdio.write_out("${one.seat} $hex ${m.to_str() ?? ""}\n")?
+}
+
+fn game(seed: u64, only: Option<engine.CaravanasScenario>, shows: bool, traces: bool, mut tally: Tally) needs { std.sys.Stdio } fails { Broken, std.sys.IoError } {
     let luck = Luck { at: seed * 7919 + 13 }
     let scenario = only ?? engine.CARAVANAS_SCENARIO_ALL[seed % 7]
     let variants = engine.CaravanasVariants { chronicles: luck.below(2) == 0, gentle_robber: luck.below(2) == 0, harbour_guild: luck.below(2) == 0 }
@@ -464,6 +489,7 @@ fn game(seed: u64, only: Option<engine.CaravanasScenario>, shows: bool, mut tall
     let first = engine.Chance.new(seed_bytes.clone())
     let state = engine.generation_with(config, choice, mut first)
     let start = state.clone()
+    if traces { trace_call(config, choice, seed_bytes)? }
     let book = Book.open(engine.views_public(state))?
     // One seed in four is pure chance: no bot ever helps the game to its end.
     let pure = seed % 4 == 3
@@ -492,6 +518,7 @@ fn game(seed: u64, only: Option<engine.CaravanasScenario>, shows: bool, mut tall
         let .Some(move_) = chosen else { continue }
         must(engine.bot_is_legal(view, move_), "INV-4: a bot chose the illegal ${kind_of(move_)}")?
         let one = Played { seat, move_, bytes: luck.bytes(160) }
+        if traces { trace_move(one)? }
         let done = step(state, one)
         let told = done.log.deliveries(seats.to_u8())
         if told[told.len() - 1] is .Spectator { events } {
@@ -500,7 +527,7 @@ fn game(seed: u64, only: Option<engine.CaravanasScenario>, shows: bool, mut tall
                 if shows && event is .Expansion { .. } {
                     let w = std.bytes.Bytes.new()
                     event.write(mut w)
-                    show("GameEvent", w.to_str() ?? "")
+                    show("GameEvent", w.to_str() ?? "")?
                 }
             }
         }
@@ -508,8 +535,8 @@ fn game(seed: u64, only: Option<engine.CaravanasScenario>, shows: bool, mut tall
         if shows {
             let w = std.bytes.Bytes.new()
             one.move_.write(mut w)
-            if one.move_ is .Expansion { .. } { show("Move", w.to_str() ?? "") }
-            show_state(state)
+            if one.move_ is .Expansion { .. } { show("Move", w.to_str() ?? "")? }
+            show_state(state)?
         }
         tally.add("move ${kind_of(one.move_)}")
         log.push(one)
@@ -528,6 +555,7 @@ fn game(seed: u64, only: Option<engine.CaravanasScenario>, shows: bool, mut tall
     let again = start
     for one in log { again = step(again, one).state.clone() }
     must(text_of(again) == text_of(state), "INV-7: the log gives another end")?
+    if traces { std.sys.Stdio.write_out("=${text_of(state)}\n")? }
     tally.add("${if state.phase is .Finished { .. } { "finished" } else { "stopped" }} ${scenario.code()} ${if pure { "by chance" } else { "with bots" }}")
     tally.add("players $seats")
 }
@@ -535,6 +563,19 @@ fn game(seed: u64, only: Option<engine.CaravanasScenario>, shows: bool, mut tall
 pub fn main() -> u8 fails { std.sys.IoError, std.Malformed } {
     provide { std.sys.Host } {
         let args = std.os.args()
+        if args[0] == "trace" {
+            let tally = Tally { counts: Map.new<str, u64>() }
+            try {
+                let _ = game(std.num.parse_u64(args[1]) ?? 1, .None, false, true, mut tally)?
+                return 0
+            } catch {
+                Broken { what } => {
+                    std.sys.Stdio.eprintln("broken $what")
+                    return 1
+                }
+                std.sys.IoError { path, kind } => fail std.sys.IoError { path, kind }
+            }
+        }
         let first = std.num.parse_u64(args[0]) ?? 1
         let count = std.num.parse_u64(args[1]) ?? 1
         let only: Option<engine.CaravanasScenario> = .None
@@ -546,11 +587,12 @@ pub fn main() -> u8 fails { std.sys.IoError, std.Malformed } {
         for seed in first..first + count {
             // Before the game: after a trap the last seed in the output is the guilty one.
             std.sys.Stdio.write_out("seed $seed\n")?
-            try { game(seed, only, args.len() > 3, mut tally)? } catch {
+            try { game(seed, only, args.len() > 3, false, mut tally)? } catch {
                 Broken { what } => {
                     std.sys.Stdio.write_out("broken $seed $what\n")?
                     failed = 1
                 }
+                std.sys.IoError { path, kind } => fail std.sys.IoError { path, kind }
             }
         }
         for name in tally.counts.keys() { std.sys.Stdio.write_out("count ${tally.counts.lookup(name) ?? 0} $name\n")? }

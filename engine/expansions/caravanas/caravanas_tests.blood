@@ -428,7 +428,7 @@ test "CF-SHOP-7: the same two workshops count once, and the round when all are j
 priv fn duelling(move favours: Vec<u8>) -> State {
     let state = laid(.Duel(favours), plain())
     state.config.colours = [.Blue, .Red]
-    state.players = [state.players[0].clone(), state.players[1].clone()]
+    state.players = [state.players[0], state.players[1]]
     for corner in [41u8, 29] { state.buildings[corner] = .None }
     for edge in 0..72u8 {
         if state.roads[edge] == .Some(3) { state.roads[edge] = .None }

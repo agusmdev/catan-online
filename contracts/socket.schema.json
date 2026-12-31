@@ -69,8 +69,8 @@
         },
         "players": {
           "type": "integer",
-          "enum": [3, 4, 5, 6],
-          "description": "Number of seats, and so of players."
+          "enum": [2, 3, 4, 5, 6],
+          "description": "Number of seats, and so of players. Two are only for an expansion that asks for them (CF-CFG-1)."
         },
         "turn_seconds": {
           "anyOf": [{"type": "integer", "minimum": 30, "maximum": 600}, {"type": "null"}],
@@ -154,7 +154,7 @@
         "seats": {
           "type": "array",
           "items": {"$ref": "#/$defs/RoomSeat"},
-          "minItems": 3,
+          "minItems": 2,
           "maxItems": 6,
           "description": "One for each of `settings.players`, by seat number."
         },
@@ -657,7 +657,7 @@
         "players": {
           "type": "array",
           "items": {"$ref": "#/$defs/GamePlayer"},
-          "minItems": 3,
+          "minItems": 2,
           "maxItems": 6,
           "description": "By seat."
         },
@@ -693,7 +693,7 @@
         "players": {
           "type": "array",
           "items": {"$ref": "#/$defs/GamePlayer"},
-          "minItems": 3,
+          "minItems": 2,
           "maxItems": 6,
           "description": "By seat."
         },
@@ -782,7 +782,7 @@
         "players": {
           "type": "array",
           "items": {"$ref": "#/$defs/GamePlayer"},
-          "minItems": 3,
+          "minItems": 2,
           "maxItems": 6,
           "description": "All of them, by seat."
         }

@@ -163,3 +163,58 @@ The order after a roll is: card or dice, event, landing, production, gifts, sett
 - **CF-INV-3** Prices are 1 to 5, coins never negative, raiders 0 to 2 on a hex and only on the coast, never beside a beacon, riders at most 3 a player and one an edge.
 - **CF-INV-4** A bridge, and nothing else, stands on a river edge.
 - **CF-INV-5** No view tells an unfinished bid of another seat, nor the order of a deck. Two states that differ only in that give equal views.
+
+## 16. Errors
+
+The codes and their order are those of `engine.md`. A move of a scenario that this game does not play is `malformed_move` in every phase, like one of another expansion. `take_gift` belongs to all of them.
+
+| Code | Case | Rule |
+|---|---|---|
+| `wrong_phase` | A move of the action phase in `roll`, `discard`, `move_robber`, `steal` or a phase of the expansion | R-TURN-3 |
+| | A move of section 10 outside its phase | O-MOVE-1 |
+| `seat_may_not_act` | A move of the action phase from an opponent | R-TURN-6 |
+| | `place_bid`: the seat has bid | CF-LAN-2 |
+| | `lead_caravan`, `camp`: not the guide | CF-LAN-3 |
+| | `take_gift`: no gift due | CF-GIFT-1 |
+| | `grow_road`, `grow_settlement`: not the active player | CF-DUEL-3 |
+| `malformed_move` | An edge, corner or workshop that this board does not have, or an order from a workshop to itself | O-MOVE-1 |
+| `nothing_left` | No road left for a bridge, or no piece of the settlers | R-BLD-2 |
+| | No deal, charter, mill or rider left | CF-FAIR-3, CF-FAIR-6, CF-MILL-3, CF-FIRE-4 |
+| | No strength for the step, no room on the wagon, no higher level | CF-SHOP-4, CF-SHOP-6, CF-SHOP-8 |
+| `illegal_target` | `place_bid`: more than 5 cards | CF-LAN-2 |
+| | `lead_caravan`: not at the caravan, or used in this march. `camp`: before the first step | CF-LAN-4 |
+| | `grow_road`, `grow_settlement`: no place for it | CF-DUEL-3 |
+| | `banish_robber`: it is there already | CF-DUEL-5 |
+| | `build_bridge`: not a free river edge | CF-MILL-2 |
+| | `build_bridge`: not connected | R-BLD-4 |
+| | `build_mill`: no own building on the bank, or a mill there | CF-MILL-3 |
+| | `recruit`: no own building at the edge, or a rider on it | CF-FIRE-4 |
+| | `ride`: no own rider that can still ride, or a target that is taken or too far | CF-FIRE-5 |
+| | `load_order`: not open, or the wagon is elsewhere | CF-SHOP-6 |
+| | `drive`: not at the wagon | CF-SHOP-4 |
+| | `pave`: no own road, or paved | CF-SHOP-8 |
+| `not_enough_cards` | Cards, coins or favours that the seat does not have | the rule with the price |
+| `supply_empty` | A card that the supply does not have | the rule that gives it |
+
+## 17. Events
+
+All are of the type `expansion` and public. They come in the order of section 10.
+
+| Move | Events |
+|---|---|
+| `roll_dice` | `chronicle_drawn`?, `dice_rolled`, then `cards_granted`? or `robber_banished`? of the event, `raider_landed`?, `resources_produced` |
+| `end_turn` | `turn_started`, then `favours_gained`? or `fair_moved`? |
+| `place_bid` | `bid_placed`. After the last one, `bids_opened` |
+| `lead_caravan`, `camp` | `caravan_led` for a step. At the end of the march, `caravan_camped` |
+| `take_gift`, `ask_favour`, `buy_with_coins` | `gift_taken`, which says what for |
+| `banish_robber` | `robber_banished` |
+| `grow_road`, `grow_settlement` | `settlers_road`, `settlers_settlement` |
+| `sell`, `buy`, `buy_charter` | `card_sold`, `card_bought`, `charter_bought` |
+| `build_bridge` | `bridge_built`, `keeper_changed`?, `award_changed`? |
+| `build_mill` | `mill_built` |
+| `recruit`, `ride` | `rider_recruited` or `rider_rode`, then `raider_driven` for each hex beside the edge that had raiders |
+| `load_order` | `order_loaded` |
+| `drive` | `wagon_drove`, `order_delivered` for each order that arrives |
+| `raise_wagon`, `pave` | `wagon_raised`, `road_paved` |
+
+No event tells that gifts are due or that the settlers grow: the phase in the view shows it.

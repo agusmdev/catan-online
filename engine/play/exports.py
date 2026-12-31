@@ -3,7 +3,7 @@
 
     exports.py CASES_FILE FIRST GAMES [LOOK_EVERY]
 
-`play trace` gives the logs. Each is played again through dist/libengine.so with JSON, and must end in the same bytes
+`play trace` gives the logs, or the program in the variable PLAY. Each is played again through dist/libengine.so with JSON, and must end in the same bytes
 (INV-7). Some states also go in with their keys in the order of Postgres. Every LOOK_EVERY moves, every audience asks
 for its view and every seat for its legal moves, the default and a listed move are played, and a wrong seat and a
 broken move are refused. The calls are saved for parity/wasm.mjs, which must give the same bytes (INV-6).
@@ -26,6 +26,7 @@ for name in ("engine_new", "engine_apply", "engine_view", "engine_legal"):
     getattr(engine, name).restype = ctypes.c_uint64
     getattr(engine, name).argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p, ctypes.c_size_t]
 ROOM = 1 << 16
+ENTROPY = 160  # more than any move needs. What is left over is ignored (O-RAND-6)
 buffer = ctypes.create_string_buffer(ROOM)
 APPLIED = b'{"type":"ok","state":'
 times, work = [], []  # by the clock, and by what the processor did: on a busy machine they differ
@@ -79,10 +80,10 @@ def look(cases, state, rng):
         assert (legal["default"] is not None) == (seat in must_act), "INV-11"
         tries = rng.sample(legal["moves"], min(2, len(legal["moves"]))) + [legal["default"]] * (legal["default"] is not None)
         for move in tries:
-            answer = apply(cases, state, seat, compact(move), rng.randbytes(8).hex().encode())
+            answer = apply(cases, state, seat, compact(move), rng.randbytes(ENTROPY).hex().encode())
             assert answer.startswith(APPLIED), f"INV-4: {move} is refused: {answer.decode()}"
         for move in ({"type": "pass"}, {"type": "build_road", "edge": 109}, {"type": "trade_supply", "give": "ore", "rate": 5, "get": "wood"}):
-            answer = json.loads(apply(cases, state, seat, compact(move), b"00" * 8))
+            answer = json.loads(apply(cases, state, seat, compact(move), b"00" * ENTROPY))
             assert answer["type"] == "error" and answer["error"]["code"] != "invalid_input", (move, answer)
 
 

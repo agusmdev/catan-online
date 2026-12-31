@@ -34,6 +34,8 @@ export interface PointSources {
   longest_road: number
   largest_army: number
   victory_point_cards: number
+  /** Whatever the expansion of the game gave. */
+  expansion: number
   total: number
 }
 

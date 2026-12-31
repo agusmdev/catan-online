@@ -63,8 +63,11 @@ export interface RoomSettings {
   board: BoardMode
   /** The expansion with its options, or null for the base game (O-EXP-1). */
   expansion: ExpansionChoice | null
-  /** Number of seats, and so of players. */
-  players: 3 | 4 | 5 | 6
+  /**
+   * Number of seats, and so of players. Two are only for an expansion that asks for them
+   * (CF-CFG-1).
+   */
+  players: 2 | 3 | 4 | 5 | 6
   /** Time for the action phase of a turn (WS-CLOCK-3). Null for no timer. */
   turn_seconds: number | null
   /**

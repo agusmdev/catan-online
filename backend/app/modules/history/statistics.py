@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Any, get_args
 
 from app.engine.contract import (
+    CaravanasEvent,
     ExpansionEvent,
     PublicEvent,
     PublicView,
@@ -70,9 +71,15 @@ class _Seat:
 
 
 def count(
-    start: PublicView, moves: Sequence[Iterable[PublicEvent]], end: PublicView
+    start: PublicView,
+    moves: Sequence[Iterable[PublicEvent]],
+    end: PublicView,
+    points_after: Sequence[list[int]] | None = None,
 ) -> Statistics:
-    """``moves`` has the public events of each move, in order."""
+    """``moves`` has the public events of each move, in order. ``points_after`` has the
+    public points after each move, for a game with an expansion: it gives points in ways
+    of its own, and only the engine counts them.
+    """
     seats = [_Seat() for _ in start["players"]]
     dice: Counter[int] = Counter()
     turn = 0
@@ -86,6 +93,8 @@ def count(
                 dice[sum(event["dice"])] += 1
             _count_cards(seats, event)
             _count_points(points, event)
+        if points_after is not None and seq < len(moves):
+            points = points_after[seq - 1]
         if points != over_time[-1].points:
             over_time.append(PointsAt(seq=seq, turn=turn, points=list(points)))
     return Statistics(
@@ -142,6 +151,26 @@ def _count_expansion_cards(seats: list[_Seat], event: ExpansionEvent) -> None:
             if event["event"]["type"] == "good_chosen":
                 chosen = event["event"]
                 seats[chosen["seat"]].add("produced", {chosen["resource"]: 1})
+        case "caravanas":
+            _count_caravanas_cards(seats, event["event"])
+
+
+def _count_caravanas_cards(seats: list[_Seat], event: CaravanasEvent) -> None:
+    """Coins and favours buy from the supply. All else that gives cards is produced."""
+    match event["type"]:
+        case "cards_granted":
+            for gain in event["gains"]:
+                seats[gain["seat"]].add("produced", gain["cards"])
+        case "gift_taken":
+            kind = "produced" if event["source"] == "gift" else "got_from_supply"
+            seats[event["seat"]].add(kind, {event["resource"]: 1})
+        case "raider_driven":
+            if event["resource"]:
+                seats[event["seat"]].add("produced", {event["resource"]: 1})
+        case "card_bought":
+            seats[event["seat"]].add("got_from_supply", {event["resource"]: 1})
+        case "card_sold":
+            seats[event["seat"]].add("given_to_supply", {event["resource"]: 1})
 
 
 def _count_points(points: list[int], event: PublicEvent) -> None:
@@ -168,6 +197,14 @@ def _seat_statistics(number: int, seat: _Seat, end: PublicView) -> SeatStatistic
     if phase["type"] != "finished":
         raise ValueError("The game has not finished")
     result = phase["results"][number]
+    # What pieces, awards and cards of the base game do not explain.
+    base = (
+        pieces["settlement"]
+        + 2 * pieces["city"]
+        + _AWARD_POINTS * (end["longest_road"] == number)
+        + _AWARD_POINTS * (end["largest_army"] == number)
+        + result["victory_point_cards"]
+    )
     return SeatStatistics(
         seat=number,
         received=CardsReceived(
@@ -196,6 +233,7 @@ def _seat_statistics(number: int, seat: _Seat, end: PublicView) -> SeatStatistic
             longest_road=_AWARD_POINTS if end["longest_road"] == number else 0,
             largest_army=_AWARD_POINTS if end["largest_army"] == number else 0,
             victory_point_cards=result["victory_point_cards"],
+            expansion=result["points"] - base,
             total=result["points"],
         ),
     )

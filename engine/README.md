@@ -47,7 +47,7 @@ After a contract change run `./generate`. The compiler then points at each place
 | `bot_style.blood` | The numbers that make the levels |
 | `arena.blood` | Tournaments. A program of its own, which the libraries do not contain |
 
-`blood build engine.arena.main --release -o dist/arena`, then `dist/arena hmmm 500 1` plays 500 games of one hard bot against three medium ones from seed 1. Add `show` to read the first game. A seat `x` is hard with other numbers: `dist/arena xhhh 500 1 depth=2`. It fails on an illegal move, a game without end, or a refused offer made again in the same turn.
+`blood build engine.arena.main --release -o dist/arena`, then `dist/arena hmmm 500 1` plays 500 games of one hard bot against three medium ones from seed 1. Add `show` to read the first game, and for Caravanas the scenario and the variants: `dist/arena hmmm 100 1 caravanas=fair chronicles gentle guild`. A seat `x` is hard with other numbers: `dist/arena xhhh 500 1 depth=2`. It fails on an illegal move, a game without end, or a refused offer made again in the same turn.
 
 | 1,000 games of 4 on random boards, 2026-12-27 | Share of wins, 95% margin (chance is 25%) |
 |---|---|
@@ -108,6 +108,14 @@ python3 play/exports.py dist/games.bin 1 20 && node parity/wasm.mjs dist/engine.
 
 `play/samples.py` records ten of these games in `contracts/games/`, for the tests of the server and the board too. `verify.sh` replays them through both builds and compares every state with the recorded one: `contracts/games/README.md`.
 
+**Expansions.** `play/caravanas/` plays whole games of every scenario of Caravanas, by chance and with bots. It has no second implementation of the rules. It checks the promises of `contracts/caravanas.md` on each state, that hidden decks and sealed bids change no view, and that a book which hears only the public events knows the whole table. `verify.sh` plays 14 games, and 7 more through both builds.
+
+```bash
+blood build play.caravanas.main --release -o dist/play-caravanas
+dist/play-caravanas 1 200 lanterns          # seeds 1 to 200 of one scenario, or of all of them in turn without the name
+play/caravanas/examples.py                  # writes the examples of the contract from such games
+```
+
 The 40 games of `verify.sh` do not replace the long run. 29 bugs were planted, one at a time, and most fell in the first game or two. But a route that is cut and leaves nobody with the longest road comes up once in 150 games, and 10 points in another player's turn once in 300.
 
 ## Phase machine
@@ -145,6 +153,8 @@ What it does not say:
 - Whether a game must end at some time is not checked. It need not: players may pass for ever (O-BOT-3).
 
 A game that offers too few places can have a dead end of its own. If that happens after a change in `worlds.blood`, offer more. After a change in the contract's table, change `table.blood` from the contract, not from the engine. `main.blood` lists the situations that must come up, so that no promise is empty.
+
+`phases/caravanas.blood` does the same for the phases of Caravanas: six small games, every state within 8 moves, against the table of `contracts/caravanas.md` section 10. `phases/run` runs it after the others.
 
 `verify` is not part of the engine's workspace, because the server's build has no network and no `package.lock`. `phases/run` makes a workspace of its own in `dist/.phases`. The first run on a machine downloads the package from GitHub, pinned by `phases/package.lock`.
 

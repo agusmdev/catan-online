@@ -17,6 +17,7 @@ const SOURCES: { source: Source; icon: GameIconName; each: number; fill: string 
   { source: 'longest_road', icon: 'road', each: 2, fill: 'bg-gold text-ink' },
   { source: 'largest_army', icon: 'knight', each: 2, fill: 'bg-gold text-ink' },
   { source: 'victory_point_cards', icon: 'development', each: 1, fill: 'bg-pasture text-ink' },
+  { source: 'expansion', icon: 'expansion', each: 1, fill: 'bg-forest text-on-forest' },
 ]
 
 /** The points as tiles in a row: a tile is as long as the points it gives. */

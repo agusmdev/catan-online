@@ -4,6 +4,7 @@ import type { PublicPlayer, Seat } from '@/lib/engine/contract'
 export type Side = 'near' | 'left' | 'farleft' | 'across' | 'farright' | 'right'
 
 const SIDES: Record<number, Side[]> = {
+  2: ['near', 'across'],
   3: ['near', 'left', 'right'],
   4: ['near', 'left', 'across', 'right'],
   5: ['near', 'left', 'farleft', 'farright', 'right'],
