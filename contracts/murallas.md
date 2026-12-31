@@ -168,8 +168,8 @@ An original expansion about developing cities and defending them. Its code is `m
 
 - **O-MRAND-1** `engine_new` uses its bytes as the base game does, without the shuffle of the deck.
 - **O-MRAND-2** Every `engine_apply` receives 40 new bytes. A roll uses `draw(6) + 1` for each of the two dice, then `draw(6)` for the event die, which gives the faces in the order of R-EVENT-1.
-- **O-MRAND-3** To draw an action card, list what is left in the deck in the order of section 9 and take item `draw(size)`. A deck is stored as counts, so it has no order that could leak.
-- **O-MRAND-4** A theft lists the cards in the order wood, brick, wool, wheat, ore, tile, ale, steel and takes item `draw(hand size)`. `toll` does this for each opponent, clockwise from the active player.
+- **O-MRAND-3** To draw an action card, list what is left in the deck in the order of section 9 and take item `draw(size)`. Each player who draws takes the next bytes, and who draws nothing uses none. A deck is stored as counts, so it has no order that could leak.
+- **O-MRAND-4** A theft lists the cards in the order wood, brick, wool, wheat, ore, tile, ale, steel and takes item `draw(hand size)`. `toll` does this for each opponent it takes a card from, clockwise from the active player.
 
 ### Moves
 
