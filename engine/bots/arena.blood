@@ -43,8 +43,8 @@ struct Tally {
     walls: Walls = Walls {}
     /// The longest answer of engine_legal, in bytes, and its moves. Of Murallas also with the richest hand in the same
     /// places, how many of those there were, and how many of them were longer than 64 KB.
-    legal: (u64, u64) = (0, 0)
-    legal_rich: (u64, u64) = (0, 0)
+    legal: (u64, u64)
+    legal_rich: (u64, u64)
     legal_seen: u64 = 0
     legal_over: u64 = 0
 }
@@ -417,7 +417,7 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
         let dice = Dice { at: seed * 1000003 % 2147483647 }
         let choice: Option<engine.ExpansionChoice> = if mareas is .Some(one) { .Some(.Mareas(one)) } else if scenario is .Some(one) { .Some(.Caravanas { scenario: one, variants }) } else if murallas { .Some(.Murallas) } else { voyage }
         let nobody = Seat { games: 0, wins: 0, points: 0, times: [] }
-        let tally = Tally { levels: [nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone()], turns: [], moves: [] }
+        let tally = Tally { levels: [nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone()], turns: [], moves: [], legal: (0, 0), legal_rich: (0, 0) }
         for game in 0..games { play(letters, choice, trial, game % letters.len(), mut dice, mut tally, show && game == 0, sizes) }
         let names: [str; 5] = ["default", "easy", "medium", "hard", "trial"]
         for i in 0..5u64 {

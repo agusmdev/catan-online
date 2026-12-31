@@ -14,6 +14,8 @@ const MURALLAS_BOT_LANDMARK: i64 = 2000
 const MURALLAS_BOT_URGENCY: [i64; 6] = [45, 50, 60, 75, 90, 100]
 /// From so many cards on a bot protects its hand.
 const MURALLAS_BOT_RICH: u8 = 6
+/// After so many turns for each player the board is full, and the longest road is worth a long way.
+const MURALLAS_BOT_LATE: u32 = 30
 
 /// The move of a bot, where that of the base game does not know better.
 pub fn murallas_bot(view: SeatView, all: MurallasView, style: BotStyle) -> Option<Move> {
@@ -88,17 +90,30 @@ priv fn murallas_bot_attack(view: SeatView, all: MurallasView, more: u8, less: O
     }
     if defence >= all.raid.strength {
         if own > best && all.laurels[view.seat] < MURALLAS_MOST_LAURELS { return 1000 }
-        return if own >= best && own > 0 { 300 } else { 0 }
+        return if own >= best && own > 0 { murallas_bot_tie(all, view.seat) } else { 0 }
     }
     if own > least || murallas_standing(view.public.buildings, all.ruins, view.seat).is_empty() { return 100 }
     if murallas_walls_of(view.public.buildings, all.walls, view.seat) > 0 { 0 - 350 } else { 0 - 1100 }
 }
 
-/// What so much more in the share is worth: the step it makes now, some of the next one, and a little for later attacks.
+/// The three goods of a tie (R-RAID-6), which only branches need.
+priv fn murallas_bot_tie(all: MurallasView, seat: u8) -> i64 {
+    let worth: i64 = 0
+    for level in all.levels[seat].by {
+        if level < MURALLAS_TOP_LEVEL { worth += 100 }
+    }
+    worth
+}
+
+/// What so much more in the share is worth: the step it makes now, some of the next one, and a little while the defence
+/// is not safe.
 priv fn murallas_bot_share(view: SeatView, all: MurallasView, more: u8) -> i64 {
     let now = murallas_bot_attack(view, all, 0)
     let gain = murallas_bot_attack(view, all, more) - now + (murallas_bot_attack(view, all, more + 2) - now) / 3
-    std.num.max(gain, 0) * MURALLAS_BOT_URGENCY[all.raid.day] / 100 + more.to_i64() * 60
+    let defence: u8 = 0
+    for share in all.raid.shares { defence += share }
+    let later = if defence > all.raid.strength + 2 { 0 } else { more.to_i64() * 60 }
+    std.num.max(gain, 0) * MURALLAS_BOT_URGENCY[all.raid.day] / 100 + later
 }
 
 // ---- Goals for the planner ----
@@ -194,7 +209,9 @@ priv fn murallas_bot_sleeper(view: SeatView, all: MurallasView) -> Option<Murall
 // ---- The action phase ----
 
 priv fn murallas_bot_main(view: SeatView, all: MurallasView, style: BotStyle, turn: PublicTurn, trade: Trade) -> Option<Move> {
-    let b = bot_sight(view, style)
+    let late = turn.number > MURALLAS_BOT_LATE * view.public.players.len().to_u32()
+    let far = if late && !style.beginner { BotStyle { route: 9, route_value: 2000, ..style } } else { style }
+    let b = bot_sight(view, far)
     if murallas_bot_improve(b, view, all) is .Some(move_) { return .Some(.Expansion(.Murallas(move_))) }
     let goals = bot_goals(b, view)
     let plan = bot_plan(b, goals)
@@ -206,7 +223,7 @@ priv fn murallas_bot_main(view: SeatView, all: MurallasView, style: BotStyle, tu
     if all.turn.market_day && murallas_bot_trade(b, view, goals, 2, 0) is .Some(move_) { return .Some(move_) }
     if all.turn.road_crew && murallas_bot_road(b, view, goals) is .Some(move_) { return .Some(move_) }
     if murallas_bot_sale(b, view, all) is .Some(move_) { return .Some(.Expansion(.Murallas(move_))) }
-    let next = bot_main(view, style, turn, trade)
+    let next = bot_main(view, far, turn, trade)
     if next != .EndTurn && !(next is .OfferTrade { .. }) { return .Some(next) }
     // Before the turn ends, or waits for an answer.
     if murallas_bot_trade(b, view, goals, 1, 80) is .Some(move_) { return .Some(move_) }
@@ -239,7 +256,7 @@ priv fn murallas_bot_improve(b: BotSight, view: SeatView, all: MurallasView) -> 
 /// What banners do for nothing: the free rally, the chase of a robber who hurts, and a march against a banner that is in
 /// the way, or away from a corner where the bot could settle.
 priv fn murallas_bot_soldiers(b: BotSight, view: SeatView, all: MurallasView) -> Option<MurallasMove> {
-    if murallas_bot_sleeper(view, all) is .Some(one) && murallas_rally_cost(all.levels, all.turn, b.seat).is_empty() { return .Some(.Rally(one.corner)) }
+    if murallas_bot_sleeper(view, all) is .Some(one) && murallas_rally_cost(all.levels, all.turn, b.seat).is_empty() && murallas_bot_share(view, all, one.rank) > 0 { return .Some(.Rally(one.corner)) }
     if bot_robber_costs(b, view) >= 3 {
         for one in all.banners {
             if one.seat == b.seat && murallas_bot_is_legal(view, .ChaseRobber(one.corner)) { return .Some(.ChaseRobber(one.corner)) }
@@ -375,14 +392,14 @@ priv fn murallas_bot_target(b: BotSight, view: SeatView, all: MurallasView, goal
             if murallas_bot_place(view, all) is .Some(corner) { .Some(.Levy(corner)) } else { .None }
         }
         .Ambush => {
-            // Against the most dangerous player, but late only if the bot gains by it: the attack could get through.
+            // Against the most dangerous player, if the bot does not lose by it: the attack could get through.
             let best: i64 = 0
             let pick: Option<MurallasAction> = .None
             for one in all.banners {
                 if one.seat == b.seat || one.rank == 1 { continue }
                 let gain = murallas_bot_attack(view, all, 0, .Some(one)) - raid
                 let worth = b.threat[one.seat] * one.rank.to_i64() + gain
-                if (if all.raid.day > 2 { gain > 0 } else { gain >= 0 }) && worth > best {
+                if gain >= 0 && worth > best {
                     best = worth
                     pick = .Some(.Ambush(one.corner))
                 }
