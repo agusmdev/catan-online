@@ -6,7 +6,7 @@ import type { SpriteName } from '@/lib/art'
 import type { CaravanasMove, Corner, Edge, PublicView } from '@/lib/engine/contract'
 import type { ExpansionPieces, MoveOf, PieceOffer, PiecePlace, PieceText } from '../parts'
 import { caravanPoint, millPoint, riderPoint, wagonPoint } from './flat'
-import { COST, MOST } from './rules'
+import { COST, MOST, PRICE } from './rules'
 import { Sign, type SignName } from './signs'
 import { thingsOf } from './things'
 
@@ -169,7 +169,7 @@ function offers({
           icon: ICON.wagon,
           cost: text.strength(table.wagons[seat].strength),
         },
-        { piece: 'pave', name: act.pave, icon: ICON.wagon, cost: COST.paving },
+        { piece: 'pave', name: act.pave, icon: ICON.wagon, cost: text.coins(PRICE.pavingCoins) },
       ]
     default:
       return []

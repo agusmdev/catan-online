@@ -12,9 +12,9 @@ import type { CaravanasSound } from './sounds'
 export const ICON: Record<CaravanasEvent['type'], SignName> = {
   chronicle_drawn: 'chronicle',
   cards_granted: 'hand',
-  robber_banished: 'robber',
   gift_taken: 'gift',
   favours_gained: 'favour',
+  settlers_called: 'settlers',
   settlers_road: 'settlers',
   settlers_settlement: 'settlers',
   fair_moved: 'fair',
@@ -28,14 +28,13 @@ export const ICON: Record<CaravanasEvent['type'], SignName> = {
   bids_opened: 'caravan',
   caravan_led: 'caravan',
   caravan_camped: 'lantern',
-  raider_landed: 'raider',
+  ship_came: 'bundle',
   rider_recruited: 'rider',
   rider_rode: 'rider',
-  raider_driven: 'rider',
+  cargo_taken: 'bundle',
   order_loaded: 'order',
   order_delivered: 'order',
   wagon_drove: 'wagon',
-  wagon_raised: 'wagon',
   road_paved: 'wagon',
 }
 
@@ -44,11 +43,10 @@ export function soundOf(event: CaravanasEvent): CaravanasSound | null {
   switch (event.type) {
     case 'chronicle_drawn':
       return 'chronicle'
-    case 'robber_banished':
-      return 'robber'
     case 'gift_taken':
       return event.source === 'coins' ? 'coins' : event.source === 'favours' ? 'favour' : null
     case 'favours_gained':
+    case 'settlers_called':
       return 'favour'
     case 'settlers_road':
     case 'settlers_settlement':
@@ -71,21 +69,20 @@ export function soundOf(event: CaravanasEvent): CaravanasSound | null {
       return 'caravan'
     case 'caravan_camped':
       return event.lanterns.length > 0 ? 'lantern' : null
-    case 'raider_landed':
-      return 'raiders'
+    case 'ship_came':
+      return 'ship'
     case 'rider_recruited':
     case 'rider_rode':
       return 'rider'
-    case 'raider_driven':
+    case 'cargo_taken':
       return event.beacon ? 'beacon' : null
     case 'wagon_drove':
-    case 'wagon_raised':
       return 'wagon'
     case 'order_loaded':
     case 'order_delivered':
       return 'workshop'
     case 'road_paved':
-      return 'road'
+      return event.workshop === null ? 'road' : 'workshop'
     default:
       return null
   }
@@ -109,9 +106,8 @@ export function placeOf(event: CaravanasEvent): (Place & { isNew?: boolean }) | 
     case 'rider_rode':
       return { at: 'edge', id: event.target }
     case 'fair_moved':
-    case 'raider_landed':
-    case 'raider_driven':
-    case 'robber_banished':
+    case 'ship_came':
+    case 'cargo_taken':
       return { at: 'hex', id: event.hex }
     default:
       return null
@@ -120,25 +116,24 @@ export function placeOf(event: CaravanasEvent): (Place & { isNew?: boolean }) | 
 
 type Flying = { seat: number; card: Resource; isLost?: boolean }
 
-const cardsIn = (gains: Gain[], isLost = false): Flying[] =>
+const cardsIn = (gains: Gain[]): Flying[] =>
   gains.flatMap(({ seat, cards }) =>
     RESOURCE_VALUES.flatMap(card =>
-      Array.from({ length: cards[card] ?? 0 }, () => ({ seat, card, isLost }))
+      Array.from({ length: cards[card] ?? 0 }, () => ({ seat, card }))
     )
   )
 
 export function cardsOf(event: CaravanasEvent): Flying[] {
   switch (event.type) {
     case 'cards_granted':
+    case 'ship_came':
       return cardsIn(event.gains)
-    case 'raider_landed':
-      return cardsIn(event.lost, true)
     case 'gift_taken':
     case 'card_bought':
       return [{ seat: event.seat, card: event.resource }]
     case 'card_sold':
       return [{ seat: event.seat, card: event.resource, isLost: true }]
-    case 'raider_driven':
+    case 'cargo_taken':
       return event.resource ? [{ seat: event.seat, card: event.resource }] : []
     default:
       return []

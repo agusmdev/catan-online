@@ -1,11 +1,11 @@
 {
   "costs": {
-    "road": {"wood": 1, "brick": 1, "wool": 0, "wheat": 0, "ore": 0},
-    "settlement": {"wood": 1, "brick": 1, "wool": 1, "wheat": 1, "ore": 0},
-    "wharf": {"wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 2},
-    "ship": {"wood": 1, "brick": 0, "wool": 1, "wheat": 0, "ore": 0},
-    "settlers": {"wood": 1, "brick": 1, "wool": 1, "wheat": 1, "ore": 0},
-    "crew": {"wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 1}
+    "road": { "wood": 1, "brick": 1, "wool": 0, "wheat": 0, "ore": 0 },
+    "settlement": { "wood": 1, "brick": 1, "wool": 1, "wheat": 1, "ore": 0 },
+    "wharf": { "wood": 0, "brick": 1, "wool": 0, "wheat": 0, "ore": 2 },
+    "ship": { "wood": 1, "brick": 0, "wool": 1, "wheat": 0, "ore": 0 },
+    "settlers": { "wood": 1, "brick": 1, "wool": 1, "wheat": 1, "ore": 0 },
+    "crew": { "wood": 0, "brick": 0, "wool": 0, "wheat": 1, "ore": 1 }
   },
   "numbers": {
     "roads": 15,
@@ -34,7 +34,12 @@
     "raiders_small": 1,
     "raiders_large": 2
   },
-  "milestones": {"charts": [3, 6, 10], "dens": [1, 3, 5], "blooms": [1, 3, 5], "trust": [1, 3, 5]},
+  "milestones": {
+    "charts": [3, 6, 10],
+    "dens": [1, 3, 5],
+    "blooms": [1, 3, 5],
+    "trust": [1, 3, 5]
+  },
   "scenarios": {
     "first_light": {
       "missions": ["charts"],
@@ -43,13 +48,19 @@
       "maps": {
         "small": {
           "rows": ["nnnnnn", "n.....n", "n.hhhh.n", "n.hhhhh.n", "n.hhhh.n", "n.....n", "nnnnnn"],
-          "pools": {"near": {"sea": 6, "land": 16, "den": 0, "village": 0, "grove": 0}}
+          "pools": { "near": { "sea": 6, "land": 16, "den": 0, "village": 0, "grove": 0 } }
         },
         "large": {
           "rows": [
-            "nnnnnnnn", "n.......n", "n.hhhhhh.n", "n.hhhhhhh.n", "n.hhhhhh.n", "n.......n", "nnnnnnnn"
+            "nnnnnnnn",
+            "n.......n",
+            "n.hhhhhh.n",
+            "n.hhhhhhh.n",
+            "n.hhhhhh.n",
+            "n.......n",
+            "nnnnnnnn"
           ],
-          "pools": {"near": {"sea": 7, "land": 19, "den": 0, "village": 0, "grove": 0}}
+          "pools": { "near": { "sea": 7, "land": 19, "den": 0, "village": 0, "grove": 0 } }
         }
       }
     },
@@ -61,17 +72,23 @@
         "small": {
           "rows": ["hh...f", "hh.nn.f", "hhh.n.ff", "hhh.n...f", "hhh.n.ff", "hh.nn.f", "hh...f"],
           "pools": {
-            "near": {"sea": 1, "land": 5, "den": 1, "village": 0, "grove": 0},
-            "far": {"sea": 1, "land": 4, "den": 4, "village": 0, "grove": 0}
+            "near": { "sea": 1, "land": 5, "den": 1, "village": 0, "grove": 0 },
+            "far": { "sea": 1, "land": 4, "den": 4, "village": 0, "grove": 0 }
           }
         },
         "large": {
           "rows": [
-            "h.....ff", "hhh.nn..f", "hhhh.n.fff", "hhhh.nn...f", "hhhh.n.fff", "hhh.nn..f", "h.....ff"
+            "h.....ff",
+            "hhh.nn..f",
+            "hhhh.n.fff",
+            "hhhh.nn...f",
+            "hhhh.n.fff",
+            "hhh.nn..f",
+            "h.....ff"
           ],
           "pools": {
-            "near": {"sea": 1, "land": 6, "den": 1, "village": 0, "grove": 0},
-            "far": {"sea": 1, "land": 6, "den": 6, "village": 0, "grove": 0}
+            "near": { "sea": 1, "land": 6, "den": 1, "village": 0, "grove": 0 },
+            "far": { "sea": 1, "land": 6, "den": 6, "village": 0, "grove": 0 }
           }
         }
       }
@@ -84,17 +101,23 @@
         "small": {
           "rows": [".hhhh.", "n.hhh.n", "n.f..f.n", "f...S...f", "n.f..f.n", "n.hhh.n", ".hhhh."],
           "pools": {
-            "near": {"sea": 1, "land": 6, "den": 0, "village": 0, "grove": 1},
-            "far": {"sea": 0, "land": 3, "den": 0, "village": 0, "grove": 3}
+            "near": { "sea": 1, "land": 6, "den": 0, "village": 0, "grove": 1 },
+            "far": { "sea": 0, "land": 3, "den": 0, "village": 0, "grove": 3 }
           }
         },
         "large": {
           "rows": [
-            "n.hhhh.n", "n.hhhhh.n", "n.f.ff.f.n", "n....S....n", "n.f....f.n", "n.hhhhh.n", "n.hhhh.n"
+            "n.hhhh.n",
+            "n.hhhhh.n",
+            "n.f.ff.f.n",
+            "n....S....n",
+            "n.f....f.n",
+            "n.hhhhh.n",
+            "n.hhhh.n"
           ],
           "pools": {
-            "near": {"sea": 2, "land": 11, "den": 0, "village": 0, "grove": 1},
-            "far": {"sea": 0, "land": 2, "den": 0, "village": 0, "grove": 4}
+            "near": { "sea": 2, "land": 11, "den": 0, "village": 0, "grove": 1 },
+            "far": { "sea": 0, "land": 2, "den": 0, "village": 0, "grove": 4 }
           }
         }
       }
@@ -107,17 +130,23 @@
         "small": {
           "rows": ["ff..ff", "f..h..f", "n.hhhh.n", "n.hhhhh.n", "n.hhhh.n", "f..h..f", "ff..ff"],
           "pools": {
-            "near": {"sea": 1, "land": 4, "den": 1, "village": 0, "grove": 0},
-            "far": {"sea": 0, "land": 5, "den": 3, "village": 4, "grove": 0}
+            "near": { "sea": 1, "land": 4, "den": 1, "village": 0, "grove": 0 },
+            "far": { "sea": 0, "land": 5, "den": 3, "village": 4, "grove": 0 }
           }
         },
         "large": {
           "rows": [
-            "ff....ff", "f..hhh..f", "nn.hhhh.nn", "n..hhhhh..n", "nn.hhhh.nn", "f..hhh..f", "ff....ff"
+            "ff....ff",
+            "f..hhh..f",
+            "nn.hhhh.nn",
+            "n..hhhhh..n",
+            "nn.hhhh.nn",
+            "f..hhh..f",
+            "ff....ff"
           ],
           "pools": {
-            "near": {"sea": 2, "land": 6, "den": 2, "village": 0, "grove": 0},
-            "far": {"sea": 0, "land": 5, "den": 3, "village": 4, "grove": 0}
+            "near": { "sea": 2, "land": 6, "den": 2, "village": 0, "grove": 0 },
+            "far": { "sea": 0, "land": 5, "den": 3, "village": 4, "grove": 0 }
           }
         }
       }
@@ -130,17 +159,23 @@
         "small": {
           "rows": ["f.ff.f", "f.f.f.f", "n.f..f.n", "n...S...n", ".hhhhhh.", ".hhhhh.", "nhhhhn"],
           "pools": {
-            "near": {"sea": 0, "land": 2, "den": 2, "village": 1, "grove": 1},
-            "far": {"sea": 0, "land": 3, "den": 2, "village": 3, "grove": 2}
+            "near": { "sea": 0, "land": 2, "den": 2, "village": 1, "grove": 1 },
+            "far": { "sea": 0, "land": 3, "den": 2, "village": 3, "grove": 2 }
           }
         },
         "large": {
           "rows": [
-            "ffffffff", "f.......f", "n.f.S..f.n", "n..hhhhh..n", "n.hhhhhh.n", "n.hhhhh.n", "n......n"
+            "ffffffff",
+            "f.......f",
+            "n.f.S..f.n",
+            "n..hhhhh..n",
+            "n.hhhhhh.n",
+            "n.hhhhh.n",
+            "n......n"
           ],
           "pools": {
-            "near": {"sea": 1, "land": 4, "den": 3, "village": 1, "grove": 1},
-            "far": {"sea": 0, "land": 4, "den": 3, "village": 3, "grove": 2}
+            "near": { "sea": 1, "land": 4, "den": 3, "village": 1, "grove": 1 },
+            "far": { "sea": 0, "land": 4, "den": 3, "village": 3, "grove": 2 }
           }
         }
       }

@@ -34,7 +34,7 @@ test('a room offers no expansion that is not complete, and everybody reads the o
 
 test('only a room with an expansion downloads its code', async ({ api, loginAs }) => {
   const ana = await registerUser(api)
-  const variants = { chronicles: false, gentle_robber: false, harbour_guild: false }
+  const variants = { chronicles: false, truce: false, harbour_guild: false }
   const choices = [
     MAREAS,
     { type: 'caravanas', scenario: 'fair', variants },
@@ -81,7 +81,7 @@ test('a room for a duel has two places, and the open road needs a variant', asyn
   loginAs,
 }) => {
   const ana = await registerUser(api)
-  const variants = { chronicles: false, gentle_robber: false, harbour_guild: false }
+  const variants = { chronicles: false, truce: false, harbour_guild: false }
   const fair = { type: 'caravanas', scenario: 'fair', variants } as const
   const room = await createRoom(api, ana, { expansion: fair })
   const host = await loginAs(ana)
