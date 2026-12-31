@@ -28,6 +28,7 @@ if TYPE_CHECKING:
 
 MAREAS = {"type": "mareas", "scenario": "dos_orillas"}
 MURALLAS = {"type": "murallas"}
+VOYAGES = {"type": "voyages", "scenario": "first_light"}
 EVERY = pytest.mark.parametrize("choice", [MAREAS, MURALLAS], ids=lambda c: c["type"])
 
 
@@ -92,6 +93,11 @@ def test_a_server_offers_only_what_is_complete(db: Database) -> None:
             path = f"/rooms/{room['room_id']}/settings"
             refused = client.put(path, json=wrong, headers=headers)
             assert_error(refused, 409, "expansion_not_available")
+
+            complete = {**ROOM_SETTINGS, "expansion": VOYAGES}
+            taken = client.put(path, json=complete, headers=headers)
+            assert taken.status_code == 200, taken.text
+            assert taken.json()["settings"]["expansion"] == VOYAGES
     finally:
         server.stop()
 
