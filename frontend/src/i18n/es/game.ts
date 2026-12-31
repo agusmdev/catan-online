@@ -57,6 +57,8 @@ const gameScreen = (terms: Terms) => ({
   /** A development card, where its picture is beside the word. */
   card: 'Carta',
   tableTalk: 'La mesa',
+  /** Takes the name of the expansion. */
+  guide: (name: string) => `Objetivo y reglas de ${name}`,
   /** By task. */
   discard: { title: 'Descarta la mitad' },
   trade: { title: 'Comerciar' },

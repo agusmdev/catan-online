@@ -33,6 +33,9 @@ export type SeatViewOf<Type extends ExpansionType> = SeatView & {
 /** A legal move of this expansion, as the engine wrote it. */
 export type MoveOf<Type extends ExpansionType> = MoveExpansion & { move: Of<ExpansionMove, Type> }
 
+/** What a phase of the base game may ask for. */
+export type BaseAsked = 'settlement' | 'road' | 'robber'
+
 /** Something that the player may start from the panel for building. */
 export interface PieceOffer {
   piece: string
@@ -67,6 +70,8 @@ export interface PieceText {
   trial: string
   /** The button that sends it: "Construir". It is also the button of its offer. */
   confirm: string
+  /** For a piece that goes in place of one of the base game: the button that changes to it. */
+  swap?: string
 }
 
 /**
@@ -82,6 +87,11 @@ export interface ExpansionPieces<Type extends ExpansionType> {
    * of every seat in `must_act`, whoever has the turn.
    */
   asked(phase: Of<ExpansionViewPhase, Type>, view: SeatViewOf<Type>): string | null
+  /**
+   * The piece that may go in place of the one that a phase of the base game asks for, such as a ship for
+   * a free road. The bar then has a button to change between the two. Null: there is none.
+   */
+  instead?(asked: BaseAsked): string | null
   /**
    * Where it may go now: only what `moves` allow. Something may stand there, such as a city that gets a
    * wall: then the mark is wider and the piece stays in view under the `Ghost`, which draws beside it.
@@ -151,6 +161,8 @@ export interface Expansion<Type extends ExpansionType> {
   actor(event: Of<ExpansionEvent, Type>): Seat | null
   /** The sign beside it in the log. */
   EventIcon: ComponentType<{ event: Of<ExpansionEvent, Type> }>
+  /** What the expansion is about in this game: its goal, how far everybody is, what it changes. */
+  Guide: ComponentType<{ view: PublicView; names: string[] }>
   /** The buttons near the thumb in a phase of the expansion, for who must act. */
   Buttons?: ComponentType<{ play: Play; className?: string }>
   /** More buttons beside "Terminar turno", for the player whose `main` it is. */

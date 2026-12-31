@@ -77,6 +77,17 @@ export function askedOf(view: SeatView): ExpansionPiece | null {
   return asked ? expansionPiece(asked) : null
 }
 
+/** The piece that may go in place of what a phase of the base game asks for, if it can go anywhere. */
+export function insteadOf(view: SeatView, moves: Moves, asked: string): ExpansionPiece | null {
+  if (!hasExpansion(view) || (asked !== 'road' && asked !== 'robber' && asked !== 'settlement')) {
+    return null
+  }
+  const name = partsOf(view.public.expansion).pieces?.instead?.(asked)
+  if (!name) return null
+  const piece = expansionPiece(name)
+  return placesOf(view, moves, piece).length > 0 ? piece : null
+}
+
 function placesOf(view: SeatView, moves: Moves, piece: ExpansionPiece): PiecePlace[] {
   if (!hasExpansion(view)) return []
   return partsOf(view.public.expansion).pieces?.places(pieceName(piece), moves, view) ?? []
