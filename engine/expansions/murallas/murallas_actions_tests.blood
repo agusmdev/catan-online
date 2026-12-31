@@ -386,9 +386,10 @@ priv fn murallas_test_invariants(state: State) {
     for seat in 0..state.seats() { assert view_is_sound(views_seat(state, seat)) }
 }
 
-test "INV-M1, INV-M2, INV-M3, INV-M4, INV-M5, INV-M6, INV-M8 and O-TIME-4: whole stretches of games by chance keep every promise, and somebody can always move" {
-    for seed in 0..12u8 {
-        let seats = 3 + seed.to_u64() % 4
+/// Three stretches of a game by chance, with every promise checked after every move. Somebody can always move.
+priv fn murallas_test_stretches(seats: u64) fails { Refusal } {
+    for n in 0..3u8 {
+        let seed = n * 4 + (seats - 3).to_u8()
         let state = murallas_test_new(seats, seed)
         // Rich hands, so that there is much to do.
         let at: u64 = seed.to_u64() + 99
@@ -410,3 +411,11 @@ test "INV-M1, INV-M2, INV-M3, INV-M4, INV-M5, INV-M6, INV-M8 and O-TIME-4: whole
         }
     }
 }
+
+test "INV-M1, INV-M2, INV-M3, INV-M4, INV-M5, INV-M6, INV-M8 and O-TIME-4: games of 3 by chance keep every promise" { murallas_test_stretches(3)? }
+
+test "INV-M1 to INV-M8 and O-TIME-4: games of 4 by chance keep every promise" { murallas_test_stretches(4)? }
+
+test "INV-M1 to INV-M8 and O-TIME-4: games of 5 by chance keep every promise" { murallas_test_stretches(5)? }
+
+test "INV-M1 to INV-M8 and O-TIME-4: games of 6 by chance keep every promise" { murallas_test_stretches(6)? }

@@ -1,13 +1,18 @@
 /// The bot of Murallas: whole games, and the choices that only this expansion asks for.
 namespace engine
 
-test "O-BOT-1, O-TIME-4 and R-MWIN-2: bots of every level finish games of 3 to 6 with legal moves alone" {
-    let tables: Vec<Vec<BotLevel>> = [[.Easy, .Medium, .Hard], [.Hard, .Easy, .Medium, .Easy], [.Medium, .Hard, .Easy, .Medium, .Easy], [.Easy, .Hard, .Medium, .Easy, .Hard, .Medium]]
-    for levels in tables {
-        let done = bot_test_game(levels, .Variable, levels.len(), .Some(.Murallas))
-        assert done.0 > 100 && done.1.phase is .Finished { turn } && done.1.points(turn.active) >= 14 && state_is_sound(done.1)
-    }
+priv fn murallas_test_whole(levels: Vec<BotLevel>) {
+    let done = bot_test_game(levels, .Variable, levels.len(), .Some(.Murallas))
+    assert done.0 > 100 && done.1.phase is .Finished { turn } && done.1.points(turn.active) >= 14 && state_is_sound(done.1)
 }
+
+test "O-BOT-1, O-TIME-4 and R-MWIN-2: bots of every level finish a game of 3 with legal moves alone" { murallas_test_whole([.Easy, .Medium, .Hard]) }
+
+test "O-BOT-1, O-TIME-4 and R-MWIN-2: bots finish a game of 4" { murallas_test_whole([.Hard, .Easy, .Medium, .Easy]) }
+
+test "O-BOT-1, O-TIME-4 and R-MWIN-2: bots finish a game of 5" { murallas_test_whole([.Medium, .Hard, .Easy, .Medium, .Easy]) }
+
+test "O-BOT-1, O-TIME-4 and R-MWIN-2: bots finish a game of 6" { murallas_test_whole([.Easy, .Hard, .Medium, .Easy, .Hard, .Medium]) }
 
 priv fn murallas_test_choice(state: State, seat: u8) -> Option<Move> { bot_choose(views_seat(state, seat), bot_style(.Medium), [0, 0, 0, 0, 0, 0, 0, 0]) }
 
