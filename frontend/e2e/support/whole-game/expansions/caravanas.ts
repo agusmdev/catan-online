@@ -397,6 +397,10 @@ function strip({ seat, public: game }: SeatView): string[] {
   ]
 }
 
+/** They are on the board from the first turn on: before it they would hide the first workshop. */
+const wagonsOut = (game: PublicView) =>
+  'turn' in game.phase ? tableOf(game, 'workshops')!.wagons : []
+
 function things(game: PublicView): string[] {
   const { table } = partOf(game)
   const colour = (seat: Seat) => game.players[seat].colour
@@ -422,7 +426,7 @@ function things(game: PublicView): string[] {
       case 'workshops':
         return [
           ...workshopsOf(game).map((_, id) => `workshop-${id} workshop-${id + 1}`),
-          ...table.wagons.map((_, seat) => `wagon-${seat} wagon-${colour(seat)}`),
+          ...wagonsOut(game).map((_, seat) => `wagon-${seat} wagon-${colour(seat)}`),
         ]
     }
   })()
@@ -478,7 +482,7 @@ function described(game: PublicView, colours: string[]): string[] {
       case 'workshops':
         return [
           ...workshopsOf(game).map((corner, id) => say.workshop(id, at('corner', corner))),
-          ...table.wagons.map(({ corner, load }, seat) => {
+          ...wagonsOut(game).map(({ corner, load }, seat) => {
             const goods = load.map(one => say.goods(one.origin, one.destination))
             return say.wagon(colours[seat], goods, at('corner', corner))
           }),

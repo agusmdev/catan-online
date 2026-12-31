@@ -2,12 +2,7 @@
  * contracts/caravanas.md for the referee: every number and every rule of the expansion, worked out
  * again. It uses nothing of the engine and nothing of the app.
  */
-import type {
-  GameEvent,
-  PublicView,
-  Resource,
-  Seat,
-} from '../../../../src/types/play'
+import type { GameEvent, PublicView, Resource, Seat } from '../../../../src/types/play'
 import { cards, isOpen, mapOf, NONE, otherEnd, RESOURCES, roadPlaces, sum, yieldOf } from '../board'
 import { same, show, type Cards, type HouseRules, type Ledger, type Report } from '../referee'
 
