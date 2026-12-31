@@ -54,7 +54,7 @@ The choice goes from the room (`RoomSettings.expansion`) to `games.expansion` an
 |---|---|
 | `Status` | How the scenario stands. A sheet at the left edge of a wide table; on a small screen one strip under the turn (`brief`), which opens the rest with `Guide` |
 | `Guide`, `RoomGuide` | The rules that the expansion changes, in the game at any time, also for a spectator, and in the room |
-| `Buttons`, `Task` | What a phase asks for: buttons near the thumb, or a panel that opens by itself as a discard does |
+| `Buttons`, `Task` | What a phase asks for: buttons near the thumb (`hasButtons` says in which phases), or a panel that opens by itself as a discard does |
 | `MainButtons`, `Shop` | In the action phase: beside the end of the turn, and under the panel for building. A button of `MainButtons` can ask for a place of one of the `pieces` with `onPlace`, as "Navegar" of Voyages does |
 | `SeatNote` | What belongs to a player, on their plate and in its details |
 | `Layer`, `flat` | The flat board: what lies on the tiles and on the roads, what stands among the buildings, and other pictures for a road or a building. `flat.art` names its sheet in `assets/pack` |
