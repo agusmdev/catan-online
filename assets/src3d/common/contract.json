@@ -19,7 +19,7 @@
     { "name": "corsair", "triangles": 1500, "radius": 0.3, "height": 0.62, "base": 0 },
     { "name": "fog", "triangles": 600, "low": 200, "box": [1.732, 0.48, 2.0], "height": 0.35, "base": -0.13 },
     { "name": "lighthouse", "player": true, "triangles": 1500, "radius": 0.3, "height": 0.75, "base": 0 },
-    { "name": "lighthouse_flame", "triangles": 400, "radius": 0.15, "height": 0.75 },
+    { "name": "lighthouse_flame", "triangles": 400, "radius": 0.2, "height": 0.75 },
     { "name": "lair(_ruin)?", "triangles": 2500, "radius": 0.42, "height": 0.7, "base": 0 },
     { "name": "flag", "player": true, "triangles": 200, "radius": 0.22, "height": 0.35, "base": 0 },
     { "name": "shore", "triangles": 600, "low": 200, "radius": 1.48, "falls": true },
