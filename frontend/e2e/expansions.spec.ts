@@ -45,3 +45,28 @@ test('the screen shows a board with sea, and says what lies where', async ({ api
   await expect(board.getByRole('listitem').filter({ hasText: /^Fila 4:.*mar/ })).toHaveCount(1)
   await expect(board.getByText(/feria/).first()).toBeAttached()
 })
+
+test('a room for a duel has two places, and the open road needs a variant', async ({
+  api,
+  loginAs,
+}) => {
+  const ana = await registerUser(api)
+  const variants = { chronicles: false, gentle_robber: false, harbour_guild: false }
+  const fair = { type: 'caravanas', scenario: 'fair', variants } as const
+  const room = await createRoom(api, ana, { expansion: fair })
+  const host = await loginAs(ana)
+  await host.goto(`/sala/${room.room_id}`)
+  const scenario = host.getByLabel(t.caravanas.scenario)
+  const seats = t.room.settings.players
+  await scenario.selectOption('duel')
+  await expect(host.getByText(seats.exactly(2))).toBeVisible()
+  await expect(host.getByRole('radio', { name: seats.count(2), exact: true })).toBeChecked()
+
+  await scenario.selectOption('open_road')
+  await expect(host.getByRole('radio', { name: seats.count(3), exact: true })).toBeChecked()
+  const chronicles = host.getByRole('switch', { name: t.caravanas.variants.chronicles.name })
+  await expect(chronicles).toBeChecked()
+  await expect(chronicles).toBeDisabled()
+  await host.getByRole('switch', { name: t.caravanas.variants.harbour_guild.name }).click()
+  await expect(chronicles).toBeEnabled()
+})

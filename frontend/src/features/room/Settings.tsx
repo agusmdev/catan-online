@@ -17,7 +17,17 @@ import { RoomAccess } from './RoomAccess'
 import { peopleOf } from './seats'
 
 const text = t.room.settings
-const PLAYERS = [3, 4, 5, 6] as const
+const PLAYERS: readonly RoomSettings['players'][] = [3, 4, 5, 6]
+/** The numbers of players that a game can have with this expansion, or without one. */
+const playersOf = (expansion: RoomSettings['expansion']) =>
+  (expansion && partsOf(expansion).players?.(expansion)) ?? PLAYERS
+
+/** The number of players that a room keeps with another choice, or the nearest that it takes. */
+function fitting({ players }: RoomSettings, expansion: RoomSettings['expansion']) {
+  const allowed = playersOf(expansion)
+  if (allowed.includes(players)) return {}
+  return { players: allowed.find(value => value > players) ?? allowed[allowed.length - 1] }
+}
 const TIMES = [30, 60, 90, 120, 180, 300, 600]
 
 interface SettingsProps {
@@ -70,6 +80,7 @@ function Fields({
   // Also the one that a room has, though it is not offered.
   const expansions = expansion ? [...new Set([...OFFERED, expansion.type])] : OFFERED
   const Options = expansion && partsOf(expansion).RoomOptions
+  const allowed = playersOf(expansion)
   return (
     <>
       {expansions.length > 0 && (
@@ -85,14 +96,22 @@ function Fields({
           onChange={type =>
             onChange(
               type === 'none'
-                ? { expansion: null }
-                : { expansion: startOf(type), board: 'variable' }
+                ? { expansion: null, ...fitting(settings, null) }
+                : {
+                    expansion: startOf(type),
+                    board: 'variable',
+                    ...fitting(settings, startOf(type)),
+                  }
             )
           }
         />
       )}
       {Options && (
-        <Options choice={expansion} onChange={choice => onChange({ expansion: choice })} />
+        <Options
+          choice={expansion}
+          people={people}
+          onChange={choice => onChange({ expansion: choice, ...fitting(settings, choice) })}
+        />
       )}
       <Choice
         label={text.board.label}
@@ -117,14 +136,16 @@ function Fields({
       <Choice
         label={text.players.label}
         note={
-          people > 3
-            ? text.players.tooMany(people)
-            : settings.players > 4
-              ? text.players.large
-              : text.players.text
+          allowed.length === 1
+            ? text.players.exactly(allowed[0])
+            : people > 3
+              ? text.players.tooMany(people)
+              : settings.players > 4
+                ? text.players.large
+                : text.players.text
         }
         value={settings.players}
-        options={PLAYERS.map(value => ({
+        options={allowed.map(value => ({
           value,
           label: text.players.count(value),
           disabled: people > value,

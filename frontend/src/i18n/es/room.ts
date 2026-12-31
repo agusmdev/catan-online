@@ -180,6 +180,7 @@ export const room = (_terms: Terms) => ({
       text: 'Pueden jugar de 3 a 6.',
       large:
         'En cada turno también juega la pareja: quien está tres lugares después construye y comercia con el banco, sin tirar los dados.',
+      exactly: (value: number) => `Este escenario es solo para ${number(value)}.`,
       count: (value: number) => number(value),
       tooMany: (people: number) =>
         `Ya son ${number(people)}. Para jugar con menos lugares, primero tiene que irse alguien.`,

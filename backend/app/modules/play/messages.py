@@ -68,8 +68,9 @@ class RoomSettings(TypedDict):
     board: BoardMode
     # The expansion with its options, or null for the base game (O-EXP-1).
     expansion: ExpansionChoice | None
-    # Number of seats, and so of players.
-    players: Literal[3, 4, 5, 6]
+    # Number of seats, and so of players. Two are only for an expansion that asks for them
+    # (CF-CFG-1).
+    players: Literal[2, 3, 4, 5, 6]
     # Time for the action phase of a turn (WS-CLOCK-3). Null for no timer.
     turn_seconds: Annotated[int, Field(ge=30, le=600)] | None
     # Null: the game needs a person in every seat. Otherwise the host may put bots in empty
@@ -131,7 +132,7 @@ class Room(TypedDict):
     host: Uuid
     settings: RoomSettings
     # One for each of `settings.players`, by seat number.
-    seats: Annotated[list[RoomSeat], Field(min_length=3, max_length=6)]
+    seats: Annotated[list[RoomSeat], Field(min_length=2, max_length=6)]
     # The game, once started: watch it (WS-WATCH-1). Null before.
     game_id: Uuid | None
 
@@ -517,7 +518,7 @@ class ServerSeatSnapshot(TypedDict):
     view: SeatView
     clocks: Clocks
     # By seat.
-    players: Annotated[list[GamePlayer], Field(min_length=3, max_length=6)]
+    players: Annotated[list[GamePlayer], Field(min_length=2, max_length=6)]
     # The latest moves, oldest first and ending at `seq`, for the event log. Do not animate
     # them. The server may send fewer, even none.
     recent: Annotated[list[SeatMoveEvents], Field(min_length=0, max_length=30)]
@@ -539,7 +540,7 @@ class ServerSpectatorSnapshot(TypedDict):
     view: SpectatorView
     clocks: Clocks
     # By seat.
-    players: Annotated[list[GamePlayer], Field(min_length=3, max_length=6)]
+    players: Annotated[list[GamePlayer], Field(min_length=2, max_length=6)]
     # The latest moves, oldest first and ending at `seq`, for the event log. Do not animate
     # them. The server may send fewer, even none.
     recent: Annotated[list[SpectatorMoveEvents], Field(min_length=0, max_length=30)]
@@ -590,7 +591,7 @@ class ServerGameStatus(TypedDict):
     seq: Seq
     clocks: Clocks
     # All of them, by seat.
-    players: Annotated[list[GamePlayer], Field(min_length=3, max_length=6)]
+    players: Annotated[list[GamePlayer], Field(min_length=2, max_length=6)]
 
 
 # The game ended. Sent after the last update, and again if the outcome changes, such as when a

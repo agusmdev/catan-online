@@ -30,9 +30,11 @@ const hasVariant = (variants: CaravanasVariants) => VARIANTS.some(name => varian
 /** The scenario with what it is about, and the small variants that go with any of them (CF-CFG-1). */
 export function RoomOptions({
   choice,
+  people,
   onChange,
 }: {
   choice: CaravanasChoice
+  people: number
   onChange: (choice: CaravanasChoice) => void
 }) {
   const id = useId()
@@ -61,7 +63,7 @@ export function RoomOptions({
           }}
         >
           {CARAVANAS_SCENARIO_VALUES.map(name => (
-            <option key={name} value={name}>
+            <option key={name} value={name} disabled={name === 'duel' && people > 2}>
               {text.scenarios[name].name}
             </option>
           ))}

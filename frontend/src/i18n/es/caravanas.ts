@@ -59,7 +59,6 @@ export const caravanas = (terms: Terms) => {
     /** With the variants of the room. */
     goal: (value: number) => `Gana quien tiene ${points(value)} en su turno.`,
     needsVariant: 'Este escenario necesita al menos una variante.',
-    playersNote: 'Este escenario es solo para dos.',
     scenarios: {
       open_road: {
         name: 'Rumbo abierto',

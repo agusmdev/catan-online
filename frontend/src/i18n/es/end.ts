@@ -45,6 +45,7 @@ export const end = (terms: Terms) => ({
       longest_road: number
       largest_army: number
       victory_point_cards: number
+      expansion: number
     }) =>
       listAnd([
         ...(from.settlements
@@ -62,6 +63,7 @@ export const end = (terms: Terms) => ({
               `${count(from.victory_point_cards, { one: 'carta', other: 'cartas' })} de ${terms.victory_point.one}`,
             ]
           : []),
+        ...(from.expansion ? [`la expansión (${points(from.expansion)})`] : []),
       ]),
   },
 

@@ -71,7 +71,7 @@ def room_invitation(
         "settings": {
             "board": room.board,
             "expansion": room.expansion,
-            "players": cast("Literal[3, 4, 5, 6]", room.players),
+            "players": cast("Literal[2, 3, 4, 5, 6]", room.players),
             "turn_seconds": room.turn_seconds,
             "bots": room.bots.value if room.bots else None,
         },

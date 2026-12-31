@@ -12,6 +12,7 @@ const ICONS = {
   robber: 'robber',
   knight: 'knight',
   resource: 'hand',
+  expansion: 'trade',
 } satisfies Record<string, IconName>
 
 /** What the icon sheet does not have, drawn like it: a 24 x 24 grid and a line of 2. */

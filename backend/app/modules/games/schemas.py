@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.database.mixins import OrmBaseModel
 from app.engine.contract import BoardMode, Colour, ExpansionChoice
+from app.modules.games.expansion_rules import is_playable, players_of
 from app.modules.games.models import BotLevel, GameKind, GameStatus, SeatOutcome
 from app.user.schemas import PublicProfileResponse
 
@@ -22,7 +23,7 @@ class RoomSettings(BaseModel):
     board: BoardMode
     # Null, or no such key in a request: the base game.
     expansion: ExpansionChoice | None = None
-    players: Literal[3, 4, 5, 6]
+    players: Literal[2, 3, 4, 5, 6]
     turn_seconds: int | None = Field(ge=30, le=600)
     bots: BotLevel | None
 
@@ -32,6 +33,10 @@ class RoomSettings(BaseModel):
             raise ValueError("The fixed board is for 3 or 4 players")
         if self.expansion is not None and self.board == "fixed":
             raise ValueError("An expansion has a board of its own")
+        if self.players not in players_of(self.expansion):
+            raise ValueError("Another number of players than this game is for")
+        if not is_playable(self.expansion):
+            raise ValueError("This choice changes nothing in the base game")
         return self
 
 

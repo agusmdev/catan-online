@@ -99,7 +99,7 @@ class Game(TimestampMixin, Base):
 
     __tablename__ = "games"
     __table_args__ = (
-        CheckConstraint("players BETWEEN 3 AND 6", name="players"),
+        CheckConstraint("players BETWEEN 2 AND 6", name="players"),
         CheckConstraint("turn_seconds > 0", name="turn_seconds"),
         CheckConstraint("version >= 1", name="version"),
         CheckConstraint("seq >= 0", name="seq"),
@@ -120,6 +120,10 @@ class Game(TimestampMixin, Base):
         # Ranked games are the base game (O-EXP-7).
         CheckConstraint(
             "expansion IS NULL OR kind = 'private'", name="ranked_without_expansion"
+        ),
+        # The base game is for 3 or more (R-COMP-1).
+        CheckConstraint(
+            "players >= 3 OR expansion IS NOT NULL", name="two_players_with_expansion"
         ),
         # An ended game gives its code back and waits for nobody.
         CheckConstraint(
