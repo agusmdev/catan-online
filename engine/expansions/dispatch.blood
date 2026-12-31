@@ -522,7 +522,6 @@ pub fn expansion_after_move(mut s: Step, move_: Move, in_turn: bool) {
 
 /// The checks of a move of the base game that the expansion does in another way.
 pub fn expansion_replaces_checks(view: SeatView, move_: Move) -> Option<Checks> {
-    if view.public.expansion is .Some(part) && part is .Murallas(_) { return murallas_replaces_checks(move_) }
     if view.public.expansion is .Some(part) && part is .Voyages { .. } { voyages_replaces_checks(view, move_) } else { .None }
 }
 
