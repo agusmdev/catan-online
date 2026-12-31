@@ -270,15 +270,16 @@ export const caravanas = (terms: Terms) => {
       charter: (price: number) => `Comprar un privilegio por ${coins(price)}`,
       bridge: 'Puente',
       mill: 'Molino',
-      recruit: 'Jinete',
-      ride: 'Cabalgar',
-      drive: 'Mover el carro',
+      // With the verb of its button before it: "Mover un jinete tuyo".
+      recruit: 'Jinete nuevo',
+      ride: 'Un jinete tuyo',
+      drive: 'El carro',
       loadOrder: (origin: number, destination: number) =>
         `Cargar ${GOODS[origin]} para ${workshop(destination)}`,
       /** The same without the verb, beside the button. */
       orderTo: (destination: number, pay: number) => `Para ${workshop(destination)}: ${coins(pay)}`,
       raise: 'Mejorar el carro',
-      pave: 'Empedrar',
+      pave: capitalize(terms.road.a),
       buyWithCoins: (resource: ResourceCode) => `Comprar ${good(resource)} por 4 monedas`,
       banish: `Mandar ${terms.robber.toThe} ${terms.desert.toThe} (1 favor)`,
       askFavour: (resource: ResourceCode) => `Pedir ${good(resource)} (2 favores)`,
@@ -308,7 +309,7 @@ export const caravanas = (terms: Terms) => {
       confirm: {
         build: 'Construir',
         recruit: 'Reclutar',
-        ride: 'Cabalgar',
+        ride: 'Mover',
         drive: 'Mover',
         pave: 'Empedrar',
         lead: 'Avanzar',
