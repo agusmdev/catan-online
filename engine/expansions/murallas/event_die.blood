@@ -1,0 +1,17 @@
+/// The event die (R-EVENT).
+namespace engine
+
+/// Whether the dice can be rolled. Nothing speaks against it in the rules.
+///
+/// To do: remove this, and its call in `expansion_replaces_checks`, when `murallas_event` is there. Until then nobody can
+/// roll, and a game stops at its first turn.
+pub fn murallas_replaces_checks(move_: Move) -> Option<Checks> { if move_ == .RollDice { .Some(murallas_unfinished()) } else { .None } }
+
+/// Draws the event die and carries out its face, before the two dice count (R-EVENT-2 to R-EVENT-4, O-MRAND-2). True if
+/// the raid waits for somebody or the active player has won. Events: `event_rolled` and those of the face.
+///
+/// To do.
+pub fn murallas_event(mut _s: Step, _turn: Turn, _dice: [u8; 2]) -> bool {
+    murallas_unreachable()
+    true
+}

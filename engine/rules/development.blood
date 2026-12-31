@@ -76,7 +76,7 @@ pub fn development_free_road_check(view: SeatView, edge: u8) -> Checks {
     let all = view.public
     if all.players[view.seat].roads_left == 0 { return Checks { nothing_left: .Some("R-BLD-2") } }
     if !all.takes_road(edge) { return Checks { illegal_target: .Some("R-BLD-3") } }
-    Checks { illegal_target: broken(!edge_joins_network(all.buildings, all.roads, view.seat, edge), "R-BLD-4") }
+    Checks { illegal_target: broken(!edge_joins_network(all.buildings, all.roads, view.seat, edge, all.barred(view.seat)), "R-BLD-4") }
 }
 
 /// The road; then the second one if it can be built (R-DEV-9), or the return phase.
@@ -132,9 +132,9 @@ pub fn development_monopoly(mut s: Step, resource: Resource) {
     let _ = development_spend(mut s, turn, .Monopoly)
     let losses: Vec<MonopolyLoss> = []
     for seat in 0..s.state.seats() {
-        let count = s.state.players[seat].resources.of(resource)
+        let count = s.state.players[seat].resources.of(resource.card())
         if seat == s.seat || count == 0 { continue }
-        s.state.hand_over(seat, s.seat, cards_of(resource, count))
+        s.state.hand_over(seat, s.seat, cards_of(resource.card(), count))
         losses.push(MonopolyLoss { seat, count })
     }
     s.log.tell(.MonopolyTaken { seat: s.seat, resource, losses })

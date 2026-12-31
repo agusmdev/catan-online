@@ -29,7 +29,7 @@ pub fn order_check(view: SeatView, sent: SentMove) -> Move fails { Refusal } {
     match sent {
         .Malformed { kind, broken } => fail Refusal { code: .MalformedMove, rule: order_malformed_rule(kind, broken) }
         .Good(move_) => {
-            if !order_fits_board(view.public, move_) { fail Refusal { code: .MalformedMove, rule: "O-MOVE-1" } }
+            if order_misfit(view.public, move_) is .Some(rule) { fail Refusal { code: .MalformedMove, rule } }
             if order_checks(view, move_).first() is .Some(refusal) { fail Refusal { code: refusal.code, rule: refusal.rule.clone() } }
             move_
         }
@@ -75,25 +75,29 @@ priv fn order_phase_rule(phase: ViewPhase, kind: MoveKind) -> str {
 
 pub fn order_is_answer(kind: MoveKind) -> bool { kind is .AcceptTrade | .DeclineTrade | .ProposeTrade | .WithdrawProposal }
 
-/// Whether the places and numbers of cards exist in this game. The shape of a move has room for the large board and
-/// its 24 cards of each resource (R-BIG-1, O-BIG-4), so a game of 3 or 4 has to refuse what only fits there.
-priv fn order_fits_board(all: PublicView, move_: Move) -> bool {
-    let most = cards_of_each(seats_need_large(all.players.len()))
+/// The rule that a move breaks with a place or with cards that this game does not have. The shape of a move has room
+/// for the large board, its 24 cards of each resource (R-BIG-1, O-BIG-4) and goods (O-EXP-3), so a smaller game has to
+/// refuse what only fits there.
+priv fn order_misfit(all: PublicView, move_: Move) -> Option<str> {
+    let game = expansion_cards(all.choice(), all.players.len())
     match move_ {
-        .PlaceSettlement { corner } | .BuildSettlement { corner } | .BuildCity { corner } => corner < all.buildings.len()
-        .PlaceRoad { edge } | .BuildRoad { edge } => edge < all.roads.len()
-        .MoveRobber { hex } => hex < all.board.hexes.len()
-        .PlayYearOfPlenty { cards } | .Discard { cards } => order_most(cards) <= most
-        .OfferTrade { give, get } | .ConfirmTrade { give, get, .. } => order_most(give) <= most && order_most(get) <= most
-        .AcceptTrade { give, get, .. } | .DeclineTrade { give, get, .. } | .ProposeTrade { give, get, .. } => order_most(give) <= most && order_most(get) <= most
-        _ => true
+        .PlaceSettlement { corner } | .BuildSettlement { corner } | .BuildCity { corner } => broken(corner >= all.buildings.len(), "O-MOVE-1")
+        .PlaceRoad { edge } | .BuildRoad { edge } => broken(edge >= all.roads.len(), "O-MOVE-1")
+        .MoveRobber { hex } => broken(hex >= all.board.hexes.len(), "O-MOVE-1")
+        .PlayYearOfPlenty { cards } | .Discard { cards } => order_strange(game, cards, NO_CARDS)
+        .TradeSupply { give, get, .. } => order_strange(game, cards_of(give, 1), cards_of(get, 1))
+        .OfferTrade { give, get } | .ConfirmTrade { give, get, .. } => order_strange(game, give, get)
+        .AcceptTrade { give, get, .. } | .DeclineTrade { give, get, .. } | .ProposeTrade { give, get, .. } => order_strange(game, give, get)
+        _ => .None
     }
 }
 
-priv fn order_most(cards: ResourceCounts) -> u8 {
-    let most: u8 = 0
-    for count in cards.by { most = std.num.max(most, count) }
-    most
+/// A kind of card that the game does not have, or else more cards of a kind than it has.
+priv fn order_strange(game: ResourceCounts, one: ResourceCounts, two: ResourceCounts) -> Option<str> {
+    for i in 0..8u64 {
+        if game.by[i] == 0 && (one.by[i] > 0 || two.by[i] > 0) { return .Some("O-EXP-3") }
+    }
+    broken(!game.holds(one) || !game.holds(two), "O-MOVE-1")
 }
 
 /// Moves of a trade between players, of either side.

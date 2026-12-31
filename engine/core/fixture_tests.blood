@@ -38,12 +38,19 @@ pub fn fixture_state(phase: Phase) -> State {
         buildings
         roads
         players: [nobody, nobody, nobody, nobody]
-        supply: ResourceCounts { by: [19; 5] }
+        supply: fixture_cards([19; 5])
         deck
         longest_road: .None
         largest_army: .None
         phase: phase.clone()
     }
+}
+
+/// Wood, brick, wool, wheat and ore.
+pub fn fixture_cards(resources: [u8; 5]) -> ResourceCounts {
+    let cards = NO_CARDS
+    for i in 0..5u64 { cards.by[i] = resources[i] }
+    cards
 }
 
 pub fn fixture_turn() -> Turn { Turn { number: 1, first: 0, active: 0, development_played: false, bought: NO_DEVELOPMENT } }

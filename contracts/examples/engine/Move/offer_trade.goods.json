@@ -1,0 +1,5 @@
+{
+  "type": "offer_trade",
+  "give": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0, "ale": 1},
+  "get": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0, "steel": 2}
+}

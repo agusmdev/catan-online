@@ -66,14 +66,14 @@ priv fn seat_is_sound(seat: Option<u8>, seats: u64) -> bool {
 /// INV-1 and INV-8.
 priv fn state_cards_are_sound(state: State) -> bool {
     let bought = NO_DEVELOPMENT
-    let large = seats_need_large(state.players.len())
     if state.phase.turn() is .Some(turn) { bought = turn.bought }
-    for i in 0..5u64 {
+    let game = expansion_cards(state.choice(), state.players.len())
+    for i in 0..8u64 {
         let sum = state.supply.by[i].to_u64()
         for player in state.players { sum += player.resources.by[i].to_u64() }
-        if sum != cards_of_each(large).to_u64() { return false }
+        if sum != game.by[i].to_u64() { return false }
     }
-    let kinds = if expansion_has_base_extras(state.choice()) { deck_kinds(large) } else { [0u8; 5] }
+    let kinds = if expansion_has_base_extra(state.choice(), .Development) { deck_kinds(seats_need_large(state.players.len())) } else { [0u8; 5] }
     for card in DEVELOPMENT_CARD_ALL {
         let sum = bought.of(card).to_u64()
         for player in state.players { sum += player.development.of(card).to_u64() }
@@ -115,10 +115,10 @@ priv fn state_phase_is_sound(state: State, seats: u64) -> bool {
     match state.phase {
         .FirstPlayer { round } => round_is_sound(round, seats)
         .SetupSettlement { first, active, .. } => first < seats && active < seats
-        .SetupRoad { first, active, settlement, .. } => first < seats && settlement < state.buildings.len() && state.buildings[settlement] is .Some(placed) && placed.seat == active && placed.piece != .City && active < seats
+        .SetupRoad { first, round, active, settlement } => first < seats && settlement < state.buildings.len() && state.buildings[settlement] == .Some(Building { seat: active, piece: expansion_setup_piece(state.choice(), round) }) && active < seats
         .Discard { pending, .. } => {
             for seat in pending {
-                if seat >= seats || robber_owed(state.players[seat].resources.total()) == 0 { return false }
+                if seat >= seats || state.owes(seat) == 0 { return false }
             }
             seats_ascend(pending, seats)
         }
@@ -179,7 +179,7 @@ pub fn view_is_sound(view: SeatView) -> bool {
     let own = all.players[view.seat]
     if own.resource_cards != view.own.resources.total() { return false }
     seats_ascend(all.must_act, seats) && seat_is_sound(all.longest_road, seats) && seat_is_sound(all.largest_army, seats)
-        && view_phase_is_sound(view, seats) && expansion_view_is_sound(all)
+        && view_phase_is_sound(view, seats) && expansion_view_is_sound(view)
 }
 
 priv fn view_turn_is_sound(turn: PublicTurn, seats: u64) -> bool { turn.first < seats && turn.active < seats }
@@ -194,7 +194,7 @@ priv fn view_phase_is_sound(view: SeatView, seats: u64) -> bool {
             let list: Vec<u8> = []
             for one in owed {
                 list.push(one.seat)
-                if one.seat == view.seat && one.count != robber_owed(view.own.resources.total()) { return false }
+                if one.seat == view.seat && one.count != view.owes() { return false }
             }
             view_turn_is_sound(turn, seats) && seats_ascend(list, seats)
         }

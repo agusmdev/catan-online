@@ -40,7 +40,7 @@ pub fn views_test_state(kind: u64, mut luck: ViewsLuck) -> State {
     for seat in 0..seats {
         for _i in 0..luck.below(limit + 1) {
             let i = luck.below(5)
-            if state.supply.by[i] > 0 { state.receive(seat, cards_of(RESOURCE_ALL[i], 1)) }
+            if state.supply.by[i] > 0 { state.receive(seat, cards_of(CARD_KIND_ALL[i], 1)) }
         }
     }
     views_test_shuffle(mut state.deck, mut luck)
@@ -121,7 +121,7 @@ priv fn views_test_phase(state: State, kind: u64, turn: Turn, mut luck: ViewsLuc
 priv fn views_test_terms(mut luck: ViewsLuck) -> (ResourceCounts, ResourceCounts) {
     let i = luck.below(5)
     let j = (i + 1 + luck.below(4)) % 5
-    (cards_of(RESOURCE_ALL[i], 1 + luck.below(2).to_u8()), cards_of(RESOURCE_ALL[j], 1 + luck.below(2).to_u8()))
+    (cards_of(CARD_KIND_ALL[i], 1 + luck.below(2).to_u8()), cards_of(CARD_KIND_ALL[j], 1 + luck.below(2).to_u8()))
 }
 
 priv fn views_test_trade(state: State, active: u8, mut luck: ViewsLuck) -> Trade {
@@ -236,7 +236,7 @@ pub fn views_test_move(state: State, mut luck: ViewsLuck) -> Move {
         14 => .BuyDevelopment
         15 => {
             let i = luck.below(5)
-            .TradeSupply { give: RESOURCE_ALL[i], rate: 2 + luck.below(3).to_u8(), get: RESOURCE_ALL[(i + 1 + luck.below(4)) % 5] }
+            .TradeSupply { give: CARD_KIND_ALL[i], rate: 2 + luck.below(3).to_u8(), get: CARD_KIND_ALL[(i + 1 + luck.below(4)) % 5] }
         }
         16 => .OfferTrade { give: terms.0, get: terms.1 }
         17 => .CancelOffer
@@ -304,14 +304,14 @@ test "O-TRADE-10: whether the active player can pay an open offer changes no byt
 
 test "O-VIEW-1: a seat sees its own cards, with those bought this turn apart, and its points" {
     let state = fixture_main()
-    state.receive(2, ResourceCounts { by: [1, 2, 0, 0, 3] })
+    state.receive(2, fixture_cards([1, 2, 0, 0, 3]))
     state.players[2].development.by[1] = 2
     let turn = fixture_turn()
     turn.active = 2
     turn.bought.by = [1, 1, 0, 0, 0]
     state.set_turn(turn)
     assert views_seat(state, 2).own == OwnCards {
-        resources: ResourceCounts { by: [1, 2, 0, 0, 3] }
+        resources: fixture_cards([1, 2, 0, 0, 3])
         development: DevelopmentCounts { by: [0, 2, 0, 0, 0] }
         development_new: DevelopmentCounts { by: [1, 1, 0, 0, 0] }
         points: 5
@@ -321,7 +321,7 @@ test "O-VIEW-1: a seat sees its own cards, with those bought this turn apart, an
 
 test "O-VIEW-2 and R-INFO-3: what everyone sees of a player and of the turn" {
     let state = fixture_main()
-    state.receive(2, ResourceCounts { by: [1, 2, 0, 0, 3] })
+    state.receive(2, fixture_cards([1, 2, 0, 0, 3]))
     state.players[2].development.by = [1, 2, 0, 0, 0]
     state.players[2].played.by = [3, 0, 1, 0]
     state.largest_army = .Some(2)
@@ -341,8 +341,8 @@ test "O-VIEW-2 and R-INFO-3: what everyone sees of a player and of the turn" {
 
 test "O-VIEW-3 and R-INFO-4: a supply stack shows none, one or two_or_more" {
     let state = fixture_main()
-    state.supply = ResourceCounts { by: [0, 1, 2, 3, 19] }
-    assert views_public(state).supply == SupplyLevels { by: [.None, .One, .TwoOrMore, .TwoOrMore, .TwoOrMore] }
+    state.supply = fixture_cards([0, 1, 2, 3, 19])
+    assert views_public(state).supply == SupplyLevels { by: [.None, .One, .TwoOrMore, .TwoOrMore, .TwoOrMore, .None, .None, .None] }
 }
 
 test "O-VIEW-2 and O-TIME-3: who must act, and what each still owes" {

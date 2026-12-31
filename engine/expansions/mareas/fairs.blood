@@ -30,7 +30,7 @@ pub fn mareas_choose(mut s: Step, resource: Resource) {
     let .Expansion { turn, phase } = s.state.phase else { return }
     let .Mareas { phase: one } = phase else { return }
     let .ChooseGood { dice, owed } = one else { return }
-    s.state.receive(s.seat, cards_of(resource, 1))
+    s.state.receive(s.seat, cards_of(resource.card(), 1))
     s.log.tell(.Expansion(.Mareas(.GoodChosen { seat: s.seat, resource })))
     let left: Vec<GoodsOwed> = []
     for each in owed {

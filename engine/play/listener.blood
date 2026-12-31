@@ -7,10 +7,10 @@ pub struct Listener {
     who: u8
     /// False until the events have told every hand: on the fixed board the first ones come late (O-VIEW-4).
     knows_hands: bool
-    hand: [u8; 5] = [0; 5]
+    hand: [u8; 8] = [0; 8]
     old: [u8; 5] = [0; 5]
     new: [u8; 5] = [0; 5]
-    supply: [u8; 5]
+    supply: [u8; 8]
     cards: [u32; 6] = [0; 6]
     development: [u32; 6] = [0; 6]
     played: [[u8; 4]; 6] = [[0; 4]; 6]
@@ -23,37 +23,37 @@ pub struct Listener {
     active: u8 = NOWHERE
     number: u32 = 0
     winner: Option<u8> = .None
-    offer: Option<([u8; 5], [u8; 5])> = .None
+    offer: Option<([u8; 8], [u8; 8])> = .None
     answers: [Option<bool>; 6] = [.None; 6]
-    proposals: [Option<([u8; 5], [u8; 5])>; 6] = [.None; 6]
+    proposals: [Option<([u8; 8], [u8; 8])>; 6] = [.None; 6]
 }
 
 /// Before the first event a listener has seen the board and its pieces.
 pub fn Listener.new(state: engine.State, who: u8) -> Listener {
-    Listener { who, knows_hands: state.config.mode == .Variable, supply: [stack(many(state)); 5], deck: state.deck.len(), buildings: state.buildings.clone(), roads: state.roads.clone(), robber: state.robber }
+    Listener { who, knows_hands: state.config.mode == .Variable, supply: stacks(many(state)), deck: state.deck.len(), buildings: state.buildings.clone(), roads: state.roads.clone(), robber: state.robber }
 }
 
-priv fn Listener.gets(mut l: Listener, seat: u8, cards: [u8; 5]) {
+priv fn Listener.gets(mut l: Listener, seat: u8, cards: [u8; 8]) {
     l.cards[seat] += sum(cards)
-    for i in 0..5u64 {
+    for i in 0..8u64 {
         if l.who == seat { l.hand[i] += cards[i] }
     }
 }
 
-priv fn Listener.loses(mut l: Listener, seat: u8, cards: [u8; 5]) {
+priv fn Listener.loses(mut l: Listener, seat: u8, cards: [u8; 8]) {
     l.cards[seat] -= sum(cards)
-    for i in 0..5u64 {
+    for i in 0..8u64 {
         if l.who == seat { l.hand[i] -= cards[i] }
     }
 }
 
-priv fn Listener.from_supply(mut l: Listener, seat: u8, cards: [u8; 5]) {
-    for i in 0..5u64 { l.supply[i] -= cards[i] }
+priv fn Listener.from_supply(mut l: Listener, seat: u8, cards: [u8; 8]) {
+    for i in 0..8u64 { l.supply[i] -= cards[i] }
     l.gets(seat, cards)
 }
 
-priv fn Listener.to_supply(mut l: Listener, seat: u8, cards: [u8; 5]) {
-    for i in 0..5u64 { l.supply[i] += cards[i] }
+priv fn Listener.to_supply(mut l: Listener, seat: u8, cards: [u8; 8]) {
+    for i in 0..8u64 { l.supply[i] += cards[i] }
     l.loses(seat, cards)
 }
 
@@ -75,6 +75,8 @@ pub fn Listener.hear_all(mut l: Listener, delivery: engine.Delivery) {
                         l.loses(victim, one_of(resource.index().to_u64()))
                         l.gets(thief, one_of(resource.index().to_u64()))
                     }
+                    // The book tells none, and every event is compared with the book.
+                    .Secret(.ExpansionSecret { .. }) => {}
                     .Secret(.DevelopmentBoughtSeen { seat, card }) => {
                         l.bought(seat)
                         if seat == l.who { l.new[card.index()] += 1 }
@@ -143,7 +145,7 @@ priv fn Listener.hear(mut l: Listener, event: engine.PublicEvent) {
         .YearOfPlentyTaken { seat, cards } => l.from_supply(seat, cards.by)
         .MonopolyTaken { seat, resource, losses } => {
             for one in losses {
-                let cards: [u8; 5] = [0; 5]
+                let cards: [u8; 8] = [0; 8]
                 cards[resource.index()] = one.count
                 l.loses(one.seat, cards)
                 l.gets(seat, cards)
@@ -151,7 +153,7 @@ priv fn Listener.hear(mut l: Listener, event: engine.PublicEvent) {
         }
         .SupplyTraded { seat, give, rate, get } => {
             l.close()
-            let cards: [u8; 5] = [0; 5]
+            let cards: [u8; 8] = [0; 8]
             cards[give.index()] = rate
             l.to_supply(seat, cards)
             l.from_supply(seat, one_of(get.index().to_u64()))
@@ -219,7 +221,7 @@ priv fn Listener.agrees_public(l: Listener, view: engine.PublicView) fails { Bro
         must(one.development_cards.to_u32() == l.development[i] && one.played.by == l.played[i], "EVENTS", "development cards")?
     }
     if l.knows_hands {
-        for i in 0..5u64 {
+        for i in 0..8u64 {
             let level: u8 = match view.supply.by[i] {
                 .None => 0
                 .One => 1
@@ -242,7 +244,7 @@ priv fn Listener.agrees_public(l: Listener, view: engine.PublicView) fails { Bro
     if turn is .Some(t) { must(t.active == l.active && t.number == l.number, "EVENTS", "turn")? } else { must(l.number == 0, "EVENTS", "turn before the first")? }
     must((view.phase is .Finished { .. }) == l.winner.is_some(), "EVENTS", "end of the game")?
     let .Main { trade, .. } = view.phase else { return }
-    let offer: Option<([u8; 5], [u8; 5])> = .None
+    let offer: Option<([u8; 8], [u8; 8])> = .None
     let answers: [Option<bool>; 6] = [.None; 6]
     if trade.offer is .Some(open) {
         match open {
@@ -253,7 +255,7 @@ priv fn Listener.agrees_public(l: Listener, view: engine.PublicView) fails { Bro
             }
         }
     }
-    let proposals: [Option<([u8; 5], [u8; 5])>; 6] = [.None; 6]
+    let proposals: [Option<([u8; 8], [u8; 8])>; 6] = [.None; 6]
     for one in trade.proposals { proposals[one.seat] = .Some((one.give.by, one.get.by)) }
     must(offer == l.offer && answers == l.answers && proposals == l.proposals, "EVENTS", "open trades")?
 }

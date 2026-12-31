@@ -1,26 +1,33 @@
 /// Counts of cards. All of them are `Copy` values: change a copy and store it, or use State.pay and friends.
 namespace engine
 
-pub const NO_CARDS: ResourceCounts = ResourceCounts { by: [0, 0, 0, 0, 0] }
+pub const NO_CARDS: ResourceCounts = ResourceCounts { by: [0; 8] }
 pub const NO_DEVELOPMENT: DevelopmentCounts = DevelopmentCounts { by: [0, 0, 0, 0, 0] }
 pub const NOTHING_PLAYED: PlayedCounts = PlayedCounts { by: [0, 0, 0, 0] }
 
-/// `count` cards of one resource.
-pub fn cards_of(resource: Resource, count: u8) -> ResourceCounts {
+/// The card that shows this resource. `CardKind` starts with the resources, in their order.
+pub fn Resource.card(resource: Resource) -> CardKind { CARD_KIND_ALL[resource.index()] }
+
+/// `count` cards of one kind.
+pub fn cards_of(kind: CardKind, count: u8) -> ResourceCounts {
     let cards = NO_CARDS
-    cards.by[resource.index()] = count
+    cards.by[kind.index()] = count
     cards
 }
 
-pub fn ResourceCounts.of(cards: ResourceCounts, resource: Resource) -> u8 { cards.by[resource.index()] }
+pub fn ResourceCounts.of(cards: ResourceCounts, kind: CardKind) -> u8 { cards.by[kind.index()] }
 
-pub fn ResourceCounts.total(cards: ResourceCounts) -> u8 { cards.by[0] + cards.by[1] + cards.by[2] + cards.by[3] + cards.by[4] }
+pub fn ResourceCounts.total(cards: ResourceCounts) -> u8 {
+    let sum: u8 = 0
+    for count in cards.by { sum += count }
+    sum
+}
 
 pub fn ResourceCounts.is_empty(cards: ResourceCounts) -> bool { cards == NO_CARDS }
 
 /// Whether these cards include all of `part`.
 pub fn ResourceCounts.holds(cards: ResourceCounts, part: ResourceCounts) -> bool {
-    for i in 0..5u64 {
+    for i in 0..8u64 {
         if cards.by[i] < part.by[i] { return false }
     }
     true
@@ -28,23 +35,23 @@ pub fn ResourceCounts.holds(cards: ResourceCounts, part: ResourceCounts) -> bool
 
 pub fn ResourceCounts.plus(cards: ResourceCounts, more: ResourceCounts) -> ResourceCounts {
     let sum = cards
-    for i in 0..5u64 { sum.by[i] += more.by[i] }
+    for i in 0..8u64 { sum.by[i] += more.by[i] }
     sum
 }
 
 /// Traps if `cards` does not hold `part`: check it first.
 pub fn ResourceCounts.minus(cards: ResourceCounts, part: ResourceCounts) -> ResourceCounts {
     let rest = cards
-    for i in 0..5u64 { rest.by[i] -= part.by[i] }
+    for i in 0..8u64 { rest.by[i] -= part.by[i] }
     rest
 }
 
-/// The `n`-th card of a hand laid out in resource order, from 0 (O-RAND-5). `n` is below the total.
-pub fn ResourceCounts.nth(cards: ResourceCounts, n: u32) -> Resource {
+/// The `n`-th card of a hand laid out in the order of `CardKind`, from 0 (O-RAND-5, O-MRAND-4). `n` is below the total.
+pub fn ResourceCounts.nth(cards: ResourceCounts, n: u32) -> CardKind {
     let left = n
-    for resource in RESOURCE_ALL {
-        let have = cards.of(resource).to_u32()
-        if left < have { return resource }
+    for kind in CARD_KIND_ALL {
+        let have = cards.of(kind).to_u32()
+        if left < have { return kind }
         left -= have
     }
     assert false

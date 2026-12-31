@@ -1,0 +1,7 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "murallas",
+    "event": {"type": "landmark_taken", "seat": 0, "branch": "works", "corner": 31, "previous": null}
+  }
+}

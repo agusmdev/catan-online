@@ -1,0 +1,4 @@
+{
+  "type": "expansion_secret",
+  "event": {"type": "murallas", "event": {"type": "action_sold", "seat": 1, "card": "alarm_bell"}}
+}
