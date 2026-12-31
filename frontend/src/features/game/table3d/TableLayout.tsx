@@ -32,6 +32,8 @@ interface TableLayoutProps {
   status?: {
     title: string
     content: React.ReactNode
+    /** `content` is the short form, which is a button. Always so on a small screen. */
+    isBrief: boolean
     /** The name of the button for the rest and the rules. */
     open: string
     onOpen: () => void
@@ -95,7 +97,7 @@ export function TableLayout({
   const { root, insets } = useCovered(layout)
   const isWide = layout === 'wide'
   const isColumn = layout === 'column'
-  const strip = status && !isWide && (
+  const strip = status && (!isWide || status.isBrief) && (
     <button
       type="button"
       data-status="brief"
@@ -165,7 +167,7 @@ export function TableLayout({
               {exit}
               {talk}
             </div>
-            {strip}
+            {!isWide && strip}
           </header>
         )}
         {tools && (
@@ -173,7 +175,12 @@ export function TableLayout({
             {tools}
           </div>
         )}
-        {isWide && status && !lesson && (
+        {isWide && strip && !lesson && (
+          <div data-lies data-status="whole" className="[grid-area:status]">
+            <div className="surface-table t3-oak t3-solid">{strip}</div>
+          </div>
+        )}
+        {isWide && status && !strip && !lesson && (
           // The place keeps its size, and so does the island: only the sheet on it grows.
           <div data-lies data-status="whole" className="flex flex-col [grid-area:status]">
             <section

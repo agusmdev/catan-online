@@ -65,11 +65,13 @@ export default function Status({ view, names, me, moves, brief, withSeats }: Sta
   )
 }
 
+/** Not in that line: the rest says them too, and a phone has little room. */
+const LESS = new Set<SignName>(['charter', 'wagon'])
+
 /** One line for a phone: my numbers, and what everybody looks at in this scenario. */
 function Brief({ view, me, expansion }: PartProps) {
   const { table, chronicles } = expansion
-  // The charters are points already, and a phone has little room.
-  const facts = me === null ? [] : factsOf(view, me).filter(({ icon }) => icon !== 'charter')
+  const facts = me === null ? [] : factsOf(view, me).filter(({ icon }) => !LESS.has(icon))
   const wagon = table.type === 'workshops' && me !== null ? table.wagons[me] : null
   const raided = thingsOf(view).raiders.length
   return (
@@ -78,7 +80,7 @@ function Brief({ view, me, expansion }: PartProps) {
         <Number key={icon} icon={icon} value={value} words={words} isStrong={isAward} />
       ))}
       {wagon && (
-        <span className="inline-flex items-center gap-1">
+        <span className="hidden items-center gap-1 @min-[16rem]:inline-flex">
           <Sign name="order" className="size-4.5 text-muted-foreground" />
           <span aria-hidden>{wagon.load.length}</span>
           <span className="sr-only">{text.strength(wagon.strength)}.</span>
