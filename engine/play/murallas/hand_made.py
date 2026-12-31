@@ -302,6 +302,26 @@ def a_banner_lives():
 
 
 @test
+def the_free_rally_comes_with_the_level():
+    """R-BRANCH-3: a rally that was paid for before the level does not use it up. And R-BAN-3 pays for the third."""
+    one = table(cities="0:8", levels=[(0, 0, 1)], hands=[{"wheat": 2, "steel": 2}], banners=[(c, 0, 1, False) for c in (20, 22, 24)])
+    do(one, wrap("rally", corner=20))
+    equal((one.hand(0), one.part["turn"]["free_rally_used"]), (cards(wheat=1, steel=2), False))
+    do(one, wrap("improve", branch="watch", site=None))
+    do(one, wrap("rally", corner=22))
+    equal((one.hand(0), one.part["turn"]["free_rally_used"]), (cards(wheat=1), True))
+    do(one, wrap("rally", corner=24))
+    equal(one.count(0), 0)
+
+
+@test
+def a_laurel_without_a_city():
+    """R-RAID-5: seat 0 has only a ruin. Strength 1 for the city of seat 1, share 2."""
+    one = table(cities="0:8 1:44", ruins=[8], banners=[(20, 0, 2, True)], raid={"day": 5, "attacks": 0}, phase="roll")
+    equal(roll(one, 1, 1, "march")[3:5], [("raid_attacked", 1, [2, 0, 0], True), ("laurel_won", 0)])
+
+
+@test
 def a_march_displaces():
     """R-BAN-5 to R-BAN-7. Seat 0 comes from 7 by 12 to 17, where seat 1 stands."""
     roads = "0:7-12 0:12-17"
