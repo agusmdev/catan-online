@@ -2,14 +2,12 @@ import { t } from '@/i18n/es'
 import {
   CHRONICLE_EVENT_VALUES,
   type CaravanasChoice,
-  type CaravanasVariants,
   type PublicView,
 } from '@/lib/engine/contract'
-import { pointsToWin, caravanasOf } from './rules'
-import { ChronicleCard, Emblem } from './signs'
+import { caravanasOf, pointsToWin, VARIANTS } from './rules'
+import { aboutChronicle, ChronicleCard, Emblem } from './signs'
 
 const { panel, scenarios, variants: words, chronicle, goal } = t.caravanas
-const VARIANTS = Object.keys(words) as (keyof CaravanasVariants)[]
 
 /** What a scenario changes, and the variants that go with it. */
 export function RoomGuide({
@@ -58,7 +56,7 @@ export function RoomGuide({
                 <ChronicleCard event={event} className="w-12" />
                 <p className="min-w-0 flex-1">
                   <span className="block font-bold">{chronicle[event].name}</span>
-                  <span className="text-sm">{chronicle[event].about}</span>
+                  <span className="text-sm">{aboutChronicle(event, scenario)}</span>
                 </p>
               </li>
             ))}

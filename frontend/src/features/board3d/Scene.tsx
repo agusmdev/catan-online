@@ -211,6 +211,8 @@ function Pieces(props: PiecesProps) {
   const { map, cornerSpots, edgeSpots, robberSpot } = worldOf(view.board)
   const placed = useMemo(() => {
     const colourOf = (seat: number) => players[seat].colour
+    // Of nobody: its expansion draws it (`FlatParts` in features/expansions/parts.ts).
+    const isOfPlayer = (seat: number) => seat < players.length
     // A settlement gives way to the mark of a city.
     const replaced = new Set(
       [...targets, ...(pending ? [pending] : [])].flatMap(({ as, id }) => (as === 'city' ? id : []))
@@ -219,13 +221,14 @@ function Pieces(props: PiecesProps) {
       map.corners.flatMap(({ corner }): Item[] => {
         const building = buildings[corner]
         if (building?.piece !== piece || replaced.has(corner)) return []
+        if (!isOfPlayer(building.seat)) return []
         const { seat } = building
         return [{ key: `corner-${corner}`, ...cornerSpots[corner], colour: colourOf(seat) }]
       })
     return {
       road: map.edges.flatMap(({ edge }): Item[] => {
         const seat = roads[edge]
-        if (seat === null) return []
+        if (seat === null || !isOfPlayer(seat)) return []
         const { x, z, turn } = edgeSpots[edge]
         return [{ key: `edge-${edge}`, x, z, turn, colour: colourOf(seat) }]
       }),

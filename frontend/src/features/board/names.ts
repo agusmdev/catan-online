@@ -74,6 +74,7 @@ export function placeName(board: Board, { at, id }: Place): string {
 /** The name of the group of places for a piece. `expanded`: the view of a game with an expansion. */
 export function placesLabel(expanded: PublicView | null, kind: BoardTarget['as']): string {
   if (!isExpansionPiece(kind)) return t.board.places(kind)
-  const pieces = expanded?.expansion && partsOf(expanded.expansion).pieces
-  return t.board.placesFor(pieces?.text(pieceName(kind)).ask ?? '')
+  if (!expanded?.expansion) return t.board.placesFor('')
+  const { pieces } = partsOf(expanded.expansion)
+  return t.board.placesFor(pieces?.text(pieceName(kind), expanded).ask ?? '')
 }

@@ -1,4 +1,3 @@
-import { Button } from '@/components/ui/button'
 import type { Play } from '@/features/game/screen/table'
 import { MoveButton } from '@/features/game/trade/MoveButton'
 import { ResourceSign } from '@/features/game/trade/ResourceTiles'
@@ -24,16 +23,23 @@ export function PhaseButtons({ play, className }: { play: Play; className?: stri
       </MoveButton>
     )
   }
+  const owed =
+    phase.type === 'expansion' &&
+    phase.phase.type === 'caravanas' &&
+    phase.phase.phase.type === 'gift' &&
+    phase.phase.phase.owed.find(({ seat }) => seat === play.view.seat)?.count
   return find(moves, 'take_gift').map(({ own, move }) => (
-    <Button
+    <MoveButton
       key={own.resource}
       variant="secondary"
       className={className}
-      disabled={busy}
       aria-label={text.gift.take(own.resource)}
-      onClick={() => send(move)}
+      move={move}
+      terms={owed || 0}
+      busy={busy}
+      onMove={send}
     >
       <ResourceSign resource={own.resource} />
-    </Button>
+    </MoveButton>
   ))
 }

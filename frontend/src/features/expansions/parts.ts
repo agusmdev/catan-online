@@ -12,6 +12,7 @@ import type {
   ExpansionViewPhase,
   Corner,
   Edge,
+  GameEvent,
   Move,
   MoveExpansion,
   PublicView,
@@ -72,6 +73,14 @@ export type SeatViewOf<Type extends ExpansionType> = SeatView & {
 /** A legal move of this expansion, as the engine wrote it. */
 export type MoveOf<Type extends ExpansionType> = MoveExpansion & { move: Of<ExpansionMove, Type> }
 
+/** What is known beside an event when it is told. */
+export interface Told {
+  /** The state after it, or after what came later. */
+  view?: PublicView
+  /** What happened between it and that state. */
+  later?: () => readonly GameEvent[]
+}
+
 /** Something that the player may start from the panel for building. */
 export interface PieceOffer {
   piece: string
@@ -126,7 +135,7 @@ export interface ExpansionPieces<Type extends ExpansionType> {
    * wall: then the mark is wider and the piece stays in view under the `Ghost`, which draws beside it.
    */
   places(piece: string, moves: readonly MoveOf<Type>[], view: SeatViewOf<Type>): PiecePlace[]
-  text(piece: string): PieceText
+  text(piece: string, view: PublicView): PieceText
   /**
    * The piece on the flat board while it is offered, on trial or on its way. The board makes it pale
    * and marks its place with gold. Null for a step that only chooses what already stands there.
@@ -188,13 +197,26 @@ export interface Expansion<Type extends ExpansionType> {
     phase: Of<ExpansionViewPhase, Type>,
     input: { view: PublicView; names: string[]; me: Seat | null }
   ): { own: string; other: string }
-  /** What happened, in one short text, and the seat that it is about. */
-  sentence(event: Happening<Type>, who: (seat: Seat) => Who): string
+  /**
+   * What happened, in one short text, and the seat that it is about. `told` is what the event itself
+   * does not say.
+   */
+  sentence(event: Happening<Type>, who: (seat: Seat) => Who, told: Told): string
   actor(event: Happening<Type>): Seat | null
   /** The sign beside it in the log. */
   EventIcon: ComponentType<{ event: Happening<Type> }>
   /** The buttons near the thumb in a phase of the expansion, for who must act. */
   Buttons?: ComponentType<{ play: Play; className?: string }>
+  /**
+   * Whether nobody may steal from this player now (R-ROB-3): the screen then promises no theft from
+   * them. Without it, everybody with a building there can be robbed.
+   */
+  isSafeFromRobber?(view: PublicView, seat: Seat): boolean
+  /**
+   * Whether this move says all that it is about, so that the server refuses it when it comes late. It
+   * is then sent also in the moment after somebody else's move, as an answer to a trade is.
+   */
+  hasOwnTerms?(move: Of<ExpansionMove, Type>): boolean
   /** More buttons beside "Terminar turno", for the player whose `main` it is. */
   MainButtons?: ComponentType<{ play: Play; className?: string }>
   /**

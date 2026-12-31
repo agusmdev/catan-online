@@ -1,4 +1,5 @@
 import { Icon } from '@/components/Icon'
+import { t } from '@/i18n/es'
 import { pictureUrl, type IconName, type PictureName } from '@/lib/art'
 import type { CaravanasScenario, ChronicleEvent } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
@@ -50,6 +51,12 @@ export const Emblem = ({
     className={cn('art size-12 shrink-0', className)}
   />
 )
+
+/** What an event does. In the scenario with the river the desert is a lake (CF-MILL-5). */
+export const aboutChronicle = (event: ChronicleEvent, scenario: CaravanasScenario) =>
+  event === 'amnesty' && scenario === 'river_mills'
+    ? t.caravanas.panel.amnestyAtLake
+    : t.caravanas.chronicle[event].about
 
 /** `quiet` when nothing else happens. */
 export const chroniclePicture = (event: ChronicleEvent | 'quiet') =>

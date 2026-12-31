@@ -4,7 +4,7 @@
  */
 import { layoutOf } from '@/features/board/geometry'
 import type { CaravanasOrder, Corner, Edge, Hex, PublicView, Seat } from '@/lib/engine/contract'
-import { caravanasOf, riverOf, SETTLERS, workshopsOf } from './rules'
+import { caravanasOf, nextFairOf, riverOf, SETTLERS, workshopsOf } from './rules'
 
 export interface Things {
   river: readonly Edge[]
@@ -14,6 +14,8 @@ export interface Things {
   mills: { corner: Corner; seat: Seat }[]
   caravan: Corner | null
   fair: Hex | null
+  /** Where the fair goes with the next round. */
+  nextFair: Hex | null
   raiders: { hex: Hex; count: number }[]
   beacons: { hex: Hex; seat: Seat }[]
   riders: { edge: Edge; seat: Seat; rode: boolean }[]
@@ -32,6 +34,7 @@ const NOTHING: Things = {
   mills: [],
   caravan: null,
   fair: null,
+  nextFair: null,
   raiders: [],
   beacons: [],
   riders: [],
@@ -69,7 +72,7 @@ function partOf(view: PublicView): Partial<Things> {
         },
       }
     case 'fair':
-      return { fair: table.hex }
+      return { fair: table.hex, nextFair: nextFairOf(view, table.hex) }
     case 'river_mills': {
       const river = riverOf(view)
       return {

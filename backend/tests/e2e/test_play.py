@@ -20,7 +20,7 @@ from tests.e2e.helpers import create_game, drop_server_connections
 from tests.e2e.player import cards
 from tests.e2e.positions import position
 from tests.e2e.sockets import SocketClient, open_sockets
-from tests.e2e.stack import LiveServer
+from tests.e2e.stack import BACKEND_DIR, LiveServer
 from tests.e2e.table import Table, start_game, wait_for_spectators, watch_game
 
 if TYPE_CHECKING:
@@ -189,6 +189,25 @@ def test_a_refused_move_reaches_only_its_sender(deal: Deal) -> None:
     for socket in table.viewers.values():
         assert socket.is_quiet()
     assert table.watch(0, table.players[0])["seq"] == 0
+
+
+def test_a_rule_of_caravanas_refuses_a_move_by_its_name(deal: Deal) -> None:
+    """CF-LAN-2: too many cards, and then a second bid. The player must get an answer."""
+    examples = BACKEND_DIR.parent / "contracts/examples/engine/State"
+    state = json.loads((examples / "caravanas_lanterns_bid.json").read_text())
+    variants = {"chronicles": True, "gentle_robber": False, "harbour_guild": False}
+    expansion = {"type": "caravanas", "scenario": "lanterns", "variants": variants}
+    table = deal(state, expansion=expansion)
+
+    def bid(**hand: int) -> dict[str, Any]:
+        move = {"type": "place_bid", "cards": cards(**hand)}
+        return {"type": "expansion", "move": {"type": "caravanas", "move": move}}
+
+    refused = {"code": "not_enough_cards", "rule": "CF-LAN-2"}
+    assert table.refuse(0, bid(ore=5)) == {"type": "rules", "error": refused}
+    table.play(0, bid())
+    late = {"code": "seat_may_not_act", "rule": "CF-LAN-2"}
+    assert table.refuse(0, bid()) == {"type": "rules", "error": late}
 
 
 def test_a_bluff_stays_a_secret(deal: Deal) -> None:

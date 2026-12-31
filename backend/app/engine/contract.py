@@ -4691,10 +4691,10 @@ ErrorCode = Literal[
 @with_config(_STRICT)
 class EngineError(TypedDict):
     code: ErrorCode
-    # The rule that was broken, one for each case in the table of contracts/engine.md. Null for
-    # `invalid_input` and `unsupported_rules_version`. For tests and logs, and for a precise
-    # text to the player.
-    rule: Annotated[str, Field(pattern="^[RO]-[A-Z]+-[0-9]+$")] | None
+    # The rule that was broken, one for each case in the table of contracts/engine.md. `CF` is a
+    # rule of contracts/caravanas.md. Null for `invalid_input` and `unsupported_rules_version`.
+    # For tests and logs, and for a precise text to the player.
+    rule: Annotated[str, Field(pattern="^(R|O|CF)-[A-Z]+-[0-9]+$")] | None
 
 
 # Any `discard` of exactly `count` cards out of `cards` is legal (R-SEVEN-1). Audience: `seat`.
