@@ -1,4 +1,4 @@
 {
   "type": "expansion",
-  "event": {"type": "voyages", "event": {"type": "fever_came", "seat": 1, "hex": 49, "ended": null}}
+  "event": {"type": "voyages", "event": {"type": "fever_came", "seat": 2, "hex": 33, "ended": null}}
 }

@@ -21,7 +21,7 @@ priv struct VoyagesTask {
 // Found by tournaments, in thousandths of a point. Small changes make little difference.
 
 /// What may lie on a hex that nobody has seen.
-const SEA_LOOK: i64 = 170
+const SEA_LOOK: i64 = 500
 /// The first crate for a people: its point and its favour.
 const SEA_FRIEND: i64 = 1250
 /// Every other crate.

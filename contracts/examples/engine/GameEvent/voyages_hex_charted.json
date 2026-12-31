@@ -1,0 +1,12 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "voyages",
+    "event": {
+      "type": "hex_charted",
+      "seat": 0,
+      "hex": 47,
+      "content": {"type": "land", "terrain": "forest", "number": 12}
+    }
+  }
+}
