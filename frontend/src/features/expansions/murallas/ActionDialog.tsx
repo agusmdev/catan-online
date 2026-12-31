@@ -13,7 +13,7 @@ import { NewsLine } from '@/features/game/news'
 import { CardPicker } from '@/features/game/hand/CardPicker'
 import { countOf, mapResources, NO_RESOURCES, totalOf } from '@/features/game/hand/resources'
 import type { Play } from '@/features/game/screen/table'
-import { fiveTiles, ResourceSign } from '@/features/game/trade/ResourceTiles'
+import { ResourceSign, tilesFor } from '@/features/game/trade/ResourceTiles'
 import { Choice } from '@/features/game/trade/SupplyTrade'
 import { t } from '@/i18n/es'
 import {
@@ -106,7 +106,7 @@ function Barter({ play, options, onChange }: ChoiceProps) {
       <Choice
         legend={ask.want}
         name="barter-get"
-        className={fiveTiles}
+        className={tilesFor(CARD_KIND_VALUES)}
         value={get}
         onChange={value => choose({ get: value })}
         options={CARD_KIND_VALUES.map(kind => ({
@@ -119,7 +119,7 @@ function Barter({ play, options, onChange }: ChoiceProps) {
       <Choice
         legend={ask.give}
         name="barter-give"
-        className={fiveTiles}
+        className={tilesFor(CARD_KIND_VALUES)}
         value={give}
         onChange={value => choose({ give: value })}
         options={CARD_KIND_VALUES.map(kind => {

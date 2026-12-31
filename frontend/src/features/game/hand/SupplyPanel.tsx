@@ -8,6 +8,7 @@ import {
   type SupplyLevels,
   type TradeRates,
 } from '@/lib/engine/contract'
+import { tilesFor } from '../trade/ResourceTiles'
 import { bestRate, levelOf, ratesOf } from './resources'
 
 interface SupplyPanelProps {
@@ -35,7 +36,7 @@ export function SupplyPanel({
   const text = t.hand.bank
   return (
     <section aria-label={text.title} className={cn('max-w-104', className)}>
-      <ul className="grid grid-cols-[repeat(auto-fit,minmax(3.1rem,1fr))] gap-1.5 sm:gap-2 pr-1.5">
+      <ul className={cn('grid gap-1.5 pr-1.5 sm:gap-2', tilesFor(kinds))}>
         {kinds.map(resource => {
           const level = levelOf(supply, resource)
           const best = rates && bestRate(rates, resource)

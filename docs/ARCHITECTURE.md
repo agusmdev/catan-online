@@ -55,14 +55,14 @@ The choice goes from the room (`RoomSettings.expansion`) to `games.expansion` an
 | `Status` | How the scenario stands. A sheet at the left edge of a wide table; on a small screen one strip under the turn (`brief`), which opens the rest with `Guide` |
 | `Guide`, `RoomGuide` | The rules that the expansion changes, in the game at any time, also for a spectator, and in the room |
 | `Buttons`, `Task` | What a phase asks for: buttons near the thumb, or a panel that opens by itself as a discard does |
-| `MainButtons`, `Shop` | In the action phase: beside the end of the turn, and under the panel for building |
+| `MainButtons`, `Shop` | In the action phase: beside the end of the turn, and under the panel for building, or in a tab of its own with `shopTitle` |
 | `SeatNote` | What belongs to a player, on their plate and in its details |
 | `Layer`, `flat` | The flat board: what lies on the tiles and on the roads, what stands among the buildings, and other pictures for a road or a building. `flat.art` names its sheet in `assets/pack` |
 | `cards` | Kinds of card beyond the resources, and what changes about cards: the hand limit, prices, what a building gives, rates with the supply. The hand, the bank, the trades, the discard and the log show every kind that `kindsOf` names |
 | `ownCards` | Action cards in place of the development cards: in the hand, behind the button of the cards, and in the panel of a wide table. With it no plate shows development cards or Knights |
 | `dieOf` | A die of its own beside the two, and in the roll of the flat board |
 | `setupPrompt`, `isSpared` | What the placement rounds ask for, when it is not a settlement, and whom the robber leaves alone |
-| `describe`, `placeOf`, `cardsOf`, `drawnOf`, `isMinor`, `sound` | The board in words, the ring of the replay, cards that fly, a card in place of the dice, news that can wait, and its sounds |
+| `describe`, `placeOf`, `cardsOf`, `drawnOf`, `isNews`, `isMinor`, `sound` | The board in words, the ring of the replay, cards that fly, a card in place of the dice, news for the line over the hand, news that can wait, and its sounds |
 
 What a board needs to know is plain data in one place (`thingsOf` in `caravanas/things.ts`), so that the flat board, the 3D board and the words cannot disagree. An expansion with `flat` and no 3D board is always played flat.
 

@@ -28,7 +28,10 @@ export const tileClass =
   'focus-ring flex min-h-touch w-full flex-col items-center justify-center gap-0.5 rounded-md border border-line-strong bg-raised px-0.5 py-1.5 transition-[background-color,border-color,transform] duration-press ease-out'
 
 /** The five resources in one row, or in more when large text needs it. */
-export const fiveTiles = 'grid-cols-[repeat(auto-fit,minmax(3.1rem,1fr))]'
+const fiveTiles = 'grid-cols-[repeat(auto-fit,minmax(3.1rem,1fr))]'
+/** Eight kinds in two rows of four: six and two would leave the words no room. */
+const eightTiles = 'grid-cols-[repeat(auto-fit,minmax(max(3.1rem,22%),1fr))]'
+export const tilesFor = (kinds: readonly CardKind[]) => (kinds.length > 5 ? eightTiles : fiveTiles)
 
 interface ResourceTilesProps {
   /** "Das" or "Recibes". */
@@ -90,7 +93,7 @@ export function ResourceTiles({
       <p aria-hidden className="mb-1 font-bold">
         {label}
       </p>
-      <ul className={cn('grid gap-1.5', fiveTiles)}>
+      <ul className={cn('grid gap-1.5', tilesFor(kinds))}>
         {kinds.map((resource, index) => {
           const count = countOf(value, resource)
           const most = countOf(max, resource)

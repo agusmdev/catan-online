@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { useDraft } from '../drafts'
 import { cardPartsOf, kindsOf } from '../hand/kinds'
 import { bestRate, countOf, levelOf, ratesOf } from '../hand/resources'
-import { fiveTiles, ResourceSign, tileClass } from './ResourceTiles'
+import { tilesFor, ResourceSign, tileClass } from './ResourceTiles'
 
 const text = t.trade.supply
 
@@ -115,7 +115,7 @@ export function SupplyTrade({ view, legal, busy, onMove }: SupplyTradeProps) {
       <Choice
         legend={text.give}
         name="supply-give"
-        className={fiveTiles}
+        className={tilesFor(kinds)}
         value={give}
         onChange={resource => {
           setGive(resource)
@@ -147,7 +147,7 @@ export function SupplyTrade({ view, legal, busy, onMove }: SupplyTradeProps) {
         legend={text.receive}
         name="supply-get"
         place="[@media(max-height:500px)]:sm:col-start-2 [@media(max-height:500px)]:sm:row-start-1"
-        className={fiveTiles}
+        className={tilesFor(kinds)}
         value={move ? wantedGet : null}
         onChange={setGet}
         options={kinds.map(resource => {
