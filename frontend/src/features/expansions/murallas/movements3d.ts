@@ -73,7 +73,7 @@ export function attackIn(before: PublicView, after: PublicView) {
   return { corner, held: !now.ruins.includes(corner) }
 }
 
-/** What only an older state had: it is drawn while it falls. */
+/** The page may show another game or table next: nothing marches from one to the other. */
 export const isSameGame = (before: PublicView, after: PublicView) =>
   before.board.hexes.length === after.board.hexes.length &&
   before.players.length === after.players.length

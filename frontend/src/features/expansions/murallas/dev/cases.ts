@@ -123,8 +123,7 @@ export function goneOn<Shown extends View>(before: Shown, events: readonly GameE
   const walls = murallasOf(view.public)
   if (!walls) return view
   const { quarters, landmarks, raid } = walls
-  const withOne = (all: number[], one: number) =>
-    [...new Set([...all, one])].sort((a, b) => a - b)
+  const withOne = (all: number[], one: number) => [...new Set([...all, one])].sort((a, b) => a - b)
   const bannerAt = (seat: number, hex: number) =>
     walls.banners.find(banner => banner.seat === seat && banner.hex === hex)
   for (const { event } of events.flatMap(event =>
