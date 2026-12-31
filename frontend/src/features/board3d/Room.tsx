@@ -241,7 +241,11 @@ function Walls({ time, models, onHall }: WallsProps) {
 }
 
 /** What lies on the table, outside the rim, and the flames at night. */
-function Furnishings({ time, models, stage }: Pick<RoomProps, 'models' | 'stage'> & { time: HallTime }) {
+function Furnishings({
+  time,
+  models,
+  stage,
+}: Pick<RoomProps, 'models' | 'stage'> & { time: HallTime }) {
   const fire = useMemo(() => new MeshBasicMaterial({ color: '#ffd890' }), [])
   useEffect(() => () => fire.dispose(), [fire])
   const flame = models.get('flame')
@@ -404,9 +408,7 @@ function Sea({ isNight, level, models, stage }: RoomProps) {
       ) : (
         <mesh geometry={surface} material={water} position-y={SEA_LEVEL} receiveShadow />
       )}
-      {!stage && (
-        <Instances model={models.get(isLarge ? 'coast_large' : 'coast')} items={CENTRE} />
-      )}
+      {!stage && <Instances model={models.get(isLarge ? 'coast_large' : 'coast')} items={CENTRE} />}
       {rim ? (
         <Instances model={rim} items={CENTRE} />
       ) : (

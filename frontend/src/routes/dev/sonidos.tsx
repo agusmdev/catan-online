@@ -20,7 +20,7 @@ export const Route = createFileRoute('/dev/sonidos')({
 })
 
 const NOTHING: readonly Heard[] = []
-const NAMES = { ...text.names, ...text.caravanas.names }
+const NAMES = { ...text.names, ...text.caravanas.names, ...text.mareas.names }
 
 function SoundsPage() {
   const heard = useSyncExternalStore(sounds.subscribe, sounds.getHeard, () => NOTHING)

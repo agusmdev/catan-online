@@ -90,6 +90,8 @@ export const board = (terms: Terms) => {
     /** "Camino entre bosque 11 y mar, al noreste" */
     edge: (place: Surroundings) => `${terms.edge.title} entre ${surroundings(place)}`,
     /** With no land beside it: "Camino en el mar, al sur de bosque 11". Takes the name of the hex. */
+    /** "mar, al noreste de bosque 11" */
+    hexAtSea: (name: string, { hex, side }: AtSea) => `${name}, al ${sides[side]} de ${hex}`,
     cornerAtSea: ({ hex, side }: AtSea) =>
       `${terms.corner.title} en el mar, al ${sides[side]} de ${hex}`,
     /** `run`: how it lies on the page. Beside the same land there may be several. */

@@ -1,9 +1,10 @@
 import { t } from '@/i18n/es'
 import { BOARD, type MareasMove, type MoveExpansion } from '@/lib/engine/contract'
 import type { ExpansionPieces, MoveOf, PiecePlace } from '../parts'
-import { ShipIcon } from './ShipIcon'
+import { Ghost } from './flat'
+import { shipsOf } from './goal'
 import { MOVES_TO } from './places'
-import { Ghost } from './Ships'
+import { ShipSign } from './signs'
 
 const text = t.mareas.pieces
 const { ship: cost, ships: all } = BOARD.mareas
@@ -22,23 +23,35 @@ export const pieces: ExpansionPieces<'mareas'> = {
     {
       piece: 'ship',
       name: text.ship.name,
-      icon: ShipIcon,
+      icon: ShipSign,
       cost,
-      left: all - expansion.ships.filter(owner => owner === seat).length,
+      left: all - shipsOf(expansion, seat).length,
     },
-    { piece: 'ship-from', name: text['ship-from'].name, icon: ShipIcon, cost: {} },
+    { piece: 'ship-from', name: text['ship-from'].name, icon: ShipSign, cost: {} },
   ],
   asked: () => null,
   instead: asked => (asked === 'road' ? 'free-ship' : asked === 'robber' ? 'corsair' : null),
   places(piece, moves): PiecePlace[] {
     if (piece === 'ship') {
-      return only(moves, 'build_ship').map(({ move, inner }) => ({ at: 'edge', id: inner.edge, move }))
+      return only(moves, 'build_ship').map(({ move, inner }) => ({
+        at: 'edge',
+        id: inner.edge,
+        move,
+      }))
     }
     if (piece === 'free-ship') {
-      return only(moves, 'place_ship').map(({ move, inner }) => ({ at: 'edge', id: inner.edge, move }))
+      return only(moves, 'place_ship').map(({ move, inner }) => ({
+        at: 'edge',
+        id: inner.edge,
+        move,
+      }))
     }
     if (piece === 'corsair') {
-      return only(moves, 'move_corsair').map(({ move, inner }) => ({ at: 'hex', id: inner.hex, move }))
+      return only(moves, 'move_corsair').map(({ move, inner }) => ({
+        at: 'hex',
+        id: inner.hex,
+        move,
+      }))
     }
     const moving = only(moves, 'move_ship')
     if (piece === 'ship-from') {
@@ -50,6 +63,8 @@ export const pieces: ExpansionPieces<'mareas'> = {
       .map(({ move, inner }) => ({ at: 'edge', id: inner.edge, move }))
   },
   text: piece =>
-    piece.startsWith(MOVES_TO) ? text['ship-to'] : text[piece as Exclude<keyof typeof text, 'ship-to'>],
+    piece.startsWith(MOVES_TO)
+      ? text['ship-to']
+      : text[piece as Exclude<keyof typeof text, 'ship-to'>],
   Ghost,
 }

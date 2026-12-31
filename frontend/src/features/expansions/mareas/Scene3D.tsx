@@ -62,7 +62,12 @@ function burning(model: Model | null, isNight: boolean): Model | null {
 }
 
 /** What never moves: sand around the land, the fairs, and the fog that is left. */
-function Ground({ board, robber, models, lifts }: Pick<Layer3DProps, 'models' | 'lifts'> & Pick<PublicView, 'board' | 'robber'>) {
+function Ground({
+  board,
+  robber,
+  models,
+  lifts,
+}: Pick<Layer3DProps, 'models' | 'lifts'> & Pick<PublicView, 'board' | 'robber'>) {
   const { shores, fairs, fog } = useMemo(() => {
     const { hexSpots } = worldOf(board)
     const shores: Item[] = []
@@ -159,11 +164,25 @@ function offered(view: PublicView, colour: Colour, spots: readonly PieceSpot[]) 
     ship: spots
       .filter(({ at, piece }) => at === 'edge' && piece !== 'ship-from')
       .map(({ id }) => shipOn(view.board, id, colour)),
-    corsair: spots.filter(({ at }) => at === 'hex').map(({ id }) => inSea(view.board, id, `at-${id}`)),
+    corsair: spots
+      .filter(({ at }) => at === 'hex')
+      .map(({ id }) => inSea(view.board, id, `at-${id}`)),
   }
 }
 
-function Ghosts({ models, spots, view, colour, pale }: { models: Models; spots: readonly PieceSpot[]; view: PublicView; colour: Colour; pale: boolean }) {
+function Ghosts({
+  models,
+  spots,
+  view,
+  colour,
+  pale,
+}: {
+  models: Models
+  spots: readonly PieceSpot[]
+  view: PublicView
+  colour: Colour
+  pale: boolean
+}) {
   const { ship, corsair } = offered(view, colour, spots)
   return (
     <>

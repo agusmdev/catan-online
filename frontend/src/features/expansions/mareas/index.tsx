@@ -1,16 +1,15 @@
-import { GameIcon } from '@/components/GameIcon'
-import { SheetIcon } from '@/features/game/hand/art'
 import { t } from '@/i18n/es'
-import { Guide } from './Guide'
-import { PhaseButtons } from './PhaseButtons'
 import type { Expansion } from '../parts'
+import { describe } from './describe'
+import { cardsOf, isMinor, placeOf, SIGN, soundOf } from './events'
+import { flat, Layer } from './flat'
+import { Guide, RoomGuide } from './Guide'
+import { PhaseButtons } from './PhaseButtons'
 import { pieces } from './pieces'
 import { ScenarioChoice } from './ScenarioChoice'
-import { ShipIcon } from './ShipIcon'
-import { Water } from './Ships'
 import { SeatNote } from './SeatNote'
+import { Sign } from './signs'
 import { StrikeButton } from './StrikeButton'
-import { Ground } from './Ground'
 
 const text = t.mareas
 
@@ -58,29 +57,19 @@ export const mareas: Expansion<'mareas'> = {
     }
   },
   actor: ({ event }) => event.seat,
-  EventIcon({ event: { event } }) {
-    switch (event.type) {
-      case 'ship_built':
-      case 'ship_moved':
-        return <ShipIcon className="size-5" />
-      case 'good_chosen':
-      case 'fog_lifted':
-        return <SheetIcon name="hand" />
-      case 'corsair_moved':
-        return <SheetIcon name="robber" />
-      default:
-        return <GameIcon name="flag" />
-    }
-  },
+  EventIcon: ({ event: { event } }) => <Sign name={SIGN[event.type]} />,
   Guide,
+  RoomGuide,
   Buttons: PhaseButtons,
   MainButtons: StrikeButton,
   SeatNote,
-  art: 'mareas',
-  page: ({ hexes }) =>
-    hexes.length === 58 ? 'board/page-mareas-large' : 'board/page-mareas-small',
-  Ground,
-  Layer: Water,
+  Layer,
+  flat,
+  describe,
+  placeOf: ({ event }) => placeOf(event),
+  cardsOf: ({ event }) => cardsOf(event),
+  isMinor: ({ event }) => isMinor(event),
+  sound: { pack: 'mareas', of: ({ event }) => soundOf(event) },
   Layer3D: { files: ['mareas', 'mareas_sea'], load: async () => (await import('./Scene3D')).scene },
   pieces,
 }

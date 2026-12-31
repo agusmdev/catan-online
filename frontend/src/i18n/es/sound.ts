@@ -125,5 +125,32 @@ export const sound = (terms: Terms) => ({
         settlers: 'Los colonos libres construyen.',
       },
     },
+    /** The pack of Mareas. */
+    mareas: {
+      names: {
+        'ship-build': terms.ship.title,
+        'ship-move': `${terms.ship.title} en marcha`,
+        corsair: terms.corsair.title,
+        'good-chosen': terms.fair.title,
+        flag: 'Bandera',
+        'fog-lifts': 'La niebla se levanta',
+        lighthouse: 'Faro',
+        'lair-strike': 'Golpe a la guarida',
+        'lair-falls': 'Cae la guarida',
+        prize: 'Objetivo cumplido',
+      },
+      when: {
+        'ship-build': `Alguien construye o coloca ${terms.ship.a}.`,
+        'ship-move': `${capitalize(terms.ship.a)} cambia de lugar.`,
+        corsair: `${capitalize(terms.corsair.the)} se mueve.`,
+        'good-chosen': `Alguien toma una carta en ${terms.fair.the}.`,
+        flag: 'Alguien llega a una isla nueva.',
+        'fog-lifts': 'Se descubre lo que había bajo la niebla.',
+        lighthouse: 'Alguien enciende un faro.',
+        'lair-strike': 'Alguien golpea la guarida.',
+        'lair-falls': 'La guarida pierde su última fuerza.',
+        prize: 'Alguien cumple el objetivo del escenario.',
+      },
+    },
   },
 })
