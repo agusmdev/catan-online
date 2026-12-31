@@ -1,227 +1,105 @@
-/// Banners (R-BAN).
+/// Banners: companies on hexes (R-BAN).
 namespace engine
 
 /// Each player has this many (R-MUR-4).
-pub const MURALLAS_BANNERS: u8 = 4
-/// R-BAN-2.
+pub const MURALLAS_BANNERS: u64 = 3
+/// R-BAN-6.
 pub const MURALLAS_TOP_RANK: u8 = 3
-/// R-BAN-1.
-pub const MURALLAS_COST_RECRUIT: ResourceCounts = ResourceCounts { by: [1, 0, 1, 0, 0, 0, 0, 0] }
 /// R-BAN-2.
-pub const MURALLAS_COST_PROMOTE: ResourceCounts = ResourceCounts { by: [0, 0, 1, 0, 1, 0, 0, 0] }
+pub const MURALLAS_COST_RECRUIT: ResourceCounts = ResourceCounts { by: [0, 0, 1, 1, 0, 0, 0, 0] }
+/// R-BAN-3.
+pub const MURALLAS_COST_MARCH: ResourceCounts = ResourceCounts { by: [0, 0, 0, 1, 0, 0, 0, 0] }
 
-/// Whether a banner stands on the corner, where nobody settles then (R-BAN-10). With `against`: whether it blocks that
-/// seat, as it does everybody but its owner (R-BAN-9).
-pub fn murallas_takes_corner(banners: Vec<MurallasBanner>, corner: u8, against: Option<u8>) -> bool {
+pub fn murallas_banner_at(banners: Vec<MurallasBanner>, seat: u8, hex: u8) -> Option<MurallasBanner> {
     for one in banners {
-        if one.corner == corner { return against != .Some(one.seat) }
-    }
-    false
-}
-
-/// The banners of a player on the board.
-pub fn murallas_banners_of(banners: Vec<MurallasBanner>, seat: u8) -> u8 {
-    let count: u8 = 0
-    for one in banners {
-        if one.seat == seat { count += 1 }
-    }
-    count
-}
-
-pub fn murallas_banner_at(banners: Vec<MurallasBanner>, corner: u8) -> Option<MurallasBanner> {
-    for one in banners {
-        if one.corner == corner { return .Some(one) }
+        if one.hex == hex && one.seat == seat { return .Some(one) }
     }
     .None
 }
 
-/// Puts a banner on the board, or changes the one on its corner. The list stays ascending.
-pub fn murallas_set_banner(mut mine: MurallasState, banner: MurallasBanner) {
-    mine.banners = [one for one in mine.banners if one.corner != banner.corner]
-    mine.banners.push(banner)
-    mine.banners.sort_by_key(|one| one.corner)
-}
-
-/// Every corner that a banner of the seat comes to from `origin` along roads of the seat, itself not included. It passes
-/// corners that are empty or have a building or a banner of its own, and stops at those of an opponent (R-BAN-5).
-pub fn murallas_reach(buildings: [Option<Building>], roads: [Option<u8>], banners: Vec<MurallasBanner>, seat: u8, origin: u8) -> [bool; 254] {
-    let frame = frame_of(buildings.len())
-    let reached: [bool; 254] = [false; 254]
-    let open: Vec<u8> = [origin]
-    let at: u64 = 0
-    while at < open.len() {
-        let corner = open[at]
-        at += 1
-        for edge in corner_edges(frame, corner) {
-            let next = edge_far_end(frame, edge, corner)
-            if roads[edge] != .Some(seat) || next == origin || reached[next] { continue }
-            reached[next] = true
-            let stopped = (buildings[next] is .Some(building) && building.seat != seat) || murallas_takes_corner(banners, next, .Some(seat))
-            if !stopped { open.push(next) }
-        }
+/// Whether any banner stands there, which keeps the robber out (R-BAN-4).
+pub fn murallas_guards(banners: Vec<MurallasBanner>, hex: u8) -> bool {
+    for one in banners {
+        if one.hex == hex { return true }
     }
-    reached
+    false
 }
 
-/// Where a displaced banner of the seat can withdraw from `origin`, ascending (R-BAN-7).
-pub fn murallas_ways_out(buildings: [Option<Building>], roads: [Option<u8>], banners: Vec<MurallasBanner>, seat: u8, origin: u8) -> Vec<u8> {
-    let reached = murallas_reach(buildings, roads, banners, seat, origin)
-    [corner for corner in 0..buildings.len().to_u8() if reached[corner] && buildings[corner].is_none() && !murallas_takes_corner(banners, corner, .None)]
+pub fn murallas_banners_of(banners: Vec<MurallasBanner>, seat: u8) -> u64 { [one for one in banners if one.seat == seat].len() }
+
+/// Ascending by hex, then by seat.
+priv fn murallas_add_banner(mut mine: MurallasState, banner: MurallasBanner) {
+    mine.banners.push(banner)
+    mine.banners.sort_by_key(|one| one.hex.to_u32() * 8 + one.seat.to_u32())
 }
 
-/// The reserve and the corner, for `recruit` and `levy` (R-MUR-4, R-BAN-1, R-CARD-12).
-pub fn murallas_recruit_place(view: SeatView, all: MurallasView, corner: u8) -> Checks {
-    let taken = view.public.buildings[corner].is_some() || murallas_takes_corner(all.banners, corner, .None)
+/// A free hex for the seat: land without the robber and without a banner of its own (R-BAN-1).
+pub fn murallas_is_free(all: PublicView, banners: Vec<MurallasBanner>, seat: u8, hex: u8) -> bool { all.board.hexes[hex].is_land() && all.robber != hex && murallas_banner_at(banners, seat, hex).is_none() }
+
+/// What a new banner of the seat has on this hex: 2 with a `watch` in a standing city there, 1 with another standing
+/// city, or none (R-BAN-2).
+pub fn murallas_new_rank(buildings: [Option<Building>], ruins: Vec<u8>, quarters: MurallasQuarters, seat: u8, hex: u8) -> Option<u8> {
+    let rank: Option<u8> = .None
+    for corner in hex_corners(frame_of(buildings.len()), hex) {
+        if !murallas_stands(buildings, ruins, seat, corner) { continue }
+        if murallas_has(quarters, corner, .Watch) { return .Some(2) }
+        rank = .Some(1)
+    }
+    rank
+}
+
+/// The reserve, the ground, the hex and the cards (R-MUR-4, R-BAN-1, R-BAN-2).
+pub fn murallas_recruit_check(view: SeatView, all: MurallasView, hex: u8) -> Checks {
     Checks {
         nothing_left: broken(murallas_banners_of(all.banners, view.seat) >= MURALLAS_BANNERS, "R-MUR-4")
-        illegal_target: broken(taken || !corner_on_own_road(view.public.roads, view.seat, corner), "R-BAN-1")
+        illegal_target: if murallas_new_rank(view.public.buildings, all.ruins, all.quarters, view.seat, hex).is_none() { broken(true, "R-BAN-2") } else { broken(!murallas_is_free(view.public, all.banners, view.seat, hex), "R-BAN-1") }
+        not_enough_cards: broken(!view.own.resources.holds(MURALLAS_COST_RECRUIT), "R-BAN-2")
     }
 }
 
-/// The reserve, the corner and the cards (R-BAN-1).
-pub fn murallas_recruit_check(view: SeatView, all: MurallasView, corner: u8) -> Checks {
-    Checks { not_enough_cards: broken(!view.own.resources.holds(MURALLAS_COST_RECRUIT), "R-BAN-1"), ..murallas_recruit_place(view, all, corner) }
-}
-
-pub fn murallas_recruit(mut s: Step, corner: u8) {
+pub fn murallas_recruit(mut s: Step, hex: u8) {
     s.state.pay(s.seat, MURALLAS_COST_RECRUIT)
-    murallas_add_banner(mut s, corner)
+    murallas_raise_banner(mut s, hex)
 }
 
-/// The new banner itself, which `levy` gives too (R-CARD-12).
-pub fn murallas_add_banner(mut s: Step, corner: u8) {
+/// The new banner itself, which `levy` gives too, also away from standing cities (R-CARD-10, R-CARD-13).
+pub fn murallas_raise_banner(mut s: Step, hex: u8) {
     let .Some(mine) = s.state.murallas() else { return }
-    murallas_set_banner(mut mine, MurallasBanner { corner, seat: s.seat, rank: 1, ready: false, today: .Idle })
+    let rank = murallas_new_rank(s.state.buildings, mine.ruins, mine.quarters, s.seat, hex) ?? 1
+    murallas_add_banner(mut mine, MurallasBanner { hex, seat: s.seat, rank })
     s.state.set_murallas(mine)
-    s.log.tell(.Expansion(.Murallas(.BannerRecruited { seat: s.seat, corner })))
+    murallas_tell(mut s, .BannerRecruited { seat: s.seat, hex, rank })
 }
 
-/// The own banner on the corner.
-pub fn murallas_own_banner(view: SeatView, all: MurallasView, corner: u8) -> Option<MurallasBanner> {
-    if murallas_banner_at(all.banners, corner) is .Some(one) && one.seat == view.seat { .Some(one) } else { .None }
-}
-
-/// The banner and its rank, for `promote` and `levy` (R-BAN-2, R-CARD-12).
-pub fn murallas_promote_place(view: SeatView, all: MurallasView, corner: u8) -> Checks {
-    Checks { illegal_target: broken(!(murallas_own_banner(view, all, corner) is .Some(one) && one.rank < MURALLAS_TOP_RANK), "R-BAN-2") }
-}
-
-/// The banner, its rank and the cards (R-BAN-2).
-pub fn murallas_promote_check(view: SeatView, all: MurallasView, corner: u8) -> Checks {
-    Checks { not_enough_cards: broken(!view.own.resources.holds(MURALLAS_COST_PROMOTE), "R-BAN-2"), ..murallas_promote_place(view, all, corner) }
-}
-
-pub fn murallas_promote(mut s: Step, corner: u8) {
-    s.state.pay(s.seat, MURALLAS_COST_PROMOTE)
-    murallas_raise_rank(mut s, corner)
-}
-
-/// The new rank itself, which `levy` gives too (R-CARD-12). Ready or resting, it stays as it was.
-pub fn murallas_raise_rank(mut s: Step, corner: u8) {
-    let .Some(mine) = s.state.murallas() else { return }
-    let .Some(one) = murallas_banner_at(mine.banners, corner) else { return }
-    let rank = one.rank + 1
-    murallas_set_banner(mut mine, MurallasBanner { rank, ..one })
-    s.state.set_murallas(mine)
-    s.log.tell(.Expansion(.Murallas(.BannerPromoted { seat: s.seat, corner, rank })))
-}
-
-/// What the next rally of the active player costs: nothing for the first that the ability of `watch` pays (R-BRANCH-3).
-pub fn murallas_rally_cost(levels: Vec<MurallasLevels>, turn: MurallasTurn, seat: u8) -> ResourceCounts {
-    if murallas_has_ability(levels, seat, .Watch) && !turn.free_rally_used { NO_CARDS } else { cards_of(.Wheat, 1) }
-}
-
-/// The resting banner and the card (R-BAN-3).
-pub fn murallas_rally_check(view: SeatView, all: MurallasView, corner: u8) -> Checks {
-    Checks {
-        illegal_target: broken(!(murallas_own_banner(view, all, corner) is .Some(one) && !one.ready), "R-BAN-3")
-        not_enough_cards: broken(!view.own.resources.holds(murallas_rally_cost(all.levels, all.turn, view.seat)), "R-BAN-3")
+/// Whether two hexes are 1 or 2 steps apart over land (R-BAN-3).
+pub fn murallas_in_reach(board: Board, origin: u8, to: u8) -> bool {
+    let frame = frame_of(board.hexes.len())
+    if hex_neighbours(frame, origin).has(to) { return true }
+    for between in hex_neighbours(frame, origin) {
+        if to != origin && board.hexes[between].is_land() && hex_neighbours(frame, between).has(to) { return true }
     }
+    false
 }
 
-/// One that has acted is still done for this turn (R-BAN-4).
-pub fn murallas_rally(mut s: Step, corner: u8) {
-    let .Some(mine) = s.state.murallas() else { return }
-    let .Some(one) = murallas_banner_at(mine.banners, corner) else { return }
-    let cost = murallas_rally_cost(mine.levels, mine.turn, s.seat)
-    s.state.pay(s.seat, cost)
-    if cost.is_empty() { mine.turn.free_rally_used = true }
-    let today: MurallasToday = if one.today == .Acted { .Acted } else { .Rallied }
-    murallas_set_banner(mut mine, MurallasBanner { ready: true, today, ..one })
-    s.state.set_murallas(mine)
-    s.log.tell(.Expansion(.Murallas(.BannerRallied { seat: s.seat, corner })))
-}
+/// Nothing for the marches that `alarm_bell` pays (R-CARD-9).
+pub fn murallas_march_cost(turn: MurallasTurn) -> ResourceCounts { if turn.free_marches > 0 { NO_CARDS } else { MURALLAS_COST_MARCH } }
 
-/// Whether the seat has a banner there that can act (R-BAN-4).
-priv fn murallas_can_act(view: SeatView, all: MurallasView, corner: u8) -> bool { murallas_own_banner(view, all, corner) is .Some(one) && one.ready && one.today == .Idle }
-
-/// The banner that can act, the way and the end (R-BAN-4 to R-BAN-6).
+/// The free hex, then the banner and the way, then the card (R-BAN-1, R-BAN-3).
 pub fn murallas_march_check(view: SeatView, all: MurallasView, origin: u8, to: u8) -> Checks {
-    let .Some(one) = murallas_own_banner(view, all, origin) else { return Checks { illegal_target: broken(true, "R-BAN-4") } }
-    if !murallas_can_act(view, all, origin) { return Checks { illegal_target: broken(true, "R-BAN-4") } }
-    if to == origin || view.public.buildings[to].is_some() || !murallas_reach(view.public.buildings, view.public.roads, all.banners, view.seat, origin)[to] {
-        return Checks { illegal_target: broken(true, "R-BAN-5") }
+    let marches = murallas_banner_at(all.banners, view.seat, origin).is_some() && murallas_in_reach(view.public.board, origin, to)
+    Checks {
+        illegal_target: if !murallas_is_free(view.public, all.banners, view.seat, to) { broken(true, "R-BAN-1") } else { broken(!marches, "R-BAN-3") }
+        not_enough_cards: broken(!view.own.resources.holds(murallas_march_cost(all.turn)), "R-BAN-3")
     }
-    Checks { illegal_target: broken(murallas_banner_at(all.banners, to) is .Some(there) && (there.seat == view.seat || there.rank >= one.rank), "R-BAN-6") }
 }
 
-/// Moves it. A displaced banner goes back to its owner, or withdraws, at once if it has one place and else after the
-/// phase `retreat` (R-BAN-7).
 pub fn murallas_march(mut s: Step, origin: u8, to: u8) {
     let .Some(mine) = s.state.murallas() else { return }
-    let .Some(one) = murallas_banner_at(mine.banners, origin) else { return }
-    let displaced = murallas_banner_at(mine.banners, to)
-    mine.banners = [other for other in mine.banners if other.corner != origin]
-    murallas_set_banner(mut mine, MurallasBanner { corner: to, ready: false, today: .Acted, ..one })
-    s.state.set_murallas(mine.clone())
-    s.log.tell(.Expansion(.Murallas(.BannerMarched { seat: s.seat, origin, to })))
-    let .Some(old) = displaced else { return }
-    s.log.tell(.Expansion(.Murallas(.BannerDisplaced { seat: old.seat, corner: to })))
-    let ways = murallas_ways_out(s.state.buildings, s.state.roads, mine.banners, old.seat, to)
-    if ways.is_empty() { return s.log.tell(.Expansion(.Murallas(.BannerDismissed { seat: old.seat, corner: to }))) }
-    if ways.len() == 1 { return murallas_withdraw(mut s, old.seat, old.rank, to, ways[0]) }
-    if s.state.phase is .Main { turn, dice, .. } { s.state.phase = .Expansion { turn, phase: .Murallas(.Retreat { dice, seat: old.seat, rank: old.rank, origin: to }) } }
-}
-
-/// It keeps its rank, and rests.
-priv fn murallas_withdraw(mut s: Step, seat: u8, rank: u8, origin: u8, to: u8) {
-    let .Some(mine) = s.state.murallas() else { return }
-    murallas_set_banner(mut mine, MurallasBanner { corner: to, seat, rank, ready: false, today: .Idle })
+    let .Some(banner) = murallas_banner_at(mine.banners, s.seat, origin) else { return }
+    s.state.pay(s.seat, murallas_march_cost(mine.turn))
+    if mine.turn.free_marches > 0 { mine.turn.free_marches -= 1 }
+    mine.banners = [one for one in mine.banners if one != banner]
+    murallas_add_banner(mut mine, MurallasBanner { hex: to, ..banner })
     s.state.set_murallas(mine)
-    s.log.tell(.Expansion(.Murallas(.BannerRetreated { seat, origin, to })))
-}
-
-/// The banner that can act, on a corner of the robber's hex (R-BAN-8).
-pub fn murallas_chase_check(view: SeatView, all: MurallasView, corner: u8) -> Checks {
-    if !murallas_can_act(view, all, corner) { return Checks { illegal_target: broken(true, "R-BAN-4") } }
-    Checks { illegal_target: broken(!hex_corners(frame_of(view.public.buildings.len()), view.public.robber).has(corner), "R-BAN-8") }
-}
-
-/// The banner rests, and `move_robber` follows, which leads back to `main`.
-pub fn murallas_chase(mut s: Step, corner: u8) {
-    let .Main { turn, dice, .. } = s.state.phase else { return }
-    let .Some(mine) = s.state.murallas() else { return }
-    let .Some(one) = murallas_banner_at(mine.banners, corner) else { return }
-    murallas_set_banner(mut mine, MurallasBanner { ready: false, today: .Acted, ..one })
-    s.state.set_murallas(mine)
-    s.log.tell(.Expansion(.Murallas(.RobberChased { seat: s.seat, corner })))
-    s.state.phase = .MoveRobber { turn, cause: .Chase, resume: .Main(dice) }
-}
-
-/// The corner that the displaced banner can reach (R-BAN-7).
-pub fn murallas_retreat_check(view: SeatView, all: MurallasView, corner: u8) -> Checks {
-    let .Expansion { phase, .. } = view.public.phase else { return Checks {} }
-    let .Murallas { phase: one } = phase else { return Checks {} }
-    let .Retreat { origin, .. } = one else { return Checks {} }
-    let ways = murallas_ways_out(view.public.buildings, view.public.roads, all.banners, view.seat, origin)
-    Checks { illegal_target: broken(!ways.contains(corner), "R-BAN-7") }
-}
-
-/// It withdraws, and `main` goes on.
-pub fn murallas_retreat(mut s: Step, corner: u8) {
-    let .Expansion { turn, phase } = s.state.phase else { return }
-    let .Murallas { phase: one } = phase else { return }
-    let .Retreat { dice, seat, rank, origin } = one else { return }
-    s.state.phase = .Main { turn, dice, trade: Trade.none() }
-    murallas_withdraw(mut s, seat, rank, origin, corner)
+    murallas_tell(mut s, .BannerMarched { seat: s.seat, origin, to })
 }

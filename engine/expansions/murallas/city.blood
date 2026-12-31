@@ -1,59 +1,27 @@
-/// Cities: standing or in ruins, their walls, what they yield and what they are worth (R-GOOD, R-WALL, R-RUIN, R-MWIN).
+/// Cities: standing or in ruins, their walls, what they yield and what they are worth (R-WALL, R-RUIN, R-MWIN).
 namespace engine
 
 /// R-WALL-1.
 pub const MURALLAS_COST_WALL: ResourceCounts = ResourceCounts { by: [1, 1, 0, 0, 1, 0, 0, 0] }
 /// R-RUIN-3.
 pub const MURALLAS_COST_REPAIR: ResourceCounts = ResourceCounts { by: [0, 1, 0, 1, 1, 0, 0, 0] }
-/// What each wall adds to the largest hand that discards nothing (R-WALL-3).
-const MURALLAS_WALL_CARDS: u8 = 2
 
-/// With the ability of `works` a city, a wall and a repair cost 1 ore less (R-BRANCH-3).
-priv fn murallas_with_works(levels: Vec<MurallasLevels>, seat: u8, cost: ResourceCounts) -> ResourceCounts {
-    if murallas_has_ability(levels, seat, .Works) { cost.minus(cards_of(.Ore, 1)) } else { cost }
+/// Whether the corner has a city of the seat that is not a ruin.
+pub fn murallas_stands(buildings: [Option<Building>], ruins: Vec<u8>, seat: u8, corner: u8) -> bool { buildings[corner] == .Some(Building { seat, piece: .City }) && !ruins.contains(corner) }
+
+/// The standing cities of a player, ascending.
+pub fn murallas_standing(buildings: [Option<Building>], ruins: Vec<u8>, seat: u8) -> Vec<u8> { [corner for corner in 0..buildings.len().to_u8() if murallas_stands(buildings, ruins, seat, corner)] }
+
+/// A list of corners with one more, still ascending.
+pub fn murallas_with(corners: Vec<u8>, corner: u8) -> Vec<u8> {
+    let all = corners.clone()
+    all.push(corner)
+    all.sort()
+    all
 }
 
-pub fn murallas_city_cost(levels: Vec<MurallasLevels>, seat: u8) -> ResourceCounts { murallas_with_works(levels, seat, COST_CITY) }
-
-/// The standing cities of a player, ascending (R-RUIN-2).
-pub fn murallas_standing(buildings: [Option<Building>], ruins: Vec<u8>, seat: u8) -> Vec<u8> {
-    let found: Vec<u8> = []
-    for corner in 0..buildings.len().to_u8() {
-        if buildings[corner] == .Some(Building { seat, piece: .City }) && !ruins.contains(corner) { found.push(corner) }
-    }
-    found
-}
-
-pub fn murallas_walls_of(buildings: [Option<Building>], walls: Vec<u8>, seat: u8) -> u8 {
-    let count: u8 = 0
-    for corner in walls {
-        if buildings[corner] is .Some(building) && building.seat == seat { count += 1 }
-    }
-    count
-}
-
-/// 7 cards and 2 for each wall (R-WALL-3). Who is under `safe_conduct` discards nothing (R-CARD-15).
-pub fn murallas_hand_limit(buildings: [Option<Building>], walls: Vec<u8>, safe: Vec<u8>, seat: u8) -> Option<u8> {
-    if safe.contains(seat) { return .None }
-    .Some(ROBBER_HAND + murallas_walls_of(buildings, walls, seat) * MURALLAS_WALL_CARDS)
-}
-
-/// What a building receives from one hex, from the cards of the base game: a settlement or a ruin 1 resource, a standing
-/// city 2, or 1 and the good of the terrain (R-GOOD-1, R-RUIN-1).
-pub fn murallas_due(ruins: Vec<u8>, corner: u8, building: Building, cards: ResourceCounts) -> ResourceCounts {
-    // Nothing comes from the hex of the robber, and a settlement is as in the base game.
-    if cards.is_empty() || building.piece == .Settlement { return cards }
-    let resource = cards.nth(0)
-    let one = cards_of(resource, 1)
-    if ruins.contains(corner) { return one }
-    let more: CardKind = match resource {
-        .Brick => .Tile
-        .Wheat => .Ale
-        .Ore => .Steel
-        _ => resource
-    }
-    one.plus(cards_of(more, 1))
-}
+/// What a building receives from one hex, from the cards of the base game: a ruin only 1 (R-RUIN-1).
+pub fn murallas_due(ruins: Vec<u8>, corner: u8, cards: ResourceCounts) -> ResourceCounts { if cards.is_empty() || !ruins.contains(corner) { cards } else { cards_of(cards.nth(0), 1) } }
 
 /// The base game counts 2 for every city, and a ruin is worth 1 (R-RUIN-1).
 pub fn murallas_lost_points(state: State, mine: MurallasState, seat: u8) -> u32 {
@@ -64,81 +32,46 @@ pub fn murallas_lost_points(state: State, mine: MurallasState, seat: u8) -> u32 
     points
 }
 
-/// Laurels and landmarks (R-MWIN-1).
-pub fn murallas_points(mine: MurallasState, seat: u8) -> u32 {
+/// Laurels, and what thriving cities and landmarks add while their city stands (R-MWIN-1, R-RUIN-2).
+pub fn murallas_points(state: State, mine: MurallasState, seat: u8) -> u32 {
     let points = mine.laurels[seat].to_u32()
-    for one in mine.landmarks.by {
-        // In a ruin it gives nothing (R-MARK-1).
-        if one is .Some(landmark) && landmark.seat == seat && !mine.ruins.contains(landmark.corner) { points += 2 }
+    for corner in murallas_standing(state.buildings, mine.ruins, seat) {
+        if murallas_quarters_in(mine.quarters, corner) == 3 { points += 1 }
+        if mine.landmarks.mark(corner) { points += 2 }
     }
     points
 }
 
-pub fn murallas_wall_cost(levels: Vec<MurallasLevels>, seat: u8) -> ResourceCounts { murallas_with_works(levels, seat, MURALLAS_COST_WALL) }
-
-pub fn murallas_repair_cost(levels: Vec<MurallasLevels>, seat: u8) -> ResourceCounts { murallas_with_works(levels, seat, MURALLAS_COST_REPAIR) }
-
-/// Whether the seat can put a wall there (R-WALL-1).
-pub fn murallas_takes_wall(view: SeatView, all: MurallasView, corner: u8) -> bool { murallas_standing(view.public.buildings, all.ruins, view.seat).contains(corner) && !all.walls.contains(corner) }
-
-/// Whether the corner has a ruin of the seat (R-RUIN-3).
-pub fn murallas_has_ruin(view: SeatView, all: MurallasView, corner: u8) -> bool { all.ruins.contains(corner) && view.public.buildings[corner] is .Some(building) && building.seat == view.seat }
-
 /// The standing city without a wall, and the cards (R-WALL-1).
-pub fn murallas_build_wall_check(view: SeatView, all: MurallasView, corner: u8) -> Checks {
+pub fn murallas_wall_check(view: SeatView, all: MurallasView, corner: u8) -> Checks {
     Checks {
-        illegal_target: broken(!murallas_takes_wall(view, all, corner), "R-WALL-1")
-        not_enough_cards: broken(!view.own.resources.holds(murallas_wall_cost(all.levels, view.seat)), "R-WALL-1")
+        illegal_target: broken(!murallas_stands(view.public.buildings, all.ruins, view.seat, corner) || all.walls.contains(corner), "R-WALL-1")
+        not_enough_cards: broken(!view.own.resources.holds(MURALLAS_COST_WALL), "R-WALL-1")
     }
 }
 
-pub fn murallas_build_wall(mut s: Step, corner: u8) {
+pub fn murallas_wall(mut s: Step, corner: u8) {
     let .Some(mine) = s.state.murallas() else { return }
-    s.state.pay(s.seat, murallas_wall_cost(mine.levels, s.seat))
-    murallas_add_wall(mut s, corner)
-}
-
-/// The wall itself, which `masons` give too (R-CARD-2).
-pub fn murallas_add_wall(mut s: Step, corner: u8) {
-    let .Some(mine) = s.state.murallas() else { return }
-    mine.walls.push(corner)
-    mine.walls.sort()
+    s.state.pay(s.seat, MURALLAS_COST_WALL)
+    mine.walls = murallas_with(mine.walls, corner)
     s.state.set_murallas(mine)
-    s.log.tell(.Expansion(.Murallas(.WallBuilt { seat: s.seat, corner })))
+    murallas_tell(mut s, .WallBuilt { seat: s.seat, corner })
 }
 
 /// The ruin, and the cards (R-RUIN-3).
 pub fn murallas_repair_check(view: SeatView, all: MurallasView, corner: u8) -> Checks {
+    let own = all.ruins.contains(corner) && view.public.buildings[corner] is .Some(building) && building.seat == view.seat
     Checks {
-        illegal_target: broken(!murallas_has_ruin(view, all, corner), "R-RUIN-3")
-        not_enough_cards: broken(!view.own.resources.holds(murallas_repair_cost(all.levels, view.seat)), "R-RUIN-3")
+        illegal_target: broken(!own, "R-RUIN-3")
+        not_enough_cards: broken(!view.own.resources.holds(MURALLAS_COST_REPAIR), "R-RUIN-3")
     }
 }
 
+/// Its quarters and its landmark work again, because only the list of ruins closed them.
 pub fn murallas_repair(mut s: Step, corner: u8) {
     let .Some(mine) = s.state.murallas() else { return }
-    s.state.pay(s.seat, murallas_repair_cost(mine.levels, s.seat))
-    murallas_raise_ruin(mut s, corner)
-}
-
-/// The repair itself, which `masons` make too (R-CARD-2).
-pub fn murallas_raise_ruin(mut s: Step, corner: u8) {
-    let .Some(mine) = s.state.murallas() else { return }
+    s.state.pay(s.seat, MURALLAS_COST_REPAIR)
     mine.ruins = [one for one in mine.ruins if one != corner]
     s.state.set_murallas(mine)
-    s.log.tell(.Expansion(.Murallas(.CityRepaired { seat: s.seat, corner })))
-}
-
-/// The raid takes the wall of a city, or else the city becomes a ruin (R-RAID-8).
-pub fn murallas_sack(mut s: Step, seat: u8, corner: u8) {
-    let .Some(mine) = s.state.murallas() else { return }
-    if mine.walls.contains(corner) {
-        mine.walls = [one for one in mine.walls if one != corner]
-        s.log.tell(.Expansion(.Murallas(.WallLost { seat, corner })))
-    } else {
-        mine.ruins.push(corner)
-        mine.ruins.sort()
-        s.log.tell(.Expansion(.Murallas(.CityRuined { seat, corner })))
-    }
-    s.state.set_murallas(mine)
+    murallas_tell(mut s, .CityRepaired { seat: s.seat, corner })
 }

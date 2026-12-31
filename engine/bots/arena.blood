@@ -33,8 +33,9 @@ struct Tally {
     /// Points of the expansion, of the winners and of everybody.
     extra_won: u64 = 0
     extra_all: u64 = 0
-    /// Wins of the seat that started.
+    /// Wins of the seat that started, and of each one after it.
     first: u64 = 0
+    places: [u64; 6] = [0; 6]
     road: u64 = 0
     /// Ships at the end, and points of the expansion: of everybody, and of the winners.
     ships: u64 = 0
@@ -51,16 +52,23 @@ struct Tally {
 
 /// What games of Murallas came to.
 struct Walls {
+    campaigns: u64 = 0
     attacks: u64 = 0
     held: u64 = 0
-    laurels: u64 = 0
-    /// Moves of each kind, in the order of `MurallasMove`, and action cards played, in that of their decks.
-    moves: [u64; 12] = [0; 12]
-    cards: [u64; 15] = [0; 15]
-    /// Points of the winners from each source, and the winners who had any: settlements, standing cities, ruins,
-    /// landmarks, laurels and the longest road (R-MWIN-1).
-    points: [u64; 6] = [0; 6]
-    winners: [u64; 6] = [0; 6]
+    /// Laurels for the owner of the city, and for others.
+    owners: u64 = 0
+    helpers: u64 = 0
+    /// Banners on the ground of the city that were not its owner's.
+    helping: u64 = 0
+    /// Moves of each kind, in the order of `MurallasMove`, and edicts, in that of `MurallasCard`.
+    moves: [u64; 8] = [0; 8]
+    edicts: [u64; 12] = [0; 12]
+    /// Points of the winners from each source, and the winners who had any (R-MWIN-1).
+    points: [u64; 9] = [0; 9]
+    winners: [u64; 9] = [0; 9]
+    /// Games that ended after the raid had gone home, and those that only R-MWIN-3 ended: the winner had fewer than 13.
+    home: u64 = 0
+    lowered: u64 = 0
 }
 
 fn answer_size(view: engine.SeatView) -> (u64, u64) {
@@ -71,36 +79,31 @@ fn answer_size(view: engine.SeatView) -> (u64, u64) {
     (w.len(), count)
 }
 
-/// The same place with the action cards that have the most targets, all to play, and 5 cards of each kind.
+/// The same place with the edicts that have the most targets, every quarter open, a banner to march and 5 cards of each
+/// kind.
 fn walls_rich(view: engine.SeatView, mine: engine.MurallasView) -> engine.SeatView {
     let rich = view.clone()
-    let actions = engine.MURALLAS_NO_ACTIONS
-    for card in [engine.MurallasActionCard.NewRoute, .ForcedBarter, .Levy, .Masons] { actions.by[card.index()] = 1 }
-    rich.own.expansion = .Some(.Murallas(actions))
     rich.own.resources = engine.ResourceCounts { by: [5; 8] }
     let part = mine.clone()
     part.turn = engine.MURALLAS_NEW_TURN
+    part.board.by = [.GoodSeam, .TownFeast, .Levy]
     rich.public.expansion = .Some(.Murallas(part))
     rich
 }
 
-const SOURCES: [str; 6] = ["settlements", "cities", "ruins", "landmarks", "laurels", "road"]
-const KINDS: [str; 12] = ["improve", "wall", "repair", "recruit", "promote", "rally", "march", "chase", "yield", "retreat", "play", "sell"]
+const SOURCES: [str; 9] = ["settlements", "cities", "ruins", "thriving", "landmarks", "laurels", "road", "army", "cards"]
+const KINDS: [str; 8] = ["make", "quarter", "landmark", "wall", "repair", "recruit", "march", "proclaim"]
 
 fn walls_kind(move_: engine.MurallasMove) -> u64 {
     match move_ {
-        .Improve { .. } => 0
-        .BuildWall { .. } => 1
-        .Repair { .. } => 2
-        .Recruit { .. } => 3
-        .Promote { .. } => 4
-        .Rally { .. } => 5
+        .Make { .. } => 0
+        .OpenQuarter { .. } => 1
+        .BuildLandmark { .. } => 2
+        .BuildWall { .. } => 3
+        .Repair { .. } => 4
+        .Recruit { .. } => 5
         .March { .. } => 6
-        .ChaseRobber { .. } => 7
-        .YieldCity { .. } => 8
-        .Retreat { .. } => 9
-        .PlayAction { .. } => 10
-        .SellAction { .. } => 11
+        .Proclaim { .. } => 7
     }
 }
 
@@ -108,33 +111,51 @@ fn walls_move(mut walls: Walls, move_: engine.Move) {
     let .Expansion { move_: outer } = move_ else { return }
     let .Murallas { move_: one } = outer else { return }
     walls.moves[walls_kind(one)] += 1
-    if one is .PlayAction { action } { walls.cards[action.card().index()] += 1 }
+    if one is .Proclaim { edict } { walls.edicts[edict.card().index()] += 1 }
 }
 
-/// Counts an attack from its events.
-fn walls_events(mut walls: Walls, log: engine.Log, seats: u8) {
+/// Counts an attack from its events. `before`: the state in which it came.
+fn walls_events(mut walls: Walls, before: engine.State, log: engine.Log) {
+    let .Some(mine) = before.murallas() else { return }
+    let seats = before.seats()
     let all = log.deliveries(seats)
     let .Spectator { events } = all[seats] else { return }
+    let owner: u8 = 0
     for event in events {
         let .Expansion { event: outer } = event else { continue }
         let .Murallas { event: one } = outer else { continue }
-        if one is .RaidAttacked { held, .. } {
-            walls.attacks += 1
-            if held { walls.held += 1 }
+        match one {
+            .CampaignStarted { .. } | .RaidEnded { .. } => walls.campaigns += 1
+            .RaidAttacked { seat, corner, held, .. } => {
+                owner = seat
+                walls.attacks += 1
+                if held { walls.held += 1 }
+                let ground = engine.corner_hexes(engine.frame_of(before.buildings.len()), corner)
+                walls.helping += [banner for banner in mine.banners if ground.has(banner.hex) && banner.seat != seat].len()
+            }
+            .LaurelWon { seat } => if seat == owner { walls.owners += 1 } else { walls.helpers += 1 }
+            _ => {}
         }
-        if one is .LaurelWon { .. } { walls.laurels += 1 }
     }
 }
 
 fn walls_winner(mut walls: Walls, state: engine.State, mine: engine.MurallasState, seat: u8) {
     let on = engine.pieces_on_board(state.buildings, state.roads, seat)
-    let standing = engine.murallas_standing(state.buildings, mine.ruins, seat).len()
+    let standing = engine.murallas_standing(state.buildings, mine.ruins, seat)
     let laurels = mine.laurels[seat].to_u64()
-    let extra = engine.murallas_points(mine, seat).to_u64() - laurels
-    let points: [u64; 6] = [on.settlements.to_u64(), standing * 2, on.cities.to_u64() - standing, extra, laurels, if state.longest_road == .Some(seat) { 2 } else { 0 }]
-    for i in 0..6u64 {
+    let thriving = [corner for corner in standing if engine.murallas_quarters_in(mine.quarters, corner) == 3].len()
+    let landmarks = engine.murallas_points(state, mine, seat).to_u64() - laurels - thriving
+    let points: [u64; 9] = [
+        on.settlements.to_u64(), standing.len() * 2, on.cities.to_u64() - standing.len(), thriving, landmarks, laurels
+        if state.longest_road == .Some(seat) { 2 } else { 0 }, if state.largest_army == .Some(seat) { 2 } else { 0 }, state.victory_point_cards(seat).to_u64()
+    ]
+    for i in 0..9u64 {
         walls.points[i] += points[i]
         if points[i] > 0 { walls.winners[i] += 1 }
+    }
+    if mine.raid.campaign > engine.MURALLAS_CAMPAIGNS {
+        walls.home += 1
+        if state.points(seat) < engine.MURALLAS_POINTS_TO_WIN { walls.lowered += 1 }
     }
 }
 
@@ -278,7 +299,7 @@ fn play(letters: [u8], choice: Option<engine.ExpansionChoice>, trial: engine.Bot
         let step = engine.Step { state: state.clone(), seat: one.0, chance: engine.Chance.new(dice.bytes(engine.expansion_entropy_move(choice))), log: engine.Log.new() }
         step.run(one.1)
         walls_move(mut tally.walls, one.1)
-        if one.1 == .RollDice && choice == .Some(.Murallas) { walls_events(mut tally.walls, step.log, seats.to_u8()) }
+        if one.1 is .RollDice | .EndTurn { walls_events(mut tally.walls, state, step.log) }
         if show && one.1 == .RollDice {
             if step.state.phase is .Main { dice: d, .. } { std.sys.Stdio.eprintln("    rolled ${d[0] + d[1]}; points ${show_points(step.state)}") } else { std.sys.Stdio.eprintln("    rolled 7") }
         }
@@ -309,6 +330,7 @@ fn play(letters: [u8], choice: Option<engine.ExpansionChoice>, trial: engine.Bot
     tally.extra_won += engine.expansion_points(state, last.active).to_u64()
     for seat in 0..seats.to_u8() { tally.extra_all += engine.expansion_points(state, seat).to_u64() }
     if last.first == last.active { tally.first += 1 }
+    tally.places[(last.active.to_u64() + seats - last.first.to_u64()) % seats] += 1
     for seat in 0..seats {
         let i = letter_index(letters[(seat + shift) % seats])
         tally.levels[i].games += 1
@@ -433,13 +455,16 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
         if murallas {
             let walls = tally.walls
             let all = std.num.max(tally.games, 1)
-            std.sys.Stdio.write_out("attacks x10 each game ${walls.attacks * 10 / all}, held ${walls.held * 100 / std.num.max(walls.attacks, 1)}%, laurels ${walls.laurels}\n")?
+            let attacks = std.num.max(walls.attacks, 1)
+            std.sys.Stdio.write_out("each game x10: campaigns ${walls.campaigns * 10 / all} attacks ${walls.attacks * 10 / all} | held ${walls.held * 100 / attacks}%, laurels x10 for owners ${walls.owners * 10 / all} for helpers ${walls.helpers * 10 / all}, helpers' banners x100 each attack ${walls.helping * 100 / attacks} | ended with the raid at home ${walls.home}, under 13 points ${walls.lowered}\n")?
             let text = "winners with points of a source, and points x10 on average:"
-            for i in 0..6u64 { text.push(" ${SOURCES[i]} ${walls.winners[i] * 100 / all}% ${walls.points[i] * 10 / all},") }
+            for i in 0..9u64 { text.push(" ${SOURCES[i]} ${walls.winners[i] * 100 / all}% ${walls.points[i] * 10 / all},") }
+            text.push("\nwins by place from the first player:")
+            for i in 0..letters.len() { text.push(" ${tally.places[i]}") }
             text.push(" | moves x10 each game:")
-            for i in 0..12u64 { text.push(" ${KINDS[i]} ${walls.moves[i] * 10 / all}") }
-            text.push(" | cards x10:")
-            for card in engine.MURALLAS_ACTION_CARD_ALL { text.push(" ${card.code()} ${walls.cards[card.index()] * 10 / all}") }
+            for i in 0..8u64 { text.push(" ${KINDS[i]} ${walls.moves[i] * 10 / all}") }
+            text.push(" | edicts x10:")
+            for card in engine.MURALLAS_CARD_ALL { text.push(" ${card.code()} ${walls.edicts[card.index()] * 10 / all}") }
             std.sys.Stdio.write_out("$text\n")?
         }
         if sizes { std.sys.Stdio.write_out("longest answer of engine_legal ${tally.legal.0} bytes, ${tally.legal.1} moves | richest hands ${tally.legal_rich.0} bytes, ${tally.legal_rich.1} moves, ${tally.legal_over} of ${tally.legal_seen} over 64 KB\n")? }

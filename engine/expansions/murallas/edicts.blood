@@ -1,0 +1,242 @@
+/// The public board of edicts (R-EDICT) and what each does (R-CARD).
+namespace engine
+
+/// Copies of each edict (R-MUR-5).
+pub const MURALLAS_COPIES: u8 = 3
+/// Edicts of each kind (R-MUR-5).
+const MURALLAS_EACH_KIND: u8 = 4
+/// R-CARD-9.
+const MURALLAS_BELL_MARCHES: u8 = 3
+/// Between moves the raid is never past this day (R-CARD-12, INV-M5).
+pub const MURALLAS_LAST_DAY: u8 = 5
+
+/// Four edicts of each kind follow each other in `MurallasCard`.
+pub fn MurallasCard.kind(card: MurallasCard) -> MurallasQuarter { MURALLAS_QUARTER_ALL[card.index() / MURALLAS_EACH_KIND] }
+
+pub fn MurallasEdict.card(edict: MurallasEdict) -> MurallasCard {
+    match edict {
+        .RoadCrew => .RoadCrew
+        .Masons => .Masons
+        .GoodSeam { .. } => .GoodSeam
+        .FullKilns => .FullKilns
+        .MarketDay => .MarketDay
+        .Toll => .Toll
+        .TownFeast { .. } => .TownFeast
+        .Caravan => .Caravan
+        .AlarmBell => .AlarmBell
+        .Levy { .. } => .Levy
+        .Ambush => .Ambush
+        .Scouts { .. } => .Scouts
+    }
+}
+
+/// The edict with everything it might need, ascending by each field.
+pub fn murallas_edicts_of(card: MurallasCard, hexes: u8) -> Vec<MurallasEdict> {
+    match card {
+        .RoadCrew => [.RoadCrew]
+        .Masons => [.Masons]
+        .GoodSeam => [.GoodSeam(hex) for hex in 0..hexes]
+        .FullKilns => [.FullKilns]
+        .MarketDay => [.MarketDay]
+        .Toll => [.Toll]
+        .TownFeast => [.TownFeast([.Tile, .Tile]), .TownFeast([.Tile, .Ale]), .TownFeast([.Tile, .Steel]), .TownFeast([.Ale, .Ale]), .TownFeast([.Ale, .Steel]), .TownFeast([.Steel, .Steel])]
+        .Caravan => [.Caravan]
+        .AlarmBell => [.AlarmBell]
+        .Levy => [.Levy(hex) for hex in 0..hexes]
+        .Ambush => [.Ambush]
+        .Scouts => [.Scouts { way: .Back, days: 1 }, .Scouts { way: .Back, days: 2 }, .Scouts { way: .Forward, days: 1 }, .Scouts { way: .Forward, days: 2 }]
+    }
+}
+
+// ---- The board ----
+
+/// Another edict of this kind, each copy that is not among the proclaimed ones equally likely (R-EDICT-3, O-MRAND-3).
+/// The caller has put the open one of the kind there. With none left, all of the kind go back first.
+pub fn murallas_drawn(mut proclaimed: MurallasCardCounts, kind: MurallasQuarter, mut chance: Chance) -> MurallasCard {
+    let first = kind.index() * MURALLAS_EACH_KIND
+    let left = murallas_left(proclaimed, first)
+    if left == [0; 4] {
+        for i in 0..MURALLAS_EACH_KIND { proclaimed.by[first + i] = 0 }
+        left = murallas_left(proclaimed, first)
+    }
+    let n = chance.draw((left[0] + left[1] + left[2] + left[3]).to_u32())
+    for i in 0..MURALLAS_EACH_KIND {
+        if n < left[i].to_u32() { return MURALLAS_CARD_ALL[first + i] }
+        n -= left[i].to_u32()
+    }
+    assert false
+    MURALLAS_CARD_ALL[first]
+}
+
+/// The copies of the four edicts from `first` on that can be drawn.
+priv fn murallas_left(proclaimed: MurallasCardCounts, first: u8) -> [u8; 4] {
+    let left: [u8; 4] = [0; 4]
+    for i in 0..MURALLAS_EACH_KIND { left[i] = MURALLAS_COPIES - proclaimed.by[first + i] }
+    left
+}
+
+/// Puts the open edicts of these kinds away and opens others in their place, in this order.
+pub fn murallas_reopen(mut s: Step, kinds: [MurallasQuarter]) {
+    let .Some(mine) = s.state.murallas() else { return }
+    for kind in kinds { mine.proclaimed.by[mine.board.by[kind.index()].index()] += 1 }
+    for kind in kinds {
+        let card = murallas_drawn(mut mine.proclaimed, kind, mut s.chance)
+        mine.board.by[kind.index()] = card
+        murallas_tell(mut s, .EdictOpened(card))
+    }
+    s.state.set_murallas(mine)
+}
+
+// ---- What an edict needs ----
+
+/// What the buildings of the seat on a hex yield, the roll aside (R-CARD-3). Nothing without a number or a building.
+pub fn murallas_seam(board: Board, buildings: [Option<Building>], ruins: Vec<u8>, seat: u8, hex: u8) -> ResourceCounts {
+    let cards = NO_CARDS
+    let .Land { terrain, .. } = board.hexes[hex] else { return cards }
+    for corner in hex_corners(frame_of(buildings.len()), hex) {
+        if buildings[corner] is .Some(building) && building.seat == seat { cards.by[terrain.resource().index()] += if murallas_stands(buildings, ruins, seat, corner) { 2 } else { 1 } }
+    }
+    cards
+}
+
+/// 1 resource of each kind of terrain that the standing cities of the seat touch (R-CARD-8).
+pub fn murallas_caravan(board: Board, buildings: [Option<Building>], ruins: Vec<u8>, seat: u8) -> ResourceCounts {
+    let cards = NO_CARDS
+    for corner in murallas_standing(buildings, ruins, seat) {
+        let kinds = murallas_terrains(board, corner)
+        for i in 0..5u64 { cards.by[i] = std.num.max(cards.by[i], kinds.by[i]) }
+    }
+    cards
+}
+
+/// Opponents with a building on a hex with a banner of the seat, clockwise from it (R-CARD-6).
+pub fn murallas_tolled(buildings: [Option<Building>], banners: Vec<MurallasBanner>, seat: u8, seats: u8) -> Vec<u8> {
+    let found: [bool; 6] = [false; 6]
+    for one in banners {
+        if one.seat != seat { continue }
+        for corner in hex_corners(frame_of(buildings.len()), one.hex) {
+            if buildings[corner] is .Some(building) && building.seat != seat { found[building.seat] = true }
+        }
+    }
+    [other for other in murallas_others(seat, seats) if found[other]]
+}
+
+/// The opponents, clockwise from the seat.
+pub fn murallas_others(seat: u8, seats: u8) -> Vec<u8> { [(seat + i) % seats for i in 1..seats] }
+
+/// Whether everybody sees that the supply has none of all these (R-EDICT-5).
+priv fn murallas_supply_lacks(all: PublicView, cards: ResourceCounts) -> bool {
+    for i in 0..8u64 {
+        if cards.by[i] > 0 && all.supply.by[i] != .None { return false }
+    }
+    true
+}
+
+/// The rule that forbids the edict with this target, or for doing nothing: the second table of contracts/engine.md.
+priv fn murallas_edict_broken(view: SeatView, all: MurallasView, edict: MurallasEdict) -> Option<str> {
+    let board = view.public.board
+    let buildings = view.public.buildings
+    let seat = view.seat
+    let idle = match edict {
+        .RoadCrew => all.turn.road_crew || view.public.players[seat].roads_left == 0
+        .Masons => {
+            let full = true
+            for corner in murallas_standing(buildings, all.ruins, seat) { full = full && murallas_quarters_in(all.quarters, corner) == 3 }
+            all.turn.masons || full
+        }
+        .GoodSeam { hex } => {
+            let cards = murallas_seam(board, buildings, all.ruins, seat, hex)
+            if cards.is_empty() || view.public.robber == hex { return broken(true, "R-CARD-3") }
+            murallas_supply_lacks(view.public, cards)
+        }
+        .FullKilns => all.turn.worked.is_empty()
+        .MarketDay => all.turn.market_day
+        .Toll => {
+            let nobody = true
+            for other in murallas_tolled(buildings, all.banners, seat, view.public.players.len().to_u8()) { nobody = nobody && view.public.players[other].resource_cards == 0 }
+            nobody
+        }
+        // The ale that pays for it is in the supply then.
+        .TownFeast { cards } => cards[0] != .Ale && cards[1] != .Ale && murallas_supply_lacks(view.public, murallas_feast(cards))
+        .Caravan => murallas_supply_lacks(view.public, murallas_caravan(board, buildings, all.ruins, seat))
+        .AlarmBell => murallas_banners_of(all.banners, seat) == 0
+        .Levy { hex } => {
+            let own = false
+            for corner in hex_corners(frame_of(buildings.len()), hex) { own = own || (buildings[corner] is .Some(building) && building.seat == seat) }
+            if !own { return broken(true, "R-CARD-10") }
+            return broken(!murallas_is_free(view.public, all.banners, seat, hex), "R-BAN-1")
+        }
+        // Without a target it has gone home, or passes by.
+        .Ambush => all.raid.ambushed || all.raid.target.is_none()
+        .Scouts { way, .. } => all.raid.scouted || all.raid.campaign > MURALLAS_CAMPAIGNS || all.raid.day == if way == .Back { 0 } else { MURALLAS_LAST_DAY }
+    }
+    broken(idle, "R-EDICT-5")
+}
+
+/// The reserve for `levy`, whether the edict lies open and may be proclaimed, its target and the good (R-EDICT-1,
+/// R-EDICT-2, R-EDICT-5).
+pub fn murallas_proclaim_check(view: SeatView, all: MurallasView, edict: MurallasEdict) -> Checks {
+    let kind = edict.card().kind()
+    let allowed = false
+    for corner in murallas_standing(view.public.buildings, all.ruins, view.seat) { allowed = allowed || murallas_has(all.quarters, corner, kind) }
+    Checks {
+        nothing_left: broken(edict is .Levy { .. } && murallas_banners_of(all.banners, view.seat) >= MURALLAS_BANNERS, "R-MUR-4")
+        card_not_playable: if all.board.by[kind.index()] != edict.card() { broken(true, "R-EDICT-1") } else { broken(all.turn.proclaimed || !allowed, "R-EDICT-2") }
+        illegal_target: murallas_edict_broken(view, all, edict)
+        not_enough_cards: broken(view.own.resources.of(kind.good().card()) == 0, "R-EDICT-2")
+    }
+}
+
+// ---- What an edict does ----
+
+/// Pays, does what the edict says, and opens another one of its kind (R-EDICT-2, R-EDICT-3).
+pub fn murallas_proclaim(mut s: Step, edict: MurallasEdict) {
+    let .Some(mine) = s.state.murallas() else { return }
+    let kind = edict.card().kind()
+    s.state.pay(s.seat, cards_of(kind.good().card(), 1))
+    murallas_tell(mut s, .EdictProclaimed { seat: s.seat, edict })
+    mine.turn.proclaimed = true
+    match edict {
+        .RoadCrew => mine.turn.road_crew = true
+        .Masons => mine.turn.masons = true
+        .FullKilns => mine.turn.worked = []
+        .MarketDay => mine.turn.market_day = true
+        .AlarmBell => mine.turn.free_marches = MURALLAS_BELL_MARCHES
+        .Ambush => mine.raid.ambushed = true
+        .Scouts { way, days } => {
+            let origin = mine.raid.day
+            mine.raid.day = if way == .Back { origin - std.num.min(origin, days) } else { std.num.min(origin + days, MURALLAS_LAST_DAY) }
+            mine.raid.scouted = true
+            murallas_tell(mut s, .RaidMoved { origin, day: mine.raid.day })
+        }
+        _ => {}
+    }
+    s.state.set_murallas(mine.clone())
+    match edict {
+        .GoodSeam { hex } => murallas_take(mut s, s.seat, murallas_seam(s.state.board, s.state.buildings, mine.ruins, s.seat, hex))
+        .Caravan => murallas_take(mut s, s.seat, murallas_caravan(s.state.board, s.state.buildings, mine.ruins, s.seat))
+        .TownFeast { cards } => {
+            murallas_take(mut s, s.seat, murallas_feast(cards))
+            for other in murallas_others(s.seat, s.state.seats()) {
+                if !murallas_standing(s.state.buildings, mine.ruins, other).is_empty() { murallas_take(mut s, other, cards_of(.Ale, 1)) }
+            }
+        }
+        .Toll => for other in murallas_tolled(s.state.buildings, mine.banners, s.seat, s.state.seats()) {
+            if !s.state.players[other].resources.is_empty() { robber_take(mut s, other) }
+        }
+        .Levy { hex } => murallas_raise_banner(mut s, hex)
+        _ => {}
+    }
+    murallas_reopen(mut s, [kind])
+}
+
+pub fn murallas_feast(cards: [Good; 2]) -> ResourceCounts { cards_of(cards[0].card(), 1).plus(cards_of(cards[1].card(), 1)) }
+
+/// Cards from the supply, as far as it goes (R-EDICT-6).
+priv fn murallas_take(mut s: Step, seat: u8, wanted: ResourceCounts) {
+    let cards = NO_CARDS
+    for i in 0..8u64 { cards.by[i] = std.num.min(wanted.by[i], s.state.supply.by[i]) }
+    if cards.is_empty() { return }
+    s.state.receive(seat, cards)
+    murallas_tell(mut s, .CardsTaken { seat, cards })
+}

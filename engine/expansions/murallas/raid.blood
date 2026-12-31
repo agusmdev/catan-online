@@ -1,113 +1,120 @@
-/// The raid (R-RAID).
+/// The raid: its days, whom it names, and what an attack does (R-RAID).
 namespace engine
 
-/// Earlier attacks add this much to the strength at most (R-RAID-2).
-const MURALLAS_MOST_ATTACKS: u32 = 3
+/// After this many the raid goes home for good (R-RAID-8).
+pub const MURALLAS_CAMPAIGNS: u8 = 9
 /// R-RAID-1.
 const MURALLAS_ATTACK_DAY: u8 = 6
-/// R-RAID-5.
-pub const MURALLAS_MOST_LAURELS: u8 = 3
 
-/// The strength of the raid if it attacked now (R-RAID-2).
-pub fn murallas_strength(state: State, mine: MurallasState) -> u8 {
-    let cities: u8 = 0
-    for seat in 0..state.seats() { cities += murallas_standing(state.buildings, mine.ruins, seat).len().to_u8() }
-    cities + std.num.min(mine.raid.attacks, MURALLAS_MOST_ATTACKS).to_u8()
+/// The strength of an attack now (R-RAID-4).
+pub fn murallas_strength(raid: MurallasRaid) -> u8 {
+    let strength = std.num.min(2 + raid.attacks, 7)
+    if raid.ambushed { std.num.max(strength, 3) - 2 } else { strength }
 }
 
-/// What each player adds to the defence now: the ranks of the ready banners and the walls (R-RAID-3).
-pub fn murallas_shares(state: State, mine: MurallasState) -> Vec<u8> {
-    let shares: Vec<u8> = []
-    for seat in 0..state.seats() {
-        let share = murallas_walls_of(state.buildings, mine.walls, seat)
-        for one in mine.banners {
-            if one.seat == seat && one.ready { share += one.rank }
-        }
-        shares.push(share)
+/// What defends a city: its wall, its `watch` and the ranks of all banners on its ground, or with `only` those of that seat
+/// (R-RAID-5, R-RAID-6).
+pub fn murallas_defence(frame: Frame, walls: Vec<u8>, quarters: MurallasQuarters, banners: Vec<MurallasBanner>, corner: u8, only: Option<u8> = .None) -> u32 {
+    let sum: u32 = (if walls.contains(corner) { 2 } else { 0 }) + (if murallas_has(quarters, corner, .Watch) { 1 } else { 0 })
+    let ground = corner_hexes(frame, corner)
+    for one in banners {
+        if ground.has(one.hex) && (only.is_none() || only == .Some(one.seat)) { sum += one.rank.to_u32() }
     }
-    shares
+    sum
 }
 
-/// The seats from the active player on, clockwise.
-pub fn murallas_clockwise(active: u8, seats: u8) -> Vec<u8> { [(active + i) % seats for i in 0..seats] }
-
-/// Moves the raid forward, and it attacks on day 6 (R-RAID-1). True if somebody has to choose what it sacks. Only the
-/// event die calls it: `scouts` never reach day 6 (R-CARD-14).
-pub fn murallas_advance(mut s: Step, turn: Turn, dice: [u8; 2], days: u8) -> bool {
-    let .Some(mine) = s.state.murallas() else { return false }
-    let origin = mine.raid.day
-    let day = std.num.min(origin + days, MURALLAS_ATTACK_DAY)
-    s.log.tell(.Expansion(.Murallas(.RaidMoved { origin, day })))
-    if day < MURALLAS_ATTACK_DAY {
-        mine.raid.day = day
-        s.state.set_murallas(mine)
-        return false
-    }
-    let strength = murallas_strength(s.state, mine)
-    let shares = murallas_shares(s.state, mine)
-    let defence: u8 = 0
-    for share in shares { defence += share }
-    // Whatever follows, the attack itself is over (R-RAID-9).
-    mine.raid = MurallasRaid { day: 0, attacks: mine.raid.attacks + 1 }
-    mine.banners = [MurallasBanner { ready: false, ..one } for one in mine.banners]
-    s.state.set_murallas(mine)
-    let held = defence >= strength
-    s.log.tell(.Expansion(.Murallas(.RaidAttacked { strength, shares: shares.clone(), held })))
-    if held {
-        murallas_reward(mut s, turn.active, shares)
-        return false
-    }
-    let pending = murallas_sacks(mut s, turn.active, shares)
-    if pending.is_empty() { return false }
-    s.state.phase = .Expansion { turn, phase: .Murallas(.Sack { dice, pending }) }
-    true
-}
-
-/// The laurel, or a card of each good for each of the best (R-RAID-5, R-RAID-6).
-priv fn murallas_reward(mut s: Step, active: u8, shares: Vec<u8>) {
-    let most: u8 = 0
-    for share in shares { most = std.num.max(most, share) }
-    if most == 0 { return }
-    let best = [seat for seat in murallas_clockwise(active, s.state.seats()) if shares[seat] == most]
+/// The raid moves 1 day, and on day 6 its campaign ends (R-RAID-2, R-RAID-3). Once home it stays there.
+pub fn murallas_day(mut s: Step) {
     let .Some(mine) = s.state.murallas() else { return }
-    if best.len() == 1 && mine.laurels[best[0]] < MURALLAS_MOST_LAURELS {
-        mine.laurels[best[0]] += 1
-        s.state.set_murallas(mine)
-        return s.log.tell(.Expansion(.Murallas(.LaurelWon { seat: best[0] })))
+    if mine.raid.campaign > MURALLAS_CAMPAIGNS { return }
+    let origin = mine.raid.day
+    murallas_tell(mut s, .RaidMoved { origin, day: origin + 1 })
+    if origin + 1 < MURALLAS_ATTACK_DAY {
+        mine.raid.day = origin + 1
+        return s.state.set_murallas(mine)
     }
-    for seat in best { murallas_take(mut s, seat, ResourceCounts { by: [0, 0, 0, 0, 0, 1, 1, 1] }) }
+    let attacked = mine.raid.target
+    if attacked is .Some(corner) { murallas_attack(mut s, corner) }
+    murallas_reopen(mut s, MURALLAS_QUARTER_ALL)
+    murallas_next_campaign(mut s, attacked)
 }
 
-/// Sacks each player with the smallest share among those with a standing city (R-RAID-7). Who has only one has nothing
-/// to choose. The others are the answer, ascending (R-RAID-8).
-priv fn murallas_sacks(mut s: Step, active: u8, shares: Vec<u8>) -> Vec<u8> {
-    let .Some(mine) = s.state.murallas() else { return [] }
-    let cities = [murallas_standing(s.state.buildings, mine.ruins, seat) for seat in 0..s.state.seats()]
-    let least: u8 = 255
-    for seat in 0..s.state.seats() {
-        if !cities[seat].is_empty() { least = std.num.min(least, shares[seat]) }
+/// The city holds or falls (R-RAID-5 to R-RAID-7).
+priv fn murallas_attack(mut s: Step, corner: u8) {
+    let .Some(mine) = s.state.murallas() else { return }
+    let .Some(Building { seat: owner, .. }) = s.state.buildings[corner] else { return }
+    let frame = frame_of(s.state.buildings.len())
+    let strength = murallas_strength(mine.raid)
+    let defence = murallas_defence(frame, mine.walls, mine.quarters, mine.banners, corner)
+    let held = defence >= strength.to_u32()
+    murallas_tell(mut s, .RaidAttacked { seat: owner, corner, strength, defence, held })
+    mine.raid.attacks += 1
+    let ground = corner_hexes(frame, corner)
+    if held {
+        let winner = murallas_saviour(s.state, mine, owner, corner, strength)
+        mine.laurels[winner] += 1
+        murallas_tell(mut s, .LaurelWon(winner))
+        for i in 0..mine.banners.len() {
+            let one = mine.banners[i]
+            if !ground.has(one.hex) || one.rank >= MURALLAS_TOP_RANK { continue }
+            mine.banners[i].rank = one.rank + 1
+            murallas_tell(mut s, .BannerRose { seat: one.seat, hex: one.hex, rank: one.rank + 1 })
+        }
+    } else {
+        mine.ruins = murallas_with(mine.ruins, corner)
+        mine.walls = [one for one in mine.walls if one != corner]
+        murallas_tell(mut s, .CityRuined { seat: owner, corner })
+        for one in mine.banners {
+            if ground.has(one.hex) { murallas_tell(mut s, .BannerLost { seat: one.seat, hex: one.hex }) }
+        }
+        mine.banners = [one for one in mine.banners if !ground.has(one.hex)]
     }
-    let pending: Vec<u8> = []
-    for seat in murallas_clockwise(active, s.state.seats()) {
-        if cities[seat].is_empty() || shares[seat] != least { continue }
-        if cities[seat].len() == 1 { murallas_sack(mut s, seat, cities[seat][0]) } else { pending.push(seat) }
-    }
-    pending.sort()
-    pending
+    s.state.set_murallas(mine)
 }
 
-/// A standing city of the seat (R-RAID-8).
-pub fn murallas_yield_city_check(view: SeatView, all: MurallasView, corner: u8) -> Checks {
-    Checks { illegal_target: broken(!murallas_standing(view.public.buildings, all.ruins, view.seat).contains(corner), "R-RAID-8") }
+/// Who takes the laurel of a city that held: its owner if that was enough, or else the opponent with the most ranks on its
+/// ground, the first clockwise among equals (R-RAID-6).
+priv fn murallas_saviour(state: State, mine: MurallasState, owner: u8, corner: u8, strength: u8) -> u8 {
+    let frame = frame_of(state.buildings.len())
+    if murallas_defence(frame, mine.walls, mine.quarters, mine.banners, corner, .Some(owner)) >= strength.to_u32() { return owner }
+    let best = owner
+    let most: u32 = 0
+    for seat in murallas_others(owner, state.seats()) {
+        // Without wall and `watch`, which are the same for everybody.
+        let ranks = murallas_defence(frame, [], MurallasQuarters { by: [[], [], []] }, mine.banners, corner, .Some(seat))
+        if ranks > most {
+            most = ranks
+            best = seat
+        }
+    }
+    best
 }
 
-/// The wall is lost, or the city becomes a ruin. After the last choice the two dice count.
-pub fn murallas_yield_city(mut s: Step, corner: u8) {
-    let .Expansion { turn, phase } = s.state.phase else { return }
-    let .Murallas { phase: one } = phase else { return }
-    let .Sack { dice, pending } = one else { return }
-    murallas_sack(mut s, s.seat, corner)
-    let left = [seat for seat in pending if seat != s.seat]
-    if left.is_empty() { return production_resolve(mut s, turn, dice) }
-    s.state.phase = .Expansion { turn, phase: .Murallas(.Sack { dice, pending: left }) }
+/// The next campaign and its target, or the end of the raid after the ninth (R-RAID-8).
+priv fn murallas_next_campaign(mut s: Step, attacked: Option<u8>) {
+    let .Some(mine) = s.state.murallas() else { return }
+    let campaign = mine.raid.campaign + 1
+    let target: Option<u8> = if campaign > MURALLAS_CAMPAIGNS { .None } else { murallas_named(s.state, mine, attacked) }
+    mine.raid = MurallasRaid { campaign, day: 0, attacks: mine.raid.attacks, target, ambushed: false, scouted: false }
+    s.state.set_murallas(mine.clone())
+    if campaign > MURALLAS_CAMPAIGNS { return murallas_tell(mut s, .RaidEnded(murallas_points_to_win(s.state, mine).to_u8())) }
+    murallas_tell(mut s, .CampaignStarted { campaign, target })
+}
+
+/// The standing city with the most splendour, then of the player with the most public points, then on the lowest corner. The
+/// one just attacked only if no other stands (R-RAID-8).
+priv fn murallas_named(state: State, mine: MurallasState, attacked: Option<u8>) -> Option<u8> {
+    let best: u32 = 0
+    let named: Option<u8> = .None
+    for corner in 0..state.buildings.len().to_u8() {
+        let .Some(building) = state.buildings[corner] else { continue }
+        if building.piece != .City || mine.ruins.contains(corner) || attacked == .Some(corner) { continue }
+        // Nobody comes to 256 points.
+        let worth = murallas_splendour(mine.quarters, mine.landmarks, corner).to_u32() * 256 + state.public_points(building.seat)
+        if named.is_none() || worth > best {
+            best = worth
+            named = .Some(corner)
+        }
+    }
+    if named.is_none() && attacked is .Some(corner) && !mine.ruins.contains(corner) { attacked } else { named }
 }

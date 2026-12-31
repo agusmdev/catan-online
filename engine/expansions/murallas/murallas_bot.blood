@@ -1,504 +1,483 @@
 /// The bot of Murallas. The planner of the base bot decides what to pay for with resources: it gets goals of ours for
-/// repairs, walls and banners beside its own. What is here spends goods, plays and sells action cards, and answers in the
-/// phases of the expansion.
+/// repairs, walls, banners and marches beside its own. What is here makes goods and spends them on quarters, landmarks
+/// and edicts.
 ///
-/// A turn still ends: every move here spends cards or an action card, uses up a banner for the turn, or trades for more
-/// than it gives.
+/// One question decides everything about the raid: what would its attack bring the bot, in thousandths of a point, if it
+/// came now? A banner, a wall or an edict is worth what it changes in the answer.
+///
+/// A turn still ends: every move here spends cards, or the one edict of the turn, or one of its free marches.
 namespace engine
 
-/// What the next level is worth without a landmark, by level, in thousandths of a point.
-const MURALLAS_BOT_LEVEL: [i64; 4] = [250, 600, 500, 500]
-/// Two points (R-MARK-1).
-const MURALLAS_BOT_LANDMARK: i64 = 2000
 /// How much the attack to come matters on each day, in percent.
-const MURALLAS_BOT_URGENCY: [i64; 6] = [45, 50, 60, 75, 90, 100]
-/// From so many cards on a bot protects its hand.
-const MURALLAS_BOT_RICH: u8 = 6
-/// After so many turns for each player the board is full, and the longest road is worth a long way.
-const MURALLAS_BOT_LATE: u32 = 30
+const MURALLAS_BOT_URGENCY: [i64; 6] = [35, 45, 60, 80, 95, 100]
+/// What a good is worth that no project asks for, up to MURALLAS_BOT_SPARE of them: it pays for an edict.
+const MURALLAS_BOT_GOOD: i64 = 60
+const MURALLAS_BOT_SPARE: u8 = 2
+/// Taking a point from an opponent is worth this much of one, in percent.
+const MURALLAS_BOT_SPITE: i64 = 12
+/// Gains under this are noise, for which nobody marches.
+const MURALLAS_BOT_NOISE: i64 = 150
+/// More marches than this for one banner take too long.
+const MURALLAS_BOT_FAR: u8 = 3
+
+/// A quarter or a landmark, and the goods for it.
+@derive(Copy)
+priv struct MurallasProject {
+    move_: MurallasMove
+    cost: ResourceCounts
+    value: i64
+}
 
 /// The move of a bot, where that of the base game does not know better.
 pub fn murallas_bot(view: SeatView, all: MurallasView, style: BotStyle) -> Option<Move> {
-    match view.public.phase {
-        .Expansion { phase, .. } => {
-            let .Murallas { phase: one } = phase else { return .None }
-            .Some(.Expansion(.Murallas(if one is .Sack { .. } { .YieldCity(murallas_bot_yield(view, all)) } else { .Retreat(murallas_bot_retreat(view)) })))
-        }
-        .Main { turn, trade, .. } => {
-            // Any other move would close what is open between players (O-TRADE-7).
-            if trade.offer.is_some() || !trade.proposals.is_empty() { return .None }
-            murallas_bot_main(view, all, style, turn, trade)
-        }
-        _ => .None
-    }
+    let .Main { turn, trade, .. } = view.public.phase else { return .None }
+    // Any other move would close what is open between players (O-TRADE-7).
+    if trade.offer.is_some() || !trade.proposals.is_empty() { return .None }
+    let b = bot_sight(view, style)
+    if murallas_bot_build(b, view, all) is .Some(move_) { return .Some(murallas_bot_wrap(move_)) }
+    let goals = bot_goals(b, view)
+    if murallas_bot_make(b, view, all, goals) is .Some(move_) { return .Some(murallas_bot_wrap(move_)) }
+    // A beginner overlooks the board in some turns.
+    if (!style.beginner || bot_mood(b, 92) < 60) && murallas_bot_edict(b, view, all, goals) is .Some(edict) { return .Some(murallas_bot_wrap(.Proclaim(edict))) }
+    if all.turn.free_marches > 0 && murallas_bot_march(view, all) is .Some(march) { return .Some(murallas_bot_wrap(march.move_)) }
+    if all.turn.market_day && murallas_bot_trade(b, view, goals, 2, 0) is .Some(best) { return .Some(best.0) }
+    if all.turn.road_crew && murallas_bot_road(view, goals) is .Some(move_) { return .Some(move_) }
+    let next = bot_main(view, style, turn, trade)
+    if next != .EndTurn && !(next is .OfferTrade { .. }) { return .Some(next) }
+    // Before the turn ends, or waits for an answer.
+    if murallas_bot_trade(b, view, goals, 1, 80) is .Some(best) { return .Some(best.0) }
+    // Cheap roads use up what an offer brought, and then it would make a refused one again.
+    if all.turn.road_crew && next is .OfferTrade { .. } { return .Some(.EndTurn) }
+    .Some(next)
 }
 
-/// What goods are worth, and an income where a standing city yields a good for its second card and a ruin nothing.
-pub fn murallas_bot_sight(all: MurallasView, mut b: BotSight) {
-    // It saves for one level at a time: the one of which it has the largest part.
-    let first: Option<u8> = .None
-    let part: i64 = 0 - 1
-    for branch in MURALLAS_BRANCH_ALL {
-        let at = branch.index()
-        let level = murallas_level(all.levels, b.seat, branch)
-        b.goods_most[at] = 5
-        // Nothing to pay for any more: only a trade.
-        b.goods[at] = 6
-        if level >= MURALLAS_TOP_LEVEL { continue }
-        let cost = MURALLAS_LEVEL_COST[level]
-        b.goods_most[at] = cost
-        b.goods[at] = murallas_bot_level(all, b.seat, branch) / cost.to_i64()
-        let have = b.hand.of(murallas_good(branch)).to_i64() * 1000 / cost.to_i64() + b.goods[at]
-        if have > part {
-            part = have
-            first = .Some(at)
-        }
+priv fn murallas_bot_wrap(move_: MurallasMove) -> Move { .Expansion(.Murallas(move_)) }
+
+priv fn murallas_bot_is_legal(view: SeatView, move_: MurallasMove) -> bool { bot_is_legal(view, murallas_bot_wrap(move_)) }
+
+/// What goods are worth to the bot, and an income where a ruin yields like a settlement.
+pub fn murallas_bot_sight(view: SeatView, all: MurallasView, mut b: BotSight) {
+    for i in 0..3u64 {
+        b.goods[i] = MURALLAS_BOT_GOOD
+        b.goods_most[i] = MURALLAS_BOT_SPARE
     }
-    for at in 0..3u8 { if first is .Some(one) && one != at { b.goods[at] = b.goods[at] / 3 } }
-    for corner in 0..b.buildings.len().to_u8() {
-        let .Some(building) = b.buildings[corner] else { continue }
-        if building.piece != .City { continue }
-        let ruin = all.ruins.contains(corner)
-        for i in 0..5u64 {
-            // Wood and wool have no good (R-GOOD-1).
-            if ruin || (i != 0 && i != 2) { b.sides[building.seat].income[i] -= b.yields[corner][i] }
+    if murallas_bot_focus(view, all) is .Some(project) {
+        for i in 0..3u64 {
+            let count = project.cost.by[5 + i]
+            if count == 0 { continue }
+            b.goods[i] = project.value / project.cost.total().to_i64()
+            b.goods_most[i] = count
         }
     }
-}
-
-/// What the next level of a branch is worth.
-priv fn murallas_bot_level(all: MurallasView, seat: u8, branch: MurallasBranch) -> i64 {
-    let level = murallas_level(all.levels, seat, branch)
-    MURALLAS_BOT_LEVEL[level] + if murallas_takes_landmark(all.levels, all.landmarks, seat, branch) { MURALLAS_BOT_LANDMARK } else { 0 }
-}
-
-// ---- The raid ----
-
-/// What the seat would get from an attack now with so much more in its share, in thousandths of a point. `less`: a ready
-/// banner that would not be there.
-priv fn murallas_bot_attack(view: SeatView, all: MurallasView, more: u8, less: Option<MurallasBanner> = .None) -> i64 {
-    let own = all.raid.shares[view.seat] + more
-    let defence = more
-    let best: u8 = 0
-    let least = own
-    for seat in 0..all.raid.shares.len().to_u8() {
-        let share = all.raid.shares[seat] - if less is .Some(one) && one.seat == seat && one.ready { one.rank } else { 0 }
-        defence += share
-        if seat == view.seat { continue }
-        best = std.num.max(best, share)
-        if !murallas_standing(view.public.buildings, all.ruins, seat).is_empty() { least = std.num.min(least, share) }
-    }
-    if defence >= all.raid.strength {
-        if own > best && all.laurels[view.seat] < MURALLAS_MOST_LAURELS { return 1000 }
-        return if own >= best && own > 0 { murallas_bot_tie(all, view.seat) } else { 0 }
-    }
-    if own > least || murallas_standing(view.public.buildings, all.ruins, view.seat).is_empty() { return 100 }
-    if murallas_walls_of(view.public.buildings, all.walls, view.seat) > 0 { 0 - 350 } else { 0 - 1100 }
-}
-
-/// The three goods of a tie (R-RAID-6), which only branches need.
-priv fn murallas_bot_tie(all: MurallasView, seat: u8) -> i64 {
-    let worth: i64 = 0
-    for level in all.levels[seat].by {
-        if level < MURALLAS_TOP_LEVEL { worth += 100 }
-    }
-    worth
-}
-
-/// What so much more in the share is worth: the step it makes now, some of the next one, and a little while the defence
-/// is not safe.
-priv fn murallas_bot_share(view: SeatView, all: MurallasView, more: u8) -> i64 {
-    let now = murallas_bot_attack(view, all, 0)
-    let gain = murallas_bot_attack(view, all, more) - now + (murallas_bot_attack(view, all, more + 2) - now) / 3
-    let defence: u8 = 0
-    for share in all.raid.shares { defence += share }
-    let later = if defence > all.raid.strength + 2 { 0 } else { more.to_i64() * 60 }
-    std.num.max(gain, 0) * MURALLAS_BOT_URGENCY[all.raid.day] / 100 + later
-}
-
-// ---- Goals for the planner ----
-
-/// What costs resources: the best repair, wall, recruit, promotion and rally.
-pub fn murallas_goals(b: BotSight, view: SeatView, all: MurallasView) -> Vec<BotGoal> {
-    let goals: Vec<BotGoal> = []
-    let patience = bot_patience(b)
-    let share = murallas_bot_share(view, all, 1)
-    let ruin: Option<u8> = .None
     for corner in all.ruins {
-        if murallas_has_ruin(view, all, corner) && !(ruin is .Some(other) && corner_pips(view.public.board, other) >= corner_pips(view.public.board, corner)) { ruin = .Some(corner) }
-    }
-    if ruin is .Some(corner) {
-        let y = b.yields[corner]
-        let growth = (y[0] + y[1] + y[2] + y[3] + y[4]) * b.horizon / 8
-        goals.push(murallas_bot_goal(.Repair(corner), murallas_repair_cost(all.levels, b.seat), 1, 1000 + growth, patience))
-    }
-    if murallas_bot_wall(view, all) is .Some(corner) { goals.push(murallas_bot_goal(.BuildWall(corner), murallas_wall_cost(all.levels, b.seat), 0, share + 200, patience)) }
-    if murallas_bot_place(view, all) is .Some(corner) { goals.push(murallas_bot_goal(.Recruit(corner), MURALLAS_COST_RECRUIT, 0, share * 8 / 10 + 100, patience)) }
-    if murallas_bot_veteran(view, all) is .Some(one) { goals.push(murallas_bot_goal(.Promote(one.corner), MURALLAS_COST_PROMOTE, 0, if one.ready { share + 50 } else { share * 8 / 10 }, patience)) }
-    if murallas_bot_sleeper(view, all) is .Some(one) { goals.push(murallas_bot_goal(.Rally(one.corner), cards_of(.Wheat, 1), 0, murallas_bot_share(view, all, one.rank), patience)) }
-    goals
-}
-
-priv fn murallas_bot_goal(move_: MurallasMove, cost: ResourceCounts, points: i64, value: i64, patience: i64) -> BotGoal {
-    BotGoal { aim: .Other(.Expansion(.Murallas(move_))), cost, points, value, patience }
-}
-
-/// What the moves above cost, for the offers between players.
-pub fn murallas_costs() -> Vec<ResourceCounts> {
-    let ore = cards_of(.Ore, 1)
-    [MURALLAS_COST_RECRUIT, MURALLAS_COST_PROMOTE, cards_of(.Wheat, 1), MURALLAS_COST_WALL, MURALLAS_COST_REPAIR, MURALLAS_COST_WALL.minus(ore), MURALLAS_COST_REPAIR.minus(ore), COST_CITY.minus(ore)]
-}
-
-priv fn murallas_bot_is_legal(view: SeatView, move_: MurallasMove) -> bool { bot_is_legal(view, .Expansion(.Murallas(move_))) }
-
-/// The city for the next wall: one with a landmark first, then the one with the most pips.
-priv fn murallas_bot_wall(view: SeatView, all: MurallasView) -> Option<u8> {
-    let sites = murallas_sites(view.public.buildings, all.ruins, all.landmarks, view.seat)
-    let best: u32 = 0
-    let pick: Option<u8> = .None
-    for corner in murallas_standing(view.public.buildings, all.ruins, view.seat) {
-        if all.walls.contains(corner) { continue }
-        let worth = corner_pips(view.public.board, corner) + if sites.contains(corner) { 1 } else { 30 }
-        if worth > best {
-            best = worth
-            pick = .Some(corner)
+        if b.buildings[corner] is .Some(building) {
+            for i in 0..5u64 { b.sides[building.seat].income[i] -= b.yields[corner][i] }
         }
     }
-    pick
 }
 
-/// The corner for a new banner: first one where nobody can settle, because a banner keeps the place (R-BAN-10).
-priv fn murallas_bot_place(view: SeatView, all: MurallasView) -> Option<u8> {
-    let best: u32 = 0
-    let pick: Option<u8> = .None
-    for corner in 0..view.public.buildings.len().to_u8() {
-        if murallas_recruit_place(view, all, corner).first().is_some() { continue }
-        let worth: u32 = if corner_keeps_distance(view.public.buildings, corner) { 1 } else { 2 }
-        if worth > best {
-            best = worth
-            pick = .Some(corner)
+// ---- Quarters and landmarks ----
+
+/// Every quarter and landmark that the bot may still build, with what it is worth.
+priv fn murallas_bot_projects(view: SeatView, all: MurallasView) -> Vec<MurallasProject> {
+    let found: Vec<MurallasProject> = []
+    let cities = murallas_standing(view.public.buildings, all.ruins, view.seat)
+    let fair = false
+    for corner in cities { fair = fair || murallas_has(all.quarters, corner, .Fair) }
+    let short = view.public.points_to_win().to_i64() - view.own.points.to_i64()
+    for corner in cities {
+        let open = murallas_quarters_in(all.quarters, corner)
+        let marked = all.landmarks.mark(corner)
+        for kind in MURALLAS_QUARTER_ALL {
+            let free = all.landmarks.by[kind.index()].is_none() && !marked
+            if murallas_has(all.quarters, corner, kind) {
+                if free { found.push(MurallasProject { move_: .BuildLandmark { corner, quarter: kind }, cost: murallas_landmark_cost(kind), value: 2000 + if short <= 2 { 12000 } else { 0 } }) }
+                continue
+            }
+            // The third makes the city thrive (R-QUART-4).
+            let value: i64 = if open == 2 { 1200 + if short <= 1 { 12000 } else { 0 } } else if open == 1 { 450 } else { 300 }
+            if free { value += 300 }
+            value += match kind {
+                .Works => 150
+                .Fair => if fair { 0 } else { 200 }
+                .Watch => {
+                    let after = all.clone()
+                    after.quarters.by[2] = murallas_with(after.quarters.by[2], corner)
+                    100 + murallas_bot_gain(view, all, after)
+                }
+            }
+            found.push(MurallasProject { move_: .OpenQuarter { corner, quarter: kind }, cost: murallas_open_cost(all.quarters, all.turn, corner, kind), value })
         }
     }
-    pick
+    found
 }
 
-/// The banner to promote: a ready one first, then the highest rank under 3.
-priv fn murallas_bot_veteran(view: SeatView, all: MurallasView) -> Option<MurallasBanner> {
-    let best: u8 = 0
-    let pick: Option<MurallasBanner> = .None
-    for one in all.banners {
-        if one.seat != view.seat || one.rank >= MURALLAS_TOP_RANK { continue }
-        let worth = one.rank + if one.ready { 10 } else { 0 }
-        if worth > best {
-            best = worth
+/// The project worth most for the goods that it takes. Those still missing count twice more, and those that no city of the
+/// bot can make four times.
+priv fn murallas_bot_focus(view: SeatView, all: MurallasView) -> Option<MurallasProject> {
+    let kinds = murallas_caravan(view.public.board, view.public.buildings, all.ruins, view.seat)
+    let best: i64 = 0
+    let pick: Option<MurallasProject> = .None
+    for one in murallas_bot_projects(view, all) {
+        let effort: i64 = 1
+        for good in GOOD_ALL {
+            let count = one.cost.of(good.card()).to_i64()
+            let missing = std.num.max(count - view.own.resources.of(good.card()).to_i64(), 0)
+            effort += count + missing * if kinds.of(good.resource().card()) > 0 { 2 } else { 4 }
+        }
+        if one.value / effort > best {
+            best = one.value / effort
             pick = .Some(one)
         }
     }
     pick
 }
 
-/// The banner to rally: the highest rank that rests.
-priv fn murallas_bot_sleeper(view: SeatView, all: MurallasView) -> Option<MurallasBanner> {
-    let pick: Option<MurallasBanner> = .None
-    for one in all.banners {
-        if one.seat == view.seat && !one.ready && !(pick is .Some(other) && other.rank >= one.rank) { pick = .Some(one) }
-    }
-    pick
-}
-
-// ---- The action phase ----
-
-priv fn murallas_bot_main(view: SeatView, all: MurallasView, style: BotStyle, turn: PublicTurn, trade: Trade) -> Option<Move> {
-    let late = turn.number > MURALLAS_BOT_LATE * view.public.players.len().to_u32()
-    let far = if late && !style.beginner { BotStyle { route: 9, route_value: 2000, ..style } } else { style }
-    let b = bot_sight(view, far)
-    if murallas_bot_improve(b, view, all) is .Some(move_) { return .Some(.Expansion(.Murallas(move_))) }
-    let goals = bot_goals(b, view)
-    let plan = bot_plan(b, goals)
-    let goal: Option<BotGoal> = if plan.first is .Some(n) { .Some(goals[n]) } else { .None }
-    // A beginner forgets the action cards in some turns.
-    if (!style.beginner || bot_mood(b, 92) < 60) && murallas_bot_card(b, view, all, goals, goal) is .Some(action) { return .Some(.Expansion(.Murallas(.PlayAction(action)))) }
-    if murallas_bot_soldiers(b, view, all) is .Some(move_) { return .Some(.Expansion(.Murallas(move_))) }
-    // The two cards wait for a trade (R-CARD-6).
-    if all.turn.market_day && murallas_bot_trade(b, view, goals, 2, 0) is .Some(move_) { return .Some(move_) }
-    if all.turn.road_crew && murallas_bot_road(b, view, goals) is .Some(move_) { return .Some(move_) }
-    if murallas_bot_sale(b, view, all) is .Some(move_) { return .Some(.Expansion(.Murallas(move_))) }
-    let next = bot_main(view, far, turn, trade)
-    if next != .EndTurn && !(next is .OfferTrade { .. }) { return .Some(next) }
-    // Before the turn ends, or waits for an answer.
-    if murallas_bot_trade(b, view, goals, 1, 80) is .Some(move_) { return .Some(move_) }
-    if b.hand.total() >= MURALLAS_BOT_RICH && murallas_bot_is_legal(view, .PlayAction(.SafeConduct)) { return .Some(.Expansion(.Murallas(.PlayAction(.SafeConduct)))) }
-    // Cheap roads use up what an offer brought, and then it would make a refused one again.
-    if all.turn.road_crew && next is .OfferTrade { .. } { return .Some(.EndTurn) }
-    .Some(next)
-}
-
-/// The level worth most of those that the goods pay for. Nothing else needs them.
-priv fn murallas_bot_improve(b: BotSight, view: SeatView, all: MurallasView) -> Option<MurallasMove> {
-    let sites = murallas_sites(view.public.buildings, all.ruins, all.landmarks, b.seat)
-    // The landmark goes behind a wall if there is one.
-    let site: Option<u8> = .None
-    for corner in sites {
-        if site.is_none() || (all.walls.contains(corner) && !(site is .Some(other) && all.walls.contains(other))) { site = .Some(corner) }
+/// The project in focus if the goods are there, or another one that takes none of its goods.
+priv fn murallas_bot_build(b: BotSight, view: SeatView, all: MurallasView) -> Option<MurallasMove> {
+    let focus = murallas_bot_focus(view, all)
+    let kept = NO_CARDS
+    if focus is .Some(one) {
+        if murallas_bot_is_legal(view, one.move_) { return .Some(one.move_) }
+        kept = one.cost
     }
     let best: i64 = 0
     let pick: Option<MurallasMove> = .None
-    for branch in MURALLAS_BRANCH_ALL {
-        if murallas_level(all.levels, b.seat, branch) >= MURALLAS_TOP_LEVEL { continue }
-        let move_: MurallasMove = .Improve { branch, site: if murallas_takes_landmark(all.levels, all.landmarks, b.seat, branch) { site } else { .None } }
-        let worth = murallas_bot_level(all, b.seat, branch)
-        if worth > best && murallas_bot_is_legal(view, move_) {
-            best = worth
-            pick = .Some(move_)
+    for one in murallas_bot_projects(view, all) {
+        let clash = false
+        for i in 5..8u64 { clash = clash || (one.cost.by[i] > 0 && b.hand.by[i] < one.cost.by[i] + kept.by[i]) }
+        if !clash && one.value > best && murallas_bot_is_legal(view, one.move_) {
+            best = one.value
+            pick = .Some(one.move_)
         }
     }
     pick
 }
 
-/// What banners do for nothing: the free rally, the chase of a robber who hurts, and a march against a banner that is in
-/// the way, or away from a corner where the bot could settle.
-priv fn murallas_bot_soldiers(b: BotSight, view: SeatView, all: MurallasView) -> Option<MurallasMove> {
-    if murallas_bot_sleeper(view, all) is .Some(one) && murallas_rally_cost(all.levels, all.turn, b.seat).is_empty() && murallas_bot_share(view, all, one.rank) > 0 { return .Some(.Rally(one.corner)) }
-    if bot_robber_costs(b, view) >= 3 {
-        for one in all.banners {
-            if one.seat == b.seat && murallas_bot_is_legal(view, .ChaseRobber(one.corner)) { return .Some(.ChaseRobber(one.corner)) }
+/// The workshop and the good that gain most over the cards they take.
+priv fn murallas_bot_make(b: BotSight, view: SeatView, all: MurallasView, goals: [BotGoal]) -> Option<MurallasMove> {
+    let now = bot_worth(b, goals, b.hand)
+    let best = now + 20
+    let pick: Option<MurallasMove> = .None
+    for corner in murallas_standing(view.public.buildings, all.ruins, b.seat) {
+        for good in GOOD_ALL {
+            if !murallas_bot_is_legal(view, .Make { corner, good }) { continue }
+            let worth = bot_worth(b, goals, b.hand.minus(murallas_make_cost(all.quarters, corner, good)).plus(cards_of(good.card(), 1)))
+            if worth > best {
+                best = worth
+                pick = .Some(.Make { corner, good })
+            }
         }
     }
-    // Who marches rests, and is missed on the walls.
-    if b.style.beginner || all.raid.day > 2 { return .None }
-    for there in all.banners {
-        if there.seat == b.seat || !corner_on_own_road(view.public.roads, b.seat, there.corner) { continue }
-        for one in all.banners {
-            let move_: MurallasMove = .March { origin: one.corner, to: there.corner }
-            if one.seat == b.seat && murallas_bot_is_legal(view, move_) { return .Some(move_) }
-        }
-    }
-    if view.public.players[b.seat].settlements_left == 0 { return .None }
-    for one in all.banners {
-        if one.seat != b.seat || !corner_keeps_distance(b.buildings, one.corner) { continue }
-        for to in 0..b.buildings.len().to_u8() {
-            let move_: MurallasMove = .March { origin: one.corner, to }
-            if !corner_keeps_distance(b.buildings, to) && murallas_bot_is_legal(view, move_) { return .Some(move_) }
-        }
-    }
-    .None
+    pick
 }
 
+// ---- The raid ----
+
+/// What the attack would bring the bot if it came now.
+priv fn murallas_bot_attack(view: SeatView, all: MurallasView) -> i64 {
+    let .Some(corner) = all.raid.target else { return 0 }
+    let .Some(building) = view.public.buildings[corner] else { return 0 }
+    let owner = building.seat
+    let me = view.seat
+    let frame = frame_of(view.public.buildings.len())
+    let raid = MurallasRaid { campaign: all.raid.campaign, day: all.raid.day, attacks: all.raid.attacks, target: all.raid.target, ambushed: all.raid.ambushed, scouted: all.raid.scouted }
+    let strength = murallas_strength(raid).to_i64()
+    let bare = MurallasQuarters { by: [[], [], []] }
+    let defence = murallas_defence(frame, all.walls, all.quarters, all.banners, corner).to_i64()
+    let alone = murallas_defence(frame, all.walls, all.quarters, all.banners, corner, .Some(owner)).to_i64()
+    let mine = murallas_defence(frame, [], bare, all.banners, corner, .Some(me)).to_i64()
+    // What its owner loses with the city: its points, and the work to repair it.
+    let loss: i64 = 1400 + (if murallas_quarters_in(all.quarters, corner) == 3 { 1000 } else { 0 }) + if all.landmarks.mark(corner) { 2000 } else { 0 }
+    let leads = owner != me && mine > 0
+    if leads {
+        for other in murallas_others(owner, view.public.players.len().to_u8()) {
+            if other == me { break }
+            if murallas_defence(frame, [], bare, all.banners, corner, .Some(other)).to_i64() >= mine { leads = false }
+        }
+        for other in murallas_others(me, view.public.players.len().to_u8()) {
+            if other == owner { break }
+            if murallas_defence(frame, [], bare, all.banners, corner, .Some(other)).to_i64() > mine { leads = false }
+        }
+    }
+    if defence >= strength {
+        if alone >= strength { return if owner == me { 1000 } else { 0 } }
+        return if leads { 1000 } else if owner == me { 0 - 100 } else { 0 - 50 }
+    }
+    // Part of the way is worth something: others may come, or the next turn.
+    if owner == me { return 0 - loss + loss * 35 * defence / strength / 100 }
+    let hope: i64 = if leads { 250 * defence / strength } else { 0 }
+    loss * MURALLAS_BOT_SPITE / 100 + hope - mine * 60
+}
+
+/// What a change is worth by the time of the attack.
+priv fn murallas_bot_gain(view: SeatView, all: MurallasView, after: MurallasView) -> i64 { (murallas_bot_attack(view, after) - murallas_bot_attack(view, all)) * MURALLAS_BOT_URGENCY[all.raid.day] / 100 }
+
+/// The same table with one more banner of the bot.
+priv fn murallas_bot_placed(view: SeatView, all: MurallasView, hex: u8, rank: u8) -> MurallasView {
+    let after = all.clone()
+    after.banners.push(MurallasBanner { hex, seat: view.seat, rank })
+    after
+}
+
+/// The hex for a new banner that helps most, and what it is worth there. `anywhere`: beside any own building, as `levy`.
+priv fn murallas_bot_post(view: SeatView, all: MurallasView, anywhere: bool) -> Option<(u8, i64)> {
+    if all.raid.campaign > MURALLAS_CAMPAIGNS { return .None }
+    let count = murallas_banners_of(all.banners, view.seat).to_i64()
+    if count >= MURALLAS_BANNERS.to_i64() { return .None }
+    let best: i64 = 0
+    let pick: Option<(u8, i64)> = .None
+    for hex in 0..view.public.board.hexes.len().to_u8() {
+        let rank = murallas_new_rank(view.public.buildings, all.ruins, all.quarters, view.seat, hex)
+        let near = rank.is_some() || (anywhere && !murallas_seam(view.public.board, view.public.buildings, all.ruins, view.seat, hex).is_empty())
+        if !near || !murallas_is_free(view.public, all.banners, view.seat, hex) { continue }
+        // It also keeps the robber out of a good field (R-BAN-4).
+        let guard: i64 = if view.public.board.hexes[hex] is .Land { number, .. } { PIPS[number].to_i64() * 12 } else { 0 }
+        let worth = murallas_bot_gain(view, all, murallas_bot_placed(view, all, hex, rank ?? 1)) + guard + 160 - count * 50
+        if worth > best {
+            best = worth
+            pick = .Some((hex, worth))
+        }
+    }
+    pick
+}
+
+/// A march, with what it is worth and what all marches to that place cost.
+@derive(Copy)
+priv struct MurallasOrders {
+    move_: MurallasMove
+    value: i64
+    cost: ResourceCounts
+}
+
+/// Steps from this hex to each other one.
+priv fn murallas_bot_steps(board: Board, origin: u8) -> [u8; 72] {
+    let steps: [u8; 72] = [99; 72]
+    steps[origin] = 0
+    let open: Vec<u8> = [origin]
+    let at: u64 = 0
+    while at < open.len() {
+        let hex = open[at]
+        at += 1
+        for next in hex_neighbours(frame_of(board.hexes.len()), hex) {
+            if steps[next] != 99 || !board.hexes[next].is_land() { continue }
+            steps[next] = steps[hex] + 1
+            open.push(next)
+        }
+    }
+    steps
+}
+
+/// The banner that should go to the ground of the named city, and its first march.
+priv fn murallas_bot_march(view: SeatView, all: MurallasView) -> Option<MurallasOrders> {
+    let .Some(target) = all.raid.target else { return .None }
+    let ground = corner_hexes(frame_of(view.public.buildings.len()), target)
+    let best = MURALLAS_BOT_NOISE
+    let pick: Option<MurallasOrders> = .None
+    for one in all.banners {
+        if one.seat != view.seat || ground.has(one.hex) { continue }
+        let left = all.clone()
+        left.banners = [other for other in all.banners if other != one]
+        for goal in ground {
+            if !murallas_is_free(view.public, all.banners, view.seat, goal) { continue }
+            let steps = murallas_bot_steps(view.public.board, goal)
+            let marches = (steps[one.hex] + 1) / 2
+            if marches > MURALLAS_BOT_FAR { continue }
+            let value = murallas_bot_gain(view, all, murallas_bot_placed(view, left, goal, one.rank)) / marches.to_i64()
+            if value <= best { continue }
+            // As near as one march goes.
+            let near = steps[one.hex]
+            let to: Option<u8> = .None
+            for hex in 0..view.public.board.hexes.len().to_u8() {
+                if steps[hex] < near && murallas_in_reach(view.public.board, one.hex, hex) && murallas_is_free(view.public, all.banners, view.seat, hex) {
+                    near = steps[hex]
+                    to = .Some(hex)
+                }
+            }
+            let .Some(first) = to else { continue }
+            best = value
+            pick = .Some(MurallasOrders { move_: .March { origin: one.hex, to: first }, value, cost: cards_of(.Wheat, marches - std.num.min(marches, all.turn.free_marches)) })
+        }
+    }
+    pick
+}
+
+/// The city for the next wall, and what it is worth there: now, and because a splendid city is named sooner or later.
+priv fn murallas_bot_wall(view: SeatView, all: MurallasView) -> Option<(u8, i64)> {
+    if all.raid.campaign > MURALLAS_CAMPAIGNS { return .None }
+    let best: i64 = 0
+    let pick: Option<(u8, i64)> = .None
+    for corner in murallas_standing(view.public.buildings, all.ruins, view.seat) {
+        if all.walls.contains(corner) { continue }
+        let after = all.clone()
+        after.walls = murallas_with(all.walls, corner)
+        let worth = murallas_bot_gain(view, all, after) + 100 + murallas_splendour(all.quarters, all.landmarks, corner).to_i64() * 70
+        if worth > best {
+            best = worth
+            pick = .Some((corner, worth))
+        }
+    }
+    pick
+}
+
+// ---- Goals for the planner ----
+
+/// What costs resources: the best repair, wall, new banner and march.
+pub fn murallas_goals(b: BotSight, view: SeatView, all: MurallasView) -> Vec<BotGoal> {
+    let goals: Vec<BotGoal> = []
+    let patience = bot_patience(b)
+    let best: i64 = 0
+    let ruin: Option<u8> = .None
+    for corner in all.ruins {
+        if !(b.buildings[corner] is .Some(building) && building.seat == b.seat) { continue }
+        let y = b.yields[corner]
+        let worth = murallas_bot_restored(all, corner) + (y[0] + y[1] + y[2] + y[3] + y[4]) * b.horizon / 8
+        if worth > best {
+            best = worth
+            ruin = .Some(corner)
+        }
+    }
+    if ruin is .Some(corner) { goals.push(murallas_bot_goal(.Repair(corner), MURALLAS_COST_REPAIR, murallas_bot_restored(all, corner) / 1000, best, patience)) }
+    if murallas_bot_wall(view, all) is .Some(wall) { goals.push(murallas_bot_goal(.BuildWall(wall.0), MURALLAS_COST_WALL, 0, wall.1, patience)) }
+    if murallas_bot_post(view, all, false) is .Some(post) { goals.push(murallas_bot_goal(.Recruit(post.0), MURALLAS_COST_RECRUIT, 0, post.1, patience)) }
+    // A beginner stays at home.
+    if !b.style.beginner && murallas_bot_march(view, all) is .Some(march) { goals.push(murallas_bot_goal(march.move_, march.cost, 0, march.value, patience)) }
+    goals
+}
+
+/// The points that come back with a ruin (R-RUIN-2, R-RUIN-3).
+priv fn murallas_bot_restored(all: MurallasView, corner: u8) -> i64 { 1000 + (if murallas_quarters_in(all.quarters, corner) == 3 { 1000 } else { 0 }) + if all.landmarks.mark(corner) { 2000 } else { 0 } }
+
+priv fn murallas_bot_goal(move_: MurallasMove, cost: ResourceCounts, points: i64, value: i64, patience: i64) -> BotGoal { BotGoal { aim: .Other(murallas_bot_wrap(move_)), cost, points, value, patience } }
+
+/// What the moves above cost, for the offers between players.
+pub fn murallas_costs() -> Vec<ResourceCounts> { [MURALLAS_COST_RECRUIT, MURALLAS_COST_MARCH, MURALLAS_COST_WALL, MURALLAS_COST_REPAIR] }
+
+// ---- Trades and roads ----
+
 /// The first road of the goal worth most that needs one, while roads cost only wood (R-CARD-1).
-priv fn murallas_bot_road(b: BotSight, view: SeatView, goals: [BotGoal]) -> Option<Move> {
+priv fn murallas_bot_road(view: SeatView, goals: [BotGoal]) -> Option<Move> {
     let best: i64 = 0
     let pick: Option<Move> = .None
     for goal in goals {
-        let move_: Move = .BuildRoad(goal.edge)
-        if goal.roads > 0 && goal.value > best && bot_is_legal(view, move_) {
+        if goal.roads > 0 && goal.value > best && bot_is_legal(view, .BuildRoad(goal.edge)) {
             best = goal.value
-            pick = .Some(move_)
+            pick = .Some(.BuildRoad(goal.edge))
         }
     }
     pick
 }
 
-/// The trade with the supply that gains most, if it gains more than `least`. It may give goods or bring them.
-priv fn murallas_bot_trade(b: BotSight, view: SeatView, goals: [BotGoal], count: u8, least: i64) -> Option<Move> {
-    let best = bot_worth(b, goals, b.hand) + least
-    let pick: Option<Move> = .None
+/// The trade with the supply that gains most, if it gains more than `least`, and its gain. It may give goods or bring them.
+priv fn murallas_bot_trade(b: BotSight, view: SeatView, goals: [BotGoal], count: u8, least: i64) -> Option<(Move, i64)> {
+    let now = bot_worth(b, goals, b.hand)
+    let best = least
+    let pick: Option<(Move, i64)> = .None
     for give in CARD_KIND_ALL {
         let rate = view.public.players[b.seat].rates.by[give.index()][0]
         if b.hand.of(give) < rate { continue }
         for get in CARD_KIND_ALL {
             if get == give || view.public.supply.by[get.index()] == .None { continue }
-            let worth = bot_worth(b, goals, b.hand.minus(cards_of(give, rate)).plus(cards_of(get, count)))
-            if worth > best {
-                best = worth
-                pick = .Some(.TradeSupply { give, rate, get })
-            }
-        }
-    }
-    pick
-}
-
-// ---- Action cards ----
-
-/// A sale that completes a level, or one that makes room in a full hand.
-priv fn murallas_bot_sale(b: BotSight, view: SeatView, all: MurallasView) -> Option<MurallasMove> {
-    let hand = murallas_hand(view)
-    for card in MURALLAS_ACTION_CARD_ALL {
-        if hand.by[card.index()] == 0 { continue }
-        let branch = card.branch()
-        let level = murallas_level(all.levels, b.seat, branch)
-        let completes = level < MURALLAS_TOP_LEVEL && b.hand.of(murallas_good(branch)) + 1 == MURALLAS_LEVEL_COST[level]
-        if (completes || hand.total() >= MURALLAS_HAND) && murallas_bot_is_legal(view, .SellAction(card)) { return .Some(.SellAction(card)) }
-    }
-    .None
-}
-
-/// The first card of the hand that helps now, with its targets.
-priv fn murallas_bot_card(b: BotSight, view: SeatView, all: MurallasView, goals: [BotGoal], goal: Option<BotGoal>) -> Option<MurallasAction> {
-    let hand = murallas_hand(view)
-    for card in MURALLAS_ACTION_CARD_ALL {
-        if hand.by[card.index()] == 0 { continue }
-        if murallas_bot_target(b, view, all, goals, goal, card) is .Some(action) && murallas_bot_is_legal(view, .PlayAction(action)) { return .Some(action) }
-    }
-    .None
-}
-
-/// How the bot would play this card now, or none if it would rather keep it.
-priv fn murallas_bot_target(b: BotSight, view: SeatView, all: MurallasView, goals: [BotGoal], goal: Option<BotGoal>, card: MurallasActionCard) -> Option<MurallasAction> {
-    let raid = murallas_bot_attack(view, all, 0)
-    match card {
-        .RoadCrew => if b.hand.of(.Wood) > 0 && goal is .Some(one) && one.roads > 0 { .Some(.RoadCrew) } else { .None }
-        .Masons => {
-            for corner in all.ruins {
-                if murallas_has_ruin(view, all, corner) { return .Some(.Masons(corner)) }
-            }
-            if murallas_bot_wall(view, all) is .Some(corner) { .Some(.Masons(corner)) } else { .None }
-        }
-        .GoodSeam => {
-            let best: i64 = 0
-            let pick: Option<MurallasAction> = .None
-            let now = bot_worth(b, goals, b.hand)
-            for hex in 0..view.public.board.hexes.len().to_u8() {
-                let cards = murallas_seam(view.public.board, view.public.buildings, all.ruins, b.seat, hex)
-                if cards.is_empty() || !murallas_bot_is_legal(view, .PlayAction(.GoodSeam(hex))) { continue }
-                let worth = bot_worth(b, goals, b.hand.plus(cards)) - now
-                if worth > best {
-                    best = worth
-                    pick = .Some(.GoodSeam(hex))
-                }
-            }
-            pick
-        }
-        .NewRoute => {
-            let .Some(one) = goal else { return .None }
-            if one.roads == 0 || view.public.longest_road == .Some(b.seat) { return .None }
-            for origin in 0..view.public.roads.len().to_u8() {
-                let action: MurallasAction = .NewRoute { origin, to: one.edge }
-                if murallas_bot_is_legal(view, .PlayAction(action)) { return .Some(action) }
-            }
-            .None
-        }
-        .MarketDay => if murallas_bot_trade(b, view, goals, 2, 60).is_some() { .Some(.MarketDay) } else { .None }
-        .ForcedBarter => murallas_bot_barter(b, view, goals)
-        .TownFeast => murallas_bot_feast(b, view, all)
-        .AlarmBell => {
-            let more: u8 = 0
-            for one in all.banners {
-                if one.seat == b.seat && !one.ready && one.today != .Acted { more += one.rank }
-            }
-            if more > 0 && murallas_bot_share(view, all, more) >= 300 { .Some(.AlarmBell) } else { .None }
-        }
-        .Levy => {
-            // The first banners, and then their rank.
-            if murallas_banners_of(all.banners, b.seat) < 2 && murallas_bot_place(view, all) is .Some(corner) { return .Some(.Levy(corner)) }
-            if murallas_bot_veteran(view, all) is .Some(one) { return .Some(.Levy(one.corner)) }
-            if murallas_bot_place(view, all) is .Some(corner) { .Some(.Levy(corner)) } else { .None }
-        }
-        .Ambush => {
-            // Against the most dangerous player, if the bot does not lose by it: the attack could get through.
-            let best: i64 = 0
-            let pick: Option<MurallasAction> = .None
-            for one in all.banners {
-                if one.seat == b.seat || one.rank == 1 { continue }
-                let gain = murallas_bot_attack(view, all, 0, .Some(one)) - raid
-                let worth = b.threat[one.seat] * one.rank.to_i64() + gain
-                if gain >= 0 && worth > best {
-                    best = worth
-                    pick = .Some(.Ambush(one.corner))
-                }
-            }
-            pick
-        }
-        // Time for more banners, or the attack that brings a laurel.
-        .Scouts => if raid < 0 && all.raid.day >= 2 { .Some(.Scouts(.Back)) } else if raid >= 1000 && all.raid.day < 5 { .Some(.Scouts(.Forward)) } else { .None }
-        // At the end of the turn.
-        .SafeConduct => .None
-        .FullKilns => .Some(.FullKilns)
-        .Toll => .Some(.Toll)
-        .Caravan => .Some(.Caravan)
-    }
-}
-
-/// Two cards of what gains most, from the opponent who should hold most of it, for two that are missed least.
-priv fn murallas_bot_barter(b: BotSight, view: SeatView, goals: [BotGoal]) -> Option<MurallasAction> {
-    let now = bot_worth(b, goals, b.hand)
-    let best: i64 = 100
-    let pick: Option<MurallasAction> = .None
-    for get in BOT_KINDS {
-        let i = get.index()
-        let rich: Option<u8> = .None
-        let most: i64 = 0
-        for seat in 0..b.seats {
-            if seat == b.seat || b.held[seat] == 0 || view.public.spares(seat) { continue }
-            let y = b.sides[seat].income
-            let likely = b.held[seat] * 100 * (y[i] + 1) / (y[0] + y[1] + y[2] + y[3] + y[4] + 5)
-            if likely > most {
-                most = likely
-                rich = .Some(seat)
-            }
-        }
-        let .Some(seat) = rich else { continue }
-        for give in CARD_KIND_ALL {
-            if give == get || b.hand.of(give) < 2 { continue }
-            let gain = (bot_worth(b, goals, b.hand.minus(cards_of(give, 2)).plus(cards_of(get, 2))) - now) * std.num.min(most, 200) / 200
+            let gain = bot_worth(b, goals, b.hand.minus(cards_of(give, rate)).plus(cards_of(get, count))) - now
             if gain > best {
                 best = gain
-                pick = .Some(.ForcedBarter { seat, get, give })
+                pick = .Some((.TradeSupply { give, rate, get }, gain))
             }
         }
     }
     pick
 }
 
-/// The two goods worth most, and more if they complete a level.
-priv fn murallas_bot_feast(b: BotSight, view: SeatView, all: MurallasView) -> Option<MurallasAction> {
+// ---- Edicts ----
+
+/// The open edict that gains most over the good that pays for it.
+priv fn murallas_bot_edict(b: BotSight, view: SeatView, all: MurallasView, goals: [BotGoal]) -> Option<MurallasEdict> {
+    if all.turn.proclaimed || !(view.public.phase is .Main { .. }) { return .None }
     let best: i64 = 0
-    let pick: Option<MurallasAction> = .None
-    for one in GOOD_ALL {
-        for two in GOOD_ALL {
-            if one.index() > two.index() || !murallas_bot_is_legal(view, .PlayAction(.TownFeast([one, two]))) { continue }
-            let worth = b.goods[one.index()] + b.goods[two.index()]
-            for branch in MURALLAS_BRANCH_ALL {
-                let level = murallas_level(all.levels, b.seat, branch)
-                if level >= MURALLAS_TOP_LEVEL { continue }
-                let more: u8 = (if one.index() == branch.index() { 1 } else { 0 }) + (if two.index() == branch.index() { 1 } else { 0 })
-                let have = b.hand.of(murallas_good(branch))
-                if have < MURALLAS_LEVEL_COST[level] && have + more >= MURALLAS_LEVEL_COST[level] { worth += 500 }
-            }
+    let pick: Option<MurallasEdict> = .None
+    for kind in MURALLAS_QUARTER_ALL {
+        let good = kind.good().card()
+        if b.hand.of(good) == 0 { continue }
+        let paid = b.hand.minus(cards_of(good, 1))
+        let price = bot_worth(b, goals, b.hand) - bot_worth(b, goals, paid) + 80
+        for edict in murallas_edicts_of(all.board.by[kind.index()], view.public.board.hexes.len().to_u8()) {
+            if !murallas_bot_is_legal(view, .Proclaim(edict)) { continue }
+            let worth = murallas_bot_edict_worth(b, view, all, goals, paid, edict) - price
             if worth > best {
                 best = worth
-                pick = .Some(.TownFeast([one, two]))
+                pick = .Some(edict)
             }
         }
     }
     pick
 }
 
-// ---- The phases of the expansion ----
-
-/// What the raid may take: a wall if there is one, then a city without a landmark, then the fewest pips.
-priv fn murallas_bot_yield(view: SeatView, all: MurallasView) -> u8 {
-    let sites = murallas_sites(view.public.buildings, all.ruins, all.landmarks, view.seat)
-    let best: u32 = 0
-    let pick: u8 = 0
-    for corner in murallas_standing(view.public.buildings, all.ruins, view.seat) {
-        let worth = 20 - corner_pips(view.public.board, corner) + (if all.walls.contains(corner) { 200 } else { 0 }) + (if sites.contains(corner) { 100 } else { 0 })
-        if worth > best {
-            best = worth
-            pick = corner
+/// What the edict brings, with the hand that is left when it is paid.
+priv fn murallas_bot_edict_worth(b: BotSight, view: SeatView, all: MurallasView, goals: [BotGoal], paid: ResourceCounts, edict: MurallasEdict) -> i64 {
+    let now = bot_worth(b, goals, paid)
+    match edict {
+        .RoadCrew => {
+            let most: u8 = 0
+            for goal in goals {
+                if !goal.sails { most = std.num.max(most, goal.roads) }
+            }
+            std.num.min(most, paid.of(.Wood)).to_i64() * 180
+        }
+        .Masons => {
+            // It saves the goods of the dearest quarter that the bot would open.
+            let most: i64 = 0
+            for one in murallas_bot_projects(view, all) {
+                if one.move_ is .OpenQuarter { .. } { most = std.num.max(most, one.value * 7 / 10) }
+            }
+            most
+        }
+        .GoodSeam { hex } => bot_worth(b, goals, paid.plus(murallas_seam(view.public.board, view.public.buildings, all.ruins, b.seat, hex))) - now
+        .Caravan => bot_worth(b, goals, paid.plus(murallas_caravan(view.public.board, view.public.buildings, all.ruins, b.seat))) - now
+        .FullKilns => {
+            // Only if the cards are there for more work.
+            let most: i64 = 0
+            for corner in all.turn.worked {
+                for good in GOOD_ALL {
+                    let cost = murallas_make_cost(all.quarters, corner, good)
+                    if murallas_terrains(view.public.board, corner).of(good.resource().card()) == 0 || !paid.holds(cost) || view.public.supply.by[good.card().index()] == .None { continue }
+                    most = std.num.max(most, bot_worth(b, goals, paid.minus(cost).plus(cards_of(good.card(), 1))) - now)
+                }
+            }
+            most
+        }
+        .MarketDay => {
+            let two = if murallas_bot_trade(b, view, goals, 2, 0) is .Some(best) { best.1 } else { 0 }
+            let one = if murallas_bot_trade(b, view, goals, 1, 0) is .Some(best) { best.1 } else { 0 }
+            two - one
+        }
+        .Toll => {
+            let victims: i64 = 0
+            for other in murallas_tolled(b.buildings, all.banners, b.seat, b.seats) {
+                if b.held[other] > 0 { victims += 1 }
+            }
+            victims * 170
+        }
+        .TownFeast { cards } => {
+            let rivals: i64 = 0
+            for other in murallas_others(b.seat, b.seats) {
+                if !murallas_standing(b.buildings, all.ruins, other).is_empty() { rivals += 1 }
+            }
+            bot_worth(b, goals, paid.plus(murallas_feast(cards))) - now - rivals * 25
+        }
+        .AlarmBell => if murallas_bot_march(view, all) is .Some(march) { std.num.min(march.value, march.cost.total().to_i64() * 200) } else { 0 }
+        .Levy { hex } => {
+            let rank = murallas_new_rank(view.public.buildings, all.ruins, all.quarters, b.seat, hex) ?? 1
+            murallas_bot_gain(view, all, murallas_bot_placed(view, all, hex, rank)) + 200 + rank.to_i64() * 40
+        }
+        .Ambush => {
+            let after = all.clone()
+            after.raid.ambushed = true
+            murallas_bot_gain(view, all, after)
+        }
+        .Scouts { way, days } => {
+            // Time to get ready, or the laurel before anybody spoils it.
+            let now = murallas_bot_attack(view, all)
+            if way == .Back { if now < 0 && all.raid.day >= 2 { 0 - now * days.to_i64() * 15 / 100 } else { 0 } } else if now >= 1000 { 150 * days.to_i64() } else { 0 }
         }
     }
-    pick
-}
-
-/// Back to where nobody can settle, if there is such a place.
-priv fn murallas_bot_retreat(view: SeatView) -> u8 {
-    let first: Option<u8> = .None
-    for move_ in legal_moves(view).moves {
-        let .Expansion { move_: outer } = move_ else { continue }
-        let .Murallas { move_: own } = outer else { continue }
-        let .Retreat { corner } = own else { continue }
-        if !corner_keeps_distance(view.public.buildings, corner) { return corner }
-        if first.is_none() { first = .Some(corner) }
-    }
-    first ?? 0
 }

@@ -19,13 +19,13 @@ pub fn PublicView.robber_victims(all: PublicView, hex: u8, active: u8) -> Vec<u8
 /// The largest hand that discards nothing on a 7 (R-SEVEN-1).
 pub const ROBBER_HAND: u8 = 7
 
-/// How many cards a hand must discard on a 7, or 0 (R-SEVEN-1). Without a limit it never does.
-pub fn robber_owed(cards: u8, limit: Option<u8> = .Some(ROBBER_HAND)) -> u8 { if limit is .Some(most) && cards > most { cards / 2 } else { 0 } }
+/// How many cards a hand must discard on a 7, or 0 (R-SEVEN-1).
+pub fn robber_owed(cards: u8) -> u8 { if cards > ROBBER_HAND { cards / 2 } else { 0 } }
 
-pub fn State.owes(state: State, seat: u8) -> u8 { robber_owed(state.players[seat].resources.total(), state.hand_limit(seat)) }
+pub fn State.owes(state: State, seat: u8) -> u8 { robber_owed(state.players[seat].resources.total()) }
 
 /// The same for the seat of a view.
-pub fn SeatView.owes(view: SeatView) -> u8 { robber_owed(view.own.resources.total(), view.public.hand_limit(view.seat)) }
+pub fn SeatView.owes(view: SeatView) -> u8 { robber_owed(view.own.resources.total()) }
 
 /// After a 7: `discard` if anyone owes one, else `move_robber` (R-SEVEN-1, R-SEVEN-4).
 pub fn robber_seven(mut s: Step, dice: [u8; 2]) {
@@ -68,9 +68,10 @@ pub fn robber_discard(mut s: Step, cards: ResourceCounts) {
     robber_wait(mut s, turn, dice, move left)
 }
 
-/// The hex.
+/// The hex. An expansion may keep him out of some.
 pub fn robber_move_check(view: SeatView, hex: u8) -> Checks {
-    Checks { illegal_target: broken(hex == view.public.robber || !view.public.board.hexes[hex].is_land(), "R-ROB-2") }
+    if hex == view.public.robber || !view.public.board.hexes[hex].is_land() { return Checks { illegal_target: broken(true, "R-ROB-2") } }
+    Checks { illegal_target: broken(view.public.repels_robber(hex), "R-BAN-4") }
 }
 
 /// Moves it. With one target it also steals (O-MOVE-4), with more it enters `steal`.

@@ -1,14 +1,17 @@
-/// Murallas y Estandartes: cities and their defence (contracts/murallas.md). What expansions/dispatch.blood asks, and
-/// which file answers: branches (levels and landmarks), city (walls, ruins, yields, points), banners, actions (the
-/// three decks), raid, event_die, views, soundness and murallas_bot.
+/// Murallas y Estandartes: cities that grow, and an army that comes for the finest one (contracts/murallas.md). What
+/// expansions/dispatch.blood asks, and which file answers: city (standing or in ruins, walls, points), workshops (goods
+/// and rates), quarters (and landmarks), banners, edicts, raid, views, soundness and murallas_bot.
 ///
 /// Every move has a `_check`, which sees a view, and a function that carries it out.
 namespace engine
 
 /// R-MWIN-2.
-pub const MURALLAS_POINTS_TO_WIN: u32 = 14
-/// Two dice and the event die, and an action card for each of 6 players, with room for one more (O-MRAND-2, O-MRAND-3).
+pub const MURALLAS_POINTS_TO_WIN: u32 = 13
+/// The base game, and three edicts (O-MRAND-1).
+pub const MURALLAS_ENTROPY_NEW: u64 = 204
+/// O-MRAND-2.
 pub const MURALLAS_ENTROPY_MOVE: u64 = 40
+pub const MURALLAS_NEW_TURN: MurallasTurn = MurallasTurn { worked: [], proclaimed: false, road_crew: false, masons: false, market_day: false, free_marches: 0 }
 
 /// The part of the state that is of Murallas. Change the copy, and give it back with `set_murallas`.
 pub fn State.murallas(state: State) -> Option<MurallasState> {
@@ -21,214 +24,121 @@ pub fn PublicView.murallas(all: PublicView) -> Option<MurallasView> {
     if all.expansion is .Some(part) && part is .Murallas(mine) { .Some(mine.clone()) } else { .None }
 }
 
-/// The board of the base game (R-MUR-1), and nothing built, drawn or won. The bytes go as in the base game, without the
-/// shuffle of the deck (O-MRAND-1).
+pub fn murallas_tell(mut s: Step, move event: MurallasEvent) { s.log.tell(.Expansion(.Murallas(event))) }
+
+/// The board of the base game (R-MUR-2), and nothing built or won. `murallas_dealt` opens the edicts.
 pub fn murallas_setup(config: Config, mut chance: Chance) -> ExpansionSetup {
     let seats = config.colours.len()
     let board = if seats_need_large(seats) { generation_large_board(mut chance) } else { generation_variable_board(mut chance) }
     // The first desert, as in the base game (R-VAR-8, R-BIG-6).
     let robber: u8 = 0
     while board.hexes[robber] != .Desert { robber += 1 }
-    let levels: Vec<MurallasLevels> = []
-    let laurels: Vec<u8> = []
-    let hands: Vec<MurallasActionCounts> = []
-    for _seat in 0..seats {
-        levels.push(MurallasLevels { by: [0; 3] })
-        laurels.push(0)
-        hands.push(MURALLAS_NO_ACTIONS)
-    }
     let part = MurallasState {
-        levels
+        quarters: MurallasQuarters { by: [[], [], []] }
         landmarks: MurallasLandmarks { by: [.None; 3] }
         walls: []
         ruins: []
         banners: []
-        raid: MurallasRaid { day: 0, attacks: 0 }
-        laurels
-        deck: MURALLAS_DECKS
-        played: MURALLAS_NO_ACTIONS
-        hands
-        safe: []
+        raid: MurallasRaid { campaign: 1, day: 0, attacks: 0, target: .None, ambushed: false, scouted: false }
+        laurels: Vec.filled(seats, 0)
+        board: MurallasBoard { by: [.RoadCrew, .MarketDay, .AlarmBell] }
+        proclaimed: MurallasCardCounts { by: [0; 12] }
         turn: MURALLAS_NEW_TURN
     }
     ExpansionSetup { board, robber, part: .Murallas(part) }
 }
 
-/// A turn starts (R-MUR-7): what held for the last one is over, and so is the protection of who is active now (R-CARD-15,
-/// R-CARD-16).
-pub fn murallas_turn_started(mut state: State, active: u8) {
+/// The first three edicts, after the deck of the base game is shuffled (O-MRAND-1).
+pub fn murallas_dealt(mut state: State, mut chance: Chance) {
     let .Some(mine) = state.murallas() else { return }
-    mine.turn = MURALLAS_NEW_TURN
-    mine.banners = [MurallasBanner { today: .Idle, ..one } for one in mine.banners]
-    mine.safe = [seat for seat in mine.safe if seat != active]
+    for kind in MURALLAS_QUARTER_ALL { mine.board.by[kind.index()] = murallas_drawn(mut mine.proclaimed, kind, mut chance) }
     state.set_murallas(mine)
 }
 
-/// Whether the move waits for its phase and its seat: checks 2 and 3 of O-MOVE-1 (contracts/engine.md).
-priv fn murallas_on_time(view: SeatView, move_: MurallasMove) fails { Refusal } {
-    let choice = move_ is .YieldCity { .. } | .Retreat { .. }
-    if !choice { return order_in_main(view)? }
-    let .Expansion { phase, .. } = view.public.phase else { fail Refusal { code: .WrongPhase, rule: "O-MOVE-1" } }
-    let .Murallas { phase: one } = phase else { fail Refusal { code: .WrongPhase, rule: "O-MOVE-1" } }
-    match one {
-        .Sack { pending, .. } => {
-            if !(move_ is .YieldCity { .. }) { fail Refusal { code: .WrongPhase, rule: "O-MOVE-1" } }
-            if !pending.contains(view.seat) { fail Refusal { code: .SeatMayNotAct, rule: "R-RAID-8" } }
-        }
-        .Retreat { seat, .. } => {
-            if !(move_ is .Retreat { .. }) { fail Refusal { code: .WrongPhase, rule: "O-MOVE-1" } }
-            if seat != view.seat { fail Refusal { code: .SeatMayNotAct, rule: "R-BAN-7" } }
-        }
-    }
+/// A turn starts, or the second part of a paired one (R-MUR-6). The first part of the first player's turn starts a
+/// round, which moves the raid in every round but the first (R-RAID-2).
+pub fn murallas_turn_started(mut s: Step, turn: Turn) {
+    let .Some(mine) = s.state.murallas() else { return }
+    mine.turn = MURALLAS_NEW_TURN
+    s.state.set_murallas(mine)
+    if turn.number > 1 && turn.active == turn.first && !turns_is_paired(turn.number, s.state.players.len()) { murallas_day(mut s) }
 }
 
 /// Whether the board of this game has the places of the move, and a pair of goods comes in order (contracts/engine.md).
 priv fn murallas_fits(all: PublicView, move_: MurallasMove) -> bool {
     let corners = all.buildings.len()
+    let hexes = all.board.hexes.len()
     match move_ {
-        .Improve { site, .. } => if site is .Some(corner) { corner < corners } else { true }
-        .BuildWall { corner } | .Repair { corner } | .Recruit { corner } | .Promote { corner } | .Rally { corner } => corner < corners
-        .ChaseRobber { corner } | .YieldCity { corner } | .Retreat { corner } => corner < corners
-        .March { origin, to } => origin < corners && to < corners
-        .PlayAction { action } => match action {
-            .Masons { corner } | .Levy { corner } | .Ambush { corner } => corner < corners
-            .GoodSeam { hex } => hex < all.board.hexes.len()
-            .NewRoute { origin, to } => origin < all.roads.len() && to < all.roads.len()
+        .Make { corner, .. } | .OpenQuarter { corner, .. } | .BuildLandmark { corner, .. } => corner < corners
+        .BuildWall { corner } | .Repair { corner } => corner < corners
+        .Recruit { hex } => hex < hexes
+        .March { origin, to } => origin < hexes && to < hexes
+        .Proclaim { edict } => match edict {
+            .GoodSeam { hex } | .Levy { hex } => hex < hexes
             .TownFeast { cards } => cards[0].index() <= cards[1].index()
-            .ForcedBarter { get, give, .. } => get != give
             _ => true
         }
-        .SellAction { .. } => true
     }
 }
 
 /// Phase and seat, then the checks of the move, in the order of O-MOVE-1.
 pub fn murallas_check(view: SeatView, all: MurallasView, move_: MurallasMove) fails { Refusal } {
-    murallas_on_time(view, move_)?
+    order_in_main(view)?
     if !murallas_fits(view.public, move_) { fail Refusal { code: .MalformedMove, rule: "O-MOVE-1" } }
     let checks = match move_ {
-        .Improve { branch, site } => murallas_improve_check(view, all, branch, site)
-        .BuildWall { corner } => murallas_build_wall_check(view, all, corner)
+        .Make { corner, good } => murallas_make_check(view, all, corner, good)
+        .OpenQuarter { corner, quarter } => murallas_open_check(view, all, corner, quarter)
+        .BuildLandmark { corner, quarter } => murallas_landmark_check(view, all, corner, quarter)
+        .BuildWall { corner } => murallas_wall_check(view, all, corner)
         .Repair { corner } => murallas_repair_check(view, all, corner)
-        .Recruit { corner } => murallas_recruit_check(view, all, corner)
-        .Promote { corner } => murallas_promote_check(view, all, corner)
-        .Rally { corner } => murallas_rally_check(view, all, corner)
+        .Recruit { hex } => murallas_recruit_check(view, all, hex)
         .March { origin, to } => murallas_march_check(view, all, origin, to)
-        .ChaseRobber { corner } => murallas_chase_check(view, all, corner)
-        .YieldCity { corner } => murallas_yield_city_check(view, all, corner)
-        .Retreat { corner } => murallas_retreat_check(view, all, corner)
-        .PlayAction { action } => murallas_play_check(view, all, action)
-        .SellAction { card } => murallas_sell_check(view, all, card)
+        .Proclaim { edict } => murallas_proclaim_check(view, all, edict)
     }
     if checks.first() is .Some(refusal) { fail Refusal { code: refusal.code, rule: refusal.rule.clone() } }
 }
 
 pub fn murallas_apply(mut s: Step, move_: MurallasMove) {
     match move_ {
-        .Improve { branch, site } => murallas_improve(mut s, branch, site)
-        .BuildWall { corner } => murallas_build_wall(mut s, corner)
+        .Make { corner, good } => murallas_make(mut s, corner, good)
+        .OpenQuarter { corner, quarter } => murallas_open(mut s, corner, quarter)
+        .BuildLandmark { corner, quarter } => murallas_landmark(mut s, corner, quarter)
+        .BuildWall { corner } => murallas_wall(mut s, corner)
         .Repair { corner } => murallas_repair(mut s, corner)
-        .Recruit { corner } => murallas_recruit(mut s, corner)
-        .Promote { corner } => murallas_promote(mut s, corner)
-        .Rally { corner } => murallas_rally(mut s, corner)
+        .Recruit { hex } => murallas_recruit(mut s, hex)
         .March { origin, to } => murallas_march(mut s, origin, to)
-        .ChaseRobber { corner } => murallas_chase(mut s, corner)
-        .YieldCity { corner } => murallas_yield_city(mut s, corner)
-        .Retreat { corner } => murallas_retreat(mut s, corner)
-        .PlayAction { action } => murallas_play(mut s, action)
-        .SellAction { card } => murallas_sell(mut s, card)
+        .Proclaim { edict } => murallas_proclaim(mut s, edict)
     }
 }
 
-/// Every move that might be legal, in the order of `MurallasMove` and `MurallasAction`, then ascending by each field.
+/// Every move that might be legal, in the order of `MurallasMove` and `MurallasEdict`, then ascending by each field.
 /// order_check chooses among them, so what is left out here is only what can never be legal, to save time.
 pub fn murallas_candidates(view: SeatView, all: MurallasView) -> Vec<MurallasMove> {
-    let corners = view.public.buildings.len().to_u8()
+    if !(view.public.phase is .Main { turn, .. } && turn.active == view.seat) { return [] }
+    let hexes = view.public.board.hexes.len().to_u8()
     let moves: Vec<MurallasMove> = []
-    if view.public.phase is .Expansion { .. } {
-        for corner in 0..corners { moves.push(.YieldCity(corner)) }
-        for corner in 0..corners { moves.push(.Retreat(corner)) }
-    }
-    if !(view.public.phase is .Main { turn, .. } && turn.active == view.seat) { return moves }
-    let sites = murallas_sites(view.public.buildings, all.ruins, all.landmarks, view.seat)
-    for branch in MURALLAS_BRANCH_ALL {
-        moves.push(.Improve { branch, site: .None })
-        for corner in sites { moves.push(.Improve { branch, site: .Some(corner) }) }
-    }
-    for corner in 0..corners { moves.push(.BuildWall(corner)) }
+    let cities = murallas_standing(view.public.buildings, all.ruins, view.seat)
+    for corner in cities { for good in GOOD_ALL { moves.push(.Make { corner, good }) } }
+    for corner in cities { for quarter in MURALLAS_QUARTER_ALL { moves.push(.OpenQuarter { corner, quarter }) } }
+    for corner in cities { for quarter in MURALLAS_QUARTER_ALL { moves.push(.BuildLandmark { corner, quarter }) } }
+    for corner in cities { moves.push(.BuildWall(corner)) }
     for corner in all.ruins { moves.push(.Repair(corner)) }
-    for corner in 0..corners { moves.push(.Recruit(corner)) }
-    let own = [one.corner for one in all.banners if one.seat == view.seat]
-    for corner in own { moves.push(.Promote(corner)) }
-    for corner in own { moves.push(.Rally(corner)) }
-    for origin in own {
-        for to in 0..corners { moves.push(.March { origin, to }) }
+    for hex in 0..hexes { moves.push(.Recruit(hex)) }
+    for one in all.banners {
+        if one.seat != view.seat { continue }
+        for to in 0..hexes { moves.push(.March { origin: one.hex, to }) }
     }
-    for corner in own { moves.push(.ChaseRobber(corner)) }
-    let hand = murallas_hand(view)
-    if all.turn.actions_played < MURALLAS_PLAYS {
-        for card in MURALLAS_ACTION_CARD_ALL {
-            if hand.by[card.index()] > 0 { murallas_action_candidates(view, all, card, mut moves) }
-        }
+    if all.turn.proclaimed { return moves }
+    for card in all.board.by {
+        for edict in murallas_edicts_of(card, hexes) { moves.push(.Proclaim(edict)) }
     }
-    for card in MURALLAS_ACTION_CARD_ALL { moves.push(.SellAction(card)) }
     moves
 }
 
-priv fn murallas_action_candidates(view: SeatView, all: MurallasView, card: MurallasActionCard, mut moves: Vec<MurallasMove>) {
-    let corners = view.public.buildings.len().to_u8()
-    let edges = view.public.roads.len().to_u8()
-    match card {
-        .RoadCrew => moves.push(.PlayAction(.RoadCrew))
-        .Masons => for corner in 0..corners { moves.push(.PlayAction(.Masons(corner))) }
-        .GoodSeam => for hex in 0..view.public.board.hexes.len().to_u8() { moves.push(.PlayAction(.GoodSeam(hex))) }
-        .NewRoute => for origin in 0..edges {
-            if !murallas_is_loose(view, all, origin) { continue }
-            for to in 0..edges {
-                if view.public.roads[to].is_none() { moves.push(.PlayAction(.NewRoute { origin, to })) }
-            }
-        }
-        .FullKilns => moves.push(.PlayAction(.FullKilns))
-        .MarketDay => moves.push(.PlayAction(.MarketDay))
-        .Toll => moves.push(.PlayAction(.Toll))
-        .ForcedBarter => for seat in 0..view.public.players.len().to_u8() {
-            for get in CARD_KIND_ALL {
-                for give in CARD_KIND_ALL {
-                    if get != give && view.own.resources.of(give) >= 2 { moves.push(.PlayAction(.ForcedBarter { seat, get, give })) }
-                }
-            }
-        }
-        .TownFeast => for one in GOOD_ALL {
-            for two in GOOD_ALL {
-                if one.index() <= two.index() { moves.push(.PlayAction(.TownFeast([one, two]))) }
-            }
-        }
-        .Caravan => moves.push(.PlayAction(.Caravan))
-        .AlarmBell => moves.push(.PlayAction(.AlarmBell))
-        .Levy => for corner in 0..corners { moves.push(.PlayAction(.Levy(corner))) }
-        .Ambush => for one in all.banners { moves.push(.PlayAction(.Ambush(one.corner))) }
-        .Scouts => for direction in MURALLAS_WAY_ALL { moves.push(.PlayAction(.Scouts(direction))) }
-        .SafeConduct => moves.push(.PlayAction(.SafeConduct))
-    }
+/// The points that win now: 13, or once the raid has gone home the most public points that anybody has (R-MWIN-3).
+pub fn murallas_points_to_win(state: State, mine: MurallasState) -> u32 {
+    if mine.raid.campaign <= MURALLAS_CAMPAIGNS { return MURALLAS_POINTS_TO_WIN }
+    let most: u32 = 0
+    for seat in 0..state.seats() { most = std.num.max(most, state.public_points(seat)) }
+    std.num.min(most, MURALLAS_POINTS_TO_WIN)
 }
-
-/// The defaults of O-MTIME-1. On a tie the lowest corner wins, because it comes first.
-pub fn murallas_worth(view: SeatView, all: MurallasView, move_: MurallasMove) -> u32 {
-    match move_ {
-        // A city with a wall, or else the one with the fewest pips. A corner has 15 pips at most.
-        .YieldCity { corner } => if all.walls.contains(corner) { 200 - corner_pips(view.public.board, corner) } else { 100 - corner_pips(view.public.board, corner) }
-        .Retreat { .. } => 1
-        _ => 0
-    }
-}
-
-/// Whom a phase waits for, ascending.
-pub fn murallas_must_act(phase: MurallasPhase) -> Vec<u8> {
-    match phase {
-        .Sack { pending, .. } => pending.clone()
-        .Retreat { seat, .. } => [seat]
-    }
-}
-
-/// While a displaced banner has not withdrawn, awards and victory wait (R-BAN-11).
-pub fn murallas_holds_awards(phase: Phase) -> bool { phase is .Expansion { phase: one, .. } && one is .Murallas { phase: mine } && mine is .Retreat { .. } }
