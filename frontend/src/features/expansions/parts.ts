@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import type {
+  Board,
   Colour,
   ExpansionChoice,
   ExpansionEvent,
@@ -15,11 +16,12 @@ import type {
 } from '@/lib/engine/contract'
 import type { Who } from '@/i18n/es/status'
 import type { RoomSettings } from '@/lib/socket/messages'
-import type { Density } from '@/lib/art'
+import type { Density, SpriteName } from '@/lib/art'
 import type { TableCamera } from '@/features/board3d/camera'
 import type { Level } from '@/features/board3d/level'
 import type { Lifts } from '@/features/board3d/lift'
 import type { Models } from '@/features/board3d/models'
+import type { Spot } from '@/features/board3d/world'
 import type { Play } from '@/features/game/screen/table'
 
 export type ExpansionType = ExpansionChoice['type']
@@ -109,8 +111,21 @@ export interface ExpansionPieces<Type extends ExpansionType> {
 export interface Scene3D {
   /** What lies on it. */
   Layer: ComponentType<Layer3DProps>
+  /** For a frame that the base game does not have: its sea, its rim, and how the room makes way for them. */
+  stage?(board: Board): Stage3D
   /** Like `Ghost`, for all places at once. The marks on the ground are there already. */
   Ghost: ComponentType<Ghost3DProps>
+}
+export interface Stage3D {
+  /** The models of the water and of the rim. The shore is up to the `Layer`. */
+  sea: string
+  rim: string
+  /** Corners of the plain water that lies there until the finished one comes, clockwise. */
+  corners: readonly Spot[]
+  /** How much farther away the lamps are than over the island of 3 and 4 players. */
+  light: number
+  /** How far each thing on the table steps aside, by its node. */
+  aside: Readonly<Record<string, Spot>>
 }
 export interface Layer3DProps {
   view: PublicView
@@ -177,6 +192,13 @@ export interface Expansion<Type extends ExpansionType> {
    * numbers. Everybody sees them, so only what is public. Use `Stat` of features/game/status.
    */
   SeatNote?: ComponentType<{ view: PublicView; seat: Seat }>
+  /**
+   * The page of the flat board, for a frame that the base game does not have. Without it the page of the
+   * base game lies under the board.
+   */
+  page?(board: Board): SpriteName
+  /** Painted on that page, under the tiles of the land: shores, and the hexes of the expansion. */
+  Ground?: ComponentType<{ board: Board; density: Density }>
   /** Painted over the roads of the flat board, and under its buildings. */
   Layer?: ComponentType<{
     view: PublicView

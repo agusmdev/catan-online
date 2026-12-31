@@ -37,6 +37,7 @@ import type { HallTime } from './model-files'
 import type { Model, Models } from './models'
 import { PaceContext } from './pace'
 import { SEA } from './palette'
+import type { Stage3D } from '@/features/expansions/parts'
 import { SEA_LEVEL } from './simple'
 import { hexagon } from './world'
 
@@ -54,29 +55,35 @@ interface RoomProps {
   isNight: boolean
   level: Level
   models: Models
+  /** Of a board of an expansion. */
+  stage: Stage3D | null
   /** The walls are in the scene. */
   onHall?: () => void
 }
 
 /** The light of the hour, the hall, the table with what lies on it, and the sea in its frame. */
-export function Room({ isNight, level, models, onHall }: RoomProps) {
+export function Room({ isNight, level, models, stage, onHall }: RoomProps) {
   const time = isNight ? hall.night : hall.day
   // The island comes first. What is only beautiful waits until this device has shown that it can.
   const pace = useContext(PaceContext)
   const isSettled = useSyncExternalStore(pace.subscribe, pace.isSettled)
   return (
     <>
-      <Lights time={time} level={level} hasReflections={isSettled} />
+      <Lights time={time} level={level} hasReflections={isSettled} stage={stage} />
       <Table models={models} />
-      <Sea isNight={isNight} level={level} models={models} />
+      <Sea isNight={isNight} level={level} models={models} stage={stage} />
       {isSettled && <Walls time={time} models={models} onHall={onHall} />}
-      {isSettled && level !== 'low' && <Furnishings time={time} models={models} />}
+      {isSettled && level !== 'low' && <Furnishings time={time} models={models} stage={stage} />}
     </>
   )
 }
 
-function lightOf(light: HallTime['lights'][number], shadows: number): Light {
-  const { type, color, intensity, position, target, distance, decay, shadow } = light
+/** `stage`: over a wider board the lamps hang higher, and the flame stands where the candle is. */
+function lightOf(light: HallTime['lights'][number], shadows: number, stage: Stage3D | null): Light {
+  const { type, color, intensity, target, distance, decay, shadow } = light
+  const { position } = light
+  const wider = (type === 'spot' && stage?.light) || 1
+  const aside = type === 'point' ? stage?.aside.flame : undefined
   const made =
     type === 'hemisphere'
       ? new HemisphereLight(color, light.ground, intensity)
@@ -85,7 +92,10 @@ function lightOf(light: HallTime['lights'][number], shadows: number): Light {
         : type === 'point'
           ? new PointLight(color, intensity, distance, decay)
           : new DirectionalLight(color, intensity)
-  if (position) made.position.set(...position)
+  if (position) {
+    const [x, y, z] = position
+    made.position.set(x * wider + (aside?.x ?? 0), y * wider, z * wider + (aside?.z ?? 0))
+  }
   if (made instanceof HemisphereLight) return made
   if (target && !(made instanceof PointLight)) made.target.position.set(...target)
   // A point light draws the whole table six times for its shadow, in every frame that moves a piece.
@@ -93,8 +103,8 @@ function lightOf(light: HallTime['lights'][number], shadows: number): Light {
   if (shadow && shadows > 0 && !(made instanceof PointLight)) {
     made.castShadow = true
     made.shadow.mapSize.setScalar(Math.min(shadow.mapSize, shadows))
-    made.shadow.camera.near = shadow.near
-    made.shadow.camera.far = shadow.far
+    made.shadow.camera.near = shadow.near * wider
+    made.shadow.camera.far = shadow.far * wider
     made.shadow.bias = shadow.bias
     made.shadow.normalBias = shadow.normalBias
     made.shadow.radius = shadow.radius
@@ -106,9 +116,10 @@ interface LightsProps {
   time: HallTime
   level: Level
   hasReflections: boolean
+  stage: Stage3D | null
 }
 
-function Lights({ time, level, hasReflections }: LightsProps) {
+function Lights({ time, level, hasReflections, stage }: LightsProps) {
   const pace = useContext(PaceContext)
   const get = useThree(state => state.get)
   const { shadows } = LOOKS[level]
@@ -122,7 +133,7 @@ function Lights({ time, level, hasReflections }: LightsProps) {
     const lights = new Group()
     for (const light of time.lights) {
       if (light.level === 'high' && level !== 'high') continue
-      const made = lightOf(light, shadows)
+      const made = lightOf(light, shadows, stage)
       lights.add(made)
       // A light looks at its target only when that is in the scene too.
       if (made instanceof SpotLight || made instanceof DirectionalLight) lights.add(made.target)
@@ -133,7 +144,7 @@ function Lights({ time, level, hasReflections }: LightsProps) {
       scene.remove(lights)
       lights.children.forEach(child => (child as Light).dispose?.())
     }
-  }, [time, level, shadows, get])
+  }, [time, level, shadows, stage, get])
 
   // What gold and glaze mirror. Metal is black without it, so every level has it.
   useEffect(() => {
@@ -230,16 +241,20 @@ function Walls({ time, models, onHall }: WallsProps) {
 }
 
 /** What lies on the table, outside the rim, and the flames at night. */
-function Furnishings({ time, models }: { time: HallTime; models: Models }) {
+function Furnishings({ time, models, stage }: Pick<RoomProps, 'models' | 'stage'> & { time: HallTime }) {
   const fire = useMemo(() => new MeshBasicMaterial({ color: '#ffd890' }), [])
   useEffect(() => () => fire.dispose(), [fire])
   const flame = models.get('flame')
   const flames = useMemo(() => inPlain(flame, fire), [flame, fire])
+  const places = useMemo(() => {
+    const place = (name: string): Item[] => [{ key: name, x: 0, z: 0, ...stage?.aside[name] }]
+    return new Map(['flame', ...PROPS].map(name => [name, place(name)]))
+  }, [stage])
   return (
     <>
-      {time.flames && <Instances model={flames} items={CENTRE} isSign />}
+      {time.flames && <Instances model={flames} items={places.get('flame')!} isSign />}
       {PROPS.map(name => (
-        <Instances key={name} model={models.get(name)} items={CENTRE} />
+        <Instances key={name} model={models.get(name)} items={places.get(name)!} />
       ))}
     </>
   )
@@ -353,13 +368,14 @@ function Water({ model, level }: { model: Model; level: Level }) {
   return <Instances model={water} items={CENTRE} />
 }
 
-function Sea({ isNight, level, models }: RoomProps) {
+function Sea({ isNight, level, models, stage }: RoomProps) {
   const { isLarge } = models
-  const finished = models.get(isLarge ? 'sea_large' : 'sea')
-  const rim = models.get(isLarge ? 'frame_large' : 'frame_0')
+  const finished = models.get(stage?.sea ?? (isLarge ? 'sea_large' : 'sea'))
+  const rim = models.get(stage?.rim ?? (isLarge ? 'frame_large' : 'frame_0'))
   const scale = isLarge ? LARGER : 1
   const { surface, water } = useMemo(() => {
-    const outline = new Shape(hexagon(SEA_SIDE * scale).map(({ x, z }) => new Vector2(z, x)))
+    const corners = stage?.corners ?? hexagon(SEA_SIDE * scale).map(({ x, z }) => ({ x: z, z: x }))
+    const outline = new Shape(corners.map(({ x, z }) => new Vector2(x, z)))
     return {
       surface: new ShapeGeometry(outline).rotateX(-Math.PI / 2),
       water: new MeshStandardMaterial({
@@ -369,7 +385,7 @@ function Sea({ isNight, level, models }: RoomProps) {
         normalScale: new Vector2(0.35, 0.35),
       }),
     }
-  }, [scale])
+  }, [scale, stage])
   useLayoutEffect(() => {
     water.color.set(isNight ? SEA.night : SEA.day)
   }, [isNight, water])
@@ -388,7 +404,9 @@ function Sea({ isNight, level, models }: RoomProps) {
       ) : (
         <mesh geometry={surface} material={water} position-y={SEA_LEVEL} receiveShadow />
       )}
-      <Instances model={models.get(isLarge ? 'coast_large' : 'coast')} items={CENTRE} />
+      {!stage && (
+        <Instances model={models.get(isLarge ? 'coast_large' : 'coast')} items={CENTRE} />
+      )}
       {rim ? (
         <Instances model={rim} items={CENTRE} />
       ) : (

@@ -6,7 +6,11 @@ import { PhaseButtons } from './PhaseButtons'
 import type { Expansion } from '../parts'
 import { pieces } from './pieces'
 import { ScenarioChoice } from './ScenarioChoice'
-import { ShipIcon } from './Ships'
+import { ShipIcon } from './ShipIcon'
+import { Water } from './Ships'
+import { SeatNote } from './SeatNote'
+import { StrikeButton } from './StrikeButton'
+import { Ground } from './Ground'
 
 const text = t.mareas
 
@@ -70,5 +74,12 @@ export const mareas: Expansion<'mareas'> = {
   },
   Guide,
   Buttons: PhaseButtons,
+  MainButtons: StrikeButton,
+  SeatNote,
+  page: ({ hexes }) =>
+    hexes.length === 58 ? 'board/page-mareas-large' : 'board/page-mareas-small',
+  Ground,
+  Layer: Water,
+  Layer3D: { files: ['mareas', 'mareas_sea'], load: async () => (await import('./Scene3D')).scene },
   pieces,
 }

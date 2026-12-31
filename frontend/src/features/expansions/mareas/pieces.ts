@@ -1,14 +1,12 @@
 import { t } from '@/i18n/es'
 import { BOARD, type MareasMove, type MoveExpansion } from '@/lib/engine/contract'
 import type { ExpansionPieces, MoveOf, PiecePlace } from '../parts'
-import { Ghost } from './Ghost'
-import { ShipIcon } from './Ships'
+import { ShipIcon } from './ShipIcon'
+import { MOVES_TO } from './places'
+import { Ghost } from './Ships'
 
 const text = t.mareas.pieces
 const { ship: cost, ships: all } = BOARD.mareas
-
-/** A ship that moves: first which one, then `ship-to:12`, where the ship of edge 12 goes. */
-const STEP = 'ship-to:'
 
 const only = <Type extends MareasMove['type']>(moves: readonly MoveOf<'mareas'>[], type: Type) =>
   moves.flatMap((move): { move: MoveExpansion; inner: Extract<MareasMove, { type: Type }> }[] => {
@@ -45,13 +43,13 @@ export const pieces: ExpansionPieces<'mareas'> = {
     const moving = only(moves, 'move_ship')
     if (piece === 'ship-from') {
       const origins = [...new Set(moving.map(({ inner }) => inner.origin))]
-      return origins.map(id => ({ at: 'edge', id, next: `${STEP}${id}` }))
+      return origins.map(id => ({ at: 'edge', id, next: `${MOVES_TO}${id}` }))
     }
     return moving
-      .filter(({ inner }) => piece === `${STEP}${inner.origin}`)
+      .filter(({ inner }) => piece === `${MOVES_TO}${inner.origin}`)
       .map(({ move, inner }) => ({ at: 'edge', id: inner.edge, move }))
   },
   text: piece =>
-    piece.startsWith(STEP) ? text['ship-to'] : text[piece as Exclude<keyof typeof text, 'ship-to'>],
+    piece.startsWith(MOVES_TO) ? text['ship-to'] : text[piece as Exclude<keyof typeof text, 'ship-to'>],
   Ghost,
 }

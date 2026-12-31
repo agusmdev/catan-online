@@ -20,7 +20,7 @@ import { Camera, pageBounds, type Insets } from './camera'
 import {
   islandBounds,
   islandParts,
-  SMALL,
+  LARGE,
   layoutOf,
   placeKey,
   type Bounds,
@@ -121,9 +121,10 @@ export function Board({
   const { board, robber, buildings, roads, players, longest_road: longestRoad } = view.public
   const island = layoutOf(board)
   const { placePoint, robberPoint } = island
-  const isLarge = island !== SMALL
-  const Layer = view.public.expansion && partsOf(view.public.expansion).Layer
-  const pageName = isLarge ? 'board/page-large' : 'board/page'
+  const isLarge = island === LARGE
+  const own = view.public.expansion && partsOf(view.public.expansion)
+  const { Layer, Ground } = own ?? {}
+  const pageName = own?.page?.(board) ?? (isLarge ? 'board/page-large' : 'board/page')
   const region = useRef<HTMLElement>(null)
   const frame = useRef<HTMLDivElement>(null)
   const world = useRef<HTMLDivElement>(null)
@@ -174,7 +175,7 @@ export function Board({
   useEffect(() => {
     if (!wanted) return
     let stale = false
-    void Promise.all(boardPreload(wanted, isLarge).map(load)).then(() => {
+    void Promise.all([...boardPreload(wanted, isLarge), ...extra(wanted)].map(load)).then(() => {
       if (stale) return
       setReady(wanted)
       // What the game shows soon after the board, such as cards and dice.
@@ -301,6 +302,7 @@ export function Board({
             <>
               <div aria-hidden>
                 <Sprite name={pageName} x={0} y={0} density={density} />
+                {Ground && <Ground board={board} density={density} />}
                 <Tiles board={board} density={density} />
                 <Blocked at={island.hexCentres[robber]} />
                 <HexMarks board={board} targets={targets} />

@@ -1,5 +1,6 @@
 import { Crest } from '@/components/Crest'
 import { t } from '@/i18n/es'
+import { flagsOf } from './goal'
 import { BOARD, type MareasView, type PublicView, type Seat } from '@/lib/engine/contract'
 
 const text = t.mareas.guide
@@ -56,7 +57,7 @@ export function Guide({ view, names }: { view: PublicView; names: string[] }) {
                 <span className="min-w-0 flex-1 font-bold wrap-anywhere">{names[seat]}</span>
                 <span className="text-right text-sm text-muted-foreground">
                   {[
-                    text.flags(expansion.flags[seat]),
+                    text.flags(flagsOf(expansion, seat)),
                     doneFor(expansion, seat),
                     text.shipsLeft(BOARD.mareas.ships - built),
                   ]

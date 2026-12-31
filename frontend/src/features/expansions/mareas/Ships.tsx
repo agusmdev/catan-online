@@ -1,70 +1,86 @@
 import { layoutOf } from '@/features/board/geometry'
-import { boardStyle } from '@/features/board/Sprite'
+import { Sprite } from '@/features/board/Sprite'
 import type { PieceSpot } from '@/features/expansions/parts'
-import type { Board, Colour, PublicView } from '@/lib/engine/contract'
+import type { Density } from '@/lib/art'
+import type { Colour, PublicView } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
+import { MOVES_TO } from './places'
 
-/** Written out, so that Tailwind finds them. */
-const SAIL: Record<Colour, string> = {
-  blue: 'fill-player-blue',
-  red: 'fill-player-red',
-  orange: 'fill-player-orange',
-  white: 'fill-player-white',
-  green: 'fill-player-green',
-  brown: 'fill-player-brown',
+interface LayerProps {
+  view: PublicView
+  density: Density
+  /** The piece whose place is being chosen. */
+  placing: string | null
 }
 
-const HULL = 'M4 15.5h16l-2.8 5H6.8Z'
-const CANVAS = 'M12 3v10H4.8C7.8 10.6 10.2 7 12 3Zm1.6 2.4c2.4 1.8 4 4.4 4.6 7.6h-4.6Z'
-
-/** The sign of a ship in the panels. */
-export const ShipIcon = ({ className }: { className?: string }) => (
-  <svg
-    aria-hidden
-    viewBox="0 0 24 24"
-    className={cn('shrink-0 fill-none stroke-current', className)}
-    strokeWidth="2"
-    strokeLinejoin="round"
-  >
-    <path d={HULL} />
-    <path d={CANVAS} />
-  </svg>
-)
-
-/** Size of a ship in the pixels of the world. */
-const SIZE = 58
-
-/** A plain ship on an edge, until the painted ones are here. */
-function Ship({ board, edge, colour }: { board: Board; edge: number; colour: Colour }) {
-  const { x, y } = layoutOf(board).edgeMiddles[edge]
+/** Everything that Mareas has on the water: lighthouses, the lair, ships and the corsair. */
+export function Water({ view, density, placing }: LayerProps) {
+  if (view.expansion?.type !== 'mareas') return null
+  const { scene, ships, corsair } = view.expansion
+  const { hexCentres, edgeMiddles, edgeRuns } = layoutOf(view.board)
+  const colourOf = (seat: number) => view.players[seat].colour
   return (
-    <svg
-      viewBox="0 0 24 24"
-      className="absolute -translate-1/2 overflow-visible stroke-ink"
-      style={{ ...boardStyle({ x, y }), width: SIZE, height: SIZE }}
-      strokeWidth="1.4"
-      strokeLinejoin="round"
-    >
-      <path d={HULL} className="fill-parchment" />
-      <path d={CANVAS} className={SAIL[colour]} />
-    </svg>
+    <>
+      {scene.type === 'faros' &&
+        scene.lights.map(({ hex, seat }) => (
+          <Sprite
+            key={hex}
+            name={`sea/lighthouse-${seat === null ? 'dark' : colourOf(seat)}`}
+            {...hexCentres[hex]}
+            density={density}
+          />
+        ))}
+      {scene.type === 'guarida' && (
+        <Sprite
+          name={scene.left > 0 ? 'sea/lair' : 'sea/lair-fallen'}
+          {...hexCentres[scene.lair]}
+          density={density}
+        />
+      )}
+      {ships.map(
+        (seat, edge) =>
+          seat !== null && (
+            <div
+              key={edge}
+              data-piece={`ship-${edge}`}
+              // It turns pale while the player chooses where it goes.
+              className={cn(placing === `${MOVES_TO}${edge}` && 'opacity-50')}
+            >
+              <Sprite
+                name={`pieces/ship-${colourOf(seat)}-${edgeRuns[edge]}`}
+                {...edgeMiddles[edge]}
+                density={density}
+              />
+            </div>
+          )
+      )}
+      {corsair !== null && (
+        <div data-piece="corsair" className={cn(placing === 'corsair' && 'opacity-50')}>
+          <Sprite name="pieces/corsair" {...hexCentres[corsair]} density={density} />
+        </div>
+      )}
+    </>
   )
 }
 
-/** Where a ship may go, or goes. */
-export const ShipGhost = (props: { spot: PieceSpot; view: PublicView; colour: Colour }) => (
-  <Ship board={props.view.board} edge={props.spot.id} colour={props.colour} />
-)
+interface GhostProps {
+  spot: PieceSpot
+  view: PublicView
+  colour: Colour
+  density: Density
+}
 
-/** Every ship that was built. */
-export function Ships({ view }: { view: PublicView }) {
-  if (view.expansion?.type !== 'mareas') return null
-  return view.expansion.ships.map(
-    (seat, edge) =>
-      seat !== null && (
-        <div key={edge} data-piece={`ship-${edge}`}>
-          <Ship board={view.board} edge={edge} colour={view.players[seat].colour} />
-        </div>
-      )
+/** Where a ship or the corsair may go, or goes. */
+export function Ghost({ spot: { at, id, piece }, view, colour, density }: GhostProps) {
+  const { hexCentres, edgeMiddles, edgeRuns } = layoutOf(view.board)
+  if (at === 'hex') return <Sprite name="pieces/corsair" {...hexCentres[id]} density={density} />
+  // The ship that moves stands there already.
+  if (piece === 'ship-from') return null
+  return (
+    <Sprite
+      name={`pieces/ship-${colour}-${edgeRuns[id]}`}
+      {...edgeMiddles[id]}
+      density={density}
+    />
   )
 }

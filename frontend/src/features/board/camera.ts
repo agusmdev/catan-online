@@ -30,7 +30,7 @@ export interface CameraStatus {
 }
 
 /** The painted page under the island. */
-export function pageBounds(name: 'board/page' | 'board/page-large'): Bounds {
+export function pageBounds(name: SpriteName): Bounds {
   const [left, top, right, bottom] = sprite(name, '1x').box
   return { left, top, right, bottom }
 }

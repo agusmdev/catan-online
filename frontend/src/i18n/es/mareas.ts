@@ -115,8 +115,9 @@ export const mareas = (terms: Terms) => {
       },
     },
     strike: {
-      action: 'Golpear la guarida',
-      hint: 'Una vez por turno, con un acceso por el agua. Da 1 punto.',
+      action: 'Golpear',
+      /** It starts with the word of the button. */
+      name: `Golpear la guarida por 1 de ${terms.wood.one} y 1 de ${terms.ore.one}, da 1 punto`,
     },
     toWin: (points: number) => `Gana quien llega a ${points} puntos.`,
     choose: {
