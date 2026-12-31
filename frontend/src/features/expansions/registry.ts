@@ -14,7 +14,7 @@ const EXPANSIONS: { [Type in ExpansionType]: () => Promise<Expansion<Type>> } = 
 }
 
 /** What a room may choose: the complete ones. See backend/app/modules/rooms/expansions.py. */
-export const OFFERED: readonly ExpansionType[] = ['voyages']
+export const OFFERED: readonly ExpansionType[] = ['mareas', 'voyages']
 
 const loaded = new Map<ExpansionType, Expansion<ExpansionType>>()
 const coming = new Map<ExpansionType, Promise<void>>()
@@ -49,6 +49,10 @@ export const hasBaseExtras = ({ expansion }: Pick<PublicView, 'expansion'>) =>
 /** Whether the longest road counts, also in a game without the rest of that. */
 export const hasLongestRoad = (view: Pick<PublicView, 'expansion'>) =>
   hasBaseExtras(view) || (!!view.expansion && !!partsOf(view.expansion).hasLongestRoad)
+
+/** Whether the free roads of the card may also be a piece of the expansion, now or after the first. */
+export const mayMixFree = ({ expansion }: Pick<PublicView, 'expansion'>) =>
+  !!expansion && !!partsOf(expansion).pieces?.instead?.('road')
 
 /** Cards left in the development deck, or null in a game without it. */
 export const deckOf = (view: PublicView) => (hasBaseExtras(view) ? view.deck_cards : null)

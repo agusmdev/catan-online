@@ -143,7 +143,7 @@ test "damaged states are refused, and the pieces of one expansion in another gam
     desert.board.hexes[state.robber] = .Desert
     assert !state_is_sound(desert)
     // Also where nobody has looked yet: a ship would turn it over.
-    let wrong: [HexContent; 4] = [.Desert, .Fair(5), .Grove(4), .Den { terrain: .Hills, number: 5, holder: .Some(4), crews: 1 }]
+    let wrong: [HexContent; 4] = [.Desert, .Fair, .Grove(4), .Den { terrain: .Hills, number: 5, holder: .Some(4), crews: 1 }]
     for content in wrong {
         let under = state.clone()
         let part = voyages_test_part(state)

@@ -8,8 +8,7 @@ type MissionCode = 'charts' | 'trust' | 'dens' | 'cures'
 type TerrainCode = 'forest' | 'hills' | 'pasture' | 'fields' | 'mountains'
 type Cards = Partial<Record<ResourceCode, number>>
 type Content =
-  | { type: 'sea' | 'fog' | 'uncharted' | 'desert' }
-  | { type: 'fair'; number: number }
+  | { type: 'sea' | 'fog' | 'fair' | 'uncharted' | 'desert' }
   | {
       type: 'land'
       terrain: TerrainCode

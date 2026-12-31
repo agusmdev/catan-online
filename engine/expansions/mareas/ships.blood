@@ -1,6 +1,9 @@
 /// Ships (R-MAR-10 to R-MAR-17): the second kind of route.
 namespace engine
 
+/// How often a player may move a ship in a turn (R-MAR-15).
+pub const MAREAS_VOYAGES: u8 = 2
+
 pub fn mareas_ships_built(ships: [Option<u8>], seat: u8) -> u8 {
     let count: u8 = 0
     for ship in ships {
@@ -19,11 +22,11 @@ pub fn mareas_edge_at_sea(board: Board, edge: u8) -> bool {
     false
 }
 
-/// Whether the corsair keeps ships away from the edge (R-MAR-42). At its own lair it does not (R-MAR-74).
+/// Whether the corsair keeps ships away from the edge (R-MAR-42). The edges of the crag are always open (R-MAR-77).
 pub fn mareas_is_guarded(tide: Tide, board: Board, edge: u8) -> bool {
-    let .Some(corsair) = tide.corsair else { return false }
-    if tide.scene is .Guarida { lair, .. } && lair == corsair { return false }
-    edge_hexes(frame_of(board.hexes.len()), edge).has(corsair)
+    let sides = edge_hexes(frame_of(board.hexes.len()), edge)
+    if tide.scene is .Penon { crag, .. } && sides.has(crag) { return false }
+    sides.has(tide.corsair)
 }
 
 /// Whether a ship on the edge would leave from an own building or go on from an own ship (R-MAR-12). `without` is the
@@ -84,8 +87,7 @@ pub fn mareas_is_open(buildings: [Option<Building>], ships: [Option<u8>], edge: 
 
 pub fn mareas_move_check(view: SeatView, tide: Tide, origin: u8, edge: u8) -> Checks {
     let all = view.public
-    if tide.moved || tide.ships[origin] != .Some(view.seat) || !mareas_is_open(all.buildings, tide.ships, origin) { return Checks { illegal_target: .Some("R-MAR-15") } }
-    if tide.fresh.contains(origin) { return Checks { illegal_target: .Some("R-MAR-16") } }
+    if tide.moved >= MAREAS_VOYAGES || tide.ships[origin] != .Some(view.seat) || !mareas_is_open(all.buildings, tide.ships, origin) { return Checks { illegal_target: .Some("R-MAR-15") } }
     Checks { illegal_target: mareas_no_ship(all, tide, view.seat, edge, .Some(origin)) }
 }
 
@@ -93,7 +95,6 @@ pub fn mareas_move_check(view: SeatView, tide: Tide, origin: u8, edge: u8) -> Ch
 pub fn mareas_put(mut s: Step, edge: u8, source: RoadSource) {
     let tide = s.state.tide()
     tide.ships[edge] = .Some(s.seat)
-    if s.state.phase.turn().is_some() { tide.fresh.push(edge) }
     s.state.set_tide(tide)
     s.log.tell(.Expansion(.Mareas(.ShipBuilt { seat: s.seat, edge, source })))
 }
@@ -102,7 +103,7 @@ pub fn mareas_move_ship(mut s: Step, origin: u8, edge: u8) {
     let tide = s.state.tide()
     tide.ships[origin] = .None
     tide.ships[edge] = .Some(s.seat)
-    tide.moved = true
+    tide.moved += 1
     s.state.set_tide(tide)
     s.log.tell(.Expansion(.Mareas(.ShipMoved { seat: s.seat, origin, edge })))
 }

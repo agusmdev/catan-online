@@ -338,7 +338,7 @@ fn show_board(state: engine.State) -> str {
             .Den { terrain, number, crews, .. } => text.push(" den${terrain.resource().code()}$number/$crews")
             .Village { wants, .. } => text.push(" village:${wants.code()}")
             .Grove { blooms } => text.push(" grove$blooms")
-            .Fair { number } => text.push(" fair$number")
+            .Fair => text.push(" fair")
             .Land { terrain, number } => text.push(" ${terrain.resource().code()}$number")
         }
     }

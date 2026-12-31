@@ -298,7 +298,7 @@ pub fn expansion_view_phase(phase: ExpansionPhase) -> ExpansionViewPhase {
 /// Whom a phase of the expansion waits for, ascending.
 pub fn expansion_must_act(phase: ExpansionPhase, turn: Turn) -> Vec<u8> {
     match phase {
-        .Mareas { phase: one } => mareas_must_act(one, turn)
+        .Mareas { .. } => mareas_must_act(turn)
         .Caravanas { phase: one } => caravanas_must_act(one, turn)
         .Voyages { .. } => [turn.active]
         .Murallas { phase: one } => murallas_must_act(one)
@@ -536,11 +536,10 @@ pub fn expansion_route_length(state: State, seat: u8) -> Option<u8> {
 }
 
 /// After every move, before the awards and the check of victory. After `end_turn` it is already the next turn.
-/// `in_turn`: the move was no part of the placement rounds, whose last one leads into the first turn.
-pub fn expansion_after_move(mut s: Step, move_: Move, in_turn: bool) {
+pub fn expansion_after_move(mut s: Step, move_: Move) {
     let .Some(part) = s.state.expansion else { return }
     match part {
-        .Mareas { .. } => mareas_after_move(mut s, move_, in_turn)
+        .Mareas { .. } => mareas_after_move(mut s, move_)
         _ => {}
     }
 }
@@ -569,7 +568,8 @@ pub fn expansion_after_discards(mut s: Step, turn: Turn, dice: [u8; 2]) -> Optio
 pub fn expansion_rates(state: State, seat: u8, move ports: TradeRates) -> TradeRates {
     let .Some(part) = state.expansion else { return ports }
     match part {
-        .Mareas { .. } | .Caravanas { .. } => ports
+        .Mareas { .. } => mareas_rates(state, seat, ports)
+        .Caravanas { .. } => ports
         .Voyages { .. } => {
             let rate = voyages_rate(state.buildings, seat)
             TradeRates { by: [[rate], [rate], [rate], [rate], [rate], [], [], []] }
@@ -601,7 +601,7 @@ pub fn expansion_holds_awards(state: State) -> bool {
 pub fn expansion_after_production(mut s: Step, turn: Turn, dice: [u8; 2], paid: [ResourceCounts; 6]) -> bool {
     let .Some(part) = s.state.expansion else { return false }
     match part {
-        .Mareas { .. } => mareas_fairs(mut s, turn, dice)
+        .Mareas { .. } => false
         .Caravanas { .. } => caravanas_after_production(mut s, turn, dice)
         .Voyages { .. } | .Murallas(_) => false
     }
@@ -613,7 +613,7 @@ pub fn expansion_after_production(mut s: Step, turn: Turn, dice: [u8; 2], paid: 
 pub fn expansion_bot(view: SeatView, style: BotStyle, mut luck: BotLuck) -> Option<Move> {
     let .Some(part) = view.public.expansion else { return .None }
     match part {
-        .Mareas { .. } => mareas_bot(view, style, mut luck)
+        .Mareas { .. } => mareas_bot(view, style)
         .Caravanas { .. } => caravan_bot(view, style)
         .Voyages { game } => voyages_bot(view, game, style, mut luck)
         .Murallas(mine) => murallas_bot(view, mine, style)
@@ -708,7 +708,7 @@ pub fn expansion_state_is_sound(state: State) -> bool {
             if !mareas_is_sound(tide, state.board, state.buildings, state.roads, active, seats) || !mareas_fog_is_sound(scene.scenario(), state.board, tide.hidden, seats) { return false }
             let .Expansion { turn: now, phase } = state.phase else { return true }
             // A phase of another expansion is no phase of this game.
-            phase is .Mareas { phase: one } && mareas_phase_is_sound(one, tide, now.active, seats, state.supply.is_empty())
+            phase is .Mareas { phase: one } && mareas_phase_is_sound(one, tide, state.buildings, now.active)
         }
         .Caravanas { .. } => caravanas_state_is_sound(state)
         .Voyages { game, hidden } => voyages_game_is_sound(game, state.board.hexes, state.players.len()) && voyages_hidden_is_sound(hidden, state.board.hexes, state.players.len()) && voyages_state_phase_is_sound(state.phase, game)
@@ -729,7 +729,7 @@ pub fn expansion_view_is_sound(view: SeatView) -> bool {
             let tide = all.tide()
             if !mareas_is_sound(tide, all.board, all.buildings, all.roads, active, seats) { return false }
             let .Expansion { turn: now, phase } = all.phase else { return true }
-            phase is .Mareas { phase: one } && mareas_phase_is_sound(one, tide, now.active, seats, all.supply.by == [.None; 8])
+            phase is .Mareas { phase: one } && mareas_phase_is_sound(one, tide, all.buildings, now.active)
         }
         .Caravanas { .. } => caravanas_view_is_sound(all)
         .Voyages { game } => voyages_game_is_sound(game, all.board.hexes, all.players.len()) && voyages_view_phase_is_sound(all.phase, game)

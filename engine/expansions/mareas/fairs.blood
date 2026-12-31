@@ -1,45 +1,26 @@
-/// Fairs (R-MAR-20 to R-MAR-23): hexes that produce the cards each player chooses.
+/// Fairs (R-MAR-24, R-MAR-25): hexes without a disc, where a building trades 2:1.
 namespace engine
 
-/// What the fairs with this number owe each seat, ascending: 1 for a settlement and 2 for a city (R-MAR-20).
-priv fn mareas_fairs_owe(state: State, number: u8) -> Vec<GoodsOwed> {
-    let due: [u8; 6] = [0; 6]
+/// Whether the seat has a building on the hex.
+pub fn mareas_stands_on(buildings: [Option<Building>], seat: u8, hex: u8) -> bool {
+    for corner in hex_corners(frame_of(buildings.len()), hex) {
+        if buildings[corner] is .Some(building) && building.seat == seat { return true }
+    }
+    false
+}
+
+/// The rates of ports, and 2:1 for all five resources from a fair that the robber does not close.
+pub fn mareas_rates(state: State, seat: u8, move ports: TradeRates) -> TradeRates {
+    let open = false
     for hex in 0..state.board.hexes.len().to_u8() {
-        if hex == state.robber || state.board.hexes[hex] != .Fair(number) { continue }
-        for corner in hex_corners(frame_of(state.board.hexes.len()), hex) {
-            if state.buildings[corner] is .Some(building) { due[building.seat] += if building.piece == .City { 2 } else { 1 } }
+        if state.board.hexes[hex] == .Fair && hex != state.robber && mareas_stands_on(state.buildings, seat, hex) { open = true }
+    }
+    if !open { return ports }
+    let rates = TradeRates { by: [[2], [2], [2], [2], [2], [], [], []] }
+    for i in 0..5u64 {
+        for rate in ports.by[i] {
+            if rate != 2 { rates.by[i].push(rate) }
         }
     }
-    let owed: Vec<GoodsOwed> = []
-    for seat in 0..state.seats() {
-        if due[seat] > 0 { owed.push(GoodsOwed { seat, count: due[seat] }) }
-    }
-    owed
-}
-
-/// After production: waits for the choices, if a fair owes any and the supply has a card (R-MAR-22).
-pub fn mareas_fairs(mut s: Step, turn: Turn, dice: [u8; 2]) -> bool {
-    let owed = mareas_fairs_owe(s.state, dice[0] + dice[1])
-    if owed.is_empty() || s.state.supply.is_empty() { return false }
-    s.state.phase = .Expansion { turn, phase: .Mareas(.ChooseGood { dice, owed }) }
-    true
-}
-
-/// One card. `main` starts after the last, or when the supply runs out (R-MAR-22).
-pub fn mareas_choose(mut s: Step, resource: Resource) {
-    let .Expansion { turn, phase } = s.state.phase else { return }
-    let .Mareas { phase: one } = phase else { return }
-    let .ChooseGood { dice, owed } = one else { return }
-    s.state.receive(s.seat, cards_of(resource.card(), 1))
-    s.log.tell(.Expansion(.Mareas(.GoodChosen { seat: s.seat, resource })))
-    let left: Vec<GoodsOwed> = []
-    for each in owed {
-        let count = if each.seat == s.seat { each.count - 1 } else { each.count }
-        if count > 0 { left.push(GoodsOwed { seat: each.seat, count }) }
-    }
-    s.state.phase = if left.is_empty() || s.state.supply.is_empty() {
-        .Main { turn, dice, trade: Trade.none() }
-    } else {
-        .Expansion { turn, phase: .Mareas(.ChooseGood { dice, owed: left }) }
-    }
+    rates
 }

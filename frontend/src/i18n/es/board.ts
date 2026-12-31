@@ -34,16 +34,17 @@ const sides = {
   nw: 'noroeste',
 }
 
-const runs = {
-  v: 'de norte a sur',
-  up: 'de suroeste a noreste',
-  down: 'de noroeste a sureste',
+/** Rows count from the top, and hexes from the left. */
+interface InRow {
+  row: number
+  place: number
 }
-
 interface AtSea {
   /** The nearest land, from `hex`, and where the place lies from it. */
-  hex: string
+  land: string
   side: keyof typeof sides
+  /** Its hex, or one that it lies on: what tells it from every other place at sea. */
+  where: InRow
 }
 
 interface Surroundings {
@@ -68,6 +69,11 @@ export const board = (terms: Terms) => {
     return disc ? `${terms[terrain].one} ${number(disc)}` : terms[terrain].one
   }
 
+  /** Where a hex lies on the board, when others look the same. */
+  const inRow = ({ row, place }: InRow) => `fila ${row}, hexágono ${place}`
+  const outAtSea = (name: string, { land, side, where, at }: AtSea & { at: keyof typeof sides }) =>
+    `${name} en el mar, lado ${sides[at]} de ${inRow(where)}, al ${sides[side]} de ${land}`
+
   return {
     /** "al este" */
     towards: (side: keyof typeof sides) => `al ${sides[side]}`,
@@ -84,6 +90,8 @@ export const board = (terms: Terms) => {
     label: 'Tablero',
     /** "bosque 11", "desierto" */
     hex,
+    /** "mercado", or "mercado B" where there are several */
+    fair: (letter: string | null) => (letter ? `${terms.fair.one} ${letter}` : terms.fair.one),
     /** "puerto 3:1", "puerto 2:1 de lana" */
     port: (resource?: ResourceCode) =>
       resource ? `${terms.port.one} 2:1 de ${terms[resource].one}` : `${terms.port.one} 3:1`,
@@ -91,14 +99,12 @@ export const board = (terms: Terms) => {
     corner: (place: Surroundings) => `${terms.corner.title} entre ${surroundings(place)}`,
     /** "Camino entre bosque 11 y mar, al noreste" */
     edge: (place: Surroundings) => `${terms.edge.title} entre ${surroundings(place)}`,
-    /** With no land beside it: "Camino en el mar, al sur de bosque 11". Takes the name of the hex. */
-    /** "mar, al noreste de bosque 11" */
-    hexAtSea: (name: string, { hex, side }: AtSea) => `${name}, al ${sides[side]} de ${hex}`,
-    cornerAtSea: ({ hex, side }: AtSea) =>
-      `${terms.corner.title} en el mar, al ${sides[side]} de ${hex}`,
-    /** `run`: how it lies on the page. Beside the same land there may be several. */
-    edgeAtSea: ({ hex, side, run }: AtSea & { run: keyof typeof runs }) =>
-      `${terms.edge.title} en el mar, al ${sides[side]} de ${hex}, ${runs[run]}`,
+    /** "mar, fila 3, hexágono 5, al noreste de bosque 11". Takes the name of the hex. */
+    hexAtSea: (name: string, { land, side, where }: AtSea) =>
+      `${name}, ${inRow(where)}, al ${sides[side]} de ${land}`,
+    /** With no land beside it: "Camino en el mar, lado este de fila 3, hexágono 5, al sur de bosque 11" */
+    cornerAtSea: (place: AtSea & { at: keyof typeof sides }) => outAtSea(terms.corner.title, place),
+    edgeAtSea: (place: AtSea & { at: keyof typeof sides }) => outAtSea(terms.edge.title, place),
     /** The name of a group of places the player may choose. */
     places: (piece: 'settlement' | 'city' | 'road' | 'robber') =>
       `Lugares para ${piece === 'robber' ? terms.robber.the : terms[piece].a}`,

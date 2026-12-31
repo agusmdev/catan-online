@@ -7,7 +7,9 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { t } from '../src/i18n/es'
+import type { ReplayPage, ReplayStep } from '../src/types/finished-game'
 import {
+  authHeaders,
   createGuest,
   expect,
   gamePage,
@@ -41,14 +43,14 @@ interface Mareas {
   scene: {
     type: Scenario
     lights: Light[]
-    lair: number
+    crag: number
     left: number
     hits: number[]
-    struck: boolean
+    rammed: boolean
     lifted: number[]
   }
   ships: (number | null)[]
-  corsair: number | null
+  corsair: number
   flags: { corner: number; seat: number }[]
   hidden: { hex: number; content: { type: string } }[]
 }
@@ -98,11 +100,11 @@ test.describe('each scenario says what its view says', () => {
       const built = ships.filter(seat => seat !== null).length
       await expect(board.locator('[data-piece^="ship-"]')).toHaveCount(built)
       await expect(board.locator('[data-thing^="flag-"]')).toHaveCount(flags.length)
-      await expect(thing(page, 'corsair')).toHaveCount(expansion.corsair === null ? 0 : 1)
+      await expect(thing(page, 'corsair')).toHaveCount(1)
       const { name, about, goal } = text.scenarios[scenario]
       await expect(board).toContainText(text.board.title(name))
-      if (scenario === 'guarida')
-        await expect(board).toContainText(text.board.lair(scene.left, '').trimEnd())
+      if (scenario === 'penon')
+        await expect(board).toContainText(text.board.crag(scene.left, '').trimEnd())
 
       await page.setViewportSize({ width: 390, height: 844 })
       await help(page).click()
@@ -169,6 +171,9 @@ const openSea = ({ board, expansion }: Prepared) =>
       ? [hex]
       : []
   )
+/** What a screen reader says of each place that is offered now. */
+const namesOf = (page: Page) =>
+  gamePage(page).places.evaluateAll(all => all.map(one => one.getAttribute('aria-label') ?? ''))
 /** A place of the board that is offered now: `edge-12`. */
 const place = (page: Page, key: string) => page.locator(`[data-target="${key}"]`)
 
@@ -200,6 +205,9 @@ test.describe('a person at a table of three, on a phone', () => {
     await page.keyboard.press('Escape')
     await place(page, `edge-${origin}`).press('Enter')
     await expect(gamePage(page).asks(text.pieces['ship-to'].ask)).toBeVisible()
+    const atSea = (await namesOf(page)).filter(name => name.includes(' en el mar, '))
+    expect(atSea.length).toBeGreaterThan(2)
+    expect(new Set(atSea).size).toBe(atSea.length)
     await gamePage(page).places.first().press('Enter')
     await button(page, t.placing.here(text.pieces['ship-to'].confirm)).click()
     await expect(thing(page, `ship-${origin}`)).toHaveCount(0)
@@ -208,16 +216,19 @@ test.describe('a person at a table of three, on a phone', () => {
     expect(ships[origin]).toBeNull()
   })
 
-  test('the corsair goes in place of the robber, and robs one of two', async ({ api, loginAs }) => {
+  test('the corsair goes in place of the robber, and captures one of two ships', async ({
+    api,
+    loginAs,
+  }) => {
     let hex = -1
+    let edges: number[] = []
     const { page, state } = await play(api, loginAs, 'dos_orillas', prepared => {
       ;[hex] = openSea(prepared)
-      const { edges } = FRAME.hexes[hex]
+      ;({ edges } = FRAME.hexes[hex])
       prepared.expansion.ships[edges[0]] = 1
       prepared.expansion.ships[edges[3]] = 2
       giveCards(prepared, 0, 0)
       giveCards(prepared, 1, 1)
-      giveCards(prepared, 2, 1)
       prepared.phase = {
         type: 'move_robber',
         turn: TURN,
@@ -234,44 +245,79 @@ test.describe('a person at a table of three, on a phone', () => {
     await page.keyboard.press('Escape')
     await expect(gamePage(page).asks(text.pieces.corsair.ask)).toBeVisible()
     // Every hex of the sea has a name of its own.
-    const names = await gamePage(page).places.evaluateAll(all =>
-      all.map(one => one.getAttribute('aria-label'))
-    )
-    expect(new Set(names).size).toBeGreaterThan(names.length / 2)
+    const names = await namesOf(page)
+    expect(names.length).toBeGreaterThan(10)
+    expect(new Set(names).size).toBe(names.length)
     await place(page, `hex-${hex}`).press('Enter')
     await button(page, t.placing.here(text.pieces.corsair.confirm)).click()
-    const victims = page.getByRole('button', { name: /, 5 / })
-    await expect(victims).toHaveCount(2)
-    await victims.last().click()
+    // Only the two ships are offered.
+    await expect(gamePage(page).asks(text.pieces.capture.ask)).toBeVisible()
+    await expect(gamePage(page).places).toHaveCount(2)
+    // The roll that sent the corsair is still on the table. A phone has no room for it here.
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const roll = { name: t.design.parts.dice(3, 4), exact: true }
+    await expect(page.getByRole('img', roll).filter({ visible: true })).toHaveCount(1)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await place(page, `edge-${edges[3]}`).press('Enter')
+    await button(page, t.placing.here(text.pieces.capture.confirm)).click()
+    await expect(thing(page, `ship-${edges[3]}`)).toHaveCount(0)
+    await expect(thing(page, `ship-${edges[0]}`)).toHaveCount(1)
     await expect.poll(() => state().phase.type).toBe('main')
-    expect(state().expansion.corsair).toBe(hex)
-    const { players } = state()
-    const cards = (seat: number) =>
-      Object.values(players[seat].resources).reduce((sum, count) => sum + count, 0)
-    expect([cards(0), cards(1) + cards(2)]).toEqual([1, 9])
+    const { expansion, players } = state()
+    expect([expansion.corsair, expansion.ships[edges[3]]]).toEqual([hex, null])
+    // Nobody lost a card.
+    expect(Object.values(players[1].resources).reduce((sum, count) => sum + count, 0)).toBe(5)
   })
 
-  test('a fair gives the card that the player takes', async ({ api, loginAs }) => {
+  test('the robber can tell every fair from the others, and free pieces go one by one', async ({
+    api,
+    loginAs,
+  }) => {
+    const resume = { type: 'main', dice: [3, 4] }
+    const { game, page } = await play(api, loginAs, 'ferias', prepared => {
+      prepared.phase = { type: 'move_robber', turn: TURN, cause: 'seven', resume } as State['phase']
+    })
+    await expect(gamePage(page).places.first()).toBeVisible()
+    const fairs = (await namesOf(page)).filter(name => name.includes(t.terms.fair.one))
+    expect(fairs).toHaveLength(5)
+    expect(new Set(fairs).size).toBe(5)
+
+    // A road and a ship may both go now: the bar asks for one, and not for two roads.
+    deal(game, state => {
+      const prepared = state as unknown as Prepared
+      const coast = FRAME.edges.findIndex(ends => {
+        const sides = FRAME.hexes.flatMap(({ corners }, hex) =>
+          ends.every(end => corners.includes(end)) ? [prepared.board.hexes[hex].type] : []
+        )
+        return sides.includes('sea') && sides.some(type => type !== 'sea' && type !== 'fair')
+      })
+      settle(prepared, FRAME.edges[coast][0], 0)
+      state.phase = { type: 'road_building', turn: TURN, remaining: 2, resume } as State['phase']
+    })
+    await page.reload()
+    await expect(gamePage(page).asks(t.placing.ask.freeRoads(1))).toBeVisible()
+    await button(page, text.pieces['free-ship'].swap).click()
+    await expect(gamePage(page).asks(text.pieces['free-ship'].ask)).toBeVisible()
+  })
+
+  test('at a fair two cards buy any other one', async ({ api, loginAs }) => {
     const { page, state } = await play(api, loginAs, 'ferias', prepared => {
       const fair = prepared.board.hexes.findIndex(({ type }) => type === 'fair')
       settle(prepared, FRAME.hexes[fair].corners[0], 0)
-      giveCards(prepared, 0, 0)
-      prepared.phase = {
-        type: 'expansion',
-        turn: TURN,
-        phase: {
-          type: 'mareas',
-          phase: { type: 'choose_good', dice: [3, 5], owed: [{ seat: 0, count: 1 }] },
-        },
-      } as unknown as State['phase']
+      giveCards(prepared, 0, 2)
     })
-    await button(page, text.choose.take('ore')).click()
-    await expect.poll(() => state().phase.type).toBe('main')
-    expect(state().players[0].resources.ore).toBe(1)
-    await button(page, t.game.screen.tableTalk).click()
-    await expect(page.getByRole('region', { name: t.status.log.title })).toContainText(
-      t.terms.fair.the
-    )
+    await button(page, t.game.screen.actions.trade).click()
+    await page.getByRole('tab', { name: t.trade.tabs.supply, exact: true }).click()
+    const option = (group: string, index: number) =>
+      page
+        .locator('label')
+        .filter({ has: page.locator(`input[name="${group}"]`) })
+        .nth(index)
+    await option('supply-give', 0).click()
+    await option('supply-get', 4).click()
+    await button(page, t.trade.supply.swapFor({ wood: 2 }, { ore: 1 })).click()
+    await expect.poll(() => state().players[0].resources.ore).toBe(3)
+    expect(state().players[0].resources.wood).toBe(0)
   })
 
   test('a free road may be a ship, and it lifts the fog', async ({ api, loginAs }) => {
@@ -298,6 +344,20 @@ test.describe('a person at a table of three, on a phone', () => {
       const start = way.find(one => !FRAME.hexes[fog].corners.includes(one))
       if (start === undefined) throw new Error('both ends touch the fog')
       settle(prepared, start, 0)
+      // All 15 roads are used, none beside another: only ships are left.
+      const taken = new Set(way)
+      let left = 15
+      prepared.roads = FRAME.edges.map(ends => {
+        const isInland = FRAME.hexes.filter(
+          ({ corners }, id) =>
+            ends.every(end => corners.includes(end)) &&
+            !['sea', 'fog'].includes(prepared.board.hexes[id].type)
+        )
+        if (left === 0 || isInland.length === 0 || ends.some(end => taken.has(end))) return null
+        ends.forEach(end => taken.add(end))
+        left--
+        return 0
+      })
       draw(prepared, 'road_building', 1)
       prepared.players[0].development.road_building = 1
       giveCards(prepared, 0, 0)
@@ -309,10 +369,13 @@ test.describe('a person at a table of three, on a phone', () => {
       .getByRole('dialog', { name: t.hand.play.title('road_building') })
       .getByRole('button', { name: card })
       .click()
-    // Where no road can go, the page asks for the ship at once.
-    const swap = button(page, text.pieces['free-ship'].swap)
-    await expect(swap.or(gamePage(page).asks(text.pieces['free-ship'].ask))).toBeVisible()
-    if (await swap.isVisible()) await swap.click()
+    // Where no road can go, the page asks for the ship at once, and says that another may follow.
+    await expect(gamePage(page).asks(text.pieces['free-ship'].ask)).toBeVisible()
+    await expect(button(page, text.pieces['free-ship'].swap)).toHaveCount(0)
+    const says = (words: string) =>
+      expect(page.getByText(words).filter({ visible: true })).toHaveCount(1)
+    await says(t.placing.hint.freePieces(2))
+    await says(t.status.turn.mine.free_pieces[2])
     await place(page, `edge-${edge}`).press('Enter')
     await button(page, t.placing.here(text.pieces['free-ship'].confirm)).click()
     await expect(thing(page, `ship-${edge}`)).toHaveCount(1)
@@ -320,43 +383,53 @@ test.describe('a person at a table of three, on a phone', () => {
     expect(state().expansion.scene.lifted[0]).toBe(1)
   })
 
-  test('the lair falls by the last strike, and the corsair leaves', async ({ api, loginAs }) => {
-    const { page, state } = await play(api, loginAs, 'guarida', prepared => {
+  test('the crag falls by the last ship, and the corsair stays', async ({ api, loginAs }) => {
+    let edge = -1
+    const { page, state } = await play(api, loginAs, 'penon', prepared => {
       const { scene, ships } = prepared.expansion
-      ships[FRAME.hexes[scene.lair].edges[0]] = 0
+      ;[edge] = FRAME.hexes[scene.crag].edges
+      ships[edge] = 0
       scene.hits = [scene.left - 1, 0, 0]
       scene.left = 1
       giveCards(prepared, 0, 1)
     })
+    const { ram } = text.pieces
     await expect(thing(page, 'corsair')).toHaveCount(1)
-    await button(page, text.strike.name).click()
-    await expect(thing(page, 'corsair')).toHaveCount(0)
-    await expect(button(page, text.strike.name)).toHaveCount(0)
-    const { scene, corsair } = state().expansion
-    expect({ left: scene.left, corsair }).toEqual({ left: 0, corsair: null })
+    await button(page, t.game.screen.actions.build).click()
+    await button(page, t.hand.buy.offerNamed(ram.confirm, ram.name)).click()
+    await place(page, `edge-${edge}`).press('Enter')
+    await button(page, t.placing.here(ram.confirm)).click()
+    await expect(thing(page, `ship-${edge}`)).toHaveCount(0)
+    await expect(thing(page, 'corsair')).toHaveCount(1)
+    const { expansion, players } = state()
+    const { scene, ships } = expansion
+    expect({ left: scene.left, ship: ships[edge] }).toEqual({ left: 0, ship: null })
+    expect(players[0].resources).toMatchObject({ wood: 1, ore: 0 })
     await help(page).click()
-    await expect(sheetOf(page)).toContainText(text.guide.lair(0))
+    await expect(sheetOf(page)).toContainText(text.guide.crag(0))
   })
 
-  test('a settlement on a new island raises a flag', async ({ api, loginAs }) => {
-    let there = -1
-    const { page, state } = await play(api, loginAs, 'archipielago', prepared => {
+  test('a flag goes from who raised it to who has more there', async ({ api, loginAs }) => {
+    let mine = -1
+    let theirs = -1
+    const { page, state } = await play(api, loginAs, 'dos_orillas', prepared => {
+      // The last hex of land is on the far shore. Two of its corners are far enough from each other.
       const { hexes } = prepared.board
-      const isLand = (hex: number) => !['sea', 'fog'].includes(hexes[hex].type)
-      const land = FRAME.hexes.flatMap((_, hex) => (isLand(hex) ? [hex] : []))
-      there = FRAME.hexes[land[land.length - 1]].corners[3]
-      const [way] = FRAME.edges.flatMap((corners, edge) => (corners.includes(there) ? [edge] : []))
-      prepared.roads[way] = 0
-      settle(prepared, FRAME.hexes[land[0]].corners[0], 0)
-      giveCards(prepared, 0, 1)
+      const there = hexes.reduce((last, { type }, hex) => (type === 'sea' ? last : hex), 0)
+      ;[theirs, , , mine] = FRAME.hexes[there].corners
+      settle(prepared, theirs, 1)
+      settle(prepared, mine, 0)
+      prepared.expansion.flags = [{ corner: theirs, seat: 1 }]
+      giveCards(prepared, 0, 3)
     })
-    const start = button(page, t.hand.buy.actionNamed('settlement'))
+    await expect(thing(page, `flag-${theirs}`)).toHaveCount(1)
     await button(page, t.game.screen.actions.build).click()
-    await start.click()
-    await place(page, `corner-${there}`).press('Enter')
-    await button(page, t.placing.confirmHere.settlement).click()
-    await expect(thing(page, `flag-${there}`)).toHaveCount(1)
-    expect(state().expansion.flags).toEqual([{ corner: there, seat: 0 }])
+    await button(page, t.hand.buy.actionNamed('city')).click()
+    await place(page, `corner-${mine}`).press('Enter')
+    await button(page, t.placing.confirmHere.city).click()
+    await expect(thing(page, `flag-${mine}`)).toHaveCount(1)
+    await expect(thing(page, `flag-${theirs}`)).toHaveCount(0)
+    expect(state().expansion.flags).toEqual([{ corner: mine, seat: 0 }])
   })
 })
 
@@ -379,4 +452,42 @@ test('the replay shows the board of the game, and its help', async ({ api, login
   await expect(sheetOf(page).getByRole('heading', { name, exact: true })).toBeVisible()
   await expect(sheetOf(page)).toContainText(goal)
   expect([...pages]).toEqual(['page_mareas_small'])
+})
+
+test('the replay marks the crag where it is rammed, and helps on a phone too', async ({
+  api,
+  loginAs,
+}) => {
+  const ana = await registerUser(api)
+  const expansion = { type: 'mareas', scenario: 'penon' } as const
+  const game = await storeFinishedGame(api, [ana, null, null], { expansion })
+  const steps: ReplayStep[] = []
+  for (let last = 0; steps.length <= last; ) {
+    const path = `/games/${game}/replay?from_seq=${steps.length}`
+    const page = (await (await api.get(path, { headers: authHeaders(ana) })).json()) as ReplayPage
+    steps.push(...page.steps)
+    last = page.last_seq
+  }
+  const isStrike = ({ events }: ReplayStep) =>
+    events.some(
+      event => event.type === 'expansion' && JSON.stringify(event).includes('crag_rammed')
+    )
+  const struck = steps.find(isStrike)
+  if (!struck) throw new Error('nobody rammed the crag in this game')
+  const turnOf = ({ view: { public: view } }: ReplayStep) =>
+    'turn' in view.phase ? view.phase.turn.number : 0
+  const turn = turnOf(struck)
+  const first = steps.find(step => turnOf(step) === turn)!
+
+  const page = await loginAs(ana)
+  await page.goto(`/partida/${game}/repeticion?turno=${turn}`)
+  const next = button(page, t.end.replay.nextMove)
+  await expect(next).toBeVisible()
+  for (let seq = first.seq; seq < struck.seq; seq++) await next.click()
+  const { scene } = struck.view.public.expansion as unknown as Mareas
+  await expect(page.locator(`[data-change="hex-${scene.crag}"]`)).toHaveCount(1)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await help(page).click()
+  await expect(sheetOf(page)).toContainText(text.scenarios.penon.goal)
 })

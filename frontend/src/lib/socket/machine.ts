@@ -35,7 +35,7 @@ import type {
 } from './messages'
 
 /** The version of this build. `tsc` fails here when the contract moves on (WS-VER-3). */
-export const PROTOCOL: ProtocolVersion = 3
+export const PROTOCOL: ProtocolVersion = 4
 
 const SECOND = 1000
 const FIRST_WAIT = 0.5 * SECOND // WS-CONN-1

@@ -246,7 +246,7 @@ pub fn voyages_board_is_sound(board: Board, seats: u64) -> bool { voyages_hexes_
 /// The kinds of hex that Voyages has, with numbers that no rule can go beyond.
 priv fn voyages_hexes_are_sound(hexes: [HexContent], seats: u64) -> bool {
     for hex in hexes {
-        if hex == .Desert || hex is .Fair { .. } { return false }
+        if hex == .Desert || hex == .Fair { return false }
         if hex is .Den { holder, crews, .. } && (crews == 0 || crews > VOYAGES_GARRISON_MOST || (holder is .Some(seat) && seat >= seats)) { return false }
         if hex is .Grove { blooms } && blooms > VOYAGES_BLOOMS_MOST { return false }
     }

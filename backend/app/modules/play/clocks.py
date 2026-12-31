@@ -25,7 +25,7 @@ Clock = RunningClock | PausedClock
 
 # Their clock is the time for the turn. Every other phase has the short one.
 _LONG_PHASES = {"main", "setup_settlement"}
-_INTERRUPTIONS = {"move_robber", "steal", "steal_at_sea", "road_building"}
+_INTERRUPTIONS = {"move_robber", "steal", "capture_ship", "road_building"}
 
 
 def to_ms(moment: datetime) -> int:

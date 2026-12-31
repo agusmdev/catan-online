@@ -6,7 +6,6 @@ seats 1 and 3 on ``other``.
 
 from __future__ import annotations
 
-import itertools
 import json
 import os
 import signal
@@ -319,22 +318,28 @@ def test_a_removal_that_crosses_a_watch_wins(
     room_id = create_room(ana.client)["room_id"]
     note = {"kind": "room", "room": room_id, "gone": {ana.id: "removed"}}
     socket = connect(ana, other)
+    remove = "SELECT pg_notify('comarca_live', %s)"
     crossed = 0
     for attempt in range(150):
+        before = len(socket.received)
         _watch_room(socket, room_id)
         time.sleep(attempt % 15 * 0.0004)
-        database.execute("SELECT pg_notify('comarca_live', %s)", (json.dumps(note),))
+        database.execute(remove, (json.dumps(note),))
         socket.ping()
-    socket.ping()
+        # Again, for when the first came before the `watch`. It ends only who is there.
+        database.execute(remove, (json.dumps(note),))
+        socket.receive("room_ended")
+        socket.ping()
 
-    kinds = [json.loads(text)["type"] for text in socket.received]
-    kinds = [kind for kind in kinds if kind in ("room", "room_ended", "error")]
-    # A `watch` is answered first, with the room or an error, and then it ends.
-    for first, second in itertools.pairwise(kinds):
-        crossed += (first, second) == ("error", "room_ended")
-        assert first != "room_ended" or second != "room_ended"
-    answers = sum(kind != "room_ended" for kind in kinds)
-    assert answers == 150, "a `room` too many, or a `watch` without an answer"
+        kinds = [json.loads(text)["type"] for text in socket.received[before:]]
+        kinds = [kind for kind in kinds if kind in ("room", "room_ended", "error")]
+        # A `watch` is answered first, with the room or an error, and then it ends. Once
+        # a second the room may come again before that, to say who is there. After the
+        # end nothing may come: it would be what the server had read.
+        assert kinds[0] != "room_ended", "a `watch` without an answer"
+        assert kinds.index("room_ended") == len(kinds) - 1, "a `room` too many"
+        crossed += kinds[0] == "error"
+
     assert crossed, "no removal crossed a watch"
 
 
@@ -571,7 +576,7 @@ def test_a_database_that_stalls_does_not_freeze_a_process(
     try:
         for session in sessions:  # The server tells the others of each, over the line.
             arriving.append(SocketClient(live.base_url))
-            hello = {"type": "hello", "protocol": 3, "token": session}
+            hello = {"type": "hello", "protocol": 4, "token": session}
             arriving[-1].send(hello)
             time.sleep(0.5)
         _wait_until(lambda: len(db.fetch_all(find)) == 2, seconds=PATIENCE_S)
