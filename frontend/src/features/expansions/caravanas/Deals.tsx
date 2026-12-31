@@ -65,6 +65,7 @@ function Opens({
       <Button
         variant="secondary"
         className={className}
+        data-steady
         disabled={play.busy}
         onClick={() => setOpen(true)}
       >
