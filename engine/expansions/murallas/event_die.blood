@@ -15,7 +15,7 @@ pub fn murallas_event(mut s: Step, turn: Turn, dice: [u8; 2]) -> bool {
         .Watch => murallas_draws(mut s, turn.active, dice, .Watch)
     }
     // A laurel may be the last point (R-RAID-9).
-    waits || s.state.points(turn.active) >= MURALLAS_POINTS_TO_WIN
+    waits || s.state.points(turn.active) >= s.state.points_to_win()
 }
 
 /// Of each player the resting banner of the highest rank gets ready, on a tie that on the lowest corner (R-EVENT-3).

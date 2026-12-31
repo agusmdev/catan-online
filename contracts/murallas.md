@@ -161,6 +161,7 @@ An original expansion about developing cities and defending them. Its code is `m
 
 - **R-MWIN-1** Points: settlement 1, standing city 2, ruin 1, landmark in a standing city 2, laurel 1, `longest_road` 2. All of them are public.
 - **R-MWIN-2** 14 points win.† R-WIN-2 to R-WIN-5 hold with that number.
+- **R-MWIN-3** After 8 attacks the war wears everybody out: each further attack lowers the points that win by 1.† It counts at once, for the active player in the same move and for the others when their turn starts (R-WIN-5). Nobody has fewer than 2 points, so the raid ends every game.
 
 ## 13. Online additions
 
@@ -179,7 +180,7 @@ An original expansion about developing cities and defending them. Its code is `m
 
 ### Views
 
-- **O-MVIEW-1** Everybody sees levels, landmarks, walls, ruins, banners with rank and state, the day and the number of attacks, laurels, the action cards played, how many are left in each deck, how many of each branch each player holds, who is under `safe_conduct`, and what holds for the rest of the turn.
+- **O-MVIEW-1** Everybody sees levels, landmarks, walls, ruins, banners with rank and state, the day and the number of attacks, laurels, the action cards played, how many are left in each deck, how many of each branch each player holds, who is under `safe_conduct`, what holds for the rest of the turn, and the points that win now (R-MWIN-3).
 - **O-MVIEW-2** Only its owner sees which action cards and which goods a hand holds. Nobody sees what is left in a deck.
 - **O-MVIEW-3** For each good everybody sees `none`, `one` or `two_or_more` of the supply (O-VIEW-3).
 - **O-MVIEW-4** When somebody draws or sells an action card, everybody learns who and of which branch. Only that player sees which one. A theft by `toll` follows O-VIEW-5.

@@ -2262,6 +2262,8 @@ class MurallasView(TypedDict):
     safe: Annotated[list[Seat], Field(min_length=0, max_length=6)]
     # What holds for the rest of this turn.
     turn: MurallasTurn
+    # The points that win now (R-MWIN-2, R-MWIN-3).
+    points_to_win: Annotated[int, Field(ge=1, le=30)]
 
 
 # What Murallas shows to one player only (O-MVIEW-2). The own goods are in `resources`.

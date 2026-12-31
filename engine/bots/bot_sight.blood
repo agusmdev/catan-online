@@ -114,7 +114,7 @@ pub fn bot_sight(view: SeatView, style: BotStyle) -> BotSight {
     for edge in 0..edges_on(frame) {
         if roads[edge].is_none() && !all.takes_road(edge) { roads[edge] = .Some(BOT_NOBODY) }
     }
-    let target = expansion_points_to_win(all.choice()).to_i64()
+    let target = all.points_to_win().to_i64()
     let b = BotSight {
         style
         seat: view.seat

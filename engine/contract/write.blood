@@ -4345,6 +4345,8 @@ pub fn MurallasView.write(v: MurallasView, mut w: std.bytes.Bytes) {
     }
     w.push_str("],\"turn\":")
     v.turn.write(mut w)
+    w.push_str(",\"points_to_win\":")
+    w.push_u64(v.points_to_win.to_u64())
     w.push_str("}")
 }
 

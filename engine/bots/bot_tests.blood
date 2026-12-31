@@ -18,7 +18,7 @@ pub fn bot_test_game(levels: [BotLevel], mode: BoardMode, seed: u64, choice: Opt
         for waiting in 0..2u64 {
             for seat in 0..state.seats() {
                 if mover.is_some() || must.contains(seat) != (waiting == 1) { continue }
-                let chosen = bot_choose(views_seat(state, seat), bot_style(levels[seat]), bot_test_bytes(mut luck, 8))
+                let chosen = bot_choose(views_seat(state, seat), expansion_bot_style(choice, bot_style(levels[seat])), bot_test_bytes(mut luck, 8))
                 // O-TIME-4: somebody who must act always does.
                 assert chosen.is_some() || waiting == 0
                 if chosen is .Some(move_) { mover = .Some((seat, move_)) }

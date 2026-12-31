@@ -144,12 +144,21 @@ pub fn bot_search(goals: [BotGoal], side: BotSide, depth: u64, done: u32, since:
 }
 
 /// What a hand is worth to this bot now: its best plan, and a little for every card.
-pub fn bot_worth(b: BotSight, goals: [BotGoal], hand: ResourceCounts) -> i64 {
+pub fn bot_worth(b: BotSight, goals: [BotGoal], hand: ResourceCounts) -> i64 { bot_worth_plan(b, goals, hand) + bot_worth_cards(b, hand) }
+
+/// The part of it that is the best plan. It takes nearly all the time, and only resources count for it.
+pub fn bot_worth_plan(b: BotSight, goals: [BotGoal], hand: ResourceCounts) -> i64 {
+    let side = b.sides[b.seat]
+    for i in 0..5u64 { side.cards[i] = hand.by[i].to_i64() * BOT_CARD }
+    bot_search(goals, side, b.style.worth_depth, 0, 0).value
+}
+
+/// The part that is the cards themselves.
+pub fn bot_worth_cards(b: BotSight, hand: ResourceCounts) -> i64 {
     let side = b.sides[b.seat]
     let loose: i64 = 0
     for i in 0..5u64 {
         let count = hand.by[i].to_i64()
-        side.cards[i] = count * BOT_CARD
         // Scarce cards are worth more, and so are the first of a kind.
         loose += std.num.min(count, 3) * (12 + 60 / (4 + side.income[i]))
     }
@@ -157,7 +166,7 @@ pub fn bot_worth(b: BotSight, goals: [BotGoal], hand: ResourceCounts) -> i64 {
     for i in 0..3u64 { goods += std.num.min(hand.by[5 + i], b.goods_most[i]).to_i64() * b.goods[i] }
     let total = hand.total().to_i64()
     if total > 7 { loose -= (total - 7) * 30 }
-    bot_search(goals, side, b.style.worth_depth, 0, 0).value + loose * b.style.loose / 100 + goods
+    loose * b.style.loose / 100 + goods
 }
 
 /// The plan that decides what to build.

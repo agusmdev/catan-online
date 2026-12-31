@@ -2202,6 +2202,8 @@ export interface MurallasView {
   safe: Seat[]
   /** What holds for the rest of this turn. */
   turn: MurallasTurn
+  /** The points that win now (R-MWIN-2, R-MWIN-3). */
+  points_to_win: number
 }
 
 /**

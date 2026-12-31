@@ -45,6 +45,16 @@ pub struct BotStyle {
     pub sea: i64 = 160
     /// The most cards it buys with silver in a turn (R-VOY-37). Who buys two also pays for fair winds (R-VOY-44).
     pub spends: u8 = 0
+    /// Of Murallas, in percent: what the laurels to come are worth when it raises banners, and what a banner is worth that
+    /// stands in the way of a rival.
+    pub glory: i64 = 0
+    pub cuts: i64 = 0
+    /// Percent of the resting ranks of the others that it expects to be ready when the raid comes.
+    pub foresees: i64 = 0
+    /// Weight of the goods when it places its first city.
+    pub goods: i64 = 0
+    /// What it never does, for tournaments that ask what something is worth. The bits are in murallas_bot.blood.
+    pub shun: u8 = 0
 }
 
 pub fn bot_style(level: BotLevel) -> BotStyle {

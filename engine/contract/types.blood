@@ -1679,6 +1679,7 @@ pub struct MurallasView {
     pub held: Vec<MurallasBranchCounts>
     pub safe: Vec<u8>
     pub turn: MurallasTurn
+    pub points_to_win: u8
 }
 
 /// The raid as everyone sees it, with what follows from the board, so that no screen repeats the rules.

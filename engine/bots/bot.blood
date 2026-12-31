@@ -7,7 +7,7 @@ namespace engine
 
 /// The bot's move, or none if it has nothing to do.
 pub fn bot_move(view: SeatView, level: BotLevel, entropy: [u8]) -> Option<Move> {
-    let chosen = bot_choose(view, bot_style(level), entropy)
+    let chosen = bot_choose(view, expansion_bot_style(view.public.choice(), bot_style(level)), entropy)
     // The tests show that every choice is legal. If one ever is not, a game must still go on.
     if chosen is .Some(move_) && !bot_is_legal(view, move_) { return legal_moves(view).default }
     chosen
@@ -52,7 +52,11 @@ pub fn bot_choose(view: SeatView, style: BotStyle, entropy: [u8]) -> Option<Move
 /// The active player's next move.
 pub fn bot_main(view: SeatView, style: BotStyle, turn: PublicTurn, trade: Trade) -> Move {
     let b = bot_sight(view, style)
-    let goals = bot_goals(b, view)
+    bot_main_for(b, view, bot_goals(b, view), turn, trade)
+}
+
+/// The same for goals that are known already.
+pub fn bot_main_for(b: BotSight, view: SeatView, goals: [BotGoal], turn: PublicTurn, trade: Trade) -> Move {
     if bot_trade_confirm(b, view, goals, trade) is .Some(move_) { return move_ }
     if !turn.development_played && bot_card(b, view, goals) is .Some(move_) { return move_ }
     let plan = bot_plan(b, goals)

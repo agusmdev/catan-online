@@ -7,8 +7,17 @@ namespace engine
 
 /// R-MWIN-2.
 pub const MURALLAS_POINTS_TO_WIN: u32 = 14
+/// After so many attacks each further one lowers the points that win (R-MWIN-3).
+pub const MURALLAS_PATIENCE: u32 = 8
 /// Two dice and the event die, and an action card for each of 6 players, with room for one more (O-MRAND-2, O-MRAND-3).
 pub const MURALLAS_ENTROPY_MOVE: u64 = 40
+
+/// The points that win after so many attacks: 1 fewer for each one after the first MURALLAS_PATIENCE (R-MWIN-3). Nobody
+/// ever has fewer than 2, a settlement and a ruin, so the raid ends every game.
+pub fn murallas_points_to_win(attacks: u32) -> u32 {
+    let late = if attacks > MURALLAS_PATIENCE { attacks - MURALLAS_PATIENCE } else { 0 }
+    if late >= MURALLAS_POINTS_TO_WIN { 1 } else { MURALLAS_POINTS_TO_WIN - late }
+}
 
 /// The part of the state that is of Murallas. Change the copy, and give it back with `set_murallas`.
 pub fn State.murallas(state: State) -> Option<MurallasState> {

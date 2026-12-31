@@ -214,7 +214,8 @@
         {"works": 0, "fair": 1, "watch": 0}
       ],
       "safe": [2],
-      "turn": {"actions_played": 1, "free_rally_used": false, "road_crew": true, "market_day": false}
+      "turn": {"actions_played": 1, "free_rally_used": false, "road_crew": true, "market_day": false},
+      "points_to_win": 14
     }
   }
 }

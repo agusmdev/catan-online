@@ -1,0 +1,203 @@
+/// What a tournament counts of Murallas, and players that no bot is: they show that a game ends whoever plays.
+namespace engine.arena
+
+/// What games of Murallas came to. All are sums, so that the parts of a long series add up (bots/series.py).
+struct Walls {
+    attacks: u64 = 0
+    held: u64 = 0
+    laurels: u64 = 0
+    /// Games in which the points that win went down (R-MWIN-3).
+    late: u64 = 0
+    /// Moves of each kind, in the order of `MurallasMove`.
+    moves: [u64; 12] = [0; 12]
+    /// Of each action card, in the order of their decks: how often it was played, by how many players in a game, and how
+    /// many of these won.
+    cards: [u64; 15] = [0; 15]
+    players: [u64; 15] = [0; 15]
+    lucky: [u64; 15] = [0; 15]
+    /// Who played which in this game, a bit for each seat.
+    now: [u64; 15] = [0; 15]
+    /// Points from each source (R-MWIN-1): the points of the winners, the winners who had any, and all players who had.
+    points: [u64; 6] = [0; 6]
+    winners: [u64; 6] = [0; 6]
+    all: [u64; 6] = [0; 6]
+    /// The same for the landmark of each branch, and for level 2 or more in it.
+    marks: [u64; 3] = [0; 3]
+    skilled: [u64; 3] = [0; 3]
+    skilled_all: [u64; 3] = [0; 3]
+    /// Winners without a banner on the board, and marches and recruits that took the longest road from somebody.
+    unarmed: u64 = 0
+    cuts: u64 = 0
+}
+
+const SOURCES: [str; 6] = ["settlements", "cities", "ruins", "landmarks", "laurels", "road"]
+const KINDS: [str; 12] = ["improve", "wall", "repair", "recruit", "promote", "rally", "march", "chase", "yield", "retreat", "play", "sell"]
+
+fn walls_kind(move_: engine.MurallasMove) -> u64 {
+    match move_ {
+        .Improve { .. } => 0
+        .BuildWall { .. } => 1
+        .Repair { .. } => 2
+        .Recruit { .. } => 3
+        .Promote { .. } => 4
+        .Rally { .. } => 5
+        .March { .. } => 6
+        .ChaseRobber { .. } => 7
+        .YieldCity { .. } => 8
+        .Retreat { .. } => 9
+        .PlayAction { .. } => 10
+        .SellAction { .. } => 11
+    }
+}
+
+fn walls_move(mut walls: Walls, move_: engine.Move, seat: u8, before: Option<u8>, after: Option<u8>) {
+    let .Expansion { move_: outer } = move_ else { return }
+    let .Murallas { move_: one } = outer else { return }
+    walls.moves[walls_kind(one)] += 1
+    if before.is_some() && before != after && before != .Some(seat) && (one is .March { .. } || one is .Recruit { .. } || one is .Retreat { .. } || one is .PlayAction { .. }) { walls.cuts += 1 }
+    if one is .PlayAction { action } {
+        let card = action.card().index()
+        walls.cards[card] += 1
+        walls.now[card] = walls.now[card] | (1u64 << seat.to_u32())
+    }
+}
+
+/// Counts an attack from its events.
+fn walls_events(mut walls: Walls, log: engine.Log, seats: u8) {
+    let all = log.deliveries(seats)
+    let .Spectator { events } = all[seats] else { return }
+    for event in events {
+        let .Expansion { event: outer } = event else { continue }
+        let .Murallas { event: one } = outer else { continue }
+        if one is .RaidAttacked { held, .. } {
+            walls.attacks += 1
+            if held { walls.held += 1 }
+        }
+        if one is .LaurelWon { .. } { walls.laurels += 1 }
+    }
+}
+
+fn walls_sources(state: engine.State, mine: engine.MurallasState, seat: u8) -> [u64; 6] {
+    let on = engine.pieces_on_board(state.buildings, state.roads, seat)
+    let standing = engine.murallas_standing(state.buildings, mine.ruins, seat).len()
+    let laurels = mine.laurels[seat].to_u64()
+    let marks = engine.murallas_points(mine, seat).to_u64() - laurels
+    [on.settlements.to_u64(), standing * 2, on.cities.to_u64() - standing, marks, laurels, if state.longest_road == .Some(seat) { 2 } else { 0 }]
+}
+
+/// Counts a game that has ended.
+fn walls_end(mut walls: Walls, state: engine.State, mine: engine.MurallasState, winner: u8) {
+    if mine.raid.attacks > engine.MURALLAS_PATIENCE { walls.late += 1 }
+    if engine.murallas_banners_of(mine.banners, winner) == 0 { walls.unarmed += 1 }
+    for seat in 0..state.seats() {
+        let points = walls_sources(state, mine, seat)
+        for i in 0..6u64 {
+            if points[i] > 0 { walls.all[i] += 1 }
+            if seat != winner { continue }
+            walls.points[i] += points[i]
+            if points[i] > 0 { walls.winners[i] += 1 }
+        }
+        for i in 0..3u64 {
+            if mine.levels[seat].by[i] >= 2 { walls.skilled_all[i] += 1 }
+            if seat != winner { continue }
+            if mine.levels[seat].by[i] >= 2 { walls.skilled[i] += 1 }
+            if mine.landmarks.by[i] is .Some(held) && held.seat == seat { walls.marks[i] += 1 }
+        }
+        for i in 0..15u64 {
+            if walls.now[i] & (1u64 << seat.to_u32()) == 0 { continue }
+            walls.players[i] += 1
+            if seat == winner { walls.lucky[i] += 1 }
+        }
+    }
+    walls.now = [0; 15]
+}
+
+/// The same place with the action cards that have the most targets, all to play, and 5 cards of each kind.
+fn walls_rich(view: engine.SeatView, mine: engine.MurallasView) -> engine.SeatView {
+    let rich = view.clone()
+    let actions = engine.MURALLAS_NO_ACTIONS
+    for card in [engine.MurallasActionCard.NewRoute, .ForcedBarter, .Levy, .Masons] { actions.by[card.index()] = 1 }
+    rich.own.expansion = .Some(.Murallas(actions))
+    rich.own.resources = engine.ResourceCounts { by: [5; 8] }
+    let part = mine.clone()
+    part.turn = engine.MURALLAS_NEW_TURN
+    rich.public.expansion = .Some(.Murallas(part))
+    rich
+}
+
+// ---- Players that no bot is ----
+
+/// Takes a legal move by chance, and ends the turn now and then.
+fn play_by_chance(view: engine.SeatView, mut dice: Dice) -> Option<engine.Move> {
+    let legal = engine.legal_moves(view)
+    if legal.moves.is_empty() || dice.byte() < 60 { return legal.default }
+    .Some(legal.moves[(dice.byte().to_u64() * 256 + dice.byte().to_u64()) % legal.moves.len()])
+}
+
+/// Spends all it has on the defence and builds nothing that gives points: every banner of rank 3 and ready, and walls.
+fn play_the_guard(view: engine.SeatView) -> Option<engine.Move> {
+    let legal = engine.legal_moves(view)
+    if !(view.public.phase is .Main { .. }) { return legal.default }
+    let best: u64 = 0
+    let pick = legal.default
+    let hand = view.own.resources
+    for move_ in legal.moves {
+        let worth: u64 = 0
+        if move_ is .Expansion { move_: outer } && outer is .Murallas { move_: one } {
+            worth = match one {
+                .Rally { .. } => 9
+                .Promote { .. } => 8
+                .Recruit { .. } => 7
+                .BuildWall { .. } => 6
+                .Repair { .. } => 5
+                .PlayAction { action } => if action is .AlarmBell || action is .Levy { .. } || action is .Masons { .. } { 10 } else { 0 }
+                _ => 0
+            }
+        }
+        // What it has too much of, for what it has none of.
+        if move_ is .TradeSupply { give, get, .. } && hand.of(give) >= 5 && hand.of(get) == 0 && get.index() < 5 { worth = 1 }
+        if worth > best {
+            best = worth
+            pick = .Some(move_)
+        }
+    }
+    pick
+}
+
+// ---- What is told ----
+
+fn walls_list(names: [str], numbers: [u64], games: u64) -> str {
+    let text = ""
+    for i in 0..names.len() {
+        let tenths = numbers[i] * 10 / std.num.max(games, 1)
+        text.push(" ${names[i]} ${tenths / 10}.${tenths % 10}")
+    }
+    text
+}
+
+/// Sums for bots/series.py: a name and its numbers on each line.
+fn walls_sums(name: str, numbers: [u64]) -> str {
+    let text = "sum $name"
+    for one in numbers { text.push(" $one") }
+    "$text\n"
+}
+
+fn walls_tell(tally: Tally) -> str {
+    let walls = tally.walls
+    let games = tally.games
+    let text = "attacks in a game${walls_list(["all", "held", "laurels"], [walls.attacks, walls.held, walls.laurels], games)}\n"
+    text.push("moves in a game${walls_list(KINDS, walls.moves, games)}\n")
+    let ended: u64 = tally.turns.len()
+    text.push(walls_sums("raid", [walls.attacks, walls.held, walls.laurels, walls.late, walls.cuts, walls.unarmed, tally.first, ended]))
+    text.push(walls_sums("points", walls.points))
+    text.push(walls_sums("winners", walls.winners))
+    text.push(walls_sums("all", walls.all))
+    text.push(walls_sums("marks", walls.marks))
+    text.push(walls_sums("skilled", walls.skilled))
+    text.push(walls_sums("skilled_all", walls.skilled_all))
+    text.push(walls_sums("moves", walls.moves))
+    text.push(walls_sums("cards", walls.cards))
+    text.push(walls_sums("players", walls.players))
+    text.push(walls_sums("lucky", walls.lucky))
+    text
+}

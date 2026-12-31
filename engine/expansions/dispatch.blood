@@ -72,7 +72,7 @@ pub fn expansion_entropy_move(choice: Option<ExpansionChoice>) -> u64 {
     }
 }
 
-/// The points that win (R-WIN-2).
+/// The points that win when a game starts (R-WIN-2).
 pub fn expansion_points_to_win(choice: Option<ExpansionChoice>) -> u32 {
     let .Some(one) = choice else { return POINTS_TO_WIN }
     match one {
@@ -82,6 +82,11 @@ pub fn expansion_points_to_win(choice: Option<ExpansionChoice>) -> u32 {
         .Murallas => MURALLAS_POINTS_TO_WIN
     }
 }
+
+/// The same in this game now: an expansion may lower them as it goes on.
+pub fn State.points_to_win(state: State) -> u32 { if state.murallas() is .Some(mine) { murallas_points_to_win(mine.raid.attacks) } else { expansion_points_to_win(state.choice()) } }
+
+pub fn PublicView.points_to_win(all: PublicView) -> u32 { if all.murallas() is .Some(mine) { mine.points_to_win.to_u32() } else { expansion_points_to_win(all.choice()) } }
 
 /// The most points that pieces, awards and the expansion can give a player, without hidden cards. In the base game
 /// they are 5 settlements, 4 cities and both awards (R-COMP-7).
@@ -604,6 +609,9 @@ pub fn expansion_bot(view: SeatView, style: BotStyle, mut luck: BotLuck) -> Opti
     }
 }
 
+/// How a level plays this game.
+pub fn expansion_bot_style(choice: Option<ExpansionChoice>, style: BotStyle) -> BotStyle { if choice == .Some(.Murallas) { murallas_bot_style(style) } else { style } }
+
 /// How far each corner is, where roads are not all. `own`: for the bot itself, which looks farther.
 pub fn expansion_bot_paths(view: SeatView, b: BotSight, seat: u8, own: bool) -> Option<BotPaths> {
     let .Some(part) = view.public.expansion else { return .None }
@@ -618,7 +626,7 @@ pub fn expansion_bot_sight(view: SeatView, mut b: BotSight) {
     let .Some(part) = view.public.expansion else { return }
     match part {
         .Mareas { .. } => mareas_bot_sight(view, mut b)
-        .Murallas(mine) => murallas_bot_sight(mine, mut b)
+        .Murallas(mine) => murallas_bot_sight(view, mine, mut b)
         .Caravanas { .. } | .Voyages { .. } => {}
     }
 }

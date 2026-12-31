@@ -3156,11 +3156,17 @@
           "uniqueItems": true,
           "description": "The seats under `safe_conduct`, ascending (R-CARD-15)."
         },
-        "turn": {"$ref": "#/$defs/MurallasTurn", "description": "What holds for the rest of this turn."}
+        "turn": {"$ref": "#/$defs/MurallasTurn", "description": "What holds for the rest of this turn."},
+        "points_to_win": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30,
+          "description": "The points that win now (R-MWIN-2, R-MWIN-3)."
+        }
       },
       "required": [
         "type", "levels", "landmarks", "walls", "ruins", "banners", "raid", "laurels", "deck_left", "played",
-        "held", "safe", "turn"
+        "held", "safe", "turn", "points_to_win"
       ],
       "additionalProperties": false
     },

@@ -16,6 +16,7 @@ pub fn murallas_view(state: State, mine: MurallasState) -> MurallasView {
         held: [hand.by_branch() for hand in mine.hands]
         safe: mine.safe.clone()
         turn: mine.turn
+        points_to_win: murallas_points_to_win(mine.raid.attacks).to_u8()
     }
 }
 

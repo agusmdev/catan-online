@@ -14,7 +14,7 @@ test "O-BOT-1, O-TIME-4 and R-MWIN-2: bots finish a game of 5" { murallas_test_w
 
 test "O-BOT-1, O-TIME-4 and R-MWIN-2: bots finish a game of 6" { murallas_test_whole([.Easy, .Hard, .Medium, .Easy, .Hard, .Medium]) }
 
-priv fn murallas_test_choice(state: State, seat: u8) -> Option<Move> { bot_choose(views_seat(state, seat), bot_style(.Medium), [0, 0, 0, 0, 0, 0, 0, 0]) }
+priv fn murallas_test_choice(state: State, seat: u8) -> Option<Move> { bot_choose(views_seat(state, seat), murallas_bot_style(bot_style(.Medium)), [0, 0, 0, 0, 0, 0, 0, 0]) }
 
 priv fn murallas_test_chosen(state: State, seat: u8, move_: MurallasMove) -> bool { murallas_test_choice(state, seat) == .Some(.Expansion(.Murallas(move_))) }
 
