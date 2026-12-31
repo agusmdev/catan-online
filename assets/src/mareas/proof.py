@@ -66,12 +66,13 @@ def middle(edge):
 
 
 def position(chart, seed=4):
-    """A late game: harbours, roads, ships in lines from the coast, flags, three lighthouses, the lair and the corsair."""
+    """A late game: harbours, roads, ships in lines from the coast, flags, lighthouses, the lair whole and fallen. No game has
+    so many corsairs: they show it alone, and beside each thing that may lie in the middle of a hex of sea."""
     rng, out = random.Random(seed), []
     put = lambda layer, name, x, y, dy=0.0: out.append((layer, y + dy, name, x, y, 1))
     seen = {}
     put("board", f"board/page-mareas-{chart.size()}", 0, 0)
-    numbers = [n for n in (2, 3, 3, 4, 4, 5, 5, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12, 6)] * 3
+    numbers = (2, 3, 3, 4, 4, 5, 5, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12, 6) * 4
     for i, (x, y) in enumerate(chart.hexes):
         letter = chart.kind[i]
         if letter == "?":
