@@ -387,14 +387,21 @@ export function Table({
     buyOptions(play.view, play.moves).some(({ possible }) => possible)
   const showsCosts =
     isWide && !isPlacing && !isOver && (costs?.at === momentKey ? costs.open : canBuy)
-  // After a roll they may open just before the player presses the button for them. That press asks
-  // for what is there now, and does not close it. The first half second the bar takes no press at all.
+  // After a roll they may open just before the player presses the button for them, and after a piece
+  // is placed they come back. That press asks for what is there now, and does not close it. The first
+  // half second the bar takes no press at all.
   const costsSince = useRef(0)
+  const placedAt = useRef(0)
   useEffect(() => {
     if (showsCosts) costsSince.current = performance.now()
   }, [showsCosts])
-  const justOpenedAlone = () =>
-    costs?.at !== momentKey && performance.now() - costsSince.current < COSTS_ALONE_MS
+  useEffect(() => {
+    if (!isPlacing) placedAt.current = performance.now()
+  }, [isPlacing])
+  const justOpenedAlone = () => {
+    const since = costs?.at === momentKey ? placedAt.current : costsSince.current
+    return performance.now() - since < COSTS_ALONE_MS
+  }
   const openCosts = () => {
     setTrading(null)
     setCosts({ at: momentKey, open: true })
