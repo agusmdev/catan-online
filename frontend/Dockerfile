@@ -34,7 +34,7 @@ RUN ln -s /usr/bin/wasm-ld-18 /usr/local/bin/wasm-ld
 # All sources: engine/.dockerignore leaves out the tests and the builds.
 COPY --from=engine . /engine/
 COPY src/lib/engine/build.sh /build.sh
-RUN PATH="/opt/blood/bin:$PATH" ENGINE_DIR=/engine bash /build.sh /engine.wasm
+RUN PATH="/opt/blood/bin:$PATH" ENGINE_DIR=/engine sh -c 'bash /build.sh /engine.wasm && bash /build.sh /engine-local.wasm local'
 
 # ---------------------------------------------------------------------------
 # Stage 3 — build the Nitro server bundle.
@@ -44,7 +44,7 @@ FROM oven/bun:1.3.14-slim AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-COPY --from=engine-build /engine.wasm /engine.wasm
+COPY --from=engine-build /engine.wasm /engine-local.wasm /
 
 ARG VITE_API_BASE_URL=http://localhost:9095
 ARG VITE_APP_NAME=Catan

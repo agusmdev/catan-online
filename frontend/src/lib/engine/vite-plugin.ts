@@ -1,33 +1,45 @@
 /**
- * Gives the app the rules engine as `virtual:engine.wasm?url`: the URL of a file with a hash in its
- * name. The file is built from engine/ by build.sh each time, so it cannot be stale. In
- * `bun run dev` a change in a .blood file builds it again and reloads the page.
+ * Gives the app the rules engine as `virtual:engine.wasm?url`, for real games, and
+ * `virtual:engine-local.wasm?url`, for the tutorial: the URL of a file with a hash in its name. The
+ * files are built from engine/ by build.sh each time, so they cannot be stale. In `bun run dev` a
+ * change in a .blood file builds them again and reloads the page.
  *
- * ENGINE_WASM names a file that is already built (the Docker image and the e2e suite).
+ * ENGINE_WASM names the first file when it is already built, with engine-local.wasm beside it (the
+ * Docker image and the e2e suite).
  */
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 import type { Plugin } from 'vite'
 
-const ID = 'virtual:engine.wasm?url'
-const DEV_ID = '\0engine-wasm-url.json' // Vite turns JSON into a module
+/** By the id that the app imports: the name of the file, and the package of engine/ it is made of. */
+const MODULES = {
+  'virtual:engine.wasm?url': { file: 'engine.wasm', from: 'browser' },
+  'virtual:engine-local.wasm?url': { file: 'engine-local.wasm', from: 'local' },
+}
+type Id = keyof typeof MODULES
+const isId = (id: string): id is Id => id in MODULES
+/** Vite turns JSON into a module. */
+const devId = (id: Id) => `\0${MODULES[id].file}-url.json`
 
 export function engineWasm(): Plugin {
   const prebuilt = process.env.ENGINE_WASM
   let root = process.cwd()
   let dev = false
-  let building: Promise<string> | undefined
+  // Several environments (browser, server) and imports share one build of each.
+  const building = new Map<Id, Promise<string>>()
 
-  async function build(): Promise<string> {
+  async function build(id: Id): Promise<string> {
+    const { file: name, from } = MODULES[id]
     if (prebuilt) {
-      if (!existsSync(prebuilt)) throw new Error(`ENGINE_WASM: ${prebuilt} does not exist`)
-      return resolve(prebuilt)
+      const file = resolve(dirname(prebuilt), name)
+      if (!existsSync(file)) throw new Error(`ENGINE_WASM: ${file} does not exist`)
+      return file
     }
-    const file = join(root, 'node_modules/.engine/engine.wasm')
-    await promisify(execFile)(join(root, 'src/lib/engine/build.sh'), [file])
+    const file = join(root, 'node_modules/.engine', name)
+    await promisify(execFile)(join(root, 'src/lib/engine/build.sh'), [file, from])
     return file
   }
 
@@ -41,15 +53,17 @@ export function engineWasm(): Plugin {
     },
 
     async resolveId(id) {
-      if (id !== ID) return
-      // Several environments (browser, server) and imports share one build.
-      const file = await (building ??= build())
-      return dev ? DEV_ID : `${file}?url`
+      if (!isId(id)) return
+      if (!building.has(id)) building.set(id, build(id))
+      const file = await building.get(id)
+      return dev ? devId(id) : `${file}?url`
     },
 
     // In dev Nitro answers 404 to a fetch() of any file inside the root, except below /@fs/.
     async load(id) {
-      if (id === DEV_ID) return JSON.stringify(`/@fs${await building}`)
+      for (const [one, file] of building) {
+        if (id === devId(one)) return JSON.stringify(`/@fs${await file}`)
+      }
     },
 
     configureServer(server) {
@@ -58,12 +72,15 @@ export function engineWasm(): Plugin {
       server.watcher.add(sources)
       let timer: NodeJS.Timeout | undefined
       server.watcher.on('all', (_event, file) => {
-        if (!building || !file.startsWith(sources) || !file.endsWith('.blood')) return
+        if (building.size === 0 || !file.startsWith(sources) || !file.endsWith('.blood')) return
         clearTimeout(timer)
         timer = setTimeout(() => {
-          build().then(
-            file => {
-              building = Promise.resolve(file) // also when the first build had failed
+          const again = [...building.keys()].map(async id => {
+            const file = await build(id)
+            building.set(id, Promise.resolve(file)) // also when the first build had failed
+          })
+          Promise.all(again).then(
+            () => {
               server.ws.send({ type: 'full-reload' })
             },
             // The page keeps the last engine that compiled.

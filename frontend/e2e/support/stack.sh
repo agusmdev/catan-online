@@ -180,6 +180,7 @@ vite_build() { # vite_build BACKEND_URL
   # The rules engine of this checkout. frontend/src/lib/engine/vite-plugin.ts reads this.
   export ENGINE_WASM="$E2E_BUILD_DIR/engine.wasm"
   src/lib/engine/build.sh "$ENGINE_WASM"
+  src/lib/engine/build.sh "$E2E_BUILD_DIR/engine-local.wasm" local
   VITE_API_BASE_URL="$1" ./node_modules/.bin/vite build --config e2e/support/vite.config.ts
 }
 

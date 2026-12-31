@@ -15,7 +15,7 @@ Blood 0.0.23, one source, two builds: `libengine.so` for the server and `engine.
 | `rules/` | One file per topic. **This is where rules go** |
 | `expansions/` | One folder for each expansion. `dispatch.blood` is the only file through which the base rules reach them: [ARCHITECTURE.md](../docs/ARCHITECTURE.md#expansions) |
 | `bots/` | The bots behind `engine_bot`. See below |
-| `browser/` | What the browser downloads: the same exports without the bots, which only the server asks |
+| `browser/`, `local/` | What the browser downloads: `engine_legal` alone for a real game, and all exports but the bots for the tutorial |
 | `parity/` | Feeds the same calls to both builds. `echo.blood` is a test library, never shipped |
 | `play/` | Plays random games and checks every promise after every move. Never shipped. See below |
 | `phases/` | Explores small games completely and checks the phase machine. Never shipped. See below |
