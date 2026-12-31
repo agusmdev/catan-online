@@ -14,9 +14,12 @@ SQUASH = math.cos(math.radians(32))  # the board is seen 32 degrees from straigh
 HALF_H = SQUASH / math.sqrt(3)  # centre to top corner: 0.4896
 ROW = 1.5 * HALF_H  # distance between rows of tiles: 0.7344
 CORNERS = [(0, HALF_H), (-0.5, HALF_H / 2), (-0.5, -HALF_H / 2), (0, -HALF_H), (0.5, -HALF_H / 2), (0.5, HALF_H / 2)]
+# The two corners of an edge, by how it runs on screen: v |, up /, down \.
+RUNS = {"v": (CORNERS[4], CORNERS[5]), "up": (CORNERS[1], CORNERS[0]), "down": (CORNERS[0], CORNERS[5])}
 CORNER_FREE = 0.15  # nothing important nearer than this to a corner
 
 INK_LINE, VELLUM_LINE = 0.015, 0.020  # outline of every piece: ink, then vellum outside it
+ROAD_WIDTH = 0.108
 SHADOW_LENGTH, SHADOW_ALPHA = 0.07, 0.30
 TILE_RISE = 0.03
 
@@ -25,6 +28,16 @@ ROBBER = (0.325, -0.175)  # foot of the robber, relative to the tile centre
 _OUT = {"ne": (60, 0.50), "nw": (120, 0.50), "w": (180, 0.38), "sw": (240, 0.50), "se": (300, 0.50), "e": (0, 0.38)}
 # Harbour ship, from the middle of its coast edge. Nearer on the two flat sides, to save width on phones.
 PORT = {s: (d * math.cos(math.radians(a)), d * SQUASH * math.sin(math.radians(a))) for s, (a, d) in _OUT.items()}
+# Caravanas y Fronteras: from a corner, or from the middle of an edge, to the foot of what stands there.
+# "above" and "below" say where the upright edge of that corner is: the shields around it leave other room free.
+CARAVAN = {"free": (0.0, -0.09), "above": (0.210, -0.225), "below": (0.215, -0.036)}  # free: nothing else on the corner
+MILL = {"above": (0.215, -0.215), "below": (0.215, -0.015)}
+WAGONS = {  # in the order they are filled
+    "above": [(0.225, -0.215), (-0.225, -0.215), (0.0, 0.250), (0.400, -0.270), (-0.400, -0.270), (0.0, -0.215)],
+    "below": [(0.225, -0.010), (-0.225, -0.010), (0.0, -0.370), (0.400, 0.110), (-0.400, 0.110), (0.0, -0.170)],
+}
+ON_TILE = {"beacon": -0.15, "raiders": -0.20, "fair": -0.28}  # their feet, from the centre of the tile: who is painted first
+RIDER = {"v": (-0.130, -0.060), "up": (0.050, -0.030), "down": (-0.050, -0.030)}
 
 # ---- colours ----
 INK, VELLUM = "#1d1420", "#f8eccb"
@@ -48,11 +61,11 @@ GROUND = {
 
 # ---- layers, bottom to top ----
 SELECTED = "#ffd84d"  # halo of the selected piece
-LAYERS = ["table", "board", "tile", "blocked", "pier", "road", "ship", "token", "piece", "robber", "die", "card", "icon"]
+LAYERS = ["table", "board", "tile", "blocked", "bank", "river", "pier", "road", "ship", "token", "piece", "robber", "die", "card", "icon"]
 BLOCKED = ("#1d1420", 0.42)  # wash over the blocked tile, drawn by the app as its own layer
 
 # ---- limits in KB, at 1x and 2x ----
-LIMIT_KB = {"tile": (14, 34), "token": (6, 14), "piece": (6, 14), "road": (4, 9), "robber": (6, 14), "ship": (9, 22), "pier": (4, 9), "board": (190, 480), "table": (60, 150), "card": (30, 75), "icon": (6, 14), "die": (7, 16)}
+LIMIT_KB = {"tile": (14, 34), "token": (6, 14), "piece": (6, 14), "road": (4, 9), "robber": (6, 14), "ship": (9, 22), "pier": (4, 9), "bank": (4, 9), "river": (4, 9), "board": (190, 480), "table": (60, 150), "card": (30, 75), "icon": (6, 14), "die": (7, 16)}
 
 
 def tile_xy(q, r):
