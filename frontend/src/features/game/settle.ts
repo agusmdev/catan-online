@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { isMeantFor, onceDrawn, SETTLE_MS } from '@/lib/settle'
 
 /**
@@ -9,8 +9,13 @@ import { isMeantFor, onceDrawn, SETTLE_MS } from '@/lib/settle'
  *
  * @param shown What it means now.
  * @param atFirst What to say when it mounts: true when nothing was in its place before.
+ * @param isSteady Whether a press is on something that did not change: see `useSteady`.
  */
-export function usePressGuard(shown: string, atFirst = false) {
+export function usePressGuard(
+  shown: string,
+  atFirst = false,
+  isSteady: (event: React.SyntheticEvent) => boolean = () => false
+) {
   // For what a screen reader says. The presses are judged by `screen`.
   const [state, setState] = useState({ shown, settled: atFirst })
   // While rendering, so that not even the first moment of something new counts as settled.
@@ -37,7 +42,7 @@ export function usePressGuard(shown: string, atFirst = false) {
   const isMeant = (event: React.SyntheticEvent) =>
     screen.current.shown === shown && isMeantFor(event, screen.current.since)
   const press = (event: React.SyntheticEvent) => {
-    pressed.current = { on: isMeant(event) ? shown : null }
+    pressed.current = { on: isMeant(event) || isSteady(event) ? shown : null }
   }
   const settled = state.shown === shown && state.settled
   return {
@@ -54,8 +59,44 @@ export function usePressGuard(shown: string, atFirst = false) {
       const began = pressed.current ? pressed.current.on : shown
       pressed.current = null
       if (began === shown && isMeant(event)) return
+      // Also when the change came between the press and the click.
+      if (began !== null && isSteady(event)) return
       event.preventDefault()
       event.stopPropagation()
     },
+  }
+}
+
+type Places = ReadonlyMap<Element, DOMRect>
+
+/**
+ * For a box with several buttons where only some change. A button with `data-steady` means the same in
+ * every set, such as one that opens a panel: if it was there before the change, and the finger is where
+ * it was, the press is for it and counts at once.
+ *
+ * @param shown The set of buttons in the box now.
+ * @param covered Nobody can see them, so nothing was there before.
+ */
+export function useSteady(box: RefObject<HTMLElement | null>, shown: string, covered: boolean) {
+  /** Where they stood when each set was drawn. `now` is null until then. */
+  const places = useRef<{ before: Places; now: Places | null }>({ before: new Map(), now: null })
+  useEffect(() => {
+    const { before, now } = places.current
+    places.current = { before: now ?? before, now: null }
+    return onceDrawn(() => {
+      const buttons = covered ? [] : (box.current?.querySelectorAll('[data-steady]:enabled') ?? [])
+      places.current.now = new Map([...buttons].map(each => [each, each.getBoundingClientRect()]))
+    })
+  }, [box, shown, covered])
+
+  return ({ target, nativeEvent: event }: React.SyntheticEvent) => {
+    const button = target instanceof Element && target.closest('[data-steady]')
+    const was = button && places.current.before.get(button)
+    if (!was) return false
+    // A key, or a click that a key or a screen reader made, is about the button and not about a place.
+    if (!(event instanceof MouseEvent) || (event.type === 'click' && event.detail === 0))
+      return true
+    const { clientX: x, clientY: y } = event
+    return x >= was.left && x <= was.right && y >= was.top && y <= was.bottom
   }
 }

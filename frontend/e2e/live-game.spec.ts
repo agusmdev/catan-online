@@ -15,6 +15,8 @@ import {
 } from './fixtures'
 import { t } from '../src/i18n/es'
 import type { APIRequestContext } from './fixtures'
+import { openBadLine, type BadLine } from './support/bad-line'
+import { deal, giveCards } from './support/game-state'
 
 interface Table {
   gameId: string
@@ -194,4 +196,66 @@ test('a room shows who is there, though its version stays the same (WS-ROOM-2)',
   const back = await loginAs(luis)
   await back.goto(`/sala/${room_id}`)
   await expect(row.getByText(t.room.seats.offline)).toBeHidden()
+})
+
+const overSlowLine = test.extend<{ line: BadLine }>({
+  line: async ({ boardView: _view }, use) => {
+    const line = await openBadLine()
+    await use(line)
+    await line.close()
+  },
+  proxy: async ({ line }, use) => {
+    await use({ server: line.address })
+  },
+})
+
+overSlowLine.describe('the first press after the page opens', () => {
+  overSlowLine.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+  const bought = { knight: 0, victory_point: 0, road_building: 0, year_of_plenty: 0, monopoly: 0 }
+  const turn = { number: 1, first: 0, active: 0, development_played: false, bought }
+  const variants = { chronicles: false, gentle_robber: false, harbour_guild: false }
+  // The buttons of the bar, also one that an expansion brings: with the rules come more changes then.
+  for (const { name, expansion, title } of [
+    { name: t.game.screen.actions.build, expansion: null, title: t.hand.buy.title },
+    {
+      name: t.caravanas.act.open.workshops,
+      expansion: { type: 'caravanas', scenario: 'workshops', variants },
+      title: t.caravanas.act.titles.workshops,
+    },
+  ] as const) {
+    overSlowLine(`"${name}" counts while the rules arrive`, async ({ api, loginAs, line }) => {
+      const users = await Promise.all([registerUser(api), registerUser(api), registerUser(api)])
+      const game = await startGame(api, users, 'variable', { expansion })
+      deal(game, state => {
+        const trade = { offer: null, proposals: [] }
+        state.phase = { type: 'main', turn, dice: [2, 3], trade }
+        state.buildings[state.buildings.indexOf(null)] = { seat: 0, piece: 'settlement' }
+        giveCards(state, 0, 5)
+      })
+      line.hold(/\/engine-[^/]*\.wasm$/)
+      const page = await loginAs(users[0])
+      await page.goto(`/partida/${game}`)
+      const bar = page.getByRole('group', { name: t.game.screen.actions.label })
+      const opens = bar.getByRole('button', { name, exact: true })
+      const end = bar.getByRole('button', { name: t.status.turn.end, exact: true })
+      await expect(opens).toBeEnabled()
+      await expect(end).toBeDisabled()
+      // It shrinks a little under the finger, but it stays where it is.
+      const middle = async () => {
+        const box = await opens.boundingBox()
+        return box && [box.x + box.width / 2, box.y + box.height / 2].map(Math.round)
+      }
+      const before = await middle()
+
+      // The finger goes down before the rules are here, and up when they are.
+      await opens.hover()
+      await page.mouse.down()
+      line.release()
+      await expect(end).toBeEnabled()
+      expect(await middle()).toEqual(before)
+      await page.mouse.up()
+      await expect(page.getByRole('dialog', { name: title })).toBeVisible()
+    })
+  }
 })
