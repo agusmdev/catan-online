@@ -12,6 +12,7 @@ import {
   type Seat,
 } from '@/lib/engine/contract'
 import { layoutOf, type Place } from '@/features/board/geometry'
+import { partsOf } from '@/features/expansions/registry'
 import type { Paper } from '@/features/board3d/motion/story'
 import type { GameStep } from '@/lib/socket/hooks'
 
@@ -150,6 +151,17 @@ export function scenesOf({ events, origin, view }: MoveStep, me: Seat | null): S
         return piece(event.seat, { at: 'corner', id: event.corner })
       case 'city_built':
         return piece(event.seat, { at: 'corner', id: event.corner })
+      case 'expansion': {
+        const parts = partsOf(event.event)
+        for (const { seat, card: resource, isLost } of parts.cardsOf?.(event.event) ?? []) {
+          const own = { seat, card: resource }
+          card(resource, isLost ? own : 'board', isLost ? 'board' : own)
+        }
+        const place = parts.placeOf?.(event.event)
+        const actor = parts.actor(event.event)
+        if (place?.isNew && actor !== null) piece(actor, place)
+        return
+      }
       case 'award_changed': {
         // The last moment of the game belongs to the winner.
         if (end) return

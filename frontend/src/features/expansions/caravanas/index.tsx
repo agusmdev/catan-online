@@ -1,11 +1,22 @@
-import { SheetIcon } from '@/features/game/hand/art'
+import { lazy } from 'react'
 import { t } from '@/i18n/es'
-import { actor, sentence } from './sentence'
+import type { Expansion } from '../parts'
+import { MainButtons } from './Deals'
+import { describe } from './describe'
+import { cardsOf, ICON, isMinor, placeOf, soundOf } from './events'
+import { flat, Layer } from './flat'
+import { Guide, RoomGuide } from './Guide'
 import { PhaseButtons } from './PhaseButtons'
 import { RoomOptions } from './RoomOptions'
-import type { Expansion } from '../parts'
+import { SeatNote } from './SeatNote'
+import { actor, sentence } from './sentence'
+import { Shop } from './Shop'
+import { Sign } from './signs'
 
 const text = t.caravanas
+/** Only its games download them. */
+const Status = lazy(() => import('./Status'))
+const Bid = lazy(() => import('./Bid'))
 
 /** Trade, transport and the border (contracts/caravanas.md). */
 export const caravanas: Expansion<'caravanas'> = {
@@ -45,6 +56,23 @@ export const caravanas: Expansion<'caravanas'> = {
   },
   sentence: ({ event }, who) => sentence(event, who),
   actor: ({ event }) => actor(event),
-  EventIcon: () => <SheetIcon name="trade" />,
+  EventIcon: ({ event: { event } }) => <Sign name={ICON[event.type]} />,
   Buttons: PhaseButtons,
+  Guide,
+  RoomGuide,
+  MainButtons,
+  Shop,
+  SeatNote,
+  Status,
+  Task: {
+    title: ({ phase }) => (phase.type === 'bid' ? text.bid.title : null),
+    Panel: Bid,
+  },
+  Layer,
+  flat,
+  describe,
+  placeOf: ({ event }) => placeOf(event),
+  cardsOf: ({ event }) => cardsOf(event),
+  isMinor: ({ event }) => isMinor(event),
+  sound: { pack: 'caravanas', of: ({ event }) => soundOf(event) },
 }

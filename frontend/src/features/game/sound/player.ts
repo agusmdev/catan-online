@@ -4,7 +4,7 @@
  * Nothing ever waits here: a sound that cannot be heard at its moment is never heard. So the first
  * tap in a page, which is when a browser allows sound, brings no burst of old ones.
  */
-import { HALL, FILES, SOUNDS, type SoundName } from './files'
+import { fileOf, HALL, FILES, SOUNDS, type PackName, type SoundName } from './files'
 import { getSoundSettings, subscribeToSound } from './settings'
 
 /** One sound that belongs to a move. */
@@ -100,6 +100,8 @@ class Sounds {
   private rest: ReturnType<typeof setTimeout> | undefined
   /** Tables on screen. Without one there is nothing to hear. */
   private tables = 0
+  /** The sounds of the expansion that is played here, beside those of every game. */
+  private pack: PackName | null = null
   /** The game can be played, so its sounds may come now. */
   private isReady = false
 
@@ -144,8 +146,9 @@ class Sounds {
   // ---- The table comes and goes ----
 
   /** A table is on screen. Returns the function for when it leaves. */
-  open(): () => void {
+  open(pack: PackName | null = null): () => void {
     this.tables++
+    this.pack = pack
     if (this.tables === 1) {
       // A tap ends with these. `pointerdown` allows no sound on a phone.
       for (const type of ['pointerup', 'click', 'keydown'] as const)
@@ -234,6 +237,7 @@ class Sounds {
     if (isHere && !this.context && (effects || turn || hall) && navigator.userActivation?.isActive)
       this.build()
     if (isHere && (effects || turn)) this.load('effects')
+    if (isHere && effects && this.pack) this.load(this.pack)
     if (isHere && hall) this.load('hall')
     const { context } = this
     if (!context) return
@@ -329,10 +333,11 @@ class Sounds {
   sample(sound: SoundName) {
     if (!this.canPlay) return this.note(sound, 'no_audio')
     if (!this.context) this.build()
-    this.load('effects')
+    const file = fileOf(sound)
+    this.load(file)
     const asked = performance.now()
     const start = () => {
-      if (this.clips.has('effects')) this.play({ sound, at: 0 }, false, true)
+      if (this.clips.has(file)) this.play({ sound, at: 0 }, false, true)
       else if (performance.now() - asked > SAMPLE) this.note(sound, 'loading')
       else setTimeout(start, 50)
     }
@@ -345,7 +350,7 @@ class Sounds {
     if (isHidden() && sound !== 'turn') return 'hidden'
     if (!this.canPlay) return 'no_audio'
     if (!this.context) return 'blocked'
-    if (!this.clips.has('effects')) return 'loading'
+    if (!this.clips.has(fileOf(sound))) return 'loading'
     const isSame = performance.now() - (this.lastAt.get(sound) ?? -SAME) < SAME
     return isSame || this.voices.size >= MOST_VOICES ? 'crowded' : null
   }
@@ -374,7 +379,7 @@ class Sounds {
 
   private start({ sound, strength = 1, rate = 1 }: Cue, isOfScene: boolean) {
     const { context, effects } = this
-    const clip = this.clips.get('effects')
+    const clip = this.clips.get(fileOf(sound))
     if (!context || !effects || !clip) return
     const { start, seconds } = SOUNDS[sound]
     const source = context.createBufferSource()
