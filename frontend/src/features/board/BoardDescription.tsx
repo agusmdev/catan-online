@@ -124,8 +124,9 @@ export const BoardDescription = memo(function BoardDescription({
         <>
           <p>{more.title}</p>
           <ul>
-            {more.sentences.map(sentence => (
-              <li key={sentence}>{sentence}.</li>
+            {more.sentences.map((sentence, index) => (
+              // Two places at sea may have the same words.
+              <li key={index}>{sentence}.</li>
             ))}
           </ul>
         </>

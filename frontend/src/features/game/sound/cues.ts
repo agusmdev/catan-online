@@ -173,6 +173,8 @@ export function tableCues(
       cues.push({ sound: handled.sound, at: cards[0].at + handled.after })
     if (event.type === 'year_of_plenty_taken')
       arrivals.push(...cards.map(({ at }) => at + TABLE.card * 0.88))
+    // What it puts on the table stands there at once.
+    if (event.type === 'expansion') cues.push(...expansionCues(event, 0))
   }
   for (const paper of papers) {
     if (paper.kind === 'played') cues.push({ sound: 'play', at: paper.at })

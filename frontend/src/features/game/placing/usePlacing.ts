@@ -196,6 +196,8 @@ export function usePlacing(
         }
       : null
   const cancel = () => {
+    // A trial taken back keeps the choice between the two pieces that may go there.
+    if (!isLaterStep && isOther && hasBase && selection) return start(other)
     if (!isLaterStep) return setDraft(null)
     asksFocus.current = true
     setDraft({ moment, piece: wanted, steps: steps.slice(0, -1), target: null, sent: null })
