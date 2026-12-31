@@ -4225,6 +4225,18 @@ export interface VoyagesEventRaiderRobbed {
   resource: Resource
 }
 
+/**
+ * A raider had too much and buried it: the cards went back to the supply, and it went into
+ * hiding (R-VOY-127). Audience: `everyone`.
+ */
+export interface VoyagesEventHoardBuried {
+  type: 'hoard_buried'
+  /** Which raider. */
+  raider: number
+  /** What it buried. */
+  hoard: ResourceCounts
+}
+
 /** A ship drove off a raider (R-VOY-145). Audience: `everyone`. */
 export interface VoyagesEventRaiderChased {
   type: 'raider_chased'
@@ -4267,6 +4279,7 @@ export type VoyagesEvent =
   | VoyagesEventCured
   | VoyagesEventRaiderMoved
   | VoyagesEventRaiderRobbed
+  | VoyagesEventHoardBuried
   | VoyagesEventRaiderChased
   | VoyagesEventFeverCame
 

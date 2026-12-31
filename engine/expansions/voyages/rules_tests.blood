@@ -217,6 +217,19 @@ test "R-VOY-126, R-VOY-127: a raider keeps what it takes, and the active player 
     assert one.players[2].resources.is_empty() && one.phase is .Main { .. }
 }
 
+test "R-VOY-127: a raider with too much buries it, and the cards are back in the supply" {
+    let state = sea_raider_at(sea_state(voyages_phase(fixture_turn(), .Trouble([1, 6]))), 36, fixture_cards([0, 0, 3, 4, 0]))
+    state.receive(1, fixture_cards([0, 0, 0, 0, 1]))
+    let part = voyages_test_part(state)
+    part.game.players[1].ships = [VoyagesShip { hex: 11, cargo: [], sailed: 0 }]
+    sea_store(mut state, part)
+    let step = sea_do(state, .MoveRaider { raider: 0, hex: 11 })?
+    assert sea_says(step, .RaiderRobbed { raider: 0, seat: 1, resource: .Ore }) && sea_says(step, .HoardBuried { raider: 0, hoard: fixture_cards([0, 0, 3, 4, 1]) })
+    assert voyages_test_part(step.state).game.raiders[0] == VoyagesRaider { hex: .None, hoard: NO_CARDS }
+    assert step.state.supply == state.supply.plus(fixture_cards([0, 0, 3, 4, 1])) && step.state.phase is .Main { .. }
+    assert state_is_sound(step.state)
+}
+
 test "R-VOY-128: with too many fevers the oldest one ends" {
     let state = sea_state(voyages_phase(fixture_turn(), .Trouble([1, 6])), .Watchfires)
     let coasts: Vec<u8> = [hex for hex in 0..51u8 if voyages_is_coast(state.board.hexes, hex)]

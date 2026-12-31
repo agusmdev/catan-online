@@ -3005,6 +3005,13 @@ pub fn VoyagesEvent.write(v: VoyagesEvent, mut w: std.bytes.Bytes) {
             resource.write(mut w)
             w.push_str("}")
         }
+        .HoardBuried { raider, hoard } => {
+            w.push_str("{\"type\":\"hoard_buried\",\"raider\":")
+            w.push_u64(raider.to_u64())
+            w.push_str(",\"hoard\":")
+            hoard.write(mut w)
+            w.push_str("}")
+        }
         .RaiderChased { seat, ship, raider, hoard } => {
             w.push_str("{\"type\":\"raider_chased\",\"seat\":")
             w.push_u64(seat.to_u64())

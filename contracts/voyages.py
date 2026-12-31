@@ -163,6 +163,7 @@ NUMBERS = {
     "fevers_most_large": ("Most fevers with 3 or 4 players, and with 5 or 6", 1),
     "raiders_small": ("Raiders with 3 or 4 players, and with 5 or 6", 0),
     "raiders_large": ("Raiders with 3 or 4 players, and with 5 or 6", 1),
+    "hoard_full": ("Cards that are too many for a hoard", 0),
 }
 
 

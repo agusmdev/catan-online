@@ -29,7 +29,8 @@
     "fevers_most_small": 4,
     "fevers_most_large": 6,
     "raiders_small": 1,
-    "raiders_large": 2
+    "raiders_large": 2,
+    "hoard_full": 8
   },
   "milestones": {"charts": [2, 4, 7], "cures": [2, 4, 6, 9]},
   "scenarios": {

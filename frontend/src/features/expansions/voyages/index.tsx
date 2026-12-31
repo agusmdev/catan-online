@@ -38,6 +38,7 @@ const ICON: Record<VoyagesEvent['type'], IconName> = {
   cured: 'voyages/cure',
   raider_moved: 'voyages/raider',
   raider_robbed: 'voyages/hoard',
+  hoard_buried: 'voyages/hoard',
   raider_chased: 'voyages/raider',
   fever_came: 'voyages/fever',
 }
@@ -66,6 +67,8 @@ function sentence(event: VoyagesEvent, who: (seat: Seat) => Who): string {
       return say.cured(who(event.seat), event.steps)
     case 'raider_robbed':
       return say.raider_robbed(who(event.seat), event.resource)
+    case 'hoard_buried':
+      return say.hoard_buried(event.hoard)
     case 'raider_chased':
       return say.raider_chased(who(event.seat), event.hoard)
     default:
@@ -103,9 +106,10 @@ export const voyages: Expansion<'voyages'> = {
     return { own, other: other(names[phase.active]) }
   },
   sentence: ({ event }, who) => sentence(event, who),
-  actor: ({ event }) => (event.type === 'blooms_opened' ? null : event.seat),
+  actor: ({ event }) => ('seat' in event ? event.seat : null),
   EventIcon: ({ event: { event } }) => <SheetIcon name={ICON[event.type]} />,
   Buttons: PhaseButtons,
+  hasButtons: ({ phase }) => phase.type === 'raid',
   MainButtons: Actions,
   Shop,
   SeatNote,

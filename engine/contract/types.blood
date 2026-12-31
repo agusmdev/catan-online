@@ -1288,6 +1288,7 @@ pub enum VoyagesEvent {
     Cured { seat: u8, ship: u8, hex: u8, steps: u8 }
     RaiderMoved { seat: u8, raider: u8, origin: Option<u8>, hex: u8 }
     RaiderRobbed { raider: u8, seat: u8, resource: Resource }
+    HoardBuried { raider: u8, hoard: ResourceCounts }
     RaiderChased { seat: u8, ship: u8, raider: u8, hoard: ResourceCounts }
     FeverCame { seat: u8, hex: u8, ended: Option<u8> }
 }

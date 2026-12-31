@@ -273,6 +273,11 @@ export interface Expansion<Type extends ExpansionType> {
   /** The buttons near the thumb in a phase of the expansion, for who must act. */
   Buttons?: ComponentType<{ play: Play; className?: string }>
   /**
+   * Whether this phase has any of them. Where the board asks for everything, the bar keeps the buttons of
+   * the base game, as while the robber is moved. Without it, every phase has some.
+   */
+  hasButtons?(phase: Of<ExpansionViewPhase, Type>): boolean
+  /**
    * Whether nobody may steal from this player now (R-ROB-3): the screen then promises no theft from
    * them. Without it, everybody with a building there can be robbed.
    */

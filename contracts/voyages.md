@@ -61,6 +61,7 @@ A **land hex** has a terrain and a disc. A **site** is a den, a village or a gro
 | Fevers at the start with 3 or 4 players, and with 5 or 6 | 3, 5 |
 | Most fevers with 3 or 4 players, and with 5 or 6 | 4, 6 |
 | Raiders with 3 or 4 players, and with 5 or 6 | 1, 2 |
+| Cards that are too many for a hoard | 8 |
 
 - **R-VOY-104** The supply has 19 cards of each resource, or 24 with 5 or 6 players.
 
@@ -88,7 +89,7 @@ A **land hex** has a terrain and a disc. A **site** is a den, a village or a gro
 - **R-VOY-124** On a 7 players discard by R-SEVEN-1 to R-SEVEN-4. Then one more bloom opens in every charted grove that has room for it.
 - **R-VOY-125** After that the active player brings trouble, of one kind: they move a raider if the scenario has raiders, **or** bring a fever if it has the mission `cures`. With both they choose. Nobody can bring it to their own ships: not onto a hex with one of them, and not next to one. If the scenario has no trouble, or there is no place for any, the turn goes on.
 - **R-VOY-126** The raider goes to a charted sea hex other than its own, but not to one with another raider. A raider in hiding comes out this way, and takes its hoard along.
-- **R-VOY-127** The raider then takes one card at random from one opponent of the active player who has a ship on that hex or a building on a corner of it, and a card in hand. With several such opponents the active player chooses. The card goes to the hoard of that raider, where all can see it. The active player gets nothing.
+- **R-VOY-127** The raider then takes one card at random from one opponent of the active player who has a ship on that hex or a building on a corner of it, and a card in hand. With several such opponents the active player chooses. The card goes to the hoard of that raider, where all can see it. The active player gets nothing. A raider whose hoard comes to too many cards (R-VOY-103) sails off to bury them: they all go back to the supply, and it goes into hiding. So no raider can empty the supply for good.
 - **R-VOY-128** A fever goes on a land hex without one that touches charted sea. If there are more than the most of R-VOY-103 afterwards, the oldest one ends.
 
 ## 6. Building and loading
@@ -381,6 +382,7 @@ INV-1, INV-3 to INV-7 and INV-10 hold, with the points of the scenario. INV-1 co
 - **INV-VOY-104** Every den has a garrison of 1 crew up to the most.
 - **INV-VOY-105** Fevers lie on different land hexes, and there are no more than the most.
 - **INV-VOY-106** No grove has more blooms than the most.
+- **INV-VOY-108** No hoard has as many cards as are too many for it.
 - **INV-VOY-107** The hexes of the view are those of the state, except that each uncharted one says only that.
 
 ## 12. Errors
@@ -432,8 +434,8 @@ Voyages, all of the type `expansion` unless they are events of the base game:
 | `place_settlement` in round 1, `build_wharf` | `wharf_built` |
 | `place_ship`, `build_ship` | `ship_built` |
 | `roll_dice`, `discard` | As in the base game, and with the last one of a 7 `blooms_opened`? |
-| `move_raider` | `raider_moved`, and with one opponent to rob `raider_robbed` |
-| `raid` | `raider_robbed` |
+| `move_raider` | `raider_moved`, and with one opponent to rob `raider_robbed`, `hoard_buried`? |
+| `raid` | `raider_robbed`, `hoard_buried`? |
 | `bring_fever` | `fever_came` |
 | `load`, `throw_away`, `found` | `loaded`, `thrown_away`, `founded` |
 | `sail`, `chart` | `sailed`, `hex_charted` |

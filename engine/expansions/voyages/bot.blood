@@ -60,8 +60,9 @@ priv fn voyages_crate_worth(own: VoyagesPlayer, people: VoyagesPeople) -> i64 {
     if own.crates.by[people.index()] == 0 { SEA_FRIEND } else { SEA_FAVOUR }
 }
 
-/// Everything the ship could do from one hex, with this cargo.
-priv fn voyages_offers(b: BotSight, view: SeatView, game: VoyagesGame, ship: u8, cargo: Vec<VoyagesCargo>, hex: u8, steps: u8, speed: i64) -> VoyagesTask {
+/// The best that the ship could do from one hex, with this cargo. `buying`: only what needs the cargo, for who asks
+/// whether it is worth its price.
+priv fn voyages_offers(b: BotSight, view: SeatView, game: VoyagesGame, ship: u8, cargo: Vec<VoyagesCargo>, hex: u8, steps: u8, speed: i64, buying: bool) -> VoyagesTask {
     let hexes = view.public.board.hexes
     let size = hexes.len().to_u8()
     let own = game.players[b.seat]
@@ -91,7 +92,7 @@ priv fn voyages_offers(b: BotSight, view: SeatView, game: VoyagesGame, ship: u8,
         let value: i64 = 0
         let act: Option<VoyagesMove> = .None
         match hexes[near] {
-            .Uncharted => if used + VOYAGES_CHART_RANGE <= VOYAGES_RANGE {
+            .Uncharted => if !buying && used + VOYAGES_CHART_RANGE <= VOYAGES_RANGE {
                 value = voyages_chart_worth(game, b.seat)
                 act = .Some(.Chart { ship, hex: near })
             }
@@ -113,7 +114,7 @@ priv fn voyages_offers(b: BotSight, view: SeatView, game: VoyagesGame, ship: u8,
                 value = voyages_crate_worth(own, people)
                 act = .Some(.GiveCrate { ship, hex: near })
             }
-            .Grove { blooms } => if blooms > 0 && used < VOYAGES_HOLDS && !game.fevers.is_empty() {
+            .Grove { blooms } => if !buying && blooms > 0 && used < VOYAGES_HOLDS && !game.fevers.is_empty() {
                 value = voyages_step_worth(VOYAGES_CURES_AT, own.cures, 1) * SEA_PICK / 100 + 60
                 act = .Some(.PickBloom { ship, hex: near })
             }
@@ -138,7 +139,7 @@ priv fn voyages_offers(b: BotSight, view: SeatView, game: VoyagesGame, ship: u8,
 }
 
 /// The best thing to do from here with this cargo, or nothing. `taken` are hexes that other ships are bound for.
-priv fn voyages_task(b: BotSight, view: SeatView, game: VoyagesGame, ship: u8, from: u8, cargo: Vec<VoyagesCargo>, taken: Vec<u8>, speed: i64) -> Option<VoyagesTask> {
+priv fn voyages_task(b: BotSight, view: SeatView, game: VoyagesGame, ship: u8, from: u8, cargo: Vec<VoyagesCargo>, taken: Vec<u8>, speed: i64, buying: bool = false) -> Option<VoyagesTask> {
     let ways = voyages_ways(view.public.board.hexes, game, from)
     let load: i64 = 0
     for one in cargo { load += one.holds().to_i64() }
@@ -148,7 +149,7 @@ priv fn voyages_task(b: BotSight, view: SeatView, game: VoyagesGame, ship: u8, f
     for hex in 0..view.public.board.hexes.len().to_u8() {
         let steps = ways.steps[hex]
         if steps == VOYAGES_FAR_AWAY || taken.contains(hex) { continue }
-        let task = voyages_offers(b, view, game, ship, cargo, hex, steps, speed)
+        let task = voyages_offers(b, view, game, ship, cargo, hex, steps, speed, buying)
         let turns = (steps.to_i64() + pace - 1) / pace
         if !b.style.captain && turns > 2 { continue }
         // What is one step nearer wins a tie.
@@ -183,7 +184,7 @@ priv fn voyages_wanted(view: SeatView, game: VoyagesGame) -> Vec<VoyagesGoods> {
 priv fn voyages_best_load(b: BotSight, view: SeatView, game: VoyagesGame, hex: u8, speed: i64) -> i64 {
     let most: i64 = 0
     for goods in voyages_wanted(view, game) {
-        if voyages_task(b, view, game, 0, hex, [goods.cargo()], [], speed) is .Some(task) && task.act.is_some() { most = std.num.max(most, task.value) }
+        if voyages_task(b, view, game, 0, hex, [goods.cargo()], [], speed, true) is .Some(task) && task.act.is_some() { most = std.num.max(most, task.value) }
     }
     most
 }
@@ -196,7 +197,7 @@ priv fn voyages_crew_goal(b: BotSight, view: SeatView, game: VoyagesGame, ship: 
     for _more in voyages_load_of(here)..VOYAGES_HOLDS {
         cargo.push(.Crew)
         cost = cost.plus(VOYAGES_COST_CREW)
-        let .Some(task) = voyages_task(b, view, game, ship, here.hex, cargo, [], speed) else { continue }
+        let .Some(task) = voyages_task(b, view, game, ship, here.hex, cargo, [], speed, true) else { continue }
         let .Some(act) = task.act else { continue }
         return .Some(BotGoal { aim: .Other(.Expansion(.Voyages(.Load { ship, cargo: .Crew }))), cost, points: if act is .Storm { .. } { 1 } else { 0 }, value: task.value, patience: 0 })
     }
@@ -243,7 +244,7 @@ pub fn voyages_goals(b: BotSight, view: SeatView, game: VoyagesGame) -> Vec<BotG
                 continue
             }
             let cargo: Vec<VoyagesCargo> = [goods.cargo()]
-            let .Some(task) = voyages_task(b, view, game, ship, one.hex, cargo, [], speed) else { continue }
+            let .Some(task) = voyages_task(b, view, game, ship, one.hex, cargo, [], speed, true) else { continue }
             if task.act.is_none() { continue }
             let settles = task.corner != 255
             goals.push(BotGoal {
@@ -338,7 +339,7 @@ priv fn voyages_next_crate(b: BotSight, view: SeatView, game: VoyagesGame, ship:
     for resource in RESOURCE_ALL {
         let here = game.players[b.seat].ships[ship]
         if here.cargo.contains(.Crate(resource)) { continue }
-        if voyages_task(b, view, game, ship, here.hex, [.Crate(resource)], [], speed) is .Some(task) && task.act is .Some(_) && task.value > most {
+        if voyages_task(b, view, game, ship, here.hex, [.Crate(resource)], [], speed, true) is .Some(task) && task.act is .Some(_) && task.value > most {
             most = task.value
             best = .Some(resource)
         }

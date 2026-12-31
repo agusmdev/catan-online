@@ -313,6 +313,8 @@ test('after a 7 the player chooses between a raider and a fever', async ({ page 
   view.public.expansion.game.scenario = 'watchfires'
   await open(page, view)
   await expect(page.getByText(text.piece.trouble.ask)).toBeVisible()
+  // The bar stays as it is while the robber is moved: its buttons are there, and wait.
+  await expect(page.getByRole('button', { name: t.game.screen.actions.build })).toBeDisabled()
   await choose(page, `hex-${HOME}`)
   await place(page, text.piece.trouble.confirm)
   await expect.poll(() => lastMove(page)).toEqual({ type: 'bring_fever', hex: HOME })

@@ -21,6 +21,7 @@ pub const VOYAGES_FEVERS_MOST_SMALL: u8 = 4
 pub const VOYAGES_FEVERS_MOST_LARGE: u8 = 6
 pub const VOYAGES_RAIDERS_SMALL: u8 = 1
 pub const VOYAGES_RAIDERS_LARGE: u8 = 2
+pub const VOYAGES_HOARD_FULL: u8 = 8
 
 /// Costs of R-VOY-102.
 pub const VOYAGES_COST_WHARF: ResourceCounts = ResourceCounts { by: [0, 1, 0, 0, 1, 0, 0, 0] }
