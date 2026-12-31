@@ -125,7 +125,14 @@ The 40 games of `verify.sh` do not replace the long run. 29 bugs were planted, o
 
 ## Random games of Voyages
 
-`play/voyages.py` is the same idea for the expansion Voyages, in Python and through the real exports: bots and chance play, and a second implementation of `contracts/voyages.md` must give the same state, events, legal moves and errors after every move. `verify.sh` plays six games, and hands every call to the browser build. The long run is `python3 play/voyages.py 1 500`, some 4 seconds a game on a free core. It needs `dist/libengine.so`. `SHOW=1` lists what came up. Change it from the contract, not from the engine.
+`play/voyages.py` is the same idea for the expansion Voyages, in Python and through the real exports: a second implementation of `contracts/voyages.md` must give the same state and events after every move, and the same views, legal moves in their order, defaults and errors. Bots play, and chance. In some games a seat hoards the scarcest card or gathers crews for a siege, because bots never do and some rules wait for it. `verify.sh` plays six games, and hands every call to the browser build. It needs `dist/libengine.so`. Change it from the contract, not from the engine.
+
+```bash
+python3 play/voyages.py 1 100           # seeds 1 to 100, some 2 seconds a game on a free core. Start several parts for more
+SHOW=1 python3 play/voyages.py 1 100    # also what came up: every move, event and row of errors of the contract, and which never did
+```
+
+25 seeds in a row have every scenario with 3, 4, 5 and 6 players. Some rows are rare: 100 games may miss a storm that fills a den.
 
 `dist/arena mmmm 100 1 voyages=whole_horizon` plays a scenario with bots alone. That is how its numbers were chosen.
 
