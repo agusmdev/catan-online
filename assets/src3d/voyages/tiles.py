@@ -1,4 +1,4 @@
-"""Where everything stands on the eight tiles. The ground under it is painted in grounds.py.
+"""Where everything stands on the seven tiles. The ground under it is painted in grounds.py.
 
 The measures are those of a terrain tile: free centre, corners, sides, and the low place at (-0.42, 0), where the
 crews of the players can wait at a den. What is high stands at the back, so that nothing hides the sign in the centre.
@@ -9,7 +9,7 @@ import random
 
 import homes
 import kit
-from grounds import CHANNELS, shore
+from grounds import CHANNELS
 from layout import base, outer, room, scatter, soft
 from mesh import LEVEL, Part, lathe
 from shapes import TAU, ribbon
@@ -96,38 +96,6 @@ def grove():
     keep = [(*polar(a, r), 0.055) for a, r, *_ in blooms] + [(*polar(152, 0.54), 0.16), (*polar(90, 0.47), 0.10)]
     scatter(part, lambda i: homes.carpet(i % 2), 11, rng, 0.045, keep)
     scatter(part, lambda i: homes.night_tuft(i % 2), 9, rng, 0.03, keep)
-    return part
-
-
-def infirmary():
-    rng = random.Random(12)
-    part = base("infirmary", "ground_infirmary", soft(0.012, 12))
-    n = 12 if LEVEL["low"] else 36  # the sea around the islet
-    ring, co = [], []
-    for i in range(n + 1):
-        d = 30 + 360 * i / n
-        a = math.radians(d)
-        far = 0.832 / math.cos((a + math.pi / 6) % (math.pi / 3) - math.pi / 6)
-        for r in (shore(d) + 0.010, far):
-            ring.append((r * math.cos(a), r * math.sin(a), 0.007))
-            co.append((r * math.cos(a), 0.3, r * math.sin(a)))
-    part.add(ring, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(n)], "sea_water", co=co)
-    stand(part, homes.healing_house(), 90, 0.538, 0, size=1.24)
-    stand(part, homes.linen_line(0.21), 13, 0.530, -14, size=1.36)
-    stand(part, homes.spring(), 166, 0.500, 0, size=1.45)
-    stand(part, homes.herb_bed("lavender"), 210, 0.490, -50, size=1.35)
-    stand(part, homes.herb_bed("cabbage"), 240, 0.480, -22, size=1.35)
-    stand(part, homes.herb_bed("lavender"), 270, 0.470, 4, size=1.35)
-    stand(part, homes.landing(), 304, 0.480, 34, z=0.004, size=(1.45, 1.30, 1.0))
-    stand(part, homes.fruit_tree(0.24, 0.090, 3), 137, 0.590, 20, size=1.25)
-    stand(part, homes.fruit_tree(0.24, 0.090, 3), 43, 0.590, 200, size=1.20)
-    stand(part, homes.moonbloom(), 340, 0.500, 40, size=1.05, z=-0.012)
-    stand(part, homes.moonbloom(), 322, 0.440, 200, size=0.90, z=-0.012)
-    if not LEVEL["low"]:
-        for a, r, k in ((8, 0.72, 1.2), (187, 0.715, 1.0), (232, 0.70, 1.3), (322, 0.715, 1.0), (71, 0.735, 1.1)):
-            stand(part, kit.rock(0.022, 1, paint="cream_stone"), a, r, a, size=k)
-    keep = [(*polar(a, r), k) for a, r, k in ((90, 0.505, 0.25), (26, 0.505, 0.13), (160, 0.51, 0.09), (214, 0.50, 0.09), (243, 0.475, 0.09), (270, 0.46, 0.09), (304, 0.55, 0.13), (137, 0.59, 0.08), (352, 0.47, 0.05), (335, 0.50, 0.05))]
-    scatter(part, lambda i: kit.flowers(("white", "violet")[i % 2], i % 2, 5), 6, rng, 0.03, keep)
     return part
 
 
@@ -243,5 +211,5 @@ def tirrun():
     return part
 
 
-TILES = {"tile_uncharted": uncharted, "tile_den": den, "tile_grove": grove, "tile_infirmary": infirmary, "tile_village_nerevi": nerevi,
+TILES = {"tile_uncharted": uncharted, "tile_den": den, "tile_grove": grove, "tile_village_nerevi": nerevi,
          "tile_village_oskani": oskani, "tile_village_veluma": veluma, "tile_village_tirrun": tirrun}

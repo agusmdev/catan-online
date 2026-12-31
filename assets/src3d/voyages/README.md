@@ -4,7 +4,7 @@
 
 | File | What it is |
 |---|---|
-| `pieces.py` | What is moved: `wharf`, `voyager`, `crew_marker`, the four `cargo_*` and `raider` |
+| `pieces.py` | What is moved: `wharf`, `voyager`, `crew_marker`, the four `cargo_*`, `raider` and `fever` |
 | `homes.py` | What stands on the tiles: homes, crafts, rocks, flowers |
 | `tiles.py` | Where it stands |
 | `grounds.py` | The painted ground, and the shape of the waters |
@@ -23,7 +23,7 @@ Everything is original and made by these scripts. No file of others is used.
 | 2 | (-0.055, 0.066, 0.018) | amidships |
 | 3 | (-0.140, 0.066, 0.018) | at the stern |
 
-`cargo_settlers` takes two holds and stands in the middle between them: x = -0.0125 for 1 and 2, or -0.0975 for 2 and 3. A ship has two holds, and three for a friend of the Oskani: fill them from 1 to 3. The sail hangs over the deck and leaves the cargo free as long as the ship points to the right or to the left, up to about 35 degrees off.
+`cargo_settlers` takes two holds and stands in the middle between them: x = -0.0125 for 1 and 2, or -0.0975 for 2 and 3. Fill them from 1 to 3. The sail hangs over the deck and leaves the cargo free as long as the ship points to the right or to the left, up to about 35 degrees off.
 
 ## The colour of a player
 
@@ -42,6 +42,7 @@ They are invented, and nothing here points to a real culture. Each has one build
 
 ## Rules that are easy to break
 
+- `fever` stands in the low place of a terrain tile. Its smoke arches to the left and comes down again. Smoke that stays up over the bowl looks like a tree in bloom from far away.
 - Tiles have the free places of every terrain tile. The low place at (-0.42, 0) is where the crews wait at a den.
 - `tile_uncharted` can cover half of a table. Keep it light, and let it look well turned by any sixth of a circle, so that the code can turn it.
 - The water on a tile is flat, 0.007 or 0.008 above the ground, and runs to the edge of the tile. `CHANNELS` in `grounds.py` is the one list for the water and for the banks painted along it.

@@ -1,4 +1,4 @@
-"""What stands on the tiles: the homes and crafts of the four peoples, the den, the garden and the infirmary.
+"""What stands on the tiles: the homes and crafts of the four peoples, the den and the garden.
 
 Every part has its foot at Z = 0 and its front towards -Y. The peoples are invented. Each has one building, one
 tool and one colour that nobody else has:
@@ -493,88 +493,6 @@ def moon_gate(r=0.105):
     part.put(tube(pts, [0.013 + 0.012 * math.sin(math.pi * i / n) for i in range(n + 1)], 4 if low() else 6, "cream_stone", ends="cream_stone"))
     part.put(box(0.150, 0.060, 0.020, "cream_stone", jitter=0.003))
     return part
-
-
-# ---------------------------------------------------------------- the infirmary
-
-@kept
-def healing_house(w=0.36, d=0.165, h=0.098):
-    """Long and white, with a porch in the shade and a light room above. A moonbloom hangs over the door."""
-    part = Part()
-    part.put(box(w + 0.050, d + 0.110, 0.018, "cream_stone"), 0, -0.030)
-    part.put(box(w, d, h, "white_wall", z=0.016))
-    roof = Part().put(shell([(-d / 2 - 0.075, 0.016 + h - 0.026), (0, h + 0.088), (d / 2 + 0.022, 0.016 + h - 0.010)], -w / 2 - 0.022, w / 2 + 0.022, 0.016, "roof_blue", "linen"))
-    roof.put(extrude([(-d / 2, h + 0.01), (d / 2, h + 0.01), (0, h + 0.084)], -w / 2, w / 2, "white_wall"))
-    part.put(roof, turn=math.pi / 2)
-    part.put(gable(0.120, 0.150, h + 0.044, 0.062, "white_wall", "roof_blue", 0.016, 0.014, "linen", door=False), 0, -0.036, 0.016)
-    y = -d / 2 - 0.032
-    part.put(extrude([(-0.024, 0), (0.024, 0), (0.024, 0.052), (0.013, 0.068), (-0.013, 0.068), (-0.024, 0.052)], y - 0.0, y + 0.03, "teal", back=False), 0, 0.0, 0.017)
-    bloom = Part().put(moonbloom_sign())
-    part.put(bloom, 0, -0.116, 0.016 + h + 0.026)
-    if low():
-        return part
-    for i in range(6):  # posts of the porch
-        x = (i - 2.5) * (w + 0.010) / 5
-        if abs(x) > 0.07:
-            part.put(tube([(x, -d / 2 - 0.056, 0.016), (x, -d / 2 - 0.056, h - 0.006)], 0.0085, 5, "linen"))
-    for x in (-0.140, -0.095, 0.095, 0.140):
-        part.put(box(0.024, 0.008, 0.046, "teal", z=0.038), x, -d / 2 - 0.001)
-    return part
-
-
-@kept
-def moonbloom_sign(r=0.036):
-    """The flower again, flat on a wall: the sign of the house."""
-    part = Part()
-    n = 5 if low() else 7
-    verts = [(0, -0.008, 0)]
-    for i in range(2 * n):
-        a, q = TAU * i / (2 * n) + math.pi / 2, (r, r * 0.52)[i % 2]
-        verts.append((q * math.cos(a), -0.004, q * math.sin(a)))
-    part.add(verts, [(0, 1 + i, 1 + (i + 1) % (2 * n)) for i in range(2 * n)], "petal", [0.4] + [1.0, 0.6] * n)
-    if not low():
-        part.put(tube([(0, -0.012, 0), (0, -0.002, 0)], r * 0.26, 6, "heart", ends="heart"))
-    return part
-
-
-@kept
-def linen_line(long=0.24, height=0.115, sheets=3):
-    """Clean sheets that dry in the wind of the sea."""
-    part = Part()
-    for x in (-long / 2, long / 2):
-        part.put(tube([(x, 0, 0), (x, 0, height + 0.012)], 0.0065, 4, "boards_pale"))
-    if not low():
-        part.put(tube([(-long / 2, 0, height), (0, 0, height - 0.006), (long / 2, 0, height)], 0.0034, 3, "rope"))
-    w = long / sheets
-    for i in range(sheets):
-        x0 = -long / 2 + w * (i + 0.12)
-        sheet(lambda u, v, x0=x0, i=i: (x0 + u * w * 0.78, -0.022 * (1 - v) * math.sin(2.2 * u + i), height - 0.002 + (v - 1) * (0.096 - 0.012 * (i % 2))), 1 if low() else 3, 1 if low() else 2, "linen", 0.004, "linen", part=part)
-    return part
-
-
-@kept
-def herb_bed(kind="lavender", w=0.135, d=0.062):
-    """A box of stones with one herb in it."""
-    part = Part().put(box(w, d, 0.020, "cream_stone", jitter=0.002)).put(box(w - 0.022, d - 0.020, 0.004, "bed", z=0.019))
-    part.put(row(kind, 4, w * 0.21, 0.0165), 0, 0, 0.020)
-    return part
-
-
-@kept
-def spring(r=0.066):
-    """A round basin with clear water."""
-    n = 8 if low() else 14
-    part = lathe([(r, 0), (r * 1.04, 0.030), (r * 0.84, 0.032), (r * 0.80, 0.022), (0, 0.022)], n, ["cream_stone", "cream_stone", "cream_stone", "sea_water"])
-    return part.put(lathe([(0.012, 0.02), (0.010, 0.056), (0.022, 0.062), (0.0, 0.072)], 5 if low() else 8, "cream_stone"))
-
-
-@kept
-def landing(long=0.17, wide=0.062):
-    """A few planks into the water, along -Y."""
-    part = box(wide, long, 0.012, "boards_pale", z=0.012)
-    for i in range(0 if low() else 6):
-        part.put(box(wide + 0.008, long / 6 * 0.80, 0.006, "boards", z=0.023), 0, (i - 2.5) * long / 6)
-    return Part().put(part, 0, -long / 2)
 
 
 # ---------------------------------------------------------------- what nobody has seen

@@ -52,6 +52,7 @@ The origin of the pen is the anchor: the point the app puts on the board.
 | Road | Middle of the edge |
 | Robber | Its foot, at `spec.ROBBER` = (0.325, -0.175) from the tile centre |
 | Wharf | Corner of the board, as a settlement |
+| Fever | Its foot, at `spec.ROBBER`, as the robber |
 | Voyager, raider | About the middle of its hull and sail, at a place of `board.voyages` |
 | Crew | Its foot, at a place of `board.voyages.crews` |
 | Pier | Middle of the coast edge. Both planks end exactly at the harbour corners |
@@ -174,8 +175,9 @@ A stack is: shadow of the landmark, landmark, shadow of the city, city, wall. `u
 The scripts are in `src/voyages/`, and the rules in `contracts/voyages.md`. Crests of the peoples and icons: [`src/cards/README.md`](src/cards/README.md).
 
 - **A hex nobody has seen** is `voyages/uncharted-<a|b|c>`: bare vellum, pen lines and a broken edge. It has no pigment and no gold, so it is never a terrain or water. Choose the variant by the number of the hex, never by what lies there.
-- **Sites:** `voyages/den`, `voyages/grove`, `voyages/infirmary`, `voyages/village-<nerevi|oskani|veluma|tirrun>`. The four peoples are invented. A village shows homes and the craft that people teaches: keep it so.
+- **Sites:** `voyages/den`, `voyages/grove`, `voyages/village-<nerevi|oskani|veluma|tirrun>`. The four peoples are invented. A village shows homes and the craft that people teaches: keep it so.
 - **Pieces:** `voyages/<wharf|voyager|crew>-<colour>` with one `-selected` for all colours, `voyages/raider` and `voyages/raider-selected`.
+- **A land that is sick:** `voyages/fever`, in the layer of the robber, with its foot at `board.robber` from the centre of the hex. Its smoke goes around the shield and leaves the number free. Paint its shadow before it.
 - **The sea:** `board/page-voyages-<small|large>` is the page with water only, for the frames of 6 to 9 and of 8 to 11 hexes in a row. `voyages/shallows` and then `voyages/shore` go under every hex that somebody has seen and that is not sea, in two rounds: see Mareas, which has the same shore. A hex nobody has seen has no shore.
 - **Places on a hex.** Every entry of `board.voyages` is `[x, y, scale]` from the centre of the hex, in W with y down. Draw the sprite at `scale` times its size.
 
@@ -184,10 +186,10 @@ The scripts are in `src/voyages/`, and the rules in `contracts/voyages.md`. Cres
 | `ships["1".."6"]` | The ships on one hex, by how many there are |
 | `raider` | A raider alone |
 | `raiderAmongShips`, `shipsUnderRaider["1".."6"]` | A raider with ships on its hex |
-| `denToken`, `crews["2".."4"]` | The disc of a den, and a place for each crew, by the strength of the den |
+| `denToken`, `crews["1".."4"]` | The disc of a den, and a place for each crew, by how many there are |
 | `plaque` | The empty plaque of a village, for the sign of the resource it asks for, and of a grove, for the number of blooms left. Its third number is not a scale but the width of the sign, in W |
 
-`uv run --script src/voyages/proof.py` paints two maps of the rules at 360 px, and fails when a piece hides a disc or a ship.
+`uv run --script src/voyages/proof.py` paints two maps of the rules at 360 px, and fails when a piece hides a disc or a ship. With `fever` after it, it paints only the fever: on every terrain, at 40 and 80 px, in grey and for who confuses red and green.
 
 ## Mareas
 
