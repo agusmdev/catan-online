@@ -12,7 +12,6 @@ import {
   createRoom,
   expect,
   gamePage,
-  pressUntil,
   registerUser,
   storeFinishedGame,
   test,
@@ -245,11 +244,7 @@ async function play(api: APIRequestContext, loginAs: LoginAs, options: Prepare) 
 type LoginAs = (user: TestUser) => Promise<Page>
 
 /** The panel for building: a sheet on a phone. */
-const openShop = (page: Page) =>
-  pressUntil(
-    button(page, t.game.screen.actions.build),
-    button(page, t.hand.buy.actionNamed('road'))
-  )
+const openShop = (page: Page) => button(page, t.game.screen.actions.build).click()
 
 test.describe('a person against bots, on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } })
@@ -259,8 +254,8 @@ test.describe('a person against bots, on a phone', () => {
       scenario: 'fair',
       change: ({ expansion: { table } }) => void (table.coins[0] = 20),
     })
+    await button(page, text.act.open.fair).click()
     const deals = page.getByRole('dialog', { name: text.act.titles.fair })
-    await pressUntil(button(page, text.act.open.fair), deals)
     await expect(deals).toContainText(text.panel.deals(3))
     await deals.getByRole('button', { name: text.act.sell('wood', 3) }).click()
     await expect(deals).toContainText(text.panel.deals(2))
@@ -295,9 +290,8 @@ test.describe('a person against bots, on a phone', () => {
         table.coins[0] = 4
       },
     })
-    const load = button(page, text.act.loadOrder(order.origin, order.destination))
-    await pressUntil(button(page, text.act.open.workshops), load)
-    await load.click()
+    await button(page, text.act.open.workshops).click()
+    await button(page, text.act.loadOrder(order.origin, order.destination)).click()
     await expect(page.getByRole('dialog')).not.toContainText(text.panel.emptyWagon)
     await page.keyboard.press('Escape')
     await openShop(page)
@@ -372,7 +366,7 @@ test.describe('a person against bots, on a phone', () => {
         state.phase = phaseOf({ type: 'gift', dice: [1, 1], owed, grow: false })
       },
     })
-    await pressUntil(button(page, text.prompt.gift.take('brick')))
+    await button(page, text.prompt.gift.take('brick')).click()
     await expect.poll(() => readState(game).phase.type).toBe('main')
     expect(handOf(game).brick).toBe(2)
     deal(game, state => {
