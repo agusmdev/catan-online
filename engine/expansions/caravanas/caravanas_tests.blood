@@ -1,0 +1,492 @@
+/// Tests of Caravanas. The state is that of core/fixture_tests.blood with a table of the expansion: seat 0 has
+/// settlements on 31 and 40, seat 1 on 39 and 9, seat 2 on 19 and 17, seat 3 on 41 and 29.
+namespace engine
+
+priv fn plain() -> CaravanasVariants { CaravanasVariants { chronicles: false, gentle_robber: false, harbour_guild: false } }
+
+priv fn laid(move table: CaravanasTable, variants: CaravanasVariants) -> State {
+    let state = fixture_main()
+    state.config.mode = .Variable
+    let luck = Chance.new(Vec.filled(160, 0))
+    let chronicles: Option<ChronicleBook> = if variants.chronicles { .Some(chronicles_open(mut luck)) } else { .None }
+    state.expansion = .Some(.Caravanas { variants, chronicles, event: .None, table })
+    state
+}
+
+/// The same in `roll`, on a turn that the seat has.
+priv fn rolling(state: State, number: u32, active: u8) -> State {
+    let next = state.clone()
+    next.phase = .Roll(Turn { number, first: 0, active, development_played: false, bought: NO_DEVELOPMENT })
+    next
+}
+
+priv fn hand(mut state: State, seat: u8, cards: [u8; 5]) { state.receive(seat, ResourceCounts { by: cards }) }
+
+priv fn own(move_: CaravanasMove) -> Move { .Expansion(.Caravanas(move_)) }
+
+priv fn answer(state: State, seat: u8, move_: CaravanasMove) -> str { fixture_answer(state, seat, .Good(own(move_))) }
+
+/// Entropy whose first numbers are these, then zeros.
+priv fn chance(first: [u8]) -> Vec<u8> {
+    let bytes: Vec<u8> = Vec.filled(160, 0)
+    for i in 0..first.len() { bytes[i * 4 + 3] = first[i] }
+    bytes
+}
+
+priv fn play(state: State, seat: u8, move_: Move, first: [u8]) -> State fails { Refusal } {
+    let s = fixture_play(state, seat, move_, chance(first))?
+    assert state_is_sound(s.state)
+    s.state.clone()
+}
+
+priv fn table(state: State) -> CaravanasTable { if state.caravanas() is .Some(part) { part.table } else { .OpenRoad } }
+
+// ---- The choice ----
+
+priv fn config_of(seats: u64) -> Config { Config { mode: .Variable, colours: [COLOUR_ALL[i] for i in 0..seats] } }
+
+test "CF-CFG-1, CF-CFG-2: who plays what" {
+    let guild = CaravanasVariants { harbour_guild: true, ..plain() }
+    assert caravanas_takes(.Duel, plain(), config_of(2)) && !caravanas_takes(.Duel, plain(), config_of(3))
+    for scenario in CARAVANAS_SCENARIO_ALL {
+        if scenario == .Duel || scenario == .OpenRoad { continue }
+        assert !caravanas_takes(scenario, plain(), config_of(2))
+        for seats in 3..7u64 { assert caravanas_takes(scenario, plain(), config_of(seats)) }
+    }
+    assert !caravanas_takes(.OpenRoad, plain(), config_of(4)) && caravanas_takes(.OpenRoad, guild, config_of(4))
+    assert caravanas_points_to_win(.Fair, plain()) == 12 && caravanas_points_to_win(.Fair, guild) == 13
+}
+
+test "the setup of every scenario is sound, for every number of players" {
+    let all = CaravanasVariants { chronicles: true, gentle_robber: true, harbour_guild: true }
+    for scenario in CARAVANAS_SCENARIO_ALL {
+        for seats in 2..7u64 {
+            let config = Config { mode: .Variable, colours: [COLOUR_ALL[i] for i in 0..seats] }
+            if !caravanas_takes(scenario, all, config) { continue }
+            let luck = Chance.new([(i * 37 % 251).to_u8() for i in 0..CARAVANAS_ENTROPY_NEW])
+            assert state_is_sound(generation_with(config, .Some(.Caravanas { scenario, variants: all }), mut luck))
+        }
+    }
+}
+
+test "a move of another scenario is malformed" {
+    let state = laid(.OpenRoad, plain())
+    assert answer(state, 0, .BuyCharter) == "malformed_move O-MOVE-1"
+    assert answer(state, 1, .BuyCharter) == "malformed_move O-MOVE-1"
+    assert answer(rolling(state, 1, 0), 0, .Camp) == "malformed_move O-MOVE-1"
+}
+
+// ---- Variants ----
+
+/// The deck in this order, with these cards already drawn.
+priv fn stacked(first: Vec<[u8; 2]>, drawn: Vec<[u8; 2]>, next: ChronicleEvent) -> State {
+    let state = rolling(laid(.OpenRoad, CaravanasVariants { chronicles: true, ..plain() }), 1, 0)
+    let deck = first.clone()
+    for a in 1..7u8 {
+        for b in 1..7u8 {
+            if !first.contains([a, b]) && !drawn.contains([a, b]) { deck.push([a, b]) }
+        }
+    }
+    if state.caravanas() is .Some(part) {
+        let after = part
+        after.chronicles = .Some(ChronicleBook { deck, drawn: drawn.clone(), next })
+        state.set_caravanas(after)
+    }
+    state
+}
+
+priv fn book(state: State) -> ChronicleBook {
+    if state.caravanas() is .Some(part) && part.chronicles is .Some(one) { return one.clone() }
+    ChronicleBook { deck: [], drawn: [], next: .FairWind }
+}
+
+test "CF-CHR-1, CF-CHR-3: a card is the roll, and a total that comes again turns the wheel" {
+    let state = stacked([[1, 4], [2, 3]], [], .RoadCrew)
+    let one = play(state, 0, .RollDice, [])?
+    assert one.phase is .Main { dice, .. } && dice == [1, 4]
+    assert book(one).drawn == [[1, 4]] && book(one).next == .RoadCrew && one.players[0].resources.of(.Brick) == 0
+    let two = play(rolling(one, 2, 1), 1, .RollDice, [])?
+    assert book(two).next == .Amnesty
+    assert two.players[1].resources.of(.Wood) == 1 && two.players[1].resources.of(.Brick) == 1
+}
+
+test "CF-CHR-2: a 7 closes the chapter, and turns nothing" {
+    let seven = play(stacked([[3, 4]], [[1, 6]], .RoadCrew), 0, .RollDice, [])?
+    // The first 7 had closed it already, so this one comes from a fresh deck.
+    assert book(seven).drawn.len() == 1 && book(seven).deck.len() == 35 && book(seven).next == .RoadCrew
+    let two = play(stacked([[3, 4]], [[1, 1]], .RoadCrew), 0, .RollDice, [])?
+    assert book(two).drawn == [[1, 1], [3, 4]] && two.phase is .MoveRobber { .. }
+}
+
+test "CF-CHR-3: a fair wind trades at 3:1, for the active player only" {
+    let state = laid(.OpenRoad, CaravanasVariants { chronicles: true, ..plain() })
+    let part = state.caravanas() ?? CaravanasPart { variants: plain(), chronicles: .None, event: .None, table: .OpenRoad }
+    part.event = .Some(.FairWind)
+    state.set_caravanas(part)
+    let all = views_public(state)
+    assert all.players[0].rates.by[4].contains(3)
+    assert !all.players[2].rates.by[4].contains(3)
+}
+
+test "CF-GEN-1 to CF-GEN-3: who trails is spared, and still gets a card" {
+    let state = laid(.OpenRoad, CaravanasVariants { gentle_robber: true, ..plain() })
+    // Everybody has 2 points, so nobody trails.
+    assert !state.trails(0)
+    for corner in [31u8, 39, 19] { state.buildings[corner] = .Some(Building { seat: if corner == 31 { 0 } else if corner == 39 { 1 } else { 2 }, piece: .City }) }
+    assert state.trails(3) && !state.trails(0)
+    // Hex 14 has corners 30 36 41 45 40 35: seat 0 on 40 and seat 3 on 41.
+    assert robber_targets(state.buildings, 14, 1) == [0, 3]
+    assert state.robber_victims(14, 1) == [0]
+    state.robber = 14
+    let before = state.players[3].resources.total()
+    let after = play(rolling(state, 1, 0), 0, .RollDice, [0, 2])?
+    assert after.players[3].resources.of(.Ore) == 1 && before == 0
+    assert after.players[0].resources.of(.Ore) == 0
+}
+
+test "CF-GUILD-1: points for two and for three ports" {
+    let state = laid(.OpenRoad, CaravanasVariants { harbour_guild: true, ..plain() })
+    assert state.public_points(0) == 2
+    state.buildings[0] = .Some(Building { seat: 0, piece: .Settlement })
+    assert state.public_points(0) == 3
+    state.buildings[5] = .Some(Building { seat: 0, piece: .Settlement })
+    assert state.public_points(0) == 5
+    state.buildings[10] = .Some(Building { seat: 0, piece: .Settlement })
+    assert state.public_points(0) == 7
+    // The same port again.
+    state.buildings[10] = .None
+    state.buildings[3] = .Some(Building { seat: 0, piece: .Settlement })
+    assert state.public_points(0) == 6
+}
+
+// ---- The fair ----
+
+priv fn at_fair(coins: u32) -> State { laid(.Fair { coins: [coins, 3, 3, 3], charters: [0, 0, 0, 0], prices: ResourceCounts { by: [3; 5] }, hex: 4, deals: 0 }, plain()) }
+
+test "CF-FAIR-2, CF-FAIR-3: prices move with every deal, and no round trip gains" {
+    let state = at_fair(3)
+    hand(mut state, 0, [4, 0, 0, 0, 0])
+    let sold = play(state, 0, own(.Sell(.Wood)), [])?
+    assert table(sold) is .Fair { coins, prices, deals, .. } && coins[0] == 6 && prices.of(.Wood) == 2 && deals == 1
+    let back = play(sold, 0, own(.Buy(.Wood)), [])?
+    assert table(back) is .Fair { coins, prices, .. } && coins[0] == 3 && prices.of(.Wood) == 3
+    let third = play(back, 0, own(.Sell(.Wood)), [])?
+    assert answer(third, 0, .Sell(.Wood)) == "nothing_left CF-FAIR-3"
+    assert answer(state, 0, .Sell(.Ore)) == "not_enough_cards CF-FAIR-2"
+    assert answer(state, 0, .Buy(.Ore)) == "not_enough_cards CF-FAIR-2"
+}
+
+test "CF-FAIR-3: five deals with a building at the fair" {
+    // Hex 4 has corners 8 13 18 23 17 12, and seat 2 is on 17.
+    let state = at_fair(3)
+    assert fair_most_deals(state.buildings, 4, 2) == 5 && fair_most_deals(state.buildings, 4, 0) == 3
+}
+
+test "CF-FAIR-5: a round moves the fair and pays the buildings there" {
+    let state = at_fair(0)
+    state.phase = .Main { turn: Turn { number: 4, first: 0, active: 3, development_played: false, bought: NO_DEVELOPMENT }, dice: [3, 5], trade: Trade.none() }
+    let after = play(state, 3, .EndTurn, [])?
+    // On to hex 8, with corners 17 23 29 34 28 22: seat 2 on 17 and seat 3 on 29.
+    assert table(after) is .Fair { coins, hex, .. } && hex == 8 && coins == [0, 3, 5, 5]
+}
+
+test "CF-FAIR-6: a charter is a point, and each costs more" {
+    let state = at_fair(40)
+    assert state.public_points(0) == 2
+    let one = play(state, 0, own(.BuyCharter), [])?
+    assert one.public_points(0) == 3 && table(one) is .Fair { coins, .. } && coins[0] == 26
+    let two = play(one, 0, own(.BuyCharter), [])?
+    assert answer(two, 0, .BuyCharter) == "not_enough_cards CF-FAIR-6"
+}
+
+// ---- The river ----
+
+priv fn at_river() -> State { laid(.RiverMills { mills: [], keeper: .None }, plain()) }
+
+test "CF-MILL-1, CF-MILL-2: only a bridge goes on the river" {
+    let state = at_river()
+    hand(mut state, 0, [8, 8, 0, 0, 0])
+    let wet = edge_between(.Small, 36, 41) ?? 0
+    assert mills_on_river(72, wet)
+    assert fixture_answer(state, 0, .Good(.BuildRoad(wet))) == "illegal_target R-BLD-3"
+    let one = play(state, 0, own(.BuildBridge(edge_between(.Small, 30, 36) ?? 0)), [])?
+    assert one.players[0].resources == ResourceCounts { by: [6, 7, 0, 0, 0] }
+    assert answer(state, 0, .BuildBridge(edge_between(.Small, 40, 45) ?? 0)) == "illegal_target CF-MILL-2"
+    let two = play(one, 0, own(.BuildBridge(edge_between(.Small, 24, 30) ?? 0)), [])?
+    // CF-MILL-4
+    assert table(two) is .RiverMills { keeper, .. } && keeper == .Some(0)
+    assert two.public_points(0) == one.public_points(0) + 2
+}
+
+test "CF-MILL-3: a mill needs an own building on the bank" {
+    let state = at_river()
+    hand(mut state, 3, [4, 0, 0, 2, 2])
+    state.phase = .Main { turn: Turn { active: 3, ..fixture_turn() }, dice: [3, 5], trade: Trade.none() }
+    assert answer(state, 3, .BuildMill(39)) == "illegal_target CF-MILL-3"
+    let after = play(state, 3, own(.BuildMill(41)), [])?
+    assert after.public_points(3) == 3
+    assert views_public(after).players[3].rates.by[0].contains(3)
+    assert answer(after, 3, .BuildMill(41)) == "illegal_target CF-MILL-3"
+}
+
+test "CF-MILL-5, CF-GIFT-1: doubles bring gifts from a lake without the robber" {
+    let state = at_river()
+    // The desert is hex 0, with corners 0 4 8 12 7 3.
+    state.buildings[0] = .Some(Building { seat: 1, piece: .City })
+    let quiet = play(rolling(state, 1, 0), 0, .RollDice, [0, 0])?
+    assert quiet.phase is .Main { .. }
+    state.robber = 9
+    let wait = play(rolling(state, 1, 0), 0, .RollDice, [0, 0])?
+    assert views_public(wait).must_act == [1]
+    assert answer(wait, 0, .TakeGift(.Ore)) == "seat_may_not_act CF-GIFT-1"
+    let first = play(wait, 1, own(.TakeGift(.Ore)), [])?
+    let second = play(first, 1, own(.TakeGift(.Ore)), [])?
+    assert second.phase is .Main { dice, .. } && dice == [1, 1]
+    assert second.players[1].resources.of(.Ore) == wait.players[1].resources.of(.Ore) + 2
+}
+
+// ---- The caravan ----
+
+priv fn bidding(caravan: u8) -> State fails { Refusal } {
+    let state = laid(.Lanterns { caravan, lanterns: [0, 0, 0, 0], guide: .None }, plain())
+    for seat in 0..4u8 { hand(mut state, seat, [2, 0, 0, 0, 0]) }
+    state.phase = .Main { turn: Turn { number: 4, first: 0, active: 3, development_played: false, bought: NO_DEVELOPMENT }, dice: [3, 5], trade: Trade.none() }
+    play(state, 3, .EndTurn, [])?
+}
+
+test "CF-LAN-2, CF-LAN-3: bids are sealed, and the most cards win" {
+    let state = bidding(24)?
+    assert views_public(state).must_act == [0, 1, 2, 3]
+    let one = play(state, 2, own(.PlaceBid(cards_of(.Wood, 2))), [])?
+    let other = play(state, 2, own(.PlaceBid(NO_CARDS)), [])?
+    // CF-INV-5
+    assert views_seat(one, 0) == views_seat(other, 0) && views_public(one) == views_public(other)
+    assert answer(one, 2, .PlaceBid(NO_CARDS)) == "seat_may_not_act CF-LAN-2"
+    assert answer(one, 0, .PlaceBid(cards_of(.Ore, 1))) == "not_enough_cards CF-LAN-2"
+    let two = play(one, 0, own(.PlaceBid(cards_of(.Wood, 1))), [])?
+    let three = play(two, 1, own(.PlaceBid(cards_of(.Wood, 2))), [])?
+    // Two bid 2 cards with as many points: the first after the start of the turn leads.
+    let open = play(three, 3, own(.PlaceBid(NO_CARDS)), [])?
+    assert views_public(open).must_act == [1]
+    assert open.players[1].resources.is_empty() && open.players[2].resources.total() == 2
+}
+
+test "CF-LAN-3: without a bid the caravan stays" {
+    let state = bidding(24)?
+    for seat in 0..4u8 { state = play(state, seat, own(.PlaceBid(NO_CARDS)), [])? }
+    assert state.phase is .Roll { .. }
+}
+
+test "CF-LAN-4 to CF-LAN-6: the march and the camp" {
+    // From 35 to 40, which has a settlement of seat 0, and on over its road to 44.
+    let state = bidding(35)?
+    state = play(state, 0, own(.PlaceBid(cards_of(.Wood, 2))), [])?
+    for seat in 1..4u8 { state = play(state, seat, own(.PlaceBid(NO_CARDS)), [])? }
+    assert answer(state, 0, .Camp) == "illegal_target CF-LAN-4"
+    assert answer(state, 0, .LeadCaravan(0)) == "illegal_target CF-LAN-4"
+    let first = edge_between(.Small, 35, 40) ?? 0
+    let near = play(state, 0, own(.LeadCaravan(first)), [])?
+    assert answer(near, 0, .LeadCaravan(first)) == "illegal_target CF-LAN-4"
+    let camp = play(near, 0, own(.Camp), [])?
+    assert camp.phase is .Roll { .. } && table(camp) is .Lanterns { lanterns, caravan, .. } && caravan == 40 && lanterns == [2, 0, 0, 0]
+    let far = play(near, 0, own(.LeadCaravan(edge_between(.Small, 40, 44) ?? 0)), [])?
+    // One for the road, and one for the settlement next to the camp. Seat 1 is on 39, next to 44 too.
+    assert far.phase is .Roll { .. } && table(far) is .Lanterns { lanterns, .. } && lanterns == [2, 1, 0, 0]
+}
+
+test "CF-LAN-7: the hexes at the camp give one more card" {
+    let state = laid(.Lanterns { caravan: 40, lanterns: [0, 0, 0, 0], guide: .None }, plain())
+    // Hex 13 has a 9 and hills, with corner 40 of seat 0 and 39 of seat 1. Hex 6 has a 9 and mountains, with 19 of seat 2.
+    let after = play(rolling(state, 1, 0), 0, .RollDice, [3, 4])?
+    assert after.players[0].resources.of(.Brick) == 2 && after.players[1].resources.of(.Brick) == 2
+    assert after.players[2].resources.of(.Ore) == 1
+}
+
+// ---- The coast ----
+
+priv fn at_coast(hex: u8, count: u8, fire: Option<u8>, move riders: Vec<CaravanasRider>) -> State {
+    let raiders: Vec<u8> = Vec.filled(19, 0)
+    raiders[hex] = count
+    let beacons: Vec<Option<u8>> = Vec.filled(19, .None)
+    beacons[hex] = fire
+    laid(.CoastFires { raiders, beacons, riders }, plain())
+}
+
+test "CF-FIRE-1 to CF-FIRE-3: what a boat meets" {
+    // Hex 1 has an 8 and fields, with corners 1 5 9 13 8 4: seat 1 is on 9. Hex 0 is the desert, so a landing with
+    // chance 0 is on hex 1.
+    let camped = at_coast(1, 2, .None, [])
+    hand(mut camped, 1, [0, 1, 0, 2, 0])
+    let blocked = play(rolling(camped, 1, 0), 0, .RollDice, [3, 3])?
+    assert blocked.players[1].resources.of(.Wheat) == 2
+    let gone = play(rolling(camped, 1, 0), 0, .RollDice, [0, 1, 0])?
+    assert table(gone) is .CoastFires { raiders, .. } && raiders[1] == 0
+    assert gone.players[1].resources == ResourceCounts { by: [0, 1, 0, 1, 0] }
+    let first = play(rolling(at_coast(1, 0, .None, []), 1, 0), 0, .RollDice, [0, 1, 0])?
+    assert table(first) is .CoastFires { raiders, .. } && raiders[1] == 1
+    let dark = play(rolling(at_coast(1, 0, .Some(2), []), 1, 0), 0, .RollDice, [0, 1, 0])?
+    assert table(dark) is .CoastFires { raiders, beacons, .. } && raiders[1] == 0 && beacons[1].is_none()
+}
+
+test "CF-FIRE-4 to CF-FIRE-7: who arrives drives one raider off, and the last one lights a beacon" {
+    // Edge 9-13 lies on hexes 1 and 5, and at the settlement of seat 1 on 9.
+    let edge = edge_between(.Small, 9, 13) ?? 0
+    let state = at_coast(1, 2, .None, [])
+    hand(mut state, 1, [0, 0, 1, 0, 1])
+    state.phase = .Main { turn: Turn { active: 1, ..fixture_turn() }, dice: [3, 5], trade: Trade.none() }
+    let one = play(state, 1, own(.Recruit(edge)), [])?
+    assert table(one) is .CoastFires { raiders, beacons, .. } && raiders[1] == 1 && beacons[1].is_none()
+    assert one.players[1].resources == cards_of(.Wheat, 1) && one.public_points(1) == state.public_points(1)
+    assert answer(one, 1, .Ride { origin: edge, target: edge_between(.Small, 5, 9) ?? 0 }) == "illegal_target CF-FIRE-5"
+    assert answer(one, 1, .Recruit(edge)) == "illegal_target CF-FIRE-4"
+    // In the next part it rides to another side of the same hex.
+    let rested = at_coast(1, 1, .None, [CaravanasRider { edge, seat: 1, rode: false }])
+    rested.phase = state.phase.clone()
+    let lit = play(rested, 1, own(.Ride { origin: edge, target: edge_between(.Small, 5, 9) ?? 0 }), [])?
+    assert table(lit) is .CoastFires { raiders, beacons, .. } && raiders[1] == 0 && beacons[1] == .Some(1)
+    assert lit.public_points(1) == rested.public_points(1) + 1
+}
+
+test "CF-FIRE-5: two edges across country, five along roads" {
+    let roads: Vec<Option<u8>> = Vec.filled(72, .None)
+    let line = [13u8, 18, 24, 30, 36, 41, 45]
+    let edges = [edge_between(.Small, line[i], line[i + 1]) ?? 0 for i in 0..6u64]
+    assert coast_reach(roads, edges[0])[edges[2]] && !coast_reach(roads, edges[0])[edges[3]] && !coast_reach(roads, edges[0])[edges[0]]
+    for edge in edges { roads[edge] = .Some(3) }
+    assert coast_reach(roads, edges[0])[edges[5]]
+}
+
+// ---- The workshops ----
+
+priv fn at_workshops(corner: u8, move load: Vec<CaravanasOrder>) -> State {
+    let wagon = CaravanasWagon { corner: .Some(31), level: 1, strength: 0, load: [], hosts: [], joined: [] }
+    let first = CaravanasWagon { corner: .Some(corner), level: 1, strength: 6, load, hosts: [], joined: [] }
+    laid(.Workshops {
+        coins: [2, 2, 2, 2]
+        wagons: [first, wagon.clone(), wagon.clone(), wagon.clone()]
+        open: [CaravanasOrder { origin: 4, destination: 3 }, CaravanasOrder { origin: 0, destination: 1 }]
+        closed: [CaravanasOrder { origin: 1, destination: 2 }]
+        paved: []
+    }, plain())
+}
+
+test "CF-SHOP-1: nobody settles at a workshop" {
+    let state = at_workshops(31, [])
+    state.buildings[17] = .None
+    state.phase = .SetupSettlement { first: 0, round: 1, active: 0 }
+    assert fixture_answer(state, 0, .Good(.PlaceSettlement(34))) == "illegal_target R-SET-3"
+}
+
+test "CF-SHOP-4 to CF-SHOP-7: load, drive, deliver and thank for the road" {
+    // The road 31-36 is of seat 0, and 36 is workshop 4.
+    let state = at_workshops(31, [])
+    let order = CaravanasOrder { origin: 4, destination: 3 }
+    assert answer(state, 0, .LoadOrder(order)) == "illegal_target CF-SHOP-6"
+    let there = play(state, 0, own(.Drive(edge_between(.Small, 31, 36) ?? 0)), [])?
+    assert table(there) is .Workshops { wagons, coins, .. } && wagons[0].strength == 4 && wagons[0].corner == .Some(36) && coins[0] == 2
+    let loaded = play(there, 0, own(.LoadOrder(order)), [])?
+    assert table(loaded) is .Workshops { wagons, open, closed, .. } && wagons[0].load == [order] && open.len() == 2 && closed.len() == 17
+    assert answer(loaded, 0, .LoadOrder(CaravanasOrder { origin: 1, destination: 2 })) == "nothing_left CF-SHOP-6"
+    // One step from its end, over the road 29-34 of seat 3.
+    let last = at_workshops(29, [order])
+    let done = play(last, 0, own(.Drive(edge_between(.Small, 29, 34) ?? 0)), [])?
+    let paid = workshops_pay(54, order)
+    assert table(done) is .Workshops { coins, wagons, .. } && wagons[0].joined == [CaravanasOrder { origin: 3, destination: 4 }] && coins[0] == 2 + paid.to_u32() && coins[3] == 3 && wagons[0].load.is_empty()
+    assert done.public_points(0) == 3
+}
+
+test "CF-SHOP-4, CF-SHOP-8: levels, paving and coins" {
+    let state = at_workshops(31, [])
+    hand(mut state, 0, [1, 1, 1, 0, 1])
+    let road = edge_between(.Small, 31, 36) ?? 0
+    let paved = play(state, 0, own(.Pave(road)), [])?
+    let there = play(paved, 0, own(.Drive(road)), [])?
+    assert table(there) is .Workshops { wagons, .. } && wagons[0].strength == 5
+    let raised = play(paved, 0, own(.RaiseWagon), [])?
+    assert table(raised) is .Workshops { wagons, .. } && wagons[0].level == 2 && wagons[0].strength == 6
+    assert answer(raised, 0, .BuyWithCoins(.Ore)) == "not_enough_cards CF-SHOP-8"
+}
+
+test "CF-SHOP-7: the same two workshops count once, and the round when all are joined" {
+    let last = at_workshops(29, [CaravanasOrder { origin: 4, destination: 3 }])
+    let step = own(.Drive(edge_between(.Small, 29, 34) ?? 0))
+    let once = play(last, 0, step, [])?
+    assert once.public_points(0) == 3
+    if table(last) is .Workshops { coins, wagons, open, closed, paved } {
+        let known = wagons.clone()
+        known[0].joined = [CaravanasOrder { origin: 3, destination: 4 }]
+        last.set_table(.Workshops { coins: coins.clone(), wagons: known, open: open.clone(), closed: closed.clone(), paved: paved.clone() })
+    }
+    let again = play(last, 0, step, [])?
+    assert again.public_points(0) == 3
+    let line: Vec<CaravanasOrder> = [CaravanasOrder { origin: i, destination: i + 1 } for i in 0..4u8]
+    assert workshops_points(line, 54) == 6 && workshops_points(line, 80) == 4
+}
+
+// ---- The duel ----
+
+priv fn duelling(move favours: Vec<u8>) -> State {
+    let state = laid(.Duel(favours), plain())
+    state.config.colours = [.Blue, .Red]
+    state.players = [state.players[0].clone(), state.players[1].clone()]
+    for corner in [41u8, 29] { state.buildings[corner] = .None }
+    for edge in 0..72u8 {
+        if state.roads[edge] == .Some(3) { state.roads[edge] = .None }
+    }
+    state
+}
+
+test "CF-DUEL-1: the settlers hold places and nothing else" {
+    let state = duelling([0, 0])
+    assert state_is_sound(state)
+    // A 5 pays seat 2 on corner 17 with the base rules. Here it is nobody.
+    let after = play(rolling(state, 1, 0), 0, .RollDice, [0, 3])?
+    assert after.supply.of(.Wheat) == 19
+    assert state.robber_victims(8, 0).is_empty()
+}
+
+test "CF-DUEL-3: doubles make the settlers grow" {
+    let state = rolling(duelling([0, 0]), 1, 0)
+    let wait = play(state, 0, .RollDice, [4, 4])?
+    assert views_public(wait).must_act == [0]
+    assert answer(wait, 1, .GrowRoad(0)) == "seat_may_not_act CF-DUEL-3"
+    let edge = edge_between(.Small, 13, 18) ?? 0
+    assert answer(wait, 0, .GrowRoad(edge)) == "illegal_target CF-DUEL-3"
+    let grown = play(wait, 0, own(.GrowRoad(edge_between(.Small, 17, 23) ?? 0)), [])?
+    assert grown.phase is .Main { .. }
+}
+
+test "CF-DUEL-4, CF-DUEL-5: favours for who is behind" {
+    let state = duelling([4, 1])
+    state.buildings[31] = .Some(Building { seat: 0, piece: .City })
+    state.phase = .Main { turn: Turn { number: 3, ..fixture_turn() }, dice: [3, 5], trade: Trade.none() }
+    let after = play(state, 0, .EndTurn, [])?
+    assert table(after) is .Duel { favours } && favours == [4, 2]
+    assert answer(state, 0, .BanishRobber) == "illegal_target CF-DUEL-5"
+    let asked = play(state, 0, own(.AskFavour(.Ore)), [])?
+    assert table(asked) is .Duel { favours } && favours == [2, 1] && asked.players[0].resources.of(.Ore) == 1
+    state.robber = 8
+    assert play(state, 0, own(.BanishRobber), [])?.robber == 0
+}
+
+// ---- Every phase has a default ----
+
+test "O-TIME-4: whoever must act has a legal default, all along a game of each scenario" {
+    for scenario in CARAVANAS_SCENARIO_ALL {
+        let variants = CaravanasVariants { chronicles: true, gentle_robber: true, harbour_guild: true }
+        let config = Config { mode: .Variable, colours: if scenario == .Duel { [.Blue, .Red] } else { [.Blue, .Red, .Orange] } }
+        let luck = Chance.new([(i * 91 % 253).to_u8() for i in 0..CARAVANAS_ENTROPY_NEW])
+        let state = generation_with(config, .Some(.Caravanas { scenario, variants }), mut luck)
+        for n in 0..150u64 {
+            let must = views_public(state).must_act.clone()
+            if must.is_empty() { break }
+            let .Some(move_) = legal_moves(views_seat(state, must[0])).default else {
+                assert false
+                return
+            }
+            let s = fixture_play(state, must[0], move_, [((i + n) * 53 % 247).to_u8() for i in 0..160u64])?
+            assert state_is_sound(s.state)
+            state = s.state.clone()
+        }
+    }
+}

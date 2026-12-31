@@ -41,6 +41,7 @@ MOVE_IN_APPLY = ("ApplyInput", "move")
 READ_ONLY = {"NewInput", "ApplyInput", "BotInput"}
 # A `not` in the schema becomes a call to a function in core/patterns.blood.
 PATTERNS = {
+    '{"properties": {"config": {"properties": {"colours": {"maxItems": 2}}}, "expansion": {"properties": {"type": {"const": "mareas"}}}}}': "pattern_players(v_config, v_expansion, mut r)",
     '{"const": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}}': "pattern_no_cards(v, mut r)",
     '{"$ref": "#/x-patterns/SharedResource"}': "pattern_shared_resource(v_give, v_get, mut r)",
     '{"$ref": "#/x-patterns/SameResource"}': "pattern_same_resource(v_give, v_get, mut r)",

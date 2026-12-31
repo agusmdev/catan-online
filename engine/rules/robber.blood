@@ -11,6 +11,11 @@ pub fn robber_targets(buildings: [Option<Building>], hex: u8, active: u8) -> Vec
     targets
 }
 
+/// The same without those that an expansion spares.
+pub fn State.robber_victims(state: State, hex: u8, active: u8) -> Vec<u8> { [seat for seat in robber_targets(state.buildings, hex, active) if !state.spares(seat)] }
+
+pub fn PublicView.robber_victims(all: PublicView, hex: u8, active: u8) -> Vec<u8> { [seat for seat in robber_targets(all.buildings, hex, active) if !all.spares(seat)] }
+
 /// How many cards a hand must discard on a 7, or 0 (R-SEVEN-1).
 pub fn robber_owed(cards: u8) -> u8 { if cards > 7 { cards / 2 } else { 0 } }
 
@@ -59,7 +64,7 @@ pub fn robber_move(mut s: Step, hex: u8) {
     let .MoveRobber { turn, resume, .. } = s.state.phase else { return }
     s.log.tell(.RobberMoved { seat: s.seat, origin: s.state.robber, hex })
     s.state.robber = hex
-    let targets = robber_targets(s.state.buildings, hex, s.seat)
+    let targets = s.state.robber_victims(hex, s.seat)
     if targets.len() > 1 {
         s.state.phase = .Steal { turn, resume }
         return

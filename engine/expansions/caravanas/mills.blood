@@ -1,0 +1,97 @@
+/// Molinos del río (CF-MILL): bridges over the river, mills on its banks, and lakes. A bridge is a road on a river edge.
+namespace engine
+
+const MILLS_EACH: u8 = 2
+pub const MILLS_COST_BRIDGE: ResourceCounts = ResourceCounts { by: [2, 1, 0, 0, 0] }
+pub const MILLS_COST_MILL: ResourceCounts = ResourceCounts { by: [2, 0, 0, 1, 1] }
+/// Bridges for `bridge_keeper` (CF-MILL-4), and its points.
+const MILLS_FEWEST_BRIDGES: u8 = 2
+const MILLS_KEEPER_POINTS: u32 = 2
+/// The arms of the river, as edges in the order they flow (CF-MILL-1). contracts/caravanas.md has the corners.
+const MILLS_RIVER: [u8; 11] = [20, 28, 36, 45, 52, 59, 64, 40, 41, 42, 35]
+const MILLS_RIVER_LARGE: [u8; 16] = [45, 54, 64, 73, 82, 89, 96, 101, 53, 42, 41, 40, 55, 47, 48, 49]
+
+pub fn mills_on_river(edges: u64, edge: u8) -> bool { if is_large_board(edges) { caravanas_has(MILLS_RIVER_LARGE, edge) } else { caravanas_has(MILLS_RIVER, edge) } }
+
+/// Whether the corner lies on the river.
+pub fn mills_on_bank(corners: u64, corner: u8) -> bool {
+    let frame = frame_of(corners)
+    for edge in corner_edges(frame, corner) {
+        if mills_on_river(edges_on(frame).to_u64(), edge) { return true }
+    }
+    false
+}
+
+/// Mills of a seat: a mill belongs to the building on its corner.
+pub fn mills_of(buildings: [Option<Building>], mills: [u8], seat: u8) -> u8 {
+    let count: u8 = 0
+    for corner in mills {
+        if buildings[corner] is .Some(building) && building.seat == seat { count += 1 }
+    }
+    count
+}
+
+pub fn mills_bridges(roads: [Option<u8>], seat: u8) -> u8 {
+    let count: u8 = 0
+    for edge in 0..roads.len().to_u8() {
+        if roads[edge] == .Some(seat) && mills_on_river(roads.len(), edge) { count += 1 }
+    }
+    count
+}
+
+pub fn mills_points(buildings: [Option<Building>], mills: [u8], keeper: Option<u8>, seat: u8) -> u32 {
+    mills_of(buildings, mills, seat).to_u32() + if keeper == .Some(seat) { MILLS_KEEPER_POINTS } else { 0 }
+}
+
+pub fn mills_check(view: SeatView, table: CaravanasTable, move_: CaravanasMove) -> Option<Checks> {
+    let .RiverMills { mills, .. } = table else { return .None }
+    let all = view.public
+    match move_ {
+        .BuildBridge { edge } => {
+            if edge >= all.roads.len() { return .Some(Checks { malformed_move: .Some("O-MOVE-1") }) }
+            let place = if !mills_on_river(all.roads.len(), edge) || all.roads[edge].is_some() {
+                broken(true, "CF-MILL-2")
+            } else {
+                broken(!edge_joins_network(all.buildings, all.roads, view.seat, edge), "R-BLD-4")
+            }
+            .Some(Checks {
+                nothing_left: broken(all.players[view.seat].roads_left == 0, "R-BLD-2")
+                illegal_target: place
+                not_enough_cards: broken(!view.own.resources.holds(MILLS_COST_BRIDGE), "CF-MILL-2")
+            })
+        }
+        .BuildMill { corner } => {
+            if corner >= all.buildings.len() { return .Some(Checks { malformed_move: .Some("O-MOVE-1") }) }
+            let own = all.buildings[corner] is .Some(building) && building.seat == view.seat
+            .Some(Checks {
+                nothing_left: broken(mills_of(all.buildings, mills, view.seat) >= MILLS_EACH, "CF-MILL-3")
+                illegal_target: broken(!own || !mills_on_bank(all.buildings.len(), corner) || mills.contains(corner), "CF-MILL-3")
+                not_enough_cards: broken(!view.own.resources.holds(MILLS_COST_MILL), "CF-MILL-3")
+            })
+        }
+        _ => .None
+    }
+}
+
+pub fn mills_bridge(mut s: Step, edge: u8) {
+    let .Some(part) = s.state.caravanas() else { return }
+    let .RiverMills { mills, keeper } = part.table else { return }
+    s.state.pay(s.seat, MILLS_COST_BRIDGE)
+    s.state.roads[edge] = .Some(s.seat)
+    s.tell_caravanas(.BridgeBuilt { seat: s.seat, edge })
+    let to_beat = if keeper is .Some(holder) { mills_bridges(s.state.roads, holder) } else { MILLS_FEWEST_BRIDGES - 1 }
+    if keeper == .Some(s.seat) || mills_bridges(s.state.roads, s.seat) <= to_beat { return }
+    s.state.set_table(.RiverMills { mills: mills.clone(), keeper: .Some(s.seat) })
+    s.tell_caravanas(.KeeperChanged { previous: keeper, holder: s.seat })
+}
+
+pub fn mills_mill(mut s: Step, corner: u8) {
+    let .Some(part) = s.state.caravanas() else { return }
+    let .RiverMills { mills, keeper } = part.table else { return }
+    s.state.pay(s.seat, MILLS_COST_MILL)
+    let after = mills.clone()
+    after.push(corner)
+    after.sort()
+    s.state.set_table(.RiverMills { mills: after, keeper })
+    s.tell_caravanas(.MillBuilt { seat: s.seat, corner })
+}

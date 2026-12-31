@@ -1,0 +1,7 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "caravanas",
+    "event": {"type": "gift_taken", "seat": 1, "resource": "wheat", "source": "favours"}
+  }
+}

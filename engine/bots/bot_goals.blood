@@ -54,6 +54,7 @@ pub fn bot_goals(b: BotSight, view: SeatView) -> Vec<BotGoal> {
     for city in cities { goals.push(city) }
     if view.public.deck_cards > 0 { goals.push(bot_goal_development(b, view)) }
     if !b.style.beginner && bot_route_goal(b, view) is .Some(route) { goals.push(route) }
+    for goal in expansion_goals(b, view) { goals.push(goal) }
     if b.style.beginner {
         // A beginner has favourites.
         for i in 0..goals.len() { goals[i].value = goals[i].value * (65 + bot_mood(b, i) * 7 / 10) / 100 }

@@ -245,7 +245,7 @@
         "colours": {
           "type": "array",
           "items": {"$ref": "#/$defs/Colour"},
-          "minItems": 3,
+          "minItems": 2,
           "maxItems": 6,
           "uniqueItems": true,
           "description": "Colour of each seat, starting with seat 0: 3 to 6 different ones (R-COMP-1, R-BIG-1, O-SEAT-1, A-5). 5 or 6 play on the large board."
@@ -281,9 +281,1313 @@
       "required": ["type", "scenario"],
       "additionalProperties": false
     },
+    "CaravanasScenario": {
+      "description": "The scenario of a game of Caravanas (CF-CFG-1).",
+      "type": "string",
+      "enum": ["open_road", "duel", "fair", "river_mills", "lanterns", "coast_fires", "workshops"]
+    },
+    "CaravanasVariants": {
+      "description": "Small changes that go with any scenario (CF-CFG-1).",
+      "type": "object",
+      "properties": {
+        "chronicles": {
+          "type": "boolean",
+          "description": "A deck of 36 results in place of the dice (CF-CHR-1)."
+        },
+        "gentle_robber": {
+          "type": "boolean",
+          "description": "Who trails is spared by the robber (CF-GEN-1 to CF-GEN-3)."
+        },
+        "harbour_guild": {
+          "type": "boolean",
+          "description": "Points for buildings on several ports (CF-GUILD-1)."
+        }
+      },
+      "required": ["chronicles", "gentle_robber", "harbour_guild"],
+      "additionalProperties": false
+    },
+    "CaravanasChoice": {
+      "description": "The game is played with Caravanas y Fronteras.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "caravanas"},
+        "scenario": {"$ref": "#/$defs/CaravanasScenario", "description": "CF-CFG-1."},
+        "variants": {"$ref": "#/$defs/CaravanasVariants", "description": "CF-CFG-1."}
+      },
+      "required": ["type", "scenario", "variants"],
+      "additionalProperties": false
+    },
+    "ChronicleEvent": {
+      "description": "An event of the wheel of the chronicles, in its order (CF-CHR-3).",
+      "type": "string",
+      "enum": ["fair_wind", "soft_rain", "road_crew", "amnesty", "deep_vein", "merchantmen", "open_hand"]
+    },
+    "ChroniclePage": {
+      "description": "What everyone sees of the chronicles.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "drawn": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Dice"},
+          "minItems": 0,
+          "maxItems": 36,
+          "description": "The cards of this chapter, in the order drawn. A 7 is its last (CF-CHR-2)."
+        },
+        "next": {"$ref": "#/$defs/ChronicleEvent", "description": "The next event of the wheel (CF-CHR-3)."}
+      },
+      "required": ["drawn", "next"],
+      "additionalProperties": false
+    },
+    "ChronicleBook": {
+      "description": "The chronicles in the state (CF-CHR-1).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "deck": {"$ref": "#/$defs/ChronicleDeck", "description": "What is left of this chapter."},
+        "drawn": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Dice"},
+          "minItems": 0,
+          "maxItems": 36,
+          "description": "The cards of this chapter, in the order drawn. A 7 is its last (CF-CHR-2)."
+        },
+        "next": {"$ref": "#/$defs/ChronicleEvent", "description": "The next event of the wheel (CF-CHR-3)."}
+      },
+      "required": ["deck", "drawn", "next"],
+      "additionalProperties": false
+    },
+    "ChronicleDeck": {
+      "description": "The cards of the chronicles still in the deck, as their dice. The first is the next.",
+      "x-audience": "server",
+      "type": "array",
+      "items": {"$ref": "#/$defs/Dice"},
+      "minItems": 0,
+      "maxItems": 36
+    },
+    "CaravanasRider": {
+      "description": "A rider on an edge (CF-FIRE-4).",
+      "type": "object",
+      "properties": {
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where."},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Whose."},
+        "rode": {
+          "type": "boolean",
+          "description": "Whether it can no longer ride in this part of the turn (CF-FIRE-5)."
+        }
+      },
+      "required": ["edge", "seat", "rode"],
+      "additionalProperties": false
+    },
+    "CaravanasOrder": {
+      "description": "Goods that one workshop sends to another (CF-SHOP-2). Workshops count from 0, in the order of CF-SHOP-1.",
+      "type": "object",
+      "properties": {
+        "origin": {"type": "integer", "minimum": 0, "maximum": 5, "description": "Where it is loaded."},
+        "destination": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "description": "Where it is delivered."
+        }
+      },
+      "required": ["origin", "destination"],
+      "additionalProperties": false
+    },
+    "CaravanasWagon": {
+      "description": "The wagon of a player (CF-SHOP-3, CF-SHOP-4).",
+      "type": "object",
+      "properties": {
+        "corner": {
+          "anyOf": [{"$ref": "#/$defs/Corner"}, {"type": "null"}],
+          "description": "Where it stands. Null until the second settlement of its player is placed."
+        },
+        "level": {"type": "integer", "minimum": 1, "maximum": 3, "description": "1 to 3."},
+        "strength": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "What is left for the road in this part of the turn."
+        },
+        "load": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/CaravanasOrder"},
+          "minItems": 0,
+          "maxItems": 2,
+          "description": "The orders it carries, the first loaded first."
+        },
+        "hosts": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Seat"},
+          "minItems": 0,
+          "maxItems": 5,
+          "uniqueItems": true,
+          "description": "Opponents who receive a coin with the next delivery, ascending (CF-SHOP-5)."
+        },
+        "joined": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/CaravanasOrder"},
+          "minItems": 0,
+          "maxItems": 15,
+          "description": "The pairs of workshops that its player joined, with the lower number as origin, ascending (CF-SHOP-7)."
+        }
+      },
+      "required": ["corner", "level", "strength", "load", "hosts", "joined"],
+      "additionalProperties": false
+    },
+    "CaravanasOrderDeck": {
+      "description": "The closed orders. The first opens next.",
+      "x-audience": "server",
+      "type": "array",
+      "items": {"$ref": "#/$defs/CaravanasOrder"},
+      "minItems": 0,
+      "maxItems": 30
+    },
+    "CaravanasPrices": {
+      "description": "The price of a card of each resource, in coins (CF-FAIR-1).",
+      "type": "object",
+      "properties": {
+        "wood": {"type": "integer", "minimum": 1, "maximum": 5},
+        "brick": {"type": "integer", "minimum": 1, "maximum": 5},
+        "wool": {"type": "integer", "minimum": 1, "maximum": 5},
+        "wheat": {"type": "integer", "minimum": 1, "maximum": 5},
+        "ore": {"type": "integer", "minimum": 1, "maximum": 5}
+      },
+      "required": ["wood", "brick", "wool", "wheat", "ore"],
+      "additionalProperties": false
+    },
+    "CaravanasTableOpenRoad": {
+      "description": "Nothing more than the base game (CF-CFG-2).",
+      "type": "object",
+      "properties": {"type": {"const": "open_road"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "CaravanasTableDuel": {
+      "description": "Two players and the free settlers (CF-DUEL-1). The pieces of the settlers are in `buildings` and `roads`, with seat 2.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "duel"},
+        "favours": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 0, "maximum": 5},
+          "minItems": 2,
+          "maxItems": 6,
+          "description": "Favours (CF-DUEL-4). Indexed by seat."
+        }
+      },
+      "required": ["type", "favours"],
+      "additionalProperties": false
+    },
+    "CaravanasTableFair": {
+      "description": "The wandering fair (CF-FAIR-1).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "fair"},
+        "coins": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 0, "maximum": 500},
+          "minItems": 2,
+          "maxItems": 6,
+          "description": "Coins (CF-COIN-1). Indexed by seat."
+        },
+        "charters": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 0, "maximum": 3},
+          "minItems": 2,
+          "maxItems": 6,
+          "description": "Charters bought (CF-FAIR-6). Indexed by seat."
+        },
+        "prices": {"$ref": "#/$defs/CaravanasPrices", "description": "CF-FAIR-1."},
+        "hex": {"$ref": "#/$defs/Hex", "description": "Where the fair stands (CF-FAIR-4)."},
+        "deals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "description": "Deals of the active player in this part of the turn (CF-FAIR-3)."
+        }
+      },
+      "required": ["type", "coins", "charters", "prices", "hex", "deals"],
+      "additionalProperties": false
+    },
+    "CaravanasTableRiverMills": {
+      "description": "The river, its bridges and mills (CF-MILL-1). A bridge is a road on a river edge, and a mill belongs to the owner of the building on its corner.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "river_mills"},
+        "mills": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Corner"},
+          "minItems": 0,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "description": "Corners with a mill, ascending (CF-MILL-3)."
+        },
+        "keeper": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Holder of `bridge_keeper`, or null (CF-MILL-4)."
+        }
+      },
+      "required": ["type", "mills", "keeper"],
+      "additionalProperties": false
+    },
+    "CaravanasTableLanterns": {
+      "description": "The caravan of lanterns (CF-LAN-1).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "lanterns"},
+        "caravan": {"$ref": "#/$defs/Corner", "description": "Where it stands."},
+        "lanterns": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 0, "maximum": 1000},
+          "minItems": 2,
+          "maxItems": 6,
+          "description": "Lanterns (CF-LAN-8). Indexed by seat."
+        },
+        "guide": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "The last guide, or null (CF-LAN-3)."
+        }
+      },
+      "required": ["type", "caravan", "lanterns", "guide"],
+      "additionalProperties": false
+    },
+    "CaravanasTableCoastFires": {
+      "description": "Raiders and riders (CF-FIRE-1).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "coast_fires"},
+        "raiders": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 0, "maximum": 2},
+          "minItems": 19,
+          "maxItems": 30,
+          "description": "Raiders on each hex, indexed by hex number (CF-FIRE-2)."
+        },
+        "beacons": {
+          "type": "array",
+          "items": {
+            "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+            "description": "Whose beacon burns there, or null."
+          },
+          "minItems": 19,
+          "maxItems": 30,
+          "description": "Indexed by hex number (CF-FIRE-7)."
+        },
+        "riders": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/CaravanasRider"},
+          "minItems": 0,
+          "maxItems": 18,
+          "description": "In ascending order of edge (CF-FIRE-4)."
+        }
+      },
+      "required": ["type", "raiders", "beacons", "riders"],
+      "additionalProperties": false
+    },
+    "CaravanasTableWorkshops": {
+      "description": "Workshops, orders and wagons (CF-SHOP-1).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "workshops"},
+        "coins": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 0, "maximum": 500},
+          "minItems": 2,
+          "maxItems": 6,
+          "description": "Coins (CF-COIN-1). Indexed by seat."
+        },
+        "wagons": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/CaravanasWagon"},
+          "minItems": 3,
+          "maxItems": 6,
+          "description": "Indexed by seat."
+        },
+        "open": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/CaravanasOrder"},
+          "minItems": 0,
+          "maxItems": 4,
+          "description": "Orders that anybody may load (CF-SHOP-2)."
+        },
+        "closed": {"$ref": "#/$defs/CaravanasOrderDeck", "description": "Orders that are not open yet."},
+        "paved": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Edge"},
+          "minItems": 0,
+          "maxItems": 109,
+          "uniqueItems": true,
+          "description": "Edges with a paved road, ascending (CF-SHOP-8)."
+        }
+      },
+      "required": ["type", "coins", "wagons", "open", "closed", "paved"],
+      "additionalProperties": false
+    },
+    "CaravanasViewTableWorkshops": {
+      "description": "Workshops, orders and wagons (CF-SHOP-1).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "workshops"},
+        "coins": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 0, "maximum": 500},
+          "minItems": 2,
+          "maxItems": 6,
+          "description": "Coins (CF-COIN-1). Indexed by seat."
+        },
+        "wagons": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/CaravanasWagon"},
+          "minItems": 3,
+          "maxItems": 6,
+          "description": "Indexed by seat."
+        },
+        "open": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/CaravanasOrder"},
+          "minItems": 0,
+          "maxItems": 4,
+          "description": "Orders that anybody may load (CF-SHOP-2)."
+        },
+        "closed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30,
+          "description": "How many orders are not open yet. Nobody sees which comes next."
+        },
+        "paved": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Edge"},
+          "minItems": 0,
+          "maxItems": 109,
+          "uniqueItems": true,
+          "description": "Edges with a paved road, ascending (CF-SHOP-8)."
+        }
+      },
+      "required": ["type", "coins", "wagons", "open", "closed", "paved"],
+      "additionalProperties": false
+    },
+    "CaravanasTable": {
+      "description": "What lies on the table in the scenario of this game.",
+      "x-audience": "server",
+      "oneOf": [
+        {"$ref": "#/$defs/CaravanasTableOpenRoad"},
+        {"$ref": "#/$defs/CaravanasTableDuel"},
+        {"$ref": "#/$defs/CaravanasTableFair"},
+        {"$ref": "#/$defs/CaravanasTableRiverMills"},
+        {"$ref": "#/$defs/CaravanasTableLanterns"},
+        {"$ref": "#/$defs/CaravanasTableCoastFires"},
+        {"$ref": "#/$defs/CaravanasTableWorkshops"}
+      ]
+    },
+    "CaravanasViewTable": {
+      "description": "What lies on the table in the scenario of this game, as everyone sees it.",
+      "x-audience": "everyone",
+      "oneOf": [
+        {"$ref": "#/$defs/CaravanasTableOpenRoad"},
+        {"$ref": "#/$defs/CaravanasTableDuel"},
+        {"$ref": "#/$defs/CaravanasTableFair"},
+        {"$ref": "#/$defs/CaravanasTableRiverMills"},
+        {"$ref": "#/$defs/CaravanasTableLanterns"},
+        {"$ref": "#/$defs/CaravanasTableCoastFires"},
+        {"$ref": "#/$defs/CaravanasViewTableWorkshops"}
+      ]
+    },
+    "CaravanasState": {
+      "description": "What Caravanas adds to the state.",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "caravanas"},
+        "variants": {"$ref": "#/$defs/CaravanasVariants", "description": "As chosen."},
+        "chronicles": {
+          "anyOf": [{"$ref": "#/$defs/ChronicleBook"}, {"type": "null"}],
+          "description": "Null without the variant."
+        },
+        "event": {
+          "anyOf": [{"$ref": "#/$defs/ChronicleEvent"}, {"type": "null"}],
+          "description": "The event of the last card, while its part of the turn lasts, or null."
+        },
+        "table": {"$ref": "#/$defs/CaravanasTable", "description": "The scenario."}
+      },
+      "required": ["type", "variants", "chronicles", "event", "table"],
+      "additionalProperties": false
+    },
+    "CaravanasView": {
+      "description": "What Caravanas shows to everyone.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "caravanas"},
+        "variants": {"$ref": "#/$defs/CaravanasVariants", "description": "As chosen."},
+        "chronicles": {
+          "anyOf": [{"$ref": "#/$defs/ChroniclePage"}, {"type": "null"}],
+          "description": "Null without the variant."
+        },
+        "event": {
+          "anyOf": [{"$ref": "#/$defs/ChronicleEvent"}, {"type": "null"}],
+          "description": "The event of the last card, while its part of the turn lasts, or null."
+        },
+        "table": {"$ref": "#/$defs/CaravanasViewTable", "description": "The scenario."}
+      },
+      "required": ["type", "variants", "chronicles", "event", "table"],
+      "additionalProperties": false
+    },
+    "CaravanasBid": {
+      "description": "The bid of one seat (CF-LAN-2).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "cards": {
+          "anyOf": [{"$ref": "#/$defs/Hand"}, {"type": "null"}],
+          "description": "Its cards, still in the hand, or null until it is made."
+        }
+      },
+      "required": ["seat", "cards"],
+      "additionalProperties": false
+    },
+    "CaravanasBidSeen": {
+      "description": "Whether a seat has bid. Nobody sees what (CF-INFO-1).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "placed": {"type": "boolean", "description": "Whether it is made."}
+      },
+      "required": ["seat", "placed"],
+      "additionalProperties": false
+    },
+    "CaravanasGiftOwed": {
+      "description": "Gifts that a seat still chooses (CF-GIFT-1).",
+      "type": "object",
+      "properties": {
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "count": {"type": "integer", "minimum": 1, "maximum": 30, "description": "How many."}
+      },
+      "required": ["seat", "count"],
+      "additionalProperties": false
+    },
+    "CaravanasPhaseBid": {
+      "description": "Everybody bids for the way of the caravan (CF-LAN-2).",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "bid"},
+        "bids": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/CaravanasBid"},
+          "minItems": 3,
+          "maxItems": 6,
+          "description": "In ascending order of seat."
+        }
+      },
+      "required": ["type", "bids"],
+      "additionalProperties": false
+    },
+    "CaravanasViewPhaseBid": {
+      "description": "Everybody bids for the way of the caravan (CF-LAN-2).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "bid"},
+        "bids": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/CaravanasBidSeen"},
+          "minItems": 3,
+          "maxItems": 6,
+          "description": "In ascending order of seat."
+        }
+      },
+      "required": ["type", "bids"],
+      "additionalProperties": false
+    },
+    "CaravanasPhaseMarch": {
+      "description": "The guide leads the caravan (CF-LAN-4).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "march"},
+        "guide": {"$ref": "#/$defs/Seat", "description": "Who leads."},
+        "steps": {"type": "integer", "minimum": 1, "maximum": 5, "description": "Steps that are left."},
+        "used": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Edge"},
+          "minItems": 0,
+          "maxItems": 5,
+          "uniqueItems": true,
+          "description": "Edges of this march, in order."
+        }
+      },
+      "required": ["type", "guide", "steps", "used"],
+      "additionalProperties": false
+    },
+    "CaravanasPhaseGift": {
+      "description": "These seats choose their gifts, one card at a time and in any order (CF-GIFT-1).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "gift"},
+        "dice": {"$ref": "#/$defs/Dice", "description": "The roll of this turn."},
+        "owed": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/CaravanasGiftOwed"},
+          "minItems": 1,
+          "maxItems": 6,
+          "description": "In ascending order of seat."
+        },
+        "grow": {"type": "boolean", "description": "Whether the settlers grow afterwards (CF-DUEL-3)."}
+      },
+      "required": ["type", "dice", "owed", "grow"],
+      "additionalProperties": false
+    },
+    "CaravanasPhaseSettlers": {
+      "description": "The active player makes the free settlers grow (CF-DUEL-3).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "settlers"},
+        "dice": {"$ref": "#/$defs/Dice", "description": "The roll of this turn."}
+      },
+      "required": ["type", "dice"],
+      "additionalProperties": false
+    },
+    "CaravanasPhase": {
+      "description": "What a game of Caravanas waits for, beyond the phases of the base game.",
+      "x-audience": "server",
+      "oneOf": [
+        {"$ref": "#/$defs/CaravanasPhaseBid"},
+        {"$ref": "#/$defs/CaravanasPhaseMarch"},
+        {"$ref": "#/$defs/CaravanasPhaseGift"},
+        {"$ref": "#/$defs/CaravanasPhaseSettlers"}
+      ]
+    },
+    "CaravanasViewPhase": {
+      "description": "What a game of Caravanas waits for, as everyone sees it.",
+      "x-audience": "everyone",
+      "oneOf": [
+        {"$ref": "#/$defs/CaravanasViewPhaseBid"},
+        {"$ref": "#/$defs/CaravanasPhaseMarch"},
+        {"$ref": "#/$defs/CaravanasPhaseGift"},
+        {"$ref": "#/$defs/CaravanasPhaseSettlers"}
+      ]
+    },
+    "CaravanasPhases": {
+      "description": "A phase of Caravanas.",
+      "x-audience": "server",
+      "type": "object",
+      "properties": {
+        "type": {"const": "caravanas"},
+        "phase": {"$ref": "#/$defs/CaravanasPhase", "description": "Which one."}
+      },
+      "required": ["type", "phase"],
+      "additionalProperties": false
+    },
+    "CaravanasViewPhases": {
+      "description": "A phase of Caravanas.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "caravanas"},
+        "phase": {"$ref": "#/$defs/CaravanasViewPhase", "description": "Which one."}
+      },
+      "required": ["type", "phase"],
+      "additionalProperties": false
+    },
+    "CaravanasGiftSource": {
+      "description": "What a card from the supply was taken for.",
+      "type": "string",
+      "enum": ["gift", "favours", "coins"]
+    },
+    "CaravanasMovePlaceBid": {
+      "description": "Bid for the way of the caravan: 0 to 5 cards (CF-LAN-2).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "place_bid"},
+        "cards": {
+          "$ref": "#/$defs/ResourceCounts",
+          "description": "The cards, which stay in the hand until all have bid."
+        }
+      },
+      "required": ["type", "cards"],
+      "additionalProperties": false
+    },
+    "CaravanasMoveLeadCaravan": {
+      "description": "Lead the caravan along an edge (CF-LAN-4).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "lead_caravan"},
+        "edge": {"$ref": "#/$defs/Edge", "description": "An edge at its corner."}
+      },
+      "required": ["type", "edge"],
+      "additionalProperties": false
+    },
+    "CaravanasMoveCamp": {
+      "description": "End the march here (CF-LAN-6).",
+      "type": "object",
+      "properties": {"type": {"const": "camp"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "CaravanasMoveTakeGift": {
+      "description": "Take one card from the supply (CF-GIFT-1).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "take_gift"},
+        "resource": {"$ref": "#/$defs/Resource", "description": "Which card."}
+      },
+      "required": ["type", "resource"],
+      "additionalProperties": false
+    },
+    "CaravanasMoveGrowRoad": {
+      "description": "Place a road of the free settlers (CF-DUEL-3).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "grow_road"},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where."}
+      },
+      "required": ["type", "edge"],
+      "additionalProperties": false
+    },
+    "CaravanasMoveGrowSettlement": {
+      "description": "Place a settlement of the free settlers (CF-DUEL-3).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "grow_settlement"},
+        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
+      },
+      "required": ["type", "corner"],
+      "additionalProperties": false
+    },
+    "CaravanasMoveBanishRobber": {
+      "description": "Spend 1 favour: the robber goes to the desert (CF-DUEL-5).",
+      "type": "object",
+      "properties": {"type": {"const": "banish_robber"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "CaravanasMoveAskFavour": {
+      "description": "Spend 2 favours on a card from the supply (CF-DUEL-5).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "ask_favour"},
+        "resource": {"$ref": "#/$defs/Resource", "description": "Which card."}
+      },
+      "required": ["type", "resource"],
+      "additionalProperties": false
+    },
+    "CaravanasMoveSell": {
+      "description": "Sell a card at the fair (CF-FAIR-2).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "sell"},
+        "resource": {"$ref": "#/$defs/Resource", "description": "Which card."}
+      },
+      "required": ["type", "resource"],
+      "additionalProperties": false
+    },
+    "CaravanasMoveBuy": {
+      "description": "Buy a card at the fair (CF-FAIR-2).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "buy"},
+        "resource": {"$ref": "#/$defs/Resource", "description": "Which card."}
+      },
+      "required": ["type", "resource"],
+      "additionalProperties": false
+    },
+    "CaravanasMoveBuyCharter": {
+      "description": "Buy a charter (CF-FAIR-6).",
+      "type": "object",
+      "properties": {"type": {"const": "buy_charter"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "CaravanasMoveBuildBridge": {
+      "description": "Build a bridge (CF-MILL-2).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "build_bridge"},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where."}
+      },
+      "required": ["type", "edge"],
+      "additionalProperties": false
+    },
+    "CaravanasMoveBuildMill": {
+      "description": "Build a mill (CF-MILL-3).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "build_mill"},
+        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
+      },
+      "required": ["type", "corner"],
+      "additionalProperties": false
+    },
+    "CaravanasMoveRecruit": {
+      "description": "Recruit a rider (CF-FIRE-4).",
+      "type": "object",
+      "properties": {"type": {"const": "recruit"}, "edge": {"$ref": "#/$defs/Edge", "description": "Where."}},
+      "required": ["type", "edge"],
+      "additionalProperties": false
+    },
+    "CaravanasMoveRide": {
+      "description": "Ride along up to 3 edges (CF-FIRE-5).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "ride"},
+        "origin": {"$ref": "#/$defs/Edge", "description": "Where the rider is."},
+        "target": {"$ref": "#/$defs/Edge", "description": "Where it goes."}
+      },
+      "required": ["type", "origin", "target"],
+      "additionalProperties": false
+    },
+    "CaravanasMoveLoadOrder": {
+      "description": "Load an open order (CF-SHOP-6).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "load_order"},
+        "order": {"$ref": "#/$defs/CaravanasOrder", "description": "Which one."}
+      },
+      "required": ["type", "order"],
+      "additionalProperties": false
+    },
+    "CaravanasMoveDrive": {
+      "description": "Drive the wagon along an edge (CF-SHOP-4).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "drive"},
+        "edge": {"$ref": "#/$defs/Edge", "description": "An edge at its corner."}
+      },
+      "required": ["type", "edge"],
+      "additionalProperties": false
+    },
+    "CaravanasMoveRaiseWagon": {
+      "description": "Raise the wagon one level (CF-SHOP-8).",
+      "type": "object",
+      "properties": {"type": {"const": "raise_wagon"}},
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "CaravanasMovePave": {
+      "description": "Pave an own road (CF-SHOP-8).",
+      "type": "object",
+      "properties": {"type": {"const": "pave"}, "edge": {"$ref": "#/$defs/Edge", "description": "Where."}},
+      "required": ["type", "edge"],
+      "additionalProperties": false
+    },
+    "CaravanasMoveBuyWithCoins": {
+      "description": "Buy a card with 4 coins (CF-SHOP-8).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "buy_with_coins"},
+        "resource": {"$ref": "#/$defs/Resource", "description": "Which card."}
+      },
+      "required": ["type", "resource"],
+      "additionalProperties": false
+    },
+    "CaravanasMove": {
+      "description": "Every move that Caravanas adds.",
+      "oneOf": [
+        {"$ref": "#/$defs/CaravanasMovePlaceBid"},
+        {"$ref": "#/$defs/CaravanasMoveLeadCaravan"},
+        {"$ref": "#/$defs/CaravanasMoveCamp"},
+        {"$ref": "#/$defs/CaravanasMoveTakeGift"},
+        {"$ref": "#/$defs/CaravanasMoveGrowRoad"},
+        {"$ref": "#/$defs/CaravanasMoveGrowSettlement"},
+        {"$ref": "#/$defs/CaravanasMoveBanishRobber"},
+        {"$ref": "#/$defs/CaravanasMoveAskFavour"},
+        {"$ref": "#/$defs/CaravanasMoveSell"},
+        {"$ref": "#/$defs/CaravanasMoveBuy"},
+        {"$ref": "#/$defs/CaravanasMoveBuyCharter"},
+        {"$ref": "#/$defs/CaravanasMoveBuildBridge"},
+        {"$ref": "#/$defs/CaravanasMoveBuildMill"},
+        {"$ref": "#/$defs/CaravanasMoveRecruit"},
+        {"$ref": "#/$defs/CaravanasMoveRide"},
+        {"$ref": "#/$defs/CaravanasMoveLoadOrder"},
+        {"$ref": "#/$defs/CaravanasMoveDrive"},
+        {"$ref": "#/$defs/CaravanasMoveRaiseWagon"},
+        {"$ref": "#/$defs/CaravanasMovePave"},
+        {"$ref": "#/$defs/CaravanasMoveBuyWithCoins"}
+      ]
+    },
+    "CaravanasMoves": {
+      "description": "A move of Caravanas.",
+      "type": "object",
+      "properties": {
+        "type": {"const": "caravanas"},
+        "move": {"$ref": "#/$defs/CaravanasMove", "description": "Which one."}
+      },
+      "required": ["type", "move"],
+      "additionalProperties": false
+    },
+    "CaravanasSeatCount": {
+      "description": "A number of something for one seat.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "count": {"type": "integer", "minimum": 0, "maximum": 1000, "description": "How many."}
+      },
+      "required": ["seat", "count"],
+      "additionalProperties": false
+    },
+    "CaravanasEventChronicleDrawn": {
+      "description": "A card of the chronicles took the place of the dice (CF-CHR-1). `dice_rolled` follows.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "chronicle_drawn"},
+        "event": {
+          "anyOf": [{"$ref": "#/$defs/ChronicleEvent"}, {"type": "null"}],
+          "description": "Its event, or null."
+        },
+        "shuffled": {"type": "boolean", "description": "Whether the deck was shuffled for it (CF-CHR-2)."}
+      },
+      "required": ["type", "event", "shuffled"],
+      "additionalProperties": false
+    },
+    "CaravanasEventCardsGranted": {
+      "description": "An event of the chronicles gave cards (CF-CHR-3).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "cards_granted"},
+        "gains": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Gain"},
+          "minItems": 0,
+          "maxItems": 6,
+          "description": "What each one received, in ascending order of seat."
+        }
+      },
+      "required": ["type", "gains"],
+      "additionalProperties": false
+    },
+    "CaravanasEventRobberBanished": {
+      "description": "The robber went to the desert (CF-CHR-3, CF-DUEL-5).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "robber_banished"},
+        "seat": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Who spent a favour for it, or null for an amnesty."
+        },
+        "origin": {"$ref": "#/$defs/Hex", "description": "Where it was."},
+        "hex": {"$ref": "#/$defs/Hex", "description": "Where it is."}
+      },
+      "required": ["type", "seat", "origin", "hex"],
+      "additionalProperties": false
+    },
+    "CaravanasEventGiftTaken": {
+      "description": "A seat took a gift, or a card for favours or coins (CF-GIFT-1, CF-DUEL-5, CF-SHOP-8).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "gift_taken"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "resource": {"$ref": "#/$defs/Resource", "description": "Which card."},
+        "source": {"$ref": "#/$defs/CaravanasGiftSource", "description": "What for."}
+      },
+      "required": ["type", "seat", "resource", "source"],
+      "additionalProperties": false
+    },
+    "CaravanasEventFavoursGained": {
+      "description": "A player who is behind received favours (CF-DUEL-4).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "favours_gained"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "count": {"type": "integer", "minimum": 1, "maximum": 2, "description": "How many."}
+      },
+      "required": ["type", "seat", "count"],
+      "additionalProperties": false
+    },
+    "CaravanasEventSettlersRoad": {
+      "description": "The free settlers have one road more (CF-DUEL-3).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "settlers_road"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where."}
+      },
+      "required": ["type", "seat", "edge"],
+      "additionalProperties": false
+    },
+    "CaravanasEventSettlersSettlement": {
+      "description": "The free settlers have one settlement more (CF-DUEL-3).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "settlers_settlement"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
+      },
+      "required": ["type", "seat", "corner"],
+      "additionalProperties": false
+    },
+    "CaravanasEventFairMoved": {
+      "description": "The fair went on (CF-FAIR-5).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "fair_moved"},
+        "hex": {"$ref": "#/$defs/Hex", "description": "Where it is now."},
+        "coins": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/CaravanasSeatCount"},
+          "minItems": 0,
+          "maxItems": 6,
+          "description": "Coins earned. In ascending order of seat, without those with none."
+        }
+      },
+      "required": ["type", "hex", "coins"],
+      "additionalProperties": false
+    },
+    "CaravanasEventCardSold": {
+      "description": "A card was sold (CF-FAIR-2).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "card_sold"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "resource": {"$ref": "#/$defs/Resource", "description": "Which card."},
+        "coins": {"type": "integer", "minimum": 1, "maximum": 5, "description": "Coins received."}
+      },
+      "required": ["type", "seat", "resource", "coins"],
+      "additionalProperties": false
+    },
+    "CaravanasEventCardBought": {
+      "description": "A card was bought (CF-FAIR-2).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "card_bought"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "resource": {"$ref": "#/$defs/Resource", "description": "Which card."},
+        "coins": {"type": "integer", "minimum": 1, "maximum": 6, "description": "Coins paid."}
+      },
+      "required": ["type", "seat", "resource", "coins"],
+      "additionalProperties": false
+    },
+    "CaravanasEventCharterBought": {
+      "description": "A charter was bought (CF-FAIR-6).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "charter_bought"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "coins": {"type": "integer", "minimum": 1, "maximum": 100, "description": "Coins paid."}
+      },
+      "required": ["type", "seat", "coins"],
+      "additionalProperties": false
+    },
+    "CaravanasEventBridgeBuilt": {
+      "description": "A bridge was built (CF-MILL-2).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "bridge_built"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where."}
+      },
+      "required": ["type", "seat", "edge"],
+      "additionalProperties": false
+    },
+    "CaravanasEventMillBuilt": {
+      "description": "A mill was built (CF-MILL-3).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "mill_built"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
+      },
+      "required": ["type", "seat", "corner"],
+      "additionalProperties": false
+    },
+    "CaravanasEventKeeperChanged": {
+      "description": "`bridge_keeper` changed hands (CF-MILL-4).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "keeper_changed"},
+        "previous": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Who held it, or null."
+        },
+        "holder": {"$ref": "#/$defs/Seat", "description": "Who holds it now."}
+      },
+      "required": ["type", "previous", "holder"],
+      "additionalProperties": false
+    },
+    "CaravanasEventBidPlaced": {
+      "description": "A seat has bid. Nobody learns what until all have (CF-LAN-2).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "bid_placed"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."}
+      },
+      "required": ["type", "seat"],
+      "additionalProperties": false
+    },
+    "CaravanasEventBidsOpened": {
+      "description": "All have bid (CF-LAN-3).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "bids_opened"},
+        "counts": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 0, "maximum": 5, "description": "Cards bid."},
+          "minItems": 3,
+          "maxItems": 6,
+          "description": "How many cards each seat bid. Indexed by seat."
+        },
+        "guide": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Who leads, or null if nobody bid a card."
+        },
+        "paid": {"$ref": "#/$defs/ResourceCounts", "description": "What the guide paid. Everybody sees it."}
+      },
+      "required": ["type", "counts", "guide", "paid"],
+      "additionalProperties": false
+    },
+    "CaravanasEventCaravanLed": {
+      "description": "The caravan went along an edge (CF-LAN-5).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "caravan_led"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Which."},
+        "corner": {"$ref": "#/$defs/Corner", "description": "Where it is now."},
+        "lantern": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Who received a lantern for the road, or null."
+        }
+      },
+      "required": ["type", "seat", "edge", "corner", "lantern"],
+      "additionalProperties": false
+    },
+    "CaravanasEventCaravanCamped": {
+      "description": "The march ended (CF-LAN-6).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "caravan_camped"},
+        "corner": {"$ref": "#/$defs/Corner", "description": "Where."},
+        "lanterns": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/CaravanasSeatCount"},
+          "minItems": 0,
+          "maxItems": 6,
+          "description": "Lanterns received. In ascending order of seat, without those with none."
+        }
+      },
+      "required": ["type", "corner", "lanterns"],
+      "additionalProperties": false
+    },
+    "CaravanasEventRaiderLanded": {
+      "description": "A boat landed (CF-FIRE-1, CF-FIRE-2).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "raider_landed"},
+        "hex": {"$ref": "#/$defs/Hex", "description": "Where."},
+        "raiders": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "How many are there now: 0 after a beacon went out or they sailed away."
+        },
+        "beacon": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Whose beacon went out, or null."
+        },
+        "lost": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Gain"},
+          "minItems": 0,
+          "maxItems": 6,
+          "description": "The card each player lost, in ascending order of seat."
+        }
+      },
+      "required": ["type", "hex", "raiders", "beacon", "lost"],
+      "additionalProperties": false
+    },
+    "CaravanasEventRiderRecruited": {
+      "description": "A rider was recruited (CF-FIRE-4).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "rider_recruited"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where."}
+      },
+      "required": ["type", "seat", "edge"],
+      "additionalProperties": false
+    },
+    "CaravanasEventRiderRode": {
+      "description": "A rider rode (CF-FIRE-5).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "rider_rode"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "origin": {"$ref": "#/$defs/Edge", "description": "Where it was."},
+        "target": {"$ref": "#/$defs/Edge", "description": "Where it is."}
+      },
+      "required": ["type", "seat", "origin", "target"],
+      "additionalProperties": false
+    },
+    "CaravanasEventRaiderDriven": {
+      "description": "A rider drove a raider off (CF-FIRE-6, CF-FIRE-7).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "raider_driven"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "hex": {"$ref": "#/$defs/Hex", "description": "Where."},
+        "raiders": {"type": "integer", "minimum": 0, "maximum": 1, "description": "How many are left."},
+        "resource": {
+          "anyOf": [{"$ref": "#/$defs/Resource"}, {"type": "null"}],
+          "description": "The card received, or null."
+        },
+        "beacon": {"type": "boolean", "description": "Whether a beacon was lit."}
+      },
+      "required": ["type", "seat", "hex", "raiders", "resource", "beacon"],
+      "additionalProperties": false
+    },
+    "CaravanasEventOrderLoaded": {
+      "description": "An order was loaded (CF-SHOP-6).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "order_loaded"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "order": {"$ref": "#/$defs/CaravanasOrder", "description": "Which one."},
+        "opened": {
+          "anyOf": [{"$ref": "#/$defs/CaravanasOrder"}, {"type": "null"}],
+          "description": "The order that opened in its place, or null."
+        },
+        "shuffled": {"type": "boolean", "description": "Whether the delivered orders were shuffled for it."}
+      },
+      "required": ["type", "seat", "order", "opened", "shuffled"],
+      "additionalProperties": false
+    },
+    "CaravanasEventWagonDrove": {
+      "description": "A wagon went along an edge (CF-SHOP-4).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "wagon_drove"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Which."},
+        "corner": {"$ref": "#/$defs/Corner", "description": "Where it is now."}
+      },
+      "required": ["type", "seat", "edge", "corner"],
+      "additionalProperties": false
+    },
+    "CaravanasEventOrderDelivered": {
+      "description": "An order arrived (CF-SHOP-7).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "order_delivered"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "order": {"$ref": "#/$defs/CaravanasOrder", "description": "Which one."},
+        "coins": {"type": "integer", "minimum": 1, "maximum": 20, "description": "What it paid."},
+        "joined": {
+          "type": "boolean",
+          "description": "Whether it joined two workshops for the first time (CF-SHOP-7)."
+        },
+        "hosts": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Seat"},
+          "minItems": 0,
+          "maxItems": 5,
+          "uniqueItems": true,
+          "description": "Opponents who received a coin for their roads (CF-SHOP-5)."
+        }
+      },
+      "required": ["type", "seat", "order", "coins", "joined", "hosts"],
+      "additionalProperties": false
+    },
+    "CaravanasEventWagonRaised": {
+      "description": "A wagon was raised (CF-SHOP-8).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "wagon_raised"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "level": {"type": "integer", "minimum": 2, "maximum": 3, "description": "Its level now."}
+      },
+      "required": ["type", "seat", "level"],
+      "additionalProperties": false
+    },
+    "CaravanasEventRoadPaved": {
+      "description": "A road was paved (CF-SHOP-8).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "road_paved"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "edge": {"$ref": "#/$defs/Edge", "description": "Where."}
+      },
+      "required": ["type", "seat", "edge"],
+      "additionalProperties": false
+    },
+    "CaravanasEvent": {
+      "description": "Every event that Caravanas adds.",
+      "x-audience": "everyone",
+      "oneOf": [
+        {"$ref": "#/$defs/CaravanasEventChronicleDrawn"},
+        {"$ref": "#/$defs/CaravanasEventCardsGranted"},
+        {"$ref": "#/$defs/CaravanasEventRobberBanished"},
+        {"$ref": "#/$defs/CaravanasEventGiftTaken"},
+        {"$ref": "#/$defs/CaravanasEventFavoursGained"},
+        {"$ref": "#/$defs/CaravanasEventSettlersRoad"},
+        {"$ref": "#/$defs/CaravanasEventSettlersSettlement"},
+        {"$ref": "#/$defs/CaravanasEventFairMoved"},
+        {"$ref": "#/$defs/CaravanasEventCardSold"},
+        {"$ref": "#/$defs/CaravanasEventCardBought"},
+        {"$ref": "#/$defs/CaravanasEventCharterBought"},
+        {"$ref": "#/$defs/CaravanasEventBridgeBuilt"},
+        {"$ref": "#/$defs/CaravanasEventMillBuilt"},
+        {"$ref": "#/$defs/CaravanasEventKeeperChanged"},
+        {"$ref": "#/$defs/CaravanasEventBidPlaced"},
+        {"$ref": "#/$defs/CaravanasEventBidsOpened"},
+        {"$ref": "#/$defs/CaravanasEventCaravanLed"},
+        {"$ref": "#/$defs/CaravanasEventCaravanCamped"},
+        {"$ref": "#/$defs/CaravanasEventRaiderLanded"},
+        {"$ref": "#/$defs/CaravanasEventRiderRecruited"},
+        {"$ref": "#/$defs/CaravanasEventRiderRode"},
+        {"$ref": "#/$defs/CaravanasEventRaiderDriven"},
+        {"$ref": "#/$defs/CaravanasEventOrderLoaded"},
+        {"$ref": "#/$defs/CaravanasEventWagonDrove"},
+        {"$ref": "#/$defs/CaravanasEventOrderDelivered"},
+        {"$ref": "#/$defs/CaravanasEventWagonRaised"},
+        {"$ref": "#/$defs/CaravanasEventRoadPaved"}
+      ]
+    },
+    "CaravanasEvents": {
+      "description": "An event of Caravanas.",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "caravanas"},
+        "event": {"$ref": "#/$defs/CaravanasEvent", "description": "What happened."}
+      },
+      "required": ["type", "event"],
+      "additionalProperties": false
+    },
     "ExpansionChoice": {
       "description": "Which expansion a game uses, with the options of that expansion. A game has one or none (O-EXP-1).",
-      "oneOf": [{"$ref": "#/$defs/MareasChoice"}]
+      "oneOf": [{"$ref": "#/$defs/MareasChoice"}, {"$ref": "#/$defs/CaravanasChoice"}]
     },
     "NewEntropy": {
       "description": "Secret random bytes as lower case hex: 192 for 3 or 4 players, 416 for 5 or 6 (O-RAND-1, O-RAND-3, O-BIG-3). Extra bytes are ignored (O-RAND-6). An expansion may need more (O-EXP-5).",
@@ -653,12 +1957,12 @@
     "ExpansionPhase": {
       "description": "A phase that belongs to an expansion, in the state.",
       "x-audience": "server",
-      "oneOf": [{"$ref": "#/$defs/MareasPhases"}]
+      "oneOf": [{"$ref": "#/$defs/MareasPhases"}, {"$ref": "#/$defs/CaravanasPhases"}]
     },
     "ExpansionViewPhase": {
       "description": "A phase that belongs to an expansion, in a view.",
       "x-audience": "everyone",
-      "oneOf": [{"$ref": "#/$defs/MareasPhases"}]
+      "oneOf": [{"$ref": "#/$defs/MareasPhases"}, {"$ref": "#/$defs/CaravanasViewPhases"}]
     },
     "DiscardOwed": {
       "description": "A discard that is still owed.",
@@ -1018,12 +2322,12 @@
     "ExpansionState": {
       "description": "The part of the state that belongs to the expansion.",
       "x-audience": "server",
-      "oneOf": [{"$ref": "#/$defs/MareasState"}]
+      "oneOf": [{"$ref": "#/$defs/MareasState"}, {"$ref": "#/$defs/CaravanasState"}]
     },
     "ExpansionView": {
       "description": "The part of the view that belongs to the expansion.",
       "x-audience": "everyone",
-      "oneOf": [{"$ref": "#/$defs/MareasView"}]
+      "oneOf": [{"$ref": "#/$defs/MareasView"}, {"$ref": "#/$defs/CaravanasView"}]
     },
     "State": {
       "description": "The whole game. It holds hidden cards and the deck: it never leaves the server. Send `View` instead.",
@@ -1051,7 +2355,7 @@
         "players": {
           "type": "array",
           "items": {"$ref": "#/$defs/PlayerState"},
-          "minItems": 3,
+          "minItems": 2,
           "maxItems": 6,
           "description": "Indexed by seat; as many as `config.colours`."
         },
@@ -1216,7 +2520,7 @@
         "players": {
           "type": "array",
           "items": {"$ref": "#/$defs/PublicPlayer"},
-          "minItems": 3,
+          "minItems": 2,
           "maxItems": 6,
           "description": "Indexed by seat."
         },
@@ -1631,7 +2935,7 @@
     },
     "ExpansionMove": {
       "description": "A move that belongs to an expansion.",
-      "oneOf": [{"$ref": "#/$defs/MareasMoves"}]
+      "oneOf": [{"$ref": "#/$defs/MareasMoves"}, {"$ref": "#/$defs/CaravanasMoves"}]
     },
     "MoveExpansion": {
       "description": "A move of the expansion of this game (O-EXP-3). In a game without that expansion it is malformed.",
@@ -2146,7 +3450,7 @@
     "ExpansionEvent": {
       "description": "An event that belongs to an expansion, for everyone.",
       "x-audience": "everyone",
-      "oneOf": [{"$ref": "#/$defs/MareasEvents"}]
+      "oneOf": [{"$ref": "#/$defs/MareasEvents"}, {"$ref": "#/$defs/CaravanasEvents"}]
     },
     "EventExpansion": {
       "description": "Something of the expansion happened (O-EXP-3).",
@@ -2410,7 +3714,13 @@
         }
       },
       "required": ["config", "entropy"],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "not": {
+        "properties": {
+          "config": {"properties": {"colours": {"maxItems": 2}}},
+          "expansion": {"properties": {"type": {"const": "mareas"}}}
+        }
+      }
     },
     "ApplyInput": {
       "description": "Input of engine_apply.",

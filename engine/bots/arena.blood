@@ -1,6 +1,6 @@
 /// Bots against bots, through the real rules: who wins, how long it takes, and whether any move is illegal.
 ///
-///     arena LEVELS GAMES [SEED] [show] [NUMBER=VALUE ..]
+///     arena LEVELS GAMES [SEED] [show] [NUMBER=VALUE ..] [caravanas=SCENARIO] [chronicles] [gentle] [guild]
 ///
 /// LEVELS has one letter for each seat, as in `heee`: e, m, h, d for the default moves of O-TIME-2,
 /// or x for a trial: hard with the numbers of bots/bot_style.blood that you name. The seats
@@ -25,6 +25,11 @@ struct Tally {
     longest_turn: u64 = 0
     /// Winners who held each award.
     army: u64 = 0
+    /// Points of the expansion, of the winners and of everybody.
+    extra_won: u64 = 0
+    extra_all: u64 = 0
+    /// Wins of the seat that started.
+    first: u64 = 0
     road: u64 = 0
 }
 
@@ -82,12 +87,12 @@ fn show_move(move_: engine.Move) -> str {
     }
 }
 
-fn play(letters: [u8], trial: engine.BotStyle, shift: u64, mut dice: Dice, mut tally: Tally, show: bool) needs { std.sys.Stdio } {
+fn play(letters: [u8], choice: Option<engine.ExpansionChoice>, trial: engine.BotStyle, shift: u64, mut dice: Dice, mut tally: Tally, show: bool) needs { std.sys.Stdio } {
     let seats = letters.len()
     let colours: Vec<engine.Colour> = []
     for i in 0..seats { colours.push(engine.COLOUR_ALL[i]) }
-    let chance = engine.Chance.new(dice.bytes(192))
-    let state = engine.generation_new(engine.Config { mode: .Variable, colours }, mut chance)
+    let chance = engine.Chance.new(dice.bytes(engine.expansion_entropy_new(choice, seats)))
+    let state = engine.generation_with(engine.Config { mode: .Variable, colours }, choice, mut chance)
     let moves: u64 = 0
     let turn: u32 = 0
     let in_turn: u64 = 0
@@ -155,7 +160,7 @@ fn play(letters: [u8], trial: engine.BotStyle, shift: u64, mut dice: Dice, mut t
             _ => {}
         }
         if show { std.sys.Stdio.eprintln("t$now seat ${one.0} [${show_cards(state.players[one.0].resources)} ] ${show_move(one.1)}") }
-        let step = engine.Step { state: state.clone(), seat: one.0, chance: engine.Chance.new(dice.bytes(8)), log: engine.Log.new() }
+        let step = engine.Step { state: state.clone(), seat: one.0, chance: engine.Chance.new(dice.bytes(engine.expansion_entropy_move(choice))), log: engine.Log.new() }
         step.run(one.1)
         if show && one.1 == .RollDice {
             if step.state.phase is .Main { dice: d, .. } { std.sys.Stdio.eprintln("    rolled ${d[0] + d[1]}; points ${show_points(step.state)}") } else { std.sys.Stdio.eprintln("    rolled 7") }
@@ -173,6 +178,9 @@ fn play(letters: [u8], trial: engine.BotStyle, shift: u64, mut dice: Dice, mut t
     tally.turns.push(last.number.to_u64())
     if state.longest_road == .Some(last.active) { tally.road += 1 }
     if state.largest_army == .Some(last.active) { tally.army += 1 }
+    tally.extra_won += engine.expansion_points(state, last.active).to_u64()
+    for seat in 0..seats.to_u8() { tally.extra_all += engine.expansion_points(state, seat).to_u64() }
+    if last.first == last.active { tally.first += 1 }
     for seat in 0..seats {
         let i = letter_index(letters[(seat + shift) % seats])
         tally.levels[i].games += 1
@@ -243,13 +251,20 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
         let seed: u64 = if args.len() > 2 { std.num.parse_u64(args[2])? } else { 1 }
         let show = false
         let trial = engine.bot_style(.Hard)
+        let scenario: Option<engine.CaravanasScenario> = .None
+        let variants = engine.CaravanasVariants { chronicles: false, gentle_robber: false, harbour_guild: false }
         for i in 3..args.len() {
-            if args[i] == "show" { show = true } else { set(mut trial, args[i])? }
+            if args[i] == "show" { show = true } else if args[i] == "chronicles" { variants.chronicles = true } else if args[i] == "gentle" { variants.gentle_robber = true } else if args[i] == "guild" { variants.harbour_guild = true } else if args[i].starts_with("caravanas=") {
+                for one in engine.CARAVANAS_SCENARIO_ALL {
+                    if args[i] == "caravanas=${one.code()}" { scenario = .Some(one) }
+                }
+            } else { set(mut trial, args[i])? }
         }
         let dice = Dice { at: seed * 1000003 % 2147483647 }
+        let choice: Option<engine.ExpansionChoice> = if scenario is .Some(one) { .Some(.Caravanas { scenario: one, variants }) } else { .None }
         let nobody = Seat { games: 0, wins: 0, points: 0, times: [] }
         let tally = Tally { levels: [nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone()], turns: [], moves: [] }
-        for game in 0..games { play(letters, trial, game % letters.len(), mut dice, mut tally, show && game == 0) }
+        for game in 0..games { play(letters, choice, trial, game % letters.len(), mut dice, mut tally, show && game == 0) }
         let names: [str; 5] = ["default", "easy", "medium", "hard", "trial"]
         for i in 0..5u64 {
             let one = tally.levels[i].clone()
@@ -260,7 +275,7 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
         tally.turns.sort()
         tally.moves.sort()
         std.sys.Stdio.write_out("games ${tally.games} illegal ${tally.illegal} endless ${tally.endless} | turns x10 ${mean_tenths(tally.turns)} p5 ${at(tally.turns, 50)} p95 ${at(tally.turns, 950)} max ${at(tally.turns, 1000)} | moves x10 ${mean_tenths(tally.moves)} max ${at(tally.moves, 1000)} longest turn ${tally.longest_turn}\n")?
-        std.sys.Stdio.write_out("offers ${tally.offers} repeated ${tally.repeated} trades ${tally.trades} supply ${tally.supply_trades} | winners with road ${tally.road} army ${tally.army}\n")?
+        std.sys.Stdio.write_out("offers ${tally.offers} repeated ${tally.repeated} trades ${tally.trades} supply ${tally.supply_trades} | winners with road ${tally.road} army ${tally.army} | expansion points x100: winner ${tally.extra_won * 100 / std.num.max(tally.games, 1)} everybody ${tally.extra_all * 100 / std.num.max(tally.games * letters.len(), 1)} | first seat won ${tally.first}\n")?
         if tally.illegal + tally.endless + tally.repeated > 0 { fail std.Malformed { at: tally.illegal } }
     }
 }

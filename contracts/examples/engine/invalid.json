@@ -185,9 +185,9 @@
     "set": 3
   },
   {
-    "why": "two players (R-COMP-1)",
-    "from": "Config/variable_3_players.json",
-    "at": "/colours",
+    "why": "two players in the base game (R-COMP-1)",
+    "from": "NewInput/variable.json",
+    "at": "/config/colours",
     "set": ["red", "blue"]
   },
   {
@@ -477,5 +477,48 @@
     "from": "GameEvent/mareas_good_chosen.json",
     "at": "/event/event/resource",
     "set": "gold"
+  },
+  {
+    "why": "two players in an expansion for more (R-COMP-1)",
+    "from": "NewInput/mareas.json",
+    "at": "/config/colours",
+    "set": ["red", "blue"]
+  },
+  {"why": "one player", "from": "Config/variable_3_players.json", "at": "/colours", "set": ["red"]},
+  {
+    "why": "a variant that does not exist (CF-CFG-1)",
+    "from": "NewInput/caravanas_fair.json",
+    "at": "/expansion/variants/sunshine",
+    "set": true
+  },
+  {
+    "why": "a choice without its variants (CF-CFG-1)",
+    "from": "NewInput/caravanas_fair.json",
+    "at": "/expansion/variants",
+    "remove": true
+  },
+  {
+    "why": "a public event that tells a bid (CF-INFO-1)",
+    "from": "GameEvent/caravanas_bid_placed.json",
+    "at": "/event/event/cards",
+    "set": 3
+  },
+  {
+    "why": "the order of the closed orders in a view (CF-INFO-1)",
+    "from": "View/caravanas_workshops.main.spectator.json",
+    "at": "/public/expansion/table/closed",
+    "set": []
+  },
+  {
+    "why": "a rate of 6 coins as a price (CF-FAIR-1)",
+    "from": "State/caravanas_fair.main.json",
+    "at": "/expansion/table/prices/ore",
+    "set": 6
+  },
+  {
+    "why": "three raiders on a hex (CF-FIRE-2)",
+    "from": "State/caravanas_coast_fires.main.json",
+    "at": "/expansion/table/raiders/0",
+    "set": 3
   }
 ]

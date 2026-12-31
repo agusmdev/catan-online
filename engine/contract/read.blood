@@ -13,6 +13,7 @@ pub fn NewInput.read(mut r: Reader) -> NewInput fails { Bad } {
         v_expansion = .Some(some_expansion)
     }
     r.close(o)?
+    pattern_players(v_config, v_expansion, mut r)
     NewInput { config: v_config, entropy: v_entropy, expansion: v_expansion }
 }
 
@@ -27,7 +28,7 @@ pub fn Config.read(mut r: Reader) -> Config fails { Bad } {
         let v_colours_item = Colour.read(mut r)?
         v_colours.push(v_colours_item)
     }
-    if v_colours.len() < 3 { fail Bad {} }
+    if v_colours.len() < 2 { fail Bad {} }
     pattern_unique(v_colours, mut r)
     r.close(o)?
     pattern_config(v_mode, v_colours, mut r)
@@ -59,12 +60,43 @@ pub fn ExpansionChoice.read(mut r: Reader) -> ExpansionChoice fails { Bad } {
         r.close(o)?
         return .Mareas { scenario: v_scenario }
     }
+    if r.word("caravanas") {
+        r.field(mut o, "scenario")?
+        let v_scenario = CaravanasScenario.read(mut r)?
+        r.field(mut o, "variants")?
+        let v_variants = CaravanasVariants.read(mut r)?
+        r.close(o)?
+        return .Caravanas { scenario: v_scenario, variants: v_variants }
+    }
     fail Bad {}
 }
 
 pub fn MareasScenario.read(mut r: Reader) -> MareasScenario fails { Bad } {
     if r.word("dos_orillas") { return .DosOrillas }
     fail Bad {}
+}
+
+pub fn CaravanasScenario.read(mut r: Reader) -> CaravanasScenario fails { Bad } {
+    if r.word("open_road") { return .OpenRoad }
+    if r.word("duel") { return .Duel }
+    if r.word("fair") { return .Fair }
+    if r.word("river_mills") { return .RiverMills }
+    if r.word("lanterns") { return .Lanterns }
+    if r.word("coast_fires") { return .CoastFires }
+    if r.word("workshops") { return .Workshops }
+    fail Bad {}
+}
+
+pub fn CaravanasVariants.read(mut r: Reader) -> CaravanasVariants fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "chronicles")?
+    let v_chronicles = r.boolean()?
+    r.field(mut o, "gentle_robber")?
+    let v_gentle_robber = r.boolean()?
+    r.field(mut o, "harbour_guild")?
+    let v_harbour_guild = r.boolean()?
+    r.close(o)?
+    CaravanasVariants { chronicles: v_chronicles, gentle_robber: v_gentle_robber, harbour_guild: v_harbour_guild }
 }
 
 pub fn NewOutput.read(mut r: Reader) -> NewOutput fails { Bad } {
@@ -126,7 +158,7 @@ pub fn State.read(mut r: Reader) -> State fails { Bad } {
         let v_players_item = PlayerState.read(mut r)?
         v_players.push(v_players_item)
     }
-    if v_players.len() < 3 { fail Bad {} }
+    if v_players.len() < 2 { fail Bad {} }
     r.field(mut o, "supply")?
     let v_supply = ResourceCounts.read(mut r)?
     r.field(mut o, "deck")?
@@ -618,6 +650,12 @@ pub fn ExpansionPhase.read(mut r: Reader) -> ExpansionPhase fails { Bad } {
         r.close(o)?
         return .Mareas { phase: v_phase }
     }
+    if r.word("caravanas") {
+        r.field(mut o, "phase")?
+        let v_phase = CaravanasPhase.read(mut r)?
+        r.close(o)?
+        return .Caravanas { phase: v_phase }
+    }
     fail Bad {}
 }
 
@@ -659,6 +697,102 @@ pub fn GoodsOwed.read(mut r: Reader) -> GoodsOwed fails { Bad } {
     GoodsOwed { seat: v_seat, count: v_count }
 }
 
+pub fn CaravanasPhase.read(mut r: Reader) -> CaravanasPhase fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "type")?
+    if r.word("bid") {
+        r.field(mut o, "bids")?
+        let v_bids: Vec<CaravanasBid> = []
+        r.byte('[')?
+        while r.item(v_bids.len(), 6)? {
+            let v_bids_item = CaravanasBid.read(mut r)?
+            v_bids.push(v_bids_item)
+        }
+        if v_bids.len() < 3 { fail Bad {} }
+        r.close(o)?
+        return .Bid { bids: v_bids }
+    }
+    if r.word("march") {
+        r.field(mut o, "guide")?
+        let v_guide = r.count(0, 5)?.to_u8()
+        r.field(mut o, "steps")?
+        let v_steps = r.count(1, 5)?.to_u8()
+        r.field(mut o, "used")?
+        let v_used: Vec<u8> = []
+        r.byte('[')?
+        while r.item(v_used.len(), 5)? {
+            let v_used_item = r.count(0, 253)?.to_u8()
+            v_used.push(v_used_item)
+        }
+        pattern_unique(v_used, mut r)
+        r.close(o)?
+        return .March { guide: v_guide, steps: v_steps, used: v_used }
+    }
+    if r.word("gift") {
+        r.field(mut o, "dice")?
+        r.byte('[')?
+        let v_dice_item = r.count(1, 6)?.to_u8()
+        let v_dice = [v_dice_item; 2]
+        for v_dice_i in 1..2u64 {
+            r.byte(',')?
+            let v_dice_item = r.count(1, 6)?.to_u8()
+            v_dice[v_dice_i] = v_dice_item
+        }
+        r.byte(']')?
+        r.field(mut o, "owed")?
+        let v_owed: Vec<CaravanasGiftOwed> = []
+        r.byte('[')?
+        while r.item(v_owed.len(), 6)? {
+            let v_owed_item = CaravanasGiftOwed.read(mut r)?
+            v_owed.push(v_owed_item)
+        }
+        if v_owed.len() < 1 { fail Bad {} }
+        r.field(mut o, "grow")?
+        let v_grow = r.boolean()?
+        r.close(o)?
+        return .Gift { dice: v_dice, owed: v_owed, grow: v_grow }
+    }
+    if r.word("settlers") {
+        r.field(mut o, "dice")?
+        r.byte('[')?
+        let v_dice_item = r.count(1, 6)?.to_u8()
+        let v_dice = [v_dice_item; 2]
+        for v_dice_i in 1..2u64 {
+            r.byte(',')?
+            let v_dice_item = r.count(1, 6)?.to_u8()
+            v_dice[v_dice_i] = v_dice_item
+        }
+        r.byte(']')?
+        r.close(o)?
+        return .Settlers { dice: v_dice }
+    }
+    fail Bad {}
+}
+
+pub fn CaravanasBid.read(mut r: Reader) -> CaravanasBid fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "seat")?
+    let v_seat = r.count(0, 5)?.to_u8()
+    r.field(mut o, "cards")?
+    let v_cards: Option<ResourceCounts> = .None
+    if !r.null() {
+        let v_cards_some = ResourceCounts.read(mut r)?
+        v_cards = .Some(v_cards_some)
+    }
+    r.close(o)?
+    CaravanasBid { seat: v_seat, cards: v_cards }
+}
+
+pub fn CaravanasGiftOwed.read(mut r: Reader) -> CaravanasGiftOwed fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "seat")?
+    let v_seat = r.count(0, 5)?.to_u8()
+    r.field(mut o, "count")?
+    let v_count = r.count(1, 30)?.to_u8()
+    r.close(o)?
+    CaravanasGiftOwed { seat: v_seat, count: v_count }
+}
+
 pub fn ExpansionState.read(mut r: Reader) -> ExpansionState fails { Bad } {
     let o = r.open()?
     r.field(mut o, "type")?
@@ -680,7 +814,311 @@ pub fn ExpansionState.read(mut r: Reader) -> ExpansionState fails { Bad } {
         r.close(o)?
         return .Mareas { scenario: v_scenario, ships: v_ships }
     }
+    if r.word("caravanas") {
+        r.field(mut o, "variants")?
+        let v_variants = CaravanasVariants.read(mut r)?
+        r.field(mut o, "chronicles")?
+        let v_chronicles: Option<ChronicleBook> = .None
+        if !r.null() {
+            let v_chronicles_some = ChronicleBook.read(mut r)?
+            v_chronicles = .Some(v_chronicles_some)
+        }
+        r.field(mut o, "event")?
+        let v_event: Option<ChronicleEvent> = .None
+        if !r.null() {
+            let v_event_some = ChronicleEvent.read(mut r)?
+            v_event = .Some(v_event_some)
+        }
+        r.field(mut o, "table")?
+        let v_table = CaravanasTable.read(mut r)?
+        r.close(o)?
+        return .Caravanas { variants: v_variants, chronicles: v_chronicles, event: v_event, table: v_table }
+    }
     fail Bad {}
+}
+
+pub fn ChronicleBook.read(mut r: Reader) -> ChronicleBook fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "deck")?
+    let v_deck: Vec<[u8; 2]> = []
+    r.byte('[')?
+    while r.item(v_deck.len(), 36)? {
+        r.byte('[')?
+        let v_deck_item_item = r.count(1, 6)?.to_u8()
+        let v_deck_item = [v_deck_item_item; 2]
+        for v_deck_item_i in 1..2u64 {
+            r.byte(',')?
+            let v_deck_item_item = r.count(1, 6)?.to_u8()
+            v_deck_item[v_deck_item_i] = v_deck_item_item
+        }
+        r.byte(']')?
+        v_deck.push(v_deck_item)
+    }
+    r.field(mut o, "drawn")?
+    let v_drawn: Vec<[u8; 2]> = []
+    r.byte('[')?
+    while r.item(v_drawn.len(), 36)? {
+        r.byte('[')?
+        let v_drawn_item_item = r.count(1, 6)?.to_u8()
+        let v_drawn_item = [v_drawn_item_item; 2]
+        for v_drawn_item_i in 1..2u64 {
+            r.byte(',')?
+            let v_drawn_item_item = r.count(1, 6)?.to_u8()
+            v_drawn_item[v_drawn_item_i] = v_drawn_item_item
+        }
+        r.byte(']')?
+        v_drawn.push(v_drawn_item)
+    }
+    r.field(mut o, "next")?
+    let v_next = ChronicleEvent.read(mut r)?
+    r.close(o)?
+    ChronicleBook { deck: v_deck, drawn: v_drawn, next: v_next }
+}
+
+pub fn ChronicleEvent.read(mut r: Reader) -> ChronicleEvent fails { Bad } {
+    if r.word("fair_wind") { return .FairWind }
+    if r.word("soft_rain") { return .SoftRain }
+    if r.word("road_crew") { return .RoadCrew }
+    if r.word("amnesty") { return .Amnesty }
+    if r.word("deep_vein") { return .DeepVein }
+    if r.word("merchantmen") { return .Merchantmen }
+    if r.word("open_hand") { return .OpenHand }
+    fail Bad {}
+}
+
+pub fn CaravanasTable.read(mut r: Reader) -> CaravanasTable fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "type")?
+    if r.word("open_road") {
+        r.close(o)?
+        return .OpenRoad
+    }
+    if r.word("duel") {
+        r.field(mut o, "favours")?
+        let v_favours: Vec<u8> = []
+        r.byte('[')?
+        while r.item(v_favours.len(), 6)? {
+            let v_favours_item = r.count(0, 5)?.to_u8()
+            v_favours.push(v_favours_item)
+        }
+        if v_favours.len() < 2 { fail Bad {} }
+        r.close(o)?
+        return .Duel { favours: v_favours }
+    }
+    if r.word("fair") {
+        r.field(mut o, "coins")?
+        let v_coins: Vec<u32> = []
+        r.byte('[')?
+        while r.item(v_coins.len(), 6)? {
+            let v_coins_item = r.count(0, 500)?
+            v_coins.push(v_coins_item)
+        }
+        if v_coins.len() < 2 { fail Bad {} }
+        r.field(mut o, "charters")?
+        let v_charters: Vec<u8> = []
+        r.byte('[')?
+        while r.item(v_charters.len(), 6)? {
+            let v_charters_item = r.count(0, 3)?.to_u8()
+            v_charters.push(v_charters_item)
+        }
+        if v_charters.len() < 2 { fail Bad {} }
+        r.field(mut o, "prices")?
+        let v_prices = caravanas_prices_read(mut r)?
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
+        r.field(mut o, "deals")?
+        let v_deals = r.count(0, 5)?.to_u8()
+        r.close(o)?
+        return .Fair { coins: v_coins, charters: v_charters, prices: v_prices, hex: v_hex, deals: v_deals }
+    }
+    if r.word("river_mills") {
+        r.field(mut o, "mills")?
+        let v_mills: Vec<u8> = []
+        r.byte('[')?
+        while r.item(v_mills.len(), 12)? {
+            let v_mills_item = r.count(0, 253)?.to_u8()
+            v_mills.push(v_mills_item)
+        }
+        pattern_unique(v_mills, mut r)
+        r.field(mut o, "keeper")?
+        let v_keeper: Option<u8> = .None
+        if !r.null() {
+            let v_keeper_some = r.count(0, 5)?.to_u8()
+            v_keeper = .Some(v_keeper_some)
+        }
+        r.close(o)?
+        return .RiverMills { mills: v_mills, keeper: v_keeper }
+    }
+    if r.word("lanterns") {
+        r.field(mut o, "caravan")?
+        let v_caravan = r.count(0, 253)?.to_u8()
+        r.field(mut o, "lanterns")?
+        let v_lanterns: Vec<u32> = []
+        r.byte('[')?
+        while r.item(v_lanterns.len(), 6)? {
+            let v_lanterns_item = r.count(0, 1000)?
+            v_lanterns.push(v_lanterns_item)
+        }
+        if v_lanterns.len() < 2 { fail Bad {} }
+        r.field(mut o, "guide")?
+        let v_guide: Option<u8> = .None
+        if !r.null() {
+            let v_guide_some = r.count(0, 5)?.to_u8()
+            v_guide = .Some(v_guide_some)
+        }
+        r.close(o)?
+        return .Lanterns { caravan: v_caravan, lanterns: v_lanterns, guide: v_guide }
+    }
+    if r.word("coast_fires") {
+        r.field(mut o, "raiders")?
+        let v_raiders: Vec<u8> = []
+        r.byte('[')?
+        while r.item(v_raiders.len(), 30)? {
+            let v_raiders_item = r.count(0, 2)?.to_u8()
+            v_raiders.push(v_raiders_item)
+        }
+        if v_raiders.len() < 19 { fail Bad {} }
+        r.field(mut o, "beacons")?
+        let v_beacons: Vec<Option<u8>> = []
+        r.byte('[')?
+        while r.item(v_beacons.len(), 30)? {
+            let v_beacons_item: Option<u8> = .None
+            if !r.null() {
+                let v_beacons_item_some = r.count(0, 5)?.to_u8()
+                v_beacons_item = .Some(v_beacons_item_some)
+            }
+            v_beacons.push(v_beacons_item)
+        }
+        if v_beacons.len() < 19 { fail Bad {} }
+        r.field(mut o, "riders")?
+        let v_riders: Vec<CaravanasRider> = []
+        r.byte('[')?
+        while r.item(v_riders.len(), 18)? {
+            let v_riders_item = CaravanasRider.read(mut r)?
+            v_riders.push(v_riders_item)
+        }
+        r.close(o)?
+        return .CoastFires { raiders: v_raiders, beacons: v_beacons, riders: v_riders }
+    }
+    if r.word("workshops") {
+        r.field(mut o, "coins")?
+        let v_coins: Vec<u32> = []
+        r.byte('[')?
+        while r.item(v_coins.len(), 6)? {
+            let v_coins_item = r.count(0, 500)?
+            v_coins.push(v_coins_item)
+        }
+        if v_coins.len() < 2 { fail Bad {} }
+        r.field(mut o, "wagons")?
+        let v_wagons: Vec<CaravanasWagon> = []
+        r.byte('[')?
+        while r.item(v_wagons.len(), 6)? {
+            let v_wagons_item = CaravanasWagon.read(mut r)?
+            v_wagons.push(v_wagons_item)
+        }
+        if v_wagons.len() < 3 { fail Bad {} }
+        r.field(mut o, "open")?
+        let v_open: Vec<CaravanasOrder> = []
+        r.byte('[')?
+        while r.item(v_open.len(), 4)? {
+            let v_open_item = CaravanasOrder.read(mut r)?
+            v_open.push(v_open_item)
+        }
+        r.field(mut o, "closed")?
+        let v_closed: Vec<CaravanasOrder> = []
+        r.byte('[')?
+        while r.item(v_closed.len(), 30)? {
+            let v_closed_item = CaravanasOrder.read(mut r)?
+            v_closed.push(v_closed_item)
+        }
+        r.field(mut o, "paved")?
+        let v_paved: Vec<u8> = []
+        r.byte('[')?
+        while r.item(v_paved.len(), 109)? {
+            let v_paved_item = r.count(0, 253)?.to_u8()
+            v_paved.push(v_paved_item)
+        }
+        pattern_unique(v_paved, mut r)
+        r.close(o)?
+        return .Workshops { coins: v_coins, wagons: v_wagons, open: v_open, closed: v_closed, paved: v_paved }
+    }
+    fail Bad {}
+}
+
+pub fn caravanas_prices_read(mut r: Reader) -> ResourceCounts fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "wood")?
+    let v_wood = r.count(1, 5)?.to_u8()
+    r.field(mut o, "brick")?
+    let v_brick = r.count(1, 5)?.to_u8()
+    r.field(mut o, "wool")?
+    let v_wool = r.count(1, 5)?.to_u8()
+    r.field(mut o, "wheat")?
+    let v_wheat = r.count(1, 5)?.to_u8()
+    r.field(mut o, "ore")?
+    let v_ore = r.count(1, 5)?.to_u8()
+    r.close(o)?
+    ResourceCounts { by: [v_wood, v_brick, v_wool, v_wheat, v_ore] }
+}
+
+pub fn CaravanasRider.read(mut r: Reader) -> CaravanasRider fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "edge")?
+    let v_edge = r.count(0, 253)?.to_u8()
+    r.field(mut o, "seat")?
+    let v_seat = r.count(0, 5)?.to_u8()
+    r.field(mut o, "rode")?
+    let v_rode = r.boolean()?
+    r.close(o)?
+    CaravanasRider { edge: v_edge, seat: v_seat, rode: v_rode }
+}
+
+pub fn CaravanasWagon.read(mut r: Reader) -> CaravanasWagon fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "corner")?
+    let v_corner: Option<u8> = .None
+    if !r.null() {
+        let v_corner_some = r.count(0, 253)?.to_u8()
+        v_corner = .Some(v_corner_some)
+    }
+    r.field(mut o, "level")?
+    let v_level = r.count(1, 3)?.to_u8()
+    r.field(mut o, "strength")?
+    let v_strength = r.count(0, 10)?.to_u8()
+    r.field(mut o, "load")?
+    let v_load: Vec<CaravanasOrder> = []
+    r.byte('[')?
+    while r.item(v_load.len(), 2)? {
+        let v_load_item = CaravanasOrder.read(mut r)?
+        v_load.push(v_load_item)
+    }
+    r.field(mut o, "hosts")?
+    let v_hosts: Vec<u8> = []
+    r.byte('[')?
+    while r.item(v_hosts.len(), 5)? {
+        let v_hosts_item = r.count(0, 5)?.to_u8()
+        v_hosts.push(v_hosts_item)
+    }
+    pattern_unique(v_hosts, mut r)
+    r.field(mut o, "joined")?
+    let v_joined: Vec<CaravanasOrder> = []
+    r.byte('[')?
+    while r.item(v_joined.len(), 15)? {
+        let v_joined_item = CaravanasOrder.read(mut r)?
+        v_joined.push(v_joined_item)
+    }
+    r.close(o)?
+    CaravanasWagon { corner: v_corner, level: v_level, strength: v_strength, load: v_load, hosts: v_hosts, joined: v_joined }
+}
+
+pub fn CaravanasOrder.read(mut r: Reader) -> CaravanasOrder fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "origin")?
+    let v_origin = r.count(0, 5)?.to_u8()
+    r.field(mut o, "destination")?
+    let v_destination = r.count(0, 5)?.to_u8()
+    r.close(o)?
+    CaravanasOrder { origin: v_origin, destination: v_destination }
 }
 
 pub fn EngineError.read(mut r: Reader) -> EngineError fails { Bad } {
@@ -920,6 +1358,12 @@ pub fn ExpansionMove.read(mut r: Reader) -> ExpansionMove fails { Bad } {
         r.close(o)?
         return .Mareas { move_: v_move }
     }
+    if r.word("caravanas") {
+        r.field(mut o, "move")?
+        let v_move = CaravanasMove.read(mut r)?
+        r.close(o)?
+        return .Caravanas { move_: v_move }
+    }
     fail Bad {}
 }
 
@@ -937,6 +1381,126 @@ pub fn MareasMove.read(mut r: Reader) -> MareasMove fails { Bad } {
         let v_resource = Resource.read(mut r)?
         r.close(o)?
         return .ChooseGood { resource: v_resource }
+    }
+    fail Bad {}
+}
+
+pub fn CaravanasMove.read(mut r: Reader) -> CaravanasMove fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "type")?
+    if r.word("place_bid") {
+        r.field(mut o, "cards")?
+        let v_cards = ResourceCounts.read(mut r)?
+        r.close(o)?
+        return .PlaceBid { cards: v_cards }
+    }
+    if r.word("lead_caravan") {
+        r.field(mut o, "edge")?
+        let v_edge = r.count(0, 253)?.to_u8()
+        r.close(o)?
+        return .LeadCaravan { edge: v_edge }
+    }
+    if r.word("camp") {
+        r.close(o)?
+        return .Camp
+    }
+    if r.word("take_gift") {
+        r.field(mut o, "resource")?
+        let v_resource = Resource.read(mut r)?
+        r.close(o)?
+        return .TakeGift { resource: v_resource }
+    }
+    if r.word("grow_road") {
+        r.field(mut o, "edge")?
+        let v_edge = r.count(0, 253)?.to_u8()
+        r.close(o)?
+        return .GrowRoad { edge: v_edge }
+    }
+    if r.word("grow_settlement") {
+        r.field(mut o, "corner")?
+        let v_corner = r.count(0, 253)?.to_u8()
+        r.close(o)?
+        return .GrowSettlement { corner: v_corner }
+    }
+    if r.word("banish_robber") {
+        r.close(o)?
+        return .BanishRobber
+    }
+    if r.word("ask_favour") {
+        r.field(mut o, "resource")?
+        let v_resource = Resource.read(mut r)?
+        r.close(o)?
+        return .AskFavour { resource: v_resource }
+    }
+    if r.word("sell") {
+        r.field(mut o, "resource")?
+        let v_resource = Resource.read(mut r)?
+        r.close(o)?
+        return .Sell { resource: v_resource }
+    }
+    if r.word("buy") {
+        r.field(mut o, "resource")?
+        let v_resource = Resource.read(mut r)?
+        r.close(o)?
+        return .Buy { resource: v_resource }
+    }
+    if r.word("buy_charter") {
+        r.close(o)?
+        return .BuyCharter
+    }
+    if r.word("build_bridge") {
+        r.field(mut o, "edge")?
+        let v_edge = r.count(0, 253)?.to_u8()
+        r.close(o)?
+        return .BuildBridge { edge: v_edge }
+    }
+    if r.word("build_mill") {
+        r.field(mut o, "corner")?
+        let v_corner = r.count(0, 253)?.to_u8()
+        r.close(o)?
+        return .BuildMill { corner: v_corner }
+    }
+    if r.word("recruit") {
+        r.field(mut o, "edge")?
+        let v_edge = r.count(0, 253)?.to_u8()
+        r.close(o)?
+        return .Recruit { edge: v_edge }
+    }
+    if r.word("ride") {
+        r.field(mut o, "origin")?
+        let v_origin = r.count(0, 253)?.to_u8()
+        r.field(mut o, "target")?
+        let v_target = r.count(0, 253)?.to_u8()
+        r.close(o)?
+        return .Ride { origin: v_origin, target: v_target }
+    }
+    if r.word("load_order") {
+        r.field(mut o, "order")?
+        let v_order = CaravanasOrder.read(mut r)?
+        r.close(o)?
+        return .LoadOrder { order: v_order }
+    }
+    if r.word("drive") {
+        r.field(mut o, "edge")?
+        let v_edge = r.count(0, 253)?.to_u8()
+        r.close(o)?
+        return .Drive { edge: v_edge }
+    }
+    if r.word("raise_wagon") {
+        r.close(o)?
+        return .RaiseWagon
+    }
+    if r.word("pave") {
+        r.field(mut o, "edge")?
+        let v_edge = r.count(0, 253)?.to_u8()
+        r.close(o)?
+        return .Pave { edge: v_edge }
+    }
+    if r.word("buy_with_coins") {
+        r.field(mut o, "resource")?
+        let v_resource = Resource.read(mut r)?
+        r.close(o)?
+        return .BuyWithCoins { resource: v_resource }
     }
     fail Bad {}
 }
@@ -1104,6 +1668,12 @@ pub fn ExpansionEvent.read(mut r: Reader) -> ExpansionEvent fails { Bad } {
         r.close(o)?
         return .Mareas { event: v_event }
     }
+    if r.word("caravanas") {
+        r.field(mut o, "event")?
+        let v_event = CaravanasEvent.read(mut r)?
+        r.close(o)?
+        return .Caravanas { event: v_event }
+    }
     fail Bad {}
 }
 
@@ -1127,6 +1697,343 @@ pub fn MareasEvent.read(mut r: Reader) -> MareasEvent fails { Bad } {
         return .GoodChosen { seat: v_seat, resource: v_resource }
     }
     fail Bad {}
+}
+
+pub fn CaravanasEvent.read(mut r: Reader) -> CaravanasEvent fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "type")?
+    if r.word("chronicle_drawn") {
+        r.field(mut o, "event")?
+        let v_event: Option<ChronicleEvent> = .None
+        if !r.null() {
+            let v_event_some = ChronicleEvent.read(mut r)?
+            v_event = .Some(v_event_some)
+        }
+        r.field(mut o, "shuffled")?
+        let v_shuffled = r.boolean()?
+        r.close(o)?
+        return .ChronicleDrawn { event: v_event, shuffled: v_shuffled }
+    }
+    if r.word("cards_granted") {
+        r.field(mut o, "gains")?
+        let v_gains: Vec<Gain> = []
+        r.byte('[')?
+        while r.item(v_gains.len(), 6)? {
+            let v_gains_item = Gain.read(mut r)?
+            v_gains.push(v_gains_item)
+        }
+        r.close(o)?
+        return .CardsGranted { gains: v_gains }
+    }
+    if r.word("robber_banished") {
+        r.field(mut o, "seat")?
+        let v_seat: Option<u8> = .None
+        if !r.null() {
+            let v_seat_some = r.count(0, 5)?.to_u8()
+            v_seat = .Some(v_seat_some)
+        }
+        r.field(mut o, "origin")?
+        let v_origin = r.count(0, 99)?.to_u8()
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
+        r.close(o)?
+        return .RobberBanished { seat: v_seat, origin: v_origin, hex: v_hex }
+    }
+    if r.word("gift_taken") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "resource")?
+        let v_resource = Resource.read(mut r)?
+        r.field(mut o, "source")?
+        let v_source = CaravanasGiftSource.read(mut r)?
+        r.close(o)?
+        return .GiftTaken { seat: v_seat, resource: v_resource, source: v_source }
+    }
+    if r.word("favours_gained") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "count")?
+        let v_count = r.count(1, 2)?.to_u8()
+        r.close(o)?
+        return .FavoursGained { seat: v_seat, count: v_count }
+    }
+    if r.word("settlers_road") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "edge")?
+        let v_edge = r.count(0, 253)?.to_u8()
+        r.close(o)?
+        return .SettlersRoad { seat: v_seat, edge: v_edge }
+    }
+    if r.word("settlers_settlement") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "corner")?
+        let v_corner = r.count(0, 253)?.to_u8()
+        r.close(o)?
+        return .SettlersSettlement { seat: v_seat, corner: v_corner }
+    }
+    if r.word("fair_moved") {
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
+        r.field(mut o, "coins")?
+        let v_coins: Vec<CaravanasSeatCount> = []
+        r.byte('[')?
+        while r.item(v_coins.len(), 6)? {
+            let v_coins_item = CaravanasSeatCount.read(mut r)?
+            v_coins.push(v_coins_item)
+        }
+        r.close(o)?
+        return .FairMoved { hex: v_hex, coins: v_coins }
+    }
+    if r.word("card_sold") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "resource")?
+        let v_resource = Resource.read(mut r)?
+        r.field(mut o, "coins")?
+        let v_coins = r.count(1, 5)?.to_u8()
+        r.close(o)?
+        return .CardSold { seat: v_seat, resource: v_resource, coins: v_coins }
+    }
+    if r.word("card_bought") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "resource")?
+        let v_resource = Resource.read(mut r)?
+        r.field(mut o, "coins")?
+        let v_coins = r.count(1, 6)?.to_u8()
+        r.close(o)?
+        return .CardBought { seat: v_seat, resource: v_resource, coins: v_coins }
+    }
+    if r.word("charter_bought") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "coins")?
+        let v_coins = r.count(1, 100)?.to_u8()
+        r.close(o)?
+        return .CharterBought { seat: v_seat, coins: v_coins }
+    }
+    if r.word("bridge_built") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "edge")?
+        let v_edge = r.count(0, 253)?.to_u8()
+        r.close(o)?
+        return .BridgeBuilt { seat: v_seat, edge: v_edge }
+    }
+    if r.word("mill_built") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "corner")?
+        let v_corner = r.count(0, 253)?.to_u8()
+        r.close(o)?
+        return .MillBuilt { seat: v_seat, corner: v_corner }
+    }
+    if r.word("keeper_changed") {
+        r.field(mut o, "previous")?
+        let v_previous: Option<u8> = .None
+        if !r.null() {
+            let v_previous_some = r.count(0, 5)?.to_u8()
+            v_previous = .Some(v_previous_some)
+        }
+        r.field(mut o, "holder")?
+        let v_holder = r.count(0, 5)?.to_u8()
+        r.close(o)?
+        return .KeeperChanged { previous: v_previous, holder: v_holder }
+    }
+    if r.word("bid_placed") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.close(o)?
+        return .BidPlaced { seat: v_seat }
+    }
+    if r.word("bids_opened") {
+        r.field(mut o, "counts")?
+        let v_counts: Vec<u8> = []
+        r.byte('[')?
+        while r.item(v_counts.len(), 6)? {
+            let v_counts_item = r.count(0, 5)?.to_u8()
+            v_counts.push(v_counts_item)
+        }
+        if v_counts.len() < 3 { fail Bad {} }
+        r.field(mut o, "guide")?
+        let v_guide: Option<u8> = .None
+        if !r.null() {
+            let v_guide_some = r.count(0, 5)?.to_u8()
+            v_guide = .Some(v_guide_some)
+        }
+        r.field(mut o, "paid")?
+        let v_paid = ResourceCounts.read(mut r)?
+        r.close(o)?
+        return .BidsOpened { counts: v_counts, guide: v_guide, paid: v_paid }
+    }
+    if r.word("caravan_led") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "edge")?
+        let v_edge = r.count(0, 253)?.to_u8()
+        r.field(mut o, "corner")?
+        let v_corner = r.count(0, 253)?.to_u8()
+        r.field(mut o, "lantern")?
+        let v_lantern: Option<u8> = .None
+        if !r.null() {
+            let v_lantern_some = r.count(0, 5)?.to_u8()
+            v_lantern = .Some(v_lantern_some)
+        }
+        r.close(o)?
+        return .CaravanLed { seat: v_seat, edge: v_edge, corner: v_corner, lantern: v_lantern }
+    }
+    if r.word("caravan_camped") {
+        r.field(mut o, "corner")?
+        let v_corner = r.count(0, 253)?.to_u8()
+        r.field(mut o, "lanterns")?
+        let v_lanterns: Vec<CaravanasSeatCount> = []
+        r.byte('[')?
+        while r.item(v_lanterns.len(), 6)? {
+            let v_lanterns_item = CaravanasSeatCount.read(mut r)?
+            v_lanterns.push(v_lanterns_item)
+        }
+        r.close(o)?
+        return .CaravanCamped { corner: v_corner, lanterns: v_lanterns }
+    }
+    if r.word("raider_landed") {
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
+        r.field(mut o, "raiders")?
+        let v_raiders = r.count(0, 2)?.to_u8()
+        r.field(mut o, "beacon")?
+        let v_beacon: Option<u8> = .None
+        if !r.null() {
+            let v_beacon_some = r.count(0, 5)?.to_u8()
+            v_beacon = .Some(v_beacon_some)
+        }
+        r.field(mut o, "lost")?
+        let v_lost: Vec<Gain> = []
+        r.byte('[')?
+        while r.item(v_lost.len(), 6)? {
+            let v_lost_item = Gain.read(mut r)?
+            v_lost.push(v_lost_item)
+        }
+        r.close(o)?
+        return .RaiderLanded { hex: v_hex, raiders: v_raiders, beacon: v_beacon, lost: v_lost }
+    }
+    if r.word("rider_recruited") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "edge")?
+        let v_edge = r.count(0, 253)?.to_u8()
+        r.close(o)?
+        return .RiderRecruited { seat: v_seat, edge: v_edge }
+    }
+    if r.word("rider_rode") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "origin")?
+        let v_origin = r.count(0, 253)?.to_u8()
+        r.field(mut o, "target")?
+        let v_target = r.count(0, 253)?.to_u8()
+        r.close(o)?
+        return .RiderRode { seat: v_seat, origin: v_origin, target: v_target }
+    }
+    if r.word("raider_driven") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
+        r.field(mut o, "raiders")?
+        let v_raiders = r.count(0, 1)?.to_u8()
+        r.field(mut o, "resource")?
+        let v_resource: Option<Resource> = .None
+        if !r.null() {
+            let v_resource_some = Resource.read(mut r)?
+            v_resource = .Some(v_resource_some)
+        }
+        r.field(mut o, "beacon")?
+        let v_beacon = r.boolean()?
+        r.close(o)?
+        return .RaiderDriven { seat: v_seat, hex: v_hex, raiders: v_raiders, resource: v_resource, beacon: v_beacon }
+    }
+    if r.word("order_loaded") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "order")?
+        let v_order = CaravanasOrder.read(mut r)?
+        r.field(mut o, "opened")?
+        let v_opened: Option<CaravanasOrder> = .None
+        if !r.null() {
+            let v_opened_some = CaravanasOrder.read(mut r)?
+            v_opened = .Some(v_opened_some)
+        }
+        r.field(mut o, "shuffled")?
+        let v_shuffled = r.boolean()?
+        r.close(o)?
+        return .OrderLoaded { seat: v_seat, order: v_order, opened: v_opened, shuffled: v_shuffled }
+    }
+    if r.word("wagon_drove") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "edge")?
+        let v_edge = r.count(0, 253)?.to_u8()
+        r.field(mut o, "corner")?
+        let v_corner = r.count(0, 253)?.to_u8()
+        r.close(o)?
+        return .WagonDrove { seat: v_seat, edge: v_edge, corner: v_corner }
+    }
+    if r.word("order_delivered") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "order")?
+        let v_order = CaravanasOrder.read(mut r)?
+        r.field(mut o, "coins")?
+        let v_coins = r.count(1, 20)?.to_u8()
+        r.field(mut o, "joined")?
+        let v_joined = r.boolean()?
+        r.field(mut o, "hosts")?
+        let v_hosts: Vec<u8> = []
+        r.byte('[')?
+        while r.item(v_hosts.len(), 5)? {
+            let v_hosts_item = r.count(0, 5)?.to_u8()
+            v_hosts.push(v_hosts_item)
+        }
+        pattern_unique(v_hosts, mut r)
+        r.close(o)?
+        return .OrderDelivered { seat: v_seat, order: v_order, coins: v_coins, joined: v_joined, hosts: v_hosts }
+    }
+    if r.word("wagon_raised") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "level")?
+        let v_level = r.count(2, 3)?.to_u8()
+        r.close(o)?
+        return .WagonRaised { seat: v_seat, level: v_level }
+    }
+    if r.word("road_paved") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "edge")?
+        let v_edge = r.count(0, 253)?.to_u8()
+        r.close(o)?
+        return .RoadPaved { seat: v_seat, edge: v_edge }
+    }
+    fail Bad {}
+}
+
+pub fn CaravanasGiftSource.read(mut r: Reader) -> CaravanasGiftSource fails { Bad } {
+    if r.word("gift") { return .Gift }
+    if r.word("favours") { return .Favours }
+    if r.word("coins") { return .Coins }
+    fail Bad {}
+}
+
+pub fn CaravanasSeatCount.read(mut r: Reader) -> CaravanasSeatCount fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "seat")?
+    let v_seat = r.count(0, 5)?.to_u8()
+    r.field(mut o, "count")?
+    let v_count = r.count(0, 1000)?
+    r.close(o)?
+    CaravanasSeatCount { seat: v_seat, count: v_count }
 }
 
 pub fn PlayerResult.read(mut r: Reader) -> PlayerResult fails { Bad } {
@@ -1581,7 +2488,7 @@ pub fn PublicView.read(mut r: Reader) -> PublicView fails { Bad } {
         let v_players_item = PublicPlayer.read(mut r)?
         v_players.push(v_players_item)
     }
-    if v_players.len() < 3 { fail Bad {} }
+    if v_players.len() < 2 { fail Bad {} }
     r.field(mut o, "supply")?
     let v_supply = SupplyLevels.read(mut r)?
     r.field(mut o, "deck_cards")?
@@ -1901,7 +2808,95 @@ pub fn ExpansionViewPhase.read(mut r: Reader) -> ExpansionViewPhase fails { Bad 
         r.close(o)?
         return .Mareas { phase: v_phase }
     }
+    if r.word("caravanas") {
+        r.field(mut o, "phase")?
+        let v_phase = CaravanasViewPhase.read(mut r)?
+        r.close(o)?
+        return .Caravanas { phase: v_phase }
+    }
     fail Bad {}
+}
+
+pub fn CaravanasViewPhase.read(mut r: Reader) -> CaravanasViewPhase fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "type")?
+    if r.word("bid") {
+        r.field(mut o, "bids")?
+        let v_bids: Vec<CaravanasBidSeen> = []
+        r.byte('[')?
+        while r.item(v_bids.len(), 6)? {
+            let v_bids_item = CaravanasBidSeen.read(mut r)?
+            v_bids.push(v_bids_item)
+        }
+        if v_bids.len() < 3 { fail Bad {} }
+        r.close(o)?
+        return .Bid { bids: v_bids }
+    }
+    if r.word("march") {
+        r.field(mut o, "guide")?
+        let v_guide = r.count(0, 5)?.to_u8()
+        r.field(mut o, "steps")?
+        let v_steps = r.count(1, 5)?.to_u8()
+        r.field(mut o, "used")?
+        let v_used: Vec<u8> = []
+        r.byte('[')?
+        while r.item(v_used.len(), 5)? {
+            let v_used_item = r.count(0, 253)?.to_u8()
+            v_used.push(v_used_item)
+        }
+        pattern_unique(v_used, mut r)
+        r.close(o)?
+        return .March { guide: v_guide, steps: v_steps, used: v_used }
+    }
+    if r.word("gift") {
+        r.field(mut o, "dice")?
+        r.byte('[')?
+        let v_dice_item = r.count(1, 6)?.to_u8()
+        let v_dice = [v_dice_item; 2]
+        for v_dice_i in 1..2u64 {
+            r.byte(',')?
+            let v_dice_item = r.count(1, 6)?.to_u8()
+            v_dice[v_dice_i] = v_dice_item
+        }
+        r.byte(']')?
+        r.field(mut o, "owed")?
+        let v_owed: Vec<CaravanasGiftOwed> = []
+        r.byte('[')?
+        while r.item(v_owed.len(), 6)? {
+            let v_owed_item = CaravanasGiftOwed.read(mut r)?
+            v_owed.push(v_owed_item)
+        }
+        if v_owed.len() < 1 { fail Bad {} }
+        r.field(mut o, "grow")?
+        let v_grow = r.boolean()?
+        r.close(o)?
+        return .Gift { dice: v_dice, owed: v_owed, grow: v_grow }
+    }
+    if r.word("settlers") {
+        r.field(mut o, "dice")?
+        r.byte('[')?
+        let v_dice_item = r.count(1, 6)?.to_u8()
+        let v_dice = [v_dice_item; 2]
+        for v_dice_i in 1..2u64 {
+            r.byte(',')?
+            let v_dice_item = r.count(1, 6)?.to_u8()
+            v_dice[v_dice_i] = v_dice_item
+        }
+        r.byte(']')?
+        r.close(o)?
+        return .Settlers { dice: v_dice }
+    }
+    fail Bad {}
+}
+
+pub fn CaravanasBidSeen.read(mut r: Reader) -> CaravanasBidSeen fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "seat")?
+    let v_seat = r.count(0, 5)?.to_u8()
+    r.field(mut o, "placed")?
+    let v_placed = r.boolean()?
+    r.close(o)?
+    CaravanasBidSeen { seat: v_seat, placed: v_placed }
 }
 
 pub fn ExpansionView.read(mut r: Reader) -> ExpansionView fails { Bad } {
@@ -1924,6 +2919,203 @@ pub fn ExpansionView.read(mut r: Reader) -> ExpansionView fails { Bad } {
         if v_ships.len() < 72 { fail Bad {} }
         r.close(o)?
         return .Mareas { scenario: v_scenario, ships: v_ships }
+    }
+    if r.word("caravanas") {
+        r.field(mut o, "variants")?
+        let v_variants = CaravanasVariants.read(mut r)?
+        r.field(mut o, "chronicles")?
+        let v_chronicles: Option<ChroniclePage> = .None
+        if !r.null() {
+            let v_chronicles_some = ChroniclePage.read(mut r)?
+            v_chronicles = .Some(v_chronicles_some)
+        }
+        r.field(mut o, "event")?
+        let v_event: Option<ChronicleEvent> = .None
+        if !r.null() {
+            let v_event_some = ChronicleEvent.read(mut r)?
+            v_event = .Some(v_event_some)
+        }
+        r.field(mut o, "table")?
+        let v_table = CaravanasViewTable.read(mut r)?
+        r.close(o)?
+        return .Caravanas { variants: v_variants, chronicles: v_chronicles, event: v_event, table: v_table }
+    }
+    fail Bad {}
+}
+
+pub fn ChroniclePage.read(mut r: Reader) -> ChroniclePage fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "drawn")?
+    let v_drawn: Vec<[u8; 2]> = []
+    r.byte('[')?
+    while r.item(v_drawn.len(), 36)? {
+        r.byte('[')?
+        let v_drawn_item_item = r.count(1, 6)?.to_u8()
+        let v_drawn_item = [v_drawn_item_item; 2]
+        for v_drawn_item_i in 1..2u64 {
+            r.byte(',')?
+            let v_drawn_item_item = r.count(1, 6)?.to_u8()
+            v_drawn_item[v_drawn_item_i] = v_drawn_item_item
+        }
+        r.byte(']')?
+        v_drawn.push(v_drawn_item)
+    }
+    r.field(mut o, "next")?
+    let v_next = ChronicleEvent.read(mut r)?
+    r.close(o)?
+    ChroniclePage { drawn: v_drawn, next: v_next }
+}
+
+pub fn CaravanasViewTable.read(mut r: Reader) -> CaravanasViewTable fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "type")?
+    if r.word("open_road") {
+        r.close(o)?
+        return .OpenRoad
+    }
+    if r.word("duel") {
+        r.field(mut o, "favours")?
+        let v_favours: Vec<u8> = []
+        r.byte('[')?
+        while r.item(v_favours.len(), 6)? {
+            let v_favours_item = r.count(0, 5)?.to_u8()
+            v_favours.push(v_favours_item)
+        }
+        if v_favours.len() < 2 { fail Bad {} }
+        r.close(o)?
+        return .Duel { favours: v_favours }
+    }
+    if r.word("fair") {
+        r.field(mut o, "coins")?
+        let v_coins: Vec<u32> = []
+        r.byte('[')?
+        while r.item(v_coins.len(), 6)? {
+            let v_coins_item = r.count(0, 500)?
+            v_coins.push(v_coins_item)
+        }
+        if v_coins.len() < 2 { fail Bad {} }
+        r.field(mut o, "charters")?
+        let v_charters: Vec<u8> = []
+        r.byte('[')?
+        while r.item(v_charters.len(), 6)? {
+            let v_charters_item = r.count(0, 3)?.to_u8()
+            v_charters.push(v_charters_item)
+        }
+        if v_charters.len() < 2 { fail Bad {} }
+        r.field(mut o, "prices")?
+        let v_prices = caravanas_prices_read(mut r)?
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
+        r.field(mut o, "deals")?
+        let v_deals = r.count(0, 5)?.to_u8()
+        r.close(o)?
+        return .Fair { coins: v_coins, charters: v_charters, prices: v_prices, hex: v_hex, deals: v_deals }
+    }
+    if r.word("river_mills") {
+        r.field(mut o, "mills")?
+        let v_mills: Vec<u8> = []
+        r.byte('[')?
+        while r.item(v_mills.len(), 12)? {
+            let v_mills_item = r.count(0, 253)?.to_u8()
+            v_mills.push(v_mills_item)
+        }
+        pattern_unique(v_mills, mut r)
+        r.field(mut o, "keeper")?
+        let v_keeper: Option<u8> = .None
+        if !r.null() {
+            let v_keeper_some = r.count(0, 5)?.to_u8()
+            v_keeper = .Some(v_keeper_some)
+        }
+        r.close(o)?
+        return .RiverMills { mills: v_mills, keeper: v_keeper }
+    }
+    if r.word("lanterns") {
+        r.field(mut o, "caravan")?
+        let v_caravan = r.count(0, 253)?.to_u8()
+        r.field(mut o, "lanterns")?
+        let v_lanterns: Vec<u32> = []
+        r.byte('[')?
+        while r.item(v_lanterns.len(), 6)? {
+            let v_lanterns_item = r.count(0, 1000)?
+            v_lanterns.push(v_lanterns_item)
+        }
+        if v_lanterns.len() < 2 { fail Bad {} }
+        r.field(mut o, "guide")?
+        let v_guide: Option<u8> = .None
+        if !r.null() {
+            let v_guide_some = r.count(0, 5)?.to_u8()
+            v_guide = .Some(v_guide_some)
+        }
+        r.close(o)?
+        return .Lanterns { caravan: v_caravan, lanterns: v_lanterns, guide: v_guide }
+    }
+    if r.word("coast_fires") {
+        r.field(mut o, "raiders")?
+        let v_raiders: Vec<u8> = []
+        r.byte('[')?
+        while r.item(v_raiders.len(), 30)? {
+            let v_raiders_item = r.count(0, 2)?.to_u8()
+            v_raiders.push(v_raiders_item)
+        }
+        if v_raiders.len() < 19 { fail Bad {} }
+        r.field(mut o, "beacons")?
+        let v_beacons: Vec<Option<u8>> = []
+        r.byte('[')?
+        while r.item(v_beacons.len(), 30)? {
+            let v_beacons_item: Option<u8> = .None
+            if !r.null() {
+                let v_beacons_item_some = r.count(0, 5)?.to_u8()
+                v_beacons_item = .Some(v_beacons_item_some)
+            }
+            v_beacons.push(v_beacons_item)
+        }
+        if v_beacons.len() < 19 { fail Bad {} }
+        r.field(mut o, "riders")?
+        let v_riders: Vec<CaravanasRider> = []
+        r.byte('[')?
+        while r.item(v_riders.len(), 18)? {
+            let v_riders_item = CaravanasRider.read(mut r)?
+            v_riders.push(v_riders_item)
+        }
+        r.close(o)?
+        return .CoastFires { raiders: v_raiders, beacons: v_beacons, riders: v_riders }
+    }
+    if r.word("workshops") {
+        r.field(mut o, "coins")?
+        let v_coins: Vec<u32> = []
+        r.byte('[')?
+        while r.item(v_coins.len(), 6)? {
+            let v_coins_item = r.count(0, 500)?
+            v_coins.push(v_coins_item)
+        }
+        if v_coins.len() < 2 { fail Bad {} }
+        r.field(mut o, "wagons")?
+        let v_wagons: Vec<CaravanasWagon> = []
+        r.byte('[')?
+        while r.item(v_wagons.len(), 6)? {
+            let v_wagons_item = CaravanasWagon.read(mut r)?
+            v_wagons.push(v_wagons_item)
+        }
+        if v_wagons.len() < 3 { fail Bad {} }
+        r.field(mut o, "open")?
+        let v_open: Vec<CaravanasOrder> = []
+        r.byte('[')?
+        while r.item(v_open.len(), 4)? {
+            let v_open_item = CaravanasOrder.read(mut r)?
+            v_open.push(v_open_item)
+        }
+        r.field(mut o, "closed")?
+        let v_closed = r.count(0, 30)?.to_u8()
+        r.field(mut o, "paved")?
+        let v_paved: Vec<u8> = []
+        r.byte('[')?
+        while r.item(v_paved.len(), 109)? {
+            let v_paved_item = r.count(0, 253)?.to_u8()
+            v_paved.push(v_paved_item)
+        }
+        pattern_unique(v_paved, mut r)
+        r.close(o)?
+        return .Workshops { coins: v_coins, wagons: v_wagons, open: v_open, closed: v_closed, paved: v_paved }
     }
     fail Bad {}
 }
