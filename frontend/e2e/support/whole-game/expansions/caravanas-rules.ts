@@ -133,8 +133,9 @@ export const payOf = (game: PublicView, { origin, destination }: Order) =>
   wayBetween(game, workshopsOf(game)[origin], workshopsOf(game)[destination])
 
 /** CF-GEN-1 */
-const trails = ({ players }: PublicView, seat: Seat) => {
-  const points = players.map(one => one.public_points)
+const trails = ({ players }: PublicView, seat: Seat, burnt: Seat | null = null) => {
+  // A beacon that burnt down since then counts no more.
+  const points = players.map(one => one.public_points - (one.seat === burnt ? 1 : 0))
   return points[seat] === Math.min(...points) && points[seat] < Math.max(...points)
 }
 
@@ -258,7 +259,7 @@ class Book implements Ledger {
     const { was, part, at } = this
     const base = isCity ? 2 : 1
     // CF-GEN-3
-    if (hex === at) return part.variants.truce && trails(was, seat) ? 1 : 0
+    if (hex === at) return part.variants.truce && trails(was, seat, this.burnt) ? 1 : 0
     const { table, event } = part
     const resource = yieldOf(was, hex)!.resource
     const isWet = event === 'soft_rain' && (resource === 'wheat' || resource === 'wool')
@@ -685,6 +686,7 @@ class Book implements Ledger {
     check('CF-FIRE-2', wrecked === isWreck, () => `wrecked ${wrecked}`)
     if (isWreck) table.bundles[hex] += 1
     table.beacons[hex] = null
+    this.burnt = keeper
     check('CF-FIRE-2', bundles === table.bundles[hex], () => `${bundles} bundles on hex ${hex}`)
     const resource = yieldOf(was, hex)?.resource
     const count = keeper !== null && resource ? Math.min(2, this.cards.supply()[resource]) : 0
@@ -693,6 +695,7 @@ class Book implements Ledger {
     for (const gain of due) this.cards.take(gain.seat, gain.cards)
   }
   private isLanded = false
+  private burnt: Seat | null = null
 
   /** CF-FIRE-5: up to 2 edges across country, or up to 4 where each has a road. */
   private isNear(origin: number, target: number): boolean {
@@ -765,9 +768,15 @@ class Book implements Ledger {
   /** Whether the free settlers have a place for a road or a settlement (CF-DUEL-3). */
   private canGrow(): boolean {
     const { was, map } = this
+    const roads = was.roads.filter(owner => owner === SETTLERS).length
+    const homes = was.buildings.filter(one => one?.seat === SETTLERS).length
     const isHome = ({ corner, edges }: (typeof map.corners)[number]) =>
       isOpen(was, corner) && edges.some(edge => was.roads[edge] === SETTLERS)
-    return roadPlaces(was, SETTLERS).length > 0 || map.corners.some(isHome)
+    // They have the pieces of a player: 15 roads and 5 settlements.
+    return (
+      (roads < 15 && roadPlaces(was, SETTLERS).length > 0) ||
+      (homes < 5 && map.corners.some(isHome))
+    )
   }
 
   /** What the game waits for after a roll (section 10). */
@@ -780,7 +789,7 @@ class Book implements Ledger {
       check('CF-FIRE-1', this.isLanded === isLow, () => `a ${a + b}, landed: ${this.isLanded}`)
     const owed = was.players.map(({ seat }) => {
       // Who trails once the roll has produced: production changes no points.
-      const isLast = part.event === 'open_hand' && trails(was, seat)
+      const isLast = part.event === 'open_hand' && trails(was, seat, this.burnt)
       const isHost =
         part.event === 'pilgrims' && this.count(seat, map.hexes[this.at].corners, [1, 1]) > 0
       const gift = isLast || isHost ? 1 : 0
