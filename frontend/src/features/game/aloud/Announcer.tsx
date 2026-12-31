@@ -81,12 +81,7 @@ export function Announcer({ game, connection }: { game: Game; connection: Connec
       return [{ type: 'say', news: { text: now, weight, topic: 'ask' } } satisfies Change]
     }
     if (isStopped) return last.isStopped ? [] : [important(t.status.turn.stopped)]
-    const changes = log
-      .filter(move => move.seq > last.seq)
-      .flatMap((move, index, moves) => {
-        const later = () => moves.slice(index + 1).flatMap(({ events }) => events)
-        return changesOf(move, { ...reader, later })
-      })
+    const changes = log.filter(move => move.seq > last.seq).flatMap(move => changesOf(move, reader))
     const ending = last.view === view ? null : silentEnding(last.view, reader)
     if (ending) changes.push(ending)
     if (isBot) {

@@ -102,10 +102,10 @@ function standing(view: PublicView, placing: string | null): Standing[] {
             ...at(hexCentres[things.fair], onTile.fair),
           },
         ]),
-    ...things.raiders.map(({ hex, count }) => ({
-      key: `raiders-${hex}`,
-      sprites: [`caravanas/raiders-${count}` as SpriteName],
-      ...at(hexCentres[hex], onTile.raiders),
+    ...things.cargo.map(({ hex, count }) => ({
+      key: `cargo-${hex}`,
+      sprites: [`caravanas/cargo-${count}` as SpriteName],
+      ...at(hexCentres[hex], onTile.cargo),
     })),
     ...things.beacons.map(({ hex, seat }) => ({
       key: `beacon-${hex}`,
