@@ -1,0 +1,196 @@
+/**
+ * A game of Aguas sin nombre in real browsers: two people, one at a desk and one with a phone, and two
+ * bots. Each person does by hand what the bot of the engine would do. CI plays the beginning. A whole
+ * game takes about 20 minutes:
+ *
+ *   VOYAGES_GAME=whole_horizon VOYAGES_GAME_FOLDER=/tmp/game bun run test:e2e e2e/voyages-game.spec.ts
+ */
+import { t } from '../src/i18n/es'
+import type { Move } from '../src/types/play'
+import {
+  authHeaders,
+  createGuest,
+  createRoom,
+  expect,
+  gamePage,
+  joinRoom,
+  registerUser,
+  test,
+  type Page,
+} from './fixtures'
+import { actionBar, adviser, at, button, openShop, perform, put, tidy } from './support/by-hand'
+
+const text = t.voyages
+const { piece: words } = text
+const SCENARIO = (process.env.VOYAGES_GAME ?? 'whole_horizon') as keyof typeof text.scenarios
+const FOLDER = process.env.VOYAGES_GAME_FOLDER
+/** Moves of the people in CI: the placement rounds and some turns. */
+const MOVES = process.env.VOYAGES_GAME ? Infinity : 24
+
+type OwnMove = Extract<Extract<Move, { type: 'expansion' }>['move'], { type: 'voyages' }>['move']
+
+/** A place that begins with these words: one of several ships or raiders. */
+const named = (page: Page, name: string) =>
+  page.locator(`[data-target][aria-label^="${name}, "], [data-target][aria-label^="${name}. "]`)
+const ship = (page: Page, number: number) => named(page, `${t.terms.voyager.title} ${number + 1}`)
+
+/** Chooses which one, if the page asks: with a single one it does not. */
+async function pickFirst(page: Page, which: ReturnType<typeof named>) {
+  await expect(gamePage(page).places.first()).toBeAttached()
+  if ((await which.count()) > 0) await which.press('Enter')
+}
+
+/** A button of the voyage. With several ships or places it has more words around these. */
+async function act(page: Page, action: string, number: number) {
+  const all = actionBar(page).getByRole('button', { name: new RegExp(action) })
+  await expect(all.first()).toBeEnabled()
+  const own = all.filter({ hasText: `${t.terms.voyager.title} ${number + 1}:` })
+  await ((await own.count()) > 0 ? own : all).first().click()
+}
+
+async function sail(page: Page, move: OwnMove) {
+  const start = async (confirm: string, name: string) => {
+    await openShop(page)
+    await button(page, t.hand.buy.offerNamed(confirm, name)).click()
+  }
+  const { here } = t.placing
+  switch (move.type) {
+    case 'place_ship':
+      return put(page, `hex-${move.hex}`, here(words.ship.confirm))
+    case 'build_wharf':
+      await start(words.wharf.confirm, words.name.wharf)
+      return put(page, `corner-${move.corner}`, here(words.wharf.confirm))
+    case 'build_ship':
+      await start(words.ship.confirm, words.name.ship)
+      return put(page, `hex-${move.hex}`, here(words.ship.confirm))
+    case 'load': {
+      const { cargo } = move
+      const name = cargo.type === 'crate' ? words.crateOf(cargo.resource) : words.name[cargo.type]
+      const { confirm } = words.load(name)
+      await start(confirm, name)
+      const key = await ship(page, move.ship).getAttribute('data-target')
+      return put(page, key ?? '', here(confirm))
+    }
+    case 'buy_card':
+      await openShop(page)
+      return button(page, text.shop.buy(move.resource, 2)).click()
+    case 'throw_away': {
+      const opens = button(page, text.act.throwAway)
+      if (!(await opens.first().isVisible())) await openShop(page)
+      await opens.first().click()
+      return button(page, text.act.overboard(move.ship + 1, move.cargo))
+        .first()
+        .click()
+    }
+    case 'set_sail':
+      return button(page, text.act.set_sail).click()
+    case 'sail':
+      await pickFirst(page, ship(page, move.ship))
+      return put(page, `hex-${move.hex}`, here(words.sail.confirm))
+    case 'found': {
+      const corner = at(page, `corner-${move.corner}`)
+      await corner.press('Enter')
+      const confirm = button(page, here(words.fleet.confirm))
+      // Of several ships that could found there, the page asks which.
+      await expect(confirm.or(ship(page, move.ship)).first()).toBeAttached()
+      if (!(await confirm.isVisible())) await ship(page, move.ship).press('Enter')
+      return confirm.click()
+    }
+    case 'move_raider':
+      await pickFirst(page, named(page, words.raiderNamed(move.raider + 1)))
+      return put(page, `hex-${move.hex}`, here(words.raider.confirm))
+    case 'raid':
+      return actionBar(page)
+        .getByRole('button', { name: /^Robar a / })
+        .first()
+        .click()
+    default:
+      return act(page, text.act[move.type], move.ship)
+  }
+}
+
+async function play(page: Page, move: Move, isFirstRound: boolean) {
+  if (move.type === 'place_settlement' && isFirstRound) {
+    return put(page, `corner-${move.corner}`, t.placing.here(words.firstWharf.confirm))
+  }
+  if (move.type !== 'expansion') return perform(page, move)
+  if (move.move.type !== 'voyages') throw new Error('not of this game')
+  return sail(page, move.move.move)
+}
+
+test('two people play Aguas sin nombre by hand, with two bots', async ({ api, loginAs }) => {
+  test.setTimeout(process.env.VOYAGES_GAME ? 0 : 240_000)
+  const [ana, luis] = [await registerUser(api), await createGuest(api)]
+  const expansion = { type: 'voyages', scenario: SCENARIO } as const
+  const { room_id, code } = await createRoom(api, ana, {
+    expansion,
+    turn_seconds: null,
+    bots: 'hard',
+  })
+  await joinRoom(api, luis, code)
+  const [desk, phone] = [await loginAs(ana), await loginAs(luis)]
+  const pages = [desk, phone]
+  const picture = async (name: string) => {
+    if (!FOLDER) return
+    for (const [who, page] of pages.entries()) {
+      await page.screenshot({ path: `${FOLDER}/${name}-${who}.png` })
+    }
+  }
+  await desk.setViewportSize({ width: 1440, height: 900 })
+  await phone.setViewportSize({ width: 390, height: 844 })
+  for (const page of pages) await page.goto(`/sala/${room_id}`)
+  await expect(phone.getByText(`${text.name}: ${text.scenarios[SCENARIO].name}`)).toBeVisible()
+  await picture('0000-room')
+  const headers = authHeaders(ana)
+  for (const seat of [2, 3])
+    await api.put(`/rooms/${room_id}/seats/${seat}/bot`, { headers, data: {} })
+  await api.put(`/rooms/${room_id}/ready`, { headers: authHeaders(luis), data: { ready: true } })
+  await button(desk, t.room.begin.action).click()
+  for (const page of pages) {
+    await expect(gamePage(page).board).toBeVisible()
+    page.setDefaultTimeout(30_000)
+  }
+
+  const done: Record<string, number> = {}
+  const settled = new Set<number>()
+  const advice = adviser(room_id)
+  const now = async () => (await advice.ask([])).seq
+  try {
+    let made = 0
+    while (made < MOVES) {
+      const { seq, phase, seat, move } = await advice.ask([0, 1])
+      if (phase === 'finished') break
+      if (seat === null || !move) {
+        // A bot is thinking: the next answer comes with its move.
+        await expect.poll(now, { timeout: 60_000 }).not.toBe(seq)
+        continue
+      }
+      const kind = move.type === 'expansion' ? move.move.move.type : move.type
+      await test.step(`${made} ${seq}: seat ${seat} ${JSON.stringify(move)}`, async () => {
+        await play(pages[seat], move, !settled.has(seat))
+        await expect.poll(now, { timeout: 20_000 }).toBeGreaterThan(seq)
+        await tidy(pages[seat])
+      })
+      if (kind === 'place_settlement') settled.add(seat)
+      made++
+      done[kind] = (done[kind] ?? 0) + 1
+      if (made % 25 === 0 || done[kind] === 1) {
+        await picture(`${String(made).padStart(4, '0')}-${kind}`)
+      }
+    }
+    console.log(JSON.stringify({ scenario: SCENARIO, made, done }))
+    if (process.env.VOYAGES_GAME) {
+      for (const page of pages) await expect(page.getByRole('dialog').first()).toBeVisible()
+      await picture('end')
+      return
+    }
+    // Both pages show the same table: nobody has to load it again.
+    const ships = (page: Page) =>
+      gamePage(page)
+        .board.locator('[data-piece^="ship-"]')
+        .evaluateAll(all => all.map(one => one.dataset.piece))
+    await expect.poll(async () => String(await ships(phone))).toBe(String(await ships(desk)))
+  } finally {
+    advice.close()
+  }
+})
