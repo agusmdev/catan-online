@@ -3,6 +3,7 @@
 | File | What it is |
 |---|---|
 | `rules.md` | The rules. Descriptions in the schema point to its IDs |
+| `mareas.md` | The rules of the expansion Mareas: ships and islands |
 | `murallas.md` | The rules of the expansion Murallas y Estandartes: what it changes and adds |
 | `engine.schema.json` | Every JSON shape that enters or leaves the engine: the source of the types |
 | `engine.md` | What the schema cannot say about the engine: the rule of every error, the order of events, impossible states |

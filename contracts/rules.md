@@ -491,48 +491,15 @@ Everything above holds for 5 and 6 players too, except what this section changes
 
 ## 18. Expansions
 
-A game may use one expansion. It adds pieces, phases and moves of its own and may change rules above, and its own section says where. Without one, nothing in this section or the next ones applies. How the parts fit into the code: `docs/ARCHITECTURE.md`.
+A game may use one expansion. It adds pieces, phases and moves of its own and may change rules above, and its own file says where: `mareas.md`, `murallas.md`. Without one, nothing in this section or in those files applies. How the parts fit into the code: `docs/ARCHITECTURE.md`.
 
 - **O-EXP-1** A game has one expansion or none. Two are never combined. The choice names the expansion and carries its options, and it is fixed when the game starts.
 - **O-EXP-2** A state, a view and the input of `engine_new` have the key `expansion` only in a game that uses one. So every state, view and recorded game of the base game stays byte for byte what it was before there were expansions.
 - **O-EXP-3** Phases, moves and events of an expansion have the type `expansion`, and inside it the name of the expansion. In a game without that expansion such a move is malformed (check 4 of O-MOVE-1) in every phase, except that a finished game says so first.
-- **O-EXP-4** Each expansion says which board setups and how many players it takes, how many points win, and what `engine_new` and `engine_apply` need in entropy. Unless its section says otherwise: `variable`, 3 to 6 players with the seats, colours, pieces, supply, deck and paired turns of sections 3 and 17, and 8 bytes for a move.
-- **O-EXP-5** With an expansion, `engine_new` uses its bytes first for what the expansion lays out, in the order its section gives, and then shuffles the deck. Too few bytes is the error of O-RAND-6.
+- **O-EXP-4** Each expansion says which board setups and how many players it takes, how many points win, and what `engine_new` and `engine_apply` need in entropy. Unless its file says otherwise: `variable`, 3 to 6 players with the seats, colours, pieces, supply, deck and paired turns of sections 3 and 17, and 8 bytes for a move.
+- **O-EXP-5** With an expansion, `engine_new` uses its bytes first for what the expansion lays out, in the order its file gives, and then shuffles the deck. Too few bytes is the error of O-RAND-6.
 - **O-EXP-6** A board of an expansion may have sea hexes. The sea goes on around the frame. A corner or an edge with sea on every side takes no settlement and no road, the robber does not go to sea, and a port lies where land meets the sea.
 - **O-EXP-7** Ranked games use no expansion.
-
-## 19. Mareas
-
-Ships carry the players from the home islands to the far ones. This expansion is our own: its rules, names, boards and numbers follow no published game.
-
-### Board
-
-- **R-MAR-1** The host chooses a scenario. It gives the board, the points that win and any goal of its own:
-
-| Scenario | Points to win | Goal of its own |
-|---|---|---|
-| `dos_orillas` | 13 | none |
-
-- **R-MAR-2** With 3 or 4 players the frame has rows of 5, 6, 7, 8, 7, 6 and 5 hexes; with 5 or 6, rows of 7, 8, 9, 10, 9, 8 and 7. Numbers follow section 3.
-- **R-MAR-3** The chart of the scenario fixes where there is sea, where the **home islands** are and where the **far islands** are. Everybody starts on the home islands.
-- **R-MAR-4** The terrains of the home islands are shuffled among the home hexes, and those of the far islands among the far hexes. The same goes for the discs. The desert has no disc. The charts are in `engine/expansions/mareas/charts.blood`.
-- **R-MAR-5** Two red numbers (6 and 8) do not touch: from the lowest hex up, a disc that breaks this changes places with that of the lowest hex of the same islands where neither breaks it. If there is none it stays.
-- **R-MAR-6** There are as many ports of each kind as in section 3, or R-BIG-4 with 5 or 6 players. They lie on the coast of the home islands, spread evenly from a random start, and no two share a corner. Which kind lies where is random.
-- **R-MAR-7** The robber starts on the desert with the lowest number.
-
-### Ships
-
-- **R-MAR-10** Each player has 15 ships. A ship costs 1 wood and 1 wool, and is built in the action phase of the own turn.
-- **R-MAR-11** It goes on an empty edge with sea on at least one side. An edge holds one road or one ship, never both.
-- **R-MAR-12** At least one end of the edge must be (a) a corner with the player's own building, or (b) a corner with no building of an opponent that touches another ship of the player. So ships and roads join only at a building.
-- **R-MAR-13** A settlement may also go on a corner that touches one of the player's own ships, where R-BLD-5 asks for a road. The distance rule holds.
-
-### Fairs
-
-- **R-MAR-20** A **fair** is a hex with a disc. When its number is rolled it gives each player one card for each settlement on it and two for each city, and the player chooses which. The robber blocks it like any other hex.
-- **R-MAR-21** The other hexes pay first. Then the phase `choose_good` waits for every player to whom a fair owes cards. They choose one card at a time, in any order among the players, and everybody sees what they take. The action phase starts after the last card.
-- **R-MAR-22** A card must be in the supply. When the supply has no card left, what fairs still owe is lost.
-- **R-MAR-23** The default move (O-TIME-2) takes the resource of which the player holds the fewest cards among those in the supply, ties in the order wood, brick, wool, wheat, ore.
 
 ## Appendix: unclear or conflicting sources, and online limits
 

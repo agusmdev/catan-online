@@ -6,7 +6,7 @@ import { ScenarioChoice } from './ScenarioChoice'
 
 const text = t.mareas
 
-/** Ships and islands (contracts/rules.md, section 19). */
+/** Ships and islands (contracts/mareas.md). */
 export const mareas: Expansion<'mareas'> = {
   isComplete: false,
   name: text.name,
