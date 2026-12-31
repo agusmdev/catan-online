@@ -1,10 +1,5 @@
-/// Ships (R-MAR-10 to R-MAR-12): the second kind of route.
+/// Ships (R-MAR-10 to R-MAR-17): the second kind of route.
 namespace engine
-
-/// Each player has this many (R-MAR-10).
-pub const MAREAS_SHIPS: u8 = 15
-/// 1 wood and 1 wool (R-MAR-10).
-pub const MAREAS_COST_SHIP: ResourceCounts = ResourceCounts { by: [1, 0, 1, 0, 0] }
 
 pub fn mareas_ships_built(ships: [Option<u8>], seat: u8) -> u8 {
     let count: u8 = 0
@@ -14,18 +9,26 @@ pub fn mareas_ships_built(ships: [Option<u8>], seat: u8) -> u8 {
     count
 }
 
-/// Whether there is water on at least one side. The sea goes on around the frame (R-MAR-3).
-pub fn mareas_edge_at_sea(hexes: [HexContent], edge: u8) -> bool {
-    let sides = edge_hexes(frame_of(hexes.len()), edge)
+/// Whether there is water on at least one side. The sea goes on around the frame (O-EXP-6).
+pub fn mareas_edge_at_sea(board: Board, edge: u8) -> bool {
+    let sides = edge_hexes(frame_of(board.hexes.len()), edge)
     if sides.len() == 1 { return true }
     for hex in sides {
-        if hexes[hex] == .Sea { return true }
+        if board.hexes[hex] == .Sea { return true }
     }
     false
 }
 
-/// Whether a ship on the edge would leave from an own building or go on from an own ship (R-MAR-12).
-priv fn mareas_joins_ships(buildings: [Option<Building>], ships: [Option<u8>], seat: u8, edge: u8) -> bool {
+/// Whether the corsair keeps ships away from the edge (R-MAR-42). At its own lair it does not (R-MAR-74).
+pub fn mareas_is_guarded(tide: Tide, board: Board, edge: u8) -> bool {
+    let .Some(corsair) = tide.corsair else { return false }
+    if tide.scene is .Guarida { lair, .. } && lair == corsair { return false }
+    edge_hexes(frame_of(board.hexes.len()), edge).has(corsair)
+}
+
+/// Whether a ship on the edge would leave from an own building or go on from an own ship (R-MAR-12). `without` is the
+/// ship that moves there, which does not count.
+priv fn mareas_joins_ships(buildings: [Option<Building>], ships: [Option<u8>], seat: u8, edge: u8, without: Option<u8>) -> bool {
     let frame = frame_of(ships.len())
     for end in edge_corners(frame, edge) {
         if buildings[end] is .Some(building) {
@@ -33,23 +36,119 @@ priv fn mareas_joins_ships(buildings: [Option<Building>], ships: [Option<u8>], s
             continue
         }
         for near in corner_edges(frame, end) {
-            if near != edge && ships[near] == .Some(seat) { return true }
+            if near != edge && without != .Some(near) && ships[near] == .Some(seat) { return true }
         }
     }
     false
 }
 
-pub fn mareas_ship_check(view: SeatView, ships: [Option<u8>], edge: u8) -> Checks {
-    let all = view.public
-    if edge >= all.roads.len() { return Checks { malformed_move: .Some("O-MOVE-1") } }
-    let place = if all.roads[edge].is_some() || ships[edge].is_some() || !mareas_edge_at_sea(all.board.hexes, edge) {
-        broken(true, "R-MAR-11")
-    } else {
-        broken(!mareas_joins_ships(all.buildings, ships, view.seat, edge), "R-MAR-12")
-    }
+/// The rule against a ship of this seat on the edge, if there is one.
+pub fn mareas_no_ship(all: PublicView, tide: Tide, seat: u8, edge: u8, without: Option<u8>) -> Option<str> {
+    if all.roads[edge].is_some() || tide.ships[edge].is_some() || !mareas_edge_at_sea(all.board, edge) { return .Some("R-MAR-11") }
+    if mareas_is_guarded(tide, all.board, edge) { return .Some("R-MAR-42") }
+    broken(!mareas_joins_ships(all.buildings, tide.ships, seat, edge, without), "R-MAR-12")
+}
+
+priv fn mareas_none_left(tide: Tide, seat: u8) -> Option<str> { broken(mareas_ships_built(tide.ships, seat) >= MAREAS_SHIPS, "R-MAR-10") }
+
+pub fn mareas_build_check(view: SeatView, tide: Tide, edge: u8) -> Checks {
     Checks {
-        nothing_left: broken(mareas_ships_built(ships, view.seat) >= MAREAS_SHIPS, "R-MAR-10")
-        illegal_target: place
+        nothing_left: mareas_none_left(tide, view.seat)
+        illegal_target: mareas_no_ship(view.public, tide, view.seat, edge, .None)
         not_enough_cards: broken(!view.own.resources.holds(MAREAS_COST_SHIP), "R-MAR-10")
     }
+}
+
+/// In setup the ship leaves from the settlement just placed; from a card it goes anywhere (R-MAR-14).
+pub fn mareas_place_check(view: SeatView, tide: Tide, edge: u8) -> Checks {
+    let no = mareas_no_ship(view.public, tide, view.seat, edge, .None)
+    if view.public.phase is .SetupRoad { settlement, .. } && no != .Some("R-MAR-11") && !corner_edges(frame_of(view.public.roads.len()), settlement).has(edge) {
+        no = .Some("R-MAR-14")
+    }
+    Checks { nothing_left: mareas_none_left(tide, view.seat), illegal_target: no }
+}
+
+/// Whether the ship has an end with neither a building of its owner nor another ship of theirs (R-MAR-15).
+pub fn mareas_is_open(buildings: [Option<Building>], ships: [Option<u8>], edge: u8) -> bool {
+    let .Some(seat) = ships[edge] else { return false }
+    let frame = frame_of(ships.len())
+    for end in edge_corners(frame, edge) {
+        let held = buildings[end] is .Some(building) && building.seat == seat
+        for near in corner_edges(frame, end) {
+            if near != edge && ships[near] == .Some(seat) { held = true }
+        }
+        if !held { return true }
+    }
+    false
+}
+
+pub fn mareas_move_check(view: SeatView, tide: Tide, origin: u8, edge: u8) -> Checks {
+    let all = view.public
+    if tide.moved || tide.ships[origin] != .Some(view.seat) || !mareas_is_open(all.buildings, tide.ships, origin) { return Checks { illegal_target: .Some("R-MAR-15") } }
+    if tide.fresh.contains(origin) { return Checks { illegal_target: .Some("R-MAR-16") } }
+    Checks { illegal_target: mareas_no_ship(all, tide, view.seat, edge, .Some(origin)) }
+}
+
+/// Puts a ship of the player who moves on the edge.
+pub fn mareas_put(mut s: Step, edge: u8, source: RoadSource) {
+    let tide = s.state.tide()
+    tide.ships[edge] = .Some(s.seat)
+    if s.state.phase.turn().is_some() { tide.fresh.push(edge) }
+    s.state.set_tide(tide)
+    s.log.tell(.Expansion(.Mareas(.ShipBuilt { seat: s.seat, edge, source })))
+}
+
+pub fn mareas_move_ship(mut s: Step, origin: u8, edge: u8) {
+    let tide = s.state.tide()
+    tide.ships[origin] = .None
+    tide.ships[edge] = .Some(s.seat)
+    tide.moved = true
+    s.state.set_tide(tide)
+    s.log.tell(.Expansion(.Mareas(.ShipMoved { seat: s.seat, origin, edge })))
+}
+
+/// Whether the player has a ship left and an edge for it (R-MAR-14).
+pub fn mareas_ship_possible(state: State, seat: u8) -> bool {
+    let tide = state.tide()
+    if mareas_ships_built(tide.ships, seat) >= MAREAS_SHIPS { return false }
+    let all = views_public(state)
+    for edge in 0..state.roads.len().to_u8() {
+        if mareas_no_ship(all, tide, seat, edge, .None).is_none() { return true }
+    }
+    false
+}
+
+/// The longest line of roads and ships that uses none twice (R-LONG-1 to R-LONG-3). It changes from one to the other
+/// only at an own building (R-MAR-17).
+pub fn mareas_route_length(buildings: [Option<Building>], roads: [Option<u8>], ships: [Option<u8>], seat: u8) -> u8 {
+    let best: u8 = 0
+    let frame = frame_of(roads.len())
+    let used: [bool; 254] = [false; 254]
+    for edge in 0..roads.len().to_u8() {
+        let at_sea = ships[edge] == .Some(seat)
+        if roads[edge] != .Some(seat) && !at_sea { continue }
+        used[edge] = true
+        for end in edge_corners(frame, edge) { best = std.num.max(best, mareas_route_from(buildings, roads, ships, seat, end, at_sea, mut used) + 1) }
+        used[edge] = false
+    }
+    best
+}
+
+priv fn mareas_route_from(buildings: [Option<Building>], roads: [Option<u8>], ships: [Option<u8>], seat: u8, corner: u8, at_sea: bool, mut used: [bool]) -> u8 {
+    let changes = false
+    if buildings[corner] is .Some(building) {
+        if building.seat != seat { return 0 }
+        changes = true
+    }
+    let best: u8 = 0
+    let frame = frame_of(roads.len())
+    for edge in corner_edges(frame, corner) {
+        if used[edge] { continue }
+        let sails = ships[edge] == .Some(seat)
+        if (roads[edge] != .Some(seat) && !sails) || (sails != at_sea && !changes) { continue }
+        used[edge] = true
+        best = std.num.max(best, mareas_route_from(buildings, roads, ships, seat, edge_far_end(frame, edge, corner), sails, mut used) + 1)
+        used[edge] = false
+    }
+    best
 }

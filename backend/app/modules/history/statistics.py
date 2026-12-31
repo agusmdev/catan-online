@@ -148,9 +148,11 @@ def _count_expansion_cards(seats: list[_Seat], event: ExpansionEvent) -> None:
     """One case for each expansion."""
     match event["type"]:
         case "mareas":
-            if event["event"]["type"] == "good_chosen":
-                chosen = event["event"]
-                seats[chosen["seat"]].add("produced", {chosen["resource"]: 1})
+            what = event["event"]
+            if what["type"] == "good_chosen":
+                seats[what["seat"]].add("produced", {what["resource"]: 1})
+            elif what["type"] == "fog_lifted" and what["card"] is not None:
+                seats[what["seat"]].add("produced", {what["card"]: 1})
         case "caravanas":
             _count_caravanas_cards(seats, event["event"])
 

@@ -101,7 +101,7 @@ const OTHERS = new Map<string, Layout>()
 export function layoutOf({ hexes }: Pick<Board, 'hexes'>): Layout {
   if (hexes.length === BOARD.hexes.length) return SMALL
   if (hexes.length === BOARD.large.hexes.length) return LARGE
-  const chart = hexes.map(({ type }) => (type === 'sea' ? '~' : '#')).join('')
+  const chart = hexes.map(({ type }) => (type === 'sea' || type === 'fog' ? '~' : '#')).join('')
   let found = OTHERS.get(chart)
   if (!found) {
     const rows = Object.values<number[]>({ ...BOARD.frames }).find(

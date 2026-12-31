@@ -50,8 +50,11 @@ export const board = (terms: Terms) => {
     listAnd(sea ? [...hexes, 'mar'] : hexes) +
     (side ? `, al ${sides[side]}` : '') +
     (port ? `, con ${port}` : '')
-  const hex = (terrain: TerrainCode | 'sea', disc?: number) =>
-    terrain === 'sea' ? 'mar' : disc ? `${terms[terrain].one} ${number(disc)}` : terms[terrain].one
+  const hex = (terrain: TerrainCode | 'sea' | 'fog', disc?: number) => {
+    if (terrain === 'sea') return 'mar'
+    if (terrain === 'fog') return 'niebla'
+    return disc ? `${terms[terrain].one} ${number(disc)}` : terms[terrain].one
+  }
 
   return {
     /** By terrain code. */

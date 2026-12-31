@@ -71,18 +71,24 @@ pub fn development_road_building(mut s: Step) {
     if road_possible(s.state, s.seat) { s.state.phase = .RoadBuilding { turn: after, remaining: 2, resume } }
 }
 
-/// The edge.
+/// The edge. In the base game the phase begins only with a road left; an expansion may have something else to build.
 pub fn development_free_road_check(view: SeatView, edge: u8) -> Checks {
     let all = view.public
+    if all.players[view.seat].roads_left == 0 { return Checks { nothing_left: .Some("R-BLD-2") } }
     if !all.takes_road(edge) { return Checks { illegal_target: .Some("R-BLD-3") } }
     Checks { illegal_target: broken(!edge_joins_network(all.buildings, all.roads, view.seat, edge), "R-BLD-4") }
 }
 
 /// The road; then the second one if it can be built (R-DEV-9), or the return phase.
 pub fn development_free_road(mut s: Step, edge: u8) {
-    let .RoadBuilding { turn, remaining, resume } = s.state.phase else { return }
     s.state.roads[edge] = .Some(s.seat)
     s.log.tell(.RoadBuilt { seat: s.seat, edge, source: .RoadBuilding })
+    development_free_next(mut s)
+}
+
+/// After a free road, or what an expansion builds for it.
+pub fn development_free_next(mut s: Step) {
+    let .RoadBuilding { turn, remaining, resume } = s.state.phase else { return }
     let again = remaining == 2 && road_possible(s.state, s.seat)
     s.state.phase = if again { .RoadBuilding { turn, remaining: 1, resume } } else { resume.phase(turn) }
 }

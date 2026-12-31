@@ -4,6 +4,7 @@
 ///     play trace SEED          one game as a log, each move before it is played
 ///     play replay FILE         a log, with every check after every move
 ///     play last FILE           the same, but checked only at the last move
+///     play mareas FIRST COUNT  whole games of the expansion Mareas: waters.blood
 ///
 /// A log has the input of engine_new in its first line, then `seat entropy move` in each line. A line that starts
 /// with `=` holds the last state.
@@ -13,6 +14,7 @@ pub fn main() -> u8 fails { std.sys.IoError, std.Malformed } {
     provide { std.sys.Host } {
         let args = std.os.args()
         if args.len() == 3 && args[0] == "run" { return run(number(args[1]), number(args[2]))? }
+        if args.len() == 3 && args[0] == "mareas" { return sail_all(number(args[1]), number(args[2]))? }
         if args.len() == 2 && args[0] == "trace" { return trace(number(args[1]))? }
         if args.len() == 2 && (args[0] == "replay" || args[0] == "last") { return replay(std.sys.Fs.read_text(args[1])?, args[0] == "last")? }
         std.sys.Stdio.eprintln("play run FIRST COUNT | trace SEED | replay FILE | last FILE")
@@ -121,6 +123,20 @@ priv fn run(first: u64, count: u64) -> u8 needs { std.sys.Stdio } fails { std.sy
             }
             std.sys.IoError { path, kind } => fail std.sys.IoError { path, kind }
         }
+    }
+    for name in tally.counts.keys() { std.sys.Stdio.write_out("count ${tally.counts.lookup(name) ?? 0} $name\n")? }
+    failed
+}
+
+priv fn sail_all(first: u64, count: u64) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let tally = Tally { counts: Map.new<str, u64>() }
+    let failed: u8 = 0
+    for seed in first..first + count {
+        std.sys.Stdio.write_out("seed $seed\n")?
+        sail(seed, mut tally) catch { Broken { what, detail } => {
+            std.sys.Stdio.write_out("broken $seed $what: $detail\n")?
+            failed = 1
+        } }
     }
     for name in tally.counts.keys() { std.sys.Stdio.write_out("count ${tally.counts.lookup(name) ?? 0} $name\n")? }
     failed

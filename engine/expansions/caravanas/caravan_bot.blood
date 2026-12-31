@@ -377,7 +377,7 @@ pub fn caravan_goals(b: BotSight, view: SeatView, part: CaravanasPart) -> Vec<Bo
             if mills_of(b.buildings, mills, b.seat) < 2 {
                 for corner in 0..b.buildings.len().to_u8() {
                     if b.buildings[corner] is .Some(building) && building.seat == b.seat && mills_on_bank(b.buildings.len(), corner) && !mills.contains(corner) {
-                        goals.push(BotGoal { aim: .Extra(.BuildMill(corner)), cost: MILLS_COST_MILL, points: 1, value: 1150, rates: [3; 5], patience })
+                        goals.push(BotGoal { aim: .Other(.Expansion(.Caravanas(.BuildMill(corner)))), cost: MILLS_COST_MILL, points: 1, value: 1150, rates: [3; 5], patience })
                         break
                     }
                 }
@@ -390,7 +390,7 @@ pub fn caravan_goals(b: BotSight, view: SeatView, part: CaravanasPart) -> Vec<Bo
                     for edge in 0..b.roads.len().to_u8() {
                         if !mills_on_river(b.roads.len(), edge) || view.public.roads[edge].is_some() || !edge_joins_network(view.public.buildings, view.public.roads, b.seat, edge) { continue }
                         let points: i64 = if needs == 1 { 2 } else { 0 }
-                        goals.push(BotGoal { aim: .Extra(.BuildBridge(edge)), cost: MILLS_COST_BRIDGE, points, value: 1700 / needs.to_i64(), patience })
+                        goals.push(BotGoal { aim: .Other(.Expansion(.Caravanas(.BuildBridge(edge)))), cost: MILLS_COST_BRIDGE, points, value: 1700 / needs.to_i64(), patience })
                         break
                     }
                 }
@@ -413,15 +413,15 @@ pub fn caravan_goals(b: BotSight, view: SeatView, part: CaravanasPart) -> Vec<Bo
                     }
                 }
                 if pick is .Some(edge) {
-                    goals.push(BotGoal { aim: .Extra(.Recruit(edge)), cost: COAST_COST_RIDER, points: 0, value: best + 800 - own * 200, patience })
+                    goals.push(BotGoal { aim: .Other(.Expansion(.Caravanas(.Recruit(edge)))), cost: COAST_COST_RIDER, points: 0, value: best + 800 - own * 200, patience })
                 }
             }
         }
         .Workshops { wagons, paved, .. } => {
             let wagon = wagons[b.seat].clone()
-            if wagon.level < 3 { goals.push(BotGoal { aim: .Extra(.RaiseWagon), cost: WORKSHOPS_COST_LEVEL, points: 0, value: if wagon.level == 1 { 900 } else { 750 }, patience }) }
+            if wagon.level < 3 { goals.push(BotGoal { aim: .Other(.Expansion(.Caravanas(.RaiseWagon))), cost: WORKSHOPS_COST_LEVEL, points: 0, value: if wagon.level == 1 { 900 } else { 750 }, patience }) }
             if part.table is .Workshops { open, .. } && caravan_errand(b, wagon, open, paved) is .Some(way) && way is .Go { edge } && view.public.roads[edge] == .Some(b.seat) && !paved.contains(edge) {
-                goals.push(BotGoal { aim: .Extra(.Pave(edge)), cost: WORKSHOPS_COST_PAVING, points: 0, value: 170, patience })
+                goals.push(BotGoal { aim: .Other(.Expansion(.Caravanas(.Pave(edge)))), cost: WORKSHOPS_COST_PAVING, points: 0, value: 170, patience })
             }
         }
         .OpenRoad | .Duel { .. } | .Fair { .. } | .Lanterns { .. } => {}
