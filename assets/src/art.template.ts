@@ -106,14 +106,27 @@ export function iconUrl(name: IconName): string {
   return `${ICON_SHEETS[first as keyof typeof ICON_SHEETS]}#${second}`
 }
 
-/** What the first board view needs. Start these downloads before the board is on screen. */
+/** An expansion with frames of its own has a small and a large page. */
 // prettier-ignore
-export const boardPreload = (density: Density, isLarge = false): string[] => [
-  ...(__FIRST__ as const).map(
-    name => SHEETS[name === 'page' && isLarge ? 'page_large' : name][density]
-  ),
-  __FIRST_ART__,
-]
+const PAGES: { [name in ArtExpansion]?: readonly [keyof typeof SHEETS, keyof typeof SHEETS] } = __PAGES__
+
+/**
+ * What the first board view needs. Start these downloads before the board is on screen. With the
+ * name of an expansion it has the page of its frame, if there is one.
+ */
+export function boardPreload(
+  density: Density,
+  isLarge = false,
+  expansion?: ArtExpansion
+): string[] {
+  const [small, large] = (expansion && PAGES[expansion]) ?? ['page', 'page_large']
+  const page = isLarge ? large : small
+  // prettier-ignore
+  return [
+    ...(__FIRST__ as const).map(name => SHEETS[name === 'page' ? page : name][density]),
+    __FIRST_ART__,
+  ]
+}
 
 /** What the game needs soon after: load it once the board is on screen. */
 // prettier-ignore

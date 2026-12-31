@@ -36,6 +36,7 @@ def board():
         "layers": spec.LAYERS,
         "token": [spec.TOKEN[0], R(-spec.TOKEN[1])],
         "robber": [spec.ROBBER[0], R(-spec.ROBBER[1])],
+        "corsair": {"alone": [0, 0], "beside": [spec.CORSAIR_BESIDE[0], R(-spec.CORSAIR_BESIDE[1])]},
         "blocked": {"scale": 0.9, "color": spec.BLOCKED[0], "opacity": spec.BLOCKED[1]},
         "ports": {s: {"edge": [x, R(y * spec.HALF_H)], "ship": [R(spec.PORT[s][0]), R(-spec.PORT[s][1])]} for s, (x, y) in sides.items()},
         "coast": [-2.7, R(-(2 * spec.ROW + spec.HALF_H + 0.17)), 2.7, R(2 * spec.ROW + spec.HALF_H + 0.17)],

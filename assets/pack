@@ -39,10 +39,16 @@ BUILD = ROOT / "frontend/.output/public/assets"
 URL = "/assets/art"
 
 # ---- what goes where ----
-SHEETS = {"board": ("tiles/", "tokens/", "ports/", "pieces/"), "dice": ("dice/",), "page": ("board/page",), "page_large": ("board/page-large",), "table": ("board/table",)}
+SHEETS = {"board": ("tiles/", "tokens/", "ports/", "pieces/"), "dice": ("dice/",), "page": ("board/page",), "page_large": ("board/page-large",), "page_mareas_small": ("board/page-mareas-small",), "page_mareas_large": ("board/page-mareas-large",), "table": ("board/table",)}
 # Art that only the games of an expansion load: a sheet with its name, and these pictures.
-EXPANSIONS = {"murallas": ["murallas/*", "icons/murallas", "resources/tile", "resources/ale", "resources/steel"], "voyages": ["voyages/*", "icons/voyages"], "caravanas": ["cards/chronicle-*", "cards/back-chronicle", "awards/bridge-keeper"]}
-SHEETS |= {name: (f"{name}/",) for name in EXPANSIONS}
+EXPANSIONS = {"murallas": ["murallas/*", "icons/murallas", "resources/tile", "resources/ale", "resources/steel"], "voyages": ["voyages/*", "icons/voyages"], "caravanas": ["cards/chronicle-*", "cards/back-chronicle", "awards/bridge-keeper"], "mareas": ["icons/mareas"]}
+# The sprites of its sheet are in a folder with its name, or here.
+EXPANSION_SPRITES = {name: (f"{name}/*",) for name in EXPANSIONS} | {
+    "mareas": ("sea/*", "pieces/ship-*", "pieces/corsair*", "pieces/flag-*", "tiles/fair-*", "tiles/fog", "tiles/shallows", "tiles/shore"),
+}
+# An expansion with frames of its own has two pages, which take the place of the page of the base game.
+PAGES = {name: [f"page_{name}_small", f"page_{name}_large"] for name in EXPANSIONS if f"page_{name}_small" in SHEETS}
+SHEETS |= EXPANSION_SPRITES
 SHEET_WIDTH = 1024  # px at 1x
 GAP = 4  # empty px at 1x around a sprite, so that a scaled-down sheet never shows its neighbour
 QUALITY = {"board": 86, "dice": 86} | dict.fromkeys(EXPANSIONS, 86)
@@ -78,9 +84,10 @@ def base(name):
 def sources():
     """The files that decide the result, and a hash of them and of the settings above."""
     manifest = json.loads((SPRITES / "manifest.json").read_text())
-    # A prefix is a folder, or the whole name of a sprite that is a sheet of its own.
+    # A prefix is a folder, or the whole name of a sprite that is a sheet of its own. What an expansion names is in no other sheet.
     belongs = lambda n, prefixes: any(n == p or (p.endswith("/") and n.startswith(p)) for p in prefixes)
-    names = {sheet: sorted(n for n in manifest["sprites"] if belongs(n, prefixes)) for sheet, prefixes in SHEETS.items()}
+    extra = {n: name for n in manifest["sprites"] for name, patterns in EXPANSION_SPRITES.items() if match(n, patterns)}
+    names = {sheet: sorted(n for n in manifest["sprites"] if (extra[n] == sheet if n in extra else belongs(n, prefixes))) for sheet, prefixes in SHEETS.items()}
     art = {n: SPRITES / f"{n}.svg" for n in sorted(json.loads((SPRITES / "interface.json").read_text())) if not n.startswith("icons/")}
     art |= {f"icons/{f.stem}": f for f in sorted((SPRITES / "icons").glob("*.svg")) if f.stem in {"sheet", *EXPANSIONS}}
     digest = hashlib.sha256(repr((SHEETS, SHEET_WIDTH, GAP, QUALITY, spec.PX, manifest["board"])).encode())
@@ -154,7 +161,7 @@ def module(manifest, plans, art, files, digest):
     urls = lambda patterns, among=base: ", ".join(f"'{files[n]}'" for n in art if match(n, patterns) and among(n))
     extra = "\n".join(f"  {name}: [{urls(patterns, lambda n: True)}]," for name, patterns in EXPANSIONS.items())
     text = (Path(__file__).parent / "src/art.template.ts").read_text()
-    values = dict(DIGEST=digest, PX=spec.PX["1x"], SHEETS=sheets, SPRITES="\n".join(rows), BOARD=ts(board), PICTURES=pictures, ICONS=icons, ICON_SHEETS=icon_sheets, EXPANSIONS=extra, FIRST=ts(FIRST_VIEW), FIRST_ART=urls(FIRST_VIEW_ART), LATER_ART=urls(AFTER_FIRST_VIEW))
+    values = dict(DIGEST=digest, PX=spec.PX["1x"], SHEETS=sheets, SPRITES="\n".join(rows), BOARD=ts(board), PICTURES=pictures, ICONS=icons, ICON_SHEETS=icon_sheets, EXPANSIONS=extra, PAGES=ts(PAGES), FIRST=ts(FIRST_VIEW), FIRST_ART=urls(FIRST_VIEW_ART), LATER_ART=urls(AFTER_FIRST_VIEW))
     for key, value in values.items():
         assert f"__{key}__" in text, key
         text = text.replace(f"__{key}__", str(value))
