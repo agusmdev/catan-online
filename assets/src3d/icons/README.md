@@ -14,6 +14,7 @@ Small things made by the same hands as the table: modelled and painted by script
 |---|---|
 | `kit.py` | The bench: forms, paint, light, camera |
 | `objects.py` | The icons |
+| `mareas.py` | The icons of the expansion Mareas |
 | `crests.py` | The shield and the seal of each player |
 | `portraits.py` | The avatars. The ground behind each is in `pack.py` |
 | `emblem.py` | The app icon and the loading picture |
@@ -59,13 +60,28 @@ A thing of the game or a person is a painted object. A control, which people kno
 | `door-open`, `door-closed` | A door in an arch | Leave the room, a room that is closed |
 | `happy`, `sad`, `angry`, `surprised`, `laughing`, `applause` | Carved masks, two gloves | Reactions |
 
+**Painted, for Mareas only** (`paintedIcon('mareas/ship')`). They are in a sheet of their own, `icons-mareas`, which a base game does not load:
+
+| Name | Object | Where it goes |
+|---|---|---|
+| `mareas/ship` | A trader with a sail in blue and cream | Build or move a ship, its cost, ships left |
+| `mareas/corsair` | A black galley with red bands | Move the corsair, theft at sea |
+| `mareas/fair` | A striped tent | Choose a good, fairs, the goal of `ferias` |
+| `mareas/fog` | A bank of cloud with a hill behind it | Fog, the goal of `bruma` |
+| `mareas/lighthouse` | A tower with its light lit | The goal of `faros` |
+| `mareas/lair` | A den in a rock with two eyes | Strike at the lair, its strength |
+| `mareas/flag` | A pennant on a small shore | Flags, points of new islands |
+| `mareas/island` | An island with two trees | Islands, the goals of `dos_orillas` and `collar` |
+
+A new expansion adds a file like `mareas.py`, its folder in `build.py` and a sheet `icons-<name>` in `pack.py`. Its sheet has a limit of its own, `EXPANSION_LIMIT`.
+
 **Plain signs**, as they are today (`Icon` or Lucide): close, back, arrows, chevrons, plus, minus, menu, more, check, ban, warning, settings, sound on and off, zoom, copy, share, sun, moon and system, spinner, info and error of the toasts.
 
 ## Sizes
 
 | Sheet | Show it at | Notes |
 |---|---|---|
-| `icons` | 20 to 48 px | Below 20 px use a plain sign or a word |
+| `icons`, `icons-mareas` | 20 to 48 px | Below 20 px use a plain sign or a word |
 | `shields`, `seals` | 24 to 96 px, 16 to 48 px | The seal has a larger mark |
 | `avatars-small`, `avatars` | 24 to 48 px, 48 to 256 px | A table of six needs only the small sheet |
 | `app-icon`, `loading` | 512 px | One file each |

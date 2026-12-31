@@ -27,16 +27,19 @@ OUT = ROOT / "frontend/public/assets3d/art"
 MODULE = ROOT / "frontend/src/lib/art3d.ts"
 PALE = np.array([0xF4, 0xE2, 0xB8]) / 255
 INK = np.array([0x1D, 0x10, 0x14]) / 255
-LIMIT = 350  # KB, everything together
+LIMIT = 350  # KB, everything that a base game may load, together
+EXPANSION_LIMIT = 45  # KB, the sheet of one expansion
 
 # sheet -> (folder and names, cell in px, quality, columns). The cell is twice the size on screen.
 SHEETS = {
     "icons": ("icons/*", 96, 58, 7),
+    "icons-mareas": ("mareas/*", 96, 58, 4),
     "shields": ("crests/shield-*", 192, 60, 6),
     "seals": ("crests/seal-*", 96, 72, 6),
     "avatars": ("avatars/*", 256, 56, 5),
     "avatars-small": ("avatars/*", 96, 64, 5),
 }
+EXPANSIONS = [s.removeprefix("icons-") for s in SHEETS if s.startswith("icons-")]  # a sheet that only its games load
 SINGLE = {"app-icon": (512, 74), "loading": (512, 62)}
 # In the order of the list; the first twelve are the ones the server knows today.
 AVATARS = "lion eagle wolf stag boar bear griffin dragon horse tower ship oak fox owl hare cat badger frog goose ram".split()
@@ -190,6 +193,9 @@ def packed(sheet):
     """What the app has already: the file, its cell, columns and rows, and its names."""
     module = MODULE.read_text()
     url, *shape = re.search(rf"^  '?{sheet}'?: {{ url: '([^']+)', cell: (\d+), columns: (\d+), rows: (\d+)", module, re.M).groups()
+    if sheet.startswith("icons-"):
+        found = re.search(rf"^  {sheet.removeprefix('icons-')}: \[(.*?)\]", module, re.M)
+        return (ROOT / "frontend/public" / url.lstrip("/")).read_bytes(), [int(n) for n in shape], re.findall(r"'([^']+)'", found[1])
     names = {"icons": "ICONS", "avatars": "AVATARS", "avatars-small": "AVATARS", "shields": "CRESTS", "seals": "CRESTS"}.get(sheet)
     found = re.search(rf"PAINTED_{names} = \[(.*?)\]", module)
     return (ROOT / "frontend/public" / url.lstrip("/")).read_bytes(), [int(n) for n in shape], re.findall(r"'([^']+)'", found[1]) if found else []
@@ -216,7 +222,7 @@ def main():
                     small[n] = portrait(load(raw / folder / f"{n}.png"), n, (256, 96))
                 cell = small[n][px]
             else:
-                cell = cutout(load(raw / folder / f"{n}.png"), px, {"icons": 2.0, "shields": 2.6, "seals": 1.8}[sheet], 0.5)
+                cell = cutout(load(raw / folder / f"{n}.png"), px, {"shields": 2.6, "seals": 1.8}.get(sheet, 2.0), 0.5)
             im.paste(image(cell), (i % columns * px, i // columns * px))
         if folder == "avatars" and len(names) % columns:
             im = im.convert("RGB").convert("RGBA")
@@ -254,13 +260,17 @@ def main():
         (OUT / name).write_bytes(data)
         url[n] = f"/assets3d/art/{name}"
         print(f"{n:14} {len(data) / 1024:6.1f} KB")
-    total = sum(map(len, files.values())) / 1024
-    print(f"{'total':14} {total:6.1f} KB of {LIMIT}")
+    extra = {f"icons-{name}": len(files[f"icons-{name}"]) / 1024 for name in EXPANSIONS}
+    total = sum(map(len, files.values())) / 1024 - sum(extra.values())
+    print(f"{'total':14} {total:6.1f} KB of {LIMIT}, without the expansions")
     write_module(url, sheets, lists)
     if "--proof" in sys.argv:
         proof(Path(sys.argv[sys.argv.index("--proof") + 1]), files, sheets, lists)
     if total > LIMIT:
         sys.exit(f"icons/pack.py: the set is too heavy: {total:.0f} KB of {LIMIT}")
+    for n, size in extra.items():
+        if size > EXPANSION_LIMIT:
+            sys.exit(f"icons/pack.py: {n} is too heavy: {size:.0f} KB of {EXPANSION_LIMIT}")
 
 
 def write_module(url, sheets, lists):
@@ -268,6 +278,7 @@ def write_module(url, sheets, lists):
     q = lambda names: ", ".join(f"'{n}'" for n in names)  # noqa: E731
     begin, end = "// <icons> Written by assets/src3d/icons/build.sh. Do not edit by hand.", "// </icons>"
     rows = "\n".join(f"  {json.dumps(n) if '-' in n else n}: {{ url: '{url[n]}', cell: {sheets[n][0]}, columns: {sheets[n][1]}, rows: {sheets[n][2]} }}," for n in url).replace('"', "'")
+    expansions = "\n".join(f"  {name}: [{q(lists[f'icons-{name}'])}]," for name in EXPANSIONS)
     part = f"""{begin}
 // prettier-ignore
 const SHEETS_3D = {{
@@ -277,7 +288,17 @@ const SHEETS_3D = {{
 /** The small painted objects. assets/src3d/icons/README.md says what each one means. For 20 to 48 px. */
 // prettier-ignore
 export const PAINTED_ICONS = [{q(lists.get("icons", []))}] as const
-export type PaintedIcon = (typeof PAINTED_ICONS)[number]
+
+/** The same for an expansion, each in a sheet of its own that only its games load. The name has the expansion first: 'mareas/ship'. */
+// prettier-ignore
+export const PAINTED_EXPANSION_ICONS = {{
+{expansions}
+}} as const
+type PaintedExpansion = keyof typeof PAINTED_EXPANSION_ICONS
+type ExpansionIcon = {{
+  [Name in PaintedExpansion]: `${{Name}}/${{(typeof PAINTED_EXPANSION_ICONS)[Name][number]}}`
+}}[PaintedExpansion]
+export type PaintedIcon = (typeof PAINTED_ICONS)[number] | ExpansionIcon
 
 /** The portraits. The first twelve are the keys the server knows today; the rest wait for it. For 40 to 256 px. */
 // prettier-ignore
@@ -311,7 +332,12 @@ function cell(sheet: keyof typeof SHEETS_3D, index: number): PaintedPicture {{
   }}
 }}
 
-export const paintedIcon = (name: PaintedIcon) => cell('icons', PAINTED_ICONS.indexOf(name))
+export function paintedIcon(name: PaintedIcon): PaintedPicture {{
+  const [first, second] = name.split('/')
+  if (!second) return cell('icons', PAINTED_ICONS.findIndex(icon => icon === first))
+  const expansion = first as PaintedExpansion
+  return cell(`icons-${{expansion}}`, PAINTED_EXPANSION_ICONS[expansion].findIndex(icon => icon === second))
+}}
 
 /** `small` is the light sheet, for up to 48 px: seats, plates, lists. The large one is for the picker and the profile. */
 export const paintedAvatar = (name: PaintedAvatar, small = false) =>
@@ -352,10 +378,10 @@ def proof(path, files, sheets, lists):
     grounds = (("background:#f7edd2", 1), ("background:#2a1c15", 1), ("background:#291e25", 0.8), ("background:#120c0a", 0.8))
     css = "body{margin:0;display:grid;grid-template-columns:1fr 1fr;font:0/0 a}div{padding:8px}p{margin:0 0 8px}i{display:inline-block;margin:3px;filter:brightness(var(--dim))}i.avatars,i.avatars-small{border-radius:5px}"
     css += "".join(f"i.{n}{{background-image:url({d})}}" for n, d in data.items())
-    small = [("icons", 20), ("icons", 28), ("icons", 48), ("seals", 18), ("seals", 28), ("shields", 24), ("shields", 40), ("avatars-small", 40), ("avatars-small", 48)]
+    small = [(s, px) for s in ("icons", *(f"icons-{e}" for e in EXPANSIONS)) for px in (20, 28, 48)] + [("seals", 18), ("seals", 28), ("shields", 24), ("shields", 40), ("avatars-small", 40), ("avatars-small", 48)]
     html = "<!doctype html><style>" + css + "</style>" + "".join(block(c, d, small) for c, d in grounds)
     path.write_text(html)
-    large = [("icons", 96), ("shields", 160), ("seals", 96), ("avatars", 232)]
+    large = [("icons", 96), *((f"icons-{e}", 96) for e in EXPANSIONS), ("shields", 160), ("seals", 96), ("avatars", 232)]
     (path.with_name(path.stem + "-large.html")).write_text("<!doctype html><style>" + css + "body{display:block}</style>" + block(*grounds[0], large) + "".join(f'<img src="{data[n]}" width=512>' for n in SINGLE if n in data))
 
 

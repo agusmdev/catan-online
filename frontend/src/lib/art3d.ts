@@ -4,6 +4,7 @@
 // prettier-ignore
 const SHEETS_3D = {
   icons: { url: '/assets3d/art/icons-f6e9fbd2.webp', cell: 96, columns: 7, rows: 6 },
+  'icons-mareas': { url: '/assets3d/art/icons-mareas-89546ee3.webp', cell: 96, columns: 4, rows: 2 },
   shields: { url: '/assets3d/art/shields-aa180e0b.webp', cell: 192, columns: 6, rows: 1 },
   seals: { url: '/assets3d/art/seals-27e8313e.webp', cell: 96, columns: 6, rows: 1 },
   avatars: { url: '/assets3d/art/avatars-c6e3f40f.webp', cell: 256, columns: 5, rows: 4 },
@@ -15,7 +16,17 @@ const SHEETS_3D = {
 /** The small painted objects. assets/src3d/icons/README.md says what each one means. For 20 to 48 px. */
 // prettier-ignore
 export const PAINTED_ICONS = ['angry', 'applause', 'army', 'bank', 'bot', 'build', 'buy', 'chat', 'city', 'connection', 'connection-lost', 'development', 'dice', 'discard', 'door-closed', 'door-open', 'end-turn', 'friend', 'guest', 'hand', 'happy', 'harbour', 'host', 'invite', 'knight', 'laughing', 'log', 'paused', 'points', 'ranking', 'road', 'road-length', 'robber', 'rules', 'sad', 'settlement', 'spectator', 'start', 'surprised', 'timer', 'trade', 'trophy'] as const
-export type PaintedIcon = (typeof PAINTED_ICONS)[number]
+
+/** The same for an expansion, each in a sheet of its own that only its games load. The name has the expansion first: 'mareas/ship'. */
+// prettier-ignore
+export const PAINTED_EXPANSION_ICONS = {
+  mareas: ['corsair', 'fair', 'flag', 'fog', 'island', 'lair', 'lighthouse', 'ship'],
+} as const
+type PaintedExpansion = keyof typeof PAINTED_EXPANSION_ICONS
+type ExpansionIcon = {
+  [Name in PaintedExpansion]: `${Name}/${(typeof PAINTED_EXPANSION_ICONS)[Name][number]}`
+}[PaintedExpansion]
+export type PaintedIcon = (typeof PAINTED_ICONS)[number] | ExpansionIcon
 
 /** The portraits. The first twelve are the keys the server knows today; the rest wait for it. For 40 to 256 px. */
 // prettier-ignore
@@ -49,7 +60,12 @@ function cell(sheet: keyof typeof SHEETS_3D, index: number): PaintedPicture {
   }
 }
 
-export const paintedIcon = (name: PaintedIcon) => cell('icons', PAINTED_ICONS.indexOf(name))
+export function paintedIcon(name: PaintedIcon): PaintedPicture {
+  const [first, second] = name.split('/')
+  if (!second) return cell('icons', PAINTED_ICONS.findIndex(icon => icon === first))
+  const expansion = first as PaintedExpansion
+  return cell(`icons-${expansion}`, PAINTED_EXPANSION_ICONS[expansion].findIndex(icon => icon === second))
+}
 
 /** `small` is the light sheet, for up to 48 px: seats, plates, lists. The large one is for the picker and the profile. */
 export const paintedAvatar = (name: PaintedAvatar, small = false) =>
