@@ -22,6 +22,7 @@ INK_LINE, VELLUM_LINE = 0.015, 0.020  # outline of every piece: ink, then vellum
 ROAD_WIDTH = 0.108
 SHADOW_LENGTH, SHADOW_ALPHA = 0.07, 0.30
 TILE_RISE = 0.03
+SHALLOWS, SAND = 0.200, 0.078  # how far the shallow water and the beach of an island of Mareas reach
 
 TOKEN = (0.0, 0.0)  # number shield, relative to the tile centre
 ROBBER = (0.325, -0.175)  # foot of the robber, relative to the tile centre
@@ -38,6 +39,9 @@ WAGONS = {  # in the order they are filled
 }
 ON_TILE = {"beacon": -0.15, "raiders": -0.20, "fair": -0.28}  # their feet, from the centre of the tile: who is painted first
 RIDER = {"v": (-0.130, -0.060), "up": (0.050, -0.030), "down": (-0.050, -0.030)}
+
+# The corsair of Mareas stands in the middle of its sea hex, or here if a harbour ship, a lighthouse or the lair is there.
+CORSAIR_BESIDE = (0.23, -0.21)
 
 # ---- colours ----
 INK, VELLUM = "#1d1420", "#f8eccb"
@@ -57,15 +61,16 @@ MARKS = {"blue": "bars", "orange": "chevron", "red": "line", "white": "dot", "gr
 GROUND = {
     "forest": "#4f9a68", "pasture": "#b9cf76", "fields": "#ecd08a",
     "hills": "#e0936c", "mountains": "#b7c0da", "desert": "#efd595",
+    "fair": "#dba6c0",  # Mareas
 }
 
 # ---- layers, bottom to top ----
 SELECTED = "#ffd84d"  # halo of the selected piece
-LAYERS = ["table", "board", "tile", "blocked", "bank", "river", "pier", "road", "ship", "token", "piece", "robber", "die", "card", "icon"]
+LAYERS = ["table", "board", "shallows", "shore", "tile", "blocked", "bank", "river", "pier", "road", "ship", "token", "piece", "robber", "die", "card", "icon"]
 BLOCKED = ("#1d1420", 0.42)  # wash over the blocked tile, drawn by the app as its own layer
 
 # ---- limits in KB, at 1x and 2x ----
-LIMIT_KB = {"tile": (14, 34), "token": (6, 14), "piece": (6, 14), "road": (4, 9), "robber": (6, 14), "ship": (9, 22), "pier": (4, 9), "bank": (4, 9), "river": (4, 9), "board": (190, 480), "table": (60, 150), "card": (30, 75), "icon": (6, 14), "die": (7, 16)}
+LIMIT_KB = {"shallows": (4, 9), "shore": (9, 22), "tile": (14, 34), "token": (6, 14), "piece": (6, 14), "road": (4, 9), "robber": (6, 14), "ship": (9, 22), "pier": (4, 9), "bank": (4, 9), "river": (4, 9), "board": (190, 480), "table": (60, 150), "card": (30, 75), "icon": (6, 14), "die": (7, 16)}
 
 
 def tile_xy(q, r):
