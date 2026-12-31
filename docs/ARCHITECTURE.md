@@ -48,7 +48,7 @@ The choice goes from the room (`RoomSettings.expansion`) to `games.expansion` an
 
 ### Add an expansion
 
-1. Rules: a section of its own in `contracts/rules.md`, with new IDs. Section 18 holds for all of them.
+1. Rules: a file of its own, `contracts/<name>.md`, with new IDs. Section 18 of `rules.md` holds for all of them.
 2. Contract: one member in each union of the table, a frame if it needs one, examples, and the errors in `contracts/engine.md`. Then `tools/contracts` and `engine/generate`.
 3. Engine: the compiler names every function of `dispatch.blood` that needs an arm. The functions are setup (`expansion_setup`), checks and moves (`expansion_check`, `expansion_apply`), legal moves and defaults (`expansion_candidates`, `expansion_worth`), views, points (`expansion_points`, `expansion_points_to_win`), bots (`expansion_bot`), entropy and soundness. Where a base rule must ask something new, add a hook there: a function that answers for the base game what the base game does.
 4. Browser: a folder and an entry in the registry. TypeScript names what is missing.

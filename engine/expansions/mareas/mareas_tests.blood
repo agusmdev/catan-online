@@ -1,4 +1,4 @@
-/// Mareas, from the first state to the last. Each test cites the rules it is about (rules.md sections 18 and 19).
+/// Mareas, from the first state to the last. Each test cites the rules it is about (rules.md section 18, contracts/mareas.md).
 namespace engine
 
 priv fn mareas_test_new(seats: u64, seed: u8) -> State {

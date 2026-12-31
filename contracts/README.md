@@ -3,6 +3,7 @@
 | File | What it is |
 |---|---|
 | `rules.md` | The rules. Descriptions in the schema point to its IDs |
+| `mareas.md` | The rules of the expansion Mareas: ships and islands |
 | `murallas.md` | The rules of the expansion Murallas y Estandartes: what it changes and adds |
 | `voyages.md` | The rules of the expansion Voyages ("Aguas sin nombre"), about exploring by ship, with its scenarios and maps. It extends `rules.md`, with IDs that start with `R-VOY-` and `O-VOY-` |
 | `engine.schema.json` | Every JSON shape that enters or leaves the engine: the source of the types |

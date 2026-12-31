@@ -1,4 +1,4 @@
-/// Mareas: ships and islands (rules.md section 19). What expansions/dispatch.blood asks, and which file answers.
+/// Mareas: ships and islands (contracts/mareas.md). What expansions/dispatch.blood asks, and which file answers.
 namespace engine
 
 priv fn mareas_seen_ships(all: PublicView) -> Vec<Option<u8>> {

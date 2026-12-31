@@ -20,7 +20,7 @@ import secrets
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from loguru import logger
 from pydantic import Secret, TypeAdapter, ValidationError
@@ -39,7 +39,6 @@ from app.engine.contract import (
     LegalMoves,
     LegalOutput,
     Move,
-    NewInput,
     NewOutput,
     SeatView,
     State,
@@ -47,6 +46,11 @@ from app.engine.contract import (
     Viewer,
     ViewOutput,
 )
+
+if TYPE_CHECKING:
+    from app.engine.contract import (
+        NewInput,
+    )
 
 FaultKind = Literal[
     "trap",  # the engine stopped halfway
