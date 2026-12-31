@@ -1,4 +1,4 @@
-"""The expansion "Caravanas y Fronteras": every piece of contracts/expansions/caravanas.md, each also as `_low`.
+"""The expansion "Caravanas y Fronteras": every piece of contracts/caravanas.md, each also as `_low`.
 
 water.py, roads.py, houses.py and folk.py say what they are, shapes.py has what they share, paints.py the
 paints. The carved originals and the way they get onto the game meshes are those of ../pieces. See README.md.
@@ -25,6 +25,7 @@ from common import ground
 
 FAMILY = "caravanas"
 SIZE = 2048
+QUALITY = {"base": 77, "normal": 80, "orm": 70}  # 21 pieces on one atlas: with the usual one the file is too heavy
 OUTLINES = line.SRC3D.parents[1] / "frontend/src/features/board3d/outlines.caravanas.json"
 MODELS = {**water.MODELS, **roads.MODELS, **houses.MODELS, **folk.MODELS}
 # Share of the atlas: small figures get more, the calm ground of the lake less.
@@ -76,7 +77,7 @@ def main():
         carve.save_glow(made["glow"], out)
     baked = time.time()
     line.export(FAMILY, built, out)
-    settings = dict(family=FAMILY, size=side, doubleSided=False, draft=draft or bool(only))
+    settings = dict(family=FAMILY, size=side, doubleSided=False, draft=draft or bool(only), quality=QUALITY)
     (out / "family.json").write_text(json.dumps(settings))
     print(f"{FAMILY}: shapes {shaped - start:.1f} s, bake {baked - shaped:.1f} s, export {time.time() - baked:.1f} s")
 

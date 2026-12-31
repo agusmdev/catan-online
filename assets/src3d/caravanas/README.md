@@ -1,6 +1,6 @@
 # Caravanas y Fronteras: the pieces of the expansion
 
-`assets/pack3d caravanas` builds them, each also as `_low`. They are a file of their own, so that only a game of the expansion loads them. What each piece is: [contracts/expansions/caravanas.md](../../../contracts/expansions/caravanas.md). Measures, origins and places: [docs/ART3D.md](../../../docs/ART3D.md#the-pieces-of-caravanas-y-fronteras).
+`assets/pack3d caravanas` builds them, each also as `_low`. They are a file of their own, so that only a game of the expansion loads them. What each piece is: [contracts/caravanas.md](../../../contracts/caravanas.md). Measures, origins and places: [docs/ART3D.md](../../../docs/ART3D.md#the-pieces-of-caravanas-y-fronteras).
 
 | File | What it is |
 |---|---|

@@ -220,7 +220,7 @@ def river_mouth():
 
 # ---- the lake ----
 
-SHORE = [(0, 0.60), (22, 0.66), (45, 0.585), (70, 0.63), (95, 0.66), (115, 0.60), (135, 0.62), (143, 0.50), (150, 0.28), (165, 0.215),
+SHORE = [(0, 0.60), (20, 0.65), (38, 0.61), (58, 0.465), (78, 0.62), (95, 0.66), (115, 0.60), (135, 0.62), (143, 0.50), (150, 0.28), (165, 0.215),
          (180, 0.205), (196, 0.215), (208, 0.27), (216, 0.47), (226, 0.60), (245, 0.66), (268, 0.60), (290, 0.665), (315, 0.59), (338, 0.65), (360, 0.60)]
 LAKE = -0.020  # the water lies a little under the land, which is 0
 SIDE = 0.97
@@ -325,13 +325,13 @@ def lake():
         pebbles(m, [(x, y, 0.0, rng.uniform(0.005, 0.012))])
 
     # Rushes in clumps on the quiet shore, with their brown heads.
-    for a, off, high in ((12, -0.02, 0.13), (17, 0.02, 0.10), (6, 0.015, 0.11), (100, -0.01, 0.17), (106, 0.02, 0.14), (94, 0.015, 0.15), (112, -0.03, 0.13), (262, -0.01, 0.10), (268, 0.02, 0.09), (300, -0.02, 0.10), (72, 0.0, 0.15)):
+    for a, off, high in ((12, -0.02, 0.13), (17, 0.02, 0.10), (6, 0.015, 0.11), (100, -0.01, 0.17), (106, 0.02, 0.14), (94, 0.015, 0.15), (112, -0.03, 0.13), (262, -0.01, 0.10), (268, 0.02, 0.09), (300, -0.02, 0.10), (80, 0.0, 0.15)):
         x, y = polar(a, lake_shore(a) + off)
-        reeds(m, x, y, LAKE, high, 5, "ml" if a in (12, 100, 106, 300, 72) else "m")
+        reeds(m, x, y, LAKE, high, 5, "ml" if a in (12, 100, 106, 300, 80) else "m")
         if high > 0.12:
             m.add("hm", moved(ball(0.0075, 0.0075, 0.020, 5, 3), x, y, LAKE + high * 0.95), colour="#5f3c22")
     # Water lilies, clear of the middle.
-    for a, r, s in ((40, 0.44, 0.036), (47, 0.39, 0.028), (35, 0.38, 0.030), (285, 0.46, 0.034), (278, 0.41, 0.026)):
+    for a, r, s in ((26, 0.46, 0.036), (34, 0.43, 0.028), (24, 0.38, 0.030), (285, 0.46, 0.034), (278, 0.41, 0.026)):
         x, y = polar(a, r)
         notch = [(s * math.cos(TAU * k / 10 + 0.35), s * math.sin(TAU * k / 10 + 0.35), LAKE + 0.004) for k in range(10)]
         m.add("hm", ([(x + p, y + q, z) for p, q, z in notch] + [(x, y, LAKE + 0.004)], [(10, k, k + 1) for k in range(9)]), colour=LEAF)
@@ -339,7 +339,7 @@ def lake():
             m.add("hm", moved(lathe([(0.004, 0), (0.013, 0.010), (0, 0.007)], 6), x, y, LAKE + 0.004), colour="#f2d9e2")
     jetty(m)
     boat(m, at(0.40, -0.245, LAKE - 0.004, rz=62))
-    willow(m, *polar(60, 0.735))
+    willow(m, *polar(58, 0.570))
     for a, s in ((130, 0.050), (124, 0.034), (325, 0.036), (238, 0.040)):
         x, y = polar(a, lake_shore(a) + 0.045)
         stone(m, x, y, s)
@@ -386,9 +386,14 @@ def boat(m, where):
 
 
 def willow(m, x, y):
-    """A pollard: a thick trunk and a head of hanging rods. It stands at the back, where nothing is behind it."""
+    """A pollard: a thick trunk and a head of hanging rods, on a tongue of land at the back."""
+    with placed(m, at(x, y, 0, s=0.86)):
+        pollard(m)
+
+
+def pollard(m):
     for levels, n in (("m", 7), ("l", 4), ("h", 24)):
-        m.add(levels, lathe([(0.040, 0), (0.026, 0.05), (0.024, 0.13), (0.040, 0.18)], n), at(x, y), DARK)
+        m.add(levels, lathe([(0.040, 0), (0.026, 0.05), (0.024, 0.13), (0.040, 0.18)], n), colour=DARK)
     crowns = ((0, 0, 0.232, 0.092), (0.060, -0.022, 0.195, 0.056), (-0.056, -0.020, 0.190, 0.058), (0.004, -0.058, 0.185, 0.050), (0.010, 0.050, 0.205, 0.056))
     for k, (dx, dy, z, r) in enumerate(crowns):
         def drop(n, rings, lumps, r=r, k=k):
@@ -402,10 +407,10 @@ def willow(m, x, y):
                 wide = 1 + lumps * 0.10 * math.sin(11 * a + k) + 0.35 * low
                 out.append((px * wide, py * wide, pz * (1 + 0.55 * low * (1 - lumps * 0.5 * strand))))
             return out, faces
-        m.add("m", drop(9, 5, 0), at(x + dx, y + dy, z), LEAF)
+        m.add("m", drop(9, 5, 0), at(dx, dy, z), LEAF)
         if k < 3:
-            m.add("l", drop(6, 3, 0), at(x + dx, y + dy, z), LEAF)
-        m.add("h", drop(88, 30, 1), at(x + dx, y + dy, z), LEAF)
+            m.add("l", drop(6, 3, 0), at(dx, dy, z), LEAF)
+        m.add("h", drop(88, 30, 1), at(dx, dy, z), LEAF)
 
 
 def heron(m, x, y):
