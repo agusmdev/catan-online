@@ -52,12 +52,12 @@ async function atTheCoast(api: APIRequestContext, user: TestUser, cards: number)
 
 /** The panel is open by itself on a wide table, and in a sheet on any other. */
 async function openPanel(page: Page) {
-  const open = button(page, t.game.screen.actions.build).and(page.locator(':enabled'))
-  // The bar takes no press just after it changes (ActionBar), so a person presses again.
-  await expect(async () => {
-    if (!(await button(page, build).isVisible())) await open.press('Enter', { timeout: 1000 })
-    await expect(button(page, build)).toBeVisible({ timeout: 1000 })
-  }).toPass({ timeout: 20_000 })
+  // Not the "Construir" of a row in the panel. It waits while a piece is on its way.
+  const bar = page.getByRole('group', { name: t.game.screen.actions.label })
+  const opens = bar.getByRole('button', { name: t.game.screen.actions.build, exact: true })
+  await expect(opens).toBeEnabled()
+  if (!(await button(page, build).isVisible())) await opens.press('Enter')
+  await expect(button(page, build)).toBeVisible()
 }
 
 /** The middle of an element once it has stopped moving. */
