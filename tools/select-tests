@@ -74,7 +74,7 @@ AREAS = {
     "security": Area(f"{SRC}(security-headers|nitro-plugin|html-compression|server\\.tsx|lib/(page-files|reload))", "security lost-files engine"),
     # The game screen.
     "board": Area(f"{SRC}(features/board/|types/board-view|i18n/es/board|routes/dev/tablero\\.tsx)", "board recorded-games six-players expansion-pieces"),
-    "placing": Area(f"{GAME}placing/|{SRC}(i18n/es/placing|routes/dev/construir)", "placing placing-live expansion-pieces trade-robber"),
+    "placing": Area(f"{GAME}placing/|{SRC}(i18n/es/placing|routes/dev/construir)", "placing placing-live expansion-pieces trade-robber six-players"),
     "game screen": Area(f"{GAME}([^/]+$|screen/|hand/|status/)|{SRC}(i18n/es/(game|hand|status)|types/(game|play)|routes/(_authed/partida\\.\\$gameId\\.tsx|dev/(partida|-?paneles)))", "game-screen paneles leave-game six-players"),
     "chat": Area(f"{GAME}chat/|{SRC}(hooks/useChat|types/chat|i18n/es/chat|features/room/RoomChat)|backend/app/modules/(chat/|play/chat)", "chat", "chat"),
     # With the press guard: the double taps are tried where an offer changes under the finger.
