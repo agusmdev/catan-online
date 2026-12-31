@@ -65,6 +65,8 @@ function sentence(event: VoyagesEvent, who: (seat: Seat) => Who): string {
       return say.blooms_opened(event.hexes.length)
     case 'cured':
       return say.cured(who(event.seat), event.steps)
+    case 'fever_came':
+      return say.fever_came(who(event.seat), event.ended !== null)
     case 'raider_robbed':
       return say.raider_robbed(who(event.seat), event.resource)
     case 'hoard_buried':

@@ -434,7 +434,8 @@ export const voyages = (terms: Terms) => {
         const got = cards(taken)
         return `${did(who, 'Expulsaste', 'expulsó')} ${terms.raider.toThe}${got.length === 0 ? '' : ` y ${who.me ? 'te quedaste' : 'se quedó'} con su ${hoard}: ${listAnd(got)}`}.`
       },
-      fever_came: (who: Who) => `${did(who, 'Llevaste', 'llevó')} ${terms.fever.the} a una costa.`,
+      fever_came: (who: Who, hasEnded: boolean) =>
+        `${did(who, 'Llevaste', 'llevó')} ${terms.fever.the} a una costa${hasEnded ? ', y terminó la más antigua' : ''}.`,
     },
   }
 }
