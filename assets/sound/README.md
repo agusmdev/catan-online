@@ -25,10 +25,11 @@ A pack is what is downloaded together. The base game is one, and each expansion 
 |---|---|---|
 | `base` | `effects.mp3` with all the effects one after the other, `hall.mp3`, `sounds.json` | 400,000 bytes |
 | `murallas` | `murallas.mp3`, `murallas.json` | 200,000 bytes |
+| `voyages` | `voyages.mp3`, `voyages.json` | 150,000 bytes |
 
 The JSON says where each sound begins and what was measured in the files as a browser decodes them. Commit the program and its files together. A pack knows when its own recipes or the shared program changed, so a change to one pack leaves the others as they are. After a change to `build.py`, `check.py`, `measure.py` or `synth.py`, make them all.
 
-The game does not play `murallas` yet: nothing imports its files.
+The game does not play `murallas` or `voyages` yet: nothing imports their files.
 
 ## Limits
 

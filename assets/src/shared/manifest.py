@@ -42,8 +42,15 @@ def board():
         "fit": {"wholePageMinW": 110, "margin": 0.04},
         "ghost": {"opacity": 0.6, "hoverOpacity": 0.9},
         "variants": ["a", "b", "c"],
+        "voyages": voyages(),
         "dice": {"frames": ["roll-1", "roll-2", "roll-3"], "frameMs": 70, "rollMs": 760, "settleMs": 220, "secondDelayMs": 90},
     }
+
+
+def voyages():
+    """The places on a hex of the voyages, [x, y, scale] with y down. The keys 1 to 6 say how many share it."""
+    down = lambda v: {str(k): down(q) for k, q in v.items()} if isinstance(v, dict) else [down(q) for q in v] if isinstance(v, list) else [R(v[0]), R(-v[1]), v[2]]
+    return {k: down(v) for k, v in spec.VOYAGES.items()}
 
 
 def main():

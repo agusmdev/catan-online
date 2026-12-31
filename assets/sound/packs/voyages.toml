@@ -1,0 +1,25 @@
+# Aguas sin nombre. What each line means: "A new pack" in ../README.md.
+most_bytes = 150_000
+sings = ["village-befriended", "bloom-delivered", "chase-won", "banner-taken"]
+
+# Those of 0.8 s are no longer than others: a sound of this list gets a long fade at its end, and they ring.
+[longest]
+village-befriended = 0.8
+bloom-delivered = 0.8
+chase-won = 0.8
+banner-taken = 1.3
+
+[lufs]
+ship-sails = -27
+hex-charted = -27
+cargo-loaded = -26
+cargo-unloaded = -27
+silver = -28
+den-falls = -25
+village-befriended = -26
+bloom-picked = -28
+bloom-delivered = -27
+raider-appears = -26
+chase-won = -25
+chase-lost = -27
+banner-taken = -25

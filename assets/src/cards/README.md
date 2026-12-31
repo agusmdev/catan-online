@@ -19,6 +19,7 @@ uv run --script assets/src/cards/proof.py     # sheets to look at, in assets/src
 | `emblem/` | `emblem` in the app, `app-icon` for phones | 1:1 |
 | `resources/` | the five resource codes, and the goods `tile`, `ale`, `steel` | 1:1 |
 | `murallas/` | the expansion, see below | 2:3 and 1:1 |
+| `voyages/` | the expansion, see below | 1:1 |
 
 **Icons follow the text colour**, so put them inline or use the sheet: `<svg><use href="…/icons/sheet.svg#dice"/></svg>`. An `<img>` shows them in black. The sheet and the single files hold the same icons: load one or the other.
 
@@ -37,6 +38,15 @@ The cards are in `murallas.py`, the pictures of the action cards in `murallas_ac
 | `icons/murallas/<name>` | `works fair watch banner wall ruin repair raid laurel action-card march rally promote improve event-die`. They have a sheet of their own, `icons/murallas.svg`; in the app `iconUrl('murallas/banner')` |
 
 **A branch has three signs,** and all of them are in the left third of its cards: the colour of the border (teal, amber, navy: middle, light and dark, so they hold without colour), the round initial of the card, and a tab with the dividers, the scales or the helmet.
+
+## Aguas sin nombre
+
+The crests are in `voyages.py`, the icons in `voyages_icons.py`.
+
+| Names | What |
+|---|---|
+| `voyages/people-<nerevi, oskani, veluma, tirrun>` | The crests of the four peoples, all invented, from 32 px up. Below that, use the icon of the same name |
+| `icons/voyages/<name>` | `silver ship wharf settlers crew crate bloom raider den village grove infirmary uncharted banner set-sail fair-wind mission-charts mission-dens mission-blooms mission-trust nerevi oskani veluma tirrun`. They have a sheet of their own, `icons/voyages.svg`; in the app `iconUrl('voyages/silver')` |
 
 `assets/sprites/interface.json` lists every file with its layer, its box in the form of the board sprites, and its weight in KB, as a file and compressed. The box is in units of the picture's own width, not in tiles.
 

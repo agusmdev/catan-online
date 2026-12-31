@@ -1,0 +1,172 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["pillow==12.0.0", "numpy==2.3.5"]
+# ///
+"""The voyages on their own maps, as the app will show them, in assets/proof/voyages-*.webp. Run manifest.py first.
+
+    uv run --script assets/src/voyages/proof.py
+
+The maps come from contracts/voyages.md, and every place on a hex from board.voyages of the manifest.
+It fails when a wharf hides a disc, when six ships hide each other, or when crews hide the disc of a den.
+"""
+import itertools
+import math
+import os
+import random
+import re
+import sys
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from shared import compose, spec
+from shared.compose import B, INFO
+
+V = B["voyages"]
+TEXT = open(os.path.join(compose.root, "..", "contracts", "voyages.md")).read()
+PEOPLES = ["nerevi", "oskani", "veluma", "tirrun"]
+COLOURS = list(spec.PLAYERS)
+STEP = B["grid"]["step"][1] * 3  # between two rows of hexes
+
+
+def chart(scenario, size):
+    """{centre: sign} of a map in section 9 of the rules."""
+    rows = [r.split() for r in re.search(rf"### `{scenario}`.*?```{size}\n(.*?)```", TEXT, re.S)[1].strip().splitlines()]
+    return {(i - (len(r) - 1) / 2, (k - (len(rows) - 1) / 2) * STEP): sign for k, r in enumerate(rows) for i, sign in enumerate(r)}
+
+
+def paste(im, name, X, Y, W, k=1.0):
+    """A sprite with its shadow, k times its size."""
+    for n in (INFO[name].get("shadow"), name):
+        if n:
+            compose.paste(im, n, X, Y, W * k)
+
+
+def sea(w, h, W, lands, at):
+    """Open water, and the shallows around what is charted. The app has its own; this only stands in for it."""
+    im = Image.new("RGBA", (w * 2, h * 2), spec.SEA)
+    pen = ImageDraw.Draw(im)
+    for grow, col in ((0.25, "#d9efe6"), (0.23, spec.COAST)):
+        for x, y in lands:
+            X, Y = at(x, y)
+            pen.polygon([(2 * (X + a * W * (1 + 2 * grow)), 2 * (Y + b * W * (1 + 2 * grow))) for a, b in B["hex"]], fill=col)
+    return im.resize((w, h), Image.Resampling.LANCZOS)
+
+
+def game(cells, w, W, seed=4, charted=0.6):
+    """A game in the middle of it, w px wide."""
+    rng = random.Random(seed)
+    ys = [y for _, y in cells]
+    h = round((max(ys) - min(ys) + 1.3) * W)
+    at = lambda x, y: (w / 2 + x * W, h / 2 + y * W)
+    unknown = [c for c, s in cells.items() if s in "nf"]
+    rng.shuffle(unknown)
+    seen = unknown[: round(len(unknown) * charted)]
+    sites = [f"village-{p}" for p in PEOPLES] + ["den", "den", "grove"]
+    what = {c: sites[i] if i < len(sites) else "land" for i, c in enumerate(seen)}
+    what |= {c: {"h": "land", "S": "infirmary", ".": "sea"}.get(s, "uncharted") for c, s in cells.items() if c not in what}
+    im = sea(w, h, W, [c for c, k in what.items() if k not in ("sea", "uncharted")], at)
+    kinds, discs, count = ["mountains", "forest", "pasture", "hills", "fields"], [6, 8, 5, 9, 4, 10, 3, 11, 2, 12], itertools.count()
+    order = sorted(cells, key=lambda c: (c[1], c[0]))
+    for c in order:
+        kind, i = what[c], next(count)
+        if kind != "sea":
+            compose.paste(im, f"tiles/{kinds[i % 5]}-{'abc'[i % 3]}" if kind == "land" else f"voyages/uncharted-{'abc'[(i * 7) % 3]}" if kind == "uncharted" else f"voyages/{kind}", *at(*c), W)
+    for i, c in enumerate(order):
+        X, Y = at(*c)
+        if what[c] == "land":
+            paste(im, f"tokens/shield-{discs[i % 10]}", X, Y, W)
+        elif what[c] == "den":
+            x, y, k = V["denToken"]
+            paste(im, f"tokens/shield-{discs[i % 10]}", X + x * W, Y + y * W, W, k)
+            for n, (x, y, k) in enumerate(V["crews"]["4" if i % 2 else "3"][:-1]):
+                paste(im, f"voyages/crew-{COLOURS[(n + i) % 6]}", X + x * W, Y + y * W, W, k)
+        elif what[c].startswith("village"):
+            x, y, k = V["plaque"]
+            sign = f"resources/{('wood', 'wool', 'wheat', 'ore', 'brick')[i % 5]}"
+            compose.paste(im, sign, X + x * W, Y + y * W, W * k / (INFO[sign]["box"][2] - INFO[sign]["box"][0]))
+    corners = {(round(x + dx, 3), round(y + dy, 3)) for (x, y), k in what.items() if k == "land" for dx, dy in B["hex"]}
+    free, built = sorted(corners), []
+    rng.shuffle(free)
+    for c in free:
+        if all(math.dist(c, b) > 0.9 for b in built) and len(built) < 18:
+            built.append(c)
+    for i, c in enumerate(sorted(built, key=lambda c: c[1])):
+        wet = any(k == "sea" and math.dist(c, s) < 0.6 for s, k in what.items())
+        paste(im, f"{'voyages/wharf' if wet and i % 3 else 'pieces/settlement'}-{COLOURS[i % 6]}", *at(*c), W)
+    waters = [c for c, k in what.items() if k == "sea"]
+    rng.shuffle(waters)
+    for c, n, foe in zip(waters, (6, 3, 2, 1, 1, 1, 4, 0), (0, 0, 1, 0, 0, 0, 1, 1)):
+        X, Y = at(*c)
+        fleet(im, X, Y, W, n, foe)
+    return im
+
+
+def fleet(im, X, Y, W, n, foe):
+    things = [(*q, f"voyages/voyager-{COLOURS[i]}") for i, q in enumerate(V["shipsUnderRaider" if foe else "ships"][str(n)] if n else [])]
+    if foe:
+        things.append((*V["raiderAmongShips" if n else "raider"], "voyages/raider"))
+    for x, y, k, name in sorted(things, key=lambda t: t[1]):
+        paste(im, name, X + x * W, Y + y * W, W, k)
+
+
+def alpha(name, x=0, y=0, k=1.0, W=320, n=960):
+    im = Image.new("RGBA", (n, n))
+    compose.paste(im, name, n / 2 + x * W, n / 2 + y * W, W * k)
+    return np.asarray(im.getchannel("A"), float) / 255
+
+
+def hidden(below, above):
+    return float((below * above).sum() / below.sum() * 100)
+
+
+def checks():
+    bad = []
+
+    def rule(value, most, text):
+        print(f"{'ok  ' if value <= most else 'FAIL'}  {text}: {value:.1f} % (at most {most})")
+        if value > most:
+            bad.append(text)
+
+    shield = alpha("tokens/shield-8")
+    rule(max(hidden(shield, alpha("voyages/wharf-red", *c)) for c in B["hex"]), 0.5, "a disc hidden by a wharf on a corner of its hex")
+    for n, crews in V["crews"].items():
+        disc = alpha("tokens/shield-8", *V["denToken"])
+        rule(hidden(disc, np.max([alpha("voyages/crew-red", *q) for q in crews], 0)), 10, f"the disc of a den hidden by {n} crews")
+    for key, n in itertools.product(("ships", "shipsUnderRaider"), range(1, 7)):
+        places = [("voyages/voyager-red", q) for q in V[key][str(n)]]
+        if key == "shipsUnderRaider":
+            places.append(("voyages/raider", V["raiderAmongShips"]))
+        places.sort(key=lambda t: t[1][1])
+        layers = [alpha(name, *q) for name, q in places]
+        worst = max([hidden(a, np.max(layers[i + 1 :], 0)) for i, a in enumerate(layers[:-1])], default=0)
+        rule(worst, 35, f"{key} {n}: a ship hidden by the next")
+        inside = Image.new("L", (960, 960))
+        ImageDraw.Draw(inside).polygon([(480 + a * 320 * 1.08, 480 + b * 320 * 1.08) for a, b in B["hex"]], fill=255)
+        rule(100 - hidden(np.max(layers, 0), np.asarray(inside, float) / 255), 8, f"{key} {n}: outside of the hex")
+    return bad
+
+
+if __name__ == "__main__":
+    small, large = chart("whole_horizon", "small"), chart("whole_horizon", "large")
+    save = lambda im, name: compose.save(im.convert("RGB"), f"voyages-{name}")
+    for d in (1, 2):
+        save(game(small, 360 * d, 360 * d / 9.3), f"small-360@{d}x")
+        save(game(large, 360 * d, 360 * d / 11.3, 5), f"large-360@{d}x")
+    save(game(small, 900, 900 / 9.3), "small-900")
+    close = game(small, 1200, 122)
+    save(close, "close")
+    for how in ("grey", "deutan"):
+        save(compose.change(game(small, 720, 720 / 9.3).convert("RGB"), how), f"small-360-{how}@2x")
+    row = Image.new("RGBA", (7 * 130, 3 * 130), spec.SEA)  # every way in which ships share a hex
+    for foe in (0, 1):
+        for n in range(1 - foe, 7):
+            fleet(row, (n - (1 - foe)) * 130 + 65, 65 + foe * 130, 122, n, foe)
+    for i, name in enumerate([f"voyages/{k}-selected" for k in ("wharf", "voyager", "crew", "raider")]):
+        X, Y = 65 + i * 130, 325 + (30 if "crew" in name else 0)
+        compose.paste(row, name, X, Y, 122)
+        paste(row, name.replace("-selected", "" if "raider" in name else "-blue"), X, Y, 122)
+    save(row, "fleets")
+    bad = checks()
+    sys.exit("proof: " + "; ".join(bad) if bad else 0)

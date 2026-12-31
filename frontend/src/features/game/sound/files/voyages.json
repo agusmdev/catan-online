@@ -1,0 +1,167 @@
+{
+  "source": "2c7805f07cb1fa6c9fa0e2a7a7302fae834dbf59a735e4a021cbc57ef0ddfb5e",
+  "files": {
+    "voyages.mp3": {
+      "bytes": 127940,
+      "sha256": "85a96d7e5b0ab0fb7e1cc2df0018b12b2cd2d07bbb39cddeed5d821e849d853b"
+    }
+  },
+  "effects": {
+    "ship-sails": {
+      "start": 0.08,
+      "seconds": 0.763,
+      "lufs": -27.5,
+      "phone_lufs": -28.2,
+      "peak_db": -11.6,
+      "middle_hz": 1068,
+      "over_6khz_percent": 2.2,
+      "tone_percent": 2,
+      "start_db": -70.6,
+      "end_db": -99.0
+    },
+    "hex-charted": {
+      "start": 0.923,
+      "seconds": 0.703,
+      "lufs": -27.5,
+      "phone_lufs": -27.5,
+      "peak_db": -11.8,
+      "middle_hz": 1929,
+      "over_6khz_percent": 2.4,
+      "tone_percent": 4,
+      "start_db": -99.0,
+      "end_db": -99.0
+    },
+    "cargo-loaded": {
+      "start": 1.706,
+      "seconds": 0.623,
+      "lufs": -27.1,
+      "phone_lufs": -31.8,
+      "peak_db": -6.0,
+      "middle_hz": 331,
+      "over_6khz_percent": 0.0,
+      "tone_percent": 12,
+      "start_db": -99.0,
+      "end_db": -99.0
+    },
+    "cargo-unloaded": {
+      "start": 2.409,
+      "seconds": 0.583,
+      "lufs": -27.6,
+      "phone_lufs": -28.8,
+      "peak_db": -8.6,
+      "middle_hz": 521,
+      "over_6khz_percent": 0.1,
+      "tone_percent": 15,
+      "start_db": -74.3,
+      "end_db": -99.0
+    },
+    "silver": {
+      "start": 3.072,
+      "seconds": 0.503,
+      "lufs": -28.5,
+      "phone_lufs": -28.5,
+      "peak_db": -16.5,
+      "middle_hz": 2921,
+      "over_6khz_percent": 1.3,
+      "tone_percent": 30,
+      "start_db": -64.9,
+      "end_db": -99.0
+    },
+    "den-falls": {
+      "start": 3.6549,
+      "seconds": 0.773,
+      "lufs": -25.6,
+      "phone_lufs": -29.0,
+      "peak_db": -9.0,
+      "middle_hz": 353,
+      "over_6khz_percent": 0.0,
+      "tone_percent": 16,
+      "start_db": -80.7,
+      "end_db": -99.0
+    },
+    "village-befriended": {
+      "start": 4.5079,
+      "seconds": 0.793,
+      "lufs": -26.5,
+      "phone_lufs": -27.3,
+      "peak_db": -11.5,
+      "middle_hz": 876,
+      "over_6khz_percent": 1.1,
+      "tone_percent": 17,
+      "start_db": -71.4,
+      "end_db": -99.0
+    },
+    "bloom-picked": {
+      "start": 5.3809,
+      "seconds": 0.423,
+      "lufs": -28.6,
+      "phone_lufs": -28.8,
+      "peak_db": -8.9,
+      "middle_hz": 1537,
+      "over_6khz_percent": 2.5,
+      "tone_percent": 2,
+      "start_db": -99.0,
+      "end_db": -99.0
+    },
+    "bloom-delivered": {
+      "start": 5.8839,
+      "seconds": 0.783,
+      "lufs": -27.5,
+      "phone_lufs": -29.9,
+      "peak_db": -12.3,
+      "middle_hz": 501,
+      "over_6khz_percent": 0.6,
+      "tone_percent": 42,
+      "start_db": -99.0,
+      "end_db": -99.0
+    },
+    "raider-appears": {
+      "start": 6.7469,
+      "seconds": 0.783,
+      "lufs": -26.8,
+      "phone_lufs": -30.3,
+      "peak_db": -6.5,
+      "middle_hz": 364,
+      "over_6khz_percent": 0.5,
+      "tone_percent": 6,
+      "start_db": -88.1,
+      "end_db": -99.0
+    },
+    "chase-won": {
+      "start": 7.6099,
+      "seconds": 0.793,
+      "lufs": -25.5,
+      "phone_lufs": -29.3,
+      "peak_db": -11.7,
+      "middle_hz": 125,
+      "over_6khz_percent": 0.2,
+      "tone_percent": 28,
+      "start_db": -90.5,
+      "end_db": -99.0
+    },
+    "chase-lost": {
+      "start": 8.4829,
+      "seconds": 0.743,
+      "lufs": -27.5,
+      "phone_lufs": -27.9,
+      "peak_db": -15.2,
+      "middle_hz": 1316,
+      "over_6khz_percent": 2.1,
+      "tone_percent": 11,
+      "start_db": -99.0,
+      "end_db": -99.0
+    },
+    "banner-taken": {
+      "start": 9.3059,
+      "seconds": 1.203,
+      "lufs": -25.7,
+      "phone_lufs": -28.1,
+      "peak_db": -8.7,
+      "middle_hz": 430,
+      "over_6khz_percent": 0.2,
+      "tone_percent": 14,
+      "start_db": -71.0,
+      "end_db": -99.0
+    }
+  }
+}

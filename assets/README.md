@@ -27,6 +27,8 @@ def desert_a(p):
 | `uv run --script assets/src/shared/compose.py` | The official fixed board and the other proof images, in `assets/proof/`, plus the checks that no piece covers a shield or a harbour and no two ships touch |
 | `uv run --script assets/src/shared/check_palette.py` | Contrast and colour-blindness numbers. Fails when a rule breaks |
 
+| `uv run --script assets/src/voyages/proof.py` | The expansion on its own maps, `assets/proof/voyages-*.webp`, and its checks |
+
 First run `eval "$(tools/setup-machine --env)"`. `render.sh` uses 2 threads and waits for any other render on the machine, through `~/.cache/comarca-render.lock`. Commit the script, its sprites and the manifest together. After a merge conflict in the manifest, take either side and run `manifest.py` again.
 
 **Look at your sprite on the board at 360 px before you land it.** A good close-up proves nothing.
@@ -49,6 +51,9 @@ The origin of the pen is the anchor: the point the app puts on the board.
 | Settlement, city | Corner of the board |
 | Road | Middle of the edge |
 | Robber | Its foot, at `spec.ROBBER` = (0.325, -0.175) from the tile centre |
+| Wharf | Corner of the board, as a settlement |
+| Voyager, raider | About the middle of its hull and sail, at a place of `board.voyages` |
+| Crew | Its foot, at a place of `board.voyages.crews` |
 | Pier | Middle of the coast edge. Both planks end exactly at the harbour corners |
 | Ship | Middle of the sail, `spec.PORT[side]` from the pier's anchor |
 | Die, resource sign | Its middle |
@@ -65,6 +70,7 @@ The origin of the pen is the anchor: the point the app puts on the board.
 | `board.hex`, `board.token`, `board.robber` | Tile corners, and where the shield and the robber go, from the tile centre |
 | `board.ports.<side>` | Middle of the coast edge from the tile centre, and the ship from that point |
 | `board.variants` | Variants of a terrain, in order. The first forest is `a`, the next `b`, then `c`, then `a`. The desert has only `a` |
+| `board.voyages` | Where the things of a hex of the expansion stand: see "Aguas sin nombre" |
 | `board.layers`, `blocked`, `ghost`, `fit`, `dice`, `coast` | Explained below |
 
 In the manifest **y points down**. `box` is `[x0, y0, x1, y1]` from the anchor, so for an anchor at X, Y on screen:
@@ -122,7 +128,7 @@ With `prefers-reduced-motion`, show the two final faces at once. The roll can be
 - `dice/<ivory|red>-<1..6>`, `dice/<ivory|red>-roll-<1..3>`
 - `resources/<wood|brick|wool|wheat|ore>`, as WebP and as SVG. The app gets the SVG
 - `board/page`, `board/table`
-- `murallas/...`, the expansion: next section
+- `murallas/...` and `voyages/...`, the expansions: next sections
 
 ## Murallas y Estandartes
 
@@ -140,6 +146,25 @@ The scripts are in `src/murallas/`, and the signs they share with the cards in `
 | `resources/<tile, ale, steel>` | The goods. WebP and SVG, like the resources | The middle |
 
 A stack is: shadow of the landmark, landmark, shadow of the city, city, wall. `uv run --script src/murallas/proof.py --out DIR` paints all of them on a late board at 360 px, and fails when one covers a number.
+
+## Aguas sin nombre
+
+The scripts are in `src/voyages/`, and the rules in `contracts/voyages.md`. Crests of the peoples and icons: [`src/cards/README.md`](src/cards/README.md).
+
+- **A hex nobody has seen** is `voyages/uncharted-<a|b|c>`: bare vellum, pen lines and a broken edge. It has no pigment and no gold, so it is never a terrain or water. Choose the variant by the number of the hex, never by what lies there.
+- **Sites:** `voyages/den`, `voyages/grove`, `voyages/infirmary`, `voyages/village-<nerevi|oskani|veluma|tirrun>`. The four peoples are invented. A village shows homes and the craft that people teaches: keep it so.
+- **Pieces:** `voyages/<wharf|voyager|crew>-<colour>` with one `-selected` for all colours, `voyages/raider` and `voyages/raider-selected`.
+- **Places on a hex.** Every entry of `board.voyages` is `[x, y, scale]` from the centre of the hex, in W with y down. Draw the sprite at `scale` times its size.
+
+| Key | For |
+|---|---|
+| `ships["1".."6"]` | The ships on one hex, by how many there are |
+| `raider` | A raider alone |
+| `raiderAmongShips`, `shipsUnderRaider["1".."6"]` | A raider with ships on its hex |
+| `denToken`, `crews["2".."4"]` | The disc of a den, and a place for each crew, by the strength of the den |
+| `plaque` | The empty plaque of a village, for the sign of the resource it asks for, and of a grove, for the number of blooms left. Its third number is not a scale but the width of the sign, in W |
+
+`uv run --script src/voyages/proof.py` paints two maps of the rules at 360 px, and fails when a piece hides a disc or a ship.
 
 ## Size limits
 
