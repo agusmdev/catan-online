@@ -16,6 +16,7 @@ import { account } from './es/account'
 import { aloud } from './es/aloud'
 import { auth } from './es/auth'
 import { board } from './es/board'
+import { caravanas } from './es/caravanas'
 import { chat } from './es/chat'
 import { common } from './es/common'
 import { connection } from './es/connection'
@@ -52,6 +53,7 @@ export function createCatalogue(words: TermWords) {
     aloud: aloud(terms),
     auth,
     board: board(terms),
+    caravanas: caravanas(terms),
     chat,
     common,
     connection,

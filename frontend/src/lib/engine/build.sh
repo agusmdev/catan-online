@@ -11,8 +11,9 @@ out="$(realpath -m "${1:?usage: build.sh OUT}")"
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 engine="${ENGINE_DIR:-$repo/engine}"
 # A slot of its own: two Blood builds in one slot cancel each other, and engine/verify.sh uses the
-# default one. The other flags are those of verify.sh.
-build=(blood build engine --release --target wasm32-unknown-unknown --opt z --emit cdylib --slot browser)
+# default one. The other flags are those of verify.sh. `browser` is the engine without its bots, which
+# only the server asks (engine/browser/).
+build=(blood build browser --release --target wasm32-unknown-unknown --opt z --emit cdylib --slot browser)
 
 has_tools() { command -v blood && command -v clang && command -v wasm-ld; } >/dev/null 2>&1
 if ! has_tools && [ -x "$repo/tools/setup-machine" ]; then eval "$("$repo/tools/setup-machine" --env)"; fi

@@ -1,0 +1,5 @@
+Package {
+    name: "browser"
+    ffi: Ffi { symbols: ["engine_*"] }
+    deps: [Dep { name: "engine", source: .Path { path: ".." } }]
+}

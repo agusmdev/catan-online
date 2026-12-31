@@ -1,9 +1,10 @@
 import type { ExpansionChoice } from '@/lib/engine/contract'
+import { caravanas } from './caravanas'
 import { mareas } from './mareas'
 import type { Expansion, ExpansionType } from './parts'
 
 /** Every expansion that the engine knows. How to add one: docs/ARCHITECTURE.md. */
-const EXPANSIONS: { [Type in ExpansionType]: Expansion<Type> } = { mareas }
+const EXPANSIONS: { [Type in ExpansionType]: Expansion<Type> } = { mareas, caravanas }
 
 /** The parts of the expansion that a choice, phase, event or part of a view belongs to. */
 export const partsOf = <Type extends ExpansionType>({ type }: { type: Type }): Expansion<Type> =>

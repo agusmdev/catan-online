@@ -12,7 +12,7 @@ An expansion of our own about trade, transport and the border. Nothing here come
 
 | Scenario | Spanish for players | Players | Points to win | In one line |
 |---|---|---|---|---|
-| `open_road` | Camino abierto | 3 to 6 | 10 | The base game with one or more variants |
+| `open_road` | Rumbo abierto | 3 to 6 | 10 | The base game with one or more variants |
 | `duel` | Duelo de sendas | 2 | 10 | Two players, and free settlers that grow between them |
 | `fair` | La feria errante | 3 to 6 | 12 | Coins, prices that move, and charters |
 | `river_mills` | Molinos del río | 3 to 6 | 11 | A river to bridge, mills, and a lake that gives |
@@ -27,7 +27,7 @@ An expansion of our own about trade, transport and the border. Nothing here come
 
 ## 2. Coins
 
-- **CF-COIN-1** In `fair` and `workshops` each player has coins. They are public, come from an endless chest, are not resource cards, and do not count for a 7. They cannot be stolen or traded between players. Nobody holds more than 500: what goes beyond is lost.
+- **CF-COIN-1** In `fair` and `workshops` each player has coins. They are public, come from an endless chest, are not resource cards, and do not count for a 7. They cannot be stolen or traded between players. Nobody holds more than 500: what goes beyond is lost, and events tell only what was received.
 
 ## 3. Variants
 
@@ -45,7 +45,7 @@ An expansion of our own about trade, transport and the border. Nothing here come
 | `amnesty` | Amnistía | The robber goes to the desert with the lowest number, in `river_mills` a lake. Nobody is robbed |
 | `deep_vein` | Veta honda | Hills and mountains that produce now give one more card for each building |
 | `merchantmen` | Barcos mercantes | Each 2:1 port pays 1 card of its resource to every player with a building on it, one for each such port. Seats go clockwise from the active player, while the supply lasts |
-| `open_hand` | Mano tendida | Each player who trails (CF-GEN-1) takes 1 gift (CF-GIFT-1) |
+| `open_hand` | Mano tendida | Once the roll has produced, each player who then trails (CF-GEN-1) takes 1 gift (CF-GIFT-1) |
 
 - **CF-GIFT-1** A **gift** is a card of the player's choice from the supply. Gifts are taken after production, one card a move, in any order of seats. If the supply is empty, the gifts that are left are lost.
 
@@ -111,7 +111,7 @@ An expansion of our own about trade, transport and the border. Nothing here come
 - **CF-SHOP-1** Workshops stand on corners: `13 17 19 34 36` on the small board and `12 14 34 38 60 62` on the large one. Nobody builds a settlement there. Roads pass.
 - **CF-SHOP-2** There is an order for each pair of different workshops in each direction. It pays as many coins as there are edges between them on the shortest way. The orders are shuffled. Three are open, four with 5 or 6 players. The number of closed ones is public, their order is not. When fewer than 3 are left closed after one opens, all orders that are neither open nor on a wagon are shuffled together.
 - **CF-SHOP-3** Everybody starts with 2 coins and one wagon, which stands on their second settlement.
-- **CF-SHOP-4** In each part of their own a player's wagon has strength for the road: 6 at level 1, 8 at level 2, 10 at level 3. A step along an edge costs 3 without a road, 2 with a road of anybody and 1 with a paved one. What is left is lost at the end of the part. A level bought in a part counts from the player's next one.
+- **CF-SHOP-4** In each part of their own a player's wagon has strength for the road: 6 at level 1, 8 at level 2, 10 at level 3. A step along an edge costs 3 without a road, 2 with a road of anybody and 1 with a paved one. What is left is lost at the end of the part. A level bought in a part gives its strength from the player's next one, and its room at once.
 - **CF-SHOP-5** When a wagon delivers, each opponent whose roads it used since its player's last delivery, or since the start, receives 1 coin from the chest, however many roads those were.
 - **CF-SHOP-6** On the workshop where an open order starts, the player may load it. It is then theirs, and the next closed one opens. A wagon carries 1 order, 2 at level 3.
 - **CF-SHOP-7** A wagon that arrives where an order it carries ends delivers it at once, for its coins. If the player never joined these two workshops before, in either direction, they are now **joined**: worth 1 point. A player whose joined pairs link all the workshops has closed the round: worth 2 points more. To carry between the same two again brings coins only.
@@ -144,7 +144,7 @@ The order after a roll is: card or dice, event, landing, production, gifts, sett
 ## 12. Points
 
 - **CF-WIN-1** The points of a player are those of R-WIN-1, plus: the harbour guild, charters, mills, `bridge_keeper`, the points of lanterns (CF-LAN-8), beacons (CF-FIRE-7), and joined workshops with the round (CF-SHOP-7). All of these are public.
-- **CF-WIN-2** R-WIN-2 to R-WIN-6 hold with the points to win of CF-CFG-1 and CF-CFG-3. If a lantern for a road gives the active player the win, the march ends there without a camp.
+- **CF-WIN-2** R-WIN-2 to R-WIN-6 hold with the points to win of CF-CFG-1 and CF-CFG-3. What a move still had to do is dropped when the active player has won (R-WIN-3): the camp after a lantern for a road, the second hex of a rider, the second order of a wagon.
 
 ## 13. Chance
 
@@ -163,3 +163,58 @@ The order after a roll is: card or dice, event, landing, production, gifts, sett
 - **CF-INV-3** Prices are 1 to 5, coins never negative, raiders 0 to 2 on a hex and only on the coast, never beside a beacon, riders at most 3 a player and one an edge.
 - **CF-INV-4** A bridge, and nothing else, stands on a river edge.
 - **CF-INV-5** No view tells an unfinished bid of another seat, nor the order of a deck. Two states that differ only in that give equal views.
+
+## 16. Errors
+
+The codes and their order are those of `engine.md`. A move of a scenario that this game does not play is `malformed_move` in every phase, like one of another expansion. `take_gift` belongs to all of them.
+
+| Code | Case | Rule |
+|---|---|---|
+| `wrong_phase` | A move of the action phase in `roll`, `discard`, `move_robber`, `steal` or a phase of the expansion | R-TURN-3 |
+| | A move of section 10 outside its phase | O-MOVE-1 |
+| `seat_may_not_act` | A move of the action phase from an opponent | R-TURN-6 |
+| | `place_bid`: the seat has bid | CF-LAN-2 |
+| | `lead_caravan`, `camp`: not the guide | CF-LAN-3 |
+| | `take_gift`: no gift due | CF-GIFT-1 |
+| | `grow_road`, `grow_settlement`: not the active player | CF-DUEL-3 |
+| `malformed_move` | An edge, corner or workshop that this board does not have, or an order from a workshop to itself | O-MOVE-1 |
+| `nothing_left` | No road left for a bridge, or no piece of the settlers | R-BLD-2 |
+| | No deal, charter, mill or rider left | CF-FAIR-3, CF-FAIR-6, CF-MILL-3, CF-FIRE-4 |
+| | No strength for the step, no room on the wagon, no higher level | CF-SHOP-4, CF-SHOP-6, CF-SHOP-8 |
+| `illegal_target` | `place_bid`: more than 5 cards | CF-LAN-2 |
+| | `lead_caravan`: not at the caravan, or used in this march. `camp`: before the first step | CF-LAN-4 |
+| | `grow_road`, `grow_settlement`: no place for it | CF-DUEL-3 |
+| | `banish_robber`: it is there already | CF-DUEL-5 |
+| | `build_bridge`: not a free river edge | CF-MILL-2 |
+| | `build_bridge`: not connected | R-BLD-4 |
+| | `build_mill`: no own building on the bank, or a mill there | CF-MILL-3 |
+| | `recruit`: no own building at the edge, or a rider on it | CF-FIRE-4 |
+| | `ride`: no own rider that can still ride, or a target that is taken or too far | CF-FIRE-5 |
+| | `load_order`: not open, or the wagon is elsewhere | CF-SHOP-6 |
+| | `drive`: not at the wagon | CF-SHOP-4 |
+| | `pave`: no own road, or paved | CF-SHOP-8 |
+| `not_enough_cards` | Cards, coins or favours that the seat does not have | the rule with the price |
+| `supply_empty` | A card that the supply does not have | the rule that gives it |
+
+## 17. Events
+
+All are of the type `expansion` and public. They come in the order of section 10.
+
+| Move | Events |
+|---|---|
+| `roll_dice` | `chronicle_drawn`?, `dice_rolled`, then `cards_granted`? or `robber_banished`? of the event, `raider_landed`?, `resources_produced` |
+| `end_turn` | `turn_started`, then `favours_gained`? or `fair_moved`? |
+| `place_bid` | `bid_placed`. After the last one, `bids_opened` |
+| `lead_caravan`, `camp` | `caravan_led` for a step. At the end of the march, `caravan_camped` |
+| `take_gift`, `ask_favour`, `buy_with_coins` | `gift_taken`, which says what for |
+| `banish_robber` | `robber_banished` |
+| `grow_road`, `grow_settlement` | `settlers_road`, `settlers_settlement` |
+| `sell`, `buy`, `buy_charter` | `card_sold`, `card_bought`, `charter_bought` |
+| `build_bridge` | `bridge_built`, `keeper_changed`?, `award_changed`? |
+| `build_mill` | `mill_built` |
+| `recruit`, `ride` | `rider_recruited` or `rider_rode`, then `raider_driven` for each hex beside the edge that had raiders |
+| `load_order` | `order_loaded` |
+| `drive` | `wagon_drove`, `order_delivered` for each order that arrives |
+| `raise_wagon`, `pave` | `wagon_raised`, `road_paved` |
+
+No event tells that gifts are due or that the settlers grow: the phase in the view shows it.

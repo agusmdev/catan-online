@@ -164,8 +164,8 @@ for export, value, want, path in known:
 calls = [(e, v) for e, name in EXPORTS.items() for p, v in examples.items() if p.startswith(name + "/")]
 states = [v for p, v in examples.items() if p.startswith("State/")]
 moves = [v for p, v in examples.items() if p.startswith("Move/")]
-calls += [("engine_apply", {"state": s, "seat": rng.randrange(len(s["players"])), "move": m, "entropy": rng.randbytes(8).hex()}) for s in states for m in moves]
-calls += [("engine_view", {"state": s, "viewer": v}) for s in states for v in ({"type": "seat", "seat": 2}, {"type": "spectator"})]
+calls += [("engine_apply", {"state": s, "seat": rng.randrange(len(s["players"])), "move": m, "entropy": rng.randbytes(256).hex()}) for s in states for m in moves]  # enough for every expansion
+calls += [("engine_view", {"state": s, "viewer": v}) for s in states for v in ({"type": "seat", "seat": len(s["players"]) - 1}, {"type": "spectator"})]
 calls += [("engine_legal", {"view": v}) for p, v in examples.items() if p.startswith("View/") and v["type"] == "seat"]
 calls += [("engine_bot", {"view": v, "level": level, "entropy": rng.randbytes(8).hex()})
           for p, v in examples.items() if p.startswith("View/") and v["type"] == "seat" for level in ("easy", "medium", "hard")]

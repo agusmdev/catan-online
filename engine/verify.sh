@@ -23,6 +23,10 @@ quick_games() { # play/: every check after every move. The long run is play/play
   dist/play run 1 40 >dist/play.txt || { grep '^broken' dist/play.txt || tail -1 dist/play.txt; return 1; }
   echo "play: $(grep -c '^seed' dist/play.txt) games, $(sed -n 's/^count \(.*\) moves$/\1/p' dist/play.txt) moves, every promise holds"
 }
+caravanas_games() { # play/caravanas: two games of each scenario, with every promise checked after every move
+  dist/play-caravanas 1 14 >dist/play-caravanas.txt || { grep '^broken' dist/play-caravanas.txt || tail -1 dist/play-caravanas.txt; return 1; }
+  echo "play: $(grep -c '^seed' dist/play-caravanas.txt) games of Caravanas, every promise holds"
+}
 examples() {
   python3 parity/native.py dist/libengine.so dist/libparity.so dist/cases.bin "$@"
   node parity/wasm.mjs dist/engine.wasm dist/parity.wasm dist/cases.bin
@@ -30,6 +34,10 @@ examples() {
 whole_games() {
   python3 play/exports.py dist/games.bin 1 2
   node parity/wasm.mjs dist/engine.wasm dist/parity.wasm dist/games.bin
+}
+whole_games_of_caravanas() {
+  PLAY="$PWD/dist/play-caravanas" python3 play/exports.py dist/caravanas.bin 1 7 60
+  node parity/wasm.mjs dist/engine.wasm dist/parity.wasm dist/caravanas.bin
 }
 recorded_games() { # contracts/games, which the server and the board replay too.
   python3 play/samples.py check dist/samples.bin
@@ -48,10 +56,13 @@ start blood build engine --slot wasm --release $wasm --emit cdylib -o dist/engin
 start blood build parity --slot parity-native --dev --emit cdylib -o dist/libparity.so
 start blood build parity --slot parity-wasm --release $wasm --emit cdylib -o dist/parity.wasm
 start blood build play.main --slot play --release -o dist/play
+start blood build play.caravanas.main --slot play-caravanas --release -o dist/play-caravanas
 together
 start quick_games
 start examples "$@"
 start whole_games
+start caravanas_games
+start whole_games_of_caravanas
 start recorded_games
 together
 echo "engine.wasm: $(stat -c %s dist/engine.wasm) bytes, $(gzip -9c dist/engine.wasm | wc -c) with gzip"

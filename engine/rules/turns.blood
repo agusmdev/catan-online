@@ -5,6 +5,7 @@ namespace engine
 pub fn turns_begin(mut s: Step, number: u32, first: u8, active: u8) {
     s.state.phase = .Roll(Turn { number, first, active, development_played: false, bought: NO_DEVELOPMENT })
     s.log.tell(.TurnStarted { seat: active, number })
+    if s.state.phase.turn() is .Some(turn) { expansion_turn_started(mut s, turn) }
 }
 
 /// Whether this is the second part of a paired turn (R-BIG-8). The number alone tells (O-BIG-1).
@@ -23,6 +24,7 @@ pub fn turns_end(mut s: Step) {
         // It shows the dice of the first part (O-BIG-2).
         s.state.phase = .Main { turn: Turn { number, first: turn.first, active, development_played: false, bought: NO_DEVELOPMENT }, dice, trade: Trade.none() }
         s.log.tell(.TurnStarted { seat: active, number })
+        if s.state.phase.turn() is .Some(now) { expansion_turn_started(mut s, now) }
         return
     }
     // The partner sat three seats on from the player whose turn it was.

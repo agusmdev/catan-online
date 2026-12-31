@@ -1,0 +1,7 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "caravanas",
+    "event": {"type": "chronicle_drawn", "event": "deep_vein", "shuffled": false}
+  }
+}

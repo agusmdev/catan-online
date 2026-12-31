@@ -1,0 +1,158 @@
+/// The chronicles: a deck in place of the dice, its events, and gifts (CF-CHR, CF-GIFT).
+namespace engine
+
+/// All 36, listed by first die and then second, shuffled (CF-RAND-1).
+priv fn chronicles_shuffled(mut chance: Chance) -> Vec<[u8; 2]> {
+    let deck: Vec<[u8; 2]> = []
+    for first in 1..7u8 {
+        for second in 1..7u8 { deck.push([first, second]) }
+    }
+    chance.shuffle(mut deck)
+    deck
+}
+
+pub fn chronicles_open(mut chance: Chance) -> ChronicleBook {
+    let deck = chronicles_shuffled(mut chance)
+    ChronicleBook { deck, drawn: [], next: CHRONICLE_EVENT_ALL[chance.draw(7)] }
+}
+
+/// Whether the next draw needs a shuffle: a 7 closed the chapter (CF-CHR-2).
+pub fn chronicles_closed(drawn: Vec<[u8; 2]>) -> bool { !drawn.is_empty() && drawn[drawn.len() - 1][0] + drawn[drawn.len() - 1][1] == 7 }
+
+/// The dice of this turn: from the deck with the variant, and thrown without it. A total that comes again in the
+/// chapter turns the wheel (CF-CHR-3).
+pub fn chronicles_dice(mut s: Step) -> [u8; 2] {
+    let .Some(part) = s.state.caravanas() else { return s.chance.dice() }
+    let .Some(before) = part.chronicles else { return s.chance.dice() }
+    let book = before.clone()
+    let shuffled = chronicles_closed(book.drawn)
+    if shuffled {
+        book.deck = chronicles_shuffled(mut s.chance)
+        book.drawn = []
+    }
+    let dice = book.deck[0]
+    let _ = book.deck.remove(0) ?? dice
+    let total = dice[0] + dice[1]
+    let event: Option<ChronicleEvent> = .None
+    for one in book.drawn {
+        if total != 7 && one[0] + one[1] == total { event = .Some(book.next) }
+    }
+    book.drawn.push(dice)
+    if event is .Some(now) { book.next = CHRONICLE_EVENT_ALL[(now.index() + 1) % 7] }
+    part.chronicles = .Some(book)
+    part.event = event
+    s.state.set_caravanas(part)
+    s.tell_caravanas(.ChronicleDrawn { event, shuffled })
+    dice
+}
+
+/// Whether the event gives more cards of this terrain.
+pub fn chronicles_feeds(event: ChronicleEvent, terrain: ResourceTerrain) -> bool {
+    match event {
+        .SoftRain => terrain is .Fields | .Pasture
+        .DeepVein => terrain is .Hills | .Mountains
+        _ => false
+    }
+}
+
+/// What happens before production.
+pub fn chronicles_event(mut s: Step, event: ChronicleEvent) {
+    match event {
+        .FairWind | .SoftRain | .DeepVein | .OpenHand => {}
+        .RoadCrew => {
+            let cards = NO_CARDS
+            for resource in [Resource.Wood, .Brick] {
+                if s.state.supply.of(resource) > 0 { cards.by[resource.index()] = 1 }
+            }
+            if cards.is_empty() { return }
+            s.state.receive(s.seat, cards)
+            s.tell_caravanas(.CardsGranted([Gain { seat: s.seat, cards }]))
+        }
+        .Merchantmen => chronicles_merchantmen(mut s)
+        .Amnesty => caravanas_banish(mut s, .None)
+    }
+}
+
+priv fn chronicles_merchantmen(mut s: Step) {
+    let gained: [ResourceCounts; 6] = [NO_CARDS; 6]
+    let seats = s.state.seats()
+    for step in 0..seats {
+        let seat = (s.seat + step) % seats
+        for port in s.state.board.ports.clone() {
+            let .Resource { edge, resource } = port else { continue }
+            let owned = false
+            for corner in edge_corners(frame_of(s.state.buildings.len()), edge) {
+                if s.state.buildings[corner] is .Some(building) && building.seat == seat { owned = true }
+            }
+            if !owned || s.state.supply.of(resource) == 0 { continue }
+            s.state.receive(seat, cards_of(resource, 1))
+            gained[seat] = gained[seat].plus(cards_of(resource, 1))
+        }
+    }
+    let gains: Vec<Gain> = []
+    for seat in 0..seats {
+        if !gained[seat].is_empty() { gains.push(Gain { seat, cards: gained[seat] }) }
+    }
+    if !gains.is_empty() { s.tell_caravanas(.CardsGranted(gains)) }
+}
+
+/// The robber goes to the desert, if it is elsewhere (CF-CHR-3, CF-DUEL-5). `seat` spent a favour for it.
+pub fn caravanas_banish(mut s: Step, seat: Option<u8>) {
+    let hex = caravanas_desert(s.state.board)
+    if s.state.robber == hex { return }
+    s.tell_caravanas(.RobberBanished { seat, origin: s.state.robber, hex })
+    s.state.robber = hex
+}
+
+// ---- Gifts ----
+
+/// Who takes how many after this roll: an open hand (CF-CHR-3), and the lakes with doubles (CF-MILL-5).
+pub fn gifts_due(state: State, part: CaravanasPart, dice: [u8; 2]) -> Vec<CaravanasGiftOwed> {
+    let due: [u8; 6] = [0; 6]
+    if part.event == .Some(.OpenHand) {
+        for seat in 0..state.seats() {
+            if state.trails(seat) { due[seat] += 1 }
+        }
+    }
+    if part.table is .RiverMills { .. } && dice[0] == dice[1] {
+        for hex in 0..state.board.hexes.len().to_u8() {
+            if state.board.hexes[hex] != .Desert || state.robber == hex { continue }
+            for corner in hex_corners(frame_of(state.board.hexes.len()), hex) {
+                if state.buildings[corner] is .Some(building) { due[building.seat] += if building.piece == .City { 2 } else { 1 } }
+            }
+        }
+    }
+    let owed: Vec<CaravanasGiftOwed> = []
+    for seat in 0..state.seats() {
+        if due[seat] > 0 { owed.push(CaravanasGiftOwed { seat, count: due[seat] }) }
+    }
+    owed
+}
+
+pub fn gifts_owed_to(owed: Vec<CaravanasGiftOwed>, seat: u8) -> u8 {
+    for one in owed {
+        if one.seat == seat { return one.count }
+    }
+    0
+}
+
+/// One card. The next phase starts after the last, or when the supply runs out.
+pub fn gifts_take(mut s: Step, resource: Resource) {
+    let .Expansion { turn, phase: outer } = s.state.phase else { return }
+    let .Caravanas { phase } = outer else { return }
+    let .Gift { dice, owed, grow } = phase else { return }
+    s.state.receive(s.seat, cards_of(resource, 1))
+    s.tell_caravanas(.GiftTaken { seat: s.seat, resource, source: .Gift })
+    let left: Vec<CaravanasGiftOwed> = []
+    for one in owed {
+        let count = if one.seat == s.seat { one.count - 1 } else { one.count }
+        if count > 0 { left.push(CaravanasGiftOwed { seat: one.seat, count }) }
+    }
+    s.state.phase = if !left.is_empty() && !s.state.supply.is_empty() {
+        .Expansion { turn, phase: .Caravanas(.Gift { dice, owed: left, grow }) }
+    } else if grow && duel_can_grow(s.state) {
+        .Expansion { turn, phase: .Caravanas(.Settlers(dice)) }
+    } else {
+        .Main { turn, dice, trade: Trade.none() }
+    }
+}

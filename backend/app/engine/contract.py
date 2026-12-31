@@ -140,7 +140,7 @@ class Config(TypedDict):
     mode: BoardMode
     # Colour of each seat, starting with seat 0: 3 to 6 different ones (R-COMP-1, R-BIG-1,
     # O-SEAT-1, A-5). 5 or 6 play on the large board.
-    colours: Annotated[list[Colour], Field(min_length=3, max_length=6)]
+    colours: Annotated[list[Colour], Field(min_length=2, max_length=6)]
 
 
 # The board and the goal of a game of Mareas (R-MAR-1).
@@ -155,9 +155,961 @@ class MareasChoice(TypedDict):
     scenario: MareasScenario
 
 
+# The scenario of a game of Caravanas (CF-CFG-1).
+CaravanasScenario = Literal[
+    "open_road", "duel", "fair", "river_mills", "lanterns", "coast_fires", "workshops"
+]
+
+
+# Small changes that go with any scenario (CF-CFG-1).
+@with_config(_STRICT)
+class CaravanasVariants(TypedDict):
+    # A deck of 36 results in place of the dice (CF-CHR-1).
+    chronicles: bool
+    # Who trails is spared by the robber (CF-GEN-1 to CF-GEN-3).
+    gentle_robber: bool
+    # Points for buildings on several ports (CF-GUILD-1).
+    harbour_guild: bool
+
+
+# The game is played with Caravanas y Fronteras.
+@with_config(_STRICT)
+class CaravanasChoice(TypedDict):
+    type: Literal["caravanas"]
+    # CF-CFG-1.
+    scenario: CaravanasScenario
+    # CF-CFG-1.
+    variants: CaravanasVariants
+
+
+# An event of the wheel of the chronicles, in its order (CF-CHR-3).
+ChronicleEvent = Literal[
+    "fair_wind",
+    "soft_rain",
+    "road_crew",
+    "amnesty",
+    "deep_vein",
+    "merchantmen",
+    "open_hand",
+]
+
+
+# What everyone sees of the chronicles. Audience: `everyone`.
+@with_config(_STRICT)
+class ChroniclePage(TypedDict):
+    # The cards of this chapter, in the order drawn. A 7 is its last (CF-CHR-2).
+    drawn: Annotated[list[Dice], Field(min_length=0, max_length=36)]
+    # The next event of the wheel (CF-CHR-3).
+    next: ChronicleEvent
+
+
+# The cards of the chronicles still in the deck, as their dice. The first is the next. Audience:
+# `server`.
+ChronicleDeck = Annotated[list[Dice], Field(min_length=0, max_length=36)]
+
+
+# The chronicles in the state (CF-CHR-1). Audience: `server`.
+@with_config(_STRICT)
+class ChronicleBook(TypedDict):
+    # What is left of this chapter.
+    deck: ChronicleDeck
+    # The cards of this chapter, in the order drawn. A 7 is its last (CF-CHR-2).
+    drawn: Annotated[list[Dice], Field(min_length=0, max_length=36)]
+    # The next event of the wheel (CF-CHR-3).
+    next: ChronicleEvent
+
+
+# A rider on an edge (CF-FIRE-4).
+@with_config(_STRICT)
+class CaravanasRider(TypedDict):
+    # Where.
+    edge: Edge
+    # Whose.
+    seat: Seat
+    # Whether it can no longer ride in this part of the turn (CF-FIRE-5).
+    rode: bool
+
+
+# Goods that one workshop sends to another (CF-SHOP-2). Workshops count from 0, in the order of
+# CF-SHOP-1.
+@with_config(_STRICT)
+class CaravanasOrder(TypedDict):
+    # Where it is loaded.
+    origin: Annotated[int, Field(ge=0, le=5)]
+    # Where it is delivered.
+    destination: Annotated[int, Field(ge=0, le=5)]
+
+
+# The wagon of a player (CF-SHOP-3, CF-SHOP-4).
+@with_config(_STRICT)
+class CaravanasWagon(TypedDict):
+    # Where it stands. Null until the second settlement of its player is placed.
+    corner: Corner | None
+    # 1 to 3.
+    level: Annotated[int, Field(ge=1, le=3)]
+    # What is left for the road in this part of the turn.
+    strength: Annotated[int, Field(ge=0, le=10)]
+    # The orders it carries, the first loaded first.
+    load: Annotated[list[CaravanasOrder], Field(min_length=0, max_length=2)]
+    # Opponents who receive a coin with the next delivery, ascending (CF-SHOP-5).
+    hosts: Annotated[list[Seat], Field(min_length=0, max_length=5)]
+    # The pairs of workshops that its player joined, with the lower number as origin, ascending
+    # (CF-SHOP-7).
+    joined: Annotated[list[CaravanasOrder], Field(min_length=0, max_length=15)]
+
+
+# The closed orders. The first opens next. Audience: `server`.
+CaravanasOrderDeck = Annotated[list[CaravanasOrder], Field(min_length=0, max_length=30)]
+
+
+# The price of a card of each resource, in coins (CF-FAIR-1).
+@with_config(_STRICT)
+class CaravanasPrices(TypedDict):
+    wood: Annotated[int, Field(ge=1, le=5)]
+    brick: Annotated[int, Field(ge=1, le=5)]
+    wool: Annotated[int, Field(ge=1, le=5)]
+    wheat: Annotated[int, Field(ge=1, le=5)]
+    ore: Annotated[int, Field(ge=1, le=5)]
+
+
+# Nothing more than the base game (CF-CFG-2).
+@with_config(_STRICT)
+class CaravanasTableOpenRoad(TypedDict):
+    type: Literal["open_road"]
+
+
+# Two players and the free settlers (CF-DUEL-1). The pieces of the settlers are in `buildings`
+# and `roads`, with seat 2.
+@with_config(_STRICT)
+class CaravanasTableDuel(TypedDict):
+    type: Literal["duel"]
+    # Favours (CF-DUEL-4). Indexed by seat.
+    favours: Annotated[
+        list[Annotated[int, Field(ge=0, le=5)]], Field(min_length=2, max_length=6)
+    ]
+
+
+# The wandering fair (CF-FAIR-1).
+@with_config(_STRICT)
+class CaravanasTableFair(TypedDict):
+    type: Literal["fair"]
+    # Coins (CF-COIN-1). Indexed by seat.
+    coins: Annotated[
+        list[Annotated[int, Field(ge=0, le=500)]], Field(min_length=2, max_length=6)
+    ]
+    # Charters bought (CF-FAIR-6). Indexed by seat.
+    charters: Annotated[
+        list[Annotated[int, Field(ge=0, le=3)]], Field(min_length=2, max_length=6)
+    ]
+    # CF-FAIR-1.
+    prices: CaravanasPrices
+    # Where the fair stands (CF-FAIR-4).
+    hex: Hex
+    # Deals of the active player in this part of the turn (CF-FAIR-3).
+    deals: Annotated[int, Field(ge=0, le=5)]
+
+
+# The river, its bridges and mills (CF-MILL-1). A bridge is a road on a river edge, and a mill
+# belongs to the owner of the building on its corner.
+@with_config(_STRICT)
+class CaravanasTableRiverMills(TypedDict):
+    type: Literal["river_mills"]
+    # Corners with a mill, ascending (CF-MILL-3).
+    mills: Annotated[list[Corner], Field(min_length=0, max_length=12)]
+    # Holder of `bridge_keeper`, or null (CF-MILL-4).
+    keeper: Seat | None
+
+
+# The caravan of lanterns (CF-LAN-1).
+@with_config(_STRICT)
+class CaravanasTableLanterns(TypedDict):
+    type: Literal["lanterns"]
+    # Where it stands.
+    caravan: Corner
+    # Lanterns (CF-LAN-8). Indexed by seat.
+    lanterns: Annotated[
+        list[Annotated[int, Field(ge=0, le=1000)]], Field(min_length=2, max_length=6)
+    ]
+    # The last guide, or null (CF-LAN-3).
+    guide: Seat | None
+
+
+# Raiders and riders (CF-FIRE-1).
+@with_config(_STRICT)
+class CaravanasTableCoastFires(TypedDict):
+    type: Literal["coast_fires"]
+    # Raiders on each hex, indexed by hex number (CF-FIRE-2).
+    raiders: Annotated[
+        list[Annotated[int, Field(ge=0, le=2)]], Field(min_length=19, max_length=30)
+    ]
+    # Indexed by hex number (CF-FIRE-7).
+    beacons: Annotated[list[Seat | None], Field(min_length=19, max_length=30)]
+    # In ascending order of edge (CF-FIRE-4).
+    riders: Annotated[list[CaravanasRider], Field(min_length=0, max_length=18)]
+
+
+# Workshops, orders and wagons (CF-SHOP-1). Audience: `server`.
+@with_config(_STRICT)
+class CaravanasTableWorkshops(TypedDict):
+    type: Literal["workshops"]
+    # Coins (CF-COIN-1). Indexed by seat.
+    coins: Annotated[
+        list[Annotated[int, Field(ge=0, le=500)]], Field(min_length=2, max_length=6)
+    ]
+    # Indexed by seat.
+    wagons: Annotated[list[CaravanasWagon], Field(min_length=3, max_length=6)]
+    # Orders that anybody may load (CF-SHOP-2).
+    open: Annotated[list[CaravanasOrder], Field(min_length=0, max_length=4)]
+    # Orders that are not open yet.
+    closed: CaravanasOrderDeck
+    # Edges with a paved road, ascending (CF-SHOP-8).
+    paved: Annotated[list[Edge], Field(min_length=0, max_length=109)]
+
+
+# Workshops, orders and wagons (CF-SHOP-1). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasViewTableWorkshops(TypedDict):
+    type: Literal["workshops"]
+    # Coins (CF-COIN-1). Indexed by seat.
+    coins: Annotated[
+        list[Annotated[int, Field(ge=0, le=500)]], Field(min_length=2, max_length=6)
+    ]
+    # Indexed by seat.
+    wagons: Annotated[list[CaravanasWagon], Field(min_length=3, max_length=6)]
+    # Orders that anybody may load (CF-SHOP-2).
+    open: Annotated[list[CaravanasOrder], Field(min_length=0, max_length=4)]
+    # How many orders are not open yet. Nobody sees which comes next.
+    closed: Annotated[int, Field(ge=0, le=30)]
+    # Edges with a paved road, ascending (CF-SHOP-8).
+    paved: Annotated[list[Edge], Field(min_length=0, max_length=109)]
+
+
+# What lies on the table in the scenario of this game. Audience: `server`.
+CaravanasTable = Annotated[
+    CaravanasTableOpenRoad
+    | CaravanasTableDuel
+    | CaravanasTableFair
+    | CaravanasTableRiverMills
+    | CaravanasTableLanterns
+    | CaravanasTableCoastFires
+    | CaravanasTableWorkshops,
+    Field(discriminator="type"),
+]
+
+# What lies on the table in the scenario of this game, as everyone sees it. Audience:
+# `everyone`.
+CaravanasViewTable = Annotated[
+    CaravanasTableOpenRoad
+    | CaravanasTableDuel
+    | CaravanasTableFair
+    | CaravanasTableRiverMills
+    | CaravanasTableLanterns
+    | CaravanasTableCoastFires
+    | CaravanasViewTableWorkshops,
+    Field(discriminator="type"),
+]
+
+
+# What Caravanas adds to the state. Audience: `server`.
+@with_config(_STRICT)
+class CaravanasState(TypedDict):
+    type: Literal["caravanas"]
+    # As chosen.
+    variants: CaravanasVariants
+    # Null without the variant.
+    chronicles: ChronicleBook | None
+    # The event of the last card, while its part of the turn lasts, or null.
+    event: ChronicleEvent | None
+    # The scenario.
+    table: CaravanasTable
+
+
+# What Caravanas shows to everyone. Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasView(TypedDict):
+    type: Literal["caravanas"]
+    # As chosen.
+    variants: CaravanasVariants
+    # Null without the variant.
+    chronicles: ChroniclePage | None
+    # The event of the last card, while its part of the turn lasts, or null.
+    event: ChronicleEvent | None
+    # The scenario.
+    table: CaravanasViewTable
+
+
+# The bid of one seat (CF-LAN-2). Audience: `server`.
+@with_config(_STRICT)
+class CaravanasBid(TypedDict):
+    # Who.
+    seat: Seat
+    # Its cards, still in the hand, or null until it is made.
+    cards: Hand | None
+
+
+# Whether a seat has bid. Nobody sees what (CF-INFO-1). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasBidSeen(TypedDict):
+    # Who.
+    seat: Seat
+    # Whether it is made.
+    placed: bool
+
+
+# Gifts that a seat still chooses (CF-GIFT-1).
+@with_config(_STRICT)
+class CaravanasGiftOwed(TypedDict):
+    # Who.
+    seat: Seat
+    # How many.
+    count: Annotated[int, Field(ge=1, le=30)]
+
+
+# Everybody bids for the way of the caravan (CF-LAN-2). Audience: `server`.
+@with_config(_STRICT)
+class CaravanasPhaseBid(TypedDict):
+    type: Literal["bid"]
+    # In ascending order of seat.
+    bids: Annotated[list[CaravanasBid], Field(min_length=3, max_length=6)]
+
+
+# Everybody bids for the way of the caravan (CF-LAN-2). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasViewPhaseBid(TypedDict):
+    type: Literal["bid"]
+    # In ascending order of seat.
+    bids: Annotated[list[CaravanasBidSeen], Field(min_length=3, max_length=6)]
+
+
+# The guide leads the caravan (CF-LAN-4).
+@with_config(_STRICT)
+class CaravanasPhaseMarch(TypedDict):
+    type: Literal["march"]
+    # Who leads.
+    guide: Seat
+    # Steps that are left.
+    steps: Annotated[int, Field(ge=1, le=5)]
+    # Edges of this march, in order.
+    used: Annotated[list[Edge], Field(min_length=0, max_length=5)]
+
+
+# These seats choose their gifts, one card at a time and in any order (CF-GIFT-1).
+@with_config(_STRICT)
+class CaravanasPhaseGift(TypedDict):
+    type: Literal["gift"]
+    # The roll of this turn.
+    dice: Dice
+    # In ascending order of seat.
+    owed: Annotated[list[CaravanasGiftOwed], Field(min_length=1, max_length=6)]
+    # Whether the settlers grow afterwards (CF-DUEL-3).
+    grow: bool
+
+
+# The active player makes the free settlers grow (CF-DUEL-3).
+@with_config(_STRICT)
+class CaravanasPhaseSettlers(TypedDict):
+    type: Literal["settlers"]
+    # The roll of this turn.
+    dice: Dice
+
+
+# What a game of Caravanas waits for, beyond the phases of the base game. Audience: `server`.
+CaravanasPhase = Annotated[
+    CaravanasPhaseBid
+    | CaravanasPhaseMarch
+    | CaravanasPhaseGift
+    | CaravanasPhaseSettlers,
+    Field(discriminator="type"),
+]
+
+# What a game of Caravanas waits for, as everyone sees it. Audience: `everyone`.
+CaravanasViewPhase = Annotated[
+    CaravanasViewPhaseBid
+    | CaravanasPhaseMarch
+    | CaravanasPhaseGift
+    | CaravanasPhaseSettlers,
+    Field(discriminator="type"),
+]
+
+
+# A phase of Caravanas. Audience: `server`.
+@with_config(_STRICT)
+class CaravanasPhases(TypedDict):
+    type: Literal["caravanas"]
+    # Which one.
+    phase: CaravanasPhase
+
+
+# A phase of Caravanas. Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasViewPhases(TypedDict):
+    type: Literal["caravanas"]
+    # Which one.
+    phase: CaravanasViewPhase
+
+
+# What a card from the supply was taken for.
+CaravanasGiftSource = Literal["gift", "favours", "coins"]
+
+
+# Bid for the way of the caravan: 0 to 5 cards (CF-LAN-2).
+@with_config(_STRICT)
+class CaravanasMovePlaceBid(TypedDict):
+    type: Literal["place_bid"]
+    # The cards, which stay in the hand until all have bid.
+    cards: ResourceCounts
+
+
+# Lead the caravan along an edge (CF-LAN-4).
+@with_config(_STRICT)
+class CaravanasMoveLeadCaravan(TypedDict):
+    type: Literal["lead_caravan"]
+    # An edge at its corner.
+    edge: Edge
+
+
+# End the march here (CF-LAN-6).
+@with_config(_STRICT)
+class CaravanasMoveCamp(TypedDict):
+    type: Literal["camp"]
+
+
+# Take one card from the supply (CF-GIFT-1).
+@with_config(_STRICT)
+class CaravanasMoveTakeGift(TypedDict):
+    type: Literal["take_gift"]
+    # Which card.
+    resource: Resource
+
+
+# Place a road of the free settlers (CF-DUEL-3).
+@with_config(_STRICT)
+class CaravanasMoveGrowRoad(TypedDict):
+    type: Literal["grow_road"]
+    # Where.
+    edge: Edge
+
+
+# Place a settlement of the free settlers (CF-DUEL-3).
+@with_config(_STRICT)
+class CaravanasMoveGrowSettlement(TypedDict):
+    type: Literal["grow_settlement"]
+    # Where.
+    corner: Corner
+
+
+# Spend 1 favour: the robber goes to the desert (CF-DUEL-5).
+@with_config(_STRICT)
+class CaravanasMoveBanishRobber(TypedDict):
+    type: Literal["banish_robber"]
+
+
+# Spend 2 favours on a card from the supply (CF-DUEL-5).
+@with_config(_STRICT)
+class CaravanasMoveAskFavour(TypedDict):
+    type: Literal["ask_favour"]
+    # Which card.
+    resource: Resource
+
+
+# Sell a card at the fair (CF-FAIR-2).
+@with_config(_STRICT)
+class CaravanasMoveSell(TypedDict):
+    type: Literal["sell"]
+    # Which card.
+    resource: Resource
+
+
+# Buy a card at the fair (CF-FAIR-2).
+@with_config(_STRICT)
+class CaravanasMoveBuy(TypedDict):
+    type: Literal["buy"]
+    # Which card.
+    resource: Resource
+
+
+# Buy a charter (CF-FAIR-6).
+@with_config(_STRICT)
+class CaravanasMoveBuyCharter(TypedDict):
+    type: Literal["buy_charter"]
+
+
+# Build a bridge (CF-MILL-2).
+@with_config(_STRICT)
+class CaravanasMoveBuildBridge(TypedDict):
+    type: Literal["build_bridge"]
+    # Where.
+    edge: Edge
+
+
+# Build a mill (CF-MILL-3).
+@with_config(_STRICT)
+class CaravanasMoveBuildMill(TypedDict):
+    type: Literal["build_mill"]
+    # Where.
+    corner: Corner
+
+
+# Recruit a rider (CF-FIRE-4).
+@with_config(_STRICT)
+class CaravanasMoveRecruit(TypedDict):
+    type: Literal["recruit"]
+    # Where.
+    edge: Edge
+
+
+# Ride along up to 3 edges (CF-FIRE-5).
+@with_config(_STRICT)
+class CaravanasMoveRide(TypedDict):
+    type: Literal["ride"]
+    # Where the rider is.
+    origin: Edge
+    # Where it goes.
+    target: Edge
+
+
+# Load an open order (CF-SHOP-6).
+@with_config(_STRICT)
+class CaravanasMoveLoadOrder(TypedDict):
+    type: Literal["load_order"]
+    # Which one.
+    order: CaravanasOrder
+
+
+# Drive the wagon along an edge (CF-SHOP-4).
+@with_config(_STRICT)
+class CaravanasMoveDrive(TypedDict):
+    type: Literal["drive"]
+    # An edge at its corner.
+    edge: Edge
+
+
+# Raise the wagon one level (CF-SHOP-8).
+@with_config(_STRICT)
+class CaravanasMoveRaiseWagon(TypedDict):
+    type: Literal["raise_wagon"]
+
+
+# Pave an own road (CF-SHOP-8).
+@with_config(_STRICT)
+class CaravanasMovePave(TypedDict):
+    type: Literal["pave"]
+    # Where.
+    edge: Edge
+
+
+# Buy a card with 4 coins (CF-SHOP-8).
+@with_config(_STRICT)
+class CaravanasMoveBuyWithCoins(TypedDict):
+    type: Literal["buy_with_coins"]
+    # Which card.
+    resource: Resource
+
+
+# Every move that Caravanas adds.
+CaravanasMove = Annotated[
+    CaravanasMovePlaceBid
+    | CaravanasMoveLeadCaravan
+    | CaravanasMoveCamp
+    | CaravanasMoveTakeGift
+    | CaravanasMoveGrowRoad
+    | CaravanasMoveGrowSettlement
+    | CaravanasMoveBanishRobber
+    | CaravanasMoveAskFavour
+    | CaravanasMoveSell
+    | CaravanasMoveBuy
+    | CaravanasMoveBuyCharter
+    | CaravanasMoveBuildBridge
+    | CaravanasMoveBuildMill
+    | CaravanasMoveRecruit
+    | CaravanasMoveRide
+    | CaravanasMoveLoadOrder
+    | CaravanasMoveDrive
+    | CaravanasMoveRaiseWagon
+    | CaravanasMovePave
+    | CaravanasMoveBuyWithCoins,
+    Field(discriminator="type"),
+]
+
+
+# A move of Caravanas.
+@with_config(_STRICT)
+class CaravanasMoves(TypedDict):
+    type: Literal["caravanas"]
+    # Which one.
+    move: CaravanasMove
+
+
+# A number of something for one seat. Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasSeatCount(TypedDict):
+    # Who.
+    seat: Seat
+    # How many.
+    count: Annotated[int, Field(ge=0, le=1000)]
+
+
+# A card of the chronicles took the place of the dice (CF-CHR-1). `dice_rolled` follows.
+# Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventChronicleDrawn(TypedDict):
+    type: Literal["chronicle_drawn"]
+    # Its event, or null.
+    event: ChronicleEvent | None
+    # Whether the deck was shuffled for it (CF-CHR-2).
+    shuffled: bool
+
+
+# Cards received by one player.
+@with_config(_STRICT)
+class Gain(TypedDict):
+    # Who received them.
+    seat: Seat
+    # What they received.
+    cards: SomeResources
+
+
+# An event of the chronicles gave cards (CF-CHR-3). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventCardsGranted(TypedDict):
+    type: Literal["cards_granted"]
+    # What each one received, in ascending order of seat.
+    gains: Annotated[list[Gain], Field(min_length=0, max_length=6)]
+
+
+# The robber went to the desert (CF-CHR-3, CF-DUEL-5). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventRobberBanished(TypedDict):
+    type: Literal["robber_banished"]
+    # Who spent a favour for it, or null for an amnesty.
+    seat: Seat | None
+    # Where it was.
+    origin: Hex
+    # Where it is.
+    hex: Hex
+
+
+# A seat took a gift, or a card for favours or coins (CF-GIFT-1, CF-DUEL-5, CF-SHOP-8).
+# Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventGiftTaken(TypedDict):
+    type: Literal["gift_taken"]
+    # Who.
+    seat: Seat
+    # Which card.
+    resource: Resource
+    # What for.
+    source: CaravanasGiftSource
+
+
+# A player who is behind received favours (CF-DUEL-4). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventFavoursGained(TypedDict):
+    type: Literal["favours_gained"]
+    # Who.
+    seat: Seat
+    # How many.
+    count: Annotated[int, Field(ge=1, le=2)]
+
+
+# The free settlers have one road more (CF-DUEL-3). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventSettlersRoad(TypedDict):
+    type: Literal["settlers_road"]
+    # Who.
+    seat: Seat
+    # Where.
+    edge: Edge
+
+
+# The free settlers have one settlement more (CF-DUEL-3). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventSettlersSettlement(TypedDict):
+    type: Literal["settlers_settlement"]
+    # Who.
+    seat: Seat
+    # Where.
+    corner: Corner
+
+
+# The fair went on (CF-FAIR-5). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventFairMoved(TypedDict):
+    type: Literal["fair_moved"]
+    # Where it is now.
+    hex: Hex
+    # Coins earned. In ascending order of seat, without those with none.
+    coins: Annotated[list[CaravanasSeatCount], Field(min_length=0, max_length=6)]
+
+
+# A card was sold (CF-FAIR-2). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventCardSold(TypedDict):
+    type: Literal["card_sold"]
+    # Who.
+    seat: Seat
+    # Which card.
+    resource: Resource
+    # Coins received.
+    coins: Annotated[int, Field(ge=0, le=5)]
+
+
+# A card was bought (CF-FAIR-2). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventCardBought(TypedDict):
+    type: Literal["card_bought"]
+    # Who.
+    seat: Seat
+    # Which card.
+    resource: Resource
+    # Coins paid.
+    coins: Annotated[int, Field(ge=1, le=6)]
+
+
+# A charter was bought (CF-FAIR-6). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventCharterBought(TypedDict):
+    type: Literal["charter_bought"]
+    # Who.
+    seat: Seat
+    # Coins paid.
+    coins: Annotated[int, Field(ge=1, le=100)]
+
+
+# A bridge was built (CF-MILL-2). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventBridgeBuilt(TypedDict):
+    type: Literal["bridge_built"]
+    # Who.
+    seat: Seat
+    # Where.
+    edge: Edge
+
+
+# A mill was built (CF-MILL-3). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventMillBuilt(TypedDict):
+    type: Literal["mill_built"]
+    # Who.
+    seat: Seat
+    # Where.
+    corner: Corner
+
+
+# `bridge_keeper` changed hands (CF-MILL-4). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventKeeperChanged(TypedDict):
+    type: Literal["keeper_changed"]
+    # Who held it, or null.
+    previous: Seat | None
+    # Who holds it now.
+    holder: Seat
+
+
+# A seat has bid. Nobody learns what until all have (CF-LAN-2). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventBidPlaced(TypedDict):
+    type: Literal["bid_placed"]
+    # Who.
+    seat: Seat
+
+
+# All have bid (CF-LAN-3). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventBidsOpened(TypedDict):
+    type: Literal["bids_opened"]
+    # How many cards each seat bid. Indexed by seat.
+    counts: Annotated[
+        list[Annotated[int, Field(ge=0, le=5)]], Field(min_length=3, max_length=6)
+    ]
+    # Who leads, or null if nobody bid a card.
+    guide: Seat | None
+    # What the guide paid. Everybody sees it.
+    paid: ResourceCounts
+
+
+# The caravan went along an edge (CF-LAN-5). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventCaravanLed(TypedDict):
+    type: Literal["caravan_led"]
+    # Who.
+    seat: Seat
+    # Which.
+    edge: Edge
+    # Where it is now.
+    corner: Corner
+    # Who received a lantern for the road, or null.
+    lantern: Seat | None
+
+
+# The march ended (CF-LAN-6). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventCaravanCamped(TypedDict):
+    type: Literal["caravan_camped"]
+    # Where.
+    corner: Corner
+    # Lanterns received. In ascending order of seat, without those with none.
+    lanterns: Annotated[list[CaravanasSeatCount], Field(min_length=0, max_length=6)]
+
+
+# A boat landed (CF-FIRE-1, CF-FIRE-2). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventRaiderLanded(TypedDict):
+    type: Literal["raider_landed"]
+    # Where.
+    hex: Hex
+    # How many are there now: 0 after a beacon went out or they sailed away.
+    raiders: Annotated[int, Field(ge=0, le=2)]
+    # Whose beacon went out, or null.
+    beacon: Seat | None
+    # The card each player lost, in ascending order of seat.
+    lost: Annotated[list[Gain], Field(min_length=0, max_length=6)]
+
+
+# A rider was recruited (CF-FIRE-4). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventRiderRecruited(TypedDict):
+    type: Literal["rider_recruited"]
+    # Who.
+    seat: Seat
+    # Where.
+    edge: Edge
+
+
+# A rider rode (CF-FIRE-5). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventRiderRode(TypedDict):
+    type: Literal["rider_rode"]
+    # Who.
+    seat: Seat
+    # Where it was.
+    origin: Edge
+    # Where it is.
+    target: Edge
+
+
+# A rider drove a raider off (CF-FIRE-6, CF-FIRE-7). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventRaiderDriven(TypedDict):
+    type: Literal["raider_driven"]
+    # Who.
+    seat: Seat
+    # Where.
+    hex: Hex
+    # How many are left.
+    raiders: Annotated[int, Field(ge=0, le=1)]
+    # The card received, or null.
+    resource: Resource | None
+    # Whether a beacon was lit.
+    beacon: bool
+
+
+# An order was loaded (CF-SHOP-6). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventOrderLoaded(TypedDict):
+    type: Literal["order_loaded"]
+    # Who.
+    seat: Seat
+    # Which one.
+    order: CaravanasOrder
+    # The order that opened in its place, or null.
+    opened: CaravanasOrder | None
+    # Whether the delivered orders were shuffled for it.
+    shuffled: bool
+
+
+# A wagon went along an edge (CF-SHOP-4). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventWagonDrove(TypedDict):
+    type: Literal["wagon_drove"]
+    # Who.
+    seat: Seat
+    # Which.
+    edge: Edge
+    # Where it is now.
+    corner: Corner
+
+
+# An order arrived (CF-SHOP-7). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventOrderDelivered(TypedDict):
+    type: Literal["order_delivered"]
+    # Who.
+    seat: Seat
+    # Which one.
+    order: CaravanasOrder
+    # Coins received.
+    coins: Annotated[int, Field(ge=0, le=20)]
+    # Whether it joined two workshops for the first time (CF-SHOP-7).
+    joined: bool
+    # Opponents who received a coin for their roads (CF-SHOP-5).
+    hosts: Annotated[list[Seat], Field(min_length=0, max_length=5)]
+
+
+# A wagon was raised (CF-SHOP-8). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventWagonRaised(TypedDict):
+    type: Literal["wagon_raised"]
+    # Who.
+    seat: Seat
+    # Its level now.
+    level: Annotated[int, Field(ge=2, le=3)]
+
+
+# A road was paved (CF-SHOP-8). Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEventRoadPaved(TypedDict):
+    type: Literal["road_paved"]
+    # Who.
+    seat: Seat
+    # Where.
+    edge: Edge
+
+
+# Every event that Caravanas adds. Audience: `everyone`.
+CaravanasEvent = Annotated[
+    CaravanasEventChronicleDrawn
+    | CaravanasEventCardsGranted
+    | CaravanasEventRobberBanished
+    | CaravanasEventGiftTaken
+    | CaravanasEventFavoursGained
+    | CaravanasEventSettlersRoad
+    | CaravanasEventSettlersSettlement
+    | CaravanasEventFairMoved
+    | CaravanasEventCardSold
+    | CaravanasEventCardBought
+    | CaravanasEventCharterBought
+    | CaravanasEventBridgeBuilt
+    | CaravanasEventMillBuilt
+    | CaravanasEventKeeperChanged
+    | CaravanasEventBidPlaced
+    | CaravanasEventBidsOpened
+    | CaravanasEventCaravanLed
+    | CaravanasEventCaravanCamped
+    | CaravanasEventRaiderLanded
+    | CaravanasEventRiderRecruited
+    | CaravanasEventRiderRode
+    | CaravanasEventRaiderDriven
+    | CaravanasEventOrderLoaded
+    | CaravanasEventWagonDrove
+    | CaravanasEventOrderDelivered
+    | CaravanasEventWagonRaised
+    | CaravanasEventRoadPaved,
+    Field(discriminator="type"),
+]
+
+
+# An event of Caravanas. Audience: `everyone`.
+@with_config(_STRICT)
+class CaravanasEvents(TypedDict):
+    type: Literal["caravanas"]
+    # What happened.
+    event: CaravanasEvent
+
+
 # Which expansion a game uses, with the options of that expansion. A game has one or none
 # (O-EXP-1).
-ExpansionChoice = MareasChoice
+ExpansionChoice = Annotated[MareasChoice | CaravanasChoice, Field(discriminator="type")]
 
 # Secret random bytes as lower case hex: 192 for 3 or 4 players, 416 for 5 or 6 (O-RAND-1,
 # O-RAND-3, O-BIG-3). Extra bytes are ignored (O-RAND-6). An expansion may need more (O-EXP-5).
@@ -439,10 +1391,13 @@ class MareasPhases(TypedDict):
 
 
 # A phase that belongs to an expansion, in the state. Audience: `server`.
-ExpansionPhase = MareasPhases
+ExpansionPhase = Annotated[MareasPhases | CaravanasPhases, Field(discriminator="type")]
 
 # A phase that belongs to an expansion, in a view. Audience: `everyone`.
-ExpansionViewPhase = MareasPhases
+ExpansionViewPhase = Annotated[
+    MareasPhases | CaravanasViewPhases,
+    Field(discriminator="type"),
+]
 
 
 # A discard that is still owed.
@@ -643,7 +1598,7 @@ class ViewPhaseFinished(TypedDict):
     # The winner (R-WIN-2).
     winner: Seat
     # Every player, in ascending order of seat (O-VIEW-7).
-    results: Annotated[list[PlayerResult], Field(min_length=3, max_length=6)]
+    results: Annotated[list[PlayerResult], Field(min_length=2, max_length=6)]
 
 
 # The phase in the state. Each one carries only its own data (rules.md section 14). Audience:
@@ -714,10 +1669,10 @@ class MareasView(TypedDict):
 
 
 # The part of the state that belongs to the expansion. Audience: `server`.
-ExpansionState = MareasState
+ExpansionState = Annotated[MareasState | CaravanasState, Field(discriminator="type")]
 
 # The part of the view that belongs to the expansion. Audience: `everyone`.
-ExpansionView = MareasView
+ExpansionView = Annotated[MareasView | CaravanasView, Field(discriminator="type")]
 
 
 # The whole game. It holds hidden cards and the deck: it never leaves the server. Send `View`
@@ -737,7 +1692,7 @@ class State(TypedDict):
     # Indexed by edge number: the owner of the road, or null (R-BLD-3).
     roads: Annotated[list[Seat | None], Field(min_length=72, max_length=254)]
     # Indexed by seat; as many as `config.colours`.
-    players: Annotated[list[PlayerState], Field(min_length=3, max_length=6)]
+    players: Annotated[list[PlayerState], Field(min_length=2, max_length=6)]
     # Cards left in the supply (R-COMP-5).
     supply: SupplyCounts
     # The development deck.
@@ -817,7 +1772,7 @@ class PublicView(TypedDict):
     # Indexed by edge number: the owner of the road, or null (R-BLD-3).
     roads: Annotated[list[Seat | None], Field(min_length=72, max_length=254)]
     # Indexed by seat.
-    players: Annotated[list[PublicPlayer], Field(min_length=3, max_length=6)]
+    players: Annotated[list[PublicPlayer], Field(min_length=2, max_length=6)]
     # Never exact numbers (R-INFO-4).
     supply: SupplyLevels
     # Cards left in the deck, whose order nobody may see (R-INFO-2).
@@ -1134,7 +2089,7 @@ class MareasMoves(TypedDict):
 
 
 # A move that belongs to an expansion.
-ExpansionMove = MareasMoves
+ExpansionMove = Annotated[MareasMoves | CaravanasMoves, Field(discriminator="type")]
 
 
 # A move of the expansion of this game (O-EXP-3). In a game without that expansion it is
@@ -1220,15 +2175,6 @@ class EventDiceRolled(TypedDict):
     # The active player.
     seat: Seat
     dice: Dice
-
-
-# Cards received by one player.
-@with_config(_STRICT)
-class Gain(TypedDict):
-    # Who received them.
-    seat: Seat
-    # What they received.
-    cards: SomeResources
 
 
 # A resource the supply could not pay in full (R-PROD-5, R-PROD-6).
@@ -1558,7 +2504,7 @@ class MareasEvents(TypedDict):
 
 
 # An event that belongs to an expansion, for everyone. Audience: `everyone`.
-ExpansionEvent = MareasEvents
+ExpansionEvent = Annotated[MareasEvents | CaravanasEvents, Field(discriminator="type")]
 
 
 # Something of the expansion happened (O-EXP-3). Audience: `everyone`.
@@ -1576,7 +2522,7 @@ class EventGameFinished(TypedDict):
     # The winner.
     winner: Seat
     # Every player, in ascending order of seat (O-VIEW-7).
-    results: Annotated[list[PlayerResult], Field(min_length=3, max_length=6)]
+    results: Annotated[list[PlayerResult], Field(min_length=2, max_length=6)]
 
 
 # Every event that a spectator may receive. No variant can hold a hidden card. Audience:
@@ -1845,7 +2791,7 @@ class ApplyOk(TypedDict):
     # One per seat, ascending, then one for spectators. Send each only to the audience it names.
     # There is no unredacted list. All have the same length, and the same item describes the
     # same thing.
-    deliveries: Annotated[list[Delivery], Field(min_length=4, max_length=7)]
+    deliveries: Annotated[list[Delivery], Field(min_length=3, max_length=7)]
 
 
 # engine_view succeeded. Audience: `seat`.

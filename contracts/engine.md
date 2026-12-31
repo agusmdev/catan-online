@@ -74,6 +74,8 @@ The moves of Mareas go through the same codes in the same order:
 | `not_enough_cards` | `build_ship` | R-MAR-10 |
 | `supply_empty` | `choose_good` | R-MAR-22 |
 
+The moves of Caravanas do too: [caravanas.md](caravanas.md), section 16.
+
 ## Events
 
 Each accepted move gives these events, in this order. "?" means only if it happened. After any of them, `game_finished` comes last if R-WIN-2 holds. No event tells that offers closed by O-TRADE-7: the view shows it.
@@ -102,6 +104,8 @@ Each accepted move gives these events, in this order. "?" means only if it happe
 | `end_turn` | `turn_started` with the new number, also for the second part of a paired turn (R-BIG-8); `game_finished` follows it when R-WIN-5 applies |
 
 Mareas: `build_ship` gives `ship_built`, and `choose_good` gives `good_chosen`. Both are of the type `expansion`. After `resources_produced` no event tells that a fair owes cards: the phase in the view shows it.
+
+Caravanas: [caravanas.md](caravanas.md), section 17.
 
 ## Impossible states
 

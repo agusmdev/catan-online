@@ -1,0 +1,330 @@
+/// The phases of Caravanas (contracts/caravanas.md, sections 10 and 11), explored like those of the base game: every
+/// state that a few small games can reach within a number of moves, and every move in each of them.
+///
+///     caravanas [MOVES]     how far to look. verify.sh uses the default
+///
+/// The table below is written from the contract, not from the engine. In every state each seat tries one move of every
+/// kind that the table forbids, and it must be refused; who must act must have a legal move and a legal default; and
+/// after each move the next phase must be one that the table allows.
+namespace phases.caravanas
+
+struct Broken { what: str }
+
+fn must(holds: bool, what: str) fails { Broken } {
+    if !holds { fail Broken { what: what.clone() } }
+}
+
+struct World {
+    name: str
+    root: engine.State
+    /// The rolls that are tried, as the numbers that chance gives.
+    dice: Vec<[u8; 2]>
+    /// The most edges and corners tried for one kind of move, so that the games stay small.
+    places: u64
+}
+
+const NONE: engine.CaravanasVariants = engine.CaravanasVariants { chronicles: false, gentle_robber: false, harbour_guild: false }
+
+/// A board without discs that matter: nobody has cards but those of the world, and the seats have two settlements each.
+fn table_of(scenario: engine.CaravanasScenario, seats: u64) -> engine.State {
+    let chance = engine.Chance.new(Vec.filled(704, 0))
+    let config = engine.Config { mode: .Variable, colours: [engine.COLOUR_ALL[i] for i in 0..seats] }
+    let state = engine.generation_with(config, .Some(.Caravanas { scenario, variants: NONE }), mut chance)
+    let corners: Vec<u8> = [28, 39, 25, 30, 47, 2]
+    if seats > 3 {
+        // Every fourth corner of the coast of the large board: no two are neighbours.
+        corners = [engine.LARGE_COAST_CORNERS[i * 3] for i in 0..seats * 2]
+    }
+    for seat in 0..seats.to_u8() {
+        for i in 0..2u64 { state.buildings[corners[seat.to_u64() * 2 + i]] = .Some(engine.Building { seat, piece: .Settlement }) }
+    }
+    state.phase = .Main { turn: engine.Turn { number: seats.to_u32(), first: 0, active: (seats - 1).to_u8(), development_played: false, bought: engine.NO_DEVELOPMENT }, dice: [5, 6], trade: engine.Trade.none() }
+    state
+}
+
+fn give(mut state: engine.State, seat: u8, cards: [u8; 5]) { state.receive(seat, engine.ResourceCounts { by: cards }) }
+
+fn worlds() -> Vec<World> {
+    // Turn 4 of three players starts a round: everybody bids.
+    let lanterns = table_of(.Lanterns, 3)
+    give(mut lanterns, 0, [2, 0, 0, 0, 0])
+    give(mut lanterns, 1, [1, 0, 0, 1, 0])
+    let duel = table_of(.Duel, 2)
+    // The same with an open hand on the wheel: gifts come before the settlers. Seat 1 trails, and a 4 has come already.
+    let generous = duel.clone()
+    generous.buildings[28] = .Some(engine.Building { seat: 0, piece: .City })
+    let after: Vec<[u8; 2]> = []
+    for a in 1..7u8 {
+        for b in 1..7u8 {
+            if [a, b] != [1u8, 3] && [a, b] != [2u8, 2] && [a, b] != [5u8, 6] { after.push([a, b]) }
+        }
+    }
+    let deck: Vec<[u8; 2]> = [[2, 2], [5, 6]]
+    for one in after { deck.push(one) }
+    if generous.caravanas() is .Some(part) {
+        let changed = part
+        changed.variants = engine.CaravanasVariants { chronicles: true, ..NONE }
+        changed.chronicles = .Some(engine.ChronicleBook { deck, drawn: [[1, 3]], next: .OpenHand })
+        generous.set_caravanas(changed)
+    }
+    // Five players: the partner has a part without a roll, and no phase of the expansion comes in it.
+    let paired = table_of(.Lanterns, 5)
+    paired.phase = .Main { turn: engine.Turn { number: 10, first: 0, active: 2, development_played: false, bought: engine.NO_DEVELOPMENT }, dice: [5, 6], trade: engine.Trade.none() }
+    give(mut paired, 3, [1, 0, 0, 0, 0])
+    // A lake with two buildings, and three cards in the whole supply: gifts run out.
+    let lake = table_of(.RiverMills, 3)
+    for corner in [0u8, 12] { lake.buildings[corner] = .None }
+    let shore = [one for one in engine.hex_corners(.Small, engine.caravanas_desert(lake.board))]
+    lake.buildings[shore[0]] = .Some(engine.Building { seat: 0, piece: .Settlement })
+    lake.buildings[shore[2]] = .Some(engine.Building { seat: 1, piece: .City })
+    lake.robber = if engine.caravanas_desert(lake.board) == 9 { 8 } else { 9 }
+    let rest = lake.supply
+    rest.by[0] -= 1
+    rest.by[4] -= 1
+    lake.players[2].resources = rest
+    lake.supply = engine.ResourceCounts { by: [1, 0, 0, 0, 1] }
+    let coast = table_of(.CoastFires, 3)
+    give(mut coast, 0, [0, 0, 1, 0, 1])
+    let workshops = table_of(.Workshops, 3)
+    if workshops.caravanas() is .Some(part) && part.table is .Workshops { coins, wagons, open, closed, paved } {
+        let ready = wagons.clone()
+        for seat in 0..3u64 { ready[seat].corner = .Some(28) }
+        workshops.set_table(.Workshops { coins: coins.clone(), wagons: ready, open: open.clone(), closed: closed.clone(), paved: paved.clone() })
+    }
+    let fair = table_of(.Fair, 3)
+    give(mut fair, 0, [1, 0, 0, 0, 0])
+    [
+        World { name: "lanterns", root: lanterns, dice: [[4, 5]], places: 80 }
+        World { name: "duel", root: duel, dice: [[4, 5], [0, 0]], places: 4 }
+        World { name: "open hand", root: generous, dice: [[0, 0]], places: 3 }
+        World { name: "paired", root: paired, dice: [[4, 5]], places: 80 }
+        World { name: "lake", root: lake, dice: [[4, 5], [0, 0]], places: 2 }
+        World { name: "coast", root: coast, dice: [[4, 5], [0, 1]], places: 4 }
+        World { name: "workshops", root: workshops, dice: [[4, 5]], places: 4 }
+        World { name: "fair", root: fair, dice: [[4, 5]], places: 2 }
+    ]
+}
+
+// ---- The table of section 10 ----
+
+@derive(Copy, Eq)
+enum Kind { Bid, Lead, Camp, Gift, GrowRoad, GrowSettlement, Main, Roll, EndTurn, Trade }
+
+fn kind_of(m: engine.Move) -> Kind {
+    match m {
+        .RollDice => .Roll
+        .EndTurn => .EndTurn
+        .Expansion { move_ } => {
+            let .Caravanas { move_: one } = move_ else { return .Main }
+            match one {
+                .PlaceBid { .. } => .Bid
+                .LeadCaravan { .. } => .Lead
+                .Camp => .Camp
+                .TakeGift { .. } => .Gift
+                .GrowRoad { .. } => .GrowRoad
+                .GrowSettlement { .. } => .GrowSettlement
+                _ => .Main
+            }
+        }
+        _ => .Trade
+    }
+}
+
+/// Whether the seat may make a move of this kind at all, by the columns "who may act" and "legal moves".
+fn allows(state: engine.State, seat: u8, kind: Kind) -> bool {
+    match state.phase {
+        .Roll { turn } => kind == .Roll && turn.active == seat
+        .Main { turn, .. } => (kind is .Main | .EndTurn | .Trade) && turn.active == seat
+        .Expansion { turn, phase: outer } => {
+            let .Caravanas { phase } = outer else { return false }
+            match phase {
+                .Bid { bids } => kind == .Bid && bids[seat].cards.is_none()
+                .March { guide, used, .. } => guide == seat && (kind == .Lead || (kind == .Camp && !used.is_empty()))
+                .Gift { owed, .. } => {
+                    for one in owed {
+                        if one.seat == seat { return kind == .Gift }
+                    }
+                    false
+                }
+                .Settlers { .. } => turn.active == seat && (kind is .GrowRoad | .GrowSettlement)
+            }
+        }
+        _ => false
+    }
+}
+
+fn name_of(phase: engine.Phase) -> str {
+    match phase {
+        .Roll { .. } => "roll"
+        .Main { .. } => "main"
+        .Finished { .. } => "finished"
+        .Expansion { phase: outer, .. } => {
+            let .Caravanas { phase: one } = outer else { return "another" }
+            match one {
+                .Bid { .. } => "bid"
+                .March { .. } => "march"
+                .Gift { .. } => "gift"
+                .Settlers { .. } => "settlers"
+            }
+        }
+        _ => "another"
+    }
+}
+
+/// The column "next phase". `more` says that somebody still has something to do in this phase.
+fn next_fits(before: engine.State, kind: Kind, after: engine.State) -> bool {
+    let from = name_of(before.phase)
+    let to = name_of(after.phase)
+    if to == "finished" { return true }
+    if kind == .EndTurn {
+        let .Some(turn) = after.phase.turn() else { return false }
+        let round = turn.active == turn.first
+        // With five and six, every second part is the partner's, who does not roll (R-BIG-9).
+        if after.players.len() > 4 && turn.number % 2 == 0 { return to == "main" }
+        return to == if round && scenario_of(after) == .Lanterns { "bid" } else { "roll" }
+    }
+    if from == "roll" { return to == "main" || (to == "gift" && (scenario_of(after) == .RiverMills || has_open_hand(after))) || (to == "settlers" && scenario_of(after) == .Duel) }
+    if from == "bid" {
+        if waiting(before).len() > 1 { return to == "bid" }
+        return to == "march" || to == "roll"
+    }
+    if from == "march" { return if kind == .Camp { to == "roll" } else { to == "march" || to == "roll" } }
+    if from == "gift" { return if after.supply.is_empty() || waiting(after).is_empty() { to == "main" || (to == "settlers" && scenario_of(after) == .Duel) } else { to == "gift" } }
+    if from == "settlers" { return to == "main" }
+    to == from
+}
+
+fn scenario_of(state: engine.State) -> engine.CaravanasScenario { if state.caravanas() is .Some(part) { part.table.scenario() } else { .OpenRoad } }
+
+fn has_open_hand(state: engine.State) -> bool { state.caravanas() is .Some(part) && part.event == .Some(.OpenHand) }
+
+fn waiting(state: engine.State) -> Vec<u8> { [seat for seat in 0..state.players.len().to_u8() if allows(state, seat, .Bid) || allows(state, seat, .Gift)] }
+
+/// One move of each kind of the expansion, and the roll and the end of a turn.
+fn samples() -> Vec<engine.Move> {
+    let own: Vec<engine.CaravanasMove> = [
+        .PlaceBid(engine.NO_CARDS), .LeadCaravan(0), .Camp, .TakeGift(.Wood), .GrowRoad(0), .GrowSettlement(0), .BanishRobber, .AskFavour(.Wood), .Sell(.Wood), .Buy(.Wood), .BuyCharter
+        .BuildBridge(20), .BuildMill(13), .Recruit(0), .Ride { origin: 0, target: 1 }, .LoadOrder(engine.CaravanasOrder { origin: 0, destination: 1 }), .Drive(0), .RaiseWagon, .Pave(0), .BuyWithCoins(.Wood)
+    ]
+    let all: Vec<engine.Move> = [.Expansion(.Caravanas(one)) for one in own]
+    all.push(.RollDice)
+    all.push(.EndTurn)
+    all
+}
+
+fn is_legal(state: engine.State, seat: u8, move_: engine.Move) -> bool { engine.bot_is_legal(engine.views_seat(state, seat), move_) }
+
+/// The state without what only counts up, so that the same place in the game is found again.
+fn key_of(state: engine.State) -> str {
+    let w = std.bytes.Bytes.with_capacity(6000)
+    state.write(mut w)
+    w.to_str() ?? ""
+}
+
+struct Seen { states: u64, moves: u64, phases: Vec<str> }
+
+fn look(world: World, state: engine.State, all: Vec<engine.Move>) -> Vec<engine.Move> fails { Broken } {
+    must(engine.state_is_sound(state), "${world.name}: a state that the engine would refuse, in ${name_of(state.phase)}")?
+    let over = state.phase is .Finished { .. }
+    must(over || !engine.views_public(state).must_act.is_empty(), "${world.name}: nobody must act in ${name_of(state.phase)}")?
+    for seat in 0..state.players.len().to_u8() {
+        for one in all {
+            if !allows(state, seat, kind_of(one)) { must(!is_legal(state, seat, one), "${world.name}: seat $seat may do something else in ${name_of(state.phase)}")? }
+        }
+        let waits = engine.views_public(state).must_act.contains(seat)
+        let legal = engine.legal_moves(engine.views_seat(state, seat))
+        must(waits == legal.default.is_some(), "O-TIME-3: ${world.name}: a default in ${name_of(state.phase)}")?
+        if legal.default is .Some(one) { must(is_legal(state, seat, one) && allows(state, seat, kind_of(one)), "O-TIME-4: ${world.name}: an illegal default in ${name_of(state.phase)}")? }
+        for one in legal.moves { must(kind_of(one) == .Trade || allows(state, seat, kind_of(one)), "${world.name}: a move of the list that the table forbids in ${name_of(state.phase)}")? }
+    }
+    []
+}
+
+/// The moves tried from here: all kinds, with at most `places` of each.
+fn tries(world: World, state: engine.State) -> Vec<(u8, engine.Move)> {
+    let list: Vec<(u8, engine.Move)> = []
+    for seat in engine.views_public(state).must_act {
+        let last: Option<Kind> = .None
+        let count: u64 = 0
+        for one in engine.legal_moves(engine.views_seat(state, seat)).moves {
+            let kind = kind_of(one)
+            if kind == .Trade { continue }
+            count = if last == .Some(kind) { count + 1 } else { 1 }
+            last = .Some(kind)
+            if count <= world.places || kind == .Bid || kind == .Main { list.push((seat, one)) }
+        }
+    }
+    list
+}
+
+fn explore(world: World, most_moves: u64) -> Seen fails { Broken } {
+    let seen = Seen { states: 1, moves: 0, phases: [] }
+    let known: Map<str, bool> = Map.new<str, bool>()
+    known.insert(key_of(world.root), true)
+    let front: Vec<engine.State> = [world.root.clone()]
+    let all = samples()
+    for _depth in 0..most_moves {
+        let next: Vec<engine.State> = []
+        for state in front {
+            let _ = look(world, state, all)?
+            if !seen.phases.contains(name_of(state.phase)) { seen.phases.push(name_of(state.phase)) }
+            for one in tries(world, state) {
+                // Only a roll uses chance here.
+                for n in 0..if one.1 == .RollDice { world.dice.len() } else { 1u64 } {
+                    let roll = world.dice[n]
+                    let bytes: Vec<u8> = Vec.filled(160, 0)
+                    bytes[3] = roll[0]
+                    bytes[7] = roll[1]
+                    let s = engine.Step { state: state.clone(), seat: one.0, chance: engine.Chance.new(bytes), log: engine.Log.new() }
+                    s.run(one.1)
+                    seen.moves += 1
+                    must(next_fits(state, kind_of(one.1), s.state), "${world.name}: from ${name_of(state.phase)} to ${name_of(s.state.phase)}")?
+                    let key = key_of(s.state)
+                    if known.lookup(key) is .Some(_) { continue }
+                    known.insert(key, true)
+                    seen.states += 1
+                    next.push(s.state.clone())
+                }
+            }
+        }
+        front = next
+    }
+    for state in front { let _ = look(world, state, all)? }
+    seen
+}
+
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let most: u64 = if args.len() > 0 { std.num.parse_u64(args[0]) ?? 8 } else { 8 }
+        let phases: Vec<str> = []
+        let states: u64 = 0
+        let moves: u64 = 0
+        for world in worlds() {
+            try {
+                let seen = explore(world, most)?
+                states += seen.states
+                moves += seen.moves
+                for one in seen.phases {
+                    if !phases.contains(one) { phases.push(one.clone()) }
+                }
+                std.sys.Stdio.write_out("${world.name}: ${seen.states} states, ${seen.moves} moves\n")?
+            } catch {
+                Broken { what } => {
+                    std.sys.Stdio.write_out("BROKEN $what\n")?
+                    return 1
+                }
+                std.sys.IoError { path, kind } => fail std.sys.IoError { path, kind }
+            }
+        }
+        // No promise may be empty.
+        for one in ["roll", "main", "bid", "march", "gift", "settlers"] {
+            if !phases.contains(one) {
+                std.sys.Stdio.write_out("BROKEN no game reaches $one\n")?
+                return 1
+            }
+        }
+        std.sys.Stdio.write_out("phases of Caravanas: $states states and $moves moves, every promise holds\n")?
+        0
+    }
+}

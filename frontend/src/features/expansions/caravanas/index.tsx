@@ -1,0 +1,49 @@
+import { SheetIcon } from '@/features/game/hand/art'
+import { t } from '@/i18n/es'
+import { actor, sentence } from './sentence'
+import { PhaseButtons } from './PhaseButtons'
+import { RoomOptions } from './RoomOptions'
+import type { Expansion } from '../parts'
+
+const text = t.caravanas
+
+/** Trade, transport and the border (contracts/caravanas.md). */
+export const caravanas: Expansion<'caravanas'> = {
+  isComplete: false,
+  name: text.name,
+  about: text.about,
+  start: {
+    type: 'caravanas',
+    scenario: 'fair',
+    variants: { chronicles: false, gentle_robber: false, harbour_guild: false },
+  },
+  RoomOptions,
+  summary: ({ scenario }) => text.scenarios[scenario].name,
+  prompt({ phase }, { names, me, view }) {
+    const prompt = text.prompt
+    switch (phase.type) {
+      case 'bid': {
+        const waiting = phase.bids.filter(({ placed }) => !placed).map(({ seat }) => seat)
+        return {
+          own: me !== null && !waiting.includes(me) ? prompt.bid.waiting : prompt.bid.own,
+          other: prompt.bid.other(waiting.map(seat => names[seat])),
+        }
+      }
+      case 'march':
+        return { own: prompt.march.own(phase.steps), other: prompt.march.other(names[phase.guide]) }
+      case 'gift': {
+        const own = phase.owed.find(({ seat }) => seat === me)
+        return {
+          own: prompt.gift.own(own?.count ?? 0),
+          other: prompt.gift.other(phase.owed.map(({ seat }) => names[seat])),
+        }
+      }
+      case 'settlers':
+        return { own: prompt.settlers.own, other: prompt.settlers.other(names[view.must_act[0]]) }
+    }
+  },
+  sentence: ({ event }, who) => sentence(event, who),
+  actor: ({ event }) => actor(event),
+  EventIcon: () => <SheetIcon name="trade" />,
+  Buttons: PhaseButtons,
+}

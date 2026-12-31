@@ -28,6 +28,9 @@ pub fn generation_with(config: Config, choice: Option<ExpansionChoice>, mut chan
     for _corner in 0..corners_on(frame) { buildings.push(.None) }
     let roads: Vec<Option<u8>> = []
     for _edge in 0..edges_on(frame) { roads.push(.None) }
+    if setup is .Some(ready) {
+        for corner in ready.neutral { buildings[corner] = .Some(Building { seat: config.colours.len().to_u8(), piece: .Settlement }) }
+    }
     let players: Vec<PlayerState> = []
     let round: Vec<FirstPlayerRoll> = []
     for seat in 0..config.colours.len().to_u8() {
@@ -149,7 +152,7 @@ pub fn generation_lay_discs(terrains: [Option<ResourceTerrain>; 19], start: u64)
 }
 
 /// Frame, terrain, then the start of the discs (O-RAND-3).
-priv fn generation_variable_board(mut chance: Chance) -> Board {
+pub fn generation_variable_board(mut chance: Chance) -> Board {
     let pieces: [u8; 6] = [0, 1, 2, 3, 4, 5]
     chance.shuffle(mut pieces)
     let terrains: [Option<ResourceTerrain>; 19] = [
@@ -168,7 +171,7 @@ const GENERATION_LARGE_TERRAINS: [u8; 5] = [6, 5, 6, 6, 5]
 const GENERATION_LARGE_DISCS: [u8; 13] = [0, 0, 2, 3, 3, 3, 3, 0, 3, 3, 3, 3, 2]
 
 /// Terrains, discs and ports, each shuffled, in the order of O-BIG-3.
-priv fn generation_large_board(mut chance: Chance) -> Board {
+pub fn generation_large_board(mut chance: Chance) -> Board {
     let terrains: [Option<ResourceTerrain>; 30] = [.None; 30]
     let filled: u64 = 0
     // The contract lists pasture and fields before hills.

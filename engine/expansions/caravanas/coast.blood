@@ -1,0 +1,186 @@
+/// Fuegos en la costa (CF-FIRE): boats bring raiders, riders drive them off and light beacons.
+namespace engine
+
+const COAST_RIDERS: u8 = 3
+/// How far a rider goes across country, and along roads.
+const COAST_REACH: u8 = 2
+const COAST_REACH_ROADS: u8 = 5
+/// Raiders that stay on a hex. The next boat takes them home.
+const COAST_MOST_RAIDERS: u8 = 2
+pub const COAST_COST_RIDER: ResourceCounts = ResourceCounts { by: [0, 0, 1, 0, 1] }
+
+/// Whether the hex has a side to the sea.
+pub fn coast_is_coastal(hexes: u64, hex: u8) -> bool {
+    let frame = frame_of(hexes)
+    for edge in hex_edges(frame, hex) {
+        if edge_hexes(frame, edge).len() == 1 { return true }
+    }
+    false
+}
+
+/// Beacons of a seat, a point each (CF-FIRE-7).
+pub fn coast_beacons(beacons: [Option<u8>], seat: u8) -> u32 {
+    let count: u32 = 0
+    for one in beacons {
+        if one == .Some(seat) { count += 1 }
+    }
+    count
+}
+
+/// Every rider can ride again (CF-FIRE-5).
+pub fn coast_turn_started(mut s: Step) {
+    let .Some(part) = s.state.caravanas() else { return }
+    let .CoastFires { raiders, beacons, riders } = part.table else { return }
+    let fresh = [CaravanasRider { edge: one.edge, seat: one.seat, rode: false } for one in riders]
+    s.state.set_table(.CoastFires { raiders: raiders.clone(), beacons: beacons.clone(), riders: fresh })
+}
+
+/// A boat lands, if the roll brings one (CF-FIRE-1, CF-FIRE-2).
+pub fn coast_landing(mut s: Step, total: u8) {
+    if total > 4 && total < 10 { return }
+    let .Some(part) = s.state.caravanas() else { return }
+    let .CoastFires { raiders, beacons, riders } = part.table else { return }
+    let open: Vec<u8> = []
+    for hex in 0..raiders.len().to_u8() {
+        if s.state.board.hexes[hex] != .Desert && coast_is_coastal(raiders.len(), hex) { open.push(hex) }
+    }
+    let hex = open[s.chance.draw(open.len().to_u32())]
+    let there = raiders.clone()
+    let fires = beacons.clone()
+    let lost: Vec<Gain> = []
+    if fires[hex].is_some() {
+        fires[hex] = .None
+    } else if there[hex] == COAST_MOST_RAIDERS {
+        lost = coast_plunder(mut s, hex)
+        there[hex] = 0
+    } else {
+        there[hex] += 1
+    }
+    s.state.set_table(.CoastFires { raiders: there.clone(), beacons: fires, riders: riders.clone() })
+    s.tell_caravanas(.RaiderLanded { hex, raiders: there[hex], beacon: beacons[hex], lost })
+}
+
+/// Each player with a building there loses the card they hold most of (CF-FIRE-2).
+priv fn coast_plunder(mut s: Step, hex: u8) -> Vec<Gain> {
+    let here: Vec<u8> = []
+    for corner in hex_corners(frame_of(s.state.buildings.len()), hex) {
+        if s.state.buildings[corner] is .Some(building) && !here.contains(building.seat) { here.push(building.seat) }
+    }
+    here.sort()
+    let lost: Vec<Gain> = []
+    for seat in here {
+        let hand = s.state.players[seat].resources
+        if hand.is_empty() { continue }
+        let most: Resource = .Wood
+        for resource in RESOURCE_ALL {
+            if hand.of(resource) > hand.of(most) { most = resource }
+        }
+        s.state.pay(seat, cards_of(most, 1))
+        lost.push(Gain { seat, cards: cards_of(most, 1) })
+    }
+    lost
+}
+
+/// Walks out from an edge, over every edge or only those with a road.
+priv fn coast_walk(roads: [Option<u8>], origin: u8, reach: u8, on_roads: bool, mut near: Vec<bool>) {
+    let frame = frame_of(roads.len())
+    let far: Vec<u8> = Vec.filled(roads.len(), 255)
+    far[origin] = 0
+    for step in 0..reach {
+        for edge in 0..roads.len().to_u8() {
+            if far[edge] != step { continue }
+            for next in edge_neighbours(frame, edge) {
+                if far[next] != 255 || (on_roads && roads[next].is_none()) { continue }
+                far[next] = step + 1
+                near[next] = true
+            }
+        }
+    }
+}
+
+/// The edges that a rider reaches from this one, itself not included (CF-FIRE-5).
+pub fn coast_reach(roads: [Option<u8>], origin: u8) -> Vec<bool> {
+    let near: Vec<bool> = Vec.filled(roads.len(), false)
+    coast_walk(roads, origin, COAST_REACH, false, mut near)
+    coast_walk(roads, origin, COAST_REACH_ROADS, true, mut near)
+    near
+}
+
+priv fn coast_rider_on(riders: [CaravanasRider], edge: u8) -> Option<CaravanasRider> {
+    for one in riders {
+        if one.edge == edge { return .Some(one) }
+    }
+    .None
+}
+
+pub fn coast_check(view: SeatView, table: CaravanasTable, move_: CaravanasMove) -> Option<Checks> {
+    let .CoastFires { riders, .. } = table else { return .None }
+    let edges = view.public.roads.len()
+    match move_ {
+        .Recruit { edge } => {
+            if edge >= edges { return .Some(Checks { malformed_move: .Some("O-MOVE-1") }) }
+            let own: u8 = 0
+            for one in riders {
+                if one.seat == view.seat { own += 1 }
+            }
+            let near = false
+            for corner in edge_corners(frame_of(edges), edge) {
+                if view.public.buildings[corner] is .Some(building) && building.seat == view.seat { near = true }
+            }
+            .Some(Checks {
+                nothing_left: broken(own >= COAST_RIDERS, "CF-FIRE-4")
+                illegal_target: broken(!near || coast_rider_on(riders, edge).is_some(), "CF-FIRE-4")
+                not_enough_cards: broken(!view.own.resources.holds(COAST_COST_RIDER), "CF-FIRE-4")
+            })
+        }
+        .Ride { origin, target } => {
+            if origin >= edges || target >= edges { return .Some(Checks { malformed_move: .Some("O-MOVE-1") }) }
+            let ready = coast_rider_on(riders, origin) is .Some(one) && one.seat == view.seat && !one.rode
+            .Some(Checks { illegal_target: broken(!ready || coast_rider_on(riders, target).is_some() || !coast_reach(view.public.roads, origin)[target], "CF-FIRE-5") })
+        }
+        _ => .None
+    }
+}
+
+/// Puts the riders in order. The one who arrives drives off a raider of each hex beside the edge (CF-FIRE-6, CF-FIRE-7).
+priv fn coast_arrive(mut s: Step, move riders: Vec<CaravanasRider>, edge: u8) {
+    let .Some(part) = s.state.caravanas() else { return }
+    let .CoastFires { raiders, beacons, .. } = part.table else { return }
+    riders.sort_by_key(|one| one.edge)
+    let there = raiders.clone()
+    let fires = beacons.clone()
+    s.state.set_table(.CoastFires { raiders: there.clone(), beacons: fires.clone(), riders: riders.clone() })
+    for hex in edge_hexes(frame_of(s.state.roads.len()), edge) {
+        if there[hex] == 0 { continue }
+        there[hex] -= 1
+        let lit = there[hex] == 0
+        if lit { fires[hex] = .Some(s.seat) }
+        let card: Option<Resource> = .None
+        if s.state.board.hexes[hex] is .Land { terrain, .. } && s.state.supply.of(terrain.resource()) > 0 {
+            card = .Some(terrain.resource())
+            s.state.receive(s.seat, cards_of(terrain.resource(), 1))
+        }
+        s.state.set_table(.CoastFires { raiders: there.clone(), beacons: fires.clone(), riders: riders.clone() })
+        s.tell_caravanas(.RaiderDriven { seat: s.seat, hex, raiders: there[hex], resource: card, beacon: lit })
+        if s.has_won() { return }
+    }
+}
+
+pub fn coast_recruit(mut s: Step, edge: u8) {
+    let .Some(part) = s.state.caravanas() else { return }
+    let .CoastFires { riders, .. } = part.table else { return }
+    s.state.pay(s.seat, COAST_COST_RIDER)
+    let after = riders.clone()
+    after.push(CaravanasRider { edge, seat: s.seat, rode: true })
+    s.tell_caravanas(.RiderRecruited { seat: s.seat, edge })
+    coast_arrive(mut s, after, edge)
+}
+
+pub fn coast_ride(mut s: Step, origin: u8, target: u8) {
+    let .Some(part) = s.state.caravanas() else { return }
+    let .CoastFires { riders, .. } = part.table else { return }
+    let after: Vec<CaravanasRider> = [one for one in riders if one.edge != origin]
+    after.push(CaravanasRider { edge: target, seat: s.seat, rode: true })
+    s.tell_caravanas(.RiderRode { seat: s.seat, origin, target })
+    coast_arrive(mut s, after, target)
+}

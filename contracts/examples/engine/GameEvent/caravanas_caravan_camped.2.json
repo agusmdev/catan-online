@@ -1,0 +1,7 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "caravanas",
+    "event": {"type": "caravan_camped", "corner": 19, "lanterns": [{"seat": 2, "count": 1}]}
+  }
+}

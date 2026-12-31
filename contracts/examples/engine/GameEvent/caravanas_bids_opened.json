@@ -1,0 +1,12 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "caravanas",
+    "event": {
+      "type": "bids_opened",
+      "counts": [0, 0, 0, 2],
+      "guide": 3,
+      "paid": {"wood": 0, "brick": 0, "wool": 1, "wheat": 1, "ore": 0}
+    }
+  }
+}
