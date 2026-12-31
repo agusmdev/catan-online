@@ -91,6 +91,16 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
       <ChevronRightIcon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
     </button>
   )
+  const scenarioSheet = parts && Status && (
+    <Sheet open={isScenarioOpen} onOpenChange={setScenarioOpen}>
+      <SheetContent title={parts.name}>
+        <div className="space-y-5">
+          {scenario({ withSeats: true })}
+          {Guide && <Guide view={view.public} names={names} />}
+        </div>
+      </SheetContent>
+    </Sheet>
+  )
   const hand = view.type === 'seat' && (
     <div className="shrink-0 overflow-x-auto overflow-y-clip px-2 pb-1">
       <ResourceHand cards={view.own.resources} className={cn('mx-auto', isSide && 'max-w-76')} />
@@ -202,6 +212,7 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
           {board}
         </div>
         <div>{controls}</div>
+        {scenarioSheet}
       </div>
     )
   }
@@ -241,16 +252,7 @@ export function ReplayViewer({ game, steps, playback, onRetry }: ReplayViewerPro
         {hand}
         <div className="sticky bottom-0 z-hud mt-auto">{controls}</div>
       </div>
-      {parts && Status && (
-        <Sheet open={isScenarioOpen} onOpenChange={setScenarioOpen}>
-          <SheetContent title={parts.name}>
-            <div className="space-y-5">
-              {scenario({ withSeats: true })}
-              {Guide && <Guide view={view.public} names={names} />}
-            </div>
-          </SheetContent>
-        </Sheet>
-      )}
+      {scenarioSheet}
       <Sheet open={isTalkOpen} onOpenChange={setTalkOpen}>
         <SheetContent title={t.game.screen.tableTalk}>
           <Tabs
