@@ -263,6 +263,23 @@ test.describe('on a phone', () => {
     ).toHaveCount(3)
   })
 
+  test('the buttons of the edicts stand under each other, also after a long price', async ({
+    page,
+  }) => {
+    for (const moment of ['turno', 'llena', 'ventajas', 'pobre', 'seis']) {
+      await open(page, moment)
+      await edicts(page).click()
+      const buttons = panel(page, words.board.title).getByRole('button', {
+        name: new RegExp(`^${words.board.proclaim}`),
+      })
+      await expect(buttons).toHaveCount(3)
+      const ends = await buttons.evaluateAll(all =>
+        all.map(one => (one as HTMLElement).offsetLeft + (one as HTMLElement).offsetWidth)
+      )
+      expect(new Set(ends).size, moment).toBe(1)
+    }
+  })
+
   test('goods are discarded, offered and changed like any card', async ({ page }) => {
     await open(page, 'descartar')
     const { discard } = t.robber

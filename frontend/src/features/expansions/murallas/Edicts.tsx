@@ -64,7 +64,7 @@ function Edict({
   const lacks = !!play && countOf(play.view.own.resources, good) < cost
   const button = {
     variant: 'secondary',
-    className: cn('px-3', canNow && 'border-gold-ink'),
+    className: cn('ml-auto px-3', canNow && 'border-gold-ink'),
     'aria-label': text.proclaimNamed(card),
   } as const
   return (
