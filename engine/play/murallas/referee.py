@@ -368,6 +368,8 @@ class Referee:
             else:
                 need(seat == self.active(), "seat_may_not_act", "R-TURN-6")
         if kind in DEVELOPMENT_MOVES:
+            named = {move["resource"]} if kind == "play_monopoly" else set(move.get("cards", ()))
+            need(named <= set(RESOURCES), "malformed_move", "O-MOVE-1")
             self.check_card(seat, kind.removeprefix("play_"))
         if kind in TALKS:
             return self.check_talk(seat, move)

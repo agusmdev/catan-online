@@ -47,7 +47,7 @@ An expansion about making a city grow and holding it when an army comes for it. 
 - **R-SHOP-1** Every standing city is a workshop. In the action phase its owner may put it to work once in each turn: they pay 1 wood and 1 card of a terrain that the city touches, and take 1 good. Hills and brick give `tile`, fields and wheat `ale`, mountains and ore `steel`.
 - **R-SHOP-2** A workshop needs only the terrain. The number, the robber and the roll do not matter. It cannot work if the supply has none of that good.
 - **R-SHOP-3** Goods are cards in hand. They are hidden like resources (R-INFO-1), count for the limit of a 7, and can be discarded and stolen. The number of cards a player holds is public as one total.
-- **R-SHOP-4** Goods can be on either side of a trade with the supply and of a trade between players, with the rules for resources. A 3:1 port serves goods too. A 2:1 port serves only its resource. `year_of_plenty` and `monopoly` name resources only, and R-DEV-11 counts only those.
+- **R-SHOP-4** Goods can be on either side of a trade with the supply and of a trade between players, with the rules for resources. A 3:1 port serves goods too. A 2:1 port serves only its resource. `year_of_plenty` and `monopoly` name resources only, and R-DEV-11 counts only those. One that names a good is malformed after the checks of phase and seat, as in O-EXP-3.
 
 ## 4. Quarters
 

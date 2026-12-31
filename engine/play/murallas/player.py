@@ -24,13 +24,18 @@ THEMES = {  # what a whole table is keen on
     "gamblers": {"buy_development": 40, "play_knight": 30, "make": 4},
 }
 BROKEN = [  # of a wrong shape or an unknown type: malformed in every phase
-    {"type": "pass"}, {"type": "play_victory_point"}, {"type": "play_monopoly", "resource": "ale"},
-    {"type": "play_year_of_plenty", "cards": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0, "tile": 1}},
+    {"type": "pass"}, {"type": "play_victory_point"},
     {"type": "expansion", "move": {"type": "mareas", "move": {"type": "build_ship", "edge": 3}}},
     wrap("besiege", corner=3), wrap("make", corner=3), wrap("make", corner=3, good="wood"), wrap("open_quarter", corner=3, quarter="walls"), wrap("build_wall", corner=None),
     wrap("recruit", hex=3, rank=2), wrap("march", origin=3), proclaim("fireworks"), proclaim("scouts", way="up", days=1), proclaim("scouts", way="back", days=3),
     proclaim("scouts", way="back"), proclaim("town_feast", cards=["tile"]), proclaim("levy"), proclaim("ambush", hex=3),
 ]  # fmt: skip
+
+
+STRANGE = [  # a good where only a resource can be: malformed after phase and seat (R-SHOP-4)
+    {"type": "play_monopoly", "resource": "ale"},
+    {"type": "play_year_of_plenty", "cards": {"wood": 1, "brick": 0, "wool": 0, "wheat": 0, "ore": 0, "tile": 1}},
+]
 
 
 def kind_of(move):
@@ -138,7 +143,7 @@ def wild(referee, luck):
         seat = active if phase == "main" else luck.choice(referee.acts())
     way = luck.random()
     if way < 0.04:
-        return seat, luck.choice(BROKEN)
+        return seat, luck.choice(BROKEN + STRANGE)
     if way < 0.3 and phase != "first_player":
         near = [move for move in candidates(referee, seat) if luck.random() < 0.05][:40]
         if near:
