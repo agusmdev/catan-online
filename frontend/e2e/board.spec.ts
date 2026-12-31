@@ -107,7 +107,8 @@ async function middleOf(element: Locator) {
     if (!box) throw new Error('not on screen')
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   }
-  let last = await middle()
+  // Not measured here: the first try comes at once, and a board that is about to move looks still.
+  let last = { x: 0, y: 0 }
   await expect(async () => {
     const before = last
     last = await middle()
