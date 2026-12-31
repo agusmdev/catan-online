@@ -54,15 +54,15 @@ PRICE = {
     "settlers": {"brick": 1, "wool": 1, "wheat": 2},
     "crew": {"wheat": 1, "ore": 1},
 }
-CHARTS_AT, CURES_AT = [4, 7, 11], [2, 4, 6, 9]
-RANGE, HOLDS, GARRISON, BLOOMS = 6, 3, 3, 3
+CHARTS_AT, CURES_AT = [2, 4, 7], [2, 4, 6, 9]
+RANGE, CHARTING, HOLDS, GARRISON, BLOOMS = 6, 4, 3, 3, 3
 SETTLERS, CREW, BLOOM = {"type": "settlers"}, {"type": "crew"}, {"type": "bloom"}
 RARE = {"build_ship", "storm", "land_crew", "chase", "ask_tirrun", "cancel_offer"}  # chance plays them more often
 CRATES = [{"type": "crate", "resource": card} for card in CARDS]
 CARGO = [SETTLERS, CREW, *CRATES, BLOOM]
 # In the order of `VoyagesMove`: engine_legal lists them so.
 OURS = [
-    *("place_ship", "build_wharf", "build_ship", "load", "throw_away", "sail", "found", "storm", "land_crew", "give_crate"),
+    *("place_ship", "build_wharf", "build_ship", "load", "throw_away", "sail", "chart", "found", "storm", "land_crew", "give_crate"),
     *("pick_bloom", "cure", "chase", "ask_nerevi", "ask_oskani", "ask_veluma", "ask_tirrun", "move_raider", "bring_fever", "raid"),
 ]
 BASE = [
@@ -330,18 +330,12 @@ class Referee:
         """R-VOY-140: the range that a ship still has."""
         return max(0, RANGE - self.load_of(ship["cargo"]) - ship["sailed"])
 
-    def passable(self, hex_):
-        """R-VOY-141: whether a way goes on from here."""
-        return self.kind(hex_) == "sea" and not self.raider_on(hex_) and all(self.kind(n) != "uncharted" for n in self.map.beside[hex_])
-
     def distances(self, start):
-        """R-VOY-141: how far each hex is where a way can end."""
+        """R-VOY-141: how far each hex is that a way can pass."""
         far, edge = {start: 0}, [start]
         while edge:
             following = []
             for h in edge:
-                if h != start and not self.passable(h):
-                    continue
                 for n in self.map.beside[h]:
                     if n not in far and self.kind(n) == "sea" and not self.raider_on(n):
                         far[n] = far[h] + 1
@@ -548,6 +542,12 @@ class Referee:
         need(not self.raider_on(hex_), "illegal_target", "R-VOY-141", "a raider")
         need(self.distances(ship["hex"]).get(hex_, 99) <= self.left(ship), "illegal_target", "R-VOY-141", "too far")
         need(all(one["hex"] != hex_ for one in self.ships(seat)), "illegal_target", "R-VOY-142")
+
+    def check_chart(self, seat, move):
+        ship = self.ship(seat, move, "R-VOY-143")
+        beside = self.kind(move["hex"]) == "uncharted" and move["hex"] in self.map.beside[ship["hex"]]
+        need(beside, "illegal_target", "R-VOY-143", "no uncharted hex beside it")
+        need(self.left(ship) >= CHARTING, "illegal_target", "R-VOY-143", "not enough range")
 
     def check_found(self, seat, move):
         corner = move["corner"]
@@ -924,24 +924,24 @@ class Referee:
             return self.new_turn(number, start, (start + k + 3) % self.seats, dice)
         return self.new_turn(number, start, (start + k) % self.seats)
 
-    def chart(self, seat, found):
+    def turn_over(self, seat, hex_):
+        """R-VOY-143 and the favour of the Tirrun."""
         hidden = self.state["expansion"]["hidden"]
-        for h in found:
-            self.hexes[h], hidden[h] = hidden[h], None
-        self.tell("hexes_charted", seat=seat, hexes=[{"hex": h, "content": copy.deepcopy(self.hexes[h])} for h in found])
-        self.game["players"][seat]["charts"] += len(found)
+        self.hexes[hex_], hidden[hex_] = hidden[hex_], None
+        self.tell("hex_charted", seat=seat, hex=hex_, content=copy.deepcopy(self.hexes[hex_]))
+        self.game["players"][seat]["charts"] += 1
 
     def do_sail(self, seat, move, _chance):
         ship, end = self.ships(seat)[move["ship"]], move["hex"]
         far = self.distances(ship["hex"])
-        between = {h: n for h, n in far.items() if n == 0 or h == end or self.passable(h)}
         # Which of two ways that are equally short is told does not matter to the rules: `same_events` checks it.
-        self.tell("sailed", seat=seat, ship=move["ship"], way=(between, ship["hex"], end))
+        self.tell("sailed", seat=seat, ship=move["ship"], way=(far, ship["hex"], end))
         ship["hex"] = end
         ship["sailed"] += far[end]
-        if found := [h for h in self.map.beside[end] if self.kind(h) == "uncharted"]:
-            ship["sailed"] += min(2 * len(found), self.left(ship))
-            self.chart(seat, found)
+
+    def do_chart(self, seat, move, _chance):
+        self.ships(seat)[move["ship"]]["sailed"] += CHARTING
+        self.turn_over(seat, move["hex"])
 
     def do_found(self, seat, move, _chance):
         self.off(seat, move, SETTLERS)
@@ -1014,7 +1014,7 @@ class Referee:
 
     def do_ask_tirrun(self, seat, move, _chance):
         self.use_favour(seat, "tirrun")
-        self.chart(seat, [move["hex"]])
+        self.turn_over(seat, move["hex"])
 
     # ---- What a seat sees
 
@@ -1151,6 +1151,7 @@ def every_move(referee, seat):
             moves += [wrap("load", ship=s, cargo=c) for s in ships for c in CARGO[:-1]]
             moves += [wrap("throw_away", ship=s, cargo=c) for s in ships for c in CARGO]
             moves += [wrap("sail", ship=s, hex=h) for s in ships for h in hexes]
+            moves += [wrap("chart", ship=s, hex=h) for s in ships for h in hexes]
             moves += [wrap("found", ship=s, corner=c) for s in ships for c in corners]
             moves += [wrap("storm", hex=h) for h in hexes]
             moves += [wrap(kind, ship=s, hex=h) for kind in ("land_crew", "give_crate", "pick_bloom", "cure") for s in ships for h in hexes]
@@ -1462,7 +1463,6 @@ FACTS = {
     "a cure helps several players": lambda e: e["type"] == "cured" and e["steps"] > 1,
     "a chase brings a hoard": lambda e: e["type"] == "raider_chased" and any(e["hoard"].values()),
     "a raider comes out of hiding": lambda e: e["type"] == "raider_moved" and e["origin"] is None,
-    "a ship charts several hexes": lambda e: e["type"] == "hexes_charted" and len(e["hexes"]) > 1,
     "the Veluma have only one card": lambda e: e["type"] == "favour_used" and e["people"] == "veluma" and sum(e["cards"].values()) == 1,
     "a second crate for the same people": lambda e: e["type"] == "crate_given" and not e["is_first"],
 }
