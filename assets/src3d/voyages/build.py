@@ -14,6 +14,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "terrain_a"), str(HERE.parent)]
 
 import bpy
 import numpy as np
+from mathutils import noise
 
 import brushes
 import tiles
@@ -23,6 +24,7 @@ from mesh import LEVEL
 from pieces import PIECES
 
 bake.MARGIN = 4  # px at 2048. Thousands of small faces: wider gaps would take three quarters of the atlas
+noise.seed_set(1)  # without it wobble() of terrain_a gives another shape in each run
 PAINTS, MESHES = {}, {}
 ROUND = {"leaves", "leaves2", "orchard", "turf", "cabbage", "herb", "heather", "scrub", "mist", "mist_low"}  # smooth; all the rest is cut
 # Pixels of the atlas: the calm ground needs few, what a player looks at from close by needs many.
