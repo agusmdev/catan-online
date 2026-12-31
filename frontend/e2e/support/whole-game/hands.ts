@@ -274,13 +274,16 @@ export async function perform(hands: Hands, view: SeatView, move: Move): Promise
     }
     case 'trade_supply': {
       await openTrades(hands)
-      await press(hands, page.getByRole('tab', { name: t.trade.tabs.supply, exact: true }))
       const placeOf = (kind: string) => RESOURCES.findIndex(resource => resource === kind)
       const option = (group: string, index: number) =>
         page
           .locator('label')
           .filter({ has: page.locator(`input[name="${group}"]`) })
           .nth(index)
+      // A partner may only trade with the bank (R-BIG-10), and has nothing to choose from.
+      const tab = page.getByRole('tab', { name: t.trade.tabs.supply, exact: true })
+      await expect(tab.or(option('supply-give', 0)).first()).toBeVisible()
+      if (await tab.isVisible()) await press(hands, tab)
       await press(hands, option('supply-give', placeOf(move.give)))
       const rates = view.public.players[view.seat].rates[move.give] ?? []
       // With one rate there is nothing to choose.
