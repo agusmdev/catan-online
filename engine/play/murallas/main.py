@@ -23,7 +23,6 @@ dist/libengine.so.
 import argparse
 import collections
 import ctypes
-import functools
 import json
 import multiprocessing
 import os
@@ -381,7 +380,10 @@ def run(args):
     if failures:
         sys.exit("murallas: " + "\n".join(failures))
     games = tally["games finished"] + tally["games stopped"]
-    print(f"murallas: {games} games, {tally['moves']} moves in {time.monotonic() - started:.0f} s, " + (f"{len(kinds)} kinds of difference" if kinds else "the same as the second implementation of the rules"))
+    print(
+        f"murallas: {games} games, {tally['moves']} moves in {time.monotonic() - started:.0f} s, "
+        + (f"{len(kinds)} kinds of difference" if kinds else "the same as the second implementation of the rules")
+    )
     if kinds:
         sys.exit(1)
 

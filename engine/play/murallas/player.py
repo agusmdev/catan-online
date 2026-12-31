@@ -109,9 +109,10 @@ class Player:
         kinds, luck, target = collections.defaultdict(list), self.luck, referee.part["raid"]["target"]
         for move in moves:
             kinds[kind_of(move)].append(move)
+        low = [card for card in CARDS if referee.state["supply"].get(card, 0) < 3]
         kind = luck.choices(list(kinds), [self.weights[seat][kind] for kind in kinds])[0]
-        if kind == "trade_supply" and referee.part["turn"]["market_day"]:  # R-CARD-5 is about the last cards of a stack
-            return luck.choice([m for m in kinds[kind] if referee.state["supply"][m["get"]] < 3] or kinds[kind])
+        if referee.part["turn"]["market_day"] and kinds["trade_supply"] and (kind == "trade_supply" or luck.random() < 0.5):
+            return luck.choice([m for m in kinds["trade_supply"] if m["get"] in low] or kinds["trade_supply"])  # R-CARD-5 is about the last cards of a stack
         if kind == "trade_supply" and luck.random() < 0.9:
             goal, hand = self.goal(seat, referee), referee.hand(seat)
             good = [m for m in kinds[kind] if hand.get(m["get"], 0) < goal.get(m["get"], 0) and hand[m["give"]] - m["rate"] >= goal.get(m["give"], 0)]
@@ -121,8 +122,11 @@ class Player:
             key, ground = "hex" if kind == "recruit" else "to", referee.map.hexes_at[target]
             return luck.choice([m for m in kinds[kind] if m["move"]["move"][key] in ground] or kinds[kind])
         if kind == "proclaim":
-            card = luck.choice(sorted({move["move"]["move"]["edict"]["type"] for move in kinds[kind]}))
-            return luck.choice([move for move in kinds[kind] if move["move"]["move"]["edict"]["type"] == card])
+            open_ = sorted({move["move"]["move"]["edict"]["type"] for move in kinds[kind]})
+            takes = [card for card in open_ if low and luck.random() < 0.7 and card in ("market_day", "caravan", "town_feast", "good_seam")]  # R-EDICT-6
+            card = luck.choice(takes or open_)
+            ways = [move for move in kinds[kind] if move["move"]["move"]["edict"]["type"] == card]
+            return luck.choice([m for m in ways if set(low) & set(m["move"]["move"]["edict"].get("cards", []))] or ways)
         return luck.choice(kinds[kind])
 
 
@@ -213,7 +217,6 @@ def middle(state, luck):
     `state` has its setup behind it and waits for the first roll."""
     state = copy.deepcopy(state)
     referee, part, seats = Referee(state), state["expansion"], range(len(state["players"]))
-    active = referee.active()
     late = luck.random() < 0.35  # the last campaign, or none any more
     for _ in range(luck.choice([10, 40, 90])):
         seat = luck.choice(seats)
@@ -296,6 +299,6 @@ def share_cards(referee, luck):
         state["players"][referee.active()]["development"]["year_of_plenty"] += 1
         for card in RESOURCES:
             referee.gain(luck.choice(seats), {card: state["supply"][card] - (card == "ore" and luck.random() < 0.7)})
-    elif luck.random() < 0.5:
+    elif luck.random() < 0.75:
         for card in luck.choice([luck.sample(CARDS, 3), GOODS]):
             referee.gain(luck.choice(seats), {card: max(state["supply"].get(card, 0) - luck.choice([0, 0, 1, 2]), 0)})

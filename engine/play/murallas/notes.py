@@ -135,7 +135,9 @@ def raid_notes(referee, kind, events, told, raid):
                 names.append("held by helpers")
                 names += ["held by several helpers"] * (len(helpers) > 1 or len(raid["helpers"]) > 1)
                 names += ["held by helpers of equal strength"] * (raid["helpers"].count(max(raid["helpers"])) > 1)
-            names += ["a banner of rank 3 stays so"] * any(one["rank"] == 3 and one["hex"] in referee.map.hexes_at[attack["corner"]] and {"type": "banner_rose", **{k: one[k] for k in ("seat", "hex", "rank")}} not in events for one in referee.part["banners"])
+            ground = referee.map.hexes_at[attack["corner"]]
+            rose = [(one["hex"], one["seat"]) for one in events if one["type"] == "banner_rose"]
+            names += ["a banner of rank 3 stays so"] * any(one["hex"] in ground and (one["hex"], one["seat"]) not in rose for one in referee.part["banners"])
         else:
             names.append(f"fall of a city with {len(referee.quarters(attack['corner']))} quarters" + (" and a landmark" if referee.marked(attack["corner"]) else ""))
             names += ["fall with banners of others"] * bool(helpers)

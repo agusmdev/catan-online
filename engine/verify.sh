@@ -45,7 +45,7 @@ voyages_games() { # Voyages, against a second implementation of its rules. The l
   python3 play/voyages.py "$1" "$2" "dist/voyages-$1.bin"
   node parity/wasm.mjs dist/engine.wasm dist/parity.wasm "dist/voyages-$1.bin"
 }
-murallas_games() { # Murallas, against a second implementation of its rules. The long run: play/murallas/main.py run 1 500 --cores 2.
+murallas_games() { # Murallas, against a second implementation of its rules. The long run: play/murallas/main.py run 1 240 --cores 2.
   python3 play/murallas/main.py run "$1" "$2" --cases "dist/murallas-$1.bin"
   node parity/wasm.mjs dist/engine.wasm dist/parity.wasm "dist/murallas-$1.bin"
 }

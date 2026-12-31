@@ -69,7 +69,6 @@ def longest_trail(seats, own, blocked):
     return max((on_from(corner, frozenset()) for corner in {c for e in own for c in map_.ends[e]}), default=0)
 
 
-
 class Referee:
     def __init__(self, state):
         self.state = state
