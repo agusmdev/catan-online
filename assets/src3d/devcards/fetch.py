@@ -3,27 +3,27 @@
 
   python3 assets/src3d/devcards/fetch.py            # download what is missing, check every file
   python3 assets/src3d/devcards/fetch.py --add kite_shield texture:castle_brick_01 hdri:misty_dawn
+  python3 assets/src3d/devcards/fetch.py --sources assets/src3d/murallas_cards/sources.json   # another family's list
 
 `sources.json` pins each file by address and checksum. Everything is CC0: Poly Haven, and the human
 base meshes of Blender Studio. The files are large, so they stay out of Git.
 """
+import argparse
 import concurrent.futures as cf
 import hashlib
 import json
 import pathlib
-import sys
 import urllib.request
 import zipfile
 
 HERE = pathlib.Path(__file__).parent
 CACHE = pathlib.Path.home() / ".cache/comarca-art3d"
-LOCK = HERE / "sources.json"
 HUMAN = {"url": "https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip",
          "sha256": "811f43accbb31a88266d932f8f5563b2d13586fca0ba2693aad1f5fe582b3515"}
 
 
 def get(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "comarca-art"}), timeout=120) as r:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "asset-fetch/1.0"}), timeout=120) as r:
         return r.read()
 
 
@@ -58,11 +58,15 @@ def ensure(job):
 
 
 def main():
-    lock = json.loads(LOCK.read_text()) if LOCK.exists() else {}
+    p = argparse.ArgumentParser()
+    p.add_argument("--add", nargs="+", default=[], metavar="SOURCE")
+    p.add_argument("--sources", type=pathlib.Path, default=HERE / "sources.json")
+    a = p.parse_args()
+    lock = json.loads(a.sources.read_text()) if a.sources.exists() else {}
     with cf.ThreadPoolExecutor(8) as pool:
-        if sys.argv[1:2] == ["--add"]:
-            lock.update(pool.map(pin, sys.argv[2:]))
-            LOCK.write_text(json.dumps(dict(sorted(lock.items())), indent=1) + "\n")
+        if a.add:
+            lock.update(pool.map(pin, a.add))
+            a.sources.write_text(json.dumps(dict(sorted(lock.items())), indent=1) + "\n")
         jobs = [(CACHE / "ph" / spec.rpartition(":")[2] / path, f["url"], "md5", f["md5"])
                 for spec, files in lock.items() for path, f in files.items()]
         jobs.append((CACHE / "human/human.zip", HUMAN["url"], "sha256", HUMAN["sha256"]))
