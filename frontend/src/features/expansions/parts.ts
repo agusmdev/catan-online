@@ -101,7 +101,8 @@ export interface PieceOffer {
   /** In upper case, as the title of its row. */
   name: string
   /** Decorative. It gets its size from `className`. */
-  icon: ComponentType<{ className?: string }>
+  /** `painted`: those of the base game are painted objects there, and not flat signs. */
+  icon: ComponentType<{ className?: string; painted?: boolean }>
   /** Cards of the hand, or a short text for any other price. No cards at all: it is free. */
   cost: Partial<ResourceCounts> | string
   /** How many the player still has, if they can run out. */
@@ -367,6 +368,8 @@ export interface Expansion<Type extends ExpansionType> {
     /** By seat, from `seatNames`. */
     names: string[]
     me: Seat | null
+    /** The cards of the reader, for advice that begins with what they can pay. */
+    hand?: ResourceCounts
     /** What happened, the newest last: for what the view does not repeat, such as a bid. */
     moves: readonly Pick<LoggedMove, 'seq' | 'events'>[]
     brief?: boolean

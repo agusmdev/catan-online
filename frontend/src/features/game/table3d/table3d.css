@@ -529,15 +529,30 @@
 }
 
 /*
- * Five and six plates on a phone fill two rows, and a third line of numbers would push the hand out of
- * the window: a note marked so gives way. The details of the player have it.
+ * Three plates in a row on a phone are narrow, and five and six fill two rows: a third line of numbers
+ * would push the hand out of the window. There a note marked so gives way. The details of the player
+ * have it.
  */
-.t3-table[data-layout='column'][data-crowded]:not([data-large]) .t3-stats [data-note='spare'] {
+.t3-table[data-layout='column']:is([data-crowded], [data-rivals='3'], [data-watching]):not(
+    [data-large]
+  )
+  .t3-stats
+  [data-note='spare'] {
   display: none;
 }
-.t3-table[data-layout='column'][data-crowded]:not([data-large]) .t3-stats:has([data-note='spare']) {
+.t3-table[data-layout='column']:is([data-crowded], [data-rivals='3'], [data-watching]):not(
+    [data-large]
+  )
+  .t3-stats:has([data-note='spare']) {
   flex-wrap: nowrap;
   column-gap: 0;
+}
+
+/* A strip under the turn takes its height from the island, and not from the hand of who sits there. */
+.t3-table[data-layout='column'][data-crowded]:not([data-large], [data-watching]):has(
+    [data-status='brief']
+  ) {
+  grid-template-rows: auto auto auto minmax(calc(min(66vw, 45dvh) - 48px), 1fr) auto auto auto;
 }
 
 /* The tall columns do not push the rows of the seats apart. */

@@ -1,24 +1,27 @@
 import { Crest } from '@/components/Crest'
 import { hexName } from '@/features/board/names'
 import { whoIs } from '@/features/game/status/names'
+import type { Who } from '@/i18n/es/status'
 import { useRecent } from '@/features/game/trade/useRecent'
 import { useIsLargeText } from '@/hooks/useSize'
 import type { MurallasView, PublicView } from '@/lib/engine/contract'
 import { cn } from '@/lib/utils'
 import type { Expansion } from '../parts'
+import { adviceOf, type Advice } from './advice'
 import {
   citiesOf,
   groundOf,
   isHome,
   isTurnOf,
   murallasOf,
+  roundDays,
   siegeOf,
   type City,
   type Siege,
 } from './facts'
 import { lastAttack, type LastAttack } from './news'
 import { SeatFacts } from './SeatNote'
-import { QuarterSign, Sign } from './signs'
+import { QuarterPicture, Sign } from './signs'
 import { RULES } from './rules'
 import { words } from './texts'
 
@@ -29,18 +32,26 @@ interface PartProps extends Pick<StatusProps, 'view' | 'names' | 'me'> {
   all: MurallasView
   /** The attack to tell about, or null when it is old news. */
   last: LastAttack | null
+  advice: Advice | null
 }
 /** So long the result of an attack stays beside the board. */
 const NEWS_MS = 12_000
 
 /** The raid beside the board: how near it is, for which city it comes, and what it would do today. */
-export function Status({ view, names, me, moves, brief, withSeats }: StatusProps) {
+export function Status({ view, names, me, hand, moves, brief, withSeats }: StatusProps) {
   const all = murallasOf(view)
   const last = lastAttack(moves)
   // A 7 may bring the attack, and then the line over the hand is about the robber.
   const fresh = useRecent(last, NEWS_MS)
   if (!all) return null
-  const part = { view, names, me, all, last: withSeats ? last : fresh }
+  const part = {
+    view,
+    names,
+    me,
+    all,
+    last: withSeats ? last : fresh,
+    advice: adviceOf(view, me, hand),
+  }
   if (brief) return <Brief {...part} />
   const siege = siegeOf(view)
   return (
@@ -60,7 +71,7 @@ export function Status({ view, names, me, moves, brief, withSeats }: StatusProps
         </p>
       ) : (
         <>
-          <Days day={all.raid.day} hasTarget={!!siege} />
+          <Days day={all.raid.day} hasTarget={!!siege} perRound={roundDays(view)} />
           {siege ? <Attack {...part} siege={siege} isWhole={withSeats} /> : <p>{text.nobody}</p>}
         </>
       )}
@@ -69,6 +80,42 @@ export function Status({ view, names, me, moves, brief, withSeats }: StatusProps
       {withSeats && <Everybody {...part} />}
     </div>
   )
+}
+
+/** What the reader can do, in one sentence. The number that is missing stands beside it. */
+function adviceText(advice: Advice, whoOf: (seat: number) => Who): string {
+  const say = text.advice
+  switch (advice.type) {
+    case 'save':
+      return say.save(advice.ways, advice.isAll)
+    case 'ask_help':
+      return say.ask_help(advice.most)
+    case 'keep_laurel':
+      return say.keep_laurel(advice.missing, advice.ways, advice.isAll)
+    case 'take_laurel':
+      return say.take_laurel(advice.ranks, advice.hasSome)
+    case 'too_far':
+      return say.too_far(advice.ranks, advice.most)
+    case 'no_need':
+      return say.no_need(whoOf(advice.owner))
+  }
+}
+
+/** The same in a few words, or null where the result says enough. */
+function adviceShort(advice: Advice | null): string | null {
+  const say = text.adviceShort
+  switch (advice?.type) {
+    case 'save':
+      return say.save(advice.missing, advice.ways, advice.isAll)
+    case 'ask_help':
+      return say.ask_help(advice.missing)
+    case 'keep_laurel':
+      return say.keep_laurel(advice.missing)
+    case 'take_laurel':
+      return say.take_laurel(advice.ranks, advice.hasSome)
+    default:
+      return null
+  }
 }
 
 const isNear = (day: number) => day >= RULES.attackDay - 2
@@ -118,12 +165,20 @@ function Track({ day, small }: { day: number; small?: boolean }) {
   )
 }
 
-const Days = ({ day, hasTarget }: { day: number; hasTarget: boolean }) => (
+const Days = ({
+  day,
+  hasTarget,
+  perRound,
+}: {
+  day: number
+  hasTarget: boolean
+  perRound: number
+}) => (
   <div>
     <Track day={day} />
     <p className={cn('mt-1 text-sm leading-tight', isNear(day) && 'font-bold text-link')}>
       <span className="sr-only">{text.day(day)}. </span>
-      {text.next(RULES.attackDay - day, hasTarget)}
+      {text.next(RULES.attackDay - day, hasTarget, perRound)}
     </p>
   </div>
 )
@@ -150,12 +205,17 @@ function Attack({
   names,
   me,
   siege,
+  advice,
   isWhole,
 }: PartProps & { siege: Siege; isWhole?: boolean }) {
   const { city, strength, defence, holds, laurel } = siege
   const owner = whoIs(names, me, city.seat)
   // Beside six plates there is no room: the end of the panel is what counts most, so it must fit.
   const isTight = !isWhole && view.players.length > 4
+  const result =
+    laurel === null
+      ? (isWhole ? text.sacked : text.fallsShort)(strength - defence)
+      : (isWhole ? text.laurel : text.holdsShort)(whoIs(names, me, laurel))
   return (
     <div>
       <p className={cn('flex items-center gap-1.5 leading-tight font-bold', !isWhole && 'text-sm')}>
@@ -186,11 +246,14 @@ function Attack({
             holds ? 'text-success' : 'text-link'
           )}
         >
-          {laurel === null
-            ? (isWhole ? text.sacked : text.fallsShort)(strength - defence)
-            : (isWhole ? text.laurel : text.holdsShort)(whoIs(names, me, laurel))}
+          {(isTight && adviceShort(advice)) || result}
         </p>
       </div>
+      {advice && !(isTight && adviceShort(advice)) && (
+        <p className={cn('leading-tight', isWhole ? 'mt-2' : 'mt-1 text-sm')}>
+          {adviceText(advice, seat => whoIs(names, me, seat))}
+        </p>
+      )}
       {isWhole && <Defence {...{ view, names, me, siege }} />}
     </div>
   )
@@ -295,15 +358,23 @@ function Everybody({ all, view, names, me }: PartProps) {
         </ul>
       </section>
       <section>
-        <h3 className="font-bold">{words.seat.cities}</h3>
-        {cities.length === 0 && <p>{words.seat.noCities}</p>}
-        <ul className="divide-y divide-line">
-          {cities.map(city => (
-            <li key={city.corner} className="py-1.5">
-              <CityLine view={view} city={city} />
-            </li>
-          ))}
-        </ul>
+        {cities.length === 0 ? (
+          <p>{words.seat.noCities}</p>
+        ) : (
+          // Closed, so that the help under it is not far away.
+          <details>
+            <summary className="focus-ring flex min-h-touch cursor-pointer items-center font-bold text-link">
+              {words.seat.cities(cities.length)}
+            </summary>
+            <ul className="divide-y divide-line">
+              {cities.map(city => (
+                <li key={city.corner} className="py-1.5">
+                  <CityLine view={view} city={city} />
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </section>
     </>
   )
@@ -330,7 +401,7 @@ function CityLine({ view, city }: { view: PublicView; city: City }) {
       <span className={cn('flex shrink-0 gap-0.5', isRuin && 'opacity-60 grayscale')}>
         {quarters.map(quarter => (
           <span key={quarter}>
-            <QuarterSign quarter={quarter} className="size-6" />
+            <QuarterPicture quarter={quarter} className="size-6" />
             <span className="sr-only">{words.quarters[quarter]}. </span>
           </span>
         ))}
@@ -339,12 +410,19 @@ function CityLine({ view, city }: { view: PublicView; city: City }) {
   )
 }
 
-/** Two lines for a phone: how near it is, and whose city would hold or fall. */
-function Brief({ all, view, names, me, last }: PartProps) {
+/**
+ * Two lines for a phone: how near it is, and whose city would hold or fall. What the reader can do
+ * comes before the rest of the second line, in a few words, or in a line of its own.
+ */
+function Brief({ all, view, names, me, last, advice }: PartProps) {
   const { campaign, day } = all.raid
   const isLargeText = useIsLargeText()
   const siege = siegeOf(view)
   const left = RULES.attackDay - day
+  const perRound = roundDays(view)
+  const whole = advice && adviceText(advice, seat => whoIs(names, me, seat))
+  const short = adviceShort(advice)
+  const comesNow = !!siege && left <= perRound
   if (isHome(all)) {
     return (
       <span className="min-w-0 flex-1 text-sm leading-tight">
@@ -356,18 +434,21 @@ function Brief({ all, view, names, me, last }: PartProps) {
   return (
     <span className="min-w-0 flex-1 text-xs leading-[1.2rem] tracking-tight">
       <span className="sr-only">
-        {text.title}. {text.campaign(campaign)}. {text.day(day)}. {text.next(left, !!siege)}{' '}
+        {text.title}. {text.campaign(campaign)}. {text.day(day)}.{' '}
+        {text.next(left, !!siege, perRound)}{' '}
         {siege
           ? `${text.goesFor(whoIs(names, me, siege.city.seat))}. ${text.versus(siege.strength, siege.defence)} ${
               siege.laurel === null
                 ? text.sacked(siege.strength - siege.defence)
                 : text.laurel(whoIs(names, me, siege.laurel))
-            }`
+            } ${whole ?? ''}`
           : text.nobody}
       </span>
       <span aria-hidden className="flex flex-wrap items-center gap-x-1.5">
         <Track day={day} small />
-        <span className="whitespace-nowrap">{text.brief(campaign, day)}</span>
+        <span className={cn('whitespace-nowrap', comesNow && 'font-bold text-link')}>
+          {text.brief(campaign, day)}
+        </span>
       </span>
       {last ? (
         <span
@@ -386,26 +467,56 @@ function Brief({ all, view, names, me, last }: PartProps) {
           )}
         >
           {siege ? (
-            <span className={cn('inline-flex flex-wrap items-center gap-x-1 font-bold', tone)}>
+            <span
+              className={cn(
+                'inline-flex max-w-full items-center gap-x-1 font-bold',
+                short && !isLargeText ? 'tall:flex-wrap' : 'flex-wrap',
+                tone
+              )}
+            >
               <Crest colour={view.players[siege.city.seat].colour} seal className="h-4" />
               <Sign name="raid" className="size-4" />
               {siege.strength}
               <Sign name="wall" className="size-4" />
               {siege.defence}
-              <span>{siege.holds ? text.holds : text.falls}</span>
-              {siege.laurel !== null && (
-                <>
-                  <Sign name="laurel" className="size-4" />
-                  <Crest colour={view.players[siege.laurel].colour} seal className="h-4" />
-                </>
+              {short && (
+                <span className={cn('tall:hidden', !isLargeText && 'truncate')}>{short}</span>
               )}
+              <span
+                className={cn(
+                  'items-center gap-x-1',
+                  short ? 'hidden tall:inline-flex' : 'inline-flex'
+                )}
+              >
+                {siege.holds ? text.holds : text.falls}
+                {siege.laurel !== null && (
+                  <>
+                    <Sign name="laurel" className="size-4" />
+                    <Crest colour={view.players[siege.laurel].colour} seal className="h-4" />
+                  </>
+                )}
+              </span>
             </span>
           ) : (
             <span>{text.nobodyShort}</span>
           )}
-          <span className={cn('whitespace-nowrap', left === 1 && 'font-bold text-link')}>
-            {text.nextShort(left, !!siege)}
+          <span
+            className={cn(
+              'whitespace-nowrap',
+              comesNow && 'font-bold text-link',
+              short && 'hidden tall:inline'
+            )}
+          >
+            {text.nextShort(left, !!siege, perRound)}
           </span>
+        </span>
+      )}
+      {siege && whole && !last && (
+        <span aria-hidden className="hidden font-bold tall:block">
+          {!siege.holds &&
+            siege.city.seat === me &&
+            `${text.missing(siege.strength - siege.defence)} `}
+          {whole}
         </span>
       )}
     </span>

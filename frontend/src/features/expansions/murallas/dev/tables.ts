@@ -24,9 +24,9 @@ const wallsOf = ({ public: all }: SeatView): MurallasView => {
 }
 
 /**
- * As much as fits before somebody wins (R-MWIN-2): each player has 12 points, nearly all of them in
- * cities with a wall and three quarters, and all banners stand. The first ones have less, so that a
- * ruin, a settlement and the landmarks are there too: each model is a draw call.
+ * More than any game can have before somebody wins (R-MWIN-2): every city is built, nearly all with a
+ * wall and three quarters, and all banners stand. A few have less, so that a ruin, a settlement and the
+ * landmarks are there too: each model is a draw call.
  */
 function fullest(view: SeatView): SeatView {
   const { board, robber, players } = view.public

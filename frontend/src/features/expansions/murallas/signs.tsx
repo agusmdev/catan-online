@@ -1,4 +1,5 @@
 import { Icon } from '@/components/Icon'
+import { PaintedIcon } from '@/components/PaintedPicture'
 import { PaintedCard } from '@/features/game/hand/art'
 import { pictureUrl, type IconName } from '@/lib/art'
 import type { Colour, MurallasCard, MurallasQuarter } from '@/lib/engine/contract'
@@ -75,17 +76,12 @@ const SHAPE: Record<MurallasQuarter, string> = {
   watch: 'M2.5 2h19v10.5c0 5-4 8-9.5 10-5.5-2-9.5-5-9.5-10z',
 }
 
-/**
- * The sign of a quarter. There is no art for it yet: these flat drawings hold its place, and this is
- * the only component to change when it comes. Closed, it is an empty outline.
- */
+/** The sign of a quarter on the flat board, where a painted one would be too small. */
 export const QuarterSign = ({
   quarter,
-  closed = false,
   className,
 }: {
   quarter: MurallasQuarter
-  closed?: boolean
   className?: string
 }) => (
   <svg
@@ -94,22 +90,29 @@ export const QuarterSign = ({
     fill="none"
     strokeLinecap="round"
     strokeLinejoin="round"
-    className={cn(
-      'size-7 shrink-0',
-      closed ? 'text-muted-foreground' : cn('art', FIELD[quarter]),
-      className
-    )}
+    className={cn('art shrink-0', FIELD[quarter], className)}
   >
-    <path
-      d={SHAPE[quarter]}
-      strokeWidth="1.5"
-      strokeDasharray={closed ? '2.5 2.5' : undefined}
-      className={closed ? 'stroke-line-strong' : 'fill-(--field) stroke-ink'}
-    />
-    <g stroke="currentColor" transform="translate(3 2.5) scale(.75)" opacity={closed ? 0.5 : 1}>
+    <path d={SHAPE[quarter]} strokeWidth="1.5" className="fill-(--field) stroke-ink" />
+    <g stroke="currentColor" transform="translate(3 2.5) scale(.75)">
       {DRAWING[quarter]}
     </g>
   </svg>
+)
+
+/** A quarter as a painted thing, for a panel. Closed, it is pale. */
+export const QuarterPicture = ({
+  quarter,
+  closed = false,
+  className,
+}: {
+  quarter: MurallasQuarter
+  closed?: boolean
+  className?: string
+}) => (
+  <PaintedIcon
+    name={`murallas/${quarter}`}
+    className={cn('size-7', closed && 'opacity-60 grayscale', className)}
+  />
 )
 
 const CLOTH: Record<Colour, string> = {

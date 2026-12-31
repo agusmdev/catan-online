@@ -123,11 +123,14 @@ export const quarterCost = (view: PublicView, { quarters }: City, quarter: Mural
       : { [GOOD_OF[quarter]]: RULES.quarterCost[quarters.length] ?? 0 }
   )
 
-export const landmarkCost = (quarter: MurallasQuarter) => {
-  const { own, other } = RULES.landmarkCost
-  return mapResources(kind =>
-    kind === GOOD_OF[quarter] ? own : GOOD_VALUES.some(good => good === kind) ? other : 0
-  )
+export const landmarkCost = () =>
+  mapResources(kind => (GOOD_VALUES.some(good => good === kind) ? RULES.landmarkCost : 0))
+
+/** How much of its good an edict costs this player, or who has its quarter (R-EDICT-2). */
+export function edictCost(view: PublicView, seat: Seat | null, card: MurallasCard): number {
+  const isFree = RULES.freeEdicts.some(free => free === card)
+  const isDearer = seat !== null && !hasQuarter(view, seat, kindOf(card))
+  return (isFree ? 0 : RULES.edictCost) + (isDearer ? RULES.edictWithoutQuarter : 0)
 }
 
 export const costOf = (item: keyof typeof RULES.costs): ResourceCounts => cards(RULES.costs[item])
@@ -139,10 +142,27 @@ export const marchCost = (view: PublicView) =>
 export const bannersOf = (view: PublicView, seat: Seat): MurallasBanner[] =>
   murallasOf(view)?.banners.filter(banner => banner.seat === seat) ?? []
 
+/** The rank of a new banner on this hex, or null without a building of the player there (R-BAN-2). */
+export function startRank(view: PublicView, seat: Seat, hex: Hex): number | null {
+  const { map } = layoutOf(view.board)
+  if (!map.hexes[hex].corners.some(corner => view.buildings[corner]?.seat === seat)) return null
+  const isWatched = citiesOf(view, seat).some(
+    ({ corner, isRuin, quarters }) =>
+      !isRuin && quarters.includes('watch') && groundOf(view, corner).includes(hex)
+  )
+  return isWatched ? 2 : 1
+}
+
+/** How far the raid goes at the start of a round (R-RAID-2). */
+export const roundDays = ({ players }: Pick<PublicView, 'players'>) =>
+  players.length < RULES.manyPlayers ? RULES.roundDays.few : RULES.roundDays.many
+
 export interface Siege {
   city: City
   strength: number
   defence: number
+  /** The part of the defence that is of the owner alone (R-RAID-6). */
+  alone: number
   holds: boolean
   /** Who would take the laurel if the raid attacked now (R-RAID-6), or null when the city falls. */
   laurel: Seat | null
@@ -181,6 +201,7 @@ export function siegeOf(view: PublicView): Siege | null {
     city,
     strength,
     defence,
+    alone,
     holds,
     laurel: holds ? (saver ?? null) : null,
     shares: shares.filter(({ ranks }) => ranks > 0),

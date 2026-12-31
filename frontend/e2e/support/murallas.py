@@ -120,6 +120,47 @@ def landmark_splendour():
     return most - 1
 
 
+def edict_price(edict, has_quarter):
+    """The fewest goods in hand with which it is legal."""
+    state = murallas.with_edict(edict)
+    good = murallas.good_of(edict)
+    kind = next(kind for kind, pays in QUARTERS.items() if pays == good)
+    state["expansion"]["quarters"][kind] = [NAMED] if has_quarter else []
+    state["expansion"]["landmarks"] = dict.fromkeys(QUARTERS)
+    others = {one: count for one, count in RICH.items() if one != good}
+    for have in range(9):
+        # A good without cards has no key.
+        hand = {**others, **({good: have} if have else {})}
+        if ways(murallas.deal(state, hand), edict):
+            return have
+    raise AssertionError(f"{edict} is never legal")
+
+
+def by_default(state, drawn):
+    """After the default move of who must act."""
+    seat = engine.view(state, None)["public"]["must_act"][0]
+    move = engine.legal(engine.view(state, seat))["default"]
+    return engine.apply(state, seat, move, drawn)
+
+
+def round_days(players):
+    """How far the raid goes when a round starts, with this many people."""
+    colours = ["blue", "red", "orange", "white", "green", "brown"][:players]
+    config = {"mode": "variable", "colours": colours}
+    state = engine.new_game(config, bytes(range(256)) * 4, murallas.MURALLAS)
+    for number in range(200):
+        # The default of the action phase is to end the turn. A 7 moves the raid too, in another phase.
+        ends_turn = state["phase"]["type"] == "main"
+        # Other bytes each time: equal dice for the first turn are thrown again.
+        after = by_default(state, bytes([0, 0, 0, number * 7 % 251]) * 64)
+        state = after["state"]
+        events = murallas.events_of(after["deliveries"][0])
+        days = [event for event in events if event["type"] == "raid_moved"]
+        if ends_turn and days:
+            return len(days)
+    raise AssertionError("no round started")
+
+
 def steps_apart(one, other):
     hexes = murallas._BOARD["hexes"]
     seen_, edge, steps = {one}, {one}, 0
@@ -166,17 +207,24 @@ def rules():
         own({"type": "proclaim", "edict": {"type": "alarm_bell"}}),
     )["state"]
     scouts = ways(murallas.with_edict("scouts"), "scouts")
-    masons = own({"type": "proclaim", "edict": {"type": "masons"}})["move"]["move"]
-    [edict_cost] = paid(murallas.with_edict("masons"), masons).values()
+    prices = {
+        edict: [edict_price(edict, has_quarter) for has_quarter in (True, False)]
+        for edict in murallas.EVERY_EDICT
+    }
+    free = [edict for edict, (price, _) in prices.items() if price == 0]
+    [edict_cost] = {price for edict, (price, _) in prices.items() if edict not in free}
+    [dearer] = {without - price for price, without in prices.values()}
 
     landmark = position()
     landmark["expansion"]["quarters"]["works"] = [PLAIN]
     move = {"type": "build_landmark", "corner": PLAIN, "quarter": "works"}
     goods = paid(landmark, move)
-    assert goods["ale"] == goods["steel"]
+    [landmark_cost] = {goods[good] for good in GOODS}
+    assert {*goods} == {*GOODS}
 
     ruined = position()
     ruined["expansion"]["ruins"] = [PLAIN]
+    many = next(count for count in range(3, 7) if round_days(count) != round_days(3))
     marching = position()
     marching["expansion"]["banners"] = [{"hex": 16, "seat": 0, "rank": 1}]
 
@@ -190,10 +238,13 @@ def rules():
         "thrivingPoints": points(thriving) - points(base),
         "landmarkPoints": points(with_landmark()) - points(base),
         "laurelPoints": points(crowned) - points(base),
+        "ruinPoints": 2 + points(ruined) - points(base),
         "quarterCost": quarter_costs(),
-        "landmarkCost": {"own": goods["tile"], "other": goods["ale"]},
+        "landmarkCost": landmark_cost,
         "landmarkSplendour": landmark_splendour(),
         "edictCost": edict_cost,
+        "freeEdicts": free,
+        "edictWithoutQuarter": dearer,
         "freeMarches": bell["expansion"]["turn"]["free_marches"],
         "ambush": strength(4) - strength(4, ambushed=True),
         "scoutDays": max(one["edict"]["days"] for one in scouts),
@@ -203,7 +254,10 @@ def rules():
         "campaigns": campaign,
         "attackDay": attack_day,
         "firstStrength": strength(0),
+        "strengthStep": strength(1) - strength(0),
         "topStrength": strength(8),
+        "roundDays": {"few": round_days(3), "many": round_days(many)},
+        "manyPlayers": many,
         "wallDefence": defence(lambda part: part["walls"].append(NAMED)),
         "watchDefence": defence(lambda part: part["quarters"]["watch"].append(NAMED)),
         "costs": {

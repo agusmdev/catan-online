@@ -1,11 +1,12 @@
 /** What Murallas puts on the board, for the common mechanism of features/game/placing. */
 import type { Hex, PublicView } from '@/lib/engine/contract'
+import { PaintedIcon } from '@/components/PaintedPicture'
 import type { ExpansionPieces, PieceOffer, PiecePlace, PieceText, SeatViewOf } from '../parts'
-import { bannersOf, costOf, findMoves, groundOf, citiesOf, marchCost, type OwnMove } from './facts'
+import { bannersOf, costOf, findMoves, marchCost, startRank, type OwnMove } from './facts'
 import { Banner } from './Banner'
 import { FROM } from './places'
-import { Sign } from './signs'
 import { RULES } from './rules'
+import { Sign } from './signs'
 import { words } from './texts'
 
 const { piece: text } = words
@@ -18,12 +19,17 @@ const PLACED = ['good_seam', 'levy'] as const
 export type PlacedEdict = (typeof PLACED)[number]
 export const isPlaced = (card: string): card is PlacedEdict => PLACED.some(one => one === card)
 
-const RecruitIcon = ({ className }: { className?: string }) => (
-  <Sign name="banner" className={className} />
-)
-const MarchIcon = ({ className }: { className?: string }) => (
-  <Sign name="march" className={className} />
-)
+/** Painted where the pieces of the base game are, and a flat sign beside its flat ones. */
+const iconOf = (name: 'banner' | 'march') =>
+  function PieceIcon({ className, painted }: React.ComponentProps<PieceOffer['icon']>) {
+    return painted ? (
+      <PaintedIcon name={`murallas/${name}`} className={className} />
+    ) : (
+      <Sign name={name} className={className} />
+    )
+  }
+const RecruitIcon = iconOf('banner')
+const MarchIcon = iconOf('march')
 
 function offers({ seat, public: all }: SeatViewOf<'murallas'>): PieceOffer[] {
   const banners = bannersOf(all, seat)
@@ -33,9 +39,7 @@ function offers({ seat, public: all }: SeatViewOf<'murallas'>): PieceOffer[] {
     icon: RecruitIcon,
     cost: costOf('recruit'),
     left: RULES.banners - banners.length,
-    needs: citiesOf(all, seat).some(({ isRuin }) => !isRuin)
-      ? text.recruit.full
-      : text.recruit.needs,
+    needs: text.recruit.full,
   }
   const march = {
     piece: 'march',
@@ -77,20 +81,11 @@ function wordsOf(piece: string): PieceText {
   throw new Error(`Murallas has no piece ${piece}`)
 }
 
-/** A new banner has rank 2 where a `watch` of the player is (R-BAN-2, R-CARD-13). */
-const startRank = (view: PublicView, seat: number, hex: Hex) =>
-  citiesOf(view, seat).some(
-    ({ corner, isRuin, quarters }) =>
-      !isRuin && quarters.includes('watch') && groundOf(view, corner).includes(hex)
-  )
-    ? 2
-    : 1
-
 /** The rank of the banner that this piece puts on a hex, or null when it puts none there. */
 export function offeredRank(view: PublicView, piece: string, seat: number, hex: Hex) {
   // These only choose the land, or the banner that stands there already.
   if (piece === 'good_seam' || piece === 'march') return null
-  if (!piece.startsWith(FROM)) return startRank(view, seat, hex)
+  if (!piece.startsWith(FROM)) return startRank(view, seat, hex) ?? 1
   const origin = originOf(piece)
   return bannersOf(view, seat).find(banner => banner.hex === origin)?.rank ?? 1
 }
