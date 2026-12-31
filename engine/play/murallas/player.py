@@ -69,7 +69,7 @@ class Player:
                     return seat, {"type": "propose_trade", "turn": referee.turn()["number"], "give": give, "get": get}
             if luck.random() < 0.05:
                 give, get = self.terms(active, referee)
-                if (way := luck.random()) < 0.2:
+                if (way := luck.random()) < 0.2 and sum(give.values()):
                     get = cards()
                 elif way < 0.4 or not sum(give.values()):
                     give = cards()

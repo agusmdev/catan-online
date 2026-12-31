@@ -217,6 +217,7 @@ longest_road lost to nobody by retreat
 longest_road taken by build_road
 longest_road taken by march
 longest_road taken by play_action new_route
+longest_road taken by recruit
 longest_road taken by retreat
 march with an own banner within reach
 market_day trade with 1 card in the stack
