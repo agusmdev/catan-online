@@ -40,6 +40,8 @@ export interface Expansion<Type extends ExpansionType> {
   actor(event: Of<ExpansionEvent, Type>): Seat | null
   /** The sign beside it in the log. */
   EventIcon: ComponentType<{ event: Of<ExpansionEvent, Type> }>
+  /** What the expansion is about in this game: its goal, how far everybody is, what it changes. */
+  Guide: ComponentType<{ view: PublicView; names: string[] }>
   /** The buttons near the thumb in a phase of the expansion, for who must act. */
   Buttons?: ComponentType<{ play: Play; className?: string }>
   /** Painted over the roads of the flat board, and under its buildings. */

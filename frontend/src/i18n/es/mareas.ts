@@ -55,6 +55,34 @@ export const mareas = (terms: Terms) => {
         goal: flag(1),
       },
     },
+    guide: {
+      goal: 'Objetivo',
+      progress: 'Cómo va cada quien',
+      /** What a player has: flags, what counts for the goal, and ships in the box. */
+      flags: (amount: number) => plural(amount, { one: '1 bandera', other: `${amount} banderas` }),
+      shipsLeft: (amount: number) => `${ship.count(amount)} por usar`,
+      lifted: (amount: number) =>
+        plural(amount, { one: '1 hexágono de niebla', other: `${amount} hexágonos de niebla` }),
+      lights: (amount: number) => plural(amount, { one: '1 faro', other: `${amount} faros` }),
+      hits: (amount: number) => plural(amount, { one: '1 golpe', other: `${amount} golpes` }),
+      prize: 'objetivo cumplido',
+      lair: (left: number) => (left > 0 ? `Fuerza de la guarida: ${left}.` : 'La guarida cayó.'),
+      dark: (amount: number) =>
+        plural(amount, { one: 'Queda 1 faro apagado.', other: `Quedan ${amount} faros apagados.` }),
+      rules: 'Lo que cambia',
+      list: [
+        `${capitalize(ship.a)} cuesta 1 de ${terms.wood.one} y 1 de ${terms.wool.one}. Va por el agua y la costa, desde una construcción tuya o desde otro ${ship.one} tuyo.`,
+        `Una vez por turno puedes mover ${ship.a} que tenga un extremo libre, si no es de este turno.`,
+        `${capitalize(ship.theMany)} cuentan para ${terms.longest_road.the}. Se unen a tus ${terms.road.many} solo en una construcción tuya.`,
+        `Con un 7 o un ${terms.knight.one} puedes mover ${corsair.the} en lugar de ${terms.robber.the}: cierra su hexágono a ${ship.theMany} y le roba a quien navega ahí.`,
+        `Al empezar, y con la carta ${terms.road_building.title}, puedes colocar ${ship.many} en lugar de ${terms.road.many}.`,
+        `${capitalize(fair.a)} te da la carta que elijas, una por ${settlement.one} y dos por ${terms.city.one}.`,
+      ],
+    },
+    strike: {
+      action: 'Golpear la guarida',
+      hint: 'Una vez por turno, con un acceso por el agua. Da 1 punto.',
+    },
     toWin: (points: number) => `Gana quien llega a ${points} puntos.`,
     choose: {
       own: (count: number) =>

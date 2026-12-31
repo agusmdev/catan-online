@@ -30,6 +30,8 @@ const DRAWINGS = {
       <path d="m12 7.5 1.5 3 3 1.5-3 1.5-1.5 3-1.5-3-3-1.5 3-1.5Z" fill="currentColor" />
     </>
   ),
+  /** What an expansion gives. */
+  flag: <path d="M6 21.5V3h12.5l-3 4.25 3 4.25H6" />,
 } satisfies Record<string, React.ReactNode>
 
 export type GameIconName = Resource | keyof typeof ICONS | keyof typeof DRAWINGS

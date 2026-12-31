@@ -1,6 +1,7 @@
 import { SheetIcon } from '@/features/game/hand/art'
 import { t } from '@/i18n/es'
-import { GoodButtons } from './GoodButtons'
+import { Guide } from './Guide'
+import { PhaseButtons } from './PhaseButtons'
 import type { Expansion } from '../parts'
 import { ScenarioChoice } from './ScenarioChoice'
 
@@ -53,5 +54,6 @@ export const mareas: Expansion<'mareas'> = {
   EventIcon: ({ event: { event } }) => (
     <SheetIcon name={event.type === 'good_chosen' ? 'hand' : 'trade'} />
   ),
-  Buttons: GoodButtons,
+  Guide,
+  Buttons: PhaseButtons,
 }

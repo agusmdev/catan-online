@@ -70,6 +70,9 @@ export const board = (terms: Terms) => {
     label: 'Tablero',
     /** "bosque 11", "desierto" */
     hex,
+    /** "mar de la fila 3, lugar 5": water has no terrain that tells it apart. */
+    water: (name: string, row: number, place: number) =>
+      `${name} de la fila ${number(row)}, lugar ${number(place)}`,
     /** "puerto 3:1", "puerto 2:1 de lana" */
     port: (resource?: ResourceCode) =>
       resource ? `${terms.port.one} 2:1 de ${terms[resource].one}` : `${terms.port.one} 3:1`,

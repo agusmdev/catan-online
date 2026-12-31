@@ -10,6 +10,7 @@ import { useIsLargeText } from '@/hooks/useSize'
 import { GameNewsButton, GameNewsList, WaitingMark } from '@/features/friends/GameNews'
 import { useWaitingCount } from '@/hooks/useFriends'
 import { partsOf } from '@/features/expansions/registry'
+import { GameIcon } from '@/components/GameIcon'
 import { t } from '@/i18n/es'
 import type { Move } from '@/lib/engine/contract'
 import type { LegalLookup } from '@/lib/engine/legal-lookup'
@@ -93,7 +94,7 @@ const hasOwnTerms = (move: Move) =>
   move.type === 'confirm_trade' ||
   targetOf(move) !== null
 
-type OpenSheet = 'build' | 'cards' | 'talk' | null
+type OpenSheet = 'build' | 'cards' | 'talk' | 'guide' | null
 
 /** A lesson on the real screen (features/tutorial). A real game has none. */
 export interface TableGuide {
@@ -566,6 +567,18 @@ export function Table({
     )
   )
 
+  const expansion = view.public.expansion && partsOf(view.public.expansion)
+  const guideButton = (variant: 'ghost' | 'secondary') =>
+    expansion && (
+      <Button
+        variant={variant}
+        size="icon"
+        aria-label={text.guide(expansion.name)}
+        onClick={() => setSheet('guide')}
+      >
+        <GameIcon name="flag" className="size-6" />
+      </Button>
+    )
   const rivals = players.filter(({ seat }) => seat !== me)
   const isSetup = 'round' in phase
 
@@ -603,6 +616,7 @@ export function Table({
         talk={
           !isWide && (
             <div className="flex shrink-0">
+              {guideButton('ghost')}
               {canTalk && <ChatButton chat={chat} variant="ghost" />}
               <Button
                 variant="ghost"
@@ -633,6 +647,7 @@ export function Table({
               <div className="surface-table t3-solid flex gap-2 rounded-md">
                 <GameNewsButton isPlaying={isPlaying} />
                 {reactionPicker}
+                {guideButton('secondary')}
                 {canTalk && <ChatButton chat={chat} variant="secondary" />}
               </div>
             </>
@@ -735,6 +750,13 @@ export function Table({
         bar={guide && isColumn && isSetup && !(isPlacing && isLargeText) ? null : bar}
       />
 
+      {expansion && (
+        <Sheet open={sheet === 'guide'} onOpenChange={closeSheet}>
+          <SheetContent note={newsLine} title={expansion.name}>
+            <expansion.Guide view={view.public} names={names} />
+          </SheetContent>
+        </Sheet>
+      )}
       <Sheet open={sheet === 'talk'} onOpenChange={closeSheet}>
         <SheetContent note={newsLine} title={text.tableTalk}>
           <GameNewsList isPlaying={isPlaying} />
