@@ -106,6 +106,7 @@ export const voyages: Expansion<'voyages'> = {
   actor: ({ event }) => (event.type === 'blooms_opened' ? null : event.seat),
   EventIcon: ({ event: { event } }) => <SheetIcon name={ICON[event.type]} />,
   Buttons: PhaseButtons,
+  hasButtons: ({ phase }) => phase.type === 'raid',
   MainButtons: Actions,
   Shop,
   SeatNote,

@@ -424,7 +424,11 @@ export function Table({
   const { Status, Guide, MainButtons, Shop } = parts ?? NO_PARTS
   // What a phase of the expansion asks for near the thumb, if no panel asks for it.
   const PhaseButtons =
-    phase.type === 'expansion' && me !== null && view.public.must_act.includes(me) && !asked
+    phase.type === 'expansion' &&
+    me !== null &&
+    view.public.must_act.includes(me) &&
+    !asked &&
+    (partsOf(phase.phase).hasButtons?.(phase.phase) ?? true)
       ? partsOf(phase.phase).Buttons
       : undefined
 
