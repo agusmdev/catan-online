@@ -53,7 +53,7 @@ test('only a page that needs the engine downloads it, once, compressed and cache
   await show(page, example('View/main.opponent'))
   await answer(page)
   expect(files).toHaveLength(1)
-  expect(files[0]).toMatch(/\/assets\/engine-[\w-]{8,}\.wasm$/)
+  expect(files[0]).toMatch(/\/assets\/engine-(?!local-)[\w-]{8,}\.wasm$/)
 
   const response = await page.request.get(files[0], { headers: { 'accept-encoding': 'gzip, br' } })
   const headers = response.headers()
@@ -61,6 +61,20 @@ test('only a page that needs the engine downloads it, once, compressed and cache
   expect(headers['cache-control']).toBe('public, max-age=31536000, immutable')
   expect(headers['content-encoding']).toBe('br')
   expect(Number(headers['content-length'])).toBeLessThan(150_000) // part of the 3 MB of the first board
+})
+
+test('the tutorial has an engine of its own, which a real game never downloads', async ({
+  page,
+}) => {
+  const files: string[] = []
+  page.on('request', request => {
+    if (request.url().includes('.wasm')) files.push(new URL(request.url()).pathname)
+  })
+  await page.goto('/aprender')
+  await expect(page.getByRole('region', { name: t.board.label })).toBeVisible()
+  await expect
+    .poll(() => files.some(file => /\/assets\/engine-local-[\w-]{8,}\.wasm$/.test(file)))
+    .toBe(true)
 })
 
 // The examples of legal moves that belong to an example view: same seat, same position.
@@ -181,8 +195,10 @@ test('recovers from a trap, and reports it once', async ({ page }) => {
   expect(await answer(page)).toEqual(before)
   expect(errors).toHaveLength(1)
   expect(errors[0]).toContain('trap')
-  // The new instances come from the compiled module.
-  expect(files).toHaveLength(1)
+  // The new instances come from the compiled module: neither file comes twice, though the page used
+  // the engine of real games before and after the trap, and that of the tutorial for its local game.
+  expect(files).toHaveLength(2)
+  expect(new Set(files).size).toBe(2)
 })
 
 /** Everything the page asks for at `path`, and when. */

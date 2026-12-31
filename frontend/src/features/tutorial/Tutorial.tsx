@@ -8,7 +8,8 @@ import { useGameLayout } from '@/features/game/screen/useLayout'
 import { t } from '@/i18n/es'
 import { LEARNER, lesson, RIVALS, type StepText } from '@/i18n/es/tutorial-lesson'
 import type { Move } from '@/lib/engine/contract'
-import { loadEngine, type Engine } from '@/lib/engine/engine'
+import { loadLocalEngine } from '@/lib/engine/engine'
+import type { LocalEngine } from '@/lib/engine/local-game'
 import type { LegalLookup } from '@/lib/engine/legal-lookup'
 import type { GameStep, LiveGame } from '@/lib/socket/hooks'
 import type { Game } from '@/lib/socket/machine'
@@ -47,11 +48,11 @@ interface TutorialProps {
 
 /** The lesson, once the rules engine is here. */
 export function Tutorial(props: TutorialProps) {
-  const [engine, setEngine] = useState<Engine | 'failed' | null>(null)
+  const [engine, setEngine] = useState<LocalEngine | 'failed' | null>(null)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let isGone = false
-    void loadEngine().then(loaded => {
+    void loadLocalEngine().then(loaded => {
       if (!isGone) setEngine('error' in loaded ? 'failed' : loaded)
     })
     return () => {
@@ -118,7 +119,7 @@ function limitTo({ answer, places }: Step, legal: LegalLookup): LegalLookup | nu
   }
 }
 
-function Lesson({ engine, start, onStep }: TutorialProps & { engine: Engine }) {
+function Lesson({ engine, start, onStep }: TutorialProps & { engine: LocalEngine }) {
   const [sceneAt] = useState(() => rehearsal(engine))
   const at = (index: number): Moment => ({
     index,
