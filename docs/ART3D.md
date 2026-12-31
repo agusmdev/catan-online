@@ -49,19 +49,26 @@ One unit is the side of a hexagon, which is also the distance from its centre to
 | City | the same | fits 0.52 x 0.34, 0.56 high. A castle with teeth and without a roof. What is high stands in front, so that it does not cover the number behind it |
 | Robber | the same | circle of 0.15, 0.60 high. The code draws a pale edge around him, at least 1.8 px wide, because he is as dark as forest and rock |
 | Ship or harbour | centre of the sea hexagon's near half | fits a circle of 0.42, 0.7 high |
+| Ship of a player (Mareas) | middle of its waterline, along X, bow to +X | 0.83 long, 0.15 wide, 0.34 high at most |
+| Corsair, lighthouse (Mareas) | centre of the sea hexagon, on the water | circle of 0.30; 0.62 and 0.75 high |
+| Lair and its ruin (Mareas) | the same | circle of 0.42, 0.70 high |
+| Fog (Mareas) | centre of the hexagon, Y = 0 as a terrain tile | hexagon of side 1.00, down to Y = -0.13, 0.35 high |
+| Shore (Mareas) | the same | from the hexagon of side 1 to 0.47 outside of it. It only falls as it goes out, so neighbours may overlap |
+| Flag (Mareas) | foot of its pole, beside a building | the cloth reaches 0.21 to +X, 0.35 high |
 | Die | centre | side 0.30; on a small screen the code makes it larger, so that it is at least 26 px wide (`readableSide()` in `board3d/dice/`) |
 
 ## Files
 
 - The island of 5 and 6 players has its own water, shore and rim: `sea_large`, `coast_large` and `frame_large` in `sea_large.glb`, built by `assets/src3d/sea_large/build.py` with the scripts of `sea`. Only those games load it. The flat board has `board/page-large`.
+- The expansion Mareas has two families of its own, which only its games load: `mareas` (its pieces, the tile of the fair, fog, and a shore for each land hexagon) and `mareas_sea` (water and rim of its two boards, built with the scripts of `sea`). Places, offsets and scale factors for the code: `assets/src3d/mareas/README.md`.
 - Models are Blender scripts, one folder for each family: `assets/src3d/<family>/build.py`. Running it writes the same file every time. Shared materials, colours, light, export and preview are in `assets/src3d/common/`.
-- They export `frontend/public/assets3d/<family>.glb` with these node names: `terrain_forest`, `terrain_hills`, `terrain_pasture`, `terrain_fields`, `terrain_mountains`, `terrain_desert`, each with variants `_a` and `_b`, and `_low` for the low level; `road`, `settlement`, `city`, `robber`, `token`, `die`, `port_<resource>`, `port_any`, `sea`, `frame_<n>`, `table`, `hall`.
+- They export `frontend/public/assets3d/<family>.glb` with these node names: `terrain_forest`, `terrain_hills`, `terrain_pasture`, `terrain_fields`, `terrain_mountains`, `terrain_desert`, `terrain_fair`, each with variants `_a` and `_b`, and `_low` for the low level; `road`, `settlement`, `city`, `robber`, `token`, `die`, `port_<resource>`, `port_any`, `sea`, `frame_<n>`, `table`, `hall`; and for Mareas `ship`, `corsair`, `fog`, `lighthouse`, `lighthouse_flame`, `lair`, `lair_ruin`, `flag`, `shore`, `sea_mareas_<size>`, `frame_mareas_<size>`.
 - One material for each family with one atlas: base colour, normal, and roughness with metal and occlusion in one picture. 2048 px at most, 1024 for the low level. Light is not painted into the base colour, only soft occlusion.
 - The colour of a player is a second material called `player`, white in the file. The code sets colour and pattern. Road, settlement and city are of nothing else: windows, planks and stones are relief and shade, never another colour. `PLAYER` in `frontend/src/features/board3d/palette.ts` is the one place for the four colours, and a piece takes only its brightness from the light (`player.light.glsl`), so that candles do not turn orange brown.
 - The code draws a dark line and a pale one around these three (`outline.ts`), at least 2.4 px together. That is what parts red from clay and orange from wheat for who does not tell them apart by colour.
-- Triangles at most: terrain tile 5,000 (low 1,200), road 200, settlement 1,000, city 2,200, robber 1,500, token 300, die 400, port 2,500, table and hall 20,000 together.
+- Triangles at most: terrain tile 5,000 (low 1,200), road 200, settlement 1,000, city 2,200, robber 1,500, token 300, die 400, port 2,500, table and hall 20,000 together. Mareas: ship 700 (low 250), corsair and lighthouse 1,500, lair 2,500, fog and shore 600 (low 200), flag 200.
 - Drawings for cards, icons and panels are pictures: `assets/src3d/<family>/`, rendered or painted by script, written to `frontend/public/assets3d/art/` as WebP in one and two sizes.
-- `assets/pack3d --check` proves names, sizes and budgets without opening Blender.
+- `assets/pack3d --check` proves names, sizes and budgets without opening Blender. It adds up the download for each kind of game (`games` in `common/contract.json`).
 
 ## Sound
 
