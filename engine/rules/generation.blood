@@ -45,7 +45,7 @@ pub fn generation_with(config: Config, choice: Option<ExpansionChoice>, mut chan
         roads
         players
         supply: ResourceCounts { by: [cards_of_each(large); 5] }
-        deck: generation_deck(large, mut chance)
+        deck: if expansion_has_base_extras(choice) { generation_deck(large, mut chance) } else { [] }
         longest_road: .None
         largest_army: .None
         phase: .FirstPlayer(round)

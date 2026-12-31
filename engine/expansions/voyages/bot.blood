@@ -1,0 +1,381 @@
+/// Bots for Voyages. The planner of the base game decides what to pay for: it gets goals of ours, for wharves, ships
+/// and cargo, beside its own for settlements. The pilot below sails. Like the rest of the bot it remembers nothing.
+namespace engine
+
+/// Something a ship can do, and where.
+@derive(Copy)
+priv struct VoyagesTask {
+    /// In thousandths of a point, less the longer it takes.
+    value: i64
+    /// The sea hex from which it is done, and how far that is.
+    hex: u8
+    steps: u8
+    /// What to do there. Charting has no move of its own.
+    act: Option<VoyagesMove>
+    /// The corner of a settlement, for its income.
+    corner: u8 = 255
+}
+
+// ---- What things are worth ----
+
+/// One more step in a mission: its share of the next point, and of the banner while it is free.
+priv fn voyages_step_worth(b: BotSight, game: VoyagesGame, mission: VoyagesMission) -> i64 {
+    let at = mission.index()
+    if !voyages_missions(game.scenario)[at] { return 0 }
+    let steps = game.players[b.seat].steps.by[at]
+    for n in 0..3u64 {
+        let goal = VOYAGES_MILESTONES[at][n]
+        if steps >= goal { continue }
+        let share = 1000 / (goal - steps).to_i64()
+        return if n <= 1 && game.banners.by[at].is_none() { share * 3 / 2 } else { share }
+    }
+    0
+}
+
+/// One more crew at a den.
+priv fn voyages_den_worth(b: BotSight, game: VoyagesGame, strength: u8, crews: [u8; 6]) -> i64 {
+    let there: u8 = 0
+    for count in crews { there += count }
+    let left = (strength - there).to_i64()
+    let worth = voyages_step_worth(b, game, .Dens) * 2
+    if left <= 1 { worth } else { worth * 4 / (left * 5) }
+}
+
+/// Everything the ship could do from one hex, with this cargo.
+priv fn voyages_offers(b: BotSight, view: SeatView, game: VoyagesGame, ship: u8, cargo: Vec<VoyagesCargo>, hex: u8, steps: u8, speed: i64) -> VoyagesTask {
+    let hexes = view.public.board.hexes
+    let own = game.players[b.seat]
+    let best = VoyagesTask { value: 0, hex, steps, act: .None }
+    let used: u8 = 0
+    for one in cargo { used += one.holds() }
+    let crews: i64 = 0
+    for one in cargo {
+        if one == .Crew { crews += 1 }
+    }
+    if cargo.contains(.Settlers) && view.public.players[b.seat].settlements_left > 0 {
+        // The corner with the most pips stands for the hex: to work out what income is worth takes long.
+        let pick: Option<u8> = .None
+        let pips: i64 = 0
+        for corner in hex_corners(b.frame, hex) {
+            if b.buildings[corner].is_some() || !b.land[corner] || !corner_keeps_distance(b.buildings, corner) { continue }
+            let y = b.yields[corner]
+            let all = 1 + y[0] + y[1] + y[2] + y[3] + y[4]
+            if all > pips {
+                pips = all
+                pick = .Some(corner)
+            }
+        }
+        if pick is .Some(corner) { best = VoyagesTask { value: 1000 + bot_growth(b, corner, speed), hex, steps, act: .Some(.Found { ship, corner }), corner } }
+    }
+    let unseen: i64 = 0
+    for near in voyages_around(hexes.len().to_u8(), hex) {
+        let value: i64 = 0
+        let act: Option<VoyagesMove> = .None
+        match hexes[near] {
+            .Uncharted => unseen += 1
+            .Den { strength, crews: there, .. } => if crews > 0 {
+                value = voyages_den_worth(b, game, strength, there)
+                act = .Some(.LandCrew { ship, hex: near })
+            }
+            .Village { people, wants } => if cargo.contains(.Crate(wants)) && own.crates.by[people.index()] < VOYAGES_CRATES_MOST {
+                // Their lesson lasts as long as the game.
+                value = voyages_step_worth(b, game, .Trust) + if voyages_is_friend(own, people) { 0 } else { b.horizon * 3 }
+                act = .Some(.GiveCrate { ship, hex: near })
+            }
+            .Grove { blooms } => if blooms > 0 && used < voyages_holds(own) {
+                value = voyages_step_worth(b, game, .Blooms) * 7 / 10
+                act = .Some(.PickBloom { ship, hex: near })
+            }
+            .Infirmary => if cargo.contains(.Bloom) {
+                value = voyages_step_worth(b, game, .Blooms) + 100
+                act = .Some(.DeliverBloom(ship))
+            }
+            _ => {}
+        }
+        if value > best.value { best = VoyagesTask { value, hex, steps, act } }
+    }
+    // A hex where the ship already is has shown all it can.
+    if unseen > 0 && steps > 0 {
+        let value = unseen * (voyages_step_worth(b, game, .Charts) + 90)
+        if value > best.value { best = VoyagesTask { value, hex, steps, act: .None } }
+    }
+    if crews > 0 && !b.style.beginner {
+        for raider in 0..game.raiders.len().to_u8() {
+            let .Some(there) = game.raiders[raider] else { continue }
+            if there != hex && !voyages_around(hexes.len().to_u8(), there).has(hex) { continue }
+            let value = (voyages_step_worth(b, game, .Dens) + 150) * (1 + crews) / 6
+            if value > best.value { best = VoyagesTask { value, hex, steps, act: .Some(.Chase { ship, raider }) } }
+        }
+    }
+    best
+}
+
+/// The best thing to do from here with this cargo, or nothing. `taken` are hexes that other ships are bound for.
+priv fn voyages_task(b: BotSight, view: SeatView, game: VoyagesGame, ship: u8, from: u8, cargo: Vec<VoyagesCargo>, taken: Vec<u8>, speed: i64) -> Option<VoyagesTask> {
+    let own = game.players[b.seat]
+    let ways = voyages_ways(view.public.board.hexes, game, from)
+    let pace: i64 = if voyages_is_friend(own, .Nerevi) { 5 } else { 4 }
+    let best: Option<VoyagesTask> = .None
+    let most: i64 = 0
+    for hex in 0..view.public.board.hexes.len().to_u8() {
+        let steps = ways.steps[hex]
+        if steps == VOYAGES_FAR_AWAY || taken.contains(hex) { continue }
+        if steps > 0 && voyages_raider_at(game, hex) && own.silver < voyages_toll(own) { continue }
+        let task = voyages_offers(b, view, game, ship, cargo, hex, steps, speed)
+        if task.act is .Some(act) && act is .Chase { .. } && steps == 0 && voyages_chased(view, ship) { continue }
+        let turns = (steps.to_i64() + pace - 1) / pace
+        // What is one step nearer wins a tie.
+        let value = task.value * 60 / (5 + std.num.max(turns, 1)) - steps.to_i64()
+        if value > most {
+            most = value
+            best = .Some(VoyagesTask { value: value / 10, ..task })
+        }
+    }
+    best
+}
+
+priv fn voyages_chased(view: SeatView, ship: u8) -> bool {
+    voyages_seen_phase(view.public) is .Some(phase) && phase is .Voyage { ships, .. } && ship < ships.len() && ships[ship].chased
+}
+
+// ---- What to pay for ----
+
+/// Goods that somebody out there has a use for.
+priv fn voyages_wanted(view: SeatView, game: VoyagesGame) -> Vec<VoyagesGoods> {
+    let goods: Vec<VoyagesGoods> = []
+    if view.public.players[view.seat].settlements_left > 0 { goods.push(.Settlers) }
+    let dens = false
+    for hex in view.public.board.hexes {
+        if hex is .Den { .. } { dens = true }
+        if hex is .Village { people, wants } && game.players[view.seat].crates.by[people.index()] < VOYAGES_CRATES_MOST { goods.push(.Crate(wants)) }
+    }
+    if dens { goods.push(.Crew) }
+    goods
+}
+
+/// The most that a load is worth from a hex, or 0.
+priv fn voyages_best_load(b: BotSight, view: SeatView, game: VoyagesGame, hex: u8, speed: i64) -> i64 {
+    let most: i64 = 0
+    for goods in voyages_wanted(view, game) {
+        if voyages_task(b, view, game, 0, hex, [goods.cargo()], [], speed) is .Some(task) && task.act.is_some() { most = std.num.max(most, task.value) }
+    }
+    most
+}
+
+/// The goals of Voyages in place of cities, cards and the longest road.
+pub fn voyages_goals(b: BotSight, view: SeatView, game: VoyagesGame) -> Vec<BotGoal> {
+    let all = view.public
+    let me = all.players[b.seat]
+    let own = game.players[b.seat]
+    let speed = bot_speed(b.sides[b.seat].income, b.sides[b.seat].rates)
+    let patience = bot_patience(b)
+    let goals: Vec<BotGoal> = []
+    if me.cities_left > 0 {
+        for corner in 0..corners_on(b.frame) {
+            if b.buildings[corner] != .Some(Building { seat: b.seat, piece: .Settlement }) || !voyages_corner_at_sea(all.board.hexes, corner) { continue }
+            // One goal stands for all: they cost and give the same. Without settlements left the piece is worth more.
+            goals.push(BotGoal { aim: .Other(.Expansion(.Voyages(.BuildWharf(corner)))), cost: VOYAGES_COST_WHARF, points: 1, value: if me.settlements_left == 0 { 1300 } else { 1050 }, patience })
+            break
+        }
+    }
+    if own.ships.len() < VOYAGES_SHIPS {
+        for hex in 0..all.board.hexes.len().to_u8() {
+            if all.board.hexes[hex] != .Sea || !voyages_by_own_wharf(b.buildings, b.seat, hex) || voyages_raider_at(game, hex) { continue }
+            if voyages_touches_own_ship(own, hex) { continue }
+            let value = if own.ships.is_empty() { 1200 } else if own.ships.len() == 1 { 550 } else { 250 }
+            goals.push(BotGoal { aim: .Other(.Expansion(.Voyages(.BuildShip(hex)))), cost: VOYAGES_COST_SHIP, points: 0, value, patience })
+            break
+        }
+    }
+    let wanted = voyages_wanted(view, game)
+    for ship in 0..own.ships.len().to_u8() {
+        let one = own.ships[ship]
+        if !voyages_by_own_wharf(b.buildings, b.seat, one.hex) || voyages_raider_at(game, one.hex) { continue }
+        for goods in wanted {
+            // What another ship already carries there is not needed twice, but a den wants many crews.
+            if voyages_load_of(one) + goods.cargo().holds() > voyages_holds(own) || (goods.cargo() != .Crew && voyages_carried(own, goods.cargo())) { continue }
+            let .Some(task) = voyages_task(b, view, game, ship, one.hex, [goods.cargo()], [], speed) else { continue }
+            if task.act.is_none() { continue }
+            let settles = task.corner != 255
+            goals.push(BotGoal {
+                aim: .Other(.Expansion(.Voyages(.Load { ship, cargo: goods })))
+                cost: goods.cost()
+                points: if settles { 1 } else { 0 }
+                value: task.value
+                income: if settles { b.yields[task.corner] } else { [0; 5] }
+                patience
+            })
+        }
+    }
+    // The planner names goals by bit and its time grows with their number.
+    goals.sort_by_key(|g| 0 - g.value)
+    goals.truncate(7)
+    goals
+}
+
+priv fn voyages_touches_own_ship(own: VoyagesPlayer, hex: u8) -> bool {
+    for ship in own.ships {
+        if ship.hex == hex { return true }
+    }
+    false
+}
+
+priv fn voyages_carried(own: VoyagesPlayer, cargo: VoyagesCargo) -> bool {
+    for ship in own.ships {
+        if ship.cargo.contains(cargo) { return true }
+    }
+    false
+}
+
+/// Every price of Voyages. A bot does not offer again what brings it no nearer to one of them.
+pub fn voyages_costs() -> Vec<ResourceCounts> {
+    let costs: Vec<ResourceCounts> = [VOYAGES_COST_WHARF, VOYAGES_COST_SHIP, VOYAGES_COST_SETTLERS, VOYAGES_COST_CREW]
+    for resource in RESOURCE_ALL { costs.push(cards_of(resource, VOYAGES_CRATE_CARDS)) }
+    costs
+}
+
+/// Silver for the last cards of what the plan wants most (R-VOY-37).
+priv fn voyages_silver_card(b: BotSight, view: SeatView, game: VoyagesGame) -> Option<Move> {
+    if b.style.spends <= game.cards_bought { return .None }
+    let goals = bot_goals(b, view)
+    let .Some(n) = bot_plan(b, goals).first else { return .None }
+    let lacking: u8 = 0
+    let pick: Option<Resource> = .None
+    let cost = bot_step(goals[n]).1
+    for resource in RESOURCE_ALL {
+        if b.hand.of(resource) >= cost.of(resource) { continue }
+        lacking += cost.of(resource) - b.hand.of(resource)
+        if view.public.supply.by[resource.index()] != .None { pick = .Some(resource) } else { return .None }
+    }
+    let affordable = std.num.min(game.players[b.seat].silver / VOYAGES_CARD_PRICE, std.num.min(b.style.spends, VOYAGES_CARDS_MOST) - game.cards_bought)
+    if lacking == 0 || lacking > affordable { return .None }
+    let .Some(resource) = pick else { return .None }
+    .Some(.Expansion(.Voyages(.BuyCard(resource))))
+}
+
+// ---- The pilot ----
+
+/// Where a ship is bound: the thing to do there, or none if it only goes there.
+priv fn voyages_bound(b: BotSight, view: SeatView, game: VoyagesGame, ship: u8, taken: Vec<u8>, speed: i64) -> Option<VoyagesTask> {
+    let own = game.players[b.seat]
+    let here = own.ships[ship]
+    let closed = taken.clone()
+    for other in own.ships {
+        if other.hex != here.hex { closed.push(other.hex) }
+    }
+    let task = voyages_task(b, view, game, ship, here.hex, here.cargo, closed, speed)
+    // An empty ship goes back when what waits at home is worth more.
+    if task is .Some(one) && !here.cargo.is_empty() { return .Some(one) }
+    let .Some(home) = voyages_way_home(b, view, game, here.hex, closed, speed) else { return task }
+    if task is .Some(one) && one.value >= home.value { return .Some(one) }
+    .Some(home)
+}
+
+/// The next move of the voyage, or none when every ship has done what it can.
+priv fn voyages_pilot(b: BotSight, view: SeatView, game: VoyagesGame, sailing: Vec<VoyagesSailing>) -> Option<VoyagesMove> {
+    let own = game.players[b.seat]
+    let speed = bot_speed(b.sides[b.seat].income, b.sides[b.seat].rates)
+    let taken: Vec<u8> = []
+    for ship in 0..own.ships.len().to_u8() {
+        let here = own.ships[ship].hex
+        let left = sailing[ship]
+        let .Some(to) = voyages_bound(b, view, game, ship, taken, speed) else { continue }
+        if to.steps == 0 && to.act.is_some() { return to.act }
+        taken.push(to.hex)
+        if to.steps == 0 || left.stopped { continue }
+        if to.steps > left.movement && to.steps <= left.movement + VOYAGES_WIND_MOVEMENT && !left.fair_wind && own.silver > VOYAGES_WIND_PRICE && b.style.spends > 1 { return .Some(.FairWind(ship)) }
+        // As far along the way as it can stop.
+        let ways = voyages_ways(view.public.board.hexes, game, here)
+        let stop = to.hex
+        while stop != here && (ways.steps[stop] > left.movement || voyages_touches_own_ship(own, stop)) { stop = ways.before[stop] }
+        if stop != here { return .Some(.Sail { ship, hex: stop }) }
+    }
+    .None
+}
+
+/// The nearest hex at an own wharf, and what the best load there is worth on the way.
+priv fn voyages_way_home(b: BotSight, view: SeatView, game: VoyagesGame, from: u8, closed: Vec<u8>, speed: i64) -> Option<VoyagesTask> {
+    let ways = voyages_ways(view.public.board.hexes, game, from)
+    let best: Option<u8> = .None
+    let steps: u8 = VOYAGES_FAR_AWAY
+    for hex in 0..view.public.board.hexes.len().to_u8() {
+        if ways.steps[hex] < steps && !closed.contains(hex) && voyages_by_own_wharf(b.buildings, b.seat, hex) && !voyages_raider_at(game, hex) {
+            steps = ways.steps[hex]
+            best = .Some(hex)
+        }
+    }
+    let .Some(hex) = best else { return .None }
+    .Some(VoyagesTask { value: voyages_best_load(b, view, game, hex, speed) * 6 / (10 + steps.to_i64()), hex, steps, act: .None })
+}
+
+/// The raider goes where it robs and blocks the strongest opponent, and far from this seat.
+priv fn voyages_raider_move(b: BotSight, view: SeatView, game: VoyagesGame, mut luck: BotLuck) -> VoyagesMove {
+    let best: i64 = 0 - 1_000_000_000
+    let pick: VoyagesMove = .MoveRaider { raider: 0, hex: 0 }
+    for raider in 0..game.raiders.len().to_u8() {
+        for hex in 0..view.public.board.hexes.len().to_u8() {
+            if voyages_move_raider_check(view, game, raider, hex).first().is_some() { continue }
+            let score: i64 = if game.raiders[raider].is_none() { 5 } else { 0 }
+            if voyages_touches(b.buildings, game, b.seat, hex) { score -= 60 }
+            for near in voyages_around(view.public.board.hexes.len().to_u8(), hex) {
+                if voyages_touches_own_ship(game.players[b.seat], near) { score -= 15 }
+            }
+            let loot: i64 = 0
+            for seat in 0..b.seats {
+                if seat == b.seat || !voyages_touches(b.buildings, game, seat, hex) { continue }
+                let threat = if b.style.beginner { 20 } else { b.threat[seat] }
+                if voyages_by_own_wharf(b.buildings, seat, hex) { score += threat }
+                if b.held[seat] > 0 && !voyages_is_friend(game.players[seat], .Tirrun) { loot = std.num.max(loot, threat * 2 + 20) }
+            }
+            score = score * 10 + loot * 10 + luck.below(if b.style.beginner { 300 } else { 10 })
+            if score > best {
+                best = score
+                pick = .MoveRaider { raider, hex }
+            }
+        }
+    }
+    pick
+}
+
+/// The first ship starts where most is unknown.
+priv fn voyages_first_ship(view: SeatView, game: VoyagesGame) -> VoyagesMove {
+    let best: i64 = 0 - 1
+    let pick: u8 = 0
+    for hex in 0..view.public.board.hexes.len().to_u8() {
+        if voyages_place_ship_check(view, game, hex).first().is_some() { continue }
+        let unseen: i64 = 0
+        for near in voyages_around(view.public.board.hexes.len().to_u8(), hex) {
+            if view.public.board.hexes[near] == .Uncharted { unseen += 2 }
+            if view.public.board.hexes[near] == .Sea { unseen += 1 }
+        }
+        if unseen > best {
+            best = unseen
+            pick = hex
+        }
+    }
+    .PlaceShip(pick)
+}
+
+/// The moves that the bot of the base game does not know. None leaves it to that one.
+pub fn voyages_bot(view: SeatView, game: VoyagesGame, style: BotStyle, mut luck: BotLuck) -> Option<Move> {
+    if view.public.phase is .SetupRoad { round: 1, .. } { return .Some(.Expansion(.Voyages(voyages_first_ship(view, game)))) }
+    if view.public.phase is .Main { turn, trade, .. } {
+        let b = bot_sight(view, style)
+        let move_ = bot_main(view, style, turn, trade)
+        if move_ != .EndTurn && !(move_ is .OfferTrade { .. }) { return .Some(move_) }
+        if voyages_silver_card(b, view, game) is .Some(bought) { return .Some(bought) }
+        if move_ != .EndTurn { return .Some(move_) }
+        let ready: Vec<VoyagesSailing> = [VoyagesSailing { movement: VOYAGES_MOVEMENT, fair_wind: true, chased: false, stopped: false } for _ship in game.players[view.seat].ships]
+        return .Some(if voyages_pilot(b, view, game, ready).is_some() { .Expansion(.Voyages(.SetSail)) } else { .EndTurn })
+    }
+    let .Some(phase) = voyages_seen_phase(view.public) else { return .None }
+    let b = bot_sight(view, style)
+    match phase {
+        .MoveRaider { .. } => .Some(.Expansion(.Voyages(voyages_raider_move(b, view, game, mut luck))))
+        .Raid { targets, .. } => .Some(.Expansion(.Voyages(.Raid(bot_robber_victim(b, targets)))))
+        .Voyage { ships, .. } => {
+            if voyages_pilot(b, view, game, ships) is .Some(move_) { return .Some(.Expansion(.Voyages(move_))) }
+            .Some(.EndTurn)
+        }
+    }
+}

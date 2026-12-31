@@ -1,6 +1,6 @@
 /// Bots against bots, through the real rules: who wins, how long it takes, and whether any move is illegal.
 ///
-///     arena LEVELS GAMES [SEED] [show] [NUMBER=VALUE ..] [mareas=SCENARIO]
+///     arena LEVELS GAMES [SEED] [show] [NUMBER=VALUE ..] [mareas=SCENARIO] [voyages=SCENARIO]
 ///           [caravanas=SCENARIO] [chronicles] [gentle] [guild]
 ///
 /// LEVELS has one letter for each seat, as in `heee`: e, m, h, d for the default moves of O-TIME-2,
@@ -24,6 +24,9 @@ struct Tally {
     /// The same refused offer twice in a turn. It must be 0, like `illegal` and `endless`.
     repeated: u64 = 0
     longest_turn: u64 = 0
+    /// Of Voyages: steps of all players in each mission, and points of the winners in missions.
+    steps: [u64; 4] = [0; 4]
+    mission_points: u64 = 0
     /// Winners who held each award.
     army: u64 = 0
     /// Points of the expansion, of the winners and of everybody.
@@ -185,6 +188,13 @@ fn play(letters: [u8], choice: Option<engine.ExpansionChoice>, trial: engine.Bot
     for seat in 0..state.seats() { tally.sea += engine.expansion_points(state, seat).to_u64() }
     tally.sea_won += engine.expansion_points(state, last.active).to_u64()
     if state.expansion is .Some(part) && part is .Mareas { ships, .. } { tally.ships += [one for one in ships if one.is_some()].len() }
+    if state.expansion is .Some(part) && part is .Voyages { game, .. } {
+        for player in game.players {
+            for i in 0..4u64 { tally.steps[i] += player.steps.by[i].to_u64() }
+            tally.ships += player.ships.len()
+        }
+        tally.mission_points += engine.voyages_points(game, last.active).to_u64()
+    }
     if state.largest_army == .Some(last.active) { tally.army += 1 }
     tally.extra_won += engine.expansion_points(state, last.active).to_u64()
     for seat in 0..seats.to_u8() { tally.extra_all += engine.expansion_points(state, seat).to_u64() }
@@ -208,8 +218,14 @@ fn show_board(state: engine.State) -> str {
     for hex in state.board.hexes {
         match hex {
             .Desert => text.push(" desert")
+            .Sea => text.push(" sea")
+            .Uncharted | .Fog => text.push(" ?")
+            .Den { strength, .. } => text.push(" den$strength")
+            .Village { wants, .. } => text.push(" village:${wants.code()}")
+            .Grove { blooms } => text.push(" grove$blooms")
+            .Infirmary => text.push(" infirmary")
+            .Fair { number } => text.push(" fair$number")
             .Land { terrain, number } => text.push(" ${terrain.resource().code()}$number")
-            _ => text.push(" ?")
         }
     }
     text
@@ -248,8 +264,17 @@ fn set(mut style: engine.BotStyle, text: str) fails { std.Malformed, std.Overflo
     if parts[0] == "loose" { return style.loose = n }
     if parts[0] == "depth" { return style.depth = n.to_u64() }
     if parts[0] == "worth_depth" { return style.worth_depth = n.to_u64() }
+    if parts[0] == "spends" { return style.spends = n.to_u8() }
     if parts[0] == "ahead" { return style.ahead = n > 0 }
     fail std.Malformed { at: 0 }
+}
+
+/// The scenario of `voyages=watchfires`.
+fn voyages_scenario(text: str) -> Option<engine.ExpansionChoice> {
+    for one in engine.VOYAGES_SCENARIO_ALL {
+        if text == "voyages=${one.code()}" { return .Some(.Voyages(one)) }
+    }
+    .None
 }
 
 pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
@@ -259,6 +284,7 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
         let games = std.num.parse_u64(args[1])?
         let seed: u64 = if args.len() > 2 { std.num.parse_u64(args[2])? } else { 1 }
         let show = false
+        let voyage: Option<engine.ExpansionChoice> = .None
         let trial = engine.bot_style(.Hard)
         let scenario: Option<engine.CaravanasScenario> = .None
         let variants = engine.CaravanasVariants { chronicles: false, gentle_robber: false, harbour_guild: false }
@@ -272,10 +298,12 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
                 for one in engine.MAREAS_SCENARIO_ALL {
                     if args[i] == "mareas=${one.code()}" { mareas = .Some(one) }
                 }
+            } else if args[i].starts_with("voyages=") {
+                voyage = voyages_scenario(args[i])
             } else { set(mut trial, args[i])? }
         }
         let dice = Dice { at: seed * 1000003 % 2147483647 }
-        let choice: Option<engine.ExpansionChoice> = if mareas is .Some(one) { .Some(.Mareas(one)) } else if scenario is .Some(one) { .Some(.Caravanas { scenario: one, variants }) } else { .None }
+        let choice: Option<engine.ExpansionChoice> = if mareas is .Some(one) { .Some(.Mareas(one)) } else if scenario is .Some(one) { .Some(.Caravanas { scenario: one, variants }) } else { voyage }
         let nobody = Seat { games: 0, wins: 0, points: 0, times: [] }
         let tally = Tally { levels: [nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone(), nobody.clone()], turns: [], moves: [] }
         for game in 0..games { play(letters, choice, trial, game % letters.len(), mut dice, mut tally, show && game == 0) }
@@ -290,6 +318,10 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
         tally.moves.sort()
         std.sys.Stdio.write_out("games ${tally.games} illegal ${tally.illegal} endless ${tally.endless} | turns x10 ${mean_tenths(tally.turns)} p5 ${at(tally.turns, 50)} p95 ${at(tally.turns, 950)} max ${at(tally.turns, 1000)} | moves x10 ${mean_tenths(tally.moves)} max ${at(tally.moves, 1000)} longest turn ${tally.longest_turn}\n")?
         std.sys.Stdio.write_out("offers ${tally.offers} repeated ${tally.repeated} trades ${tally.trades} supply ${tally.supply_trades} | winners with road ${tally.road} army ${tally.army} | expansion points x100: winner ${tally.extra_won * 100 / std.num.max(tally.games, 1)} everybody ${tally.extra_all * 100 / std.num.max(tally.games * letters.len(), 1)} | first seat won ${tally.first} | ships ${tally.ships}, points of the expansion ${tally.sea}, of winners ${tally.sea_won}\n")?
+        if voyage is .Some(_) {
+            let each = std.num.max(tally.games * letters.len(), 1)
+            std.sys.Stdio.write_out("each player x10: charts ${tally.steps[0] * 10 / each} dens ${tally.steps[1] * 10 / each} blooms ${tally.steps[2] * 10 / each} trust ${tally.steps[3] * 10 / each} ships ${tally.ships * 10 / each} | winners' mission points x10 ${tally.mission_points * 10 / std.num.max(tally.games, 1)}\n")?
+        }
         if tally.illegal + tally.endless + tally.repeated > 0 { fail std.Malformed { at: tally.illegal } }
     }
 }

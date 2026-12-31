@@ -29,6 +29,7 @@ CONTRACTS = ROOT / "contracts"
 sys.path.insert(0, str(CONTRACTS))
 sys.dont_write_bytecode = True
 import board  # noqa: E402
+import voyages  # noqa: E402
 
 AUDIENCES = ["server", "seat", "everyone"]  # from the most secret to public
 NOTES = {"description", "x-audience", "not"}  # allowed anywhere; the types ignore `not`
@@ -503,6 +504,10 @@ def main() -> None:
         if path.name != "board.json":
             write(path, layout(json.loads(path.read_text())) + "\n")
     write(CONTRACTS / "board.json", layout(board.build((CONTRACTS / "rules.md").read_text())) + "\n")
+    voyages_rules = voyages.RULES.read_text()
+    voyages.check(voyages_rules)
+    write(ROOT / "frontend/src/features/expansions/voyages/rules.json", layout(voyages.as_json(voyages_rules)) + "\n")
+    write(ROOT / "engine/expansions/voyages/tables.blood", voyages.as_blood(voyages_rules))
 
     schemas = [Schema(path) for path in sorted(CONTRACTS.glob("*.schema.json"))]
     registry = Registry().with_resources((s.json["$id"], Resource.from_contents(s.json)) for s in schemas)

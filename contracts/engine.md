@@ -88,6 +88,7 @@ The moves of Mareas go through the same codes in the same order:
 For `move_ship` the rows of the ship that moves come before those of the edge it goes to.
 
 The moves of Caravanas do too: [caravanas.md](caravanas.md), section 16.
+The moves of Voyages do too: [voyages.md](voyages.md), section 12.
 
 ## Events
 
@@ -131,6 +132,7 @@ Mareas, all of the type `expansion`:
 What a piece reaches, roads and settlements included: a `fog_lifted` for each hex in ascending order, then a `light_lit` for each lighthouse, then `prize_won`. `award_changed` comes after them. After `resources_produced` no event tells that a fair owes cards: the phase in the view shows it.
 
 Caravanas: [caravanas.md](caravanas.md), section 17.
+Voyages: [voyages.md](voyages.md), section 13.
 
 ## Impossible states
 

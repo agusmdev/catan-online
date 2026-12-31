@@ -54,7 +54,8 @@ priv fn order_phase_allows(phase: ViewPhase, kind: MoveKind) -> bool {
         .Discard => phase is .Discard { .. }
         .MoveRobber => phase is .MoveRobber { .. }
         .Steal => phase is .Steal { .. }
-        .BuildRoad | .BuildSettlement | .BuildCity | .BuyDevelopment | .TradeSupply | .EndTurn => phase is .Main { .. }
+        .BuildRoad | .BuildSettlement | .BuildCity | .BuyDevelopment | .TradeSupply => phase is .Main { .. }
+        .EndTurn => phase is .Main { .. } || expansion_may_end_turn(phase)
         .OfferTrade | .CancelOffer | .ConfirmTrade => phase is .Main { .. }
         .AcceptTrade | .DeclineTrade | .ProposeTrade | .WithdrawProposal => phase is .Main { .. }
         .Expansion => false
@@ -120,7 +121,9 @@ priv fn order_seat_may(phase: ViewPhase, kind: MoveKind, seat: u8) -> bool {
         .MoveRobber { turn, .. } => turn.active == seat
         .Steal { turn, .. } => turn.active == seat
         .RoadBuilding { turn, .. } => turn.active == seat
-        .Expansion { .. } | .Finished { .. } => false
+        // Of the base moves only `end_turn` gets here.
+        .Expansion { turn, .. } => turn.active == seat
+        .Finished { .. } => false
     }
 }
 
@@ -151,6 +154,7 @@ priv fn order_malformed_rule(kind: Option<MoveKind>, broken: Option<Broken>) -> 
 
 /// Asks the module of each move for its checks.
 priv fn order_checks(view: SeatView, move_: Move) -> Checks {
+    if expansion_replaces_checks(view, move_) is .Some(checks) { return checks }
     match move_ {
         .RollFirst => Checks {}
         .PlaceSettlement { corner } => setup_settlement_check(view, corner)

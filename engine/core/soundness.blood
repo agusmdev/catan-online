@@ -5,7 +5,7 @@ namespace engine
 
 pub fn state_is_sound(state: State) -> bool {
     let seats = state.players.len()
-    state.config.colours.len() == seats && board_is_sound(state.choice(), state.board, state.buildings, state.roads, seats) && state.robber < state.board.hexes.len() && pieces_are_sound(state.buildings, state.roads, seats + expansion_neutral_seats(state.choice()))
+    state.config.colours.len() == seats && board_is_sound(state.choice(), state.board, state.buildings, state.roads, seats) && state.robber < state.board.hexes.len() && pieces_are_sound(state.choice(), state.buildings, state.roads, seats + expansion_neutral_seats(state.choice()))
         && seat_is_sound(state.longest_road, seats) && seat_is_sound(state.largest_army, seats) && state_cards_are_sound(state)
         && state_phase_is_sound(state, seats) && expansion_takes(state.choice(), state.config) && expansion_state_is_sound(state)
 }
@@ -18,6 +18,9 @@ priv fn board_is_sound(choice: Option<ExpansionChoice>, board: Board, buildings:
     if board.hexes.len() != hexes_on(frame) || buildings.len() != corners_on(frame) || roads.len() != edges_on(frame) { return false }
     let own_board = expansion_has_own_board(choice)
     if !own_board && board.ports.len() != if large { 11u64 } else { 9 } { return false }
+    for hex in board.hexes {
+        if !expansion_has_hex(choice, hex) { return false }
+    }
     let terrains: [u8; 5] = [0; 5]
     let discs: [u8; 13] = [0; 13]
     for hex in board.hexes {
@@ -35,16 +38,16 @@ priv fn board_is_sound(choice: Option<ExpansionChoice>, board: Board, buildings:
     }
     if own_board && choice is .Some(one) { return expansion_board_is_sound(one, board, seats) }
     for hex in board.hexes {
-        if !hex.is_land() || hex is .Fair { .. } { return false }
+        if !(hex == .Desert || hex is .Land { .. }) { return false }
     }
     if large { return terrains == [6, 5, 6, 6, 5] && discs == [0, 0, 2, 3, 3, 3, 3, 0, 3, 3, 3, 3, 2] && kinds == [1, 1, 2, 1, 1] }
     terrains == [4, 3, 4, 4, 3] && discs == [0, 0, 1, 2, 2, 2, 2, 0, 2, 2, 2, 2, 1] && kinds == [1; 5]
 }
 
 /// Seats that play, and no more pieces than R-COMP-7.
-priv fn pieces_are_sound(buildings: [Option<Building>], roads: [Option<u8>], seats: u64) -> bool {
+priv fn pieces_are_sound(choice: Option<ExpansionChoice>, buildings: [Option<Building>], roads: [Option<u8>], seats: u64) -> bool {
     for spot in buildings {
-        if spot is .Some(building) && building.seat >= seats { return false }
+        if spot is .Some(building) && (building.seat >= seats || !expansion_has_piece(choice, building.piece)) { return false }
     }
     for road in roads {
         if !seat_is_sound(road, seats) { return false }
@@ -70,7 +73,7 @@ priv fn state_cards_are_sound(state: State) -> bool {
         for player in state.players { sum += player.resources.by[i].to_u64() }
         if sum != cards_of_each(large).to_u64() { return false }
     }
-    let kinds = deck_kinds(large)
+    let kinds = if expansion_has_base_extras(state.choice()) { deck_kinds(large) } else { [0u8; 5] }
     for card in DEVELOPMENT_CARD_ALL {
         let sum = bought.of(card).to_u64()
         for player in state.players { sum += player.development.of(card).to_u64() }
@@ -112,7 +115,7 @@ priv fn state_phase_is_sound(state: State, seats: u64) -> bool {
     match state.phase {
         .FirstPlayer { round } => round_is_sound(round, seats)
         .SetupSettlement { first, active, .. } => first < seats && active < seats
-        .SetupRoad { first, active, settlement, .. } => first < seats && settlement < state.buildings.len() && state.buildings[settlement] == .Some(Building { seat: active, piece: .Settlement }) && active < seats
+        .SetupRoad { first, active, settlement, .. } => first < seats && settlement < state.buildings.len() && state.buildings[settlement] is .Some(placed) && placed.seat == active && placed.piece != .City && active < seats
         .Discard { pending, .. } => {
             for seat in pending {
                 if seat >= seats || robber_owed(state.players[seat].resources.total()) == 0 { return false }
@@ -166,7 +169,7 @@ const VIEW_MOST_HIDDEN_POINTS: u32 = 5
 pub fn view_is_sound(view: SeatView) -> bool {
     let all = view.public
     let seats = all.players.len()
-    if view.seat >= seats || !board_is_sound(all.choice(), all.board, all.buildings, all.roads, seats) || all.robber >= all.board.hexes.len() || !pieces_are_sound(all.buildings, all.roads, seats + expansion_neutral_seats(all.choice())) { return false }
+    if view.seat >= seats || !board_is_sound(all.choice(), all.board, all.buildings, all.roads, seats) || all.robber >= all.board.hexes.len() || !pieces_are_sound(all.choice(), all.buildings, all.roads, seats + expansion_neutral_seats(all.choice())) { return false }
     for i in 0..seats {
         // The bots calculate with the points, and the contract gives them no maximum.
         if all.players[i].seat != i || all.players[i].public_points > expansion_most_points(all.choice()) { return false }

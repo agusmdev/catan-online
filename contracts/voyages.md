@@ -3,25 +3,25 @@
 `voyages` is an expansion about exploring by ship. Players see it as **Aguas sin nombre**. The rules, scenarios, maps, peoples, names and numbers are our own. No text, map or story of a published game was used.
 
 - `rules.md` applies except where this file changes it. IDs start with `R-VOY-`, or `O-VOY-` for what only an online game needs. An ID is never reused.
-- Sections 3, 8 and 9 are data. The tables of the engine and the browser are made from them. A number that is written here is written nowhere else.
+- Sections 3, 8 and 9 are data. `contracts/voyages.py` reads them, checks them and writes the tables of the engine and the browser. A number that is written here is written nowhere else.
 
 ## 1. The idea
 
-Everybody starts on the same home island. The sea around it is known, and what lies beyond is not. Ships carry people and goods, find out what is there, found settlements on new coasts and take part in missions. The first player with the points of the scenario on their own turn wins.
+Everybody starts on the same home land: one island, or two close to each other. The sea around it is known, and what lies beyond is not. Ships carry people and goods, find out what is there, found settlements on new coasts and take part in missions. The first player with the points of the scenario on their own turn wins.
 
 ## 2. Words
 
 | Code | Meaning | Players see |
 |---|---|---|
 | `wharf` | A settlement on the coast that builds and loads ships | embarcadero |
-| `ship` | A piece on a sea hex that carries cargo | barco |
-| `settlers` | Cargo that founds a settlement | colonos |
+| `ship` | A piece on a sea hex that carries cargo | navío |
+| `settlers` | Cargo that founds a settlement | pobladores |
 | `crew` | Cargo that helps at a den or drives off a raider | tripulación |
 | `crate` | Cargo: two cards of one resource, packed | fardo |
 | `bloom` | Cargo: a moonbloom, the rare good | flor de luna |
 | `silver` | The currency | plata |
 | `raider` | A hostile ship that belongs to nobody | corsario |
-| `den` | A site where raiders live | guarida |
+| `den` | A site where raiders live | escondite |
 | `village` | A site where one of the four island peoples lives | aldea |
 | `grove` | A site where moonblooms grow | jardín de luna |
 | `infirmary` | The site that heals with moonblooms | Casa de Sanación |
@@ -74,8 +74,8 @@ A **land hex** has a terrain and a disc. A **site** is a den, a village, a grove
 - **R-VOY-10** The host chooses the scenario. The number of players chooses its small map (3 or 4) or its large map (5 or 6).
 - **R-VOY-11** Home hexes get terrains and discs at random. Every uncharted hex gets its content at random from the pool of its region. Nothing is swapped afterwards.
 - **R-VOY-12** The first player is chosen by R-FIRST-1.
-- **R-VOY-13** Round 1, clockwise: each player places a wharf on an empty coast corner of the home island that obeys the distance rule, and then a ship on a sea hex that touches it.
-- **R-VOY-14** Round 2, in reverse order: each player places a settlement on any empty corner of the home island that obeys the distance rule, and then a road on an edge that touches it. They take one card for each land hex around that settlement.
+- **R-VOY-13** Round 1, clockwise: each player places a wharf on an empty coast corner of the home land that obeys the distance rule, and then a ship on a sea hex that touches it.
+- **R-VOY-14** Round 2, in reverse order: each player places a settlement on any empty corner of the home land that obeys the distance rule, and then a road on an edge that touches it. They take one card for each land hex around that settlement.
 - **R-VOY-15** Each player starts with the silver of R-VOY-3. Raiders start off the map, in hiding.
 
 ## 5. Turn
@@ -121,7 +121,7 @@ A **land hex** has a terrain and a disc. A **site** is a den, a village, a grove
 
 ## 8. Missions
 
-- **R-VOY-50** A scenario has some of the four missions. A player's steps in a mission only go up. These steps give points, one each:
+- **R-VOY-50** A scenario has some of the four missions. A player's steps in a mission only go up, and are counted up to 99. These steps give points, one each:
 
 | Mission | First point | Second point | Third point |
 |---|---|---|---|
@@ -130,7 +130,7 @@ A **land hex** has a terrain and a disc. A **site** is a den, a village, a grove
 | `blooms` | 1 | 3 | 5 |
 | `trust` | 1 | 3 | 5 |
 
-- **R-VOY-51** The first player to get the second point of a mission takes its banner, worth 1 point. It never changes hands.
+- **R-VOY-51** The first player to get the second point of a mission takes its banner, worth 1 point. It never changes hands. If a den brings several players there at once, it goes to the first of them clockwise, starting with the active player.
 
 ### Charts: the great map
 
@@ -151,7 +151,7 @@ A **land hex** has a terrain and a disc. A **site** is a den, a village, a grove
 - **R-VOY-63** With the first crate the player becomes a friend of that people. The people teaches them something, for the rest of the game. Any number of players can be friends of the same people.
 - **R-VOY-64** The Nerevi read the currents: each ship of a friend has 1 movement more. The Oskani know how to stow: each ship of a friend has 1 hold more.
 - **R-VOY-65** The Veluma share their harvest: a friend gets 1 silver more when a roll gives nothing. The Tirrun keep watch: a friend adds 1 to the die in a chase, pays no toll and cannot be chosen by R-VOY-27.
-- **R-VOY-66** What is taught works at once. In the voyage in which it is learned, ships that still can sail get the movement of the Nerevi too.
+- **R-VOY-66** What is taught works at once. In the voyage in which it is learned, every ship of the player gets the movement of the Nerevi too, also one that has used up its own, but not one that charted something or failed in a chase.
 
 ### Blooms: moonblooms
 
@@ -170,14 +170,14 @@ A map has the rows of `board.py`: hexes stand on a point, and neighbouring rows 
 
 | Sign | Hex |
 |---|---|
-| `h` | home island |
+| `h` | home land |
 | `.` | charted sea |
 | `S` | infirmary |
 | `n` | uncharted, near region |
 | `f` | uncharted, far region |
 
-- **R-VOY-80** The pool of a region says how many hexes of each kind it has. Terrains of `n` land hexes and dens together are the first `n` of `mountains, forest, pasture, hills, fields`, repeated. Discs on uncharted hexes are the first `n` of `8 5 10 3 9 6 4 11 2 12`, repeated. Discs of the home island are the first `n` of `6 8 5 9 4 10 3 11 6 8 5 9 4 10 3 11 2 12 5 9 4 10 6 8`. Strengths of dens are the first `n` of `2 3`, repeated. Each list is shuffled on its own.
-- **R-VOY-81** Every uncharted hex touches a charted sea hex that can be reached from the home island, so no content can leave a site out of reach.
+- **R-VOY-80** The pool of a region says how many hexes of each kind it has. Terrains of `n` land hexes and dens together are the first `n` of `mountains, forest, pasture, hills, fields`, repeated. Discs on uncharted hexes are the first `n` of `8 5 10 3 9 6 4 11 2 12`, repeated. Discs of the home land are the first `n` of `6 8 5 9 4 10 3 11 6 8 5 9 4 10 3 11 2 12 5 9 4 10 6 8`. Strengths of dens are the first `n` of `2 3`, repeated. Each list is shuffled on its own.
+- **R-VOY-81** Every uncharted hex touches a charted sea hex that can be reached from the home land, so no content can leave a site out of reach.
 
 ### `first_light`: Primera luz
 
@@ -345,12 +345,13 @@ n . . . . . . n
 ## 10. Online
 
 - **O-VOY-1** What lies on an uncharted hex is known to the server alone. A view shows the hex as `uncharted` and nothing else, in every phase, also when the game is over. The pools of R-VOY-80 are public.
-- **O-VOY-2** Silver, cargo, crews at dens, steps, banners and friendships are public. Hands are hidden as in R-INFO-1.
+- **O-VOY-2** Silver, cargo, crews at dens, steps, banners and friendships are public. Everybody also hears which card somebody buys with silver, as in a trade with the supply (O-VIEW-4). Hands are hidden as in R-INFO-1.
 - **O-VOY-3** `engine_new` receives 700 bytes and uses them in this order: shuffle the home terrains; shuffle the home discs; for the near region and then the far one, shuffle the contents (listed as sea, land, den, village, grove), the terrains, the discs and the strengths; shuffle the peoples `[nerevi, oskani, veluma, tirrun]`; shuffle the resources, of which the villages ask for the first ones. Hexes are filled in ascending order, near before far.
 - **O-VOY-4** A theft uses one draw as in O-RAND-5, and a chase uses `draw(6) + 1`. Contents are drawn only once, in `engine_new`, so charting uses no draw.
 - **O-VOY-5** Each move of a ship names its last hex, and the engine finds the length of the way. A move that would only fail for lack of movement is refused with `illegal_target`.
 - **O-VOY-6** A mission step that a player gets in the turn of another can bring them to the points of the scenario. By R-WIN-5 they win at the start of their own next part.
-- **O-VOY-7** Ranked games have no expansion.
+- **O-VOY-7** Ranked games have no expansion (O-EXP-7).
+- **O-VOY-8** The state and the views have a `robber` in every game. Here he stands on the first charted sea hex and does nothing, and no screen shows him.
 
 ### Phases
 
@@ -389,3 +390,60 @@ INV-1, INV-3 to INV-7 and INV-10 hold, with the points of the scenario. A settle
 - **INV-VOY-5** Blooms left in groves, on ships, delivered and thrown away add up to the groves times the players.
 - **INV-VOY-6** Every banner is held by a player with the second point of its mission, or by nobody if nobody has it.
 - **INV-VOY-7** The hexes of the view are those of the state, except that each uncharted one says only that.
+
+## 12. Errors
+
+The moves of Voyages go through the same codes in the same order. A base move that Voyages does not have or does in another way is in the table too:
+
+| Code | Case | Rule |
+|---|---|---|
+| `wrong_phase` | A move of `main` other than `end_turn`, in `roll`, `discard` or a phase of the expansion | R-TURN-3 |
+| | Any other move outside its phase | O-MOVE-1 |
+| `seat_may_not_act` | `place_ship`: another seat places | R-SET-1 |
+| | Any other move, by an opponent | R-TURN-6 |
+| `malformed_move` | A hex, a corner or a raider that this game does not have | O-MOVE-1 |
+| `nothing_left` | `build_city` | R-VOY-1 |
+| | `build_wharf`, `build_ship`, `found`: no piece left | R-BLD-2 |
+| `illegal_target` | `place_settlement` in round 1: no charted sea there. `place_road` in round 1. `place_ship`: not a sea hex at the new wharf | R-VOY-13 |
+| | `build_wharf`: no own settlement at charted sea | R-VOY-32 |
+| | `build_ship`: no charted sea hex at an own wharf, or a raider is there | R-VOY-33 |
+| | `build_ship`: an own ship is there | R-VOY-34 |
+| | `load`: no such ship, no wharf, no room, or a raider is there | R-VOY-35 |
+| | `throw_away`: no such ship or cargo | R-VOY-36 |
+| | `buy_card`: two were bought in this turn | R-VOY-37 |
+| | `set_sail`: no ship | R-VOY-20 |
+| | `sail`: no such ship | R-VOY-40 |
+| | `sail`: not charted sea, the hex it is on, or too far | R-VOY-41 |
+| | `sail`: an own ship is there | R-VOY-42 |
+| | `fair_wind`: no such ship, it had one, or it may not sail on | R-VOY-44 |
+| | `found`: no settlers or no such ship, or no free corner on land beside it | R-VOY-46 |
+| | `found`: too close to a building | R-BLD-6 |
+| | `chase`: no crew, no raider beside the ship, or it chased already | R-VOY-47 |
+| | `land_crew`: no den beside the ship, or no crew on it | R-VOY-56 |
+| | `give_crate`: no village beside the ship, not the crate it asks for, or it has two from this player | R-VOY-62 |
+| | `pick_bloom`: no grove with blooms beside the ship, or no room | R-VOY-71 |
+| | `deliver_bloom`: no bloom, or the infirmary is not beside the ship | R-VOY-72 |
+| | `move_raider`: not charted sea, or a raider is there | R-VOY-26 |
+| | `raid`: a seat that is not a target | R-VOY-27 |
+| `not_enough_cards` | `build_wharf`, `build_ship`, `load` | R-VOY-2 |
+| | `buy_card`: not enough silver | R-VOY-37 |
+| | `sail`: no silver for the toll | R-VOY-45 |
+| | `fair_wind`: no silver | R-VOY-44 |
+| `supply_empty` | `buy_card` | R-VOY-37 |
+
+## 13. Events
+
+Voyages, all of the type `expansion` unless they are events of the base game. `banner_taken` follows a move that gives steps, if it happened:
+
+| Move | Events |
+|---|---|
+| `place_settlement` in round 1, `build_wharf` | `wharf_built` |
+| `place_ship`, `build_ship` | `ship_built`. After the first one nothing starts: the phase shows who places next |
+| `roll_dice` | As in the base game, and after `resources_produced`, `silver_paid`? |
+| `move_raider` | `raider_moved`. With one opponent to rob, the theft, as for `raid` |
+| `raid` | `theft_empty`, or `theft_seen` and `theft_hidden` |
+| `load`, `throw_away`, `buy_card`, `set_sail`, `fair_wind`, `found` | `loaded`, `thrown_away`, `card_bought`, `sail_set`, `wind_bought`, `founded` |
+| `sail` | `sailed`, `hexes_charted`? |
+| `chase` | `raider_chased` |
+| `land_crew` | `crew_landed`, `den_fell`? |
+| `give_crate`, `pick_bloom`, `deliver_bloom` | `crate_given`, `bloom_picked`, `bloom_delivered` |

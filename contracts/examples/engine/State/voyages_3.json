@@ -1,0 +1,209 @@
+{
+  "rules_version": 1,
+  "config": {"mode": "variable", "colours": ["blue", "red", "orange"]},
+  "board": {
+    "hexes": [
+      {"type": "sea"},
+      {"type": "land", "terrain": "hills", "number": 11},
+      {"type": "land", "terrain": "forest", "number": 5},
+      {"type": "land", "terrain": "fields", "number": 9},
+      {"type": "land", "terrain": "forest", "number": 10},
+      {"type": "sea"},
+      {"type": "uncharted"},
+      {"type": "sea"},
+      {"type": "land", "terrain": "forest", "number": 10},
+      {"type": "land", "terrain": "pasture", "number": 6},
+      {"type": "land", "terrain": "mountains", "number": 9},
+      {"type": "sea"},
+      {"type": "uncharted"},
+      {"type": "uncharted"},
+      {"type": "sea"},
+      {"type": "uncharted"},
+      {"type": "sea"},
+      {"type": "sea"},
+      {"type": "uncharted"},
+      {"type": "sea"},
+      {"type": "uncharted"},
+      {"type": "uncharted"},
+      {"type": "sea"},
+      {"type": "sea"},
+      {"type": "sea"},
+      {"type": "infirmary"},
+      {"type": "sea"},
+      {"type": "sea"},
+      {"type": "sea"},
+      {"type": "uncharted"},
+      {"type": "uncharted"},
+      {"type": "sea"},
+      {"type": "uncharted"},
+      {"type": "sea"},
+      {"type": "sea"},
+      {"type": "uncharted"},
+      {"type": "sea"},
+      {"type": "uncharted"},
+      {"type": "uncharted"},
+      {"type": "sea"},
+      {"type": "land", "terrain": "fields", "number": 4},
+      {"type": "land", "terrain": "hills", "number": 6},
+      {"type": "land", "terrain": "mountains", "number": 5},
+      {"type": "sea"},
+      {"type": "uncharted"},
+      {"type": "sea"},
+      {"type": "land", "terrain": "pasture", "number": 8},
+      {"type": "land", "terrain": "pasture", "number": 4},
+      {"type": "land", "terrain": "mountains", "number": 3},
+      {"type": "land", "terrain": "hills", "number": 8},
+      {"type": "sea"}
+    ],
+    "ports": []
+  },
+  "robber": 0,
+  "buildings": [
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null
+  ],
+  "roads": [
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, null
+  ],
+  "players": [
+    {
+      "resources": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+      "development": {
+        "knight": 0,
+        "victory_point": 0,
+        "road_building": 0,
+        "year_of_plenty": 0,
+        "monopoly": 0
+      },
+      "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0}
+    },
+    {
+      "resources": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+      "development": {
+        "knight": 0,
+        "victory_point": 0,
+        "road_building": 0,
+        "year_of_plenty": 0,
+        "monopoly": 0
+      },
+      "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0}
+    },
+    {
+      "resources": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+      "development": {
+        "knight": 0,
+        "victory_point": 0,
+        "road_building": 0,
+        "year_of_plenty": 0,
+        "monopoly": 0
+      },
+      "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0}
+    }
+  ],
+  "supply": {"wood": 19, "brick": 19, "wool": 19, "wheat": 19, "ore": 19},
+  "deck": [],
+  "longest_road": null,
+  "largest_army": null,
+  "phase": {
+    "type": "first_player",
+    "round": [{"seat": 0, "dice": null}, {"seat": 1, "dice": null}, {"seat": 2, "dice": null}]
+  },
+  "expansion": {
+    "type": "voyages",
+    "game": {
+      "scenario": "moon_gardens",
+      "players": [
+        {
+          "silver": 2,
+          "ships": [],
+          "steps": {"charts": 0, "dens": 0, "blooms": 0, "trust": 0},
+          "crates": {"nerevi": 0, "oskani": 0, "veluma": 0, "tirrun": 0}
+        },
+        {
+          "silver": 2,
+          "ships": [],
+          "steps": {"charts": 0, "dens": 0, "blooms": 0, "trust": 0},
+          "crates": {"nerevi": 0, "oskani": 0, "veluma": 0, "tirrun": 0}
+        },
+        {
+          "silver": 2,
+          "ships": [],
+          "steps": {"charts": 0, "dens": 0, "blooms": 0, "trust": 0},
+          "crates": {"nerevi": 0, "oskani": 0, "veluma": 0, "tirrun": 0}
+        }
+      ],
+      "banners": {"charts": null, "dens": null, "blooms": null, "trust": null},
+      "raiders": [null],
+      "cards_bought": 0
+    },
+    "hidden": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      {"type": "land", "terrain": "fields", "number": 6},
+      null,
+      null,
+      null,
+      null,
+      null,
+      {"type": "land", "terrain": "mountains", "number": 5},
+      {"type": "grove", "blooms": 3},
+      null,
+      {"type": "grove", "blooms": 3},
+      null,
+      null,
+      {"type": "grove", "blooms": 3},
+      null,
+      {"type": "sea"},
+      {"type": "grove", "blooms": 3},
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      {"type": "land", "terrain": "pasture", "number": 8},
+      {"type": "land", "terrain": "forest", "number": 9},
+      null,
+      {"type": "land", "terrain": "forest", "number": 10},
+      null,
+      null,
+      {"type": "land", "terrain": "mountains", "number": 5},
+      null,
+      {"type": "land", "terrain": "pasture", "number": 10},
+      {"type": "land", "terrain": "mountains", "number": 3},
+      null,
+      null,
+      null,
+      null,
+      null,
+      {"type": "land", "terrain": "hills", "number": 8},
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  }
+}

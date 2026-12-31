@@ -1,0 +1,186 @@
+/// The map of a new game, and the first wharf and ship (R-VOY-10 to R-VOY-15).
+namespace engine
+
+pub fn voyages_map(scenario: VoyagesScenario, seats: u64) -> VoyagesMap { if seats_need_large(seats) { voyages_map_large(scenario) } else { voyages_map_small(scenario) } }
+
+pub fn voyages_raider_count(scenario: VoyagesScenario, seats: u64) -> u64 {
+    if !voyages_has_raiders(scenario) { return 0 }
+    if seats_need_large(seats) { VOYAGES_RAIDERS_LARGE.to_u64() } else { VOYAGES_RAIDERS_SMALL.to_u64() }
+}
+
+pub fn voyages_around(hexes: u8, hex: u8) -> Ids { if hexes == 65 { VOYAGES_LARGE_AROUND[hex] } else { VOYAGES_SMALL_AROUND[hex] } }
+
+const VOYAGES_TERRAINS: [ResourceTerrain; 5] = [.Mountains, .Forest, .Pasture, .Hills, .Fields]
+const VOYAGES_HOME_DISCS: [u8; 24] = [6, 8, 5, 9, 4, 10, 3, 11, 6, 8, 5, 9, 4, 10, 3, 11, 2, 12, 5, 9, 4, 10, 6, 8]
+const VOYAGES_FAR_DISCS: [u8; 10] = [8, 5, 10, 3, 9, 6, 4, 11, 2, 12]
+const VOYAGES_STRENGTHS: [u8; 2] = [2, 3]
+
+@derive(Copy)
+priv enum VoyagesKind { Sea, Land, Den, Village, Grove }
+
+/// What is dealt over both regions, one after the other.
+priv struct VoyagesDeal { peoples: [VoyagesPeople; 4], wants: [Resource; 5], villages: u64, blooms: u8 }
+
+/// The first `count` of a list that starts again at its end, shuffled (R-VOY-80).
+priv fn voyages_drawn<T: std.Copy>(list: [T], count: u64, mut chance: Chance) -> Vec<T> {
+    let drawn: Vec<T> = []
+    for i in 0..count {
+        let one = list[i % list.len()]
+        drawn.push(one)
+    }
+    chance.shuffle(mut drawn)
+    drawn
+}
+
+/// The contents of one region, in ascending order of hex (O-VOY-3).
+priv fn voyages_region(pool: VoyagesPool, mut deal: VoyagesDeal, mut chance: Chance) -> Vec<HexContent> {
+    let kinds: Vec<VoyagesKind> = []
+    for _i in 0..pool.sea { kinds.push(.Sea) }
+    for _i in 0..pool.land { kinds.push(.Land) }
+    for _i in 0..pool.den { kinds.push(.Den) }
+    for _i in 0..pool.village { kinds.push(.Village) }
+    for _i in 0..pool.grove { kinds.push(.Grove) }
+    chance.shuffle(mut kinds)
+    let grounds = pool.land.to_u64() + pool.den.to_u64()
+    let terrains = voyages_drawn(VOYAGES_TERRAINS, grounds, mut chance)
+    let discs = voyages_drawn(VOYAGES_FAR_DISCS, grounds, mut chance)
+    let strengths = voyages_drawn(VOYAGES_STRENGTHS, pool.den.to_u64(), mut chance)
+    let contents: Vec<HexContent> = []
+    let ground: u64 = 0
+    let den: u64 = 0
+    for kind in kinds {
+        contents.push(match kind {
+            .Sea => .Sea
+            .Land => {
+                ground += 1
+                .Land { terrain: terrains[ground - 1], number: discs[ground - 1] }
+            }
+            .Den => {
+                ground += 1
+                den += 1
+                .Den { terrain: terrains[ground - 1], number: discs[ground - 1], strength: strengths[den - 1], crews: [0; 6] }
+            }
+            // Villages get their people and their wish at the end, when both regions are laid.
+            .Village => .Village { people: .Nerevi, wants: .Wood }
+            .Grove => .Grove(deal.blooms)
+        })
+    }
+    contents
+}
+
+pub fn voyages_setup(scenario: VoyagesScenario, config: Config, mut chance: Chance) -> ExpansionSetup {
+    let seats = config.colours.len()
+    let map = voyages_map(scenario, seats)
+    let homes: u64 = 0
+    for i in 0..map.hexes.len() {
+        if map.hexes.byte(i) == 'h' { homes += 1 }
+    }
+    let terrains = voyages_drawn(VOYAGES_TERRAINS, homes, mut chance)
+    let discs = voyages_drawn(VOYAGES_HOME_DISCS, homes, mut chance)
+    let deal = VoyagesDeal { peoples: VOYAGES_PEOPLE_ALL, wants: RESOURCE_ALL, villages: 0, blooms: seats.to_u8() }
+    let near = voyages_region(map.near, mut deal, mut chance)
+    let far = voyages_region(map.far, mut deal, mut chance)
+    chance.shuffle(mut deal.peoples)
+    chance.shuffle(mut deal.wants)
+    let hexes: Vec<HexContent> = []
+    let hidden: Vec<Option<HexContent>> = []
+    voyages_name_villages(mut near, mut deal)
+    voyages_name_villages(mut far, mut deal)
+    let at: [u64; 3] = [0; 3]
+    for i in 0..map.hexes.len() {
+        let sign = map.hexes.byte(i)
+        let content: HexContent = .Uncharted
+        let under: Option<HexContent> = .None
+        if sign == 'h' {
+            content = .Land { terrain: terrains[at[0]], number: discs[at[0]] }
+            at[0] += 1
+        } else if sign == 'S' {
+            content = .Infirmary
+        } else if sign == 'n' {
+            under = .Some(near[at[1]])
+            at[1] += 1
+        } else if sign == 'f' {
+            under = .Some(far[at[2]])
+            at[2] += 1
+        } else {
+            content = .Sea
+        }
+        hexes.push(content)
+        hidden.push(under)
+    }
+    // The base game wants a hex for its robber. This one is on the sea, where he does nothing (R-VOY-1).
+    let robber: u8 = 0
+    while hexes[robber] != .Sea { robber += 1 }
+    let nobody = VoyagesPlayer { silver: VOYAGES_SILVER_START, ships: [], steps: VoyagesSteps { by: [0; 4] }, crates: VoyagesCrates { by: [0; 4] } }
+    let players: Vec<VoyagesPlayer> = [nobody.clone() for _seat in 0..seats]
+    let raiders: Vec<Option<u8>> = [.None for _i in 0..voyages_raider_count(scenario, seats)]
+    let game = VoyagesGame { scenario, players, banners: VoyagesBanners { by: [.None; 4] }, raiders, cards_bought: 0 }
+    ExpansionSetup { board: Board { hexes, ports: [] }, robber, part: .Voyages { game, hidden } }
+}
+
+priv fn voyages_name_villages(mut contents: Vec<HexContent>, mut deal: VoyagesDeal) {
+    for i in 0..contents.len() {
+        if !(contents[i] is .Village { .. }) { continue }
+        contents[i] = .Village { people: deal.peoples[deal.villages], wants: deal.wants[deal.villages] }
+        deal.villages += 1
+    }
+}
+
+/// Whether the corner touches charted sea. The end of the frame is not sea that a ship can use.
+pub fn voyages_corner_at_sea(hexes: [HexContent], corner: u8) -> bool {
+    for hex in corner_hexes(frame_of(hexes.len()), corner) {
+        if hexes[hex] == .Sea { return true }
+    }
+    false
+}
+
+/// The first ship goes beside the wharf just placed (R-VOY-13).
+pub fn voyages_place_ship_check(view: SeatView, _game: VoyagesGame, hex: u8) -> Checks {
+    let hexes = view.public.board.hexes
+    let .SetupRoad { settlement, .. } = view.public.phase else { return Checks {} }
+    if hex >= hexes.len() { return Checks { malformed_move: .Some("O-MOVE-1") } }
+    let fits = hexes[hex] == .Sea && corner_hexes(frame_of(hexes.len()), settlement).has(hex)
+    Checks { illegal_target: broken(!fits, "R-VOY-13") }
+}
+
+pub fn voyages_place_ship(mut s: Step, mut part: VoyagesPart, hex: u8) {
+    part.game.players[s.seat].ships.push(VoyagesShip { hex, cargo: [] })
+    voyages_tell(mut s, .ShipBuilt { seat: s.seat, ship: 0, hex, source: .Setup })
+    setup_next(mut s)
+}
+
+// ---- Moves of the base game that are different here ----
+
+pub fn voyages_replaces_checks(view: SeatView, move_: Move) -> Option<Checks> {
+    match move_ {
+        // There are no cities (R-VOY-1): the pieces left are wharves.
+        .BuildCity { .. } => .Some(Checks { nothing_left: .Some("R-VOY-1") })
+        .PlaceSettlement { corner } => {
+            let checks = setup_settlement_check(view, corner)
+            let inland = view.public.phase is .SetupSettlement { round: 1, .. } && !voyages_corner_at_sea(view.public.board.hexes, corner)
+            if checks.illegal_target.is_some() || !inland { return .Some(checks) }
+            .Some(Checks { illegal_target: .Some("R-VOY-13") })
+        }
+        // Round 1 has a ship in place of the road.
+        .PlaceRoad { .. } => if view.public.phase is .SetupRoad { round: 1, .. } { .Some(Checks { illegal_target: .Some("R-VOY-13") }) } else { .None }
+        _ => .None
+    }
+}
+
+/// The building of round 1 is a wharf (R-VOY-13).
+pub fn voyages_replaces(mut s: Step, move_: Move) -> bool {
+    let .PlaceSettlement { corner } = move_ else { return false }
+    let .SetupSettlement { first, round, active } = s.state.phase else { return false }
+    if round != 1 { return false }
+    s.state.buildings[corner] = .Some(Building { seat: s.seat, piece: .Wharf })
+    voyages_tell(mut s, .WharfBuilt { seat: s.seat, corner, source: .Setup })
+    s.state.phase = .SetupRoad { first, round, active, settlement: corner }
+    true
+}
+
+/// The cards that silver buys count for each turn (R-VOY-37).
+pub fn voyages_turn_starts(mut s: Step) {
+    let .Some(kept) = s.state.expansion else { return }
+    let .Voyages { game, hidden } = kept else { return }
+    s.state.expansion = .Some(.Voyages { game: VoyagesGame { cards_bought: 0, ..game.clone() }, hidden: hidden.clone() })
+}

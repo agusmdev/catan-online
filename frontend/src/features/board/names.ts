@@ -1,3 +1,4 @@
+import { voyagesHexName } from '@/features/expansions/voyages/hex-name'
 import { t } from '@/i18n/es'
 import type { Board, Edge, Hex } from '@/lib/engine/contract'
 import { HEX_SIDES, layoutOf, type Place } from './geometry'
@@ -9,7 +10,10 @@ const CORNER_SIDES = ['n', 'ne', 'se', 's', 'sw', 'nw'] as const
 function hexName(board: Board, hex: Hex): string {
   const content = board.hexes[hex]
   if (content.type === 'land') return t.board.hex(content.terrain, content.number)
-  return t.board.hex(content.type, content.type === 'fair' ? content.number : undefined)
+  if (content.type === 'fair') return t.board.hex('fair', content.number)
+  if (content.type === 'desert' || content.type === 'sea' || content.type === 'fog')
+    return t.board.hex(content.type)
+  return voyagesHexName(content)
 }
 
 function portName(board: Board, edges: Edge[]): string | undefined {

@@ -63,6 +63,7 @@ pub fn Colour.index(v: Colour) -> u8 {
 pub enum ExpansionChoice {
     Mareas { scenario: MareasScenario }
     Caravanas { scenario: CaravanasScenario, variants: CaravanasVariants }
+    Voyages { scenario: VoyagesScenario }
 }
 
 /// The board and the goal of a game of Mareas (R-MAR-1).
@@ -127,6 +128,29 @@ pub struct CaravanasVariants {
     pub harbour_guild: bool
 }
 
+/// The map, the missions and the goal of a game of Voyages (R-VOY-10).
+@derive(Copy, Eq)
+pub enum VoyagesScenario {
+    FirstLight
+    Watchfires
+    MoonGardens
+    FourHearths
+    WholeHorizon
+}
+
+/// Every VoyagesScenario, in the order of the contract.
+pub const VOYAGES_SCENARIO_ALL: [VoyagesScenario; 5] = [.FirstLight, .Watchfires, .MoonGardens, .FourHearths, .WholeHorizon]
+
+pub fn VoyagesScenario.index(v: VoyagesScenario) -> u8 {
+    match v {
+        .FirstLight => 0
+        .Watchfires => 1
+        .MoonGardens => 2
+        .FourHearths => 3
+        .WholeHorizon => 4
+    }
+}
+
 /// Output of engine_new.
 @derive(Eq)
 pub enum NewOutput {
@@ -166,6 +190,11 @@ pub enum HexContent {
     Sea
     Fair { number: u8 }
     Fog
+    Uncharted
+    Den { terrain: ResourceTerrain, number: u8, strength: u8, crews: [u8; 6] }
+    Village { people: VoyagesPeople, wants: Resource }
+    Grove { blooms: u8 }
+    Infirmary
 }
 
 /// A terrain that produces (R-COMP-3).
@@ -191,11 +220,25 @@ pub fn ResourceTerrain.index(v: ResourceTerrain) -> u8 {
     }
 }
 
-/// One port (R-COMP-8).
+/// One of the four peoples of the islands (R-VOY-60).
 @derive(Copy, Eq)
-pub enum Port {
-    Any { edge: u8 }
-    Resource { edge: u8, resource: Resource }
+pub enum VoyagesPeople {
+    Nerevi
+    Oskani
+    Veluma
+    Tirrun
+}
+
+/// Every VoyagesPeople, in the order of the contract.
+pub const VOYAGES_PEOPLE_ALL: [VoyagesPeople; 4] = [.Nerevi, .Oskani, .Veluma, .Tirrun]
+
+pub fn VoyagesPeople.index(v: VoyagesPeople) -> u8 {
+    match v {
+        .Nerevi => 0
+        .Oskani => 1
+        .Veluma => 2
+        .Tirrun => 3
+    }
 }
 
 /// A resource.
@@ -221,6 +264,13 @@ pub fn Resource.index(v: Resource) -> u8 {
     }
 }
 
+/// One port (R-COMP-8).
+@derive(Copy, Eq)
+pub enum Port {
+    Any { edge: u8 }
+    Resource { edge: u8, resource: Resource }
+}
+
 /// A building on a corner.
 @derive(Copy, Eq)
 pub struct Building {
@@ -233,15 +283,17 @@ pub struct Building {
 pub enum Piece {
     Settlement
     City
+    Wharf
 }
 
 /// Every Piece, in the order of the contract.
-pub const PIECE_ALL: [Piece; 2] = [.Settlement, .City]
+pub const PIECE_ALL: [Piece; 3] = [.Settlement, .City, .Wharf]
 
 pub fn Piece.index(v: Piece) -> u8 {
     match v {
         .Settlement => 0
         .City => 1
+        .Wharf => 2
     }
 }
 
@@ -379,6 +431,7 @@ pub struct TradeProposal {
 pub enum ExpansionPhase {
     Mareas { phase: MareasPhase }
     Caravanas { phase: CaravanasPhase }
+    Voyages { phase: VoyagesPhase }
 }
 
 /// What a game of Mareas waits for, beyond the phases of the base game.
@@ -418,11 +471,29 @@ pub struct CaravanasGiftOwed {
     pub count: u8
 }
 
+/// What a game of Voyages waits for, beyond the phases of the base game.
+@derive(Eq)
+pub enum VoyagesPhase {
+    MoveRaider { dice: [u8; 2] }
+    Raid { dice: [u8; 2], targets: Vec<u8> }
+    Voyage { dice: [u8; 2], ships: Vec<VoyagesSailing> }
+}
+
+/// What a ship can still do in this voyage.
+@derive(Copy, Eq)
+pub struct VoyagesSailing {
+    pub movement: u8
+    pub fair_wind: bool
+    pub chased: bool
+    pub stopped: bool
+}
+
 /// The part of the state that belongs to the expansion.
 @derive(Eq)
 pub enum ExpansionState {
     Mareas { scene: MareasScene, ships: Vec<Option<u8>>, fresh: Vec<u8>, moved: bool, corsair: Option<u8>, flags: Vec<u8>, hidden: Vec<HiddenHex> }
     Caravanas { variants: CaravanasVariants, chronicles: Option<ChronicleBook>, event: Option<ChronicleEvent>, table: CaravanasTable }
+    Voyages { game: VoyagesGame, hidden: Vec<Option<HexContent>> }
 }
 
 /// The scenario of a game with what its goal keeps.
@@ -524,6 +595,53 @@ pub struct CaravanasOrder {
     pub destination: u8
 }
 
+/// What Voyages adds to a game and everyone sees.
+@derive(Eq)
+pub struct VoyagesGame {
+    pub scenario: VoyagesScenario
+    pub players: Vec<VoyagesPlayer>
+    pub banners: VoyagesBanners
+    pub raiders: Vec<Option<u8>>
+    pub cards_bought: u8
+}
+
+/// What a player has in Voyages.
+@derive(Eq)
+pub struct VoyagesPlayer {
+    pub silver: u8
+    pub ships: Vec<VoyagesShip>
+    pub steps: VoyagesSteps
+    pub crates: VoyagesCrates
+}
+
+/// A ship.
+@derive(Eq)
+pub struct VoyagesShip {
+    pub hex: u8
+    pub cargo: Vec<VoyagesCargo>
+}
+
+/// What a ship carries (R-VOY-3).
+@derive(Copy, Eq)
+pub enum VoyagesCargo {
+    Settlers
+    Crew
+    Crate { resource: Resource }
+    Bloom
+}
+
+/// Steps in each mission (R-VOY-50). Indexed by `VoyagesMission.index()`.
+@derive(Copy, Eq)
+pub struct VoyagesSteps { pub by: [u8; 4] }
+
+/// Crates given to each people. Indexed by `VoyagesPeople.index()`.
+@derive(Copy, Eq)
+pub struct VoyagesCrates { pub by: [u8; 4] }
+
+/// Who has the banner of each mission, or null (R-VOY-51). Indexed by `VoyagesMission.index()`.
+@derive(Copy, Eq)
+pub struct VoyagesBanners { pub by: [Option<u8>; 4] }
+
 /// A typed error, only for the seat that made the move.
 @derive(Eq)
 pub struct EngineError {
@@ -612,6 +730,7 @@ pub enum Move {
 pub enum ExpansionMove {
     Mareas { move_: MareasMove }
     Caravanas { move_: CaravanasMove }
+    Voyages { move_: VoyagesMove }
 }
 
 /// Every move that Mareas adds.
@@ -649,6 +768,36 @@ pub enum CaravanasMove {
     RaiseWagon
     Pave { edge: u8 }
     BuyWithCoins { resource: Resource }
+}
+
+/// Every move that Voyages adds.
+@derive(Copy, Eq)
+pub enum VoyagesMove {
+    PlaceShip { hex: u8 }
+    BuildWharf { corner: u8 }
+    BuildShip { hex: u8 }
+    Load { ship: u8, cargo: VoyagesGoods }
+    ThrowAway { ship: u8, cargo: VoyagesCargo }
+    BuyCard { resource: Resource }
+    SetSail
+    Sail { ship: u8, hex: u8 }
+    FairWind { ship: u8 }
+    Found { ship: u8, corner: u8 }
+    LandCrew { ship: u8, hex: u8 }
+    GiveCrate { ship: u8, hex: u8 }
+    PickBloom { ship: u8, hex: u8 }
+    DeliverBloom { ship: u8 }
+    Chase { ship: u8, raider: u8 }
+    MoveRaider { raider: u8, hex: u8 }
+    Raid { seat: u8 }
+}
+
+/// What a player can load at a wharf (R-VOY-35).
+@derive(Copy, Eq)
+pub enum VoyagesGoods {
+    Settlers
+    Crew
+    Crate { resource: Resource }
 }
 
 /// Output of engine_apply.
@@ -780,6 +929,7 @@ pub fn Award.index(v: Award) -> u8 {
 pub enum ExpansionEvent {
     Mareas { event: MareasEvent }
     Caravanas { event: CaravanasEvent }
+    Voyages { event: VoyagesEvent }
 }
 
 /// Every event that Mareas adds.
@@ -853,6 +1003,89 @@ pub fn CaravanasGiftSource.index(v: CaravanasGiftSource) -> u8 {
 pub struct CaravanasSeatCount {
     pub seat: u8
     pub count: u32
+}
+
+/// Every event that Voyages adds.
+@derive(Eq)
+pub enum VoyagesEvent {
+    WharfBuilt { seat: u8, corner: u8, source: VoyagesSource }
+    ShipBuilt { seat: u8, ship: u8, hex: u8, source: VoyagesSource }
+    SilverPaid { paid: Vec<VoyagesSilver> }
+    CardBought { seat: u8, resource: Resource }
+    Loaded { seat: u8, ship: u8, cargo: VoyagesGoods }
+    ThrownAway { seat: u8, ship: u8, cargo: VoyagesCargo }
+    SailSet { seat: u8 }
+    Sailed { seat: u8, ship: u8, way: Vec<u8>, toll: u8 }
+    HexesCharted { seat: u8, ship: u8, hexes: Vec<VoyagesCharted>, silver: u8 }
+    WindBought { seat: u8, ship: u8 }
+    Founded { seat: u8, ship: u8, corner: u8 }
+    CrewLanded { seat: u8, ship: u8, hex: u8 }
+    DenFell { seat: u8, hex: u8, winners: Vec<VoyagesStepsWon> }
+    CrateGiven { seat: u8, ship: u8, hex: u8, people: VoyagesPeople, befriended: bool }
+    BloomPicked { seat: u8, ship: u8, hex: u8 }
+    BloomDelivered { seat: u8, ship: u8, silver: u8 }
+    RaiderMoved { seat: u8, raider: u8, origin: Option<u8>, hex: u8 }
+    RaiderChased { seat: u8, ship: u8, raider: u8, die: u8, total: u8, driven_off: bool, silver: u8 }
+    BannerTaken { seat: u8, mission: VoyagesMission }
+}
+
+/// Where a piece comes from: free in setup, or bought.
+@derive(Copy, Eq)
+pub enum VoyagesSource {
+    Setup
+    Purchase
+}
+
+/// Every VoyagesSource, in the order of the contract.
+pub const VOYAGES_SOURCE_ALL: [VoyagesSource; 2] = [.Setup, .Purchase]
+
+pub fn VoyagesSource.index(v: VoyagesSource) -> u8 {
+    match v {
+        .Setup => 0
+        .Purchase => 1
+    }
+}
+
+/// Silver that a player got.
+@derive(Copy, Eq)
+pub struct VoyagesSilver {
+    pub seat: u8
+    pub silver: u8
+}
+
+/// One hex that was turned over.
+@derive(Copy, Eq)
+pub struct VoyagesCharted {
+    pub hex: u8
+    pub content: HexContent
+}
+
+/// Steps that a player won at a den.
+@derive(Copy, Eq)
+pub struct VoyagesStepsWon {
+    pub seat: u8
+    pub steps: u8
+}
+
+/// A mission (R-VOY-50).
+@derive(Copy, Eq)
+pub enum VoyagesMission {
+    Charts
+    Dens
+    Blooms
+    Trust
+}
+
+/// Every VoyagesMission, in the order of the contract.
+pub const VOYAGES_MISSION_ALL: [VoyagesMission; 4] = [.Charts, .Dens, .Blooms, .Trust]
+
+pub fn VoyagesMission.index(v: VoyagesMission) -> u8 {
+    match v {
+        .Charts => 0
+        .Dens => 1
+        .Blooms => 2
+        .Trust => 3
+    }
 }
 
 /// Final score of one player (R-WIN-6, O-VIEW-7).
@@ -1040,6 +1273,7 @@ pub struct DiscardOwed {
 pub enum ExpansionViewPhase {
     Mareas { phase: MareasPhase }
     Caravanas { phase: CaravanasViewPhase }
+    Voyages { phase: VoyagesPhase }
 }
 
 /// What a game of Caravanas waits for, as everyone sees it.
@@ -1063,6 +1297,7 @@ pub struct CaravanasBidSeen {
 pub enum ExpansionView {
     Mareas { scene: MareasScene, ships: Vec<Option<u8>>, fresh: Vec<u8>, moved: bool, corsair: Option<u8>, flags: Vec<u8>, points_to_win: u8 }
     Caravanas { variants: CaravanasVariants, chronicles: Option<ChroniclePage>, event: Option<ChronicleEvent>, table: CaravanasViewTable }
+    Voyages { game: VoyagesGame }
 }
 
 /// What everyone sees of the chronicles.

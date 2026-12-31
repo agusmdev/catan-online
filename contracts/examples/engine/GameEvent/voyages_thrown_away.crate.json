@@ -1,0 +1,7 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "voyages",
+    "event": {"type": "thrown_away", "seat": 3, "ship": 0, "cargo": {"type": "crate", "resource": "brick"}}
+  }
+}
