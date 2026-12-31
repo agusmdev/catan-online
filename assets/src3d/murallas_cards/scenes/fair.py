@@ -448,15 +448,18 @@ def wagon(at, turn, index, canvas="#efe0bc", load=True, detail=True):
 
 def load_of_goods(z):
     """What the terrains give: wheat, wood, wool, bricks, ore."""
-    sheaf((-0.33, 0.20, z + 0.44), 0.80, (-0.12, -0.10, 1), 14, 130, 0.9)
+    sheaf((-0.33, 0.30, z + 0.44), 0.80, (-0.12, -0.10, 1), 14, 130, 0.9)
     wood = scan("rough_wood", 0.7, tint="#8a5228", mix=0.55, bright=1.05)
     for x, h, r in ((0.22, 0.10, 0.085), (0.40, 0.10, 0.085), (0.31, 0.25, 0.08)):
         pole((x, -0.12, z + h), (x, 1.2, z + h), r, wood, 15)
     wool = flat("#f0e8d4", 0.95, bump=1.0, bump_scale=26, sheen=0.4)
-    o = lathe([(0.0005, 0), (0.18, 0.0), (0.24, 0.06), (0.25, 0.19), (0.22, 0.30), (0.12, 0.36), (0.0005, 0.37)], wool, (0.22, 0.42, z + 0.34), 40, sub=1)
+    o = lathe([(0.0005, 0), (0.18, 0.0), (0.24, 0.06), (0.25, 0.19), (0.22, 0.30), (0.12, 0.36), (0.0005, 0.37)], wool, (0.31, 0.34, z + 0.315), 40, sub=1)
     rough_up(o, 0.06, 14, 2)
-    mark(16, o, [tube([(0.22 + 0.252 * math.cos(t), 0.42 + 0.252 * math.sin(t), z + 0.50 + dz) for t in np.linspace(0, 2 * math.pi, 40, endpoint=False)], 0.010, cloth("#8a5a2a"), closed=True) for dz in (-0.05, 0.05)])
+    mark(16, o, [tube([(0.31 + 0.252 * math.cos(t), 0.34 + 0.252 * math.sin(t), z + 0.475 + dz) for t in np.linspace(0, 2 * math.pi, 40, endpoint=False)], 0.010, cloth("#8a5a2a"), closed=True) for dz in (-0.05, 0.05)])
     bricks((-0.02, 0.02, z + 0.02), 2, 4, 0.11, 0, 17)
+    from works import lumps
+    ore = [((-0.36 + rng.gauss(0, 0.075), 0.0 + rng.gauss(0, 0.045), z + 0.05 + 0.10 * rng.random()), rng.uniform(0.030, 0.062)) for _ in range(34)]
+    mark(19, lumps(ore, scan("rocky_trail", 0.4, tint="#6a7898", mix=0.7, bright=1.0), 0), lumps([((x, y - 0.035, h + 0.02), 0.020) for (x, y, h), _ in ore[::2]], flat("#a8d0f4", 0.12, 0.9), 0.8))
 
 
 def caravan():
@@ -489,7 +492,7 @@ def caravan():
     only(light("AREA", (2.6, 2.6, 3.6), (0, 0.6, 1.6), 120, (0.62, 0.74, 1.0), 1.1), hero)
     only(light("AREA", (0.0, -2.2, 1.7), (-0.1, 0.4, 1.3), 22, (1.0, 0.76, 0.46), 0.5), hero)
     camera((-0.05, -5.8, 1.85), (0.08, 0.4, 1.48), 50)
-    return {"back": {"at": (0.72, 0.30), "reach": 1.0, "light": "#ffc87a", "dark": "#6a88b0"}, "mist": {"from": 20, "to": 95, "curve": 0.8, "most": 0.6}, "rays": [((0.95, 0.10), 1.1, 150, 0.16, "#ffd890")], "canvas": "#5a4020", "darks": "#1e2034", "saturation": 1.15,
+    return {"back": {"at": (0.80, 0.52), "reach": 0.95, "light": "#ffbe6a", "dark": "#3a5a90"}, "mist": {"from": 26, "to": 130, "curve": 0.9, "most": 0.5}, "rays": [((0.95, 0.10), 1.1, 150, 0.08, "#ffd890")], "canvas": "#5a4020", "darks": "#1e2034", "saturation": 1.22, "contrast": 0.5,
             "brush": {2: 0.9, 3: 0.8, 4: 0.7, 5: 0.65, 6: 0.55, 7: 0.5, 9: 0.45}}
 
 
