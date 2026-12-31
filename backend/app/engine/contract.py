@@ -321,9 +321,9 @@ CaravanasScenario = Literal[
 class CaravanasVariants(TypedDict):
     # A deck of 36 results in place of the dice (CF-CHR-1).
     chronicles: bool
-    # Who trails is spared by the robber (CF-GEN-1 to CF-GEN-3).
-    gentle_robber: bool
-    # Points for buildings on several ports (CF-GUILD-1).
+    # Who trails is spared by the robber and by a 7 (CF-GEN-1 to CF-GEN-3).
+    truce: bool
+    # Points for buildings on 2:1 ports of several resources (CF-GUILD-1).
     harbour_guild: bool
 
 
@@ -342,7 +342,7 @@ ChronicleEvent = Literal[
     "fair_wind",
     "soft_rain",
     "road_crew",
-    "amnesty",
+    "pilgrims",
     "deep_vein",
     "merchantmen",
     "open_hand",
@@ -398,19 +398,14 @@ class CaravanasOrder(TypedDict):
 # The wagon of a player (CF-SHOP-3, CF-SHOP-4).
 @with_config(_STRICT)
 class CaravanasWagon(TypedDict):
-    # Where it stands. Null until the second settlement of its player is placed.
-    corner: Corner | None
-    # 1 to 3.
-    level: Annotated[int, Field(ge=1, le=3)]
+    # Where it stands.
+    corner: Corner
     # What is left for the road in this part of the turn.
-    strength: Annotated[int, Field(ge=0, le=10)]
+    strength: Annotated[int, Field(ge=0, le=8)]
     # The orders it carries, the first loaded first.
     load: Annotated[list[CaravanasOrder], Field(min_length=0, max_length=2)]
     # Opponents who receive a coin with the next delivery, ascending (CF-SHOP-5).
     hosts: Annotated[list[Seat], Field(min_length=0, max_length=5)]
-    # The pairs of workshops that its player joined, with the lower number as origin, ascending
-    # (CF-SHOP-7).
-    joined: Annotated[list[CaravanasOrder], Field(min_length=0, max_length=15)]
 
 
 # The closed orders. The first opens next. Audience: `server`.
@@ -489,12 +484,12 @@ class CaravanasTableLanterns(TypedDict):
     guide: Seat | None
 
 
-# Raiders and riders (CF-FIRE-1).
+# Cargo, beacons and riders (CF-FIRE-1).
 @with_config(_STRICT)
 class CaravanasTableCoastFires(TypedDict):
     type: Literal["coast_fires"]
-    # Raiders on each hex, indexed by hex number (CF-FIRE-2).
-    raiders: Annotated[
+    # Bundles of cargo on each hex, indexed by hex number (CF-FIRE-2).
+    bundles: Annotated[
         list[Annotated[int, Field(ge=0, le=2)]], Field(min_length=19, max_length=30)
     ]
     # Indexed by hex number (CF-FIRE-7).
@@ -753,10 +748,10 @@ class CaravanasMoveGrowSettlement(TypedDict):
     corner: Corner
 
 
-# Spend 1 favour: the robber goes to the desert (CF-DUEL-5).
+# Spend 1 favour: the free settlers grow at once (CF-DUEL-5).
 @with_config(_STRICT)
-class CaravanasMoveBanishRobber(TypedDict):
-    type: Literal["banish_robber"]
+class CaravanasMoveCallSettlers(TypedDict):
+    type: Literal["call_settlers"]
 
 
 # Spend 2 favours on a card from the supply (CF-DUEL-5).
@@ -813,7 +808,7 @@ class CaravanasMoveRecruit(TypedDict):
     edge: Edge
 
 
-# Ride along up to 3 edges (CF-FIRE-5).
+# Ride to another edge (CF-FIRE-5).
 @with_config(_STRICT)
 class CaravanasMoveRide(TypedDict):
     type: Literal["ride"]
@@ -839,13 +834,7 @@ class CaravanasMoveDrive(TypedDict):
     edge: Edge
 
 
-# Raise the wagon one level (CF-SHOP-8).
-@with_config(_STRICT)
-class CaravanasMoveRaiseWagon(TypedDict):
-    type: Literal["raise_wagon"]
-
-
-# Pave an own road (CF-SHOP-8).
+# Pave an own road beside the wagon with 3 coins (CF-SHOP-8).
 @with_config(_STRICT)
 class CaravanasMovePave(TypedDict):
     type: Literal["pave"]
@@ -869,7 +858,7 @@ CaravanasMove = Annotated[
     | CaravanasMoveTakeGift
     | CaravanasMoveGrowRoad
     | CaravanasMoveGrowSettlement
-    | CaravanasMoveBanishRobber
+    | CaravanasMoveCallSettlers
     | CaravanasMoveAskFavour
     | CaravanasMoveSell
     | CaravanasMoveBuy
@@ -880,7 +869,6 @@ CaravanasMove = Annotated[
     | CaravanasMoveRide
     | CaravanasMoveLoadOrder
     | CaravanasMoveDrive
-    | CaravanasMoveRaiseWagon
     | CaravanasMovePave
     | CaravanasMoveBuyWithCoins,
     Field(discriminator="type"),
@@ -932,16 +920,12 @@ class CaravanasEventCardsGranted(TypedDict):
     gains: Annotated[list[Gain], Field(min_length=0, max_length=6)]
 
 
-# The robber went to the desert (CF-CHR-3, CF-DUEL-5). Audience: `everyone`.
+# A seat spent a favour, and the free settlers grow (CF-DUEL-5). Audience: `everyone`.
 @with_config(_STRICT)
-class CaravanasEventRobberBanished(TypedDict):
-    type: Literal["robber_banished"]
-    # Who spent a favour for it, or null for an amnesty.
-    seat: Seat | None
-    # Where it was.
-    origin: Hex
-    # Where it is.
-    hex: Hex
+class CaravanasEventSettlersCalled(TypedDict):
+    type: Literal["settlers_called"]
+    # Who.
+    seat: Seat
 
 
 # A seat took a gift, or a card for favours or coins (CF-GIFT-1, CF-DUEL-5, CF-SHOP-8).
@@ -1093,8 +1077,8 @@ class CaravanasEventCaravanLed(TypedDict):
     edge: Edge
     # Where it is now.
     corner: Corner
-    # Who received a lantern for the road, or null.
-    lantern: Seat | None
+    # Lanterns that the guide sold there.
+    lanterns: Annotated[int, Field(ge=0, le=2)]
 
 
 # The march ended (CF-LAN-6). Audience: `everyone`.
@@ -1107,18 +1091,20 @@ class CaravanasEventCaravanCamped(TypedDict):
     lanterns: Annotated[list[CaravanasSeatCount], Field(min_length=0, max_length=6)]
 
 
-# A boat landed (CF-FIRE-1, CF-FIRE-2). Audience: `everyone`.
+# A merchant ship came to the coast (CF-FIRE-1, CF-FIRE-2). Audience: `everyone`.
 @with_config(_STRICT)
-class CaravanasEventRaiderLanded(TypedDict):
-    type: Literal["raider_landed"]
+class CaravanasEventShipCame(TypedDict):
+    type: Literal["ship_came"]
     # Where.
     hex: Hex
-    # How many are there now: 0 after a beacon went out or they sailed away.
-    raiders: Annotated[int, Field(ge=0, le=2)]
-    # Whose beacon went out, or null.
+    # How many lie there now: 0 after a beacon brought the ship in.
+    bundles: Annotated[int, Field(ge=0, le=2)]
+    # Whether it left a bundle. False too when two lay there already.
+    wrecked: bool
+    # Whose beacon brought it in and burnt down, or null.
     beacon: Seat | None
-    # The card each player lost, in ascending order of seat.
-    lost: Annotated[list[Gain], Field(min_length=0, max_length=6)]
+    # What that player received.
+    gains: Annotated[list[Gain], Field(min_length=0, max_length=1)]
 
 
 # A rider was recruited (CF-FIRE-4). Audience: `everyone`.
@@ -1143,16 +1129,16 @@ class CaravanasEventRiderRode(TypedDict):
     target: Edge
 
 
-# A rider drove a raider off (CF-FIRE-6, CF-FIRE-7). Audience: `everyone`.
+# A rider picked up a bundle (CF-FIRE-6, CF-FIRE-7). Audience: `everyone`.
 @with_config(_STRICT)
-class CaravanasEventRaiderDriven(TypedDict):
-    type: Literal["raider_driven"]
+class CaravanasEventCargoTaken(TypedDict):
+    type: Literal["cargo_taken"]
     # Who.
     seat: Seat
     # Where.
     hex: Hex
     # How many are left.
-    raiders: Annotated[int, Field(ge=0, le=1)]
+    bundles: Annotated[int, Field(ge=0, le=1)]
     # The card received, or null.
     resource: Resource | None
     # Whether a beacon was lit.
@@ -1195,20 +1181,8 @@ class CaravanasEventOrderDelivered(TypedDict):
     order: CaravanasOrder
     # Coins received.
     coins: Annotated[int, Field(ge=0, le=20)]
-    # Whether it joined two workshops for the first time (CF-SHOP-7).
-    joined: bool
     # Opponents who received a coin for their roads (CF-SHOP-5).
     hosts: Annotated[list[Seat], Field(min_length=0, max_length=5)]
-
-
-# A wagon was raised (CF-SHOP-8). Audience: `everyone`.
-@with_config(_STRICT)
-class CaravanasEventWagonRaised(TypedDict):
-    type: Literal["wagon_raised"]
-    # Who.
-    seat: Seat
-    # Its level now.
-    level: Annotated[int, Field(ge=2, le=3)]
 
 
 # A road was paved (CF-SHOP-8). Audience: `everyone`.
@@ -1219,13 +1193,17 @@ class CaravanasEventRoadPaved(TypedDict):
     seat: Seat
     # Where.
     edge: Edge
+    # The workshop that its player joined with it, or null (CF-SHOP-9).
+    workshop: Annotated[int, Field(ge=0, le=5)] | None
+    # Whether that closed the round.
+    closed: bool
 
 
 # Every event that Caravanas adds. Audience: `everyone`.
 CaravanasEvent = Annotated[
     CaravanasEventChronicleDrawn
     | CaravanasEventCardsGranted
-    | CaravanasEventRobberBanished
+    | CaravanasEventSettlersCalled
     | CaravanasEventGiftTaken
     | CaravanasEventFavoursGained
     | CaravanasEventSettlersRoad
@@ -1241,14 +1219,13 @@ CaravanasEvent = Annotated[
     | CaravanasEventBidsOpened
     | CaravanasEventCaravanLed
     | CaravanasEventCaravanCamped
-    | CaravanasEventRaiderLanded
+    | CaravanasEventShipCame
     | CaravanasEventRiderRecruited
     | CaravanasEventRiderRode
-    | CaravanasEventRaiderDriven
+    | CaravanasEventCargoTaken
     | CaravanasEventOrderLoaded
     | CaravanasEventWagonDrove
     | CaravanasEventOrderDelivered
-    | CaravanasEventWagonRaised
     | CaravanasEventRoadPaved,
     Field(discriminator="type"),
 ]
