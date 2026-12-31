@@ -195,6 +195,9 @@ export function silentEnding(before: View, reader: Reader): Change | null {
 
 const isActing = ({ me, view }: Reader) => me !== null && view.public.must_act.includes(me)
 
+/** PlacingBar is on the screen, and reads its question. */
+const asksForPiece = (view: View) => view.type === 'seat' && askedPiece(view) !== null
+
 const turnOf = (phase: ViewPhase) => ('turn' in phase ? phase.turn.number : null)
 
 /** Changes with each new thing that the rules ask of the reader. */
@@ -226,8 +229,8 @@ export function askOf(before: View | null, reader: Reader): Change[] {
     !!last && turnOf(last.view.public.phase) === turnOf(phase) && turnOf(phase) !== null
   // Back from a card that the partner played: they know whose part it is, and what it asked is done.
   if (wasActing && isSameTurn && phase.type === 'main') return [{ type: 'forget', topics: ['ask'] }]
-  // PlacingBar is there already, and reads its new question itself.
-  if (wasActing && askedPiece(last.view.public.phase) && askedPiece(phase)) return []
+  // It is there already.
+  if (wasActing && asksForPiece(last.view) && asksForPiece(view)) return []
   const owed = phase.type === 'discard' ? phase.owed.find(({ seat }) => seat === me) : undefined
   const prompt = owed
     ? t.aloud.discard(owed.count)

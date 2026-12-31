@@ -1,10 +1,10 @@
 import { memo, useId, useLayoutEffect, useRef } from 'react'
 import { t } from '@/i18n/es'
-import type { Board } from '@/lib/engine/contract'
+import type { Board, PublicView } from '@/lib/engine/contract'
 import { sameTarget, type BoardTarget } from '@/features/board/aim'
 import { inReadingOrder, useTabStop } from '@/features/board/arrows'
 import { layoutOf, placeKey } from '@/features/board/geometry'
-import { placeName } from '@/features/board/names'
+import { placeName, placesLabel } from '@/features/board/names'
 import type { TableCamera } from './camera'
 import { placeHeight, worldOf } from './world'
 
@@ -17,13 +17,21 @@ interface ButtonsProps {
   targets: readonly BoardTarget[]
   selection: BoardTarget | null
   camera: TableCamera
+  /** Only in a game with an expansion, which names its own pieces. */
+  expanded: PublicView | null
 }
 
 /**
  * The offered places as real buttons over the picture, with the names, the groups and the order of
  * the flat board: from the far side to the near one, left to right. Keys: features/board/arrows.ts.
  */
-export const Buttons = memo(function Buttons({ board, targets, selection, camera }: ButtonsProps) {
+export const Buttons = memo(function Buttons({
+  board,
+  targets,
+  selection,
+  camera,
+  expanded,
+}: ButtonsProps) {
   const layer = useRef<HTMLDivElement>(null)
   const hint = useId()
   const { stopOf, handlers } = useTabStop(selection)
@@ -47,7 +55,7 @@ export const Buttons = memo(function Buttons({ board, targets, selection, camera
 
   return (
     <div ref={layer}>
-      {KINDS.map(kind => {
+      {[...new Set([...KINDS, ...targets.map(({ as }) => as)])].map(kind => {
         const offered = inReadingOrder(
           layoutOf(board),
           targets.filter(target => target.as === kind)
@@ -58,7 +66,7 @@ export const Buttons = memo(function Buttons({ board, targets, selection, camera
           <div
             key={kind}
             role="group"
-            aria-label={t.board.places(kind)}
+            aria-label={placesLabel(expanded, kind)}
             aria-describedby={hint}
             {...handlers}
           >

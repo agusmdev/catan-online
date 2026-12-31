@@ -32,7 +32,7 @@ import { attachGestures, type PointerKind } from './gestures'
 import { Blocked, Buildings, Piers, Roads, Robber, Shields, Ships, Tiles } from './layers'
 import { Sprite } from './Sprite'
 import { HexMarks, Targets } from './Targets'
-import { aimAt, clearWidth, type BoardTarget } from './aim'
+import { aimAt, clearWidth, placingOf, type BoardTarget } from './aim'
 import { focusByArrow } from './arrows'
 import { ZoomControls } from './ZoomControls'
 
@@ -319,7 +319,13 @@ export function Board({
                   flat={flat}
                   view={view.public}
                 />
-                {Layer && <Layer view={view.public} density={density} />}
+                {Layer && (
+                  <Layer
+                    view={view.public}
+                    density={density}
+                    placing={placingOf(targets, pending)}
+                  />
+                )}
                 <Ships board={board} density={density} />
                 <Shields board={board} density={density} />
                 <Buildings
@@ -329,6 +335,7 @@ export function Board({
                   density={density}
                   flat={flat}
                   view={view.public}
+                  placing={placingOf(targets, pending)}
                   replaced={[...targets, ...(pending ? [pending] : [])]
                     .filter(({ as }) => as === 'city')
                     .map(({ id }) => id)}
@@ -347,6 +354,7 @@ export function Board({
                 pending={pending}
                 colour={players[view.type === 'seat' ? view.seat : 0].colour}
                 density={density}
+                expanded={view.public.expansion ? view.public : null}
               />
             </>
           )}

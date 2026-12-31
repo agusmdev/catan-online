@@ -66,6 +66,15 @@ export const hand = (terms: Terms) => ({
       item === 'city'
         ? `Para ${terms.city.a} hace falta ${terms.settlement.a} ${terms.settlement.agree('tuy')} en el tablero.`
         : `Ahora no tienes dónde poner ${terms[item].a}.`,
+    /** The same for the pieces of an expansion, whatever they are called. */
+    leftOfIt: (value: number) =>
+      `Te ${plural(value, { one: 'queda', other: 'quedan' })} ${number(value)}`,
+    noneLeftOfIt: 'Ya usaste todas las que tenías.',
+    noPlaceForIt: 'Ahora no hay ningún lugar para esto.',
+    notNowOrNoPlace: 'Ahora no te alcanza, o no hay ningún lugar para esto.',
+    /** "Construir velero", from the button and the title of the row. */
+    offerNamed: (action: string, name: string) =>
+      `${action} ${name.charAt(0).toLocaleLowerCase('es')}${name.slice(1)}`,
     choosing: 'Elige el lugar en el tablero.',
     notNow: {
       first: 'Primero hay que tirar los dados para ver quién empieza.',

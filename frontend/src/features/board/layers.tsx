@@ -133,7 +133,9 @@ export function Buildings({
   replaced,
   flat,
   view,
+  placing,
 }: PiecesProps & {
+  placing: string | null
   buildings: readonly (Building | null)[]
   /** Corners whose settlement gives way to the mark of a city. */
   replaced: readonly Corner[]
@@ -154,7 +156,7 @@ export function Buildings({
     return [{ foot: cornerPoints[corner].y, node }]
   })
   if (!flat?.standing) return built.map(({ node }) => node)
-  const standing = flat.standing(view).map(({ key, foot, ...thing }) => ({
+  const standing = flat.standing(view, placing).map(({ key, foot, ...thing }) => ({
     foot,
     node: <Thing key={key} name={key} {...thing} density={density} />,
   }))
@@ -167,12 +169,16 @@ function Thing({
   sprites,
   at,
   count,
+  isLeaving,
   density,
 }: Omit<Standing, 'key' | 'foot'> & { name: string; density: Density }) {
   return (
     <div
       data-thing={thing}
-      className="absolute top-0 left-0 transition-transform duration-ui ease-in-out motion-reduce:transition-none"
+      className={cn(
+        'absolute top-0 left-0 transition-transform duration-ui ease-in-out motion-reduce:transition-none',
+        isLeaving && 'opacity-50'
+      )}
       style={{ transform: `translate(${at.x * UNIT}px, ${at.y * UNIT}px)` }}
     >
       {sprites.map(name => (

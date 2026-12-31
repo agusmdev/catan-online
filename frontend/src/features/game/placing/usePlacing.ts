@@ -1,13 +1,21 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { sameTarget, type BoardTarget } from '@/features/board/aim'
+import {
+  isExpansionPiece,
+  isExpansionTarget,
+  sameTarget,
+  type BoardTarget,
+  type ExpansionPiece,
+} from '@/features/board/aim'
 import type { BoardProps } from '@/features/board/Board'
 import { placeKey } from '@/features/board/geometry'
 import { t } from '@/i18n/es'
 import type { Move, SeatView } from '@/lib/engine/contract'
 import type { LegalLookup } from '@/lib/engine/legal-lookup'
+import { offersOf, quietTargets, type ExpansionOffer } from './expansion'
 import {
   askedPiece,
+  expansionStateOf,
   isOnBoard,
   momentOf,
   moveTo,
@@ -16,6 +24,7 @@ import {
   whyNot,
   type BuildPiece,
   type Piece,
+  type WantedPiece,
 } from './pieces'
 
 /** What placing needs to know about the game: the `Play` of the game screen fits. */
@@ -41,11 +50,15 @@ export interface Placing {
   reason: string | null
   /** The player asked to build and may leave it. False when the rules ask for the piece. */
   optional: boolean
+  /** In a later step of a move in several: `cancel` goes back to the one before. */
+  isLaterStep: boolean
+  /** What the player took from the panel, when it is about a piece of the expansion. */
+  offer: ExpansionOffer | null
   /** `confirm` would do something now. */
   canConfirm: boolean
   /** The player wants to build: the buy panel calls it. */
-  start: (piece: BuildPiece) => void
-  /** Takes the trial back, and leaves the placing when it is optional. Also Escape. */
+  start: (piece: WantedPiece) => void
+  /** Takes the trial back, and leaves the placing when it is optional, or the last step. Also Escape. */
   cancel: () => void
   /** Sends the trial. Also Enter. */
   confirm: () => void
@@ -70,9 +83,17 @@ const SETTLE = 450
 interface Draft {
   /** From `momentOf`: a draft of another moment is gone. */
   moment: string
-  piece: BuildPiece | null
+  piece: WantedPiece | null
+  /** What was asked for after it, in a move of several steps. The last one is being placed. */
+  steps: readonly ExpansionPiece[]
   target: BoardTarget | null
+  /**
+   * The last move about a piece of the expansion, and the state that it was for. The draft is done
+   * when that has changed.
+   */
+  sent: { move: Move; target: BoardTarget; state: string } | null
 }
+const NO_STEPS: readonly ExpansionPiece[] = []
 
 /**
  * Placing roads, settlements, cities and the robber: choose, try, confirm. Everything follows from
@@ -88,7 +109,7 @@ export function usePlacing(
 ): Placing {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [aimedAt, setAimed] = useState<BoardTarget | null>(null)
-  const [settling, setSettling] = useState<Piece | null>(null)
+  const [settling, setSettling] = useState<(Pick<Placing, 'offer'> & { piece: Piece }) | null>(null)
 
   const [barHeight, setBarHeight] = useState(0)
   const measureBar = useCallback((bar: HTMLElement | null) => {
@@ -106,49 +127,70 @@ export function usePlacing(
   const phase = view?.public.phase
   const isAsked = !!view?.public.must_act.includes(view.seat)
   const moment = view ? momentOf(view) : ''
-  const current = draft?.moment === moment ? draft : null
-  const asked = legal && phase && isAsked ? askedPiece(phase) : null
+  const isDone = !!view && !!draft?.sent && draft.sent.state !== expansionStateOf(view)
+  if (isDone) setDraft(null)
+  const current = draft?.moment === moment && !isDone ? draft : null
+  const asked = view && legal && isAsked ? askedPiece(view) : null
   const mayBuild = !!legal && phase?.type === 'main' && isAsked
   const wanted = mayBuild ? (current?.piece ?? null) : null
-  const active = asked ?? wanted
+  const steps = (asked || wanted ? current?.steps : null) ?? NO_STEPS
+  const active = steps.at(-1) ?? asked ?? wanted
 
-  const sent = useMemo(() => targetOf(pendingMove), [pendingMove])
-  const pending = view && sent && !isOnBoard(view, sent) ? sent : null
+  const sentBase = useMemo(() => targetOf(pendingMove), [pendingMove])
+  const sent = pendingMove && current?.sent?.move === pendingMove ? current.sent.target : sentBase
+  const pending = view && sent && (isExpansionTarget(sent) || !isOnBoard(view, sent)) ? sent : null
   // On its way: the trial has become the pending piece. After a refusal the player chooses again.
   if (sent && current?.target) setDraft({ ...current, target: null })
 
   const isStill = !pending && !settling
   const targets = useMemo(
-    () => (legal && active && isStill ? targetsFor(legal, active) : NONE),
-    [legal, active, isStill]
+    () => (view && legal && active && isStill ? targetsFor(view, legal, active) : NONE),
+    [view, legal, active, isStill]
   )
-  const quiet = useMemo(
-    () =>
-      legal && mayBuild && !active && isStill && !pendingMove
-        ? BUILD.flatMap(piece => targetsFor(legal, piece))
-        : NONE,
-    [legal, mayBuild, active, isStill, pendingMove]
-  )
+  const quiet = useMemo(() => {
+    if (!view || !legal || !mayBuild || active || !isStill || pendingMove) return NONE
+    const base = BUILD.flatMap(piece => targetsFor(view, legal, piece))
+    return [...base, ...quietTargets(view, legal.expansion, base)]
+  }, [view, legal, mayBuild, active, isStill, pendingMove])
   const among = (target: BoardTarget | null | undefined) =>
     targets.find(offered => target && sameTarget(offered, target)) ?? null
   const selection = among(current?.target)
   const aimed = among(aimedAt)
-  const reason = view && legal && wanted && isStill ? whyNot(view, legal, wanted) : null
-  const piece = pending?.as ?? settling ?? active
-  const optional = !!wanted && isStill
+  const isLaterStep = steps.length > 0
+  const mayLeave = !!wanted || isLaterStep
+  const reason = view && legal && active && mayLeave && isStill ? whyNot(view, legal, active) : null
+  const piece = pending?.as ?? settling?.piece ?? active
+  const optional = mayLeave && isStill
+  const taken =
+    view && legal && wanted && isExpansionPiece(wanted)
+      ? offersOf(view, legal.expansion).find(offer => offer.piece === wanted)
+      : null
+  const offer = taken ?? settling?.offer ?? null
   const canConfirm = !!selection && !game?.busy
 
-  const pick = (target: BoardTarget) =>
-    setDraft({ moment, piece: asked || target.as === 'robber' ? null : target.as, target })
-  const start = (next: BuildPiece) => {
-    asksFocus.current = true
-    setDraft({ moment, piece: next, target: null })
+  const pick = (target: BoardTarget) => {
+    const first = asked || target.as === 'robber' ? null : (wanted ?? target.as)
+    if (isExpansionTarget(target) && target.next) {
+      asksFocus.current = true
+      setDraft({ moment, piece: first, steps: [...steps, target.next], target: null, sent: null })
+    } else setDraft({ moment, piece: first, steps, target, sent: null })
   }
-  const cancel = () => setDraft(null)
+  const start = (next: WantedPiece) => {
+    asksFocus.current = true
+    setDraft({ moment, piece: next, steps: NO_STEPS, target: null, sent: null })
+  }
+  const cancel = () => {
+    if (!isLaterStep) return setDraft(null)
+    asksFocus.current = true
+    setDraft({ moment, piece: wanted, steps: steps.slice(0, -1), target: null, sent: null })
+  }
   const confirm = () => {
-    const move = legal && selection && moveTo(legal, selection)
+    const move = view && legal && selection && moveTo(view, legal, selection)
     if (!game || !move || !canConfirm || settling) return
-    setSettling(selection.as)
+    setSettling({ piece: selection.as, offer })
+    if (current && isExpansionTarget(selection)) {
+      setDraft({ ...current, sent: { move, target: selection, state: expansionStateOf(view) } })
+    }
     game.send(move)
   }
 
@@ -177,6 +219,8 @@ export function usePlacing(
     pending,
     reason,
     optional,
+    isLaterStep,
+    offer,
     canConfirm,
     start,
     cancel,
