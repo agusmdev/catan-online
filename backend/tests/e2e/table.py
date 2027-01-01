@@ -6,6 +6,7 @@ import gc
 import json
 import random
 import secrets
+import threading
 import time
 import uuid
 from contextlib import contextmanager
@@ -119,16 +120,27 @@ def pass_time(db: Database, game_id: str, seconds: float) -> None:
     )
 
 
+_garbage = threading.Lock()
+# How many tables of this process need it off now: ``whole_games.py`` plays several at once.
+_need_it_off = 0
+
+
 @contextmanager
 def _without_garbage_stops() -> Iterator[None]:
     """The audit compares when a player and a spectator got a move. To look for garbage
     stops this process for up to 0.6 s, and a message that a player got meanwhile would
     seem to come that much later."""
-    gc.disable()
+    global _need_it_off
+    with _garbage:
+        _need_it_off += 1
+        gc.disable()
     try:
         yield
     finally:
-        gc.enable()
+        with _garbage:
+            _need_it_off -= 1
+            if not _need_it_off:
+                gc.enable()
 
 
 class Table:

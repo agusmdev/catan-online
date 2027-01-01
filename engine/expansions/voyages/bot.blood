@@ -466,8 +466,9 @@ pub fn voyages_bot(view: SeatView, game: VoyagesGame, style: BotStyle, mut luck:
         if trade == Trade.none() && voyages_lookout(view, game) is .Some(shown) { return .Some(.Expansion(.Voyages(shown))) }
         let move_ = bot_main(view, style, turn, trade)
         if move_ != .EndTurn && !(move_ is .OfferTrade { .. }) { return .Some(move_) }
+        // It wants nothing of what is open, so a hex for free is better than to wait for an answer.
+        if voyages_lookout(view, game) is .Some(shown) { return .Some(.Expansion(.Voyages(shown))) }
         if trade.offer.is_none() {
-            if voyages_lookout(view, game) is .Some(shown) { return .Some(.Expansion(.Voyages(shown))) }
             if voyages_harvest(b, view, game) is .Some(cards) { return .Some(.Expansion(.Voyages(cards))) }
             if voyages_pilot(b, view, game) is .Some(done) { return .Some(.Expansion(.Voyages(done))) }
         }

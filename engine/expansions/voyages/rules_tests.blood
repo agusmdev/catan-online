@@ -550,4 +550,11 @@ test "O-TRADE-7: a bot confirms a trade that it wants before a favour that close
         }
     }
     assert wanted > 0
+    // With an offer that nobody has answered it does not end the turn before the favour: the hex may even win the game.
+    let waits = owed.clone()
+    waits.pay(0, fixture_cards([1; 5]))
+    waits.phase = .Main { turn: fixture_turn(), dice: [3, 5], trade: Trade { offer: .Some(.Request { give: NO_CARDS, get: cards_of(.Wood, 1) }), proposals: [] } }
+    for level in [BotLevel.Easy, .Medium, .Hard] {
+        assert bot_move(views_seat(waits, 0), level, [0u8; 8]) is .Some(free) && free is .Expansion(.Voyages(.AskTirrun(_)))
+    }
 }

@@ -509,15 +509,19 @@ def test_who_stays_away_leaves_the_queue(
     # A round that began before they joined does not know yet who of them is here.
     seen = "SELECT connected FROM queue_entries WHERE user_id = %s"
     until(lambda: db.fetch_one(seen, (here.id,)) == (True,))
-    # A round notes who is here, but skips rows that somebody holds, and then takes out
-    # who was not seen for long. Between the two, this change would take out both. With
-    # the whole table it waits for the end of a round, and the next one for it.
+    # A minute without a sign takes a person out, and any server on this database may do
+    # it. So who is here gets 50 s: enough to see that their own server says it again.
     db.execute(
-        "LOCK TABLE queue_entries IN EXCLUSIVE MODE; "
-        "UPDATE queue_entries SET seen_at = seen_at - interval '61 seconds'"
+        "UPDATE queue_entries SET seen_at = seen_at - "
+        "CASE WHEN user_id = %s THEN interval '50 s' ELSE interval '61 s' END",
+        (here.id,),
     )
 
     until(lambda: away.id not in queued(db))
+    again = (
+        "SELECT seen_at > now() - interval '5 s' FROM queue_entries WHERE user_id = %s"
+    )
+    until(lambda: db.fetch_one(again, (here.id,)) == (True,))
 
     assert queued(db) == {here.id}
 
