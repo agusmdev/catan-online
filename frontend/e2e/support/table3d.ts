@@ -70,17 +70,22 @@ const BUDGETS = {
   // Of high. It has the same models and one shadow map too, but the processor takes minutes for it.
   medium: { triangles: 250_000, calls: 150 },
 }
-/** Draws the table a few times, waits for each, and gives its cost. Then the picture is the newest. */
-export async function measured(page: Page) {
+interface Cost {
+  triangles: number
+  calls: number
+}
+/**
+ * Draws the table a few times, waits for each, and gives its cost: of a still frame, and with the shadows
+ * drawn again, as when something changed. Then the picture is the newest.
+ */
+export async function costOf(page: Page) {
   await page.getByRole('button', { name: t.board.dev.measure }).press('Enter')
   const cost = page.getByRole('status', { name: t.board.dev.measured })
   await expect(cost).toContainText('withShadows', { timeout: 45_000 })
-  return JSON.parse(await cost.innerText()).withShadows as { triangles: number; calls: number }
+  return JSON.parse(await cost.innerText()) as Cost & { withShadows: Cost }
 }
-export function keepsBudget(
-  cost: { triangles: number; calls: number },
-  level: keyof typeof BUDGETS
-) {
+export const measured = async (page: Page) => (await costOf(page)).withShadows
+export function keepsBudget(cost: Cost, level: keyof typeof BUDGETS) {
   expect(cost.triangles).toBeLessThanOrEqual(BUDGETS[level].triangles)
   expect(cost.calls).toBeLessThanOrEqual(BUDGETS[level].calls)
   // The models are all there, not only the frame around them.
