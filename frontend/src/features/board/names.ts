@@ -10,7 +10,7 @@ import { HEX_SIDES, layoutOf, type Place, type Point } from './geometry'
 const CORNER_SIDES = ['n', 'ne', 'se', 's', 'sw', 'nw'] as const
 
 /** Fairs have no number to tell them apart: from the top they are A, B, C. Null: it is the only one. */
-function letterOf({ hexes }: Board, hex: Hex): string | null {
+export function letterOf({ hexes }: Board, hex: Hex): string | null {
   const fairs = hexes.flatMap(({ type }, id) => (type === 'fair' ? [id] : []))
   return fairs.length > 1 ? String.fromCharCode(65 + fairs.indexOf(hex)) : null
 }
@@ -54,7 +54,7 @@ function fromLand(board: Board, corners: readonly number[]) {
 }
 
 /** The row of a hex from the top, and its place there from the left. */
-function rowOf(board: Board, hex: Hex) {
+export function rowOf(board: Board, hex: Hex) {
   const { hexes } = layoutOf(board).map
   const { y } = hexes[hex]
   const row = hexes.filter(other => other.y === y)

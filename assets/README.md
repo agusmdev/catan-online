@@ -201,11 +201,11 @@ The scripts are in `src/mareas/`, and the pages in `src/board/page.py`. Icons: [
 | `pieces/flag-<colour>` | The pennant of a new island. Paint it just after the settlement or city. It has no shadow | The corner |
 | `pieces/corsair`, `pieces/corsair-selected` | The corsair, in the layer of the robber | The centre, or `board.corsair.beside` or `.harbour` from it |
 | `sea/lighthouse-dark`, `sea/lighthouse-<colour>` | Nobody lit it, or this player did | The centre |
-| `sea/lair`, `sea/lair-fallen` | The den of the corsair, and what is left of it | The centre |
+| `sea/lair`, `sea/lair-fallen` | The crag of `penon`, and what is left of it | The centre |
 
 **The shore takes two rounds.** First paint `tiles/shallows` for every hex of land, then `tiles/shore` for every hex of land, then the tiles. In one round, hex by hex, the shallow water of a hex would cover the sand of its neighbour. Within a round the order does not matter. A fair and a desert are land; fog and sea are not.
 
-**The corsair has three places.** Alone it lies in the middle of its hex. If a lighthouse or the lair is there, move it by `board.corsair.beside`, and if a harbour ship is there by `board.corsair.harbour`.
+**The corsair has three places.** Alone it lies in the middle of its hex. If a lighthouse or the crag is there, move it by `board.corsair.beside`, and if a harbour ship is there by `board.corsair.harbour`.
 
 `uv run --script src/mareas/proof.py --out proof/mareas` paints all of this on an archipelago: the whole frame at 360 px (W = 42 px), a part of it at W = 61 px, and every piece in every colour. It fails when a ship or a flag covers a number.
 

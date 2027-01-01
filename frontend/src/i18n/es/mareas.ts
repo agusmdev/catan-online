@@ -87,7 +87,7 @@ export const mareas = (terms: Terms) => {
       list: [
         {
           sign: 'ship',
-          rule: `${capitalize(ship.a)} cuesta 2 de ${terms.wood.one}. Va por el agua y la costa, desde una construcción tuya o desde otro ${ship.one} tuyo. Al empezar, y con la carta ${terms.road_building.title}, puedes colocar ${ship.many} en lugar de ${terms.road.many}.`,
+          rule: `${capitalize(ship.a)} cuesta 2 de ${terms.wood.one}. Va por el agua y la costa, desde una construcción tuya o desde otro ${ship.one} tuyo. Al empezar, y con la carta ${terms.road_building.title}, puedes colocar ${ship.many} en lugar de ${terms.road.many}. En la costa a la que llega puedes construir ${settlement.a}.`,
         },
         {
           sign: 'island',
@@ -131,6 +131,7 @@ export const mareas = (terms: Terms) => {
         ask: `Elige qué ${ship.one} se mueve`,
         trial: `¿Este ${ship.one}?`,
         confirm: 'Mover',
+        needs: `Se mueve ${ship.a} con un extremo libre, dos veces por turno.`,
       },
       'ship-to': {
         name: `Mover ${ship.a}`,
@@ -150,6 +151,8 @@ export const mareas = (terms: Terms) => {
         ask: `Elige qué ${ship.one} captura ${corsair.the}`,
         trial: `¿Este ${ship.one}?`,
         confirm: 'Capturar',
+        /** Whose it is, before the name of its place. */
+        ofColour: (colour: string) => `${ship.title} ${colour}`,
       },
       ram: {
         name: 'Embestir el peñón',
@@ -168,7 +171,9 @@ export const mareas = (terms: Terms) => {
         road_building: (who: Who) => `${did(who, 'Colocaste', 'colocó')} ${ship.a} gratis.`,
       },
       ship_moved: (who: Who) => `${did(who, 'Moviste', 'movió')} ${ship.a}.`,
-      corsair_moved: (who: Who) => `${did(who, 'Moviste', 'movió')} ${corsair.the}.`,
+      /** `where`: null when the board is not at hand. */
+      corsair_moved: (who: Who, where: { row: number; place: number } | null) =>
+        `${did(who, 'Moviste', 'movió')} ${corsair.the}${where ? ` a la fila ${where.row}, hexágono ${where.place}` : ''}.`,
       ship_captured: (who: Who, victim: Who) =>
         victim.me
           ? `${did(who, 'Capturaste', 'capturó')} ${ship.a} tuyo.`

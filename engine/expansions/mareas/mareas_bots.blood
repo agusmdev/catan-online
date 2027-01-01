@@ -184,7 +184,8 @@ pub fn mareas_bot(view: SeatView, style: BotStyle) -> Option<Move> {
             }
             .Some(.Expansion(.Mareas(.CaptureShip(pick))))
         }
-        .Main { .. } => mareas_bot_sail(view)
+        // A move ends what is open between players (O-TRADE-7), and its answers come first.
+        .Main { trade, .. } => if trade == Trade.none() { mareas_bot_sail(view) } else { .None }
         _ => .None
     }
 }
