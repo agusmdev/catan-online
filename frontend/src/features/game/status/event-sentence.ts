@@ -1,5 +1,6 @@
 import type { Board, GameEvent, Hex, PublicView, Seat } from '@/lib/engine/contract'
 import { partsOf } from '@/features/expansions/registry'
+import { letterOf } from '@/features/board/names'
 import { t } from '@/i18n/es'
 import { whoIs } from './names'
 
@@ -15,11 +16,13 @@ export interface SentenceContext {
 }
 
 const placeOf = (board: Board | undefined, hex: Hex) => {
-  const content = board?.hexes[hex]
+  if (!board) return null
+  const content = board.hexes[hex]
   // The robber does not go to sea or into fog (O-EXP-6).
-  if (content?.type === 'land') return { terrain: content.terrain, disc: content.number }
-  if (content?.type === 'fair') return { terrain: content.type, disc: null }
-  return content?.type === 'desert' ? { terrain: content.type, disc: null } : null
+  if (content.type === 'land') return { terrain: content.terrain, disc: content.number }
+  if (content.type === 'fair')
+    return { terrain: content.type, disc: null, letter: letterOf(board, hex) }
+  return content.type === 'desert' ? { terrain: content.type, disc: null } : null
 }
 
 /** What happened, in one short Spanish text. For the log and for screen readers. */

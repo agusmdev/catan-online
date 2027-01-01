@@ -214,13 +214,18 @@ export const status = (terms: Terms) => {
       /** `place`: null when the board is not at hand. */
       robber_moved: (
         who: Who,
-        place: { terrain: Terrain | 'desert' | 'fair'; disc: number | null } | null
+        place: {
+          terrain: Terrain | 'desert' | 'fair'
+          disc: number | null
+          /** Of a fair, where there are several. */
+          letter?: string | null
+        } | null
       ) => {
         const moved = `${did(who, 'Moviste', 'movió')} ${terms.robber.the}`
         if (!place) return `${moved}.`
         const word = terms[place.terrain]
         return place.disc === null
-          ? `${moved} ${word.toThe}.`
+          ? `${moved} ${word.toThe}${place.letter ? ` ${place.letter}` : ''}.`
           : `${moved} a ${word.a} (${number(place.disc)}).`
       },
       theft_empty: (thief: Who, victim: Who) =>

@@ -1,7 +1,7 @@
 """What stands out at sea. The anchor is the middle of the sea hex.
 
     sea/lighthouse-dark, sea/lighthouse-<colour>    nobody lit it, or this player did
-    sea/lair, sea/lair-fallen                       the den of the corsair, and what is left of it
+    sea/lair, sea/lair-fallen                       the crag of `penon`, and what is left of it
 """
 import math
 

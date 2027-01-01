@@ -9,6 +9,8 @@ export interface Frame {
   edges: number[][]
   /** Where they are, from the middle of the board: right and down, in sides of a hexagon. */
   spots: Record<'hexes' | 'corners', { x: number; z: number }[]>
+  /** The row of each hex from the top and its place from the left, from 1. */
+  places: { row: number; column: number }[]
 }
 
 /** From the centre of a hex, clockwise from the top. */
@@ -49,6 +51,9 @@ export function frameOf(rows: number[]): Frame {
       edges: sides[hex].map(side => edges.get(`${side}`)!),
     })),
     edges: [...edges.keys()].map(side => side.split(',').map(Number)),
+    places: rows.flatMap((count, row) =>
+      Array.from({ length: count }, (_, column) => ({ row: row + 1, column: column + 1 }))
+    ),
     spots: {
       hexes: centres.map(spotOf),
       corners: [...corners.keys()].map(point => spotOf(point.split(',').map(Number))),
