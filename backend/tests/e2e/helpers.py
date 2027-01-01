@@ -374,6 +374,7 @@ def drop_server_connections(db: Database, client: httpx.Client) -> Iterator[None
     """
     _wait_until_server_connections_are_idle(db)
     lines = {name for (name,) in db.fetch_all(f"SELECT application_name {_LINES}")}
+    assert lines, "no server listens before the outage"
     db.allow_connections(False)
     try:
         rows = db.fetch_all(
@@ -407,16 +408,16 @@ def _wait_until_servers_are_alive(db: Database, lines: set[str]) -> None:
     and it would happen in the next test.
 
     One that is not back yet is in no table, so ``lines`` names all that there were: a
-    test that tells it something before that would wait in vain. A line that has run a
-    query listens, because that is the first thing it does."""
+    test that tells it something before that would wait in vain. A line that is idle
+    after a query listens, because that is the first thing it does."""
     deadline = time.monotonic() + PATIENCE_S
     while True:
         alive = db.fetch_all(
             f"SELECT application_name FROM (SELECT * {_LINES}) AS line "
             "JOIN server_processes ON application_name = 'live-' || id "
-            "WHERE last_alive_at > now() - interval '7 s' AND query <> ''"
+            "WHERE last_alive_at > now() - interval '7 s' AND query <> '' AND state = 'idle'"
         )
-        if lines and lines <= {name for (name,) in alive}:
+        if lines <= {name for (name,) in alive}:
             return
         assert time.monotonic() < deadline, "a server does not say that it is alive"
         time.sleep(0.05)
