@@ -24,7 +24,7 @@ export const mareas: Expansion<'mareas'> = {
     own: text.pieces.capture.ask,
     other: text.capture(view.must_act.map(seat => names[seat])[0]),
   }),
-  sentence({ event }, who, { view }) {
+  sentence({ event }, who, view) {
     const say = text.event
     switch (event.type) {
       case 'ship_built':
