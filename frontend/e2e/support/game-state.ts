@@ -36,15 +36,24 @@ export function sql(query: string, database = 'app'): string {
   })
 }
 
-/** Keeps the row of a room or its game busy for some seconds, as a server does that is slow. */
-export async function holdGame(id: string, seconds: number) {
-  const psql = ['psql', '-U', 'app', '-d', 'app', '-tA', '-v', 'ON_ERROR_STOP=1']
+/** Keeps the row of a room or its game busy, as a slow server does, until the returned function is called. */
+export async function holdGame(id: string): Promise<() => Promise<void>> {
+  const psql = ['psql', '-U', 'app', '-d', 'app', '-qtA', '-v', 'ON_ERROR_STOP=1']
   const child = spawn('docker', ['exec', '-i', DB_CONTAINER, ...psql])
-  child.stdin.end(
-    `BEGIN; SELECT 'held' FROM games WHERE id = '${id}' FOR UPDATE; SELECT pg_sleep(${seconds}); COMMIT;`
-  )
-  // The answer to the first SELECT: from now on everybody else waits.
-  await once(child.stdout, 'data')
+  const ended = once(child, 'close')
+  // Nobody waits for ever, not even when the test fails before it lets go.
+  child.stdin.write(`SET idle_in_transaction_session_timeout = '30s'; SET lock_timeout = '10s';
+    BEGIN; SELECT 'held' FROM games WHERE id = '${id}' FOR UPDATE;\n`)
+  let said = ''
+  for await (const part of child.stdout) {
+    said += String(part)
+    if (said.includes('held')) break
+  }
+  if (!said.includes('held')) throw new Error('the row of the game could not be held')
+  return async () => {
+    child.stdin.end('COMMIT;\n')
+    await ended
+  }
 }
 
 export const readState = (game: string) =>

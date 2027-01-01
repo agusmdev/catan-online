@@ -1,4 +1,11 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
+import { useRef } from 'react'
 import { t } from '@/i18n/es'
 import { api } from '@/lib/api-client'
 import { API, buildPublicRoomsUrl } from '@/lib/api-endpoints'
@@ -148,17 +155,26 @@ function send(roomId: Uuid, change: RoomChange): Promise<Room> {
 
 export interface RoomControls {
   change: (change: RoomChange) => void
-  /** The change on its way. */
+  /** The newest change on its way. */
   pending: RoomChange | null
+  /** The newest settings on their way, also when another change came after them. */
+  settings: RoomSettings | null
 }
 
 export function useRoomControls(roomId: Uuid): RoomControls {
   const queryClient = useQueryClient()
   const keep = useKeepRoom()
+  const mutationKey = queryKeys.rooms.change(roomId)
+  // One after the other: of two on their way at once, the server could take the older one last. Not with
+  // the `scope` of a mutation, which waits for as long as the tab is hidden.
+  const last = useRef<Promise<unknown>>(Promise.resolve())
   const { mutate, isPending, variables } = useMutation({
-    mutationFn: (change: RoomChange) => send(roomId, change),
-    // One after the other: of two on their way at once, the server could take the older one last.
-    scope: { id: `room ${roomId}` },
+    mutationKey,
+    mutationFn: (change: RoomChange) => {
+      const answer = last.current.then(() => send(roomId, change))
+      last.current = answer.catch(() => undefined)
+      return answer
+    },
     onSuccess: (room, change) => {
       keep(room)
       if (change.do === 'remove') {
@@ -167,7 +183,16 @@ export function useRoomControls(roomId: Uuid): RoomControls {
     },
     onError: (error, change) => toastApiError(error, t.room.failed[change.do]),
   })
-  return { change: mutate, pending: isPending ? variables : null }
+  const waiting = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: ({ state }) => state.variables as RoomChange,
+  })
+  const newest = waiting.filter(change => change.do === 'settings').at(-1)
+  return {
+    change: mutate,
+    pending: isPending ? variables : null,
+    settings: newest?.settings ?? null,
+  }
 }
 
 /** Leaves the room, or closes it for everybody. Then `onDone` goes somewhere else. */

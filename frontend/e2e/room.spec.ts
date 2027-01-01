@@ -148,26 +148,36 @@ test('the host changes the settings, and everybody confirms again', async ({ api
   await expect(button(host, text.seats.addBotAt(2))).toHaveCount(0)
 })
 
-test('two quick changes reach the server one after the other', async ({
+test('quick changes reach the server one after the other, and none undoes another', async ({
   api,
   authedPage: page,
   user,
 }) => {
   const room = await createRoom(api, user)
   await page.goto(`/sala/${room.room_id}`)
-  await expect(button(page, text.invite.copyLink)).toBeVisible()
+  await expect(button(page, text.seats.addBotAt(1))).toBeVisible()
   const happened: string[] = []
   const note = (what: string) => (request: { method(): string; url(): string }) => {
-    if (request.method() === 'PUT' && request.url().endsWith('/settings')) happened.push(what)
+    const [, path] = request.url().split(`/rooms/${room.room_id}/`)
+    if (request.method() === 'PUT' && path) happened.push(`${what} ${path}`)
   }
   page.on('request', note('sent'))
   page.on('requestfinished', note('answered'))
 
-  await holdGame(room.room_id, 2)
+  const release = await holdGame(room.room_id)
   await choose(page, { name: '3', exact: true })
+  await button(page, text.seats.addBotAt(1)).click()
+  // It builds on the first choice, although another change came between.
   await choose(page, { name: text.settings.board.fixed })
+  await expect(page.getByRole('radio', { name: '3', exact: true })).toBeChecked()
+  expect(happened).toEqual(['sent settings'])
+  await release()
   // Two at once could be stored in any order, and the older one would undo the newer one.
-  await expect.poll(() => happened).toEqual(['sent', 'answered', 'sent', 'answered'])
+  const inOrder = ['settings', 'seats/1/bot', 'settings'].flatMap(path => [
+    `sent ${path}`,
+    `answered ${path}`,
+  ])
+  await expect.poll(() => happened).toEqual(inOrder)
   const now = await api.get(`/rooms/${room.room_id}`, { headers: authHeaders(user) })
   expect(((await now.json()) as Room).settings).toMatchObject({ players: 3, board: 'fixed' })
 })
