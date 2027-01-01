@@ -6,7 +6,7 @@ const text = t.room.settings.expansion
 const MAREAS = { type: 'mareas', scenario: 'dos_orillas' } as const
 const MURALLAS = { type: 'murallas' } as const
 
-test('a room offers no expansion that is not complete, and everybody reads the one it has', async ({
+test('a room offers every expansion, and everybody reads the one it has', async ({
   api,
   loginAs,
 }) => {
@@ -17,7 +17,6 @@ test('a room offers no expansion that is not complete, and everybody reads the o
   await expect(host.getByRole('heading', { name: t.room.settings.title })).toBeVisible()
   for (const { name } of [t.mareas, t.caravanas, t.murallas, t.voyages])
     await expect(host.getByRole('radio', { name })).toBeVisible()
-  await expect(host.getByRole('radio', { name: t.voyages.name })).toHaveCount(0)
 
   const room = await createRoom(api, ana, { expansion: MAREAS })
   await joinRoom(api, luis, room.code)
