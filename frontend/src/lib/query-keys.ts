@@ -14,6 +14,7 @@ export const queryKeys = {
     spectators: (roomId: string, version: number) =>
       ['rooms', 'spectators', roomId, version] as const,
     removed: (roomId: string) => ['rooms', 'removed', roomId] as const,
+    change: (roomId: string) => ['rooms', 'change', roomId] as const,
   },
   friends: {
     all: ['friends'] as const,

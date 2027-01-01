@@ -2,7 +2,8 @@
  * Reads and changes the stored state of a game. Only for what no request can ask for: the cards of
  * a hand, which the dice decide. Moves still go through the app, and the server judges them.
  */
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { DB_CONTAINER } from './stack'
 
 export const RESOURCES = ['wood', 'brick', 'wool', 'wheat', 'ore'] as const
@@ -33,6 +34,26 @@ export function sql(query: string, database = 'app'): string {
     input: query,
     encoding: 'utf8',
   })
+}
+
+/** Keeps the row of a room or its game busy, as a slow server does, until the returned function is called. */
+export async function holdGame(id: string): Promise<() => Promise<void>> {
+  const psql = ['psql', '-U', 'app', '-d', 'app', '-qtA', '-v', 'ON_ERROR_STOP=1']
+  const child = spawn('docker', ['exec', '-i', DB_CONTAINER, ...psql])
+  const ended = once(child, 'close')
+  // Nobody waits for ever, not even when the test fails before it lets go.
+  child.stdin.write(`SET idle_in_transaction_session_timeout = '30s'; SET lock_timeout = '10s';
+    BEGIN; SELECT 'held' FROM games WHERE id = '${id}' FOR UPDATE;\n`)
+  let said = ''
+  for await (const part of child.stdout) {
+    said += String(part)
+    if (said.includes('held')) break
+  }
+  if (!said.includes('held')) throw new Error('the row of the game could not be held')
+  return async () => {
+    child.stdin.end('COMMIT;\n')
+    await ended
+  }
 }
 
 export const readState = (game: string) =>

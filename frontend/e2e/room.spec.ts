@@ -15,6 +15,7 @@ import {
   type Locator,
   type Page,
 } from './fixtures'
+import { holdGame } from './support/game-state'
 
 const text = t.room
 const button = (scope: Page | Locator, name: string) =>
@@ -145,6 +146,75 @@ test('the host changes the settings, and everybody confirms again', async ({ api
   await expect(friend.getByText(settings.time.none)).toBeVisible()
   await host.getByText(settings.bots.allow).click()
   await expect(button(host, text.seats.addBotAt(2))).toHaveCount(0)
+})
+
+/** The changes of this room that the page sends, and what the server answers, in their order. */
+function changesOf(page: Page, roomId: string) {
+  const happened: string[] = []
+  const pathOf = (url: string) => url.split(`/rooms/${roomId}/`)[1]
+  page.on('request', request => {
+    if (request.method() === 'PUT') happened.push(`sent ${pathOf(request.url())}`)
+  })
+  page.on('response', response => {
+    if (response.request().method() === 'PUT')
+      happened.push(`${response.status()} ${pathOf(response.url())}`)
+  })
+  return happened
+}
+const inOrder = (...paths: string[]) => paths.flatMap(path => [`sent ${path}`, `200 ${path}`])
+
+test('quick changes reach the server one after the other, and none undoes another', async ({
+  api,
+  authedPage: page,
+  user,
+}) => {
+  const room = await createRoom(api, user)
+  await page.goto(`/sala/${room.room_id}`)
+  await expect(button(page, text.seats.addBotAt(1))).toBeVisible()
+  const happened = changesOf(page, room.room_id)
+
+  const release = await holdGame(room.room_id)
+  try {
+    await choose(page, { name: '3', exact: true })
+    await button(page, text.seats.addBotAt(1)).click()
+    // It keeps the first choice, although another change came between.
+    await choose(page, { name: text.settings.board.fixed })
+    expect(happened).toEqual(['sent settings'])
+  } finally {
+    await release()
+  }
+  // Two at once could be stored in any order, and the older one would undo the newer one.
+  await expect.poll(() => happened).toEqual(inOrder('settings', 'seats/1/bot', 'settings'))
+  const now = await api.get(`/rooms/${room.room_id}`, { headers: authHeaders(user) })
+  expect(((await now.json()) as Room).settings).toMatchObject({ players: 3, board: 'fixed' })
+})
+
+test('changes keep their order when the page of the room is left and opened again', async ({
+  api,
+  authedPage: page,
+  user,
+}) => {
+  const room = await createRoom(api, user)
+  await page.goto('/')
+  await page.locator(`a[href="/sala/${room.room_id}"]`).first().click()
+  await expect(button(page, text.seats.addBotAt(1))).toBeVisible()
+  const happened = changesOf(page, room.room_id)
+
+  const release = await holdGame(room.room_id)
+  try {
+    await choose(page, { name: '3', exact: true })
+    await choose(page, { name: text.settings.board.fixed })
+    await page.goBack()
+    await expect(button(page, text.seats.addBotAt(1))).toHaveCount(0)
+    await page.goForward()
+    await choose(page, { name: text.settings.board.variable })
+    expect(happened).toEqual(['sent settings'])
+  } finally {
+    await release()
+  }
+  await expect.poll(() => happened).toEqual(inOrder('settings', 'settings', 'settings'))
+  const now = await api.get(`/rooms/${room.room_id}`, { headers: authHeaders(user) })
+  expect(((await now.json()) as Room).settings).toMatchObject({ players: 3, board: 'variable' })
 })
 
 test('the host moves on, removes a person and closes the room', async ({ api, loginAs }) => {
