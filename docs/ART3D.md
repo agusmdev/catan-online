@@ -32,6 +32,15 @@ The rules, the server and what a player may know do not change in any way.
 
 Triangles and draw calls count everything of one frame, the shadow pass too: the card draws it as well. Medium has the budget of high, because it draws the same models. The shadow pass leaves out the triangles that lie flat (`shadows.ts`), and a piece that something else stands in for is not drawn. `e2e/look3d.spec.ts` measures the fullest table. While something moves, dice and goods in the air come on top, so leave room for them.
 
+**Five and six players: a debt.** Their island has 30 hexagons in place of 19. At the medium and high levels a frame that draws the shadows again is over the budget of 250,000 triangles, without an expansion too. Shadows are drawn again only when something changes. The other frames of these tables keep the budget, and so does the low level. By itself the game gives a slow device the low level, or the flat board if that is still too slow (`level.ts`). Measured on 31 December 2026:
+
+| Table of six | Still frame | With its shadows drawn again |
+|---|---|---|
+| 24 cities, no expansion | 190,020 triangles, 45 calls | 305,438, 79 |
+| The same with all that Murallas can add | 212,756, 66 | 345,754, 114 |
+
+The second took 9.6 ms at the high level in Chrome on an Apple M2 Pro, at 1440 x 900 with 2 pixels for each. Nobody has measured a laptop with integrated graphics or a phone. `e2e/murallas3d.spec.ts` guards the second table at the medium level: its still frames against the budget, and the others against growing. Most of the shadow pass is the terrain: simpler shapes for the shadows of this island would pay the debt.
+
 **How the table comes.** First the island with its pieces and numbers, then the sea, then the hall, one file after the other. The sea is in the first picture only if it comes within 0.4 s, and the hall always joins later. Until the island is whole a player reads "Preparando la mesa…", and never sees simple shapes in place of the models. Who has to act gets the flat board after 4 seconds, and the 3D table takes its place when their move is over. A file that fails is asked for three times more, with growing pauses. If a part of the island never comes, the flat board stays. Without the sea or the hall a plain sea, a plain frame and plain planks stay.
 
 ## Measures
