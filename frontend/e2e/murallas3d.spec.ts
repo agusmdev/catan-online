@@ -116,8 +116,10 @@ test.describe('with shadows', () => {
     await isLaid(page)
     const cost = await costOf(page)
     keepsBudget(cost, 'medium')
-    expect(cost.withShadows.triangles).toBeLessThanOrEqual(346_000)
-    expect(cost.withShadows.calls).toBeLessThanOrEqual(150)
+    // As measured in this window on 31 December 2026.
+    expect(cost.withShadows.triangles).toBeGreaterThan(cost.triangles)
+    expect(cost.withShadows.triangles).toBeLessThanOrEqual(345_562)
+    expect(cost.withShadows.calls).toBeLessThanOrEqual(113)
   })
 })
 
