@@ -373,6 +373,8 @@ def drop_server_connections(db: Database, client: httpx.Client) -> Iterator[None
     holds no dropped connection, so later requests and tests are not hit.
     """
     _wait_until_server_connections_are_idle(db)
+    lines = {name for (name,) in db.fetch_all(f"SELECT application_name {_LINES}")}
+    assert lines, "no server listens before the outage"
     db.allow_connections(False)
     try:
         rows = db.fetch_all(
@@ -390,23 +392,32 @@ def drop_server_connections(db: Database, client: httpx.Client) -> Iterator[None
     finally:
         db.allow_connections(True)
         _wait_until_server_pool_recovers(client)
-        _wait_until_servers_are_alive(db)
+        _wait_until_servers_are_alive(db, lines)
 
 
-def _wait_until_servers_are_alive(db: Database) -> None:
+# Each server listens on a line with its name.
+_LINES = (
+    "FROM pg_stat_activity "
+    "WHERE application_name LIKE 'live-%%' AND datname = current_database()"
+)
+
+
+def _wait_until_servers_are_alive(db: Database, lines: set[str]) -> None:
     """A server says every 5 s that it is alive. If it could not for 15 s, it closes its
     sockets. Two short outages, each in the moment when it says so, are enough for that,
-    and it would happen in the next test."""
+    and it would happen in the next test.
+
+    One that is not back yet is in no table, so ``lines`` names all that there were: a
+    test that tells it something before that would wait in vain. A line that is idle
+    after a query listens, because that is the first thing it does."""
     deadline = time.monotonic() + PATIENCE_S
     while True:
-        # Each server has a line with its name, and stores its signs of life.
-        signs = db.fetch_all(
-            "SELECT coalesce(last_alive_at > now() - interval '7 s', false) "
-            "FROM pg_stat_activity "
-            "LEFT JOIN server_processes ON application_name = 'live-' || id "
-            "WHERE application_name LIKE 'live-%%' AND datname = current_database()"
+        alive = db.fetch_all(
+            f"SELECT application_name FROM (SELECT * {_LINES}) AS line "
+            "JOIN server_processes ON application_name = 'live-' || id "
+            "WHERE last_alive_at > now() - interval '7 s' AND query <> '' AND state = 'idle'"
         )
-        if signs and all(is_alive for (is_alive,) in signs):
+        if lines <= {name for (name,) in alive}:
             return
         assert time.monotonic() < deadline, "a server does not say that it is alive"
         time.sleep(0.05)
