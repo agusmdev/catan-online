@@ -91,67 +91,50 @@ The moves of Murallas go through the same codes in the same order. "Its own" mea
 
 | Code | Case | Rule |
 |---|---|---|
-| `wrong_phase` | `yield_city` outside `sack`, `retreat` outside `retreat` | O-MOVE-1 |
-| | Any other move in `roll`, `discard`, `move_robber`, `steal`, `sack` or `retreat` | R-TURN-3 |
-| | Any other move in `first_player` or the setup | O-MOVE-1 |
-| `seat_may_not_act` | `yield_city`: the seat owes no choice | R-RAID-8 |
-| | `retreat`: the displaced banner is of another seat | R-BAN-7 |
-| | Any other move: an opponent | R-TURN-6 |
-| `malformed_move` | A corner, edge or hex that the board of this game does not have, `site` included. `town_feast` with its two goods not in the order of `Good`. `forced_barter` with one kind for both. That one is a wrong shape of the schema, so in JSON it comes before the rows of phase and seat | O-MOVE-1 |
-| `nothing_left` | `improve`: the branch is at level 4 | R-BRANCH-1 |
-| | `recruit`, and `levy` on a corner without an own banner: all 4 banners are on the board | R-MUR-4 |
-| `card_not_playable` | `play_action`, `sell_action`: the seat has no such action card | O-MOVE-1 |
-| | `play_action`: it already played 2 this turn | R-DECK-3 |
-| `illegal_target` | `improve`: no standing city | R-BRANCH-2 |
-| | `improve`: the level takes the landmark, and every standing city of the player has another landmark | R-MARK-4 |
-| | `improve`: `site` is null although the level takes the landmark, or is given although it does not | O-MMOVE-2 |
-| | `improve`: `site` is not a standing city of its own without another landmark | R-MARK-3 |
-| | `build_wall`: not a standing city of its own, or it has a wall | R-WALL-1 |
+| `wrong_phase` | Any move of Murallas in `roll`, `discard`, `move_robber` or `steal` | R-TURN-3 |
+| | Any in `first_player`, the setup or `road_building` | O-MOVE-1 |
+| `seat_may_not_act` | An opponent | R-TURN-6 |
+| `malformed_move` | A corner or hex that the board of this game does not have, or `town_feast` with its two goods not in the order of `Good` | O-MOVE-1 |
+| `nothing_left` | `recruit`, `levy`: all 3 banners are on the board | R-MUR-4 |
+| | `build_landmark`: it stands already, also in a ruin | R-MARK-1 |
+| `card_not_playable` | `proclaim`: it is not open | R-EDICT-1 |
+| | `proclaim`: one was proclaimed in this turn | R-EDICT-2 |
+| `illegal_target` | `make`, `open_quarter`, `build_landmark`, `build_wall`: not a standing city of its own | R-SHOP-1, R-QUART-1, R-MARK-1, R-WALL-1 |
+| | `make`: the city touches no terrain of that good, or it has worked in this turn | R-SHOP-1 |
+| | `open_quarter`: the city has it | R-QUART-1 |
+| | `build_landmark`: the city does not have the quarter, or has another landmark | R-MARK-1 |
+| | `build_wall`: it has one | R-WALL-1 |
 | | `repair`: not a ruin of its own | R-RUIN-3 |
-| | `recruit`: a building or a banner on the corner, or no own road touches it | R-BAN-1 |
-| | `promote`: no own banner there, or it has rank 3 | R-BAN-2 |
-| | `rally`: no own banner there, or it is ready | R-BAN-3 |
-| | `march`, `chase_robber`: no own banner on `origin` or `corner` that is ready and `idle` | R-BAN-4 |
-| | `march`: `to` is `origin`, has a building, or cannot be reached | R-BAN-5 |
-| | `march`: `to` has a banner that is own or not of a lower rank | R-BAN-6 |
-| | `chase_robber`: the corner is not one of the robber's hex | R-BAN-8 |
-| | `yield_city`: not a standing city of its own | R-RAID-8 |
-| | `retreat`: a corner with a building or a banner, or one that the banner cannot reach from `origin` | R-BAN-7 |
-| | `play_action`: see the next table | |
-| `not_enough_cards` | `improve` | R-BRANCH-2 |
-| | `build_wall`, `repair` | R-WALL-1, R-RUIN-3 |
-| | `recruit`, `promote`, `rally` | R-BAN-1, R-BAN-2, R-BAN-3 |
-| | `forced_barter`: fewer than 2 cards of `give` | R-CARD-8 |
-| `supply_empty` | `sell_action`: the supply has no good of the branch | R-DECK-5 |
+| | `recruit`: no building of its own is on the hex | R-BAN-2 |
+| | `recruit`, `march`, `levy`: the hex where the banner goes is not free for the player | R-BAN-1 |
+| | `march`: no own banner on `origin`, or `to` is not 1 or 2 steps away | R-BAN-3 |
+| | `proclaim`: see the next table | |
+| `not_enough_cards` | `make`, `open_quarter`, `build_landmark`, `build_wall`, `repair`, `recruit`, `march`, `proclaim` | R-SHOP-1, R-QUART-2, R-MARK-1, R-WALL-1, R-RUIN-3, R-BAN-2, R-BAN-3, R-EDICT-2 |
+| `supply_empty` | `make`: the supply has none of the good | R-SHOP-2 |
 
-What makes the target of an action card illegal. The last column is the whole meaning of "it would do nothing" in R-DECK-4: no other case is refused for that.
+What makes the target of an edict illegal. The last column is the whole meaning of "it would do nothing" in R-EDICT-5: no other case is refused for that.
 
-| Card | Not a target | It would do nothing: R-DECK-4 |
+| Edict | Not a target | It would do nothing: R-EDICT-5 |
 |---|---|---|
 | `road_crew` | | It already holds in this turn, or the player has no road left |
-| `masons` | R-CARD-2: neither a ruin of its own nor a standing city of its own without a wall | |
-| `good_seam` | R-CARD-3: no number, no own building, or the robber is there | The supply shows `none` for everything the buildings would yield |
-| `new_route` | R-CARD-4: `origin` is not an own road with a loose end, or `to` is `origin`. Then, with `origin` gone, R-BLD-3 and R-BLD-4 for `to` | |
-| `full_kilns` | | The supply shows `none` for `tile` |
-| `market_day` | | It already holds, and no trade has used it (R-CARD-6) |
-| `toll` | | No opponent has more cards in hand, or only such as are under `safe_conduct` |
-| `forced_barter` | R-CARD-8: the own seat, one that is not in the game, or an opponent without cards. Then R-CARD-15: an opponent under `safe_conduct` | |
-| `town_feast` | | The supply shows `none` for both goods |
+| `masons` | | It already holds, or no standing city of the player lacks a quarter |
+| `good_seam` | R-CARD-3: no number, no own building, or the robber is there | The supply shows `none` for what the buildings would yield |
+| `full_kilns` | | No workshop of the player has worked in this turn |
+| `market_day` | | It already holds, and no trade has used it |
+| `toll` | | No opponent with a card in hand has a building on a hex with a banner of the player |
+| `town_feast` | | The supply shows `none` for both goods, and no opponent has a standing city. The `ale` just paid is in the supply: a pair with `ale` always does something, and so does any pair while an opponent can take that `ale` |
 | `caravan` | | The supply shows `none` for every resource it would give, or no standing city touches a terrain |
-| `alarm_bell` | | The player has no banner that is resting or `rallied` and has not `acted` |
-| `levy` | With an own banner on the corner R-BAN-2, else R-BAN-1 | |
-| `ambush` | R-CARD-13: no banner of an opponent there | It rests and has rank 1 |
-| `scouts` | | The raid is on day 0 and goes back, or on day 5 and goes forward |
-| `safe_conduct` | | The player is under it already |
+| `alarm_bell` | | The player has no banner on the board |
+| `levy` | R-CARD-10: no own building on the hex. Then R-BAN-1 | |
+| `ambush` | | It waits in this campaign already, there is no target, or the raid has gone home |
+| `scouts` | | They were used in this campaign, the raid is on day 0 and goes back or on day 5 and goes forward, or it has gone home |
 
 The base game keeps its rows in Murallas, with these readings:
 
-- A corner with a banner is taken: `build_settlement` gives R-BLD-5 (R-BAN-10). A road that would only join past a banner of an opponent is not connected: R-BLD-4 (R-BAN-9).
-- `steal`: who is under `safe_conduct` is not a target, R-ROB-4 (R-CARD-16). `discard`: the number of R-WALL-3, with the rule R-SEVEN-1.
-- `buy_development` has an empty deck, R-DEV-1, and nobody holds a card to play, O-MOVE-1 (R-MUR-2).
-- `trade_supply`: a lower rate by the ability of `fair` is a right like that of a port (R-BRANCH-3).
+- `move_robber`: a hex with a banner is not a target, R-BAN-4.
+- `trade_supply`: a rate by a `fair` is a right like that of a port (R-QUART-3). It gives 3 for every kind, and 2 as well for the goods.
 
-`engine_legal` lists every move of Murallas, in the order of `MurallasMove` and `MurallasAction`: none has a limit in place of the list. For `improve` it lists one move for each possible `site`, and for `town_feast` each pair that gives something.
+`engine_legal` lists every move of Murallas, in the order of `MurallasMove` and `MurallasEdict`, then ascending by each field: none has a limit in place of the list. For `town_feast` it lists each pair that does something: all six while an opponent has a standing city.
 
 ## Events
 
@@ -197,41 +180,34 @@ What a ship or a building reaches: a `fog_lifted` for each hex in ascending orde
 Caravanas: [caravanas.md](caravanas.md), section 17.
 Voyages: [voyages.md](voyages.md), section 13.
 
-Murallas adds these. All are of the type `expansion`, but `action_drawn` and `action_sold`, which are of the type `expansion_secret` for one seat, while the others get `action_drawn_hidden` and `action_sold_hidden` in their place. "Clockwise" starts with the active player.
+Murallas adds these. All are of the type `expansion`.
 
 | Move | Events |
 |---|---|
-| `place_settlement` in round 1 | `city_built` in place of `settlement_built` (R-MUR-6) |
-| `roll_dice` | `dice_rolled`, `event_rolled`, then those of the face, below. Then, unless somebody owes a choice or the active player has won, what the two dice give: `resources_produced`, or nothing for a 7 |
-| face `march`, `forced_march` | `raid_moved`. On day 6 also `raid_attacked`, and then: with a laurel `laurel_won`; without one, but with a defence that held, one `cards_taken` for each of the best that gets something, clockwise; after a sack one `wall_lost` or `city_ruined` for each sacked player with a single standing city, clockwise |
-| face `muster` | One `banner_mustered` for each player who has a resting banner, clockwise |
-| face of a branch | One `action_drawn` for each player who draws, clockwise |
-| `yield_city` | `wall_lost` or `city_ruined`. After the last one what the two dice give, as for `roll_dice` |
-| `improve` | `branch_raised`, `landmark_taken`? |
+| `make`, `open_quarter`, `build_landmark` | `good_made`, `quarter_opened`, `landmark_built` |
 | `build_wall`, `repair` | `wall_built`, `city_repaired` |
-| `recruit` | `banner_recruited`, `award_changed`? |
-| `promote`, `rally` | `banner_promoted`, `banner_rallied` |
-| `march` | `banner_marched`. If it displaces a banner: `banner_displaced`, and `banner_dismissed` if that one has nowhere to go, or `banner_retreated` if it has one place. Then `award_changed`?, but not while the phase is `retreat` (R-BAN-11) |
-| `retreat` | `banner_retreated`, `award_changed`? |
-| `chase_robber` | `robber_chased`. The next move is `move_robber`, with the cause `chase` |
-| `play_action` | `action_played`, then those of the card, below |
-| `road_crew`, `market_day`, `alarm_bell`, `safe_conduct` | None: the view shows it |
-| `masons` | `city_repaired` or `wall_built` |
-| `good_seam`, `full_kilns`, `town_feast`, `caravan` | `cards_taken` |
-| `new_route` | `road_moved`, `award_changed`? |
+| `recruit`, `march` | `banner_recruited`, `banner_marched` |
+| `proclaim` | `edict_proclaimed`, then those of the edict, below, then `edict_opened` with the one that takes its place |
+| `road_crew`, `masons`, `full_kilns`, `market_day`, `alarm_bell`, `ambush` | None: the view shows it |
+| `good_seam`, `caravan` | `cards_taken` |
+| `town_feast` | `cards_taken` of the player, unless the supply has neither good, then one for each opponent who gets `ale`, clockwise |
 | `toll` | The theft for each opponent it takes a card from, clockwise, as for `steal` |
-| `forced_barter` | `bartered`, also with `count` 0 |
-| `levy` | `banner_promoted`, or `banner_recruited` and `award_changed`? |
-| `ambush`, `scouts` | `banner_ambushed`, `raid_moved` |
-| `sell_action` | `action_sold`, `cards_taken` |
+| `levy`, `scouts` | `banner_recruited`, `raid_moved` |
 | `trade_supply` | `supply_traded`, with `count` 2 if `market_day` gave 2 cards |
+| `roll_dice` with a 7 | `dice_rolled`, then those of a day |
+| a move that starts a round | `turn_started`, then those of a day |
 
-- `raid_attacked` has strength and shares of the moment of the attack. From that event on the raid is on day 0, the attack is counted and all banners rest, also while the phase `sack` still waits (R-RAID-9).
-- `award_changed` is that of `longest_road`: nobody has `largest_army` (R-MUR-2).
-- `today` of a banner: `march` and `chase_robber` make it `acted`. `rally` makes it `rallied`, but one that has `acted` stays so (R-BAN-4). `alarm_bell` makes it `idle`, except one that has `acted`. A banner that is recruited or withdraws is `idle`, and nothing else in a turn changes it.
-- `free_rally_used` becomes true only with a rally that cost nothing (R-BRANCH-3).
-- `played` loses the cards of a branch when its deck is formed again (R-DECK-1). No event tells it: the view shows it.
-- A turn that starts has only `turn_started`. That `today` of the banners, `turn` and `safe` change with it follows from R-MUR-7 and R-CARD-15.
+**A day** (R-RAID-2) is `raid_moved`. On day 6 the campaign ends, and these follow:
+
+1. With a target `raid_attacked`. If the city held: `laurel_won`, then one `banner_rose` for each banner on the ground that has rank 1 or 2. If not: `city_ruined`, then one `banner_lost` for each banner on the ground. Both ascending by hex, then by seat.
+2. Three `edict_opened`, for `works`, `fair` and `watch` (R-EDICT-4). Also after campaign 9.
+3. `campaign_started`, or `raid_ended` after campaign 9.
+
+- `raid_attacked` has the strength and the defence of the moment of the attack, before anything rises, falls or goes home.
+- After `raid_ended` the raid is on day 0 of campaign 10, without a target, and moves no more. Its `strength` follows R-RAID-4 all the same.
+- If the active player has enough points after a day, `game_finished` comes last, and what the 7 still asked for is dropped (R-WIN-3).
+- `proclaimed` loses the copies of a kind when they go back (R-EDICT-3): when none of the 12 of that kind can be drawn. No event tells it: the view shows it.
+- A turn that starts has only `turn_started`. That `turn` changes with it follows from R-MUR-6.
 
 ## Impossible states
 
@@ -259,17 +235,15 @@ The schema allows these, but the engine never writes them.
 
 Murallas, checked too, in a state and in a view:
 
-- `levels`, `laurels`, `hands` or `held`, or `shares`, with another length than the number of players. `safe` or `pending` not ascending.
-- `walls`, `ruins` or `banners` not ascending, or off the board. A wall or a ruin without a city, or both on one corner. A landmark that is not on a city of its holder, or two on one corner (INV-M4).
-- A banner on a building, of a seat that is not in the game, or a fifth one of a player (INV-M3).
-- Action cards that do not add up to section 9 of `murallas.md`, more than 4 in a hand (INV-M2), or a development card.
-- `sack` in the second part of a paired turn, or with a seat that has no standing city. `retreat` of the active player, of one who has 4 banners on the board, or with no banner of the active player on `origin`.
-- An own part without `actions`, or with other numbers of each branch than `held` shows. In a game of another expansion or of none, any own part.
+- `laurels` with another length than the number of players.
+- A list of corners, `turn.worked` too, or `banners` not ascending, or off the board. A wall, a quarter, a ruin, a landmark or a target without a city, or a wall or a target on a ruin. A landmark without its quarter, or two in one city (INV-M4).
+- Two banners of a player on one hex, a fourth one of a player, one of a seat that is not in the game, one at sea or one with the robber (INV-M3).
+- An open edict of another kind, or more than 3 copies of one, open and proclaimed (INV-M2).
+- A target, a day over 0, `ambushed` or `scouted` in campaign 10, or more attacks than campaigns that are over.
 
 And trusted:
 
-- Levels and landmarks that break INV-M5, a banner whose `ready` does not fit `today`, or a `turn` that nobody can have come to.
-- `sack` with a seat that had a single standing city to give, or `retreat` with fewer than two places to go.
-- In a view, `strength`, `shares`, `deck_left` and `played` that do not follow from the rest.
+- A target that is not the most splendid city, or a `turn` that nobody can have come to.
+- In a view, `strength`, `defence` and `points_to_win` that do not follow from the rest.
 
 A trusted fault may still trap. The server then keeps the old state (PLAN section 1).

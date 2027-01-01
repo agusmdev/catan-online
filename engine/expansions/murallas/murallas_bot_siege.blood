@@ -1,0 +1,340 @@
+/// What the bot of Murallas thinks of the raid.
+///
+/// Half a defence is worth nothing: the city falls, and the banners go home. So the bot never asks what one banner is
+/// worth. It tries every set of a wall, new banners and marches that it can pay for in time, with the hope for help that each
+/// leaves, and gives the planner two of them as goals: the best, and the best for its cards. If none is worth it, the city is
+/// left to fall.
+namespace engine
+
+/// More marches than this for one banner take too long.
+const MURALLAS_BOT_FAR: u8 = 3
+/// What a laurel is worth.
+const MURALLAS_BOT_LAUREL: i64 = 1000 * MURALLAS_LAUREL.to_i64()
+pub const MURALLAS_BOT_WIN: i64 = 12000
+/// What a card costs the bot when it weighs a defence, and a rank that is lost with a city.
+const MURALLAS_BOT_CARD: i64 = 60
+/// The work to repair a city.
+const MURALLAS_BOT_REPAIR: i64 = 700
+/// Percent of the points of a ruin that count as lost, because it is repaired some day, and near the end.
+const MURALLAS_BOT_LOST: i64 = 50
+const MURALLAS_BOT_LOST_LATE: i64 = 90
+/// How sure it is that the next campaign comes for the city that looks best now, in percent.
+const MURALLAS_BOT_NEXT: i64 = 50
+/// Percent of a point that it is worth to see an opponent miss it: always, and beside that divided by the points that the
+/// opponent lacks.
+const MURALLAS_BOT_SPITE: i64 = 5
+const MURALLAS_BOT_SPITE_LATE: i64 = 60
+/// The hope for help if hardly anything lacks, in percent.
+const MURALLAS_BOT_HOPE: i64 = 80
+/// What each rank of a banner is worth that no siege asks for, and each city around it, with 200 ticks to go.
+pub const MURALLAS_BOT_RANK: i64 = 800
+const MURALLAS_BOT_NEIGHBOUR: i64 = 60
+
+/// An attack to come, on the city that is named or on the one that will be.
+@derive(Copy)
+priv struct MurallasSiege {
+    corner: u8
+    owner: u8
+    strength: i64
+    /// The wall, the `watch` and the banners of the owner, and the ranks of everybody else there.
+    alone: i64
+    ranks: [i64; 6]
+    /// How much more may come: for the owner the most ranks that one opponent could bring in two marches, for the others
+    /// what the owner could buy, by the cards in that hand.
+    near: i64 = 0
+    /// Ticks until it comes, as far as anybody can tell.
+    ticks: i64
+    /// How sure it is that it comes as it looks now, in percent.
+    sure: i64
+}
+
+/// What the bot can make of a siege, at best.
+@derive(Copy, Eq)
+priv struct MurallasProspect {
+    /// The end of it, in thousandths of a point, less a little for what it costs.
+    worth: i64
+    /// How much better that is than to do nothing.
+    gain: i64 = 0
+    /// The first thing to do, and what all of them cost.
+    first: Option<MurallasMove> = .None
+    cost: ResourceCounts = NO_CARDS
+}
+
+/// Ticks until the raid has moved this many days: every round moves it, and so does every sixth roll (R-RAID-2). The last
+/// day comes with a round, before the bot has another turn.
+priv fn murallas_bot_ticks(days: u8, seats: u8) -> i64 { (days.to_i64() - 1) * 24 * seats.to_i64() / (seats.to_i64() + 6 * murallas_round_days(seats.to_u64()).to_i64()) }
+
+priv fn murallas_bot_siege_of(b: BotSight, view: SeatView, all: MurallasView, corner: u8, strength: u8, days: u8, sure: i64) -> Option<MurallasSiege> {
+    let .Some(building) = b.buildings[corner] else { return .None }
+    let siege = MurallasSiege { corner, owner: building.seat, strength: strength.to_i64(), alone: 0, ranks: [0; 6], ticks: murallas_bot_ticks(days, b.seats), sure }
+    if all.walls.contains(corner) { siege.alone += MURALLAS_WALL.to_i64() }
+    if murallas_has(all.quarters, corner, .Watch) { siege.alone += 1 }
+    let ground = corner_hexes(b.frame, corner)
+    for one in all.banners {
+        if !ground.has(one.hex) { continue }
+        if one.seat == building.seat { siege.alone += one.rank.to_i64() } else { siege.ranks[one.seat] += one.rank.to_i64() }
+    }
+    if building.seat == b.seat {
+        let steps = murallas_bot_steps(view.public.board, [hex for hex in 0..view.public.board.hexes.len().to_u8() if ground.has(hex)])
+        for other in murallas_others(b.seat, b.seats) {
+            // One more for every four cards: a new banner, and its march.
+            let could = std.num.min(b.held[other] / 4, MURALLAS_BANNERS.to_i64() - murallas_banners_of(all.banners, other).to_i64())
+            for one in all.banners {
+                if one.seat == other && steps[one.hex] > 0 && steps[one.hex] <= 4 { could += one.rank.to_i64() }
+            }
+            siege.near = std.num.max(siege.near, could)
+        }
+    } else if murallas_bot_owner_moves(b, view, siege) { siege.near = b.held[building.seat] * 2 / 5 }
+    .Some(siege)
+}
+
+/// The attack of this campaign, and with foresight also that of the next one if it will come for the bot (R-RAID-8).
+priv fn murallas_bot_sieges(b: BotSight, view: SeatView, all: MurallasView) -> Vec<MurallasSiege> {
+    let found: Vec<MurallasSiege> = []
+    if all.raid.campaign > MURALLAS_CAMPAIGNS { return found }
+    let days = 6 - all.raid.day
+    let attacks = all.raid.attacks
+    if all.raid.target is .Some(corner) {
+        if murallas_bot_siege_of(b, view, all, corner, murallas_strength(attacks, all.raid.ambushed), days, 100) is .Some(siege) { found.push(siege) }
+        attacks += 1
+    }
+    if !b.style.cunning || all.raid.campaign == MURALLAS_CAMPAIGNS { return found }
+    let best: u32 = 0
+    let next: Option<Building> = .None
+    let place: u8 = 0
+    for corner in 0..b.buildings.len().to_u8() {
+        let .Some(building) = b.buildings[corner] else { continue }
+        if building.piece != .City || all.ruins.contains(corner) || all.raid.target == .Some(corner) { continue }
+        let worth = 1 + murallas_splendour(all.quarters, all.landmarks, corner).to_u32() * 256 + view.public.players[building.seat].public_points
+        if worth > best {
+            best = worth
+            next = .Some(building)
+            place = corner
+        }
+    }
+    if next is .Some(building) && building.seat == b.seat {
+        if murallas_bot_siege_of(b, view, all, place, murallas_strength(attacks, false), days + 6, MURALLAS_BOT_NEXT) is .Some(siege) { found.push(siege) }
+    }
+    found
+}
+
+/// What points for this seat are worth to the bot. Those of others cost it something, and all of it if they win.
+priv fn murallas_bot_prize(b: BotSight, seat: u8, points: i64) -> i64 {
+    let side = b.sides[seat]
+    let wins = side.points * 1000 + points >= side.target * 1000
+    if seat == b.seat { return points + if wins { MURALLAS_BOT_WIN } else { 0 } }
+    if wins { return 0 - MURALLAS_BOT_WIN }
+    0 - points * (MURALLAS_BOT_SPITE + MURALLAS_BOT_SPITE_LATE / std.num.max(side.target - side.points, 1)) / 100
+}
+
+/// What the owner loses with the city: cards to repair it, and points that come back with it.
+priv fn murallas_bot_loss(b: BotSight, all: MurallasView, corner: u8) -> i64 {
+    let most: i64 = 0
+    for side in b.sides { most = std.num.max(most, side.points) }
+    // Near the end nobody has the time to repair.
+    let share: i64 = if b.sides[0].target - most <= 2 { MURALLAS_BOT_LOST_LATE } else { MURALLAS_BOT_LOST }
+    MURALLAS_BOT_REPAIR + murallas_bot_restored(all, corner) * share / 100
+}
+
+/// What the attack brings the bot if it finds this much more of the bot's there (R-RAID-5 to R-RAID-7).
+priv fn murallas_bot_fate(b: BotSight, all: MurallasView, siege: MurallasSiege, more: i64) -> i64 {
+    let alone = siege.alone
+    let ranks = siege.ranks
+    if siege.owner == b.seat { alone += more } else { ranks[b.seat] += more }
+    let total = alone
+    let best = siege.owner
+    let most: i64 = 0
+    for seat in murallas_others(siege.owner, b.seats) {
+        total += ranks[seat]
+        if ranks[seat] > most {
+            most = ranks[seat]
+            best = seat
+        }
+    }
+    if total < siege.strength {
+        // The less that lacks, the sooner somebody brings it.
+        let gap = siege.strength - total
+        let hope = if gap <= siege.near { MURALLAS_BOT_HOPE * (siege.near + 1 - gap) / siege.near } else { 0 }
+        let fallen = murallas_bot_prize(b, siege.owner, 0 - murallas_bot_loss(b, all, siege.corner)) - ranks[b.seat] * MURALLAS_BOT_CARD
+        let saved = if best == siege.owner { 0 } else { murallas_bot_prize(b, best, MURALLAS_BOT_LAUREL) }
+        return fallen + (saved - fallen) * hope / 100
+    }
+    murallas_bot_prize(b, if alone >= siege.strength { siege.owner } else { best }, MURALLAS_BOT_LAUREL)
+}
+
+/// Whether the owner has another turn before the last day ends, and could still do what would make help useless.
+priv fn murallas_bot_owner_moves(b: BotSight, view: SeatView, siege: MurallasSiege) -> bool {
+    if siege.ticks > 0 { return true }
+    let .Some(turn) = bot_turn(view.public.phase) else { return true }
+    (siege.owner + b.seats - turn.first) % b.seats > (b.seat + b.seats - turn.first) % b.seats
+}
+
+/// A banner that could go to the siege, and its first march.
+@derive(Copy)
+priv struct MurallasReserve { first: MurallasMove, marches: u8, rank: u8 }
+
+/// Steps over land from each hex to the nearest of these.
+priv fn murallas_bot_steps(board: Board, goals: Vec<u8>) -> [u8; 72] {
+    let steps: [u8; 72] = [99; 72]
+    let open: Vec<u8> = []
+    for hex in goals {
+        steps[hex] = 0
+        open.push(hex)
+    }
+    let at: u64 = 0
+    while at < open.len() {
+        let hex = open[at]
+        at += 1
+        for next in hex_neighbours(frame_of(board.hexes.len()), hex) {
+            if steps[next] != 99 || !board.hexes[next].is_land() { continue }
+            steps[next] = steps[hex] + 1
+            open.push(next)
+        }
+    }
+    steps
+}
+
+/// The banners of the bot that could come, the ones that bring most for each march first.
+priv fn murallas_bot_reserves(b: BotSight, view: SeatView, all: MurallasView, ground: Vec<u8>, spots: Vec<u8>) -> Vec<MurallasReserve> {
+    let found: Vec<MurallasReserve> = []
+    // A beginner stays at home.
+    if b.style.beginner { return found }
+    let away = [one for one in all.banners if one.seat == b.seat && !ground.contains(one.hex)]
+    if away.is_empty() || spots.is_empty() { return found }
+    let steps = murallas_bot_steps(view.public.board, spots)
+    for one in away {
+        let marches = (steps[one.hex] + 1) / 2
+        if marches > MURALLAS_BOT_FAR { continue }
+        // As near as one march goes.
+        let near = steps[one.hex]
+        let to: Option<u8> = .None
+        for hex in 0..view.public.board.hexes.len().to_u8() {
+            if steps[hex] < near && murallas_in_reach(view.public.board, one.hex, hex) && murallas_is_free(view.public, all.banners, b.seat, hex) {
+                near = steps[hex]
+                to = .Some(hex)
+            }
+        }
+        if to is .Some(hex) { found.push(MurallasReserve { first: .March { origin: one.hex, to: hex }, marches, rank: one.rank }) }
+    }
+    found.sort_by_key(|one| one.marches * 12 / one.rank)
+    found
+}
+
+/// Tries every set of a wall, new banners and marches, and gives the best one. With `thrifty` it is the best for its cards.
+priv fn murallas_bot_prospect(b: BotSight, view: SeatView, all: MurallasView, siege: MurallasSiege, thrifty: bool = false) -> MurallasProspect {
+    let still = murallas_bot_fate(b, all, siege, 0)
+    let best = MurallasProspect { worth: still }
+    if b.style.shuns_defence { return best }
+    let ground: Vec<u8> = [hex for hex in 0..view.public.board.hexes.len().to_u8() if corner_hexes(b.frame, siege.corner).has(hex)]
+    let spots = [hex for hex in ground if murallas_is_free(view.public, all.banners, b.seat, hex)]
+    // New banners start stronger beside a `watch`, so those hexes first.
+    let posts: Vec<(u8, u8)> = []
+    for rank in [2u8, 1] {
+        for hex in spots {
+            if murallas_new_rank(b.buildings, all.ruins, all.quarters, b.seat, hex) == .Some(rank) { posts.push((hex, rank)) }
+        }
+    }
+    let reserves = murallas_bot_reserves(b, view, all, ground, spots)
+    let left = MURALLAS_BANNERS - murallas_banners_of(all.banners, b.seat)
+    let side = b.sides[b.seat]
+    for walls in 0..=if siege.owner == b.seat && !all.walls.contains(siege.corner) { 1u64 } else { 0 } {
+        for recruits in 0..=std.num.min(left, posts.len()) {
+            for marching in 0..=reserves.len() {
+                let count = recruits + marching
+                if count > spots.len() || walls + count == 0 { continue }
+                let more = walls.to_i64() * MURALLAS_WALL.to_i64()
+                let cost = NO_CARDS
+                // What can be paid now comes first, or else the last of them.
+                let first: Option<MurallasMove> = .None
+                if walls > 0 {
+                    cost = cost.plus(MURALLAS_COST_WALL)
+                    first = .Some(.BuildWall(siege.corner))
+                }
+                for i in 0..recruits {
+                    more += posts[i].1.to_i64()
+                    cost = cost.plus(MURALLAS_COST_RECRUIT)
+                    if i == 0 && (first.is_none() || !b.hand.holds(MURALLAS_COST_WALL)) { first = .Some(.Recruit(posts[i].0)) }
+                }
+                let wheat: u8 = 0
+                for i in 0..marching {
+                    more += reserves[i].rank.to_i64()
+                    wheat += reserves[i].marches
+                    if i == 0 && (first.is_none() || b.hand.holds(murallas_march_cost(all.turn))) { first = .Some(reserves[i].first) }
+                }
+                cost = cost.plus(cards_of(.Wheat, wheat - std.num.min(wheat, all.turn.free_marches)))
+                let gain = murallas_bot_fate(b, all, siege, more) - still - cost.total().to_i64() * MURALLAS_BOT_CARD
+                let cards = cost.total().to_i64() + 2
+                if gain <= best.gain && !thrifty { continue }
+                if thrifty && (gain <= 0 || gain * (best.cost.total().to_i64() + 2) <= best.gain * cards) { continue }
+                let ticks = bot_wait(side, cost)
+                if ticks > 0 && ticks + 8 > siege.ticks { continue }
+                best = MurallasProspect { worth: still + gain, gain, first, cost }
+            }
+        }
+    }
+    best
+}
+
+/// Whether the laurel is the bot's if the attack comes now.
+pub fn murallas_bot_is_winning(b: BotSight, view: SeatView, all: MurallasView) -> bool {
+    let sieges = murallas_bot_sieges(b, view, all)
+    all.raid.target.is_some() && !sieges.is_empty() && murallas_bot_fate(b, all, sieges[0], 0) >= MURALLAS_BOT_LAUREL
+}
+
+/// What the attacks to come are worth to the bot if it does its best.
+pub fn murallas_bot_outlook(b: BotSight, view: SeatView, all: MurallasView) -> i64 {
+    let sum: i64 = 0
+    for siege in murallas_bot_sieges(b, view, all) { sum += murallas_bot_prospect(b, view, all, siege).worth * siege.sure / 100 }
+    sum
+}
+
+/// The sets of moves that turn an attack, as goals.
+pub fn murallas_bot_siege_goals(b: BotSight, view: SeatView, all: MurallasView) -> Vec<BotGoal> {
+    let goals: Vec<BotGoal> = []
+    for siege in murallas_bot_sieges(b, view, all) {
+        let whole = murallas_bot_prospect(b, view, all, siege)
+        let part = murallas_bot_prospect(b, view, all, siege, true)
+        for best in [whole, part] {
+            let .Some(move_) = best.first else { continue }
+            if best == part && part.cost == whole.cost && !goals.is_empty() { continue }
+            // The planner weighs what it costs.
+            let value = (best.gain + best.cost.total().to_i64() * MURALLAS_BOT_CARD) * siege.sure / 100
+            goals.push(murallas_bot_goal(move_, best.cost, 0, value, bot_patience(b), siege.ticks))
+        }
+    }
+    goals
+}
+
+/// The same table with one more banner of the bot.
+pub fn murallas_bot_placed(all: MurallasView, seat: u8, hex: u8, rank: u8) -> MurallasView {
+    let after = all.clone()
+    after.banners.push(MurallasBanner { hex, seat, rank })
+    after
+}
+
+/// The best hex for a banner that no siege asks for: it keeps the robber out of a good field (R-BAN-4), and is there when
+/// the raid comes.
+pub fn murallas_bot_guard(b: BotSight, view: SeatView, all: MurallasView) -> Option<(u8, i64)> {
+    if b.style.shuns_defence || all.raid.campaign > MURALLAS_CAMPAIGNS { return .None }
+    let count = murallas_banners_of(all.banners, b.seat)
+    if count >= MURALLAS_BANNERS { return .None }
+    let best: i64 = 0
+    let pick: Option<(u8, i64)> = .None
+    for hex in 0..view.public.board.hexes.len().to_u8() {
+        let .Some(rank) = murallas_new_rank(b.buildings, all.ruins, all.quarters, b.seat, hex) else { continue }
+        if !murallas_is_free(view.public, all.banners, b.seat, hex) { continue }
+        let pips: i64 = if view.public.board.hexes[hex] is .Land { number, .. } { PIPS[number].to_i64() } else { 0 }
+        // It stands ready for every city there, whoever has it.
+        let cities: i64 = 0
+        for corner in hex_corners(b.frame, hex) {
+            if b.buildings[corner] is .Some(building) && building.piece == .City && !all.ruins.contains(corner) { cities += 1 }
+        }
+        // The more campaigns are left, the more it can win.
+        let worth = ((MURALLAS_BOT_RANK * rank.to_i64() + cities * MURALLAS_BOT_NEIGHBOUR) * b.horizon / 200 + pips * 12) / (count.to_i64() + 1)
+        if worth > best {
+            best = worth
+            pick = .Some((hex, worth))
+        }
+    }
+    pick
+}

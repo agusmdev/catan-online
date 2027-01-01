@@ -7,6 +7,8 @@ namespace engine
 
 /// Ticks after which waiting is hopeless.
 pub const BOT_NEVER: i64 = 1024
+/// The deadline of a goal that has none.
+pub const BOT_ALWAYS: i64 = 8192
 const BOT_WIN: i64 = 12000
 
 @derive(Copy, Eq)
@@ -35,6 +37,8 @@ pub struct BotGoal {
     pub rates: [i64; 5] = [4; 5]
     /// Ticks after which half the value is gone.
     pub patience: i64
+    /// Ticks after which all of it is.
+    pub deadline: i64 = BOT_ALWAYS
     /// Goals, by bit, that rule this one out, and those that must come before it.
     pub bars: u32 = 0
     pub after: u32 = 0
@@ -47,6 +51,23 @@ pub struct BotPlan {
     pub first: Option<u64>
     /// When it can be paid: 0 is now.
     pub ticks: i64
+}
+
+/// How many goods of this cost the side lacks.
+priv fn bot_goods_lacking(side: BotSide, cost: ResourceCounts) -> u8 {
+    let lacking: u8 = 0
+    for i in 0..3u64 { lacking += cost.by[5 + i] - std.num.min(cost.by[5 + i], side.goods[i]) }
+    lacking
+}
+
+/// The cost in resources alone: what making each good takes that the side lacks.
+pub fn bot_whole_cost(side: BotSide, cost: ResourceCounts) -> ResourceCounts {
+    let whole = cost
+    for i in 0..3u64 {
+        whole.by[5 + i] = 0
+        for _n in side.goods[i]..std.num.max(cost.by[5 + i], side.goods[i]) { whole = whole.plus(side.craft[i]) }
+    }
+    whole
 }
 
 /// Whether the side can pay after some ticks, with trades with the supply. Exact for now, an average for later.
@@ -121,16 +142,22 @@ pub fn bot_search(goals: [BotGoal], side: BotSide, depth: u64, done: u32, since:
         let bit: u32 = 1u32 << n.to_u32()
         let again = done & bit != 0 && goals[n].aim != .Development
         if again || done & goals[n].bars != 0 || done & goals[n].after != goals[n].after { continue }
-        let ticks = bot_wait(side, goals[n].cost)
+        let goods = bot_goods_lacking(side, goals[n].cost)
+        let cost = if goods > 0 { bot_whole_cost(side, goals[n].cost) } else { goals[n].cost }
+        let ticks = bot_wait(side, cost)
         if ticks >= BOT_NEVER { continue }
+        // A workshop makes one good in a turn.
+        if goods > 1 { ticks = std.num.max(ticks, (goods - 1).to_i64() * side.craft_ticks) }
         // What cannot be paid now has to wait for another turn.
         let at = since + ticks + if ticks > 0 { 8 } else { 0 }
+        if at > goals[n].deadline { continue }
         let patience = goals[n].patience
         let value = goals[n].value * patience / (patience + at)
         if side.points + goals[n].points >= side.target {
             value += BOT_WIN * patience / (patience + at)
         } else if depth > 1 {
-            let after = bot_paid(side, goals[n].cost, ticks)
+            let after = bot_paid(side, cost, ticks)
+            for i in 0..3u64 { after.goods[i] -= std.num.min(after.goods[i], goals[n].cost.by[5 + i]) }
             for i in 0..5u64 { after.income[i] += goals[n].income[i] }
             after.rates = bot_better_rates(after.rates, goals[n].rates)
             after.points += goals[n].points
@@ -154,7 +181,10 @@ pub fn bot_worth(b: BotSight, goals: [BotGoal], hand: ResourceCounts) -> i64 {
         loose += std.num.min(count, 3) * (12 + 60 / (4 + side.income[i]))
     }
     let goods: i64 = 0
-    for i in 0..3u64 { goods += std.num.min(hand.by[5 + i], b.goods_most[i]).to_i64() * b.goods[i] }
+    for i in 0..3u64 {
+        side.goods[i] = hand.by[5 + i]
+        goods += std.num.min(hand.by[5 + i], b.goods_most[i]).to_i64() * b.goods[i]
+    }
     let total = hand.total().to_i64()
     if total > 7 { loose -= (total - 7) * 30 }
     bot_search(goals, side, b.style.worth_depth, 0, 0).value + loose * b.style.loose / 100 + goods
@@ -165,7 +195,7 @@ pub fn bot_plan(b: BotSight, goals: [BotGoal]) -> BotPlan {
     let side = b.sides[b.seat]
     // A win on the table comes before anything else.
     for n in 0..goals.len() {
-        if goals[n].after == 0 && side.points + goals[n].points >= side.target && bot_wait(side, goals[n].cost) == 0 {
+        if goals[n].after == 0 && side.points + goals[n].points >= side.target && bot_wait(side, bot_whole_cost(side, goals[n].cost)) == 0 && bot_goods_lacking(side, goals[n].cost) == 0 {
             return BotPlan { value: BOT_WIN, first: .Some(n), ticks: 0 }
         }
     }

@@ -1,18 +1,13 @@
 /// E4. The production roll (R-PROD). A 7 goes on in robber.blood.
 namespace engine
 
-/// Rolls. An expansion may have something to do before the two dice count.
+/// Rolls. An expansion may have something to do before the two dice count. On a 7 robber_seven goes on, else everyone is
+/// paid and `main` follows.
 pub fn production_roll(mut s: Step) {
     let .Roll { turn } = s.state.phase else { return }
     let dice = expansion_dice(mut s)
     s.log.tell(.DiceRolled { seat: s.seat, dice })
-    if expansion_before_production(mut s, turn, dice) { return }
-    production_resolve(mut s, turn, dice)
-}
-
-/// What the two dice give, also when an expansion made them wait. On a 7 it calls robber_seven, else it pays everyone
-/// and enters `main`.
-pub fn production_resolve(mut s: Step, turn: Turn, dice: [u8; 2]) {
+    expansion_before_production(mut s, dice)
     let total = dice[0] + dice[1]
     if total == 7 { return robber_seven(mut s, dice) }
     let paid = production_pay(mut s, total)

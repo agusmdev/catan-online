@@ -27,11 +27,6 @@ test "R-SEVEN-1: more than 7 cards discard half, rounded down" {
     assert view.phase is .Discard { owed, .. } && owed == [DiscardOwed { seat: 0, count: 4 }, DiscardOwed { seat: 1, count: 4 }, DiscardOwed { seat: 3, count: 9 }]
 }
 
-test "R-SEVEN-1: an expansion can raise the limit, or lift it (R-WALL-3, R-CARD-15)" {
-    assert robber_owed(9, .Some(9)) == 0 && robber_owed(10, .Some(9)) == 5 && robber_owed(95, .None) == 0
-    assert fixture_main().hand_limit(0) == .Some(7) && views_public(fixture_main()).hand_limit(3) == .Some(7) && !fixture_main().spares(1)
-}
-
 test "R-SEVEN-1: who may discard and what" {
     let state = robber_rolled_seven()?
     assert fixture_answer(state, 2, .Good(.Discard(robber_hand([1, 1, 1, 0, 0])))) == "seat_may_not_act R-SEVEN-1"

@@ -164,7 +164,7 @@ priv fn caravan_bid(b: BotSight, view: SeatView, table: CaravanasTable) -> Resou
 
 /// How well a seat can still settle: the corners in its reach, the near ones first.
 priv fn caravan_room(b: BotSight, buildings: [Option<Building>], roads: [Option<u8>], seat: u8) -> i64 {
-    let paths = bot_paths(buildings, roads, [], seat, 2)
+    let paths = bot_paths(buildings, roads, seat, 2)
     let room: i64 = 0
     for corner in 0..corners_on(b.frame) {
         if paths.far[corner] > 2 || buildings[corner].is_some() || !corner_keeps_distance(buildings, corner) { continue }

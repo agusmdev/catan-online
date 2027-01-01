@@ -1,5 +1,5 @@
 import { capitalize, listAnd, listOr, number, plural } from '../format'
-import type { CardCode, ResourceCode, Terms } from '../terms'
+import type { CardCode, Terms } from '../terms'
 import { resourceList } from './game'
 
 type Amounts = Partial<Record<CardCode, number>>
@@ -55,22 +55,22 @@ export const trade = (terms: Terms) => {
       held: (value: number) => `Tienes ${number(value)}`,
       left: { none: 'No queda', one: 'Queda 1', two_or_more: 'Hay' },
       /** Why the player has this rate. */
-      why: (rate: number, resource: ResourceCode) => {
+      why: (rate: number, resource: CardCode) => {
         if (rate === 2) return `Tu ${terms.port.one} de ${terms[resource].one}`
         return rate === 3 ? `Tu ${terms.port.one} 3:1` : 'Siempre'
       },
       option: (rate: number, reason: string, possible: boolean) =>
         `${number(rate)} por 1. ${reason}.${possible ? '' : ' No te alcanza.'}`,
-      giveOption: (resource: ResourceCode, held: number, rate: number) =>
+      giveOption: (resource: CardCode, held: number, rate: number) =>
         `${terms[resource].title}: tienes ${number(held)}, cambias ${number(rate)} por 1`,
-      getOption: (resource: ResourceCode, level: 'none' | 'one' | 'two_or_more') =>
+      getOption: (resource: CardCode, level: 'none' | 'one' | 'two_or_more') =>
         level === 'none'
           ? `${terms[resource].title}: no queda en ${terms.supply.the}`
           : terms[resource].title,
-      /** `anyRate`: what every resource costs. `special`: those with a 2:1 port. */
-      nothing: (anyRate: number, special: ResourceCode[]) => {
+      /** `anyRate`: what every kind costs. `special`: those that cost less, such as with a 2:1 port. */
+      nothing: (anyRate: number, special: { kind: CardCode; rate: number }[]) => {
         const needs = listOr([
-          ...special.map(resource => amounts({ [resource]: 2 })),
+          ...special.map(({ kind, rate }) => amounts({ [kind]: rate })),
           `${number(anyRate)} cartas iguales`,
         ])
         const hint = anyRate === 4 && !special.length ? `, o menos con un ${terms.port.one}` : ''
@@ -87,9 +87,9 @@ export const trade = (terms: Terms) => {
       /** Only the player reads it. Nobody else is told. */
       bluff: (missing: Amounts) => `Te ${lack(missing)}. Puedes ofrecer igual: solo tú lo sabes.`,
       toAll: 'Todos ven tu oferta y tú eliges con quién cerrar.',
-      bothSides: (resource: ResourceCode) =>
+      bothSides: (resource: CardCode) =>
         `${capitalize(terms[resource].the)} no ${terms[resource].verb('puede', 'pueden')} estar en los dos lados.`,
-      noMore: (resource: ResourceCode) => `No tienes más ${terms[resource].one}.`,
+      noMore: (resource: CardCode) => `No tienes más ${terms[resource].one}.`,
       offer: 'Ofrecer',
       replace: 'Reemplazar oferta',
       propose: 'Proponer',

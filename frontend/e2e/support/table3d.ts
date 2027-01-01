@@ -42,6 +42,28 @@ export async function atRest(page: Page): Promise<Picture> {
   }
 }
 
+/** Which share of the pixels in the oval of a box is another one in the second picture. */
+export function changed(
+  one: Picture,
+  other: Picture,
+  [left, top, right, bottom]: number[]
+): number {
+  let [count, all] = [0, 0]
+  for (let y = Math.round(top); y <= bottom; y++) {
+    for (let x = Math.round(left); x <= right; x++) {
+      const [dx, dy] = [
+        (2 * x - left - right) / (right - left),
+        (2 * y - top - bottom) / (bottom - top),
+      ]
+      if (Math.hypot(dx, dy) > 1) continue
+      const [a, b]: Rgb[] = [one(x, y), other(x, y)]
+      all++
+      if (difference(a, b) > 5) count++
+    }
+  }
+  return count / all
+}
+
 /** docs/ART3D.md, "How it is built": of one frame, with its shadow pass. */
 const BUDGETS = {
   low: { triangles: 80_000, calls: 60 },
@@ -143,26 +165,4 @@ export function boxAt(
   const top = y - up * Math.sqrt(Math.max(0, wide ** 2 - deep ** 2))
   const [dx, dy] = [reach * wide, reach * deep]
   return [x - dx, top - dy, x + dx, top + dy]
-}
-
-/** Which share of the pixels in the oval of a box is another one in the second picture. */
-export function changed(
-  one: Picture,
-  other: Picture,
-  [left, top, right, bottom]: number[]
-): number {
-  let [count, all] = [0, 0]
-  for (let y = Math.round(top); y <= bottom; y++) {
-    for (let x = Math.round(left); x <= right; x++) {
-      const [dx, dy] = [
-        (2 * x - left - right) / (right - left),
-        (2 * y - top - bottom) / (bottom - top),
-      ]
-      if (Math.hypot(dx, dy) > 1) continue
-      const [a, b]: Rgb[] = [one(x, y), other(x, y)]
-      all++
-      if (difference(a, b) > 5) count++
-    }
-  }
-  return count / all
 }

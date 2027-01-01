@@ -1,0 +1,7 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "murallas",
+    "event": {"type": "edict_proclaimed", "seat": 2, "edict": {"type": "levy", "hex": 17}}
+  }
+}

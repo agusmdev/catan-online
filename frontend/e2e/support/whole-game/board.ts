@@ -28,6 +28,13 @@ export const mapOf = ({ board }: Pick<PublicView, 'board'>): BoardMap =>
   board.hexes.length === BOARD.large.hexes.length ? BOARD.large : BOARD
 
 export const RESOURCES = ['wood', 'brick', 'wool', 'wheat', 'ore'] as const
+/** The cards that an expansion adds to a hand. One without cards has no key (contracts/engine.schema.json). */
+export const GOODS = ['tile', 'ale', 'steel'] as const
+export type CardKind = keyof ResourceCounts
+const KINDS: readonly CardKind[] = [...RESOURCES, ...GOODS]
+/** The kinds of card in a game, in the order of every hand. */
+export const kindsOf = (rules?: { goods?: unknown } | null) => (rules?.goods ? KINDS : RESOURCES)
+export const countOf = (counts: ResourceCounts, kind: CardKind) => counts[kind] ?? 0
 export const NONE: ResourceCounts = { wood: 0, brick: 0, wool: 0, wheat: 0, ore: 0 }
 export const cards = (part: Partial<ResourceCounts>): ResourceCounts => ({ ...NONE, ...part })
 export const mapCards = (value: (resource: Resource) => number): ResourceCounts => ({
@@ -37,12 +44,17 @@ export const mapCards = (value: (resource: Resource) => number): ResourceCounts 
   wheat: value('wheat'),
   ore: value('ore'),
 })
+export function mapKinds(value: (kind: CardKind) => number): ResourceCounts {
+  const all = mapCards(value)
+  for (const good of GOODS) if (value(good) !== 0) all[good] = value(good)
+  return all
+}
 export const plus = (a: ResourceCounts, b: ResourceCounts, times = 1) =>
-  mapCards(resource => a[resource] + times * b[resource])
+  mapKinds(kind => countOf(a, kind) + times * countOf(b, kind))
 export const sum = (counts: object): number =>
   Object.values(counts).reduce((all: number, one: number) => all + one, 0)
 export const covers = (hand: ResourceCounts, cost: ResourceCounts) =>
-  RESOURCES.every(resource => hand[resource] >= cost[resource])
+  KINDS.every(kind => countOf(hand, kind) >= countOf(cost, kind))
 export const lacking = (hand: ResourceCounts, cost: ResourceCounts) =>
   mapCards(resource => Math.max(0, cost[resource] - hand[resource]))
 

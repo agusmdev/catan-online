@@ -6,7 +6,8 @@ import {
   type ExpansionPiece,
 } from '@/features/board/aim'
 import { layoutOf } from '@/features/board/geometry'
-import { mapResources, totalOf } from '@/features/game/hand/resources'
+import { costOf } from '@/features/game/hand/kinds'
+import { missingFrom, totalOf } from '@/features/game/hand/resources'
 import { t } from '@/i18n/es'
 import {
   BOARD,
@@ -131,9 +132,7 @@ export function whyNot(view: SeatView, legal: LegalLookup, piece: Piece): string
   }
   const { roads_left, settlements_left, cities_left } = view.public.players[view.seat]
   const left = { road: roads_left, settlement: settlements_left, city: cities_left }
-  const missing = mapResources(resource =>
-    Math.max(0, BOARD.costs[piece][resource] - view.own.resources[resource])
-  )
+  const missing = missingFrom(view.own.resources, costOf(view, piece))
   const text = t.hand.buy
   if (left[piece] === 0) return text.noneLeft(piece)
   return totalOf(missing) > 0 ? text.missing(missing) : text.noPlace(piece)

@@ -9,7 +9,7 @@ pub fn building_road_check(view: SeatView, edge: u8) -> Checks {
     let place = if !all.takes_road(edge) {
         broken(true, "R-BLD-3")
     } else {
-        broken(!edge_joins_network(all.buildings, all.roads, view.seat, edge, all.barred(view.seat)), "R-BLD-4")
+        broken(!edge_joins_network(all.buildings, all.roads, view.seat, edge), "R-BLD-4")
     }
     Checks {
         nothing_left: broken(all.players[view.seat].roads_left == 0, "R-BLD-2")
@@ -55,13 +55,13 @@ pub fn building_city_check(view: SeatView, corner: u8) -> Checks {
     Checks {
         nothing_left: broken(all.players[view.seat].cities_left == 0, "R-BLD-2")
         illegal_target: broken(all.buildings[corner] != .Some(own), "R-BLD-7")
-        not_enough_cards: building_unpaid(view, all.city_cost(view.seat))
+        not_enough_cards: building_unpaid(view, COST_CITY)
     }
 }
 
 /// Pays and replaces the settlement. Its piece is free again, because pieces left are counted from the board.
 pub fn building_city(mut s: Step, corner: u8) {
-    s.state.pay(s.seat, s.state.city_cost(s.seat))
+    s.state.pay(s.seat, COST_CITY)
     s.state.buildings[corner] = .Some(Building { seat: s.seat, piece: .City })
     s.log.tell(.CityBuilt { seat: s.seat, corner })
 }

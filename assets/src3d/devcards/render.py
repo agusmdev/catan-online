@@ -1,10 +1,10 @@
 """Renders scenes and writes what the painter of assets/src3d/cards needs: light, normals, depth, and which object is where.
 
     tools/slot --light blender -b --factory-startup -t 2 -P assets/src3d/devcards/render.py -- OUT_FOLDER SCENE [SCENE ...]
-        [--width 840] [--samples 64]
+        [--width 840] [--samples 64] [--scenes FOLDER]
 
 A scene is `build()` in scenes/<name>.py, or `build(part)` for <name>:<part>. It returns the settings for paint.py.
-Several scenes in one run take one turn of tools/slot. `--blend` saves the scene and draws nothing.
+Several scenes in one run take one turn of tools/slot. `--scenes` adds the folder of another family that uses this kit. `--blend` saves the scene and draws nothing.
 """
 import argparse
 import importlib
@@ -31,7 +31,10 @@ def main():
     p.add_argument("--width", type=int, default=840)
     p.add_argument("--samples", type=int, default=64)
     p.add_argument("--dump", action="store_true", help="only the triangles, for a look without a render")
+    p.add_argument("--scenes", dest="folder", type=Path)
     a = p.parse_args(sys.argv[sys.argv.index("--") + 1:])
+    if a.folder:
+        sys.path[:0] = [str(a.folder.resolve().parent), str(a.folder.resolve())]
     failed = []
     for scene in a.scenes:
         try:

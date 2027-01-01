@@ -1,92 +1,76 @@
 /// What the part of Murallas must have beyond its shape (contracts/engine.md, "Impossible states").
 namespace engine
 
-/// What state and view share: lists of the right length, places on the board, and pieces that fit together.
-priv struct MurallasPieces {
-    levels: Vec<MurallasLevels>
-    landmarks: MurallasLandmarks
-    walls: Vec<u8>
-    ruins: Vec<u8>
-    banners: Vec<MurallasBanner>
-    laurels: Vec<u8>
-    safe: Vec<u8>
+priv fn murallas_is_city(buildings: [Option<Building>], corner: u8) -> bool { buildings[corner] is .Some(building) && building.piece == .City }
+
+priv fn murallas_is_sound(board: Board, buildings: [Option<Building>], robber: u8, seats: u64, mine: MurallasState) -> bool {
+    if mine.laurels.len() != seats { return false }
+    let corners = buildings.len()
+    // INV-M4.
+    for list in [mine.walls.clone(), mine.ruins.clone(), mine.quarters.by[0].clone(), mine.quarters.by[1].clone(), mine.quarters.by[2].clone()] {
+        if !seats_ascend(list, corners) { return false }
+        for corner in list {
+            if !murallas_is_city(buildings, corner) { return false }
+        }
+    }
+    for corner in mine.walls {
+        if mine.ruins.contains(corner) { return false }
+    }
+    for kind in MURALLAS_QUARTER_ALL {
+        let .Some(corner) = mine.landmarks.by[kind.index()] else { continue }
+        if !murallas_has(mine.quarters, corner, kind) { return false }
+        for other in MURALLAS_QUARTER_ALL {
+            if other != kind && mine.landmarks.by[other.index()] == .Some(corner) { return false }
+        }
+    }
+    if mine.raid.target is .Some(corner) && (corner >= corners || !murallas_is_city(buildings, corner) || mine.ruins.contains(corner)) { return false }
+    seats_ascend(mine.turn.worked, corners) && murallas_banners_are_sound(board, robber, seats, mine.banners) && murallas_board_is_sound(mine) && murallas_raid_is_sound(mine.raid)
 }
 
-priv fn murallas_pieces_are_sound(buildings: [Option<Building>], one: MurallasPieces, seats: u64) -> bool {
-    let corners = buildings.len()
-    if one.levels.len() != seats || one.laurels.len() != seats || !seats_ascend(one.safe, seats) { return false }
-    if !seats_ascend(one.walls, corners) || !seats_ascend(one.ruins, corners) || !seats_ascend([banner.corner for banner in one.banners], corners) { return false }
-    // INV-M4.
-    for corner in one.ruins {
-        if !(buildings[corner] is .Some(building) && building.piece == .City) || one.walls.contains(corner) { return false }
-    }
-    for corner in one.walls {
-        if !(buildings[corner] is .Some(building) && building.piece == .City) { return false }
-    }
-    let sites: Vec<u8> = []
-    for spot in one.landmarks.by {
-        let .Some(landmark) = spot else { continue }
-        if landmark.corner >= corners || buildings[landmark.corner] != .Some(Building { seat: landmark.seat, piece: .City }) || sites.contains(landmark.corner) { return false }
-        sites.push(landmark.corner)
-    }
-    // INV-M3.
-    for banner in one.banners {
-        if banner.seat >= seats || buildings[banner.corner].is_some() || murallas_banners_of(one.banners, banner.seat) > MURALLAS_BANNERS { return false }
+/// INV-M3.
+priv fn murallas_banners_are_sound(board: Board, robber: u8, seats: u64, banners: Vec<MurallasBanner>) -> bool {
+    let after: u32 = 0
+    for one in banners {
+        let place = one.hex.to_u32() * 8 + one.seat.to_u32()
+        if place < after || one.seat >= seats || one.hex >= board.hexes.len() { return false }
+        if one.hex == robber || !board.hexes[one.hex].is_land() || murallas_banners_of(banners, one.seat) > MURALLAS_BANNERS { return false }
+        after = place + 1
     }
     true
 }
 
 /// INV-M2.
-priv fn murallas_cards_are_sound(mine: MurallasState) -> bool {
-    for i in 0..15u64 {
-        let sum = mine.deck.by[i] + mine.played.by[i]
-        for hand in mine.hands { sum += hand.by[i] }
-        if sum != MURALLAS_DECKS.by[i] { return false }
-    }
-    for hand in mine.hands {
-        if hand.total() > MURALLAS_HAND { return false }
+priv fn murallas_board_is_sound(mine: MurallasState) -> bool {
+    for kind in MURALLAS_QUARTER_ALL {
+        let card = mine.board.by[kind.index()]
+        if card.kind() != kind || mine.proclaimed.by[card.index()] >= MURALLAS_COPIES { return false }
     }
     true
 }
 
-priv fn murallas_phase_is_sound(phase: MurallasPhase, turn: u32, active: u8, buildings: [Option<Building>], ruins: Vec<u8>, banners: Vec<MurallasBanner>, seats: u64) -> bool {
-    match phase {
-        .Sack { pending, .. } => {
-            // Only a roll brings the raid, and the partner has none (R-MUR-7).
-            if turns_is_paired(turn, seats) || !seats_ascend(pending, seats) { return false }
-            for seat in pending {
-                if murallas_standing(buildings, ruins, seat).is_empty() { return false }
-            }
-            true
-        }
-        .Retreat { seat, origin, .. } => {
-            if seat >= seats || seat == active || murallas_banners_of(banners, seat) >= MURALLAS_BANNERS { return false }
-            for banner in banners {
-                if banner.corner == origin { return banner.seat == active }
-            }
-            false
-        }
-    }
+/// INV-M5, and no more attacks than campaigns that are over.
+priv fn murallas_raid_is_sound(raid: MurallasRaid) -> bool {
+    let home = raid.campaign > MURALLAS_CAMPAIGNS
+    raid.attacks < raid.campaign && !(home && (raid.target.is_some() || raid.day > 0 || raid.ambushed || raid.scouted))
 }
 
-pub fn murallas_state_is_sound(state: State, mine: MurallasState) -> bool {
-    let seats = state.players.len()
-    let pieces = MurallasPieces { levels: mine.levels.clone(), landmarks: mine.landmarks, walls: mine.walls.clone(), ruins: mine.ruins.clone(), banners: mine.banners.clone(), laurels: mine.laurels.clone(), safe: mine.safe.clone() }
-    if mine.hands.len() != seats || !murallas_pieces_are_sound(state.buildings, pieces, seats) || !murallas_cards_are_sound(mine) { return false }
-    if state.phase is .Expansion { turn, phase } {
-        return phase is .Murallas { phase: one } && murallas_phase_is_sound(one, turn.number, turn.active, state.buildings, mine.ruins, mine.banners, seats)
-    }
-    true
-}
+/// It has no phase of its own.
+pub fn murallas_state_is_sound(state: State, mine: MurallasState) -> bool { !(state.phase is .Expansion { .. }) && murallas_is_sound(state.board, state.buildings, state.robber, state.players.len(), mine) }
 
-pub fn murallas_view_is_sound(view: SeatView, all: MurallasView) -> bool {
-    let seats = view.public.players.len()
-    let pieces = MurallasPieces { levels: all.levels.clone(), landmarks: all.landmarks, walls: all.walls.clone(), ruins: all.ruins.clone(), banners: all.banners.clone(), laurels: all.laurels.clone(), safe: all.safe.clone() }
-    if all.held.len() != seats || all.raid.shares.len() != seats || !murallas_pieces_are_sound(view.public.buildings, pieces, seats) { return false }
-    // The own cards are those that everybody counts.
-    if !(view.own.expansion is .Some(own) && own is .Murallas { actions } && actions.by_branch() == all.held[view.seat]) { return false }
-    if view.public.phase is .Expansion { turn, phase } {
-        return phase is .Murallas { phase: one } && murallas_phase_is_sound(one, turn.number, turn.active, view.public.buildings, all.ruins, all.banners, seats)
+/// The same for a view. What follows from the rest is trusted.
+pub fn murallas_view_is_sound(all: PublicView, mine: MurallasView) -> bool {
+    let raid = mine.raid
+    let part = MurallasState {
+        quarters: mine.quarters.clone()
+        landmarks: mine.landmarks
+        walls: mine.walls.clone()
+        ruins: mine.ruins.clone()
+        banners: mine.banners.clone()
+        raid: MurallasRaid { campaign: raid.campaign, day: raid.day, attacks: raid.attacks, target: raid.target, ambushed: raid.ambushed, scouted: raid.scouted }
+        laurels: mine.laurels.clone()
+        board: mine.board
+        proclaimed: mine.proclaimed
+        turn: mine.turn.clone()
     }
-    true
+    !(all.phase is .Expansion { .. }) && murallas_is_sound(all.board, all.buildings, all.robber, all.players.len(), part)
 }

@@ -1,7 +1,0 @@
-{
-  "type": "expansion",
-  "event": {
-    "type": "murallas",
-    "event": {"type": "action_played", "seat": 0, "action": {"type": "new_route", "origin": 14, "to": 30}}
-  }
-}

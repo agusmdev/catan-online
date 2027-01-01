@@ -1,0 +1,80 @@
+/// Workshops and the goods that they make (R-SHOP), and trades with the supply.
+namespace engine
+
+/// The card of a good.
+pub fn Good.card(good: Good) -> CardKind {
+    match good {
+        .Tile => .Tile
+        .Ale => .Ale
+        .Steel => .Steel
+    }
+}
+
+/// The resource that a good is made of, which also names its terrain (R-SHOP-1).
+pub fn Good.resource(good: Good) -> Resource {
+    match good {
+        .Tile => .Brick
+        .Ale => .Wheat
+        .Steel => .Ore
+    }
+}
+
+/// The kinds of resources of the terrains that a corner touches. Neither number nor robber matters (R-SHOP-2, R-CARD-8).
+pub fn murallas_terrains(board: Board, corner: u8) -> ResourceCounts {
+    let kinds = NO_CARDS
+    for hex in corner_hexes(frame_of(board.hexes.len()), corner) {
+        if board.hexes[hex] is .Land { terrain, .. } { kinds.by[terrain.resource().index()] = 1 }
+    }
+    kinds
+}
+
+/// Its card of the terrain, and 1 wood unless the city has a `works` (R-SHOP-1, R-QUART-3).
+pub fn murallas_make_cost(quarters: MurallasQuarters, corner: u8, good: Good) -> ResourceCounts {
+    let cost = cards_of(good.resource().card(), 1)
+    if murallas_has(quarters, corner, .Works) { cost } else { cost.plus(cards_of(.Wood, 1)) }
+}
+
+/// The city, its terrain, whether it has worked, the cards and the supply (R-SHOP-1, R-SHOP-2).
+pub fn murallas_make_check(view: SeatView, all: MurallasView, corner: u8, good: Good) -> Checks {
+    let stands = murallas_stands(view.public.buildings, all.ruins, view.seat, corner)
+    let touches = murallas_terrains(view.public.board, corner).of(good.resource().card()) > 0
+    Checks {
+        illegal_target: broken(!stands || !touches || all.turn.worked.contains(corner), "R-SHOP-1")
+        not_enough_cards: broken(!view.own.resources.holds(murallas_make_cost(all.quarters, corner, good)), "R-SHOP-1")
+        supply_empty: broken(view.public.supply.by[good.card().index()] == .None, "R-SHOP-2")
+    }
+}
+
+pub fn murallas_make(mut s: Step, corner: u8, good: Good) {
+    let .Some(mine) = s.state.murallas() else { return }
+    s.state.pay(s.seat, murallas_make_cost(mine.quarters, corner, good))
+    s.state.receive(s.seat, cards_of(good.card(), 1))
+    mine.turn.worked = murallas_with(mine.turn.worked, corner)
+    s.state.set_murallas(mine)
+    murallas_tell(mut s, .GoodMade { seat: s.seat, corner, good })
+}
+
+/// Goods trade at 4:1, and at 3:1 with such a port, but no 2:1 port serves them (R-SHOP-4). With a `fair` in a standing
+/// city everything trades at 3:1 and goods at 2:1 too (R-QUART-3).
+pub fn murallas_rates(state: State, mine: MurallasState, seat: u8, ports: TradeRates) -> TradeRates {
+    let fair = false
+    for corner in murallas_standing(state.buildings, mine.ruins, seat) { fair = fair || murallas_has(mine.quarters, corner, .Fair) }
+    // Only a 3:1 port gives the rate 3, and it gives it for every resource.
+    let three = fair || ports.by[0].contains(3)
+    let rates = TradeRates { by: [[], [], [], [], [], [], [], []] }
+    for kind in 0..8u64 {
+        if if kind < 5 { ports.by[kind].contains(2) } else { fair } { rates.by[kind].push(2) }
+        if three { rates.by[kind].push(3) }
+        rates.by[kind].push(4)
+    }
+    rates
+}
+
+/// After `market_day` one trade gives 2 cards, or 1 if the supply has no more (R-CARD-5).
+pub fn murallas_trade_gives(mut state: State, get: CardKind) -> u8 {
+    let .Some(mine) = state.murallas() else { return 1 }
+    if !mine.turn.market_day { return 1 }
+    mine.turn.market_day = false
+    state.set_murallas(mine)
+    std.num.min(state.supply.of(get), 2)
+}
