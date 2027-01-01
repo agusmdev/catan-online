@@ -15,6 +15,7 @@ import {
   type Locator,
   type Page,
 } from './fixtures'
+import { holdGame } from './support/game-state'
 
 const text = t.room
 const button = (scope: Page | Locator, name: string) =>
@@ -145,6 +146,30 @@ test('the host changes the settings, and everybody confirms again', async ({ api
   await expect(friend.getByText(settings.time.none)).toBeVisible()
   await host.getByText(settings.bots.allow).click()
   await expect(button(host, text.seats.addBotAt(2))).toHaveCount(0)
+})
+
+test('two quick changes reach the server one after the other', async ({
+  api,
+  authedPage: page,
+  user,
+}) => {
+  const room = await createRoom(api, user)
+  await page.goto(`/sala/${room.room_id}`)
+  await expect(button(page, text.invite.copyLink)).toBeVisible()
+  const happened: string[] = []
+  const note = (what: string) => (request: { method(): string; url(): string }) => {
+    if (request.method() === 'PUT' && request.url().endsWith('/settings')) happened.push(what)
+  }
+  page.on('request', note('sent'))
+  page.on('requestfinished', note('answered'))
+
+  await holdGame(room.room_id, 2)
+  await choose(page, { name: '3', exact: true })
+  await choose(page, { name: text.settings.board.fixed })
+  // Two at once could be stored in any order, and the older one would undo the newer one.
+  await expect.poll(() => happened).toEqual(['sent', 'answered', 'sent', 'answered'])
+  const now = await api.get(`/rooms/${room.room_id}`, { headers: authHeaders(user) })
+  expect(((await now.json()) as Room).settings).toMatchObject({ players: 3, board: 'fixed' })
 })
 
 test('the host moves on, removes a person and closes the room', async ({ api, loginAs }) => {

@@ -157,6 +157,8 @@ export function useRoomControls(roomId: Uuid): RoomControls {
   const keep = useKeepRoom()
   const { mutate, isPending, variables } = useMutation({
     mutationFn: (change: RoomChange) => send(roomId, change),
+    // One after the other: of two on their way at once, the server could take the older one last.
+    scope: { id: `room ${roomId}` },
     onSuccess: (room, change) => {
       keep(room)
       if (change.do === 'remove') {

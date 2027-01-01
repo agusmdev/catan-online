@@ -2,7 +2,8 @@
  * Reads and changes the stored state of a game. Only for what no request can ask for: the cards of
  * a hand, which the dice decide. Moves still go through the app, and the server judges them.
  */
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { DB_CONTAINER } from './stack'
 
 export const RESOURCES = ['wood', 'brick', 'wool', 'wheat', 'ore'] as const
@@ -33,6 +34,17 @@ export function sql(query: string, database = 'app'): string {
     input: query,
     encoding: 'utf8',
   })
+}
+
+/** Keeps the row of a room or its game busy for some seconds, as a server does that is slow. */
+export async function holdGame(id: string, seconds: number) {
+  const psql = ['psql', '-U', 'app', '-d', 'app', '-tA', '-v', 'ON_ERROR_STOP=1']
+  const child = spawn('docker', ['exec', '-i', DB_CONTAINER, ...psql])
+  child.stdin.end(
+    `BEGIN; SELECT 'held' FROM games WHERE id = '${id}' FOR UPDATE; SELECT pg_sleep(${seconds}); COMMIT;`
+  )
+  // The answer to the first SELECT: from now on everybody else waits.
+  await once(child.stdout, 'data')
 }
 
 export const readState = (game: string) =>
