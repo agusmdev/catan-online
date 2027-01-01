@@ -1,4 +1,4 @@
-"""The painted ground of the eight tiles, and the shape of their waters, which the mesh follows too (tiles.py)."""
+"""The painted ground of the seven tiles, and the shape of their waters, which the mesh follows too (tiles.py)."""
 import hashlib
 import math
 import os
@@ -23,13 +23,6 @@ CHANNELS = {
     "den": [([(0.56, -0.96), (0.42, -0.72), (0.33, -0.56), (0.26, -0.47)], [0.22, 0.20, 0.165, 0.09])],
     "veluma": [([(-0.30, 0.42), (-0.40, 0.30), (-0.45, 0.10), (-0.44, -0.14), (-0.34, -0.34), (-0.40, -0.60), (-0.46, -0.85)], [0.022, 0.026, 0.030, 0.032, 0.034, 0.038, 0.044])],
 }
-ISLET = [0.690, 0.655, 0.700, 0.640, 0.665, 0.715, 0.660, 0.640, 0.690, 0.650, 0.625, 0.680]  # shore of the infirmary, every 30 degrees
-
-
-def shore(degrees):
-    k = (degrees % 360) / 30
-    a, b, t = ISLET[int(k) % 12], ISLET[(int(k) + 1) % 12], k % 1
-    return a + (b - a) * (t * t * (3 - 2 * t))
 
 
 def to_water(x, y, which):
@@ -91,19 +84,6 @@ def moonlit(c, h, at):
     return mix(c, rgb("#dfe9e4"), ring * 0.55), h
 
 
-def shoal(c, h, at):
-    """The sea around the infirmary: pale sand under it, and foam where it ends."""
-    x, y = at["x"], at["y"]
-    a = (np.degrees(np.arctan2(y, x)) % 360) / 30
-    k = a.astype(int) % 12
-    t = a % 1
-    edge = np.array(ISLET, np.float32)
-    line = edge[k] + (edge[(k + 1) % 12] - edge[k]) * (t * t * (3 - 2 * t))
-    d = np.hypot(x, y) - line + at["wave"] * 0.10
-    c = mix(c, rgb("#f0dfb4"), step(d, -0.115, -0.045) * 0.95)
-    return mix(c, rgb("#fffbea"), np.exp(-(((d - 0.0) / 0.014) ** 2)) * 0.9), h
-
-
 def beds(c, h, at):
     """The runnel of the Veluma, with moss along it."""
     d = to_water(at["x"], at["y"], "veluma")
@@ -114,7 +94,6 @@ GROUNDS = {
     "ground_uncharted": dict(seed=310, tones=("#c9bda6", "#ddd3bf", "#efe8d8"), earth=("#c9bda6", "#efe8d8"), verge="#c9bda6", extra=chart),
     "ground_den": dict(seed=320, tones=("#2c2a2b", "#454040", "#655c55"), earth=("#6a4a38", "#9a7253"), verge="#4d4643", worn=0.4, spots=[("#241d20", -0.10, -0.50, 0.14), ("#2b2326", -0.36, 0.40, 0.15)], extra=wet("den", "#8f8172", "#b9c4c2")),
     "ground_grove": dict(seed=330, tones=("#143c44", "#1f5a58", "#34806f"), earth=("#6f9a94", "#a3c4ba"), verge="#3b7f74", worn=0.45, extra=moonlit),
-    "ground_infirmary": dict(seed=340, tones=("#7fae58", "#9cc468", "#bcd884"), earth=("#e0cda2", "#f7ecd0"), verge="#e8d6a6", worn=0.3, extra=shoal),
     "ground_nerevi": dict(seed=350, tones=("#c9a566", "#e2c684", "#f3e0ab"), earth=("#cdb07a", "#f1deae"), verge="#d9c08a", worn=0.4, extra=wet("nerevi", "#c6a062")),
     "ground_oskani": dict(seed=360, tones=("#a85a34", "#c67a44", "#dc9a5c"), earth=("#c98a52", "#edc58c"), verge="#c98e56", worn=0.5, spots=[("#7a3326", -0.46, 0.22, 0.11), ("#2f5277", 0.02, -0.52, 0.10)]),
     "ground_veluma": dict(seed=370, tones=("#4f8a2c", "#78ad38", "#a5cb4c"), earth=("#b98f55", "#dcb878"), verge="#a9b94e", worn=0.5, spots=[("#6f4a2c", -0.005, -0.485, 0.17), ("#6f4a2c", 0.275, -0.445, 0.15)], extra=beds),

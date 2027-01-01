@@ -31,7 +31,8 @@ function portName(board: Board, edges: Edge[]): string | undefined {
 }
 
 /** Many hexes have this same name, and no number: only their place tells them apart. */
-const isWild = (board: Board, hex: Hex) => ['sea', 'fog'].includes(board.hexes[hex].type)
+const isWild = (board: Board, hex: Hex) =>
+  ['sea', 'fog', 'uncharted'].includes(board.hexes[hex].type)
 
 const COMPASS = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'] as const
 

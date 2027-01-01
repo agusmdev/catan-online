@@ -63,7 +63,7 @@
     "add": {"$ref": "#/$defs/ErrorCode"}
   },
   {
-    "why": "what lies on the uncharted hexes in the view of Voyages (O-VOY-1)",
+    "why": "what lies on the uncharted hexes in the view of Voyages (O-VOY-101)",
     "type": "VoyagesView",
     "add": {"$ref": "#/$defs/VoyagesHidden"}
   },

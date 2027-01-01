@@ -22,9 +22,9 @@ if TYPE_CHECKING:
 
 SCENARIOS = (
     "first_light",
-    "watchfires",
     "moon_gardens",
     "four_hearths",
+    "watchfires",
     "whole_horizon",
 )
 
@@ -34,7 +34,7 @@ def voyages(scenario: str) -> dict[str, str]:
 
 
 @pytest.mark.parametrize("scenario", SCENARIOS)
-def test_the_history_of_a_game_counts_missions_and_silver(
+def test_the_history_of_a_game_counts_what_the_expansion_gives(
     new_guest: Callable[..., Guest], db: Database, scenario: str
 ) -> None:
     guest = new_guest()
@@ -113,7 +113,7 @@ def test_nobody_receives_what_lies_on_an_uncharted_hex(
             socket.ping()
         replay = Replay(db, game_id, people[:3])
         at_stake = audit(replay, table.sockets, [guest.session_id for guest in guests])
-    for secret in ("uncharted", "charted", "hands", "thefts"):
+    for secret in ("uncharted", "charted", "hands"):
         assert at_stake[secret], (secret, at_stake)
 
 
@@ -126,8 +126,11 @@ def _phase(state: Any) -> str:
 
 def _step(phase: str, kind: str, then: str) -> tuple[Any, Any]:
     """Where seat 0 acts in this phase, and a move of this kind that leads to ``then``."""
-    past = play_a_game(seed=11, players=4, expansion=voyages("whole_horizon"))
-    for state in past.states:
+    games = (
+        play_a_game(seed=seed, players=4, expansion=voyages("whole_horizon"))
+        for seed in range(11, 31)
+    )
+    for state in (state for past in games for state in past.states):
         if _phase(state) != phase or state["phase"]["turn"]["active"] != 0:
             continue
         for move in engine.legal(engine.view(state, 0))["moves"]:
@@ -145,9 +148,9 @@ def _clock(message: Any) -> Any:
 
 @pytest.mark.parametrize(
     ("phase", "kind", "then", "seconds"),
-    [("voyage", "sail", "voyage", 60), ("move_raider", "move_raider", "raid", 30)],
+    [("main", "sail", "main", 60), ("trouble", "move_raider", "raid", 30)],
 )
-def test_a_time_out_ends_the_voyage_or_moves_the_raider(
+def test_a_time_out_ends_the_turn_or_brings_trouble(
     fast_server: LiveServer,
     db: Database,
     new_guest: Callable[..., Guest],
@@ -156,7 +159,6 @@ def test_a_time_out_ends_the_voyage_or_moves_the_raider(
     then: str,
     seconds: int,
 ) -> None:
-    """The voyage has the time of a turn, because there are ships to move."""
     guests = [new_guest() for _ in range(4)]
     with open_sockets(fast_server) as sockets:
         _sit_down(fast_server, guests, sockets)
@@ -183,9 +185,9 @@ def test_a_time_out_ends_the_voyage_or_moves_the_raider(
     ("phase", "kind", "then", "left_s", "total_s"),
     [
         # To sail does not buy time.
-        ("voyage", "sail", "voyage", 40, 60),
+        ("main", "sail", "main", 40, 60),
         # Whom to rob is a decision of its own.
-        ("move_raider", "move_raider", "raid", 30, 30),
+        ("trouble", "move_raider", "raid", 30, 30),
     ],
 )
 def test_a_move_keeps_the_clock_of_its_phase_and_no_other(

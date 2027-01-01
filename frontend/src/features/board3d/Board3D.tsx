@@ -19,7 +19,7 @@ import { LARGE, layoutOf, placeKey, type Bounds, type Point } from '@/features/b
 import { attachGestures, type PointerKind } from '@/features/board/gestures'
 import { toolsOver } from '@/features/board/room'
 import { ZoomControls } from '@/features/board/ZoomControls'
-import { partsOf } from '@/features/expansions/registry'
+import { hasBaseExtras, partsOf } from '@/features/expansions/registry'
 import { t } from '@/i18n/es'
 import { cn } from '@/lib/utils'
 import { aimOnScreen } from './aim'
@@ -273,7 +273,7 @@ export default function Board3D({
     >
       <BoardDescription
         board={board}
-        robber={robber}
+        robber={hasBaseExtras(view.public) ? robber : null}
         buildings={buildings}
         roads={roads}
         players={players}

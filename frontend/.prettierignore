@@ -11,4 +11,4 @@ bun.lock
 src/routeTree.gen.ts
 # Written by the programs of the art.
 public/assets3d/hall_light.json
-src/features/board3d/outlines.json
+src/features/board3d/outlines*.json

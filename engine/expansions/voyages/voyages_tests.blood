@@ -20,10 +20,10 @@ pub fn voyages_test_bytes(seed: u64, count: u64) -> Vec<u8> {
 pub fn voyages_test_part(state: State) -> VoyagesPart {
     if state.expansion is .Some(part) && part is .Voyages { game, hidden } { return VoyagesPart { game: game.clone(), hidden: hidden.clone() } }
     assert false
-    VoyagesPart { game: VoyagesGame { scenario: .FirstLight, players: [], banners: VoyagesBanners { by: [.None; 4] }, raiders: [], cards_bought: 0 }, hidden: [] }
+    VoyagesPart { game: VoyagesGame { scenario: .FirstLight, players: [], raiders: [], fevers: [] }, hidden: [] }
 }
 
-test "R-VOY-10, R-VOY-11, R-VOY-15: every new map is sound and has what its pools say" {
+test "R-VOY-110, R-VOY-111, R-VOY-115: every new map is sound and has what its pools say" {
     for scenario in VOYAGES_SCENARIO_ALL {
         for seats in 3..7u64 {
             let map = voyages_map(scenario, seats)
@@ -48,14 +48,17 @@ test "R-VOY-10, R-VOY-11, R-VOY-15: every new map is sound and has what its pool
                         }
                         .Grove { blooms } => {
                             count[4] += 1
-                            assert blooms == seats
+                            assert blooms == VOYAGES_BLOOMS_FIRST
                         }
                         _ => assert false
                     }
                 }
                 assert count == [map.near.sea + map.far.sea, map.near.land + map.far.land, map.near.den + map.far.den, map.near.village + map.far.village, map.near.grove + map.far.grove]
-                for player in part.game.players { assert player.silver == VOYAGES_SILVER_START && player.ships.is_empty() }
-                for raider in part.game.raiders { assert raider.is_none() }
+                for player in part.game.players { assert player.ships.is_empty() && player.charts == 0 && player.cures == 0 }
+                for raider in part.game.raiders { assert raider.hex.is_none() && raider.hoard.is_empty() }
+                let fevers = if !voyages_has_cures(scenario) { 0u8 } else if seats > 4 { VOYAGES_FEVERS_LARGE } else { VOYAGES_FEVERS_SMALL }
+                assert part.game.fevers.len() == fevers.to_u64()
+                for hex in part.game.fevers { assert voyages_is_coast(state.board.hexes, hex) }
             }
         }
     }
@@ -101,27 +104,20 @@ priv fn voyages_test_invariants(state: State) {
         assert building.piece != .City && corner_on_land(state.board, corner)
         assert building.piece != .Wharf || voyages_corner_at_sea(state.board.hexes, corner)
     }
-    for mission in 0..4u64 {
-        let second = VOYAGES_MILESTONES[mission][1]
-        match game.banners.by[mission] {
-            .Some(seat) => assert game.players[seat].steps.by[mission] >= second
-            .None => {
-                for player in game.players { assert player.steps.by[mission] < second }
-            }
-        }
-        if !voyages_missions(game.scenario)[mission] {
-            for player in game.players { assert player.steps.by[mission] == 0 }
-        }
-    }
+    let cards = state.supply
+    for player in state.players { cards = cards.plus(player.resources) }
+    for raider in game.raiders { cards = cards.plus(raider.hoard) }
+    assert cards == expansion_cards(state.choice(), state.players.len())
+    for seat in 0..state.seats() { assert game.players[seat].ships.len() <= voyages_wharves_of(state.buildings, seat).to_u64() }
 }
 
-test "INV-VOY-2 to INV-VOY-6: random games keep every promise, in each scenario" {
+test "INV-1, INV-VOY-101 to INV-VOY-106: random games keep every promise, in each scenario" {
     for at in 0..VOYAGES_SCENARIO_ALL.len() {
         for seats in [3u64, 4, 6] { let _ = voyages_test_random_game(VOYAGES_SCENARIO_ALL[at], seats, seats * 31 + at, 400)? }
     }
 }
 
-test "R-VOY-11: a roll never produces on more than the 6 hexes that `resources_produced` can tell" {
+test "R-VOY-111: a roll never produces on more than the 6 hexes that `resources_produced` can tell" {
     for scenario in VOYAGES_SCENARIO_ALL {
         for seats in [4u64, 6] {
             let state = voyages_test_new(scenario, seats, 1)
@@ -147,7 +143,7 @@ test "damaged states are refused, and the pieces of one expansion in another gam
     desert.board.hexes[state.robber] = .Desert
     assert !state_is_sound(desert)
     // Also where nobody has looked yet: a ship would turn it over.
-    let wrong: [HexContent; 4] = [.Desert, .Fair, .Grove(5), .Den { terrain: .Hills, number: 5, strength: 2, crews: [2, 0, 0, 0, 0, 0] }]
+    let wrong: [HexContent; 4] = [.Desert, .Fair, .Grove(4), .Den { terrain: .Hills, number: 5, holder: .Some(4), crews: 1 }]
     for content in wrong {
         let under = state.clone()
         let part = voyages_test_part(state)
@@ -180,15 +176,32 @@ test "damaged states are refused, and the pieces of one expansion in another gam
     assert !state_is_sound(islands)
 }
 
-test "R-VOY-40, R-VOY-44: no ship has more movement than its people and the wind give" {
+test "ships, fevers and hoards that no game can have are refused" {
     let state = voyages_test_new(.WholeHorizon, 4, 1)
     let part = voyages_test_part(state)
     let sea = state.robber
-    part.game.players[0].ships = [VoyagesShip { hex: sea, cargo: [] }]
-    state.expansion = .Some(.Voyages { game: part.game.clone(), hidden: part.hidden.clone() })
-    let cases: [(u8, bool, bool, bool); 5] = [(4, false, false, true), (5, false, false, false), (6, true, false, true), (7, true, false, false), (1, false, true, false)]
-    for one in cases {
-        state.phase = voyages_phase(fixture_turn(), .Voyage { dice: [3, 5], ships: [VoyagesSailing { movement: one.0, fair_wind: one.1, chased: false, stopped: one.2 }] })
-        assert state_is_sound(state) == one.3
+    let land = part.game.fevers[0]
+    let ships: [(VoyagesShip, bool); 4] = [
+        (VoyagesShip { hex: sea, cargo: [.Settlers, .Crew], sailed: 6 }, true)
+        (VoyagesShip { hex: sea, cargo: [.Settlers, .Settlers], sailed: 0 }, false)
+        (VoyagesShip { hex: sea, cargo: [], sailed: 7 }, false)
+        (VoyagesShip { hex: land, cargo: [], sailed: 0 }, false)
+    ]
+    for one in ships {
+        let game = part.game.clone()
+        game.players[0].ships = [one.0.clone()]
+        state.expansion = .Some(.Voyages { game, hidden: part.hidden.clone() })
+        assert state_is_sound(state) == one.1
     }
+    let fevers: [(Vec<u8>, bool); 4] = [([land], true), ([land, land], false), ([sea], false), ([200], false)]
+    for one in fevers {
+        let game = part.game.clone()
+        game.fevers = one.0.clone()
+        state.expansion = .Some(.Voyages { game, hidden: part.hidden.clone() })
+        assert state_is_sound(state) == one.1
+    }
+    let game = part.game.clone()
+    game.raiders = []
+    state.expansion = .Some(.Voyages { game, hidden: part.hidden.clone() })
+    assert !state_is_sound(state)
 }

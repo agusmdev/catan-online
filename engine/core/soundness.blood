@@ -68,8 +68,9 @@ priv fn state_cards_are_sound(state: State) -> bool {
     let bought = NO_DEVELOPMENT
     if state.phase.turn() is .Some(turn) { bought = turn.bought }
     let game = expansion_cards(state.choice(), state.players.len())
+    let aside = expansion_cards_aside(state)
     for i in 0..8u64 {
-        let sum = state.supply.by[i].to_u64()
+        let sum = state.supply.by[i].to_u64() + aside[i]
         for player in state.players { sum += player.resources.by[i].to_u64() }
         if sum != game.by[i].to_u64() { return false }
     }
@@ -100,11 +101,11 @@ pub fn seats_ascend(list: Vec<u8>, seats: u64) -> bool {
 
 priv fn state_phase_is_sound(state: State, seats: u64) -> bool {
     if state.phase.turn() is .Some(turn) && (turn.active >= seats || turn.first >= seats) { return false }
-    // Before the first turn a hand has at most the 3 cards of one corner (R-SET-6, R-FIX-7), so the supply can
-    // always pay the next one.
+    // Before the first turn a hand has at most the cards of the setup (R-SET-6, R-FIX-7), so the supply can always pay
+    // the next one.
     if state.phase.turn().is_none() {
         for player in state.players {
-            if player.resources.total() > 3 { return false }
+            if player.resources.total() > expansion_setup_cards(state.choice()) { return false }
         }
     }
     if state.phase.turn() is .Some(turn) && turns_is_paired(turn.number, seats) {

@@ -18,7 +18,8 @@ import {
   type ExpansionTarget,
 } from '@/features/board/aim'
 import { placeKey } from '@/features/board/geometry'
-import type { Board, Colour, PublicView } from '@/lib/engine/contract'
+import { hasBaseExtras } from '@/features/expansions/registry'
+import type { Board, Colour, Hex, PublicView } from '@/lib/engine/contract'
 import type { TableCamera } from './camera'
 import { Instances, type Item } from './Instances'
 import type { Level } from './level'
@@ -62,7 +63,7 @@ export interface SceneProps {
 const FEW = 12
 /** While the robber is in the player's hand it is above its place. */
 const RAISED = 0.12
-/** The hexagon that the robber blocks. */
+/** A hexagon that produces nothing, because of the robber or of an expansion. */
 const BLOCKED = 0.58
 
 /** Everything on the table. Each part changes only what differs, and draws only when it does. */
@@ -80,15 +81,17 @@ export function Scene(props: SceneProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a frame has its number of hexes
     [models, isLaid, frame]
   )
+  // An expansion without a robber has one in its views all the same, and nobody sees him.
+  const robber = hasBaseExtras(view) ? view.robber : null
   return (
     <>
       <Eye camera={camera} />
       <Painter models={models} />
       <Room {...{ isNight, level, models, stage }} onHall={props.onHall} />
-      <Island view={view} models={models} lifts={lifts} chosen={pending ?? selection} />
-      <Tokens board={view.board} robber={view.robber} {...{ models, camera, lifts }} />
+      <Island {...{ view, robber }} models={models} lifts={lifts} chosen={pending ?? selection} />
+      <Tokens board={view.board} robber={robber} {...{ models, camera, lifts }} />
       <Sails board={view.board} models={models} camera={camera} isNight={isNight} />
-      <Pieces {...{ view, models, lifts, targets, selection, pending, isNight, camera }} />
+      <Pieces {...{ view, robber, models, lifts, targets, selection, pending, isNight, camera }} />
       {OwnLayer && (
         <OwnLayer
           {...{ view, models, lifts, camera, level, isNight }}
@@ -144,7 +147,7 @@ function Eye({ camera }: Pick<SceneProps, 'camera'>) {
 
 function terrainItems(
   board: Board,
-  robber: number,
+  dim: readonly string[],
   own: string,
   taken: string
 ): Map<string, Item[]> {
@@ -158,7 +161,7 @@ function terrainItems(
     const item = {
       key: `hex-${hex}`,
       ...hexSpots[hex],
-      shade: hex === robber ? BLOCKED : 1,
+      shade: dim.includes(String(hex)) ? BLOCKED : 1,
       cleared: cleared[hex],
     }
     groups.set(node, [...(groups.get(node) ?? []), item])
@@ -168,20 +171,24 @@ function terrainItems(
 
 interface IslandProps {
   view: PublicView
+  robber: Hex | null
   models: Models
   lifts: Lifts
   chosen: BoardTarget | null
 }
 
-function Island({ view, models, lifts, chosen }: IslandProps) {
-  const { board, robber } = view
+function Island({ view, robber, models, lifts, chosen }: IslandProps) {
+  const { board } = view
   // As one text, which stays the same from view to view.
   const own = board.hexes.map((_, hex) => models.own?.land?.(view, hex) ?? '').join()
+  const dim = board.hexes
+    .flatMap((_, hex) => (hex === robber || models.own?.isDim?.(view, hex) ? hex : []))
+    .join()
   const spot = chosen && isExpansionTarget(chosen) ? spotOf(chosen) : null
   const taken = board.hexes.map((_, hex) => models.own?.cleared?.(view, hex, spot) ?? 0).join()
   const terrains = useMemo(
-    () => [...terrainItems(board, robber, own, taken)],
-    [board, robber, own, taken]
+    () => [...terrainItems(board, dim.split(','), own, taken)],
+    [board, dim, own, taken]
   )
   const { edgeSpots, harbourSpot, harbourTurn } = worldOf(board)
   const harbours = useMemo(() => {
@@ -237,13 +244,13 @@ const USUAL = ['road', 'settlement', 'city']
 type PiecesProps = Pick<
   SceneProps,
   'view' | 'models' | 'lifts' | 'targets' | 'selection' | 'pending' | 'isNight' | 'camera'
->
+> & { robber: Hex | null }
 
 function Pieces(props: PiecesProps) {
-  const { view, models, lifts, targets, selection, pending, isNight, camera } = props
+  const { view, robber, models, lifts, targets, selection, pending, isNight, camera } = props
   const invalidate = useThree(state => state.invalidate)
-  const { roads, buildings, players, robber } = view
-  const { map, cornerSpots, edgeSpots, robberSpot } = worldOf(view.board)
+  const { roads, buildings, players } = view
+  const { map, hexSpots, cornerSpots, edgeSpots, robberSpot } = worldOf(view.board)
   const { own } = models
   const placed = useMemo(() => {
     const groups = new Map<string, Item[]>(USUAL.map(node => [node, []]))
@@ -253,9 +260,16 @@ function Pieces(props: PiecesProps) {
       const node = own ?? (colour && usual)
       if (node) groups.set(node, [...(groups.get(node) ?? []), { ...item, colour }])
     }
-    // A settlement gives way to the mark of a city.
+    // A settlement gives way to the mark of what may be built in its place.
     const replaced = new Set(
-      [...targets, ...(pending ? [pending] : [])].flatMap(({ as, id }) => (as === 'city' ? id : []))
+      [...targets, ...(pending ? [pending] : [])].flatMap(target =>
+        target.as === 'city' ||
+        (isExpansionTarget(target) &&
+          target.at === 'corner' &&
+          own?.replaces?.(pieceName(target.as)))
+          ? target.id
+          : []
+      )
     )
     for (const { edge } of map.edges) {
       const seat = roads[edge]
@@ -276,19 +290,17 @@ function Pieces(props: PiecesProps) {
     if (models.lightLantern(isNight)) invalidate()
   })
   useFrame(({ size }) => {
-    const width = Math.max(
-      RIM.pixels,
-      (camera.toScreen(robberSpot(robber)).w / HEX_WIDTH) * RIM.units
-    )
+    const spot = robber === null ? hexSpots[hexSpots.length >> 1] : robberSpot(robber)
+    const width = Math.max(RIM.pixels, (camera.toScreen(spot).w / HEX_WIDTH) * RIM.units)
     rimWidth.value.set((2 * width) / size.width, (2 * width) / size.height)
   })
   const isLeaving = (selection ?? pending)?.as === 'robber'
   const thief = useMemo(
-    (): Item[] => [{ key: 'robber', ...robberSpot(robber), shade: 1.4 }],
+    (): Item[] => (robber === null ? [] : [{ key: 'robber', ...robberSpot(robber), shade: 1.4 }]),
     [robber, robberSpot]
   )
   const lantern = useMemo(
-    (): Item[] => [{ key: 'robber', ...robberSpot(robber), y: 0.012 }],
+    (): Item[] => (robber === null ? [] : [{ key: 'robber', ...robberSpot(robber), y: 0.012 }]),
     [robber, robberSpot]
   )
   return (

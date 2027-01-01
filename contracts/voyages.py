@@ -16,9 +16,10 @@ ROOT = Path(__file__).resolve().parent.parent
 RULES = ROOT / "contracts" / "voyages.md"
 FRAMES = {size: board.FRAMES[f"voyages_{size}"] for size in ["small", "large"]}
 MOST_PLAYERS = {"small": 4, "large": 6}
-SIGNS = {"h": "home", ".": "sea", "S": "infirmary", "n": "near", "f": "far"}
+SIGNS = {"h": "home", ".": "sea", "n": "near", "f": "far"}
 KINDS = ["sea", "land", "den", "village", "grove"]
-MISSIONS = ["charts", "dens", "blooms", "trust"]
+MISSIONS = ["charts", "trust", "dens", "cures"]
+IN_STEPS = ["charts", "cures"]  # the other missions count what a player has
 PEOPLES = 4
 IN_BASE = {"road", "settlement", "roads", "settlements", "wharves"}  # the engine has them from the base game
 
@@ -67,7 +68,7 @@ def problems(one: Scenario, size: str) -> list[str]:
     where = {kind: [h for h, k in enumerate(here.hexes) if k == kind] for kind in SIGNS.values()}
     found = []
 
-    # R-VOY-81: one known sea, and every uncharted hex on it. The home island must touch it too.
+    # R-VOY-171: one known sea, and every uncharted hex on it. The home island must touch it too.
     reached, edge = {where["sea"][0]}, [where["sea"][0]]
     while edge:
         for n in around[edge.pop()]:
@@ -76,7 +77,7 @@ def problems(one: Scenario, size: str) -> list[str]:
                 edge.append(n)
     if len(reached) != len(where["sea"]):
         found.append(f"known sea in pieces: {sorted(set(where['sea']) - reached)}")
-    for h in [*where["near"], *where["far"], *where["infirmary"]]:
+    for h in [*where["near"], *where["far"]]:
         if not reached.intersection(around[h]):
             found.append(f"hex {h} touches no known sea")
 
@@ -88,15 +89,11 @@ def problems(one: Scenario, size: str) -> list[str]:
             found.append(f"{region}: a pool of {sum(pool.values())} for {len(where[region])} hexes")
         for kind in KINDS:
             total[kind] += pool[kind]
-    for kind, mission in [("den", "dens"), ("village", "trust"), ("grove", "blooms")]:
+    for kind, mission in [("den", "dens"), ("village", "trust"), ("grove", "cures")]:
         if (total[kind] > 0) != (mission in one.missions):
             found.append(f"{total[kind]} hexes of {kind} with missions {one.missions}")
     if total["village"] not in (0, PEOPLES):
         found.append(f"{total['village']} villages for {PEOPLES} peoples")
-    if len(where["infirmary"]) != ("blooms" in one.missions):
-        found.append("the infirmary and the mission blooms go together")
-    if "dens" in one.missions and not one.raiders:
-        found.append("dens without raiders")
     if not set(one.missions) <= set(MISSIONS):
         found.append(f"unknown mission in {one.missions}")
 
@@ -109,6 +106,10 @@ def problems(one: Scenario, size: str) -> list[str]:
         taken = max(len(corners[c] & open_corners) for c in open_corners)
         if len(open_corners) <= taken * placed:
             found.append(f"{len(open_corners)} {name} corners are too few when each of {placed} buildings takes {taken}")
+    # A fever needs a place on every 7, and those of the start lie on coasts of the home land (R-VOY-115).
+    shores = [h for h in where["home"] if set(around[h]) & set(where["sea"])]
+    if "cures" in one.missions and len(shores) <= players:
+        found.append(f"{len(shores)} coasts are too few for the fevers")
     return found
 
 
@@ -134,11 +135,11 @@ def rows_of(rules: str, rule: str) -> dict[str, str]:
 def costs(rules: str) -> dict[str, dict[str, int]]:
     return {
         item: {r: int(n[1]) if (n := re.search(rf"(\d) {r}", cost)) else 0 for r in board.RESOURCES}
-        for item, cost in rows_of(rules, "R-VOY-2").items()
+        for item, cost in rows_of(rules, "R-VOY-102").items()
     }
 
 
-# Name of the constant -> row of R-VOY-3, and which of its values.
+# Name of the constant -> row of R-VOY-103, and which of its values.
 NUMBERS = {
     "roads": ("Roads, settlements, wharves, ships per player", 0),
     "settlements": ("Roads, settlements, wharves, ships per player", 1),
@@ -148,29 +149,27 @@ NUMBERS = {
     "holds_settlers": ("Holds that settlers, crew, a crate and a bloom take", 0),
     "holds_other": ("Holds that settlers, crew, a crate and a bloom take", 1),
     "crate_cards": ("Cards in a crate", 0),
-    "movement": ("Movement of a ship in a voyage", 0),
-    "wind_movement": ("Movement from a fair wind, and its price in silver", 0),
-    "wind_price": ("Movement from a fair wind, and its price in silver", 1),
-    "silver_start": ("Silver at the start", 0),
-    "silver_nothing": ("Silver for a roll that gives nothing", 0),
-    "silver_most": ("Most silver a player can hold", 0),
-    "card_price": ("Price of a card in silver, and most cards bought in a turn", 0),
-    "cards_most": ("Price of a card in silver, and most cards bought in a turn", 1),
-    "toll": ("Toll in silver", 0),
-    "rate": ("Rate of the supply", 0),
-    "chase_total": ("Total that drives off a raider, and its reward in silver", 0),
-    "chase_silver": ("Total that drives off a raider, and its reward in silver", 1),
-    "chart_silver": ("Silver for each land hex charted", 0),
-    "bloom_silver": ("Silver for each bloom delivered", 0),
-    "crates_most": ("Crates that one player can give to one village", 0),
+    "range": ("Range of an empty ship", 0),
+    "chart_range": ("Range that charting a hex takes", 0),
+    "rate_first": ("Rate of the supply with one wharf, and the best rate", 0),
+    "rate_best": ("Rate of the supply with one wharf, and the best rate", 1),
+    "garrison_most": ("Most crews in a den", 0),
+    "harvest": ("Cards for the favour of the Veluma", 0),
+    "blooms_first": ("Blooms in a grove when it is charted, and at most", 0),
+    "blooms_most": ("Blooms in a grove when it is charted, and at most", 1),
+    "fevers_small": ("Fevers at the start with 3 or 4 players, and with 5 or 6", 0),
+    "fevers_large": ("Fevers at the start with 3 or 4 players, and with 5 or 6", 1),
+    "fevers_most_small": ("Most fevers with 3 or 4 players, and with 5 or 6", 0),
+    "fevers_most_large": ("Most fevers with 3 or 4 players, and with 5 or 6", 1),
     "raiders_small": ("Raiders with 3 or 4 players, and with 5 or 6", 0),
     "raiders_large": ("Raiders with 3 or 4 players, and with 5 or 6", 1),
+    "hoard_full": ("Cards that are too many for a hoard", 0),
 }
 
 
 def numbers(rules: str) -> dict[str, int]:
-    rows = rows_of(rules, "R-VOY-3")
-    assert set(rows) == {row for row, _ in NUMBERS.values()}, "voyages.md: a row of R-VOY-3 that nobody reads, or none"
+    rows = rows_of(rules, "R-VOY-103")
+    assert set(rows) == {row for row, _ in NUMBERS.values()}, "voyages.md: a row of R-VOY-103 that nobody reads, or none"
     values = {name: int(rows[row].split(",")[at]) for name, (row, at) in NUMBERS.items()}
     base = json.loads((ROOT / "contracts" / "board.json").read_text())
     same = {"road": values["roads"], "settlement": values["settlements"], "city": values["wharves"]}
@@ -180,9 +179,12 @@ def numbers(rules: str) -> dict[str, int]:
 
 
 def milestones(rules: str) -> dict[str, list[int]]:
-    rows = {mission: [int(n) for n in steps.split("|")] for mission, steps in rows_of(rules, "R-VOY-50").items()}
-    assert list(rows) == MISSIONS and all(steps == sorted(set(steps)) for steps in rows.values()), "voyages.md: R-VOY-50"
-    return rows
+    """The steps that give a point, for the missions that count steps."""
+    rows = rows_of(rules, "R-VOY-150")
+    assert list(rows) == MISSIONS, "voyages.md: missions of R-VOY-150"
+    steps = {mission: [int(n) for n in re.findall(r"\d+", rows[mission].removeprefix("1 each at"))] for mission in IN_STEPS}
+    assert all(len(all_) > 1 and all_ == sorted(set(all_)) for all_ in steps.values()), "voyages.md: steps of R-VOY-150"
+    return steps
 
 
 # ---- Files
@@ -218,16 +220,16 @@ def as_blood(rules: str) -> str:
         "// Generated by tools/contracts from contracts/voyages.md. Do not edit.",
         "namespace engine",
         "",
-        "/// Numbers of R-VOY-3.",
+        "/// Numbers of R-VOY-103.",
         *(f"pub const VOYAGES_{name.upper()}: u8 = {value}" for name, value in numbers(rules).items() if name not in IN_BASE),
         "",
-        "/// Costs of R-VOY-2.",
+        "/// Costs of R-VOY-102.",
         *(f"pub const VOYAGES_COST_{item.upper()}: ResourceCounts = ResourceCounts {{ by: {[*cost.values(), 0, 0, 0]} }}" for item, cost in costs(rules).items() if item not in IN_BASE),
         "",
-        "/// Steps that give the first, second and third point (R-VOY-50). Indexed by `VoyagesMission.index()`.",
-        f"pub const VOYAGES_MILESTONES: [[u8; 3]; 4] = {list(milestones(rules).values())}",
+        "/// Steps of a mission that give a point each (R-VOY-150).",
+        *(f"pub const VOYAGES_{mission.upper()}_AT: [u8; {len(steps)}] = {steps}" for mission, steps in milestones(rules).items()),
         "",
-        "/// How many hexes of each kind a region has (R-VOY-80).",
+        "/// How many hexes of each kind a region has (R-VOY-170).",
         "@derive(Copy)",
         "pub struct VoyagesPool { pub sea: u8, pub land: u8, pub den: u8, pub village: u8, pub grove: u8 }",
         "",
@@ -246,7 +248,8 @@ def as_blood(rules: str) -> str:
 
     table("pub fn voyages_points_to_win(scenario: VoyagesScenario) -> u32 {", lambda one: one.points)
     table("pub fn voyages_has_raiders(scenario: VoyagesScenario) -> bool {", lambda one: str(one.raiders).lower())
-    table("/// Whether the scenario has each mission. Indexed by `VoyagesMission.index()`.\npub fn voyages_missions(scenario: VoyagesScenario) -> [bool; 4] {", lambda one: str([m in one.missions for m in MISSIONS]).lower())
+    for mission in MISSIONS:
+        table(f"pub fn voyages_has_{mission}(scenario: VoyagesScenario) -> bool {{", lambda one, mission=mission: str(mission in one.missions).lower())
     for size in FRAMES:
         table(f"pub fn voyages_map_{size}(scenario: VoyagesScenario) -> VoyagesMap {{", lambda one, size=size: one_map(one, size))
         around = [[n for n in h["neighbours"] if n is not None] for h in board.geometry(FRAMES[size])["hexes"]]

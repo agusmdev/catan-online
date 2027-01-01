@@ -235,7 +235,7 @@ def _check_view(
         _check_goods(replay, seq, viewer, view, at_stake)
     hidden = state.get("expansion", {}).get("hidden", [])
     for hex_, content in enumerate(hidden):
-        # Nobody ever learns what lies on a hex that no ship has charted (O-VOY-1).
+        # Nobody ever learns what lies on a hex that no ship has charted (O-VOY-101).
         if content and view["public"]["board"]["hexes"][hex_] != {"type": "uncharted"}:
             raise Leak(f"what lies on the uncharted hex {hex_}")
         at_stake["uncharted"] += content is not None
@@ -299,12 +299,13 @@ def _check_public(replay: Replay, seq: int, public: Any) -> None:
     for path, value in _walk(public):
         if isinstance(value, dict) and "victory_point" in value:
             raise Leak(f"development cards at {path}")
-        # Counts of each resource are only ever offers, proposals and exchange rates.
+        # Counts of each resource are only ever offers, proposals, exchange rates and
+        # what a raider holds, which lies in the open (O-VOY-102).
         if (
             isinstance(value, dict)
             and value.keys() >= set(RESOURCES)
             and not path.startswith(("phase.trade.", "supply"))
-            and not path.endswith(".rates")
+            and not path.endswith((".rates", ".hoard"))
         ):
             raise Leak(f"a hand of cards at {path}")
         if isinstance(value, list) and DEVELOPMENTS & {str(item) for item in value}:
@@ -325,14 +326,14 @@ def _check_events(
     before, after = replay.states[seq - 1], replay.states[seq]
     for event in events:
         match event["type"]:
-            case "expansion" if event["event"]["event"]["type"] == "hexes_charted":
+            case "expansion" if event["event"]["event"]["type"] == "hex_charted":
                 was, left = (s["expansion"]["hidden"] for s in (before, after))
-                for found in event["event"]["event"]["hexes"]:
-                    # Only what this very move charted (O-VOY-1).
-                    if left[found["hex"]] is not None or was[found["hex"]] is None:
-                        raise Leak(f"an event told of the hidden hex {found['hex']}")
-                    assert found["content"] == was[found["hex"]]
-                    at_stake["charted"] += 1
+                found = event["event"]["event"]
+                # Only what this very move charted (O-VOY-101).
+                if left[found["hex"]] is not None or was[found["hex"]] is None:
+                    raise Leak(f"an event told of the hidden hex {found['hex']}")
+                assert found["content"] == was[found["hex"]]
+                at_stake["charted"] += 1
             case "theft_seen":
                 if viewer not in (event["thief"], event["victim"]):
                     raise Leak(f"viewer {viewer} saw which card was stolen")

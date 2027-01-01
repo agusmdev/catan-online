@@ -1,0 +1,12 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "voyages",
+    "event": {
+      "type": "hex_charted",
+      "seat": 0,
+      "hex": 1,
+      "content": {"type": "village", "people": "oskani", "wants": "wool"}
+    }
+  }
+}

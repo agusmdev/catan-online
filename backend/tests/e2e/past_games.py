@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
 Json = Any
 
-_THEFTS_AT_SEA = ("move_raider", "raid")
+_THEFTS_AT_SEA = ("move_raider", "raid", "chase")
 # Ten whole games, which the tests of the engine and of the board replay too.
 RECORDED_GAMES = BACKEND_DIR.parent / "contracts" / "games"
 
@@ -213,7 +213,7 @@ def count_from_states(states: list[Json], moves: Sequence[tuple[Any, ...]]) -> J
             paid = _EXPANSION_COSTS.get(move["move"]["move"]["type"], {})
             for name, some in _by_purpose(move["move"]["move"], changes[seat], paid):
                 add(name, seat, some)
-            if move["move"]["move"]["type"] in _DEALS_OF_CARAVANAS:
+            if move["move"]["move"]["type"] in _DEALS_WITH_SUPPLY:
                 times[seat]["trade_supply"] += 1
             if move["move"]["move"]["type"] in _THEFTS_AT_SEA:
                 for other in seats:
@@ -280,7 +280,7 @@ def count_from_states(states: list[Json], moves: Sequence[tuple[Any, ...]]) -> J
 
 
 # Each is one trade with the supply, for coins or favours.
-_DEALS_OF_CARAVANAS = {"sell", "buy", "ask_favour", "buy_with_coins"}
+_DEALS_WITH_SUPPLY = {"sell", "buy", "ask_favour", "buy_with_coins", "ask_veluma"}
 
 # Cards that a move of an expansion pays while it may also bring some.
 _EXPANSION_COSTS = {"recruit": {"wool": 1, "wheat": 1}}
@@ -294,7 +294,7 @@ def _by_purpose(
     match move["type"]:
         case "take_gift" | "recruit" | "ride":
             return [("produced", got)]
-        case "ask_favour" | "buy_with_coins" | "buy" | "buy_card":
+        case "ask_favour" | "buy_with_coins" | "buy" | "ask_veluma":
             return [("trade_supply received", got)]
         case "sell":
             return [("trade_supply given", {move["resource"]: 1})]

@@ -10,7 +10,7 @@ pub fn corner_keeps_distance(buildings: [Option<Building>], corner: u8) -> bool 
 }
 
 /// Whether something can be built around the hex (O-EXP-6). Fog may hide the sea (R-MAR-53), and the sites of Voyages
-/// are not land (R-VOY-30).
+/// are not land (contracts/voyages.md section 2).
 pub fn HexContent.is_land(hex: HexContent) -> bool { hex is .Land { .. } || hex is .Desert || hex == .Fair }
 
 /// Whether there is land on at least one side. Only boards of expansions have sea (O-EXP-6).

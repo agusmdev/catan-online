@@ -43,7 +43,7 @@ const FOOT = 0.03
  * No line runs over a piece of its own kind, so a castle is one shape and not a heap of blocks. A road
  * and a house have different bits: the line of the house shows on the road that leads to it.
  */
-export const BIT = { house: 1, road: 2, rider: 4 }
+export const BIT = { house: 1, road: 2, rider: 4, crew: 8 }
 
 const known = new Map<string, { blocks: Block[]; bit: number }>()
 /** Before the first model of these nodes is asked for. */

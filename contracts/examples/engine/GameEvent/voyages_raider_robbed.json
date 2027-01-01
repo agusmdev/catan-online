@@ -1,0 +1,4 @@
+{
+  "type": "expansion",
+  "event": {"type": "voyages", "event": {"type": "raider_robbed", "raider": 0, "seat": 0, "resource": "ore"}}
+}

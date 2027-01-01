@@ -129,25 +129,25 @@ pub struct CaravanasVariants {
     pub harbour_guild: bool
 }
 
-/// The map, the missions and the goal of a game of Voyages (R-VOY-10).
+/// The map, the missions and the goal of a game of Voyages (R-VOY-110).
 @derive(Copy, Eq)
 pub enum VoyagesScenario {
     FirstLight
-    Watchfires
     MoonGardens
     FourHearths
+    Watchfires
     WholeHorizon
 }
 
 /// Every VoyagesScenario, in the order of the contract.
-pub const VOYAGES_SCENARIO_ALL: [VoyagesScenario; 5] = [.FirstLight, .Watchfires, .MoonGardens, .FourHearths, .WholeHorizon]
+pub const VOYAGES_SCENARIO_ALL: [VoyagesScenario; 5] = [.FirstLight, .MoonGardens, .FourHearths, .Watchfires, .WholeHorizon]
 
 pub fn VoyagesScenario.index(v: VoyagesScenario) -> u8 {
     match v {
         .FirstLight => 0
-        .Watchfires => 1
-        .MoonGardens => 2
-        .FourHearths => 3
+        .MoonGardens => 1
+        .FourHearths => 2
+        .Watchfires => 3
         .WholeHorizon => 4
     }
 }
@@ -192,10 +192,9 @@ pub enum HexContent {
     Fair
     Fog
     Uncharted
-    Den { terrain: ResourceTerrain, number: u8, strength: u8, crews: [u8; 6] }
+    Den { terrain: ResourceTerrain, number: u8, holder: Option<u8>, crews: u8 }
     Village { people: VoyagesPeople, wants: Resource }
     Grove { blooms: u8 }
-    Infirmary
 }
 
 /// A terrain that produces (R-COMP-3).
@@ -221,7 +220,7 @@ pub fn ResourceTerrain.index(v: ResourceTerrain) -> u8 {
     }
 }
 
-/// One of the four peoples of the islands (R-VOY-60).
+/// One of the four peoples of the islands (R-VOY-156).
 @derive(Copy, Eq)
 pub enum VoyagesPeople {
     Nerevi
@@ -467,18 +466,8 @@ pub struct CaravanasGiftOwed {
 /// What a game of Voyages waits for, beyond the phases of the base game.
 @derive(Eq)
 pub enum VoyagesPhase {
-    MoveRaider { dice: [u8; 2] }
-    Raid { dice: [u8; 2], targets: Vec<u8> }
-    Voyage { dice: [u8; 2], ships: Vec<VoyagesSailing> }
-}
-
-/// What a ship can still do in this voyage.
-@derive(Copy, Eq)
-pub struct VoyagesSailing {
-    pub movement: u8
-    pub fair_wind: bool
-    pub chased: bool
-    pub stopped: bool
+    Trouble { dice: [u8; 2] }
+    Raid { dice: [u8; 2], raider: u8, targets: Vec<u8> }
 }
 
 /// The part of the state that belongs to the expansion.
@@ -599,18 +588,18 @@ pub struct CaravanasOrder {
 pub struct VoyagesGame {
     pub scenario: VoyagesScenario
     pub players: Vec<VoyagesPlayer>
-    pub banners: VoyagesBanners
-    pub raiders: Vec<Option<u8>>
-    pub cards_bought: u8
+    pub raiders: Vec<VoyagesRaider>
+    pub fevers: Vec<u8>
 }
 
 /// What a player has in Voyages.
 @derive(Eq)
 pub struct VoyagesPlayer {
-    pub silver: u8
     pub ships: Vec<VoyagesShip>
-    pub steps: VoyagesSteps
+    pub charts: u8
+    pub cures: u8
     pub crates: VoyagesCrates
+    pub favours: VoyagesFavours
 }
 
 /// A ship.
@@ -618,9 +607,10 @@ pub struct VoyagesPlayer {
 pub struct VoyagesShip {
     pub hex: u8
     pub cargo: Vec<VoyagesCargo>
+    pub sailed: u8
 }
 
-/// What a ship carries (R-VOY-3).
+/// What a ship carries (R-VOY-103).
 @derive(Copy, Eq)
 pub enum VoyagesCargo {
     Settlers
@@ -629,17 +619,20 @@ pub enum VoyagesCargo {
     Bloom
 }
 
-/// Steps in each mission (R-VOY-50). Indexed by `VoyagesMission.index()`.
-@derive(Copy, Eq)
-pub struct VoyagesSteps { pub by: [u8; 4] }
-
 /// Crates given to each people. Indexed by `VoyagesPeople.index()`.
 @derive(Copy, Eq)
 pub struct VoyagesCrates { pub by: [u8; 4] }
 
-/// Who has the banner of each mission, or null (R-VOY-51). Indexed by `VoyagesMission.index()`.
+/// Which peoples owe the player a favour (R-VOY-158): 0 for none, 1 for one that can be used, and 2 for one earned in this part of the turn (R-VOY-159). Indexed by `VoyagesPeople.index()`.
 @derive(Copy, Eq)
-pub struct VoyagesBanners { pub by: [Option<u8>; 4] }
+pub struct VoyagesFavours { pub by: [u8; 4] }
+
+/// A raider.
+@derive(Copy, Eq)
+pub struct VoyagesRaider {
+    pub hex: Option<u8>
+    pub hoard: ResourceCounts
+}
 
 /// What Murallas adds to the state.
 @derive(Eq)
@@ -903,21 +896,25 @@ pub enum VoyagesMove {
     BuildShip { hex: u8 }
     Load { ship: u8, cargo: VoyagesGoods }
     ThrowAway { ship: u8, cargo: VoyagesCargo }
-    BuyCard { resource: Resource }
-    SetSail
     Sail { ship: u8, hex: u8 }
-    FairWind { ship: u8 }
+    Chart { ship: u8, hex: u8 }
     Found { ship: u8, corner: u8 }
+    Storm { hex: u8 }
     LandCrew { ship: u8, hex: u8 }
     GiveCrate { ship: u8, hex: u8 }
     PickBloom { ship: u8, hex: u8 }
-    DeliverBloom { ship: u8 }
+    Cure { ship: u8, hex: u8 }
     Chase { ship: u8, raider: u8 }
+    AskNerevi { ship: u8 }
+    AskOskani { ship: u8, resource: Resource }
+    AskVeluma { resource: Resource }
+    AskTirrun { hex: u8 }
     MoveRaider { raider: u8, hex: u8 }
+    BringFever { hex: u8 }
     Raid { seat: u8 }
 }
 
-/// What a player can load at a wharf (R-VOY-35).
+/// What a player can load at a building of theirs (R-VOY-135).
 @derive(Copy, Eq)
 pub enum VoyagesGoods {
     Settlers
@@ -1220,23 +1217,23 @@ pub struct CaravanasSeatCount {
 pub enum VoyagesEvent {
     WharfBuilt { seat: u8, corner: u8, source: VoyagesSource }
     ShipBuilt { seat: u8, ship: u8, hex: u8, source: VoyagesSource }
-    SilverPaid { paid: Vec<VoyagesSilver> }
-    CardBought { seat: u8, resource: Resource }
     Loaded { seat: u8, ship: u8, cargo: VoyagesGoods }
     ThrownAway { seat: u8, ship: u8, cargo: VoyagesCargo }
-    SailSet { seat: u8 }
-    Sailed { seat: u8, ship: u8, way: Vec<u8>, toll: u8 }
-    HexesCharted { seat: u8, ship: u8, hexes: Vec<VoyagesCharted>, silver: u8 }
-    WindBought { seat: u8, ship: u8 }
+    Sailed { seat: u8, ship: u8, way: Vec<u8> }
+    HexCharted { seat: u8, hex: u8, content: HexContent }
     Founded { seat: u8, ship: u8, corner: u8 }
+    DenStormed { seat: u8, hex: u8, loser: Option<u8>, spent: u8, crews: u8 }
     CrewLanded { seat: u8, ship: u8, hex: u8 }
-    DenFell { seat: u8, hex: u8, winners: Vec<VoyagesStepsWon> }
-    CrateGiven { seat: u8, ship: u8, hex: u8, people: VoyagesPeople, befriended: bool }
+    CrateGiven { seat: u8, ship: u8, hex: u8, people: VoyagesPeople, is_first: bool, wants: Resource }
+    FavourUsed { seat: u8, people: VoyagesPeople, ship: Option<u8>, cards: ResourceCounts }
     BloomPicked { seat: u8, ship: u8, hex: u8 }
-    BloomDelivered { seat: u8, ship: u8, silver: u8 }
+    BloomsOpened { hexes: Vec<u8> }
+    Cured { seat: u8, ship: u8, hex: u8, steps: u8 }
     RaiderMoved { seat: u8, raider: u8, origin: Option<u8>, hex: u8 }
-    RaiderChased { seat: u8, ship: u8, raider: u8, die: u8, total: u8, driven_off: bool, silver: u8 }
-    BannerTaken { seat: u8, mission: VoyagesMission }
+    RaiderRobbed { raider: u8, seat: u8, resource: Resource }
+    HoardBuried { raider: u8, hoard: ResourceCounts }
+    RaiderChased { seat: u8, ship: u8, raider: u8, hoard: ResourceCounts }
+    FeverCame { seat: u8, hex: u8, ended: Option<u8> }
 }
 
 /// Where a piece comes from: free in setup, or bought.
@@ -1253,48 +1250,6 @@ pub fn VoyagesSource.index(v: VoyagesSource) -> u8 {
     match v {
         .Setup => 0
         .Purchase => 1
-    }
-}
-
-/// Silver that a player got.
-@derive(Copy, Eq)
-pub struct VoyagesSilver {
-    pub seat: u8
-    pub silver: u8
-}
-
-/// One hex that was turned over.
-@derive(Copy, Eq)
-pub struct VoyagesCharted {
-    pub hex: u8
-    pub content: HexContent
-}
-
-/// Steps that a player won at a den.
-@derive(Copy, Eq)
-pub struct VoyagesStepsWon {
-    pub seat: u8
-    pub steps: u8
-}
-
-/// A mission (R-VOY-50).
-@derive(Copy, Eq)
-pub enum VoyagesMission {
-    Charts
-    Dens
-    Blooms
-    Trust
-}
-
-/// Every VoyagesMission, in the order of the contract.
-pub const VOYAGES_MISSION_ALL: [VoyagesMission; 4] = [.Charts, .Dens, .Blooms, .Trust]
-
-pub fn VoyagesMission.index(v: VoyagesMission) -> u8 {
-    match v {
-        .Charts => 0
-        .Dens => 1
-        .Blooms => 2
-        .Trust => 3
     }
 }
 

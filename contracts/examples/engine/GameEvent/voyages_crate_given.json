@@ -2,6 +2,14 @@
   "type": "expansion",
   "event": {
     "type": "voyages",
-    "event": {"type": "crate_given", "seat": 2, "ship": 0, "hex": 4, "people": "oskani", "befriended": true}
+    "event": {
+      "type": "crate_given",
+      "seat": 1,
+      "ship": 0,
+      "hex": 1,
+      "people": "oskani",
+      "is_first": true,
+      "wants": "wheat"
+    }
   }
 }

@@ -37,12 +37,12 @@ The awards are in `murallas.py`, the icons in `murallas_icons.py`. The signs tha
 
 ## Aguas sin nombre
 
-The crests are in `voyages.py`, the icons in `voyages_icons.py`.
+The crests are in `voyages.py`, the icons in `voyages_icons.py`. Look at the icons with `uv run --script assets/src/voyages/proof_icons.py`.
 
 | Names | What |
 |---|---|
 | `voyages/people-<nerevi, oskani, veluma, tirrun>` | The crests of the four peoples, all invented, from 32 px up. Below that, use the icon of the same name |
-| `icons/voyages/<name>` | `silver ship wharf settlers crew crate bloom raider den village grove infirmary uncharted banner set-sail fair-wind mission-charts mission-dens mission-blooms mission-trust nerevi oskani veluma tirrun`. They have a sheet of their own, `icons/voyages.svg`; in the app `iconUrl('voyages/silver')` |
+| `icons/voyages/<name>` | `ship wharf settlers crew crate bloom raider den village grove uncharted fever hoard sail range storm cure favour mission-charts mission-dens mission-cures mission-trust nerevi oskani veluma tirrun`. They have a sheet of their own, `icons/voyages.svg`; in the app `iconUrl('voyages/ship')`. `range` is a pair of dividers on a chart, and `favour` a token broken in two: the people keep the other half |
 
 ## Caravanas y Fronteras
 

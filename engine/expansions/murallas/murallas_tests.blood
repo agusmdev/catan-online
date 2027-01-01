@@ -320,7 +320,7 @@ test "INV-M2, INV-M3, INV-M4 and INV-M5: impossible states and views are refused
     for banner in [[13u8, 1, 1], [0, 1, 1], [18, 0, 1], [19, 1, 1], [18, 4, 1], [2, 1, 1]] {
         assert murallas_test_refused(state, |mut mine| mine.banners.push(MurallasBanner { hex: banner[0], seat: banner[1], rank: banner[2] }))
     }
-    assert !state_is_sound(State { phase: .Expansion { turn: fixture_turn(), phase: .Voyages(.Voyage { dice: [1, 2], ships: [] }) }, ..state.clone() })
+    assert !state_is_sound(State { phase: .Expansion { turn: fixture_turn(), phase: .Voyages(.Trouble { dice: [1, 2] }) }, ..state.clone() })
 }
 
 test "INV-M1 to INV-M6: every state of whole games is sound, and what it hides is only the goods of others" {

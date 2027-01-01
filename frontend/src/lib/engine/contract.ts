@@ -113,7 +113,7 @@ export type PlayableCard = (typeof PLAYABLE_CARD_VALUES)[number]
 export const AWARD_VALUES = ['longest_road', 'largest_army'] as const
 export type Award = (typeof AWARD_VALUES)[number]
 
-/** A building (rules.md section 2). Only Voyages has the wharf, in place of the city (R-VOY-1). */
+/** A building (rules.md section 2). Only Voyages has the wharf, in place of the city (R-VOY-101). */
 export const PIECE_VALUES = ['settlement', 'city', 'wharf'] as const
 export type Piece = (typeof PIECE_VALUES)[number]
 
@@ -1739,28 +1739,24 @@ export interface CaravanasEvents {
   event: CaravanasEvent
 }
 
-/** The map, the missions and the goal of a game of Voyages (R-VOY-10). */
+/** The map, the missions and the goal of a game of Voyages (R-VOY-110). */
 export const VOYAGES_SCENARIO_VALUES = [
   'first_light',
-  'watchfires',
   'moon_gardens',
   'four_hearths',
+  'watchfires',
   'whole_horizon',
 ] as const
 export type VoyagesScenario = (typeof VOYAGES_SCENARIO_VALUES)[number]
 
-/** A mission (R-VOY-50). */
-export const VOYAGES_MISSION_VALUES = ['charts', 'dens', 'blooms', 'trust'] as const
-export type VoyagesMission = (typeof VOYAGES_MISSION_VALUES)[number]
-
-/** One of the four peoples of the islands (R-VOY-60). */
+/** One of the four peoples of the islands (R-VOY-156). */
 export const VOYAGES_PEOPLE_VALUES = ['nerevi', 'oskani', 'veluma', 'tirrun'] as const
 export type VoyagesPeople = (typeof VOYAGES_PEOPLE_VALUES)[number]
 
 /** The game is played with Voyages. */
 export interface VoyagesChoice {
   type: 'voyages'
-  /** R-VOY-10. */
+  /** R-VOY-110. */
   scenario: VoyagesScenario
 }
 
@@ -1817,45 +1813,40 @@ export interface FogHex {
 }
 
 /**
- * A hex nobody has seen. What lies there is known to the server alone (O-VOY-1). Only Voyages
+ * A hex nobody has seen. What lies there is known to the server alone (O-VOY-101). Only Voyages
  * has it.
  */
 export interface UnchartedHex {
   type: 'uncharted'
 }
 
-/** A den of raiders (R-VOY-55). Only Voyages has it. */
+/** A den, which somebody holds or nobody (R-VOY-152). Only Voyages has it. */
 export interface DenHex {
   type: 'den'
-  /** Its terrain once it falls. */
+  /** What it gives its holder. */
   terrain: ResourceTerrain
-  /** Its disc once it falls. */
+  /** Its disc. */
   number: DiscNumber
-  /** Crews that make it fall (R-VOY-57). */
-  strength: number
-  /** Crews there, indexed by seat (R-VOY-56). Seats that are not in the game have 0. */
-  crews: number[]
+  /** Whose crews are there, or null while they are of nobody. */
+  holder: Seat | null
+  /** The garrison. */
+  crews: number
 }
 
-/** A village of one of the peoples (R-VOY-60). Only Voyages has it. */
+/** A village of one of the peoples (R-VOY-156). Only Voyages has it. */
 export interface VillageHex {
   type: 'village'
   /** Who lives there. */
   people: VoyagesPeople
-  /** What it asks for (R-VOY-61). */
+  /** What it wishes for now (R-VOY-157). */
   wants: Resource
 }
 
-/** A garden of moonblooms (R-VOY-70). Only Voyages has it. */
+/** A garden of moonblooms (R-VOY-160). Only Voyages has it. */
 export interface GroveHex {
   type: 'grove'
-  /** Blooms left. */
+  /** Blooms open now. */
   blooms: number
-}
-
-/** Where moonblooms are delivered (R-VOY-72). Only Voyages has it. */
-export interface InfirmaryHex {
-  type: 'infirmary'
 }
 
 /** What lies on one hex. */
@@ -1869,7 +1860,6 @@ export type HexContent =
   | DenHex
   | VillageHex
   | GroveHex
-  | InfirmaryHex
 
 /** 3 cards of any one resource for 1 (R-TRADE-9). */
 export interface ThreeToOnePort {
@@ -2089,51 +2079,29 @@ export interface MareasPhases {
   phase: MareasPhase
 }
 
-/** After a 7 the active player moves a raider (R-VOY-25). */
-export interface VoyagesPhaseMoveRaider {
-  type: 'move_raider'
+/** After a 7 the active player moves a raider or brings a fever (R-VOY-125). */
+export interface VoyagesPhaseTrouble {
+  type: 'trouble'
   /** The roll of this turn. */
   dice: Dice
 }
 
-/** The active player chooses whom the raider robs (R-VOY-27). */
+/** The active player chooses whom the raider robs (R-VOY-127). */
 export interface VoyagesPhaseRaid {
   type: 'raid'
   /** The roll of this turn. */
   dice: Dice
+  /** Which raider. */
+  raider: number
   /** The opponents to choose from, ascending. */
   targets: Seat[]
-}
-
-/** What a ship can still do in this voyage. */
-export interface VoyagesSailing {
-  /** Movement left (R-VOY-40). */
-  movement: number
-  /** Whether it had a fair wind (R-VOY-44). */
-  fair_wind: boolean
-  /** Whether it chased a raider (R-VOY-47). */
-  chased: boolean
-  /**
-   * Whether it charted something or failed in a chase, so that it cannot sail on (R-VOY-43,
-   * R-VOY-47).
-   */
-  stopped: boolean
-}
-
-/** The active player's ships sail (R-VOY-40). */
-export interface VoyagesPhaseVoyage {
-  type: 'voyage'
-  /** The roll of this turn. */
-  dice: Dice
-  /** One for each ship of the active player. */
-  ships: VoyagesSailing[]
 }
 
 /**
  * What a game of Voyages waits for, beyond the phases of the base game. The active player acts
  * in all of them.
  */
-export type VoyagesPhase = VoyagesPhaseMoveRaider | VoyagesPhaseRaid | VoyagesPhaseVoyage
+export type VoyagesPhase = VoyagesPhaseTrouble | VoyagesPhaseRaid
 
 /** A phase of Voyages. */
 export interface VoyagesPhases {
@@ -2467,10 +2435,10 @@ export interface CargoBloom {
   type: 'bloom'
 }
 
-/** What a ship carries (R-VOY-3). */
+/** What a ship carries (R-VOY-103). */
 export type VoyagesCargo = CargoSettlers | CargoCrew | CargoCrate | CargoBloom
 
-/** What a player can load at a wharf (R-VOY-35). */
+/** What a player can load at a building of theirs (R-VOY-135). */
 export type VoyagesGoods = CargoSettlers | CargoCrew | CargoCrate
 
 /** A ship. Its number is its place in the list of its owner. */
@@ -2479,21 +2447,11 @@ export interface VoyagesShip {
   hex: Hex
   /** In the order in which it came on board. */
   cargo: VoyagesCargo[]
+  /** What it has used of its range since this part of a turn began (R-VOY-140, R-VOY-122). */
+  sailed: number
 }
 
-/** Steps in each mission (R-VOY-50). */
-export interface VoyagesSteps {
-  /** Steps in `charts`. */
-  charts: number
-  /** Steps in `dens`. */
-  dens: number
-  /** Steps in `blooms`. */
-  blooms: number
-  /** Steps in `trust`. */
-  trust: number
-}
-
-/** Crates given to each people. One or more makes the player their friend (R-VOY-63). */
+/** Crates given to each people. The first one is worth a point (R-VOY-150). */
 export interface VoyagesCrates {
   /** Given to the Nerevi. */
   nerevi: number
@@ -2505,47 +2463,56 @@ export interface VoyagesCrates {
   tirrun: number
 }
 
-/** Who has the banner of each mission, or null (R-VOY-51). */
-export interface VoyagesBanners {
-  /** Its holder. */
-  charts: Seat | null
-  /** Its holder. */
-  dens: Seat | null
-  /** Its holder. */
-  blooms: Seat | null
-  /** Its holder. */
-  trust: Seat | null
+/**
+ * Which peoples owe the player a favour (R-VOY-158): 0 for none, 1 for one that can be used, and
+ * 2 for one earned in this part of the turn (R-VOY-159).
+ */
+export interface VoyagesFavours {
+  /** Of the Nerevi. */
+  nerevi: number
+  /** Of the Oskani. */
+  oskani: number
+  /** Of the Veluma. */
+  veluma: number
+  /** Of the Tirrun. */
+  tirrun: number
 }
 
-/** What a player has in Voyages. All of it is public (O-VOY-2). */
+/** What a player has in Voyages. All of it is public (O-VOY-102). */
 export interface VoyagesPlayer {
-  /** R-VOY-3. */
-  silver: number
   /** In the order in which they were built. */
   ships: VoyagesShip[]
-  steps: VoyagesSteps
+  /** Hexes that the player charted (R-VOY-151). */
+  charts: number
+  /** Steps for hexes that the player cured (R-VOY-161). */
+  cures: number
   crates: VoyagesCrates
+  favours: VoyagesFavours
+}
+
+/** A raider. It belongs to nobody. */
+export interface VoyagesRaider {
+  /** Where it is, or null while it hides (R-VOY-115). */
+  hex: Hex | null
+  /** The cards that it took (R-VOY-127). */
+  hoard: ResourceCounts
 }
 
 /** What Voyages adds to a game and everyone sees. */
 export interface VoyagesGame {
-  /** R-VOY-10. */
+  /** R-VOY-110. */
   scenario: VoyagesScenario
   /** Indexed by seat. */
   players: VoyagesPlayer[]
-  banners: VoyagesBanners
-  /**
-   * Where each raider is, or null while it hides (R-VOY-15). Empty in a scenario without
-   * raiders.
-   */
-  raiders: (Hex | null)[]
-  /** Cards that the active player bought with silver in this turn (R-VOY-37). */
-  cards_bought: number
+  /** Empty in a scenario without raiders. */
+  raiders: VoyagesRaider[]
+  /** Land hexes with a fever, the oldest first (R-VOY-128). */
+  fevers: Hex[]
 }
 
 /**
  * What lies on the uncharted hexes: indexed by hex number, and null for the others. Hidden from
- * everyone (O-VOY-1). Audience: `server`.
+ * everyone (O-VOY-101). Audience: `server`.
  */
 export type VoyagesHidden = (HexContent | null)[]
 
@@ -3021,28 +2988,28 @@ export interface MareasMoves {
   move: MareasMove
 }
 
-/** Setup, round 1: the first ship (R-VOY-13). */
+/** Setup, round 2: the first ship (R-VOY-114). */
 export interface VoyagesMovePlaceShip {
   type: 'place_ship'
   /** Where. */
   hex: Hex
 }
 
-/** Turn an own settlement into a wharf (R-VOY-32). */
+/** Turn an own settlement into a wharf (R-VOY-132). */
 export interface VoyagesMoveBuildWharf {
   type: 'build_wharf'
   /** Where. */
   corner: Corner
 }
 
-/** Build a ship (R-VOY-33). */
+/** Build a ship (R-VOY-133). */
 export interface VoyagesMoveBuildShip {
   type: 'build_ship'
   /** Where. */
   hex: Hex
 }
 
-/** Pay for cargo and load it (R-VOY-35). */
+/** Pay for cargo and load it (R-VOY-135). */
 export interface VoyagesMoveLoad {
   type: 'load'
   /** Number of the ship among those of the player. */
@@ -3051,7 +3018,7 @@ export interface VoyagesMoveLoad {
   cargo: VoyagesGoods
 }
 
-/** Throw cargo away (R-VOY-36). */
+/** Throw cargo away (R-VOY-136). */
 export interface VoyagesMoveThrowAway {
   type: 'throw_away'
   /** Number of the ship among those of the player. */
@@ -3060,19 +3027,7 @@ export interface VoyagesMoveThrowAway {
   cargo: VoyagesCargo
 }
 
-/** Buy a card with silver (R-VOY-37). */
-export interface VoyagesMoveBuyCard {
-  type: 'buy_card'
-  /** Which. */
-  resource: Resource
-}
-
-/** End building and start the voyage (R-VOY-20). */
-export interface VoyagesMoveSetSail {
-  type: 'set_sail'
-}
-
-/** Sail to a hex by a shortest way (R-VOY-41). */
+/** Sail to a hex by a shortest way (R-VOY-141). */
 export interface VoyagesMoveSail {
   type: 'sail'
   /** Number of the ship among those of the player. */
@@ -3081,14 +3036,16 @@ export interface VoyagesMoveSail {
   hex: Hex
 }
 
-/** Buy movement with silver (R-VOY-44). */
-export interface VoyagesMoveFairWind {
-  type: 'fair_wind'
+/** Turn over an uncharted hex beside a ship (R-VOY-143). */
+export interface VoyagesMoveChart {
+  type: 'chart'
   /** Number of the ship among those of the player. */
   ship: number
+  /** Which. */
+  hex: Hex
 }
 
-/** Found a settlement with settlers (R-VOY-46). */
+/** Found a settlement with settlers (R-VOY-144). */
 export interface VoyagesMoveFound {
   type: 'found'
   /** Number of the ship among those of the player. */
@@ -3097,7 +3054,14 @@ export interface VoyagesMoveFound {
   corner: Corner
 }
 
-/** Land a crew at a den (R-VOY-56). */
+/** Storm a den with every ship next to it (R-VOY-153). */
+export interface VoyagesMoveStorm {
+  type: 'storm'
+  /** The den. */
+  hex: Hex
+}
+
+/** Land one more crew at an own den (R-VOY-154). */
 export interface VoyagesMoveLandCrew {
   type: 'land_crew'
   /** Number of the ship among those of the player. */
@@ -3106,7 +3070,7 @@ export interface VoyagesMoveLandCrew {
   hex: Hex
 }
 
-/** Give a village the crate it asks for (R-VOY-62). */
+/** Give a village the crate that it wishes for (R-VOY-158). */
 export interface VoyagesMoveGiveCrate {
   type: 'give_crate'
   /** Number of the ship among those of the player. */
@@ -3115,7 +3079,7 @@ export interface VoyagesMoveGiveCrate {
   hex: Hex
 }
 
-/** Pick a moonbloom (R-VOY-71). */
+/** Pick a moonbloom (R-VOY-160). */
 export interface VoyagesMovePickBloom {
   type: 'pick_bloom'
   /** Number of the ship among those of the player. */
@@ -3124,14 +3088,16 @@ export interface VoyagesMovePickBloom {
   hex: Hex
 }
 
-/** Deliver a moonbloom to the infirmary (R-VOY-72). */
-export interface VoyagesMoveDeliverBloom {
-  type: 'deliver_bloom'
+/** Cure a hex with a moonbloom (R-VOY-161). */
+export interface VoyagesMoveCure {
+  type: 'cure'
   /** Number of the ship among those of the player. */
   ship: number
+  /** The hex with the fever. */
+  hex: Hex
 }
 
-/** Chase a raider (R-VOY-47). */
+/** Drive off a raider with a crew (R-VOY-145). */
 export interface VoyagesMoveChase {
   type: 'chase'
   /** Number of the ship among those of the player. */
@@ -3140,7 +3106,37 @@ export interface VoyagesMoveChase {
   raider: number
 }
 
-/** Move a raider after a 7 (R-VOY-26). */
+/** Favour of the Nerevi: a ship can sail anew (R-VOY-159). */
+export interface VoyagesMoveAskNerevi {
+  type: 'ask_nerevi'
+  /** Number of the ship among those of the player. */
+  ship: number
+}
+
+/** Favour of the Oskani: a crate comes on board (R-VOY-159). */
+export interface VoyagesMoveAskOskani {
+  type: 'ask_oskani'
+  /** Number of the ship among those of the player. */
+  ship: number
+  /** What is in it. */
+  resource: Resource
+}
+
+/** Favour of the Veluma: cards of the supply (R-VOY-159). */
+export interface VoyagesMoveAskVeluma {
+  type: 'ask_veluma'
+  /** Which. */
+  resource: Resource
+}
+
+/** Favour of the Tirrun: chart a hex from afar (R-VOY-159). */
+export interface VoyagesMoveAskTirrun {
+  type: 'ask_tirrun'
+  /** Which. */
+  hex: Hex
+}
+
+/** Trouble: move a raider (R-VOY-126). */
 export interface VoyagesMoveMoveRaider {
   type: 'move_raider'
   /** Which raider. */
@@ -3149,7 +3145,14 @@ export interface VoyagesMoveMoveRaider {
   hex: Hex
 }
 
-/** Choose whom the raider robs (R-VOY-27). */
+/** Trouble: bring a fever (R-VOY-128). */
+export interface VoyagesMoveBringFever {
+  type: 'bring_fever'
+  /** The land hex. */
+  hex: Hex
+}
+
+/** Choose whom the raider robs (R-VOY-127). */
 export interface VoyagesMoveRaid {
   type: 'raid'
   /** Whom. */
@@ -3163,17 +3166,21 @@ export type VoyagesMove =
   | VoyagesMoveBuildShip
   | VoyagesMoveLoad
   | VoyagesMoveThrowAway
-  | VoyagesMoveBuyCard
-  | VoyagesMoveSetSail
   | VoyagesMoveSail
-  | VoyagesMoveFairWind
+  | VoyagesMoveChart
   | VoyagesMoveFound
+  | VoyagesMoveStorm
   | VoyagesMoveLandCrew
   | VoyagesMoveGiveCrate
   | VoyagesMovePickBloom
-  | VoyagesMoveDeliverBloom
+  | VoyagesMoveCure
   | VoyagesMoveChase
+  | VoyagesMoveAskNerevi
+  | VoyagesMoveAskOskani
+  | VoyagesMoveAskVeluma
+  | VoyagesMoveAskTirrun
   | VoyagesMoveMoveRaider
+  | VoyagesMoveBringFever
   | VoyagesMoveRaid
 
 /** A move of Voyages. */
@@ -3287,7 +3294,7 @@ export interface EventResourcesProduced {
   type: 'resources_produced'
   /**
    * Hexes that produce: those with the number and no robber, ascending. At most 2, or 3 on the
-   * large board (R-BIG-2). The maps of Voyages have up to 6 with one number (R-VOY-11).
+   * large board (R-BIG-2). The maps of Voyages have up to 6 with one number (R-VOY-111).
    */
   hexes: Hex[]
   /** Cards actually received, ascending by seat; players who receive nothing are not listed. */
@@ -3686,30 +3693,6 @@ export interface MareasEvents {
 export const VOYAGES_SOURCE_VALUES = ['setup', 'purchase'] as const
 export type VoyagesSource = (typeof VOYAGES_SOURCE_VALUES)[number]
 
-/** One hex that was turned over. */
-export interface VoyagesCharted {
-  /** Which. */
-  hex: Hex
-  /** What lies there. */
-  content: HexContent
-}
-
-/** Steps that a player won at a den. */
-export interface VoyagesStepsWon {
-  /** Who. */
-  seat: Seat
-  /** How many (R-VOY-57). */
-  steps: number
-}
-
-/** Silver that a player got. */
-export interface VoyagesSilver {
-  /** Who. */
-  seat: Seat
-  /** How much. */
-  silver: number
-}
-
 /** A wharf was built, or placed in setup. Audience: `everyone`. */
 export interface VoyagesEventWharfBuilt {
   type: 'wharf_built'
@@ -3734,22 +3717,6 @@ export interface VoyagesEventShipBuilt {
   source: VoyagesSource
 }
 
-/** A roll gave these players nothing, so they got silver (R-VOY-24). Audience: `everyone`. */
-export interface VoyagesEventSilverPaid {
-  type: 'silver_paid'
-  /** Ascending by seat. */
-  paid: VoyagesSilver[]
-}
-
-/** A card was bought with silver. Audience: `everyone`. */
-export interface VoyagesEventCardBought {
-  type: 'card_bought'
-  /** Who. */
-  seat: Seat
-  /** Which. */
-  resource: Resource
-}
-
 /** Cargo was paid for and loaded. Audience: `everyone`. */
 export interface VoyagesEventLoaded {
   type: 'loaded'
@@ -3772,13 +3739,6 @@ export interface VoyagesEventThrownAway {
   cargo: VoyagesCargo
 }
 
-/** The voyage began. Audience: `everyone`. */
-export interface VoyagesEventSailSet {
-  type: 'sail_set'
-  /** Who. */
-  seat: Seat
-}
-
 /** A ship sailed. Audience: `everyone`. */
 export interface VoyagesEventSailed {
   type: 'sailed'
@@ -3788,30 +3748,17 @@ export interface VoyagesEventSailed {
   ship: number
   /** Every hex from the first to the last. */
   way: Hex[]
-  /** Silver paid to a raider (R-VOY-45). */
-  toll: number
 }
 
-/** A ship charted hexes (R-VOY-43). Audience: `everyone`. */
-export interface VoyagesEventHexesCharted {
-  type: 'hexes_charted'
+/** A hex was charted (R-VOY-143, R-VOY-159). Audience: `everyone`. */
+export interface VoyagesEventHexCharted {
+  type: 'hex_charted'
   /** Who. */
   seat: Seat
-  /** Number of the ship among those of the player. */
-  ship: number
-  /** In ascending order. */
-  hexes: VoyagesCharted[]
-  /** Silver won. */
-  silver: number
-}
-
-/** A ship got a fair wind. Audience: `everyone`. */
-export interface VoyagesEventWindBought {
-  type: 'wind_bought'
-  /** Who. */
-  seat: Seat
-  /** Number of the ship among those of the player. */
-  ship: number
+  /** Which. */
+  hex: Hex
+  /** What lies there. */
+  content: HexContent
 }
 
 /** Settlers founded a settlement. Audience: `everyone`. */
@@ -3825,7 +3772,22 @@ export interface VoyagesEventFounded {
   corner: Corner
 }
 
-/** A crew landed at a den. Audience: `everyone`. */
+/** A den changed hands (R-VOY-153). Audience: `everyone`. */
+export interface VoyagesEventDenStormed {
+  type: 'den_stormed'
+  /** Who. */
+  seat: Seat
+  /** The den. */
+  hex: Hex
+  /** Who held it, or null for nobody. */
+  loser: Seat | null
+  /** Crews that the attack used up. */
+  spent: number
+  /** The new garrison. */
+  crews: number
+}
+
+/** A crew joined a garrison. Audience: `everyone`. */
 export interface VoyagesEventCrewLanded {
   type: 'crew_landed'
   /** Who. */
@@ -3836,18 +3798,7 @@ export interface VoyagesEventCrewLanded {
   hex: Hex
 }
 
-/** A den fell (R-VOY-57). Audience: `everyone`. */
-export interface VoyagesEventDenFell {
-  type: 'den_fell'
-  /** Who. */
-  seat: Seat
-  /** Where. */
-  hex: Hex
-  /** Ascending by seat. */
-  winners: VoyagesStepsWon[]
-}
-
-/** A village got a crate. Audience: `everyone`. */
+/** A village got a crate, and owes a favour. Audience: `everyone`. */
 export interface VoyagesEventCrateGiven {
   type: 'crate_given'
   /** Who. */
@@ -3858,8 +3809,23 @@ export interface VoyagesEventCrateGiven {
   hex: Hex
   /** Whose. */
   people: VoyagesPeople
-  /** Whether it was the first one, which makes them friends (R-VOY-63). */
-  befriended: boolean
+  /** Whether it is the first one of this player for them, which is worth a point. */
+  is_first: boolean
+  /** What the village wishes for next. */
+  wants: Resource
+}
+
+/** A favour was used (R-VOY-159). Audience: `everyone`. */
+export interface VoyagesEventFavourUsed {
+  type: 'favour_used'
+  /** Who. */
+  seat: Seat
+  /** Whose. */
+  people: VoyagesPeople
+  /** The ship of the Nerevi and the Oskani, or null. */
+  ship: number | null
+  /** What the Veluma gave, or what is in the crate of the Oskani. */
+  cards: ResourceCounts
 }
 
 /** A moonbloom was picked. Audience: `everyone`. */
@@ -3873,15 +3839,24 @@ export interface VoyagesEventBloomPicked {
   hex: Hex
 }
 
-/** A moonbloom was delivered. Audience: `everyone`. */
-export interface VoyagesEventBloomDelivered {
-  type: 'bloom_delivered'
+/** New blooms after a 7 (R-VOY-124). Audience: `everyone`. */
+export interface VoyagesEventBloomsOpened {
+  type: 'blooms_opened'
+  /** The groves, in ascending order. */
+  hexes: Hex[]
+}
+
+/** A hex was cured (R-VOY-161). Audience: `everyone`. */
+export interface VoyagesEventCured {
+  type: 'cured'
   /** Who. */
   seat: Seat
   /** Number of the ship among those of the player. */
   ship: number
-  /** Silver won. */
-  silver: number
+  /** Where. */
+  hex: Hex
+  /** Steps won. */
+  steps: number
 }
 
 /** A raider was moved. Audience: `everyone`. */
@@ -3897,7 +3872,30 @@ export interface VoyagesEventRaiderMoved {
   hex: Hex
 }
 
-/** A ship chased a raider (R-VOY-47). Audience: `everyone`. */
+/** A raider took a card (R-VOY-127). Audience: `everyone`. */
+export interface VoyagesEventRaiderRobbed {
+  type: 'raider_robbed'
+  /** Which raider. */
+  raider: number
+  /** From whom. */
+  seat: Seat
+  /** What. */
+  resource: Resource
+}
+
+/**
+ * A raider had too much and buried it: the cards went back to the supply, and it went into
+ * hiding (R-VOY-127). Audience: `everyone`.
+ */
+export interface VoyagesEventHoardBuried {
+  type: 'hoard_buried'
+  /** Which raider. */
+  raider: number
+  /** What it buried. */
+  hoard: ResourceCounts
+}
+
+/** A ship drove off a raider (R-VOY-145). Audience: `everyone`. */
 export interface VoyagesEventRaiderChased {
   type: 'raider_chased'
   /** Who. */
@@ -3906,46 +3904,42 @@ export interface VoyagesEventRaiderChased {
   ship: number
   /** Which raider. */
   raider: number
-  /** What was rolled. */
-  die: Die
-  /** With everything added. */
-  total: number
-  /** Whether it went into hiding. */
-  driven_off: boolean
-  /** Silver won. */
-  silver: number
+  /** What the player got. */
+  hoard: ResourceCounts
 }
 
-/** A player took the banner of a mission (R-VOY-51). Audience: `everyone`. */
-export interface VoyagesEventBannerTaken {
-  type: 'banner_taken'
+/** A fever broke out (R-VOY-128). Audience: `everyone`. */
+export interface VoyagesEventFeverCame {
+  type: 'fever_came'
   /** Who. */
   seat: Seat
-  /** Which. */
-  mission: VoyagesMission
+  /** Where. */
+  hex: Hex
+  /** Where the oldest one ended for it, or null. */
+  ended: Hex | null
 }
 
-/** Every event that Voyages adds. A theft uses the events of the base game. Audience: `everyone`. */
+/** Every event that Voyages adds. Audience: `everyone`. */
 export type VoyagesEvent =
   | VoyagesEventWharfBuilt
   | VoyagesEventShipBuilt
-  | VoyagesEventSilverPaid
-  | VoyagesEventCardBought
   | VoyagesEventLoaded
   | VoyagesEventThrownAway
-  | VoyagesEventSailSet
   | VoyagesEventSailed
-  | VoyagesEventHexesCharted
-  | VoyagesEventWindBought
+  | VoyagesEventHexCharted
   | VoyagesEventFounded
+  | VoyagesEventDenStormed
   | VoyagesEventCrewLanded
-  | VoyagesEventDenFell
   | VoyagesEventCrateGiven
+  | VoyagesEventFavourUsed
   | VoyagesEventBloomPicked
-  | VoyagesEventBloomDelivered
+  | VoyagesEventBloomsOpened
+  | VoyagesEventCured
   | VoyagesEventRaiderMoved
+  | VoyagesEventRaiderRobbed
+  | VoyagesEventHoardBuried
   | VoyagesEventRaiderChased
-  | VoyagesEventBannerTaken
+  | VoyagesEventFeverCame
 
 /** An event of Voyages. Audience: `everyone`. */
 export interface VoyagesEvents {
@@ -4396,9 +4390,9 @@ export interface BoardFrames {
   mareas_small: number[]
   /** Mareas with 5 and 6 players (R-MAR-2). */
   mareas_large: number[]
-  /** Voyages with 3 and 4 players (R-VOY-10). */
+  /** Voyages with 3 and 4 players (R-VOY-110). */
   voyages_small: number[]
-  /** Voyages with 5 and 6 players (R-VOY-10). */
+  /** Voyages with 5 and 6 players (R-VOY-110). */
   voyages_large: number[]
 }
 

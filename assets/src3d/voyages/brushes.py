@@ -88,7 +88,7 @@ def all_paints():
         "tar": wood("#4a3a3c", worn=1.4), "tar_deck": wood("#64504a"), "rag": sailcloth(), "rag2": sailcloth("#7d3a34", "#3a2024"), "iron": iron(), "lamp": painted("#ffbf4a", 0.6),
         "crag": stone("#7b7672", "#2f2c2e"), "crag2": stone("#948a80", "#453f3d"), "scrub": foliage("#1c2a26", "#3f5746", "#7f8c5a"),
         # roofs and walls
-        "roof_teal": shingles("#2f8d96"), "roof_blue": shingles("#6d93b8"), "roof_saffron": shingles("#dc9a2c"), "roof_slate": shingles("#5a6076"), "white_wall": painted("#f3ecdc", 0.92), "wash": painted("#e6ddcb", 0.95),
+        "roof_teal": shingles("#2f8d96"), "roof_saffron": shingles("#dc9a2c"), "roof_slate": shingles("#5a6076"), "white_wall": painted("#f3ecdc", 0.92), "wash": painted("#e6ddcb", 0.95),
         "pale_stone": masonry("#d8ccb8", "#94897c"), "boards": wood("#b98552"), "boards_pale": wood("#ddb987", worn=0.5), "beam": wood("#6e4a2e"), "cream_stone": stone("#e3d8c4", "#a3988a"),
         "cloth_oskani": stripes("#b23a34", "#f0d9a4", "#e09a2f", "#f0d9a4", every=0.034), "cloth_blue": stripes("#2f5c8f", "#f3e3bd", every=0.036), "cloth_gold": stripes("#e2a22f", "#b5412f", "#f3e3bd", every=0.030),
         "mat_roof": stripes("#a9402f", "#d99a45", "#a9402f", "#f0d5a0", every=0.030),
@@ -96,9 +96,9 @@ def all_paints():
         "sea_water": water("#2f8fa3", "#a5e2da"), "deep_water": water("#1c4a5c", "#4f94a0"), "moon_water": water("#26507a", "#dcefff"), "willow": foliage("#3d7078", "#8fc2b4", "#e6f4dc"), "pale_bark": wood("#d8d6cc", worn=0.4),
         "turf": foliage("#6f8a2c", "#9dbb3f", "#cbd860"), "orchard": foliage("#274c1e", "#4f8a34", "#a9cc55"), "bed": soil("#7d5635"), "cabbage": foliage("#2c6a56", "#6fb58a", "#cdeac0"), "squash": painted("#ee7f22", 0.6),
         "herb": foliage("#3a5a3a", "#6d9a5f", "#b9cf8f"), "lavender": blades("#5a6f4a", "#a58ad8"), "heather": foliage("#46344c", "#7d4f7c", "#b07fae"), "night_grass": blades("#1d4a4c", "#7fb9a8"),
-        "straw_hive": thatch("#d9b062"), "mist": mist(), "mist_low": mist("#8695a1", "#c3cbcf"),
+        "straw_hive": thatch("#d9b062"), "mist": mist(), "fever_smoke": mist("#a783dc", "#e4d6f8"), "ember": painted("#8a48d0", 0.6), "mist_low": mist("#8695a1", "#c3cbcf"),
         # the cut sides of the tiles
-        "side_uncharted": vellum_edge(), "side_den": side("#332d2c", "#4a4542"), "side_grove": side("#33353f", "#2f6a63"), "side_infirmary": side("#a08e70", "#3f9fae"),
+        "side_uncharted": vellum_edge(), "side_den": side("#332d2c", "#4a4542"), "side_grove": side("#33353f", "#2f6a63"),
         "side_nerevi": side("#a58a62", "#e3cd9d"), "side_oskani": side("#7a4028", "#c98a4e"), "side_veluma": side("#5d3f28", "#7fae3c"), "side_tirrun": side("#56505c", "#8f7f96"),
     }
     return land_paints() | ours

@@ -161,7 +161,7 @@
       "enum": ["longest_road", "largest_army"]
     },
     "Piece": {
-      "description": "A building (rules.md section 2). Only Voyages has the wharf, in place of the city (R-VOY-1).",
+      "description": "A building (rules.md section 2). Only Voyages has the wharf, in place of the city (R-VOY-101).",
       "type": "string",
       "enum": ["settlement", "city", "wharf"]
     },
@@ -2556,17 +2556,12 @@
       "additionalProperties": false
     },
     "VoyagesScenario": {
-      "description": "The map, the missions and the goal of a game of Voyages (R-VOY-10).",
+      "description": "The map, the missions and the goal of a game of Voyages (R-VOY-110).",
       "type": "string",
-      "enum": ["first_light", "watchfires", "moon_gardens", "four_hearths", "whole_horizon"]
-    },
-    "VoyagesMission": {
-      "description": "A mission (R-VOY-50).",
-      "type": "string",
-      "enum": ["charts", "dens", "blooms", "trust"]
+      "enum": ["first_light", "moon_gardens", "four_hearths", "watchfires", "whole_horizon"]
     },
     "VoyagesPeople": {
-      "description": "One of the four peoples of the islands (R-VOY-60).",
+      "description": "One of the four peoples of the islands (R-VOY-156).",
       "type": "string",
       "enum": ["nerevi", "oskani", "veluma", "tirrun"]
     },
@@ -2575,7 +2570,7 @@
       "type": "object",
       "properties": {
         "type": {"const": "voyages"},
-        "scenario": {"$ref": "#/$defs/VoyagesScenario", "description": "R-VOY-10."}
+        "scenario": {"$ref": "#/$defs/VoyagesScenario", "description": "R-VOY-110."}
       },
       "required": ["type", "scenario"],
       "additionalProperties": false
@@ -2641,62 +2636,47 @@
       "additionalProperties": false
     },
     "UnchartedHex": {
-      "description": "A hex nobody has seen. What lies there is known to the server alone (O-VOY-1). Only Voyages has it.",
+      "description": "A hex nobody has seen. What lies there is known to the server alone (O-VOY-101). Only Voyages has it.",
       "type": "object",
       "properties": {"type": {"const": "uncharted"}},
       "required": ["type"],
       "additionalProperties": false
     },
     "DenHex": {
-      "description": "A den of raiders (R-VOY-55). Only Voyages has it.",
+      "description": "A den, which somebody holds or nobody (R-VOY-152). Only Voyages has it.",
       "type": "object",
       "properties": {
         "type": {"const": "den"},
-        "terrain": {"$ref": "#/$defs/ResourceTerrain", "description": "Its terrain once it falls."},
-        "number": {"$ref": "#/$defs/DiscNumber", "description": "Its disc once it falls."},
-        "strength": {
-          "type": "integer",
-          "minimum": 2,
-          "maximum": 4,
-          "description": "Crews that make it fall (R-VOY-57)."
+        "terrain": {"$ref": "#/$defs/ResourceTerrain", "description": "What it gives its holder."},
+        "number": {"$ref": "#/$defs/DiscNumber", "description": "Its disc."},
+        "holder": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Whose crews are there, or null while they are of nobody."
         },
-        "crews": {
-          "type": "array",
-          "items": {"type": "integer", "minimum": 0, "maximum": 3},
-          "minItems": 6,
-          "maxItems": 6,
-          "description": "Crews there, indexed by seat (R-VOY-56). Seats that are not in the game have 0."
-        }
+        "crews": {"type": "integer", "minimum": 1, "maximum": 2, "description": "The garrison."}
       },
-      "required": ["type", "terrain", "number", "strength", "crews"],
+      "required": ["type", "terrain", "number", "holder", "crews"],
       "additionalProperties": false
     },
     "VillageHex": {
-      "description": "A village of one of the peoples (R-VOY-60). Only Voyages has it.",
+      "description": "A village of one of the peoples (R-VOY-156). Only Voyages has it.",
       "type": "object",
       "properties": {
         "type": {"const": "village"},
         "people": {"$ref": "#/$defs/VoyagesPeople", "description": "Who lives there."},
-        "wants": {"$ref": "#/$defs/Resource", "description": "What it asks for (R-VOY-61)."}
+        "wants": {"$ref": "#/$defs/Resource", "description": "What it wishes for now (R-VOY-157)."}
       },
       "required": ["type", "people", "wants"],
       "additionalProperties": false
     },
     "GroveHex": {
-      "description": "A garden of moonblooms (R-VOY-70). Only Voyages has it.",
+      "description": "A garden of moonblooms (R-VOY-160). Only Voyages has it.",
       "type": "object",
       "properties": {
         "type": {"const": "grove"},
-        "blooms": {"type": "integer", "minimum": 0, "maximum": 6, "description": "Blooms left."}
+        "blooms": {"type": "integer", "minimum": 0, "maximum": 3, "description": "Blooms open now."}
       },
       "required": ["type", "blooms"],
-      "additionalProperties": false
-    },
-    "InfirmaryHex": {
-      "description": "Where moonblooms are delivered (R-VOY-72). Only Voyages has it.",
-      "type": "object",
-      "properties": {"type": {"const": "infirmary"}},
-      "required": ["type"],
       "additionalProperties": false
     },
     "HexContent": {
@@ -2704,8 +2684,7 @@
       "oneOf": [
         {"$ref": "#/$defs/LandHex"}, {"$ref": "#/$defs/DesertHex"}, {"$ref": "#/$defs/SeaHex"},
         {"$ref": "#/$defs/FairHex"}, {"$ref": "#/$defs/FogHex"}, {"$ref": "#/$defs/UnchartedHex"},
-        {"$ref": "#/$defs/DenHex"}, {"$ref": "#/$defs/VillageHex"}, {"$ref": "#/$defs/GroveHex"},
-        {"$ref": "#/$defs/InfirmaryHex"}
+        {"$ref": "#/$defs/DenHex"}, {"$ref": "#/$defs/VillageHex"}, {"$ref": "#/$defs/GroveHex"}
       ]
     },
     "ThreeToOnePort": {
@@ -3003,22 +2982,23 @@
       "required": ["type", "phase"],
       "additionalProperties": false
     },
-    "VoyagesPhaseMoveRaider": {
-      "description": "After a 7 the active player moves a raider (R-VOY-25).",
+    "VoyagesPhaseTrouble": {
+      "description": "After a 7 the active player moves a raider or brings a fever (R-VOY-125).",
       "type": "object",
       "properties": {
-        "type": {"const": "move_raider"},
+        "type": {"const": "trouble"},
         "dice": {"$ref": "#/$defs/Dice", "description": "The roll of this turn."}
       },
       "required": ["type", "dice"],
       "additionalProperties": false
     },
     "VoyagesPhaseRaid": {
-      "description": "The active player chooses whom the raider robs (R-VOY-27).",
+      "description": "The active player chooses whom the raider robs (R-VOY-127).",
       "type": "object",
       "properties": {
         "type": {"const": "raid"},
         "dice": {"$ref": "#/$defs/Dice", "description": "The roll of this turn."},
+        "raider": {"type": "integer", "minimum": 0, "maximum": 1, "description": "Which raider."},
         "targets": {
           "type": "array",
           "items": {"$ref": "#/$defs/Seat"},
@@ -3027,53 +3007,12 @@
           "description": "The opponents to choose from, ascending."
         }
       },
-      "required": ["type", "dice", "targets"],
-      "additionalProperties": false
-    },
-    "VoyagesSailing": {
-      "description": "What a ship can still do in this voyage.",
-      "type": "object",
-      "properties": {
-        "movement": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 7,
-          "description": "Movement left (R-VOY-40)."
-        },
-        "fair_wind": {"type": "boolean", "description": "Whether it had a fair wind (R-VOY-44)."},
-        "chased": {"type": "boolean", "description": "Whether it chased a raider (R-VOY-47)."},
-        "stopped": {
-          "type": "boolean",
-          "description": "Whether it charted something or failed in a chase, so that it cannot sail on (R-VOY-43, R-VOY-47)."
-        }
-      },
-      "required": ["movement", "fair_wind", "chased", "stopped"],
-      "additionalProperties": false
-    },
-    "VoyagesPhaseVoyage": {
-      "description": "The active player's ships sail (R-VOY-40).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "voyage"},
-        "dice": {"$ref": "#/$defs/Dice", "description": "The roll of this turn."},
-        "ships": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/VoyagesSailing"},
-          "minItems": 1,
-          "maxItems": 3,
-          "description": "One for each ship of the active player."
-        }
-      },
-      "required": ["type", "dice", "ships"],
+      "required": ["type", "dice", "raider", "targets"],
       "additionalProperties": false
     },
     "VoyagesPhase": {
       "description": "What a game of Voyages waits for, beyond the phases of the base game. The active player acts in all of them.",
-      "oneOf": [
-        {"$ref": "#/$defs/VoyagesPhaseMoveRaider"},
-        {"$ref": "#/$defs/VoyagesPhaseRaid"},
-        {"$ref": "#/$defs/VoyagesPhaseVoyage"}
-      ]
+      "oneOf": [{"$ref": "#/$defs/VoyagesPhaseTrouble"}, {"$ref": "#/$defs/VoyagesPhaseRaid"}]
     },
     "VoyagesPhases": {
       "description": "A phase of Voyages.",
@@ -3546,14 +3485,14 @@
       "additionalProperties": false
     },
     "VoyagesCargo": {
-      "description": "What a ship carries (R-VOY-3).",
+      "description": "What a ship carries (R-VOY-103).",
       "oneOf": [
         {"$ref": "#/$defs/CargoSettlers"}, {"$ref": "#/$defs/CargoCrew"}, {"$ref": "#/$defs/CargoCrate"},
         {"$ref": "#/$defs/CargoBloom"}
       ]
     },
     "VoyagesGoods": {
-      "description": "What a player can load at a wharf (R-VOY-35).",
+      "description": "What a player can load at a building of theirs (R-VOY-135).",
       "oneOf": [
         {"$ref": "#/$defs/CargoSettlers"}, {"$ref": "#/$defs/CargoCrew"}, {"$ref": "#/$defs/CargoCrate"}
       ]
@@ -3569,70 +3508,88 @@
           "minItems": 0,
           "maxItems": 3,
           "description": "In the order in which it came on board."
+        },
+        "sailed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "description": "What it has used of its range since this part of a turn began (R-VOY-140, R-VOY-122)."
         }
       },
-      "required": ["hex", "cargo"],
-      "additionalProperties": false
-    },
-    "VoyagesSteps": {
-      "description": "Steps in each mission (R-VOY-50).",
-      "type": "object",
-      "properties": {
-        "charts": {"type": "integer", "minimum": 0, "maximum": 99, "description": "Steps in `charts`."},
-        "dens": {"type": "integer", "minimum": 0, "maximum": 99, "description": "Steps in `dens`."},
-        "blooms": {"type": "integer", "minimum": 0, "maximum": 99, "description": "Steps in `blooms`."},
-        "trust": {"type": "integer", "minimum": 0, "maximum": 99, "description": "Steps in `trust`."}
-      },
-      "required": ["charts", "dens", "blooms", "trust"],
+      "required": ["hex", "cargo", "sailed"],
       "additionalProperties": false
     },
     "VoyagesCrates": {
-      "description": "Crates given to each people. One or more makes the player their friend (R-VOY-63).",
+      "description": "Crates given to each people. The first one is worth a point (R-VOY-150).",
       "type": "object",
       "properties": {
-        "nerevi": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Given to the Nerevi."},
-        "oskani": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Given to the Oskani."},
-        "veluma": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Given to the Veluma."},
-        "tirrun": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Given to the Tirrun."}
+        "nerevi": {"type": "integer", "minimum": 0, "maximum": 99, "description": "Given to the Nerevi."},
+        "oskani": {"type": "integer", "minimum": 0, "maximum": 99, "description": "Given to the Oskani."},
+        "veluma": {"type": "integer", "minimum": 0, "maximum": 99, "description": "Given to the Veluma."},
+        "tirrun": {"type": "integer", "minimum": 0, "maximum": 99, "description": "Given to the Tirrun."}
       },
       "required": ["nerevi", "oskani", "veluma", "tirrun"],
       "additionalProperties": false
     },
-    "VoyagesBanners": {
-      "description": "Who has the banner of each mission, or null (R-VOY-51).",
+    "VoyagesFavours": {
+      "description": "Which peoples owe the player a favour (R-VOY-158): 0 for none, 1 for one that can be used, and 2 for one earned in this part of the turn (R-VOY-159).",
       "type": "object",
       "properties": {
-        "charts": {"anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}], "description": "Its holder."},
-        "dens": {"anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}], "description": "Its holder."},
-        "blooms": {"anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}], "description": "Its holder."},
-        "trust": {"anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}], "description": "Its holder."}
+        "nerevi": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Of the Nerevi."},
+        "oskani": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Of the Oskani."},
+        "veluma": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Of the Veluma."},
+        "tirrun": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Of the Tirrun."}
       },
-      "required": ["charts", "dens", "blooms", "trust"],
+      "required": ["nerevi", "oskani", "veluma", "tirrun"],
       "additionalProperties": false
     },
     "VoyagesPlayer": {
-      "description": "What a player has in Voyages. All of it is public (O-VOY-2).",
+      "description": "What a player has in Voyages. All of it is public (O-VOY-102).",
       "type": "object",
       "properties": {
-        "silver": {"type": "integer", "minimum": 0, "maximum": 50, "description": "R-VOY-3."},
         "ships": {
           "type": "array",
           "items": {"$ref": "#/$defs/VoyagesShip"},
           "minItems": 0,
-          "maxItems": 3,
+          "maxItems": 4,
           "description": "In the order in which they were built."
         },
-        "steps": {"$ref": "#/$defs/VoyagesSteps"},
-        "crates": {"$ref": "#/$defs/VoyagesCrates"}
+        "charts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99,
+          "description": "Hexes that the player charted (R-VOY-151)."
+        },
+        "cures": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99,
+          "description": "Steps for hexes that the player cured (R-VOY-161)."
+        },
+        "crates": {"$ref": "#/$defs/VoyagesCrates"},
+        "favours": {"$ref": "#/$defs/VoyagesFavours"}
       },
-      "required": ["silver", "ships", "steps", "crates"],
+      "required": ["ships", "charts", "cures", "crates", "favours"],
+      "additionalProperties": false
+    },
+    "VoyagesRaider": {
+      "description": "A raider. It belongs to nobody.",
+      "type": "object",
+      "properties": {
+        "hex": {
+          "anyOf": [{"$ref": "#/$defs/Hex"}, {"type": "null"}],
+          "description": "Where it is, or null while it hides (R-VOY-115)."
+        },
+        "hoard": {"$ref": "#/$defs/ResourceCounts", "description": "The cards that it took (R-VOY-127)."}
+      },
+      "required": ["hex", "hoard"],
       "additionalProperties": false
     },
     "VoyagesGame": {
       "description": "What Voyages adds to a game and everyone sees.",
       "type": "object",
       "properties": {
-        "scenario": {"$ref": "#/$defs/VoyagesScenario", "description": "R-VOY-10."},
+        "scenario": {"$ref": "#/$defs/VoyagesScenario", "description": "R-VOY-110."},
         "players": {
           "type": "array",
           "items": {"$ref": "#/$defs/VoyagesPlayer"},
@@ -3640,26 +3597,27 @@
           "maxItems": 6,
           "description": "Indexed by seat."
         },
-        "banners": {"$ref": "#/$defs/VoyagesBanners"},
         "raiders": {
           "type": "array",
-          "items": {"anyOf": [{"$ref": "#/$defs/Hex"}, {"type": "null"}]},
+          "items": {"$ref": "#/$defs/VoyagesRaider"},
           "minItems": 0,
           "maxItems": 2,
-          "description": "Where each raider is, or null while it hides (R-VOY-15). Empty in a scenario without raiders."
+          "description": "Empty in a scenario without raiders."
         },
-        "cards_bought": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 2,
-          "description": "Cards that the active player bought with silver in this turn (R-VOY-37)."
+        "fevers": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Hex"},
+          "minItems": 0,
+          "maxItems": 6,
+          "uniqueItems": true,
+          "description": "Land hexes with a fever, the oldest first (R-VOY-128)."
         }
       },
-      "required": ["scenario", "players", "banners", "raiders", "cards_bought"],
+      "required": ["scenario", "players", "raiders", "fevers"],
       "additionalProperties": false
     },
     "VoyagesHidden": {
-      "description": "What lies on the uncharted hexes: indexed by hex number, and null for the others. Hidden from everyone (O-VOY-1).",
+      "description": "What lies on the uncharted hexes: indexed by hex number, and null for the others. Hidden from everyone (O-VOY-101).",
       "x-audience": "server",
       "type": "array",
       "items": {"anyOf": [{"$ref": "#/$defs/HexContent"}, {"type": "null"}]},
@@ -4339,7 +4297,7 @@
       "additionalProperties": false
     },
     "VoyagesMovePlaceShip": {
-      "description": "Setup, round 1: the first ship (R-VOY-13).",
+      "description": "Setup, round 2: the first ship (R-VOY-114).",
       "type": "object",
       "properties": {
         "type": {"const": "place_ship"},
@@ -4349,7 +4307,7 @@
       "additionalProperties": false
     },
     "VoyagesMoveBuildWharf": {
-      "description": "Turn an own settlement into a wharf (R-VOY-32).",
+      "description": "Turn an own settlement into a wharf (R-VOY-132).",
       "type": "object",
       "properties": {
         "type": {"const": "build_wharf"},
@@ -4359,7 +4317,7 @@
       "additionalProperties": false
     },
     "VoyagesMoveBuildShip": {
-      "description": "Build a ship (R-VOY-33).",
+      "description": "Build a ship (R-VOY-133).",
       "type": "object",
       "properties": {
         "type": {"const": "build_ship"},
@@ -4369,14 +4327,14 @@
       "additionalProperties": false
     },
     "VoyagesMoveLoad": {
-      "description": "Pay for cargo and load it (R-VOY-35).",
+      "description": "Pay for cargo and load it (R-VOY-135).",
       "type": "object",
       "properties": {
         "type": {"const": "load"},
         "ship": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 2,
+          "maximum": 3,
           "description": "Number of the ship among those of the player."
         },
         "cargo": {"$ref": "#/$defs/VoyagesGoods", "description": "What."}
@@ -4385,14 +4343,14 @@
       "additionalProperties": false
     },
     "VoyagesMoveThrowAway": {
-      "description": "Throw cargo away (R-VOY-36).",
+      "description": "Throw cargo away (R-VOY-136).",
       "type": "object",
       "properties": {
         "type": {"const": "throw_away"},
         "ship": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 2,
+          "maximum": 3,
           "description": "Number of the ship among those of the player."
         },
         "cargo": {"$ref": "#/$defs/VoyagesCargo", "description": "What."}
@@ -4400,32 +4358,15 @@
       "required": ["type", "ship", "cargo"],
       "additionalProperties": false
     },
-    "VoyagesMoveBuyCard": {
-      "description": "Buy a card with silver (R-VOY-37).",
-      "type": "object",
-      "properties": {
-        "type": {"const": "buy_card"},
-        "resource": {"$ref": "#/$defs/Resource", "description": "Which."}
-      },
-      "required": ["type", "resource"],
-      "additionalProperties": false
-    },
-    "VoyagesMoveSetSail": {
-      "description": "End building and start the voyage (R-VOY-20).",
-      "type": "object",
-      "properties": {"type": {"const": "set_sail"}},
-      "required": ["type"],
-      "additionalProperties": false
-    },
     "VoyagesMoveSail": {
-      "description": "Sail to a hex by a shortest way (R-VOY-41).",
+      "description": "Sail to a hex by a shortest way (R-VOY-141).",
       "type": "object",
       "properties": {
         "type": {"const": "sail"},
         "ship": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 2,
+          "maximum": 3,
           "description": "Number of the ship among those of the player."
         },
         "hex": {"$ref": "#/$defs/Hex", "description": "Where it ends."}
@@ -4433,30 +4374,31 @@
       "required": ["type", "ship", "hex"],
       "additionalProperties": false
     },
-    "VoyagesMoveFairWind": {
-      "description": "Buy movement with silver (R-VOY-44).",
+    "VoyagesMoveChart": {
+      "description": "Turn over an uncharted hex beside a ship (R-VOY-143).",
       "type": "object",
       "properties": {
-        "type": {"const": "fair_wind"},
+        "type": {"const": "chart"},
         "ship": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 2,
+          "maximum": 3,
           "description": "Number of the ship among those of the player."
-        }
+        },
+        "hex": {"$ref": "#/$defs/Hex", "description": "Which."}
       },
-      "required": ["type", "ship"],
+      "required": ["type", "ship", "hex"],
       "additionalProperties": false
     },
     "VoyagesMoveFound": {
-      "description": "Found a settlement with settlers (R-VOY-46).",
+      "description": "Found a settlement with settlers (R-VOY-144).",
       "type": "object",
       "properties": {
         "type": {"const": "found"},
         "ship": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 2,
+          "maximum": 3,
           "description": "Number of the ship among those of the player."
         },
         "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
@@ -4464,15 +4406,22 @@
       "required": ["type", "ship", "corner"],
       "additionalProperties": false
     },
+    "VoyagesMoveStorm": {
+      "description": "Storm a den with every ship next to it (R-VOY-153).",
+      "type": "object",
+      "properties": {"type": {"const": "storm"}, "hex": {"$ref": "#/$defs/Hex", "description": "The den."}},
+      "required": ["type", "hex"],
+      "additionalProperties": false
+    },
     "VoyagesMoveLandCrew": {
-      "description": "Land a crew at a den (R-VOY-56).",
+      "description": "Land one more crew at an own den (R-VOY-154).",
       "type": "object",
       "properties": {
         "type": {"const": "land_crew"},
         "ship": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 2,
+          "maximum": 3,
           "description": "Number of the ship among those of the player."
         },
         "hex": {"$ref": "#/$defs/Hex", "description": "The den."}
@@ -4481,14 +4430,14 @@
       "additionalProperties": false
     },
     "VoyagesMoveGiveCrate": {
-      "description": "Give a village the crate it asks for (R-VOY-62).",
+      "description": "Give a village the crate that it wishes for (R-VOY-158).",
       "type": "object",
       "properties": {
         "type": {"const": "give_crate"},
         "ship": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 2,
+          "maximum": 3,
           "description": "Number of the ship among those of the player."
         },
         "hex": {"$ref": "#/$defs/Hex", "description": "The village."}
@@ -4497,14 +4446,14 @@
       "additionalProperties": false
     },
     "VoyagesMovePickBloom": {
-      "description": "Pick a moonbloom (R-VOY-71).",
+      "description": "Pick a moonbloom (R-VOY-160).",
       "type": "object",
       "properties": {
         "type": {"const": "pick_bloom"},
         "ship": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 2,
+          "maximum": 3,
           "description": "Number of the ship among those of the player."
         },
         "hex": {"$ref": "#/$defs/Hex", "description": "The grove."}
@@ -4512,30 +4461,31 @@
       "required": ["type", "ship", "hex"],
       "additionalProperties": false
     },
-    "VoyagesMoveDeliverBloom": {
-      "description": "Deliver a moonbloom to the infirmary (R-VOY-72).",
+    "VoyagesMoveCure": {
+      "description": "Cure a hex with a moonbloom (R-VOY-161).",
       "type": "object",
       "properties": {
-        "type": {"const": "deliver_bloom"},
+        "type": {"const": "cure"},
         "ship": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 2,
+          "maximum": 3,
           "description": "Number of the ship among those of the player."
-        }
+        },
+        "hex": {"$ref": "#/$defs/Hex", "description": "The hex with the fever."}
       },
-      "required": ["type", "ship"],
+      "required": ["type", "ship", "hex"],
       "additionalProperties": false
     },
     "VoyagesMoveChase": {
-      "description": "Chase a raider (R-VOY-47).",
+      "description": "Drive off a raider with a crew (R-VOY-145).",
       "type": "object",
       "properties": {
         "type": {"const": "chase"},
         "ship": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 2,
+          "maximum": 3,
           "description": "Number of the ship among those of the player."
         },
         "raider": {"type": "integer", "minimum": 0, "maximum": 1, "description": "Which raider."}
@@ -4543,8 +4493,59 @@
       "required": ["type", "ship", "raider"],
       "additionalProperties": false
     },
+    "VoyagesMoveAskNerevi": {
+      "description": "Favour of the Nerevi: a ship can sail anew (R-VOY-159).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "ask_nerevi"},
+        "ship": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3,
+          "description": "Number of the ship among those of the player."
+        }
+      },
+      "required": ["type", "ship"],
+      "additionalProperties": false
+    },
+    "VoyagesMoveAskOskani": {
+      "description": "Favour of the Oskani: a crate comes on board (R-VOY-159).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "ask_oskani"},
+        "ship": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3,
+          "description": "Number of the ship among those of the player."
+        },
+        "resource": {"$ref": "#/$defs/Resource", "description": "What is in it."}
+      },
+      "required": ["type", "ship", "resource"],
+      "additionalProperties": false
+    },
+    "VoyagesMoveAskVeluma": {
+      "description": "Favour of the Veluma: cards of the supply (R-VOY-159).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "ask_veluma"},
+        "resource": {"$ref": "#/$defs/Resource", "description": "Which."}
+      },
+      "required": ["type", "resource"],
+      "additionalProperties": false
+    },
+    "VoyagesMoveAskTirrun": {
+      "description": "Favour of the Tirrun: chart a hex from afar (R-VOY-159).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "ask_tirrun"},
+        "hex": {"$ref": "#/$defs/Hex", "description": "Which."}
+      },
+      "required": ["type", "hex"],
+      "additionalProperties": false
+    },
     "VoyagesMoveMoveRaider": {
-      "description": "Move a raider after a 7 (R-VOY-26).",
+      "description": "Trouble: move a raider (R-VOY-126).",
       "type": "object",
       "properties": {
         "type": {"const": "move_raider"},
@@ -4554,8 +4555,18 @@
       "required": ["type", "raider", "hex"],
       "additionalProperties": false
     },
+    "VoyagesMoveBringFever": {
+      "description": "Trouble: bring a fever (R-VOY-128).",
+      "type": "object",
+      "properties": {
+        "type": {"const": "bring_fever"},
+        "hex": {"$ref": "#/$defs/Hex", "description": "The land hex."}
+      },
+      "required": ["type", "hex"],
+      "additionalProperties": false
+    },
     "VoyagesMoveRaid": {
-      "description": "Choose whom the raider robs (R-VOY-27).",
+      "description": "Choose whom the raider robs (R-VOY-127).",
       "type": "object",
       "properties": {"type": {"const": "raid"}, "seat": {"$ref": "#/$defs/Seat", "description": "Whom."}},
       "required": ["type", "seat"],
@@ -4569,17 +4580,21 @@
         {"$ref": "#/$defs/VoyagesMoveBuildShip"},
         {"$ref": "#/$defs/VoyagesMoveLoad"},
         {"$ref": "#/$defs/VoyagesMoveThrowAway"},
-        {"$ref": "#/$defs/VoyagesMoveBuyCard"},
-        {"$ref": "#/$defs/VoyagesMoveSetSail"},
         {"$ref": "#/$defs/VoyagesMoveSail"},
-        {"$ref": "#/$defs/VoyagesMoveFairWind"},
+        {"$ref": "#/$defs/VoyagesMoveChart"},
         {"$ref": "#/$defs/VoyagesMoveFound"},
+        {"$ref": "#/$defs/VoyagesMoveStorm"},
         {"$ref": "#/$defs/VoyagesMoveLandCrew"},
         {"$ref": "#/$defs/VoyagesMoveGiveCrate"},
         {"$ref": "#/$defs/VoyagesMovePickBloom"},
-        {"$ref": "#/$defs/VoyagesMoveDeliverBloom"},
+        {"$ref": "#/$defs/VoyagesMoveCure"},
         {"$ref": "#/$defs/VoyagesMoveChase"},
+        {"$ref": "#/$defs/VoyagesMoveAskNerevi"},
+        {"$ref": "#/$defs/VoyagesMoveAskOskani"},
+        {"$ref": "#/$defs/VoyagesMoveAskVeluma"},
+        {"$ref": "#/$defs/VoyagesMoveAskTirrun"},
         {"$ref": "#/$defs/VoyagesMoveMoveRaider"},
+        {"$ref": "#/$defs/VoyagesMoveBringFever"},
         {"$ref": "#/$defs/VoyagesMoveRaid"}
       ]
     },
@@ -4733,7 +4748,7 @@
           "minItems": 0,
           "maxItems": 6,
           "uniqueItems": true,
-          "description": "Hexes that produce: those with the number and no robber, ascending. At most 2, or 3 on the large board (R-BIG-2). The maps of Voyages have up to 6 with one number (R-VOY-11)."
+          "description": "Hexes that produce: those with the number and no robber, ascending. At most 2, or 3 on the large board (R-BIG-2). The maps of Voyages have up to 6 with one number (R-VOY-111)."
         },
         "gains": {
           "type": "array",
@@ -5244,36 +5259,6 @@
       "type": "string",
       "enum": ["setup", "purchase"]
     },
-    "VoyagesCharted": {
-      "description": "One hex that was turned over.",
-      "type": "object",
-      "properties": {
-        "hex": {"$ref": "#/$defs/Hex", "description": "Which."},
-        "content": {"$ref": "#/$defs/HexContent", "description": "What lies there."}
-      },
-      "required": ["hex", "content"],
-      "additionalProperties": false
-    },
-    "VoyagesStepsWon": {
-      "description": "Steps that a player won at a den.",
-      "type": "object",
-      "properties": {
-        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
-        "steps": {"type": "integer", "minimum": 1, "maximum": 2, "description": "How many (R-VOY-57)."}
-      },
-      "required": ["seat", "steps"],
-      "additionalProperties": false
-    },
-    "VoyagesSilver": {
-      "description": "Silver that a player got.",
-      "type": "object",
-      "properties": {
-        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
-        "silver": {"type": "integer", "minimum": 0, "maximum": 50, "description": "How much."}
-      },
-      "required": ["seat", "silver"],
-      "additionalProperties": false
-    },
     "VoyagesEventWharfBuilt": {
       "description": "A wharf was built, or placed in setup.",
       "x-audience": "everyone",
@@ -5297,42 +5282,13 @@
         "ship": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 2,
+          "maximum": 3,
           "description": "Number of the ship among those of the player."
         },
         "hex": {"$ref": "#/$defs/Hex", "description": "Where."},
         "source": {"$ref": "#/$defs/VoyagesSource", "description": "Free in setup, or bought."}
       },
       "required": ["type", "seat", "ship", "hex", "source"],
-      "additionalProperties": false
-    },
-    "VoyagesEventSilverPaid": {
-      "description": "A roll gave these players nothing, so they got silver (R-VOY-24).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "silver_paid"},
-        "paid": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/VoyagesSilver"},
-          "minItems": 1,
-          "maxItems": 6,
-          "description": "Ascending by seat."
-        }
-      },
-      "required": ["type", "paid"],
-      "additionalProperties": false
-    },
-    "VoyagesEventCardBought": {
-      "description": "A card was bought with silver.",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "card_bought"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
-        "resource": {"$ref": "#/$defs/Resource", "description": "Which."}
-      },
-      "required": ["type", "seat", "resource"],
       "additionalProperties": false
     },
     "VoyagesEventLoaded": {
@@ -5345,7 +5301,7 @@
         "ship": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 2,
+          "maximum": 3,
           "description": "Number of the ship among those of the player."
         },
         "cargo": {"$ref": "#/$defs/VoyagesGoods", "description": "What."}
@@ -5363,20 +5319,12 @@
         "ship": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 2,
+          "maximum": 3,
           "description": "Number of the ship among those of the player."
         },
         "cargo": {"$ref": "#/$defs/VoyagesCargo", "description": "What."}
       },
       "required": ["type", "seat", "ship", "cargo"],
-      "additionalProperties": false
-    },
-    "VoyagesEventSailSet": {
-      "description": "The voyage began.",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {"type": {"const": "sail_set"}, "seat": {"$ref": "#/$defs/Seat", "description": "Who."}},
-      "required": ["type", "seat"],
       "additionalProperties": false
     },
     "VoyagesEventSailed": {
@@ -5389,66 +5337,31 @@
         "ship": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 2,
+          "maximum": 3,
           "description": "Number of the ship among those of the player."
         },
         "way": {
           "type": "array",
           "items": {"$ref": "#/$defs/Hex"},
           "minItems": 2,
-          "maxItems": 8,
+          "maxItems": 7,
           "description": "Every hex from the first to the last."
-        },
-        "toll": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 50,
-          "description": "Silver paid to a raider (R-VOY-45)."
         }
       },
-      "required": ["type", "seat", "ship", "way", "toll"],
+      "required": ["type", "seat", "ship", "way"],
       "additionalProperties": false
     },
-    "VoyagesEventHexesCharted": {
-      "description": "A ship charted hexes (R-VOY-43).",
+    "VoyagesEventHexCharted": {
+      "description": "A hex was charted (R-VOY-143, R-VOY-159).",
       "x-audience": "everyone",
       "type": "object",
       "properties": {
-        "type": {"const": "hexes_charted"},
+        "type": {"const": "hex_charted"},
         "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
-        "ship": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 2,
-          "description": "Number of the ship among those of the player."
-        },
-        "hexes": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/VoyagesCharted"},
-          "minItems": 1,
-          "maxItems": 6,
-          "description": "In ascending order."
-        },
-        "silver": {"type": "integer", "minimum": 0, "maximum": 50, "description": "Silver won."}
+        "hex": {"$ref": "#/$defs/Hex", "description": "Which."},
+        "content": {"$ref": "#/$defs/HexContent", "description": "What lies there."}
       },
-      "required": ["type", "seat", "ship", "hexes", "silver"],
-      "additionalProperties": false
-    },
-    "VoyagesEventWindBought": {
-      "description": "A ship got a fair wind.",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "wind_bought"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
-        "ship": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 2,
-          "description": "Number of the ship among those of the player."
-        }
-      },
-      "required": ["type", "seat", "ship"],
+      "required": ["type", "seat", "hex", "content"],
       "additionalProperties": false
     },
     "VoyagesEventFounded": {
@@ -5461,7 +5374,7 @@
         "ship": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 2,
+          "maximum": 3,
           "description": "Number of the ship among those of the player."
         },
         "corner": {"$ref": "#/$defs/Corner", "description": "Where."}
@@ -5469,8 +5382,31 @@
       "required": ["type", "seat", "ship", "corner"],
       "additionalProperties": false
     },
+    "VoyagesEventDenStormed": {
+      "description": "A den changed hands (R-VOY-153).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "den_stormed"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "hex": {"$ref": "#/$defs/Hex", "description": "The den."},
+        "loser": {
+          "anyOf": [{"$ref": "#/$defs/Seat"}, {"type": "null"}],
+          "description": "Who held it, or null for nobody."
+        },
+        "spent": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2,
+          "description": "Crews that the attack used up."
+        },
+        "crews": {"type": "integer", "minimum": 1, "maximum": 2, "description": "The new garrison."}
+      },
+      "required": ["type", "seat", "hex", "loser", "spent", "crews"],
+      "additionalProperties": false
+    },
     "VoyagesEventCrewLanded": {
-      "description": "A crew landed at a den.",
+      "description": "A crew joined a garrison.",
       "x-audience": "everyone",
       "type": "object",
       "properties": {
@@ -5479,7 +5415,7 @@
         "ship": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 2,
+          "maximum": 3,
           "description": "Number of the ship among those of the player."
         },
         "hex": {"$ref": "#/$defs/Hex", "description": "The den."}
@@ -5487,27 +5423,8 @@
       "required": ["type", "seat", "ship", "hex"],
       "additionalProperties": false
     },
-    "VoyagesEventDenFell": {
-      "description": "A den fell (R-VOY-57).",
-      "x-audience": "everyone",
-      "type": "object",
-      "properties": {
-        "type": {"const": "den_fell"},
-        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
-        "hex": {"$ref": "#/$defs/Hex", "description": "Where."},
-        "winners": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/VoyagesStepsWon"},
-          "minItems": 1,
-          "maxItems": 4,
-          "description": "Ascending by seat."
-        }
-      },
-      "required": ["type", "seat", "hex", "winners"],
-      "additionalProperties": false
-    },
     "VoyagesEventCrateGiven": {
-      "description": "A village got a crate.",
+      "description": "A village got a crate, and owes a favour.",
       "x-audience": "everyone",
       "type": "object",
       "properties": {
@@ -5516,17 +5433,41 @@
         "ship": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 2,
+          "maximum": 3,
           "description": "Number of the ship among those of the player."
         },
         "hex": {"$ref": "#/$defs/Hex", "description": "The village."},
         "people": {"$ref": "#/$defs/VoyagesPeople", "description": "Whose."},
-        "befriended": {
+        "is_first": {
           "type": "boolean",
-          "description": "Whether it was the first one, which makes them friends (R-VOY-63)."
+          "description": "Whether it is the first one of this player for them, which is worth a point."
+        },
+        "wants": {"$ref": "#/$defs/Resource", "description": "What the village wishes for next."}
+      },
+      "required": ["type", "seat", "ship", "hex", "people", "is_first", "wants"],
+      "additionalProperties": false
+    },
+    "VoyagesEventFavourUsed": {
+      "description": "A favour was used (R-VOY-159).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "favour_used"},
+        "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
+        "people": {"$ref": "#/$defs/VoyagesPeople", "description": "Whose."},
+        "ship": {
+          "anyOf": [
+            {"type": "integer", "minimum": 0, "maximum": 3, "description": "Its number."},
+            {"type": "null"}
+          ],
+          "description": "The ship of the Nerevi and the Oskani, or null."
+        },
+        "cards": {
+          "$ref": "#/$defs/ResourceCounts",
+          "description": "What the Veluma gave, or what is in the crate of the Oskani."
         }
       },
-      "required": ["type", "seat", "ship", "hex", "people", "befriended"],
+      "required": ["type", "seat", "people", "ship", "cards"],
       "additionalProperties": false
     },
     "VoyagesEventBloomPicked": {
@@ -5539,7 +5480,7 @@
         "ship": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 2,
+          "maximum": 3,
           "description": "Number of the ship among those of the player."
         },
         "hex": {"$ref": "#/$defs/Hex", "description": "The grove."}
@@ -5547,22 +5488,40 @@
       "required": ["type", "seat", "ship", "hex"],
       "additionalProperties": false
     },
-    "VoyagesEventBloomDelivered": {
-      "description": "A moonbloom was delivered.",
+    "VoyagesEventBloomsOpened": {
+      "description": "New blooms after a 7 (R-VOY-124).",
       "x-audience": "everyone",
       "type": "object",
       "properties": {
-        "type": {"const": "bloom_delivered"},
+        "type": {"const": "blooms_opened"},
+        "hexes": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Hex"},
+          "minItems": 1,
+          "maxItems": 6,
+          "description": "The groves, in ascending order."
+        }
+      },
+      "required": ["type", "hexes"],
+      "additionalProperties": false
+    },
+    "VoyagesEventCured": {
+      "description": "A hex was cured (R-VOY-161).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "cured"},
         "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
         "ship": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 2,
+          "maximum": 3,
           "description": "Number of the ship among those of the player."
         },
-        "silver": {"type": "integer", "minimum": 0, "maximum": 50, "description": "Silver won."}
+        "hex": {"$ref": "#/$defs/Hex", "description": "Where."},
+        "steps": {"type": "integer", "minimum": 1, "maximum": 3, "description": "Steps won."}
       },
-      "required": ["type", "seat", "ship", "silver"],
+      "required": ["type", "seat", "ship", "hex", "steps"],
       "additionalProperties": false
     },
     "VoyagesEventRaiderMoved": {
@@ -5582,8 +5541,33 @@
       "required": ["type", "seat", "raider", "origin", "hex"],
       "additionalProperties": false
     },
+    "VoyagesEventRaiderRobbed": {
+      "description": "A raider took a card (R-VOY-127).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "raider_robbed"},
+        "raider": {"type": "integer", "minimum": 0, "maximum": 1, "description": "Which raider."},
+        "seat": {"$ref": "#/$defs/Seat", "description": "From whom."},
+        "resource": {"$ref": "#/$defs/Resource", "description": "What."}
+      },
+      "required": ["type", "raider", "seat", "resource"],
+      "additionalProperties": false
+    },
+    "VoyagesEventHoardBuried": {
+      "description": "A raider had too much and buried it: the cards went back to the supply, and it went into hiding (R-VOY-127).",
+      "x-audience": "everyone",
+      "type": "object",
+      "properties": {
+        "type": {"const": "hoard_buried"},
+        "raider": {"type": "integer", "minimum": 0, "maximum": 1, "description": "Which raider."},
+        "hoard": {"$ref": "#/$defs/ResourceCounts", "description": "What it buried."}
+      },
+      "required": ["type", "raider", "hoard"],
+      "additionalProperties": false
+    },
     "VoyagesEventRaiderChased": {
-      "description": "A ship chased a raider (R-VOY-47).",
+      "description": "A ship drove off a raider (R-VOY-145).",
       "x-audience": "everyone",
       "type": "object",
       "properties": {
@@ -5592,53 +5576,54 @@
         "ship": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 2,
+          "maximum": 3,
           "description": "Number of the ship among those of the player."
         },
         "raider": {"type": "integer", "minimum": 0, "maximum": 1, "description": "Which raider."},
-        "die": {"$ref": "#/$defs/Die", "description": "What was rolled."},
-        "total": {"type": "integer", "minimum": 1, "maximum": 9, "description": "With everything added."},
-        "driven_off": {"type": "boolean", "description": "Whether it went into hiding."},
-        "silver": {"type": "integer", "minimum": 0, "maximum": 50, "description": "Silver won."}
+        "hoard": {"$ref": "#/$defs/ResourceCounts", "description": "What the player got."}
       },
-      "required": ["type", "seat", "ship", "raider", "die", "total", "driven_off", "silver"],
+      "required": ["type", "seat", "ship", "raider", "hoard"],
       "additionalProperties": false
     },
-    "VoyagesEventBannerTaken": {
-      "description": "A player took the banner of a mission (R-VOY-51).",
+    "VoyagesEventFeverCame": {
+      "description": "A fever broke out (R-VOY-128).",
       "x-audience": "everyone",
       "type": "object",
       "properties": {
-        "type": {"const": "banner_taken"},
+        "type": {"const": "fever_came"},
         "seat": {"$ref": "#/$defs/Seat", "description": "Who."},
-        "mission": {"$ref": "#/$defs/VoyagesMission", "description": "Which."}
+        "hex": {"$ref": "#/$defs/Hex", "description": "Where."},
+        "ended": {
+          "anyOf": [{"$ref": "#/$defs/Hex"}, {"type": "null"}],
+          "description": "Where the oldest one ended for it, or null."
+        }
       },
-      "required": ["type", "seat", "mission"],
+      "required": ["type", "seat", "hex", "ended"],
       "additionalProperties": false
     },
     "VoyagesEvent": {
-      "description": "Every event that Voyages adds. A theft uses the events of the base game.",
+      "description": "Every event that Voyages adds.",
       "x-audience": "everyone",
       "oneOf": [
         {"$ref": "#/$defs/VoyagesEventWharfBuilt"},
         {"$ref": "#/$defs/VoyagesEventShipBuilt"},
-        {"$ref": "#/$defs/VoyagesEventSilverPaid"},
-        {"$ref": "#/$defs/VoyagesEventCardBought"},
         {"$ref": "#/$defs/VoyagesEventLoaded"},
         {"$ref": "#/$defs/VoyagesEventThrownAway"},
-        {"$ref": "#/$defs/VoyagesEventSailSet"},
         {"$ref": "#/$defs/VoyagesEventSailed"},
-        {"$ref": "#/$defs/VoyagesEventHexesCharted"},
-        {"$ref": "#/$defs/VoyagesEventWindBought"},
+        {"$ref": "#/$defs/VoyagesEventHexCharted"},
         {"$ref": "#/$defs/VoyagesEventFounded"},
+        {"$ref": "#/$defs/VoyagesEventDenStormed"},
         {"$ref": "#/$defs/VoyagesEventCrewLanded"},
-        {"$ref": "#/$defs/VoyagesEventDenFell"},
         {"$ref": "#/$defs/VoyagesEventCrateGiven"},
+        {"$ref": "#/$defs/VoyagesEventFavourUsed"},
         {"$ref": "#/$defs/VoyagesEventBloomPicked"},
-        {"$ref": "#/$defs/VoyagesEventBloomDelivered"},
+        {"$ref": "#/$defs/VoyagesEventBloomsOpened"},
+        {"$ref": "#/$defs/VoyagesEventCured"},
         {"$ref": "#/$defs/VoyagesEventRaiderMoved"},
+        {"$ref": "#/$defs/VoyagesEventRaiderRobbed"},
+        {"$ref": "#/$defs/VoyagesEventHoardBuried"},
         {"$ref": "#/$defs/VoyagesEventRaiderChased"},
-        {"$ref": "#/$defs/VoyagesEventBannerTaken"}
+        {"$ref": "#/$defs/VoyagesEventFeverCame"}
       ]
     },
     "VoyagesEvents": {
@@ -6323,14 +6308,14 @@
           "items": {"type": "integer", "minimum": 1, "maximum": 12},
           "minItems": 5,
           "maxItems": 12,
-          "description": "Voyages with 3 and 4 players (R-VOY-10)."
+          "description": "Voyages with 3 and 4 players (R-VOY-110)."
         },
         "voyages_large": {
           "type": "array",
           "items": {"type": "integer", "minimum": 1, "maximum": 12},
           "minItems": 5,
           "maxItems": 12,
-          "description": "Voyages with 5 and 6 players (R-VOY-10)."
+          "description": "Voyages with 5 and 6 players (R-VOY-110)."
         }
       },
       "required": ["small", "large", "mareas_small", "mareas_large", "voyages_small", "voyages_large"],

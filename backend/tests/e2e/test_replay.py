@@ -6,6 +6,7 @@ import json
 import socket
 import subprocess
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
@@ -291,8 +292,18 @@ def test_the_processes_share_the_work_and_nothing_else(
         return httpx.get(base_url + path, headers=headers, timeout=PATIENCE_S)
 
     readers = [one, two, left, stranger, None] * 6
+    together = threading.Barrier(len(readers))
+
+    def ask_at_once(reader: Guest | None) -> httpx.Response:
+        # To make a client takes longer than an answer. On a slow machine they would come
+        # one after the other, and one process could serve them all.
+        headers = {"Authorization": f"Bearer {reader.session_id}"} if reader else {}
+        with httpx.Client(headers=headers, timeout=PATIENCE_S) as client:
+            together.wait(PATIENCE_S)
+            return client.get(base_url + numbers)
+
     with ThreadPoolExecutor(len(readers)) as crowd:
-        answers = list(crowd.map(lambda reader: ask(reader, numbers), readers))
+        answers = list(crowd.map(ask_at_once, readers))
 
     alone = one.client.get(numbers)
     assert alone.status_code == 200

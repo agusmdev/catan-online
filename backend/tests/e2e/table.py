@@ -6,8 +6,10 @@ import gc
 import json
 import random
 import secrets
+import threading
 import time
 import uuid
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -17,7 +19,7 @@ from tests.e2e.player import cards, choose, kinds_of
 from tests.e2e.stack import spectator_delay
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Iterator, Sequence
 
     from tests.e2e.sockets import SocketClient
     from tests.e2e.stack import Database
@@ -116,6 +118,29 @@ def pass_time(db: Database, game_id: str, seconds: float) -> None:
         """,
         {"by": timedelta(seconds=seconds), "id": game_id},  # type: ignore[arg-type]
     )
+
+
+_garbage = threading.Lock()
+# How many tables of this process need it off now: ``whole_games.py`` plays several at once.
+_need_it_off = 0
+
+
+@contextmanager
+def _without_garbage_stops() -> Iterator[None]:
+    """The audit compares when a player and a spectator got a move. To look for garbage
+    stops this process for up to 0.6 s, and a message that a player got meanwhile would
+    seem to come that much later."""
+    global _need_it_off
+    with _garbage:
+        _need_it_off += 1
+        gc.disable()
+    try:
+        yield
+    finally:
+        with _garbage:
+            _need_it_off -= 1
+            if not _need_it_off:
+                gc.enable()
 
 
 class Table:
@@ -288,7 +313,7 @@ class Table:
         """Let one player do something: an answer to an offer, or the next move."""
         if self.rng.random() < 0.06:
             self._watch_again()
-        if self.rng.random() < 0.08 and self._bluff():
+        if self.rng.random() < 0.08 and self.bluff():
             return
         must_act = self.views[0]["public"]["must_act"]
         others = [seat for seat in self.views if seat not in must_act]
@@ -310,9 +335,9 @@ class Table:
         assert old.closing() == REPLACED
         old.close()
 
-    def _bluff(self) -> bool:
+    def bluff(self, *, always_confirm: bool = False) -> bool:
         """Offer what the seat does not have. Half of the time, confirm it too: the
-        server refuses, and nobody else may notice anything."""
+        server refuses, and nobody else may notice anything. False: not possible now."""
         phase = self.phase
         if phase["type"] != "main" or phase["trade"]["offer"] is not None:
             return False
@@ -341,7 +366,7 @@ class Table:
         times = self.cancel_after_nothing
         other = self.rng.choice([seat for seat in hands if seat != active])
         before = self.look(other) if self.look else ""
-        if self.rng.random() < 0.5:
+        if always_confirm or self.rng.random() < 0.5:
             times = self.cancel_after_refusal
             self._confirm_a_bluff(active, {"seat": partner, **terms})
         # Also after nothing, so that the time to cancel can be compared.
@@ -380,6 +405,7 @@ class Table:
         wait_for_spectators()
         assert self.watch_late(returns)["seq"] == self.seq
 
+    @_without_garbage_stops()
     def play_beside_a_bot(self, bot_moves: int) -> None:
         """Play on until the bot of a player who left has moved, and is not due again.
         Nobody offers a trade: a bot would answer when it likes."""
@@ -400,17 +426,8 @@ class Table:
                 self.play(must_act[0], move)
         raise AssertionError("the bot never moved")
 
+    @_without_garbage_stops()
     def play_until(self, done: Callable[[Table], bool]) -> None:
-        # The audit compares when a player and a spectator got a move. To look for garbage
-        # stops this process for up to 0.6 s, and a message that a player got meanwhile
-        # would seem to come that much later.
-        gc.disable()
-        try:
-            self._play_until(done)
-        finally:
-            gc.enable()
-
-    def _play_until(self, done: Callable[[Table], bool]) -> None:
         for _ in range(MAX_MOVES):
             if done(self):
                 return

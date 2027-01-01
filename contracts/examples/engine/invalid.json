@@ -522,33 +522,43 @@
     "set": 3
   },
   {
-    "why": "an uncharted hex that tells what lies on it (O-VOY-1)",
+    "why": "an uncharted hex that tells what lies on it (O-VOY-101)",
     "from": "State/voyages_1.json",
     "at": "/board/hexes/0/number",
     "set": 5
   },
   {
-    "why": "what is hidden, in a view (O-VOY-1)",
+    "why": "what is hidden, in a view (O-VOY-101)",
     "from": "View/voyages_1.json",
     "at": "/public/expansion/hidden",
     "set": []
   },
-  {"why": "a fourth ship (R-VOY-3)", "from": "Move/voyages_fair_wind.json", "at": "/move/move/ship", "set": 3},
   {
-    "why": "a bloom loaded at a wharf (R-VOY-35)",
+    "why": "a fifth ship (R-VOY-103)",
+    "from": "Move/voyages_ask_nerevi.json",
+    "at": "/move/move/ship",
+    "set": 4
+  },
+  {
+    "why": "a bloom that is paid for and loaded (R-VOY-135)",
     "from": "Move/voyages_load.crew.json",
     "at": "/move/move/cargo/type",
     "set": "bloom"
   },
   {
-    "why": "a crate of nothing (R-VOY-3)",
+    "why": "a crate of nothing (R-VOY-103)",
     "from": "Move/voyages_load.crew.json",
     "at": "/move/move/cargo/type",
     "set": "crate"
   },
-  {"why": "a third raider (R-VOY-3)", "from": "Move/voyages_chase.json", "at": "/move/move/raider", "set": 2},
   {
-    "why": "a scenario of another expansion (R-VOY-10)",
+    "why": "a third raider (R-VOY-103)",
+    "from": "Move/voyages_chase.json",
+    "at": "/move/move/raider",
+    "set": 2
+  },
+  {
+    "why": "a scenario of another expansion (R-VOY-110)",
     "from": "NewInput/voyages_first_light.json",
     "at": "/expansion/scenario",
     "set": "dos_orillas"

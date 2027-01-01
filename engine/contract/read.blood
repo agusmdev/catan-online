@@ -117,9 +117,9 @@ pub fn CaravanasVariants.read(mut r: Reader) -> CaravanasVariants fails { Bad } 
 
 pub fn VoyagesScenario.read(mut r: Reader) -> VoyagesScenario fails { Bad } {
     if r.word("first_light") { return .FirstLight }
-    if r.word("watchfires") { return .Watchfires }
     if r.word("moon_gardens") { return .MoonGardens }
     if r.word("four_hearths") { return .FourHearths }
+    if r.word("watchfires") { return .Watchfires }
     if r.word("whole_horizon") { return .WholeHorizon }
     fail Bad {}
 }
@@ -275,20 +275,16 @@ pub fn HexContent.read(mut r: Reader) -> HexContent fails { Bad } {
         r.field(mut o, "number")?
         let v_number = r.count(2, 12)?.to_u8()
         if v_number != 2 && v_number != 3 && v_number != 4 && v_number != 5 && v_number != 6 && v_number != 8 && v_number != 9 && v_number != 10 && v_number != 11 && v_number != 12 { fail Bad {} }
-        r.field(mut o, "strength")?
-        let v_strength = r.count(2, 4)?.to_u8()
-        r.field(mut o, "crews")?
-        r.byte('[')?
-        let v_crews_item = r.count(0, 3)?.to_u8()
-        let v_crews = [v_crews_item; 6]
-        for v_crews_i in 1..6u64 {
-            r.byte(',')?
-            let v_crews_item = r.count(0, 3)?.to_u8()
-            v_crews[v_crews_i] = v_crews_item
+        r.field(mut o, "holder")?
+        let v_holder: Option<u8> = .None
+        if !r.null() {
+            let v_holder_some = r.count(0, 5)?.to_u8()
+            v_holder = .Some(v_holder_some)
         }
-        r.byte(']')?
+        r.field(mut o, "crews")?
+        let v_crews = r.count(1, 2)?.to_u8()
         r.close(o)?
-        return .Den { terrain: v_terrain, number: v_number, strength: v_strength, crews: v_crews }
+        return .Den { terrain: v_terrain, number: v_number, holder: v_holder, crews: v_crews }
     }
     if r.word("village") {
         r.field(mut o, "people")?
@@ -300,13 +296,9 @@ pub fn HexContent.read(mut r: Reader) -> HexContent fails { Bad } {
     }
     if r.word("grove") {
         r.field(mut o, "blooms")?
-        let v_blooms = r.count(0, 6)?.to_u8()
+        let v_blooms = r.count(0, 3)?.to_u8()
         r.close(o)?
         return .Grove { blooms: v_blooms }
-    }
-    if r.word("infirmary") {
-        r.close(o)?
-        return .Infirmary
     }
     fail Bad {}
 }
@@ -878,7 +870,7 @@ pub fn CaravanasGiftOwed.read(mut r: Reader) -> CaravanasGiftOwed fails { Bad } 
 pub fn VoyagesPhase.read(mut r: Reader) -> VoyagesPhase fails { Bad } {
     let o = r.open()?
     r.field(mut o, "type")?
-    if r.word("move_raider") {
+    if r.word("trouble") {
         r.field(mut o, "dice")?
         r.byte('[')?
         let v_dice_item = r.count(1, 6)?.to_u8()
@@ -890,7 +882,7 @@ pub fn VoyagesPhase.read(mut r: Reader) -> VoyagesPhase fails { Bad } {
         }
         r.byte(']')?
         r.close(o)?
-        return .MoveRaider { dice: v_dice }
+        return .Trouble { dice: v_dice }
     }
     if r.word("raid") {
         r.field(mut o, "dice")?
@@ -903,6 +895,8 @@ pub fn VoyagesPhase.read(mut r: Reader) -> VoyagesPhase fails { Bad } {
             v_dice[v_dice_i] = v_dice_item
         }
         r.byte(']')?
+        r.field(mut o, "raider")?
+        let v_raider = r.count(0, 1)?.to_u8()
         r.field(mut o, "targets")?
         let v_targets: Vec<u8> = []
         r.byte('[')?
@@ -912,45 +906,9 @@ pub fn VoyagesPhase.read(mut r: Reader) -> VoyagesPhase fails { Bad } {
         }
         if v_targets.len() < 2 { fail Bad {} }
         r.close(o)?
-        return .Raid { dice: v_dice, targets: v_targets }
-    }
-    if r.word("voyage") {
-        r.field(mut o, "dice")?
-        r.byte('[')?
-        let v_dice_item = r.count(1, 6)?.to_u8()
-        let v_dice = [v_dice_item; 2]
-        for v_dice_i in 1..2u64 {
-            r.byte(',')?
-            let v_dice_item = r.count(1, 6)?.to_u8()
-            v_dice[v_dice_i] = v_dice_item
-        }
-        r.byte(']')?
-        r.field(mut o, "ships")?
-        let v_ships: Vec<VoyagesSailing> = []
-        r.byte('[')?
-        while r.item(v_ships.len(), 3)? {
-            let v_ships_item = VoyagesSailing.read(mut r)?
-            v_ships.push(v_ships_item)
-        }
-        if v_ships.len() < 1 { fail Bad {} }
-        r.close(o)?
-        return .Voyage { dice: v_dice, ships: v_ships }
+        return .Raid { dice: v_dice, raider: v_raider, targets: v_targets }
     }
     fail Bad {}
-}
-
-pub fn VoyagesSailing.read(mut r: Reader) -> VoyagesSailing fails { Bad } {
-    let o = r.open()?
-    r.field(mut o, "movement")?
-    let v_movement = r.count(0, 7)?.to_u8()
-    r.field(mut o, "fair_wind")?
-    let v_fair_wind = r.boolean()?
-    r.field(mut o, "chased")?
-    let v_chased = r.boolean()?
-    r.field(mut o, "stopped")?
-    let v_stopped = r.boolean()?
-    r.close(o)?
-    VoyagesSailing { movement: v_movement, fair_wind: v_fair_wind, chased: v_chased, stopped: v_stopped }
 }
 
 pub fn ExpansionState.read(mut r: Reader) -> ExpansionState fails { Bad } {
@@ -1429,42 +1387,44 @@ pub fn VoyagesGame.read(mut r: Reader) -> VoyagesGame fails { Bad } {
         v_players.push(v_players_item)
     }
     if v_players.len() < 3 { fail Bad {} }
-    r.field(mut o, "banners")?
-    let v_banners = VoyagesBanners.read(mut r)?
     r.field(mut o, "raiders")?
-    let v_raiders: Vec<Option<u8>> = []
+    let v_raiders: Vec<VoyagesRaider> = []
     r.byte('[')?
     while r.item(v_raiders.len(), 2)? {
-        let v_raiders_item: Option<u8> = .None
-        if !r.null() {
-            let v_raiders_item_some = r.count(0, 99)?.to_u8()
-            v_raiders_item = .Some(v_raiders_item_some)
-        }
+        let v_raiders_item = VoyagesRaider.read(mut r)?
         v_raiders.push(v_raiders_item)
     }
-    r.field(mut o, "cards_bought")?
-    let v_cards_bought = r.count(0, 2)?.to_u8()
+    r.field(mut o, "fevers")?
+    let v_fevers: Vec<u8> = []
+    r.byte('[')?
+    while r.item(v_fevers.len(), 6)? {
+        let v_fevers_item = r.count(0, 99)?.to_u8()
+        v_fevers.push(v_fevers_item)
+    }
+    pattern_unique(v_fevers, mut r)
     r.close(o)?
-    VoyagesGame { scenario: v_scenario, players: v_players, banners: v_banners, raiders: v_raiders, cards_bought: v_cards_bought }
+    VoyagesGame { scenario: v_scenario, players: v_players, raiders: v_raiders, fevers: v_fevers }
 }
 
 pub fn VoyagesPlayer.read(mut r: Reader) -> VoyagesPlayer fails { Bad } {
     let o = r.open()?
-    r.field(mut o, "silver")?
-    let v_silver = r.count(0, 50)?.to_u8()
     r.field(mut o, "ships")?
     let v_ships: Vec<VoyagesShip> = []
     r.byte('[')?
-    while r.item(v_ships.len(), 3)? {
+    while r.item(v_ships.len(), 4)? {
         let v_ships_item = VoyagesShip.read(mut r)?
         v_ships.push(v_ships_item)
     }
-    r.field(mut o, "steps")?
-    let v_steps = VoyagesSteps.read(mut r)?
+    r.field(mut o, "charts")?
+    let v_charts = r.count(0, 99)?.to_u8()
+    r.field(mut o, "cures")?
+    let v_cures = r.count(0, 99)?.to_u8()
     r.field(mut o, "crates")?
     let v_crates = VoyagesCrates.read(mut r)?
+    r.field(mut o, "favours")?
+    let v_favours = VoyagesFavours.read(mut r)?
     r.close(o)?
-    VoyagesPlayer { silver: v_silver, ships: v_ships, steps: v_steps, crates: v_crates }
+    VoyagesPlayer { ships: v_ships, charts: v_charts, cures: v_cures, crates: v_crates, favours: v_favours }
 }
 
 pub fn VoyagesShip.read(mut r: Reader) -> VoyagesShip fails { Bad } {
@@ -1478,8 +1438,10 @@ pub fn VoyagesShip.read(mut r: Reader) -> VoyagesShip fails { Bad } {
         let v_cargo_item = VoyagesCargo.read(mut r)?
         v_cargo.push(v_cargo_item)
     }
+    r.field(mut o, "sailed")?
+    let v_sailed = r.count(0, 6)?.to_u8()
     r.close(o)?
-    VoyagesShip { hex: v_hex, cargo: v_cargo }
+    VoyagesShip { hex: v_hex, cargo: v_cargo, sailed: v_sailed }
 }
 
 pub fn VoyagesCargo.read(mut r: Reader) -> VoyagesCargo fails { Bad } {
@@ -1506,21 +1468,21 @@ pub fn VoyagesCargo.read(mut r: Reader) -> VoyagesCargo fails { Bad } {
     fail Bad {}
 }
 
-pub fn VoyagesSteps.read(mut r: Reader) -> VoyagesSteps fails { Bad } {
+pub fn VoyagesCrates.read(mut r: Reader) -> VoyagesCrates fails { Bad } {
     let o = r.open()?
-    r.field(mut o, "charts")?
-    let v_charts = r.count(0, 99)?.to_u8()
-    r.field(mut o, "dens")?
-    let v_dens = r.count(0, 99)?.to_u8()
-    r.field(mut o, "blooms")?
-    let v_blooms = r.count(0, 99)?.to_u8()
-    r.field(mut o, "trust")?
-    let v_trust = r.count(0, 99)?.to_u8()
+    r.field(mut o, "nerevi")?
+    let v_nerevi = r.count(0, 99)?.to_u8()
+    r.field(mut o, "oskani")?
+    let v_oskani = r.count(0, 99)?.to_u8()
+    r.field(mut o, "veluma")?
+    let v_veluma = r.count(0, 99)?.to_u8()
+    r.field(mut o, "tirrun")?
+    let v_tirrun = r.count(0, 99)?.to_u8()
     r.close(o)?
-    VoyagesSteps { by: [v_charts, v_dens, v_blooms, v_trust] }
+    VoyagesCrates { by: [v_nerevi, v_oskani, v_veluma, v_tirrun] }
 }
 
-pub fn VoyagesCrates.read(mut r: Reader) -> VoyagesCrates fails { Bad } {
+pub fn VoyagesFavours.read(mut r: Reader) -> VoyagesFavours fails { Bad } {
     let o = r.open()?
     r.field(mut o, "nerevi")?
     let v_nerevi = r.count(0, 2)?.to_u8()
@@ -1531,37 +1493,21 @@ pub fn VoyagesCrates.read(mut r: Reader) -> VoyagesCrates fails { Bad } {
     r.field(mut o, "tirrun")?
     let v_tirrun = r.count(0, 2)?.to_u8()
     r.close(o)?
-    VoyagesCrates { by: [v_nerevi, v_oskani, v_veluma, v_tirrun] }
+    VoyagesFavours { by: [v_nerevi, v_oskani, v_veluma, v_tirrun] }
 }
 
-pub fn VoyagesBanners.read(mut r: Reader) -> VoyagesBanners fails { Bad } {
+pub fn VoyagesRaider.read(mut r: Reader) -> VoyagesRaider fails { Bad } {
     let o = r.open()?
-    r.field(mut o, "charts")?
-    let v_charts: Option<u8> = .None
+    r.field(mut o, "hex")?
+    let v_hex: Option<u8> = .None
     if !r.null() {
-        let v_charts_some = r.count(0, 5)?.to_u8()
-        v_charts = .Some(v_charts_some)
+        let v_hex_some = r.count(0, 99)?.to_u8()
+        v_hex = .Some(v_hex_some)
     }
-    r.field(mut o, "dens")?
-    let v_dens: Option<u8> = .None
-    if !r.null() {
-        let v_dens_some = r.count(0, 5)?.to_u8()
-        v_dens = .Some(v_dens_some)
-    }
-    r.field(mut o, "blooms")?
-    let v_blooms: Option<u8> = .None
-    if !r.null() {
-        let v_blooms_some = r.count(0, 5)?.to_u8()
-        v_blooms = .Some(v_blooms_some)
-    }
-    r.field(mut o, "trust")?
-    let v_trust: Option<u8> = .None
-    if !r.null() {
-        let v_trust_some = r.count(0, 5)?.to_u8()
-        v_trust = .Some(v_trust_some)
-    }
+    r.field(mut o, "hoard")?
+    let v_hoard = ResourceCounts.read(mut r)?
     r.close(o)?
-    VoyagesBanners { by: [v_charts, v_dens, v_blooms, v_trust] }
+    VoyagesRaider { hex: v_hex, hoard: v_hoard }
 }
 
 pub fn MurallasState.read(mut r: Reader) -> MurallasState fails { Bad } {
@@ -2258,7 +2204,7 @@ pub fn VoyagesMove.read(mut r: Reader) -> VoyagesMove fails { Bad } {
     }
     if r.word("load") {
         r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
+        let v_ship = r.count(0, 3)?.to_u8()
         r.field(mut o, "cargo")?
         let v_cargo = VoyagesGoods.read(mut r)?
         r.close(o)?
@@ -2266,47 +2212,45 @@ pub fn VoyagesMove.read(mut r: Reader) -> VoyagesMove fails { Bad } {
     }
     if r.word("throw_away") {
         r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
+        let v_ship = r.count(0, 3)?.to_u8()
         r.field(mut o, "cargo")?
         let v_cargo = VoyagesCargo.read(mut r)?
         r.close(o)?
         return .ThrowAway { ship: v_ship, cargo: v_cargo }
     }
-    if r.word("buy_card") {
-        r.field(mut o, "resource")?
-        let v_resource = Resource.read(mut r)?
-        r.close(o)?
-        return .BuyCard { resource: v_resource }
-    }
-    if r.word("set_sail") {
-        r.close(o)?
-        return .SetSail
-    }
     if r.word("sail") {
         r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
+        let v_ship = r.count(0, 3)?.to_u8()
         r.field(mut o, "hex")?
         let v_hex = r.count(0, 99)?.to_u8()
         r.close(o)?
         return .Sail { ship: v_ship, hex: v_hex }
     }
-    if r.word("fair_wind") {
+    if r.word("chart") {
         r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
+        let v_ship = r.count(0, 3)?.to_u8()
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
         r.close(o)?
-        return .FairWind { ship: v_ship }
+        return .Chart { ship: v_ship, hex: v_hex }
     }
     if r.word("found") {
         r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
+        let v_ship = r.count(0, 3)?.to_u8()
         r.field(mut o, "corner")?
         let v_corner = r.count(0, 253)?.to_u8()
         r.close(o)?
         return .Found { ship: v_ship, corner: v_corner }
     }
+    if r.word("storm") {
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
+        r.close(o)?
+        return .Storm { hex: v_hex }
+    }
     if r.word("land_crew") {
         r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
+        let v_ship = r.count(0, 3)?.to_u8()
         r.field(mut o, "hex")?
         let v_hex = r.count(0, 99)?.to_u8()
         r.close(o)?
@@ -2314,7 +2258,7 @@ pub fn VoyagesMove.read(mut r: Reader) -> VoyagesMove fails { Bad } {
     }
     if r.word("give_crate") {
         r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
+        let v_ship = r.count(0, 3)?.to_u8()
         r.field(mut o, "hex")?
         let v_hex = r.count(0, 99)?.to_u8()
         r.close(o)?
@@ -2322,25 +2266,53 @@ pub fn VoyagesMove.read(mut r: Reader) -> VoyagesMove fails { Bad } {
     }
     if r.word("pick_bloom") {
         r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
+        let v_ship = r.count(0, 3)?.to_u8()
         r.field(mut o, "hex")?
         let v_hex = r.count(0, 99)?.to_u8()
         r.close(o)?
         return .PickBloom { ship: v_ship, hex: v_hex }
     }
-    if r.word("deliver_bloom") {
+    if r.word("cure") {
         r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
+        let v_ship = r.count(0, 3)?.to_u8()
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
         r.close(o)?
-        return .DeliverBloom { ship: v_ship }
+        return .Cure { ship: v_ship, hex: v_hex }
     }
     if r.word("chase") {
         r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
+        let v_ship = r.count(0, 3)?.to_u8()
         r.field(mut o, "raider")?
         let v_raider = r.count(0, 1)?.to_u8()
         r.close(o)?
         return .Chase { ship: v_ship, raider: v_raider }
+    }
+    if r.word("ask_nerevi") {
+        r.field(mut o, "ship")?
+        let v_ship = r.count(0, 3)?.to_u8()
+        r.close(o)?
+        return .AskNerevi { ship: v_ship }
+    }
+    if r.word("ask_oskani") {
+        r.field(mut o, "ship")?
+        let v_ship = r.count(0, 3)?.to_u8()
+        r.field(mut o, "resource")?
+        let v_resource = Resource.read(mut r)?
+        r.close(o)?
+        return .AskOskani { ship: v_ship, resource: v_resource }
+    }
+    if r.word("ask_veluma") {
+        r.field(mut o, "resource")?
+        let v_resource = Resource.read(mut r)?
+        r.close(o)?
+        return .AskVeluma { resource: v_resource }
+    }
+    if r.word("ask_tirrun") {
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
+        r.close(o)?
+        return .AskTirrun { hex: v_hex }
     }
     if r.word("move_raider") {
         r.field(mut o, "raider")?
@@ -2349,6 +2321,12 @@ pub fn VoyagesMove.read(mut r: Reader) -> VoyagesMove fails { Bad } {
         let v_hex = r.count(0, 99)?.to_u8()
         r.close(o)?
         return .MoveRaider { raider: v_raider, hex: v_hex }
+    }
+    if r.word("bring_fever") {
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
+        r.close(o)?
+        return .BringFever { hex: v_hex }
     }
     if r.word("raid") {
         r.field(mut o, "seat")?
@@ -3158,7 +3136,7 @@ pub fn VoyagesEvent.read(mut r: Reader) -> VoyagesEvent fails { Bad } {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
+        let v_ship = r.count(0, 3)?.to_u8()
         r.field(mut o, "hex")?
         let v_hex = r.count(0, 99)?.to_u8()
         r.field(mut o, "source")?
@@ -3166,31 +3144,11 @@ pub fn VoyagesEvent.read(mut r: Reader) -> VoyagesEvent fails { Bad } {
         r.close(o)?
         return .ShipBuilt { seat: v_seat, ship: v_ship, hex: v_hex, source: v_source }
     }
-    if r.word("silver_paid") {
-        r.field(mut o, "paid")?
-        let v_paid: Vec<VoyagesSilver> = []
-        r.byte('[')?
-        while r.item(v_paid.len(), 6)? {
-            let v_paid_item = VoyagesSilver.read(mut r)?
-            v_paid.push(v_paid_item)
-        }
-        if v_paid.len() < 1 { fail Bad {} }
-        r.close(o)?
-        return .SilverPaid { paid: v_paid }
-    }
-    if r.word("card_bought") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "resource")?
-        let v_resource = Resource.read(mut r)?
-        r.close(o)?
-        return .CardBought { seat: v_seat, resource: v_resource }
-    }
     if r.word("loaded") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
+        let v_ship = r.count(0, 3)?.to_u8()
         r.field(mut o, "cargo")?
         let v_cargo = VoyagesGoods.read(mut r)?
         r.close(o)?
@@ -3200,131 +3158,141 @@ pub fn VoyagesEvent.read(mut r: Reader) -> VoyagesEvent fails { Bad } {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
+        let v_ship = r.count(0, 3)?.to_u8()
         r.field(mut o, "cargo")?
         let v_cargo = VoyagesCargo.read(mut r)?
         r.close(o)?
         return .ThrownAway { seat: v_seat, ship: v_ship, cargo: v_cargo }
     }
-    if r.word("sail_set") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.close(o)?
-        return .SailSet { seat: v_seat }
-    }
     if r.word("sailed") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
+        let v_ship = r.count(0, 3)?.to_u8()
         r.field(mut o, "way")?
         let v_way: Vec<u8> = []
         r.byte('[')?
-        while r.item(v_way.len(), 8)? {
+        while r.item(v_way.len(), 7)? {
             let v_way_item = r.count(0, 99)?.to_u8()
             v_way.push(v_way_item)
         }
         if v_way.len() < 2 { fail Bad {} }
-        r.field(mut o, "toll")?
-        let v_toll = r.count(0, 50)?.to_u8()
         r.close(o)?
-        return .Sailed { seat: v_seat, ship: v_ship, way: v_way, toll: v_toll }
+        return .Sailed { seat: v_seat, ship: v_ship, way: v_way }
     }
-    if r.word("hexes_charted") {
+    if r.word("hex_charted") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
-        r.field(mut o, "hexes")?
-        let v_hexes: Vec<VoyagesCharted> = []
-        r.byte('[')?
-        while r.item(v_hexes.len(), 6)? {
-            let v_hexes_item = VoyagesCharted.read(mut r)?
-            v_hexes.push(v_hexes_item)
-        }
-        if v_hexes.len() < 1 { fail Bad {} }
-        r.field(mut o, "silver")?
-        let v_silver = r.count(0, 50)?.to_u8()
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
+        r.field(mut o, "content")?
+        let v_content = HexContent.read(mut r)?
         r.close(o)?
-        return .HexesCharted { seat: v_seat, ship: v_ship, hexes: v_hexes, silver: v_silver }
-    }
-    if r.word("wind_bought") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
-        r.close(o)?
-        return .WindBought { seat: v_seat, ship: v_ship }
+        return .HexCharted { seat: v_seat, hex: v_hex, content: v_content }
     }
     if r.word("founded") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
+        let v_ship = r.count(0, 3)?.to_u8()
         r.field(mut o, "corner")?
         let v_corner = r.count(0, 253)?.to_u8()
         r.close(o)?
         return .Founded { seat: v_seat, ship: v_ship, corner: v_corner }
     }
+    if r.word("den_stormed") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
+        r.field(mut o, "loser")?
+        let v_loser: Option<u8> = .None
+        if !r.null() {
+            let v_loser_some = r.count(0, 5)?.to_u8()
+            v_loser = .Some(v_loser_some)
+        }
+        r.field(mut o, "spent")?
+        let v_spent = r.count(1, 2)?.to_u8()
+        r.field(mut o, "crews")?
+        let v_crews = r.count(1, 2)?.to_u8()
+        r.close(o)?
+        return .DenStormed { seat: v_seat, hex: v_hex, loser: v_loser, spent: v_spent, crews: v_crews }
+    }
     if r.word("crew_landed") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
+        let v_ship = r.count(0, 3)?.to_u8()
         r.field(mut o, "hex")?
         let v_hex = r.count(0, 99)?.to_u8()
         r.close(o)?
         return .CrewLanded { seat: v_seat, ship: v_ship, hex: v_hex }
     }
-    if r.word("den_fell") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "hex")?
-        let v_hex = r.count(0, 99)?.to_u8()
-        r.field(mut o, "winners")?
-        let v_winners: Vec<VoyagesStepsWon> = []
-        r.byte('[')?
-        while r.item(v_winners.len(), 4)? {
-            let v_winners_item = VoyagesStepsWon.read(mut r)?
-            v_winners.push(v_winners_item)
-        }
-        if v_winners.len() < 1 { fail Bad {} }
-        r.close(o)?
-        return .DenFell { seat: v_seat, hex: v_hex, winners: v_winners }
-    }
     if r.word("crate_given") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
+        let v_ship = r.count(0, 3)?.to_u8()
         r.field(mut o, "hex")?
         let v_hex = r.count(0, 99)?.to_u8()
         r.field(mut o, "people")?
         let v_people = VoyagesPeople.read(mut r)?
-        r.field(mut o, "befriended")?
-        let v_befriended = r.boolean()?
+        r.field(mut o, "is_first")?
+        let v_is_first = r.boolean()?
+        r.field(mut o, "wants")?
+        let v_wants = Resource.read(mut r)?
         r.close(o)?
-        return .CrateGiven { seat: v_seat, ship: v_ship, hex: v_hex, people: v_people, befriended: v_befriended }
+        return .CrateGiven { seat: v_seat, ship: v_ship, hex: v_hex, people: v_people, is_first: v_is_first, wants: v_wants }
+    }
+    if r.word("favour_used") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "people")?
+        let v_people = VoyagesPeople.read(mut r)?
+        r.field(mut o, "ship")?
+        let v_ship: Option<u8> = .None
+        if !r.null() {
+            let v_ship_some = r.count(0, 3)?.to_u8()
+            v_ship = .Some(v_ship_some)
+        }
+        r.field(mut o, "cards")?
+        let v_cards = ResourceCounts.read(mut r)?
+        r.close(o)?
+        return .FavourUsed { seat: v_seat, people: v_people, ship: v_ship, cards: v_cards }
     }
     if r.word("bloom_picked") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
+        let v_ship = r.count(0, 3)?.to_u8()
         r.field(mut o, "hex")?
         let v_hex = r.count(0, 99)?.to_u8()
         r.close(o)?
         return .BloomPicked { seat: v_seat, ship: v_ship, hex: v_hex }
     }
-    if r.word("bloom_delivered") {
+    if r.word("blooms_opened") {
+        r.field(mut o, "hexes")?
+        let v_hexes: Vec<u8> = []
+        r.byte('[')?
+        while r.item(v_hexes.len(), 6)? {
+            let v_hexes_item = r.count(0, 99)?.to_u8()
+            v_hexes.push(v_hexes_item)
+        }
+        if v_hexes.len() < 1 { fail Bad {} }
+        r.close(o)?
+        return .BloomsOpened { hexes: v_hexes }
+    }
+    if r.word("cured") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
-        r.field(mut o, "silver")?
-        let v_silver = r.count(0, 50)?.to_u8()
+        let v_ship = r.count(0, 3)?.to_u8()
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
+        r.field(mut o, "steps")?
+        let v_steps = r.count(1, 3)?.to_u8()
         r.close(o)?
-        return .BloomDelivered { seat: v_seat, ship: v_ship, silver: v_silver }
+        return .Cured { seat: v_seat, ship: v_ship, hex: v_hex, steps: v_steps }
     }
     if r.word("raider_moved") {
         r.field(mut o, "seat")?
@@ -3342,31 +3310,49 @@ pub fn VoyagesEvent.read(mut r: Reader) -> VoyagesEvent fails { Bad } {
         r.close(o)?
         return .RaiderMoved { seat: v_seat, raider: v_raider, origin: v_origin, hex: v_hex }
     }
+    if r.word("raider_robbed") {
+        r.field(mut o, "raider")?
+        let v_raider = r.count(0, 1)?.to_u8()
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "resource")?
+        let v_resource = Resource.read(mut r)?
+        r.close(o)?
+        return .RaiderRobbed { raider: v_raider, seat: v_seat, resource: v_resource }
+    }
+    if r.word("hoard_buried") {
+        r.field(mut o, "raider")?
+        let v_raider = r.count(0, 1)?.to_u8()
+        r.field(mut o, "hoard")?
+        let v_hoard = ResourceCounts.read(mut r)?
+        r.close(o)?
+        return .HoardBuried { raider: v_raider, hoard: v_hoard }
+    }
     if r.word("raider_chased") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "ship")?
-        let v_ship = r.count(0, 2)?.to_u8()
+        let v_ship = r.count(0, 3)?.to_u8()
         r.field(mut o, "raider")?
         let v_raider = r.count(0, 1)?.to_u8()
-        r.field(mut o, "die")?
-        let v_die = r.count(1, 6)?.to_u8()
-        r.field(mut o, "total")?
-        let v_total = r.count(1, 9)?.to_u8()
-        r.field(mut o, "driven_off")?
-        let v_driven_off = r.boolean()?
-        r.field(mut o, "silver")?
-        let v_silver = r.count(0, 50)?.to_u8()
+        r.field(mut o, "hoard")?
+        let v_hoard = ResourceCounts.read(mut r)?
         r.close(o)?
-        return .RaiderChased { seat: v_seat, ship: v_ship, raider: v_raider, die: v_die, total: v_total, driven_off: v_driven_off, silver: v_silver }
+        return .RaiderChased { seat: v_seat, ship: v_ship, raider: v_raider, hoard: v_hoard }
     }
-    if r.word("banner_taken") {
+    if r.word("fever_came") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "mission")?
-        let v_mission = VoyagesMission.read(mut r)?
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
+        r.field(mut o, "ended")?
+        let v_ended: Option<u8> = .None
+        if !r.null() {
+            let v_ended_some = r.count(0, 99)?.to_u8()
+            v_ended = .Some(v_ended_some)
+        }
         r.close(o)?
-        return .BannerTaken { seat: v_seat, mission: v_mission }
+        return .FeverCame { seat: v_seat, hex: v_hex, ended: v_ended }
     }
     fail Bad {}
 }
@@ -3374,44 +3360,6 @@ pub fn VoyagesEvent.read(mut r: Reader) -> VoyagesEvent fails { Bad } {
 pub fn VoyagesSource.read(mut r: Reader) -> VoyagesSource fails { Bad } {
     if r.word("setup") { return .Setup }
     if r.word("purchase") { return .Purchase }
-    fail Bad {}
-}
-
-pub fn VoyagesSilver.read(mut r: Reader) -> VoyagesSilver fails { Bad } {
-    let o = r.open()?
-    r.field(mut o, "seat")?
-    let v_seat = r.count(0, 5)?.to_u8()
-    r.field(mut o, "silver")?
-    let v_silver = r.count(0, 50)?.to_u8()
-    r.close(o)?
-    VoyagesSilver { seat: v_seat, silver: v_silver }
-}
-
-pub fn VoyagesCharted.read(mut r: Reader) -> VoyagesCharted fails { Bad } {
-    let o = r.open()?
-    r.field(mut o, "hex")?
-    let v_hex = r.count(0, 99)?.to_u8()
-    r.field(mut o, "content")?
-    let v_content = HexContent.read(mut r)?
-    r.close(o)?
-    VoyagesCharted { hex: v_hex, content: v_content }
-}
-
-pub fn VoyagesStepsWon.read(mut r: Reader) -> VoyagesStepsWon fails { Bad } {
-    let o = r.open()?
-    r.field(mut o, "seat")?
-    let v_seat = r.count(0, 5)?.to_u8()
-    r.field(mut o, "steps")?
-    let v_steps = r.count(1, 2)?.to_u8()
-    r.close(o)?
-    VoyagesStepsWon { seat: v_seat, steps: v_steps }
-}
-
-pub fn VoyagesMission.read(mut r: Reader) -> VoyagesMission fails { Bad } {
-    if r.word("charts") { return .Charts }
-    if r.word("dens") { return .Dens }
-    if r.word("blooms") { return .Blooms }
-    if r.word("trust") { return .Trust }
     fail Bad {}
 }
 

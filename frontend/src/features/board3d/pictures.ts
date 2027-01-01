@@ -8,7 +8,7 @@ import { THING } from './palette'
 type Cell = readonly [number, number, number, number]
 
 /** Cells in rows, for one texture with many pictures. */
-function sheet<Key>(keys: readonly Key[], columns: number, width: number, height: number) {
+export function sheet<Key>(keys: readonly Key[], columns: number, width: number, height: number) {
   const rows = Math.ceil(keys.length / columns)
   return {
     keys,
@@ -32,10 +32,10 @@ export const NUMBERS = sheet<DiscNumber>([2, 3, 4, 5, 6, 8, 9, 10, 11, 12], 4, 2
 export const SIGNS = sheet<Resource | 'any'>(['any', ...RESOURCE_VALUES], 2, 512, 288)
 
 /** The display type of the game, from the design tokens. */
-const font = (size: number) =>
+export const font = (size: number) =>
   `600 ${size}px ${getComputedStyle(document.documentElement).getPropertyValue('--font-display')}`
 
-function picture(
+export function picture(
   [width, height]: readonly [number, number],
   draw: (brush: CanvasRenderingContext2D) => void
 ) {
@@ -57,13 +57,13 @@ function picture(
 }
 
 /** Without the font or a drawing the picture still reads, so a failure changes nothing. */
-const whenReady = (parts: Promise<unknown>[], then: () => void) =>
+export const whenReady = (parts: Promise<unknown>[], then: () => void) =>
   parts.forEach(part => void part.then(then, () => undefined))
 
 /** Ways to roll a number with two dice: 2 has one, 6 has five. */
 const chances = (value: DiscNumber) => 6 - Math.abs(7 - value)
 
-async function load(url: string) {
+export async function drawing(url: string) {
   const image = new Image()
   image.src = url
   await image.decode()
@@ -90,7 +90,7 @@ export function numberTexture(changed: () => void): CanvasTexture {
       }
     })
   })
-  const picked = load(NUMBERS_PICTURE).then(image => {
+  const picked = drawing(NUMBERS_PICTURE).then(image => {
     painted = image
   })
   whenReady([document.fonts.load(font(172), '8'), picked], () => {
@@ -112,16 +112,16 @@ export function signTexture(changed: () => void): CanvasTexture {
       brush.textAlign = 'center'
       brush.font = font(isAny ? 290 : 240)
       brush.fillText(isAny ? '3:1' : '2:1', left + (isAny ? width / 2 : 142), top + 228)
-      const drawing = isAny ? undefined : drawings.get(cargo)
-      if (!drawing) return
+      const image = isAny ? undefined : drawings.get(cargo)
+      if (!image) return
       const size = 236
-      const shape = drawing.naturalWidth / drawing.naturalHeight || 1
+      const shape = image.naturalWidth / image.naturalHeight || 1
       const [w, h] = shape > 1 ? [size, size / shape] : [size * shape, size]
-      brush.drawImage(drawing, left + 388 - w / 2, top + (height - h) / 2, w, h)
+      brush.drawImage(image, left + 388 - w / 2, top + (height - h) / 2, w, h)
     })
   })
   const loaded = RESOURCE_VALUES.map(async resource => {
-    drawings.set(resource, await load(pictureUrl(`resources/${resource}`)))
+    drawings.set(resource, await drawing(pictureUrl(`resources/${resource}`)))
   })
   whenReady([document.fonts.load(font(232), '3'), ...loaded], () => {
     redraw()

@@ -54,7 +54,12 @@ priv fn production_due(state: State, number: u8) -> (Vec<u8>, [ResourceCounts; 6
     let hexes: Vec<u8> = []
     let due: [ResourceCounts; 6] = [NO_CARDS; 6]
     for hex in 0..state.board.hexes.len().to_u8() {
-        if !(state.board.hexes[hex] is .Land { number: disc, .. } && disc == number) { continue }
+        if expansion_site_due(state.board.hexes[hex], number) is .Some((seat, resource)) {
+            due[seat] = due[seat].plus(cards_of(resource.card(), 1))
+            hexes.push(hex)
+            continue
+        }
+        if !(state.board.hexes[hex] is .Land { number: disc, .. } && disc == number) || expansion_blocks(state, hex) { continue }
         let .Land { terrain, .. } = state.board.hexes[hex] else { continue }
         let gives = hex != state.robber
         for corner in hex_corners(frame_of(state.board.hexes.len()), hex) {

@@ -1,0 +1,11 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "voyages",
+    "event": {
+      "type": "hoard_buried",
+      "raider": 0,
+      "hoard": {"wood": 1, "brick": 1, "wool": 3, "wheat": 2, "ore": 1}
+    }
+  }
+}

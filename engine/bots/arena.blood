@@ -27,7 +27,7 @@ struct Tally {
     /// The same refused offer twice in a turn. It must be 0, like `illegal` and `endless`.
     repeated: u64 = 0
     longest_turn: u64 = 0
-    /// Of Voyages: steps of all players in each mission, and points of the winners in missions.
+    /// Of Voyages: steps in charts and cures, crates given and dens held, of all players, and points of the winners in missions.
     steps: [u64; 4] = [0; 4]
     mission_points: u64 = 0
     /// Winners who held each award.
@@ -359,10 +359,15 @@ fn play(letters: [u8], choice: Option<engine.ExpansionChoice>, trial: engine.Bot
     if state.expansion is .Some(part) && part is .Mareas { ships, .. } { tally.ships += [one for one in ships if one.is_some()].len() }
     if state.expansion is .Some(part) && part is .Voyages { game, .. } {
         for player in game.players {
-            for i in 0..4u64 { tally.steps[i] += player.steps.by[i].to_u64() }
+            tally.steps[0] += player.charts.to_u64()
+            tally.steps[1] += player.cures.to_u64()
+            for crates in player.crates.by { tally.steps[2] += crates.to_u64() }
             tally.ships += player.ships.len()
         }
-        tally.mission_points += engine.voyages_points(game, last.active).to_u64()
+        for hex in state.board.hexes {
+            if hex is .Den { holder: .Some(_), .. } { tally.steps[3] += 1 }
+        }
+        tally.mission_points += engine.voyages_points(game, state.board.hexes, last.active).to_u64()
     }
     if state.murallas() is .Some(mine) {
         let parts = if seats > 4 { seats * 2 } else { seats }
@@ -395,10 +400,9 @@ fn show_board(state: engine.State) -> str {
             .Desert => text.push(" desert")
             .Sea => text.push(" sea")
             .Uncharted | .Fog => text.push(" ?")
-            .Den { strength, .. } => text.push(" den$strength")
+            .Den { terrain, number, crews, .. } => text.push(" den${terrain.resource().code()}$number/$crews")
             .Village { wants, .. } => text.push(" village:${wants.code()}")
             .Grove { blooms } => text.push(" grove$blooms")
-            .Infirmary => text.push(" infirmary")
             .Fair => text.push(" fair")
             .Land { terrain, number } => text.push(" ${terrain.resource().code()}$number")
         }
@@ -439,7 +443,7 @@ fn set(mut style: engine.BotStyle, text: str) fails { std.Malformed, std.Overflo
     if parts[0] == "loose" { return style.loose = n }
     if parts[0] == "depth" { return style.depth = n.to_u64() }
     if parts[0] == "worth_depth" { return style.worth_depth = n.to_u64() }
-    if parts[0] == "spends" { return style.spends = n.to_u8() }
+    if parts[0] == "captain" { return style.captain = n > 0 }
     if parts[0] == "cunning" { return style.cunning = n > 0 }
     if parts[0] == "quarter" { return style.quarter = n }
     if parts[0] == "ahead" { return style.ahead = n > 0 }
@@ -522,7 +526,7 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
         if sizes { std.sys.Stdio.write_out("longest answer of engine_legal ${tally.legal.0} bytes, ${tally.legal.1} moves | richest hands ${tally.legal_rich.0} bytes, ${tally.legal_rich.1} moves, ${tally.legal_over} of ${tally.legal_seen} over 64 KB\n")? }
         if voyage is .Some(_) {
             let each = std.num.max(tally.games * letters.len(), 1)
-            std.sys.Stdio.write_out("each player x10: charts ${tally.steps[0] * 10 / each} dens ${tally.steps[1] * 10 / each} blooms ${tally.steps[2] * 10 / each} trust ${tally.steps[3] * 10 / each} ships ${tally.ships * 10 / each} | winners' mission points x10 ${tally.mission_points * 10 / std.num.max(tally.games, 1)}\n")?
+            std.sys.Stdio.write_out("each player x10: charts ${tally.steps[0] * 10 / each} cures ${tally.steps[1] * 10 / each} crates ${tally.steps[2] * 10 / each} dens ${tally.steps[3] * 10 / each} ships ${tally.ships * 10 / each} | winners' mission points x10 ${tally.mission_points * 10 / std.num.max(tally.games, 1)}\n")?
         }
         if tally.illegal + tally.endless + tally.repeated > 0 { fail std.Malformed { at: tally.illegal } }
     }

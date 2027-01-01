@@ -2,6 +2,6 @@
   "type": "expansion",
   "event": {
     "type": "voyages",
-    "event": {"type": "raider_moved", "seat": 0, "raider": 0, "origin": 40, "hex": 11}
+    "event": {"type": "raider_moved", "seat": 0, "raider": 0, "origin": 24, "hex": 34}
   }
 }

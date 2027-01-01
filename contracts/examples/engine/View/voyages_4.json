@@ -1,8 +1,8 @@
 {
   "type": "seat",
-  "seat": 2,
+  "seat": 1,
   "own": {
-    "resources": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
+    "resources": {"wood": 1, "brick": 1, "wool": 1, "wheat": 1, "ore": 1},
     "development": {"knight": 0, "victory_point": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
     "development_new": {
       "knight": 0,
@@ -11,7 +11,7 @@
       "year_of_plenty": 0,
       "monopoly": 0
     },
-    "points": 7
+    "points": 2
   },
   "public": {
     "rules_version": 1,
@@ -19,112 +19,110 @@
     "board": {
       "hexes": [
         {"type": "uncharted"},
+        {"type": "uncharted"},
+        {"type": "uncharted"},
+        {"type": "uncharted"},
+        {"type": "uncharted"},
+        {"type": "uncharted"},
+        {"type": "uncharted"},
+        {"type": "sea"},
+        {"type": "sea"},
+        {"type": "sea"},
+        {"type": "sea"},
+        {"type": "sea"},
+        {"type": "uncharted"},
+        {"type": "uncharted"},
+        {"type": "sea"},
+        {"type": "land", "terrain": "fields", "number": 4},
+        {"type": "land", "terrain": "mountains", "number": 6},
+        {"type": "land", "terrain": "hills", "number": 3},
+        {"type": "land", "terrain": "pasture", "number": 5},
+        {"type": "sea"},
+        {"type": "uncharted"},
+        {"type": "uncharted"},
         {"type": "sea"},
         {"type": "land", "terrain": "forest", "number": 5},
-        {"type": "den", "terrain": "hills", "number": 8, "strength": 3, "crews": [0, 0, 0, 0, 0, 0]},
-        {"type": "sea"},
-        {"type": "grove", "blooms": 1},
-        {"type": "den", "terrain": "mountains", "number": 9, "strength": 2, "crews": [0, 0, 0, 0, 0, 0]},
-        {"type": "sea"},
-        {"type": "land", "terrain": "fields", "number": 3},
-        {"type": "sea"},
-        {"type": "village", "people": "veluma", "wants": "wool"},
-        {"type": "sea"},
+        {"type": "land", "terrain": "forest", "number": 9},
+        {"type": "land", "terrain": "mountains", "number": 11},
         {"type": "land", "terrain": "pasture", "number": 10},
-        {"type": "den", "terrain": "mountains", "number": 8, "strength": 3, "crews": [0, 0, 0, 0, 0, 0]},
-        {"type": "sea"},
-        {"type": "grove", "blooms": 2},
-        {"type": "sea"},
-        {"type": "sea"},
-        {"type": "village", "people": "tirrun", "wants": "wheat"},
-        {"type": "sea"},
-        {"type": "village", "people": "nerevi", "wants": "brick"},
-        {"type": "uncharted"},
-        {"type": "sea"},
-        {"type": "sea"},
-        {"type": "sea"},
-        {"type": "infirmary"},
-        {"type": "sea"},
-        {"type": "sea"},
+        {"type": "land", "terrain": "hills", "number": 6},
         {"type": "sea"},
         {"type": "uncharted"},
+        {"type": "uncharted"},
         {"type": "sea"},
-        {"type": "land", "terrain": "forest", "number": 10},
-        {"type": "land", "terrain": "forest", "number": 6},
-        {"type": "land", "terrain": "forest", "number": 6},
-        {"type": "land", "terrain": "mountains", "number": 10},
-        {"type": "land", "terrain": "hills", "number": 9},
         {"type": "land", "terrain": "pasture", "number": 8},
-        {"type": "sea"},
-        {"type": "sea"},
-        {"type": "land", "terrain": "mountains", "number": 5},
-        {"type": "land", "terrain": "fields", "number": 11},
-        {"type": "land", "terrain": "hills", "number": 8},
-        {"type": "land", "terrain": "hills", "number": 5},
-        {"type": "land", "terrain": "pasture", "number": 3},
-        {"type": "sea"},
-        {"type": "uncharted"},
-        {"type": "land", "terrain": "fields", "number": 4},
         {"type": "land", "terrain": "mountains", "number": 9},
         {"type": "land", "terrain": "fields", "number": 4},
-        {"type": "land", "terrain": "pasture", "number": 3},
+        {"type": "land", "terrain": "forest", "number": 8},
+        {"type": "sea"},
+        {"type": "uncharted"},
+        {"type": "uncharted"},
+        {"type": "sea"},
+        {"type": "sea"},
+        {"type": "sea"},
+        {"type": "sea"},
+        {"type": "sea"},
+        {"type": "uncharted"},
+        {"type": "uncharted"},
+        {"type": "uncharted"},
+        {"type": "uncharted"},
+        {"type": "uncharted"},
+        {"type": "uncharted"},
         {"type": "uncharted"}
       ],
       "ports": []
     },
-    "robber": 1,
+    "robber": 7,
     "buildings": [
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+      null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+      {"seat": 1, "piece": "settlement"}, null, null, {"seat": 1, "piece": "wharf"}, null, null, null, null,
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+      null, null, null, null, null, null, null, {"seat": 2, "piece": "wharf"}, null, null, null, null, null,
+      null, null, {"seat": 0, "piece": "wharf"}, null, null, null, null, null, null, null, null, null, null,
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-      null, null, null, null, null, null, null, null, {"seat": 1, "piece": "settlement"},
-      {"seat": 1, "piece": "wharf"}, null, {"seat": 0, "piece": "wharf"}, {"seat": 2, "piece": "wharf"}, null,
-      null, null, null, null, null, null, null, null, null, null, null, null,
-      {"seat": 2, "piece": "settlement"}, {"seat": 0, "piece": "settlement"}, null, null, null, null, null,
-      null, null, null, null, null, null, null, null, null, {"seat": 2, "piece": "settlement"},
-      {"seat": 1, "piece": "settlement"}, null, null, null, null, null, null, null, null, null, null, null,
-      null, null, null, null, null
+      null, null, null, null, null, null, null, null, null, null, null, null
     ],
     "roads": [
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+      null, null, null, null, null, null, null, null, null, null, 1, null, null, null, null, null, null, null,
+      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+      null, null, null, 2, null, null, null, null, null, null, null, null, null, null, 0, null, null, null,
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-      null, null, null, null, null, null, null, null, null, 0, 0, null, null, null, null, null, null, null,
-      null, null, 2, 0, 1, null, null, null, null, null, null, 2, 2, 0, null, 1, null, null, null, null, null,
-      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-      null, null, null
+      null, null, null, null, null, null
     ],
     "players": [
       {
         "seat": 0,
         "colour": "blue",
-        "resource_cards": 2,
+        "resource_cards": 0,
         "development_cards": 0,
         "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
-        "roads_left": 11,
-        "settlements_left": 4,
+        "roads_left": 14,
+        "settlements_left": 5,
         "cities_left": 3,
-        "route_length": 4,
-        "public_points": 5,
-        "rates": {"wood": [3], "brick": [3], "wool": [3], "wheat": [3], "ore": [3]}
+        "route_length": 1,
+        "public_points": 1,
+        "rates": {"wood": [4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
       },
       {
         "seat": 1,
         "colour": "red",
-        "resource_cards": 4,
+        "resource_cards": 5,
         "development_cards": 0,
         "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
-        "roads_left": 13,
-        "settlements_left": 3,
+        "roads_left": 14,
+        "settlements_left": 4,
         "cities_left": 3,
-        "route_length": 2,
-        "public_points": 5,
-        "rates": {"wood": [3], "brick": [3], "wool": [3], "wheat": [3], "ore": [3]}
+        "route_length": 1,
+        "public_points": 2,
+        "rates": {"wood": [4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
       },
       {
         "seat": 2,
@@ -132,12 +130,12 @@
         "resource_cards": 0,
         "development_cards": 0,
         "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0},
-        "roads_left": 12,
-        "settlements_left": 3,
+        "roads_left": 14,
+        "settlements_left": 5,
         "cities_left": 3,
-        "route_length": 2,
-        "public_points": 7,
-        "rates": {"wood": [3], "brick": [3], "wool": [3], "wheat": [3], "ore": [3]}
+        "route_length": 1,
+        "public_points": 1,
+        "rates": {"wood": [4], "brick": [4], "wool": [4], "wheat": [4], "ore": [4]}
       }
     ],
     "supply": {
@@ -150,40 +148,37 @@
     "deck_cards": 0,
     "longest_road": null,
     "largest_army": null,
-    "phase": {
-      "type": "main",
-      "turn": {"number": 11, "first": 1, "active": 2, "development_played": false},
-      "dice": [1, 1],
-      "trade": {"offer": null, "proposals": []}
-    },
-    "must_act": [2],
+    "phase": {"type": "setup_road", "first": 2, "round": 2, "active": 1, "settlement": 48},
+    "must_act": [1],
     "expansion": {
       "type": "voyages",
       "game": {
-        "scenario": "whole_horizon",
+        "scenario": "first_light",
         "players": [
           {
-            "silver": 2,
-            "ships": [{"hex": 26, "cargo": []}],
-            "steps": {"charts": 2, "dens": 0, "blooms": 1, "trust": 2},
-            "crates": {"nerevi": 1, "oskani": 0, "veluma": 0, "tirrun": 1}
+            "ships": [],
+            "charts": 0,
+            "cures": 0,
+            "crates": {"nerevi": 0, "oskani": 0, "veluma": 0, "tirrun": 0},
+            "favours": {"nerevi": 0, "oskani": 0, "veluma": 0, "tirrun": 0}
           },
           {
-            "silver": 2,
-            "ships": [{"hex": 14, "cargo": [{"type": "bloom"}]}],
-            "steps": {"charts": 3, "dens": 0, "blooms": 0, "trust": 0},
-            "crates": {"nerevi": 0, "oskani": 0, "veluma": 0, "tirrun": 0}
+            "ships": [],
+            "charts": 0,
+            "cures": 0,
+            "crates": {"nerevi": 0, "oskani": 0, "veluma": 0, "tirrun": 0},
+            "favours": {"nerevi": 0, "oskani": 0, "veluma": 0, "tirrun": 0}
           },
           {
-            "silver": 1,
-            "ships": [{"hex": 27, "cargo": [{"type": "settlers"}]}],
-            "steps": {"charts": 6, "dens": 0, "blooms": 0, "trust": 0},
-            "crates": {"nerevi": 0, "oskani": 0, "veluma": 0, "tirrun": 0}
+            "ships": [],
+            "charts": 0,
+            "cures": 0,
+            "crates": {"nerevi": 0, "oskani": 0, "veluma": 0, "tirrun": 0},
+            "favours": {"nerevi": 0, "oskani": 0, "veluma": 0, "tirrun": 0}
           }
         ],
-        "banners": {"charts": 2, "dens": null, "blooms": null, "trust": null},
-        "raiders": [24],
-        "cards_bought": 0
+        "raiders": [],
+        "fevers": []
       }
     }
   }

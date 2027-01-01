@@ -10,46 +10,55 @@ pub struct VoyagesPart {
     pub hidden: Vec<Option<HexContent>>
 }
 
-/// Shuffles of 18 + 18, 25 + 18 + 18 and 8 cards at most take less (O-VOY-3).
+/// Shuffles of 18 + 18, 26 + 26 + 26, 8 + 18 cards at most take less (O-VOY-103).
 pub const VOYAGES_ENTROPY: u64 = 700
 
 // ---- Which player has what ----
 
-pub fn voyages_is_friend(player: VoyagesPlayer, people: VoyagesPeople) -> bool { player.crates.by[people.index()] > 0 }
-
-/// R-VOY-64.
-pub fn voyages_holds(player: VoyagesPlayer) -> u8 { if voyages_is_friend(player, .Oskani) { VOYAGES_HOLDS + 1 } else { VOYAGES_HOLDS } }
-
-/// Points of the missions and the banners (R-VOY-50, R-VOY-51).
-pub fn voyages_points(game: VoyagesGame, seat: u8) -> u32 {
+/// Points of the missions (R-VOY-150). Those of a mission that the scenario does not have are 0, because its hexes are
+/// not on the map. Steps in `charts` are counted in every scenario, and give points only where it is a mission.
+pub fn voyages_points(game: VoyagesGame, hexes: [HexContent], seat: u8) -> u32 {
+    let own = game.players[seat]
     let points: u32 = 0
-    for mission in 0..4u64 {
-        for step in VOYAGES_MILESTONES[mission] {
-            if game.players[seat].steps.by[mission] >= step { points += 1 }
+    if voyages_has_charts(game.scenario) {
+        for step in VOYAGES_CHARTS_AT {
+            if own.charts >= step { points += 1 }
         }
-        if game.banners.by[mission] == .Some(seat) { points += 1 }
     }
-    points
+    for step in VOYAGES_CURES_AT {
+        if own.cures >= step { points += 1 }
+    }
+    for crates in own.crates.by {
+        if crates > 0 { points += 1 }
+    }
+    points + voyages_dens_of(hexes, seat)
 }
 
-/// Silver above the most a player can hold is lost (R-VOY-4). Gives what they really got.
-pub fn voyages_pay_silver(mut part: VoyagesPart, seat: u8, silver: u8) -> u8 {
-    let has = part.game.players[seat].silver
-    let gets = std.num.min(silver, VOYAGES_SILVER_MOST - has)
-    part.game.players[seat].silver = has + gets
-    gets
+/// How many dens the seat holds.
+pub fn voyages_dens_of(hexes: [HexContent], seat: u8) -> u32 {
+    let held: u32 = 0
+    for hex in hexes {
+        if hex is .Den { holder, .. } && holder == .Some(seat) { held += 1 }
+    }
+    held
 }
 
-/// Steps in a mission of this scenario, and its banner for the first to reach the second point (R-VOY-51).
-pub fn voyages_advance(mut s: Step, mut part: VoyagesPart, seat: u8, mission: VoyagesMission, steps: u8) {
-    let at = mission.index()
-    if !voyages_missions(part.game.scenario)[at] { return }
-    part.game.players[seat].steps.by[at] = std.num.min(part.game.players[seat].steps.by[at] + steps, 99)
-    if part.game.banners.by[at].is_none() && part.game.players[seat].steps.by[at] >= VOYAGES_MILESTONES[at][1] {
-        part.game.banners.by[at] = .Some(seat)
-        voyages_tell(mut s, .BannerTaken { seat, mission })
+pub fn voyages_wharves_of(buildings: [Option<Building>], seat: u8) -> u8 {
+    let count: u8 = 0
+    for spot in buildings {
+        if spot == .Some(Building { seat, piece: .Wharf }) { count += 1 }
     }
+    count
 }
+
+/// How many equal cards the supply takes for one (R-VOY-137).
+pub fn voyages_rate(buildings: [Option<Building>], seat: u8) -> u8 {
+    let more = std.num.max(voyages_wharves_of(buildings, seat), 1) - 1
+    VOYAGES_RATE_FIRST - std.num.min(more, VOYAGES_RATE_FIRST - VOYAGES_RATE_BEST)
+}
+
+/// Steps are counted up to 99.
+pub fn voyages_counted(steps: u8, more: u8) -> u8 { std.num.min(steps + more, 99) }
 
 pub fn voyages_tell(mut s: Step, move event: VoyagesEvent) { s.log.tell(.Expansion(.Voyages(event))) }
 
@@ -69,16 +78,12 @@ pub fn voyages_check(view: SeatView, game: VoyagesGame, move_: VoyagesMove) fail
     match move_ {
         .PlaceShip { .. } => {
             let .SetupRoad { round, active, .. } = all.phase else { fail Refusal { code: .WrongPhase, rule: "O-MOVE-1" } }
-            if round != 1 { fail Refusal { code: .WrongPhase, rule: "O-MOVE-1" } }
+            if round != 2 { fail Refusal { code: .WrongPhase, rule: "O-MOVE-1" } }
             if active != view.seat { fail Refusal { code: .SeatMayNotAct, rule: "R-SET-1" } }
         }
-        .BuildWharf { .. } | .BuildShip { .. } | .Load { .. } | .BuyCard { .. } | .SetSail => order_in_main(view)?
-        .ThrowAway { .. } => if !(voyages_seen_phase(all) is .Some(phase) && phase is .Voyage { .. }) { order_in_main(view)? }
-        .Sail { .. } | .FairWind { .. } | .Found { .. } | .LandCrew { .. } | .GiveCrate { .. } | .PickBloom { .. } | .DeliverBloom { .. } | .Chase { .. } => {
-            if !(voyages_seen_phase(all) is .Some(phase) && phase is .Voyage { .. }) { fail Refusal { code: .WrongPhase, rule: "O-MOVE-1" } }
-        }
-        .MoveRaider { .. } => if !(voyages_seen_phase(all) is .Some(phase) && phase is .MoveRaider { .. }) { fail Refusal { code: .WrongPhase, rule: "O-MOVE-1" } }
+        .MoveRaider { .. } | .BringFever { .. } => if !(voyages_seen_phase(all) is .Some(phase) && phase is .Trouble { .. }) { fail Refusal { code: .WrongPhase, rule: "O-MOVE-1" } }
         .Raid { .. } => if !(voyages_seen_phase(all) is .Some(phase) && phase is .Raid { .. }) { fail Refusal { code: .WrongPhase, rule: "O-MOVE-1" } }
+        _ => order_in_main(view)?
     }
     if all.phase is .Expansion { turn, .. } && turn.active != view.seat { fail Refusal { code: .SeatMayNotAct, rule: "R-TURN-6" } }
     let checks = match move_ {
@@ -87,17 +92,21 @@ pub fn voyages_check(view: SeatView, game: VoyagesGame, move_: VoyagesMove) fail
         .BuildShip { hex } => voyages_build_ship_check(view, game, hex)
         .Load { ship, cargo } => voyages_load_check(view, game, ship, cargo)
         .ThrowAway { ship, cargo } => voyages_throw_away_check(view, game, ship, cargo)
-        .BuyCard { resource } => voyages_buy_card_check(view, game, resource)
-        .SetSail => Checks { illegal_target: broken(game.players[view.seat].ships.is_empty(), "R-VOY-20") }
         .Sail { ship, hex } => voyages_sail_check(view, game, ship, hex)
-        .FairWind { ship } => voyages_wind_check(view, game, ship)
+        .Chart { ship, hex } => voyages_chart_check(view, game, ship, hex)
         .Found { ship, corner } => voyages_found_check(view, game, ship, corner)
+        .Storm { hex } => voyages_storm_check(view, game, hex)
         .LandCrew { ship, hex } => voyages_land_crew_check(view, game, ship, hex)
         .GiveCrate { ship, hex } => voyages_give_crate_check(view, game, ship, hex)
         .PickBloom { ship, hex } => voyages_pick_bloom_check(view, game, ship, hex)
-        .DeliverBloom { ship } => voyages_deliver_bloom_check(view, game, ship)
+        .Cure { ship, hex } => voyages_cure_check(view, game, ship, hex)
         .Chase { ship, raider } => voyages_chase_check(view, game, ship, raider)
+        .AskNerevi { ship } => voyages_ask_nerevi_check(view, game, ship)
+        .AskOskani { ship, .. } => voyages_ask_oskani_check(view, game, ship)
+        .AskVeluma { resource } => voyages_ask_veluma_check(view, game, resource)
+        .AskTirrun { hex } => voyages_ask_tirrun_check(view, game, hex)
         .MoveRaider { raider, hex } => voyages_move_raider_check(view, game, raider, hex)
+        .BringFever { hex } => voyages_bring_fever_check(view, game, hex)
         .Raid { seat } => voyages_raid_check(view, seat)
     }
     if checks.first() is .Some(refusal) { fail Refusal { code: refusal.code, rule: refusal.rule.clone() } }
@@ -113,87 +122,104 @@ pub fn voyages_apply(mut s: Step, move_: VoyagesMove) {
         .BuildShip { hex } => voyages_build_ship(mut s, mut part, hex)
         .Load { ship, cargo } => voyages_load(mut s, mut part, ship, cargo)
         .ThrowAway { ship, cargo } => voyages_throw_away(mut s, mut part, ship, cargo)
-        .BuyCard { resource } => voyages_buy_card(mut s, mut part, resource)
-        .SetSail => voyages_set_sail(mut s, part)
         .Sail { ship, hex } => voyages_sail(mut s, mut part, ship, hex)
-        .FairWind { ship } => voyages_wind(mut s, mut part, ship)
+        .Chart { ship, hex } => voyages_chart(mut s, mut part, ship, hex)
         .Found { ship, corner } => voyages_found(mut s, mut part, ship, corner)
+        .Storm { hex } => voyages_storm(mut s, mut part, hex)
         .LandCrew { ship, hex } => voyages_land_crew(mut s, mut part, ship, hex)
         .GiveCrate { ship, hex } => voyages_give_crate(mut s, mut part, ship, hex)
         .PickBloom { ship, hex } => voyages_pick_bloom(mut s, mut part, ship, hex)
-        .DeliverBloom { ship } => voyages_deliver_bloom(mut s, mut part, ship)
+        .Cure { ship, hex } => voyages_cure(mut s, mut part, ship, hex)
         .Chase { ship, raider } => voyages_chase(mut s, mut part, ship, raider)
+        .AskNerevi { ship } => voyages_ask_nerevi(mut s, mut part, ship)
+        .AskOskani { ship, resource } => voyages_ask_oskani(mut s, mut part, ship, resource)
+        .AskVeluma { resource } => voyages_ask_veluma(mut s, mut part, resource)
+        .AskTirrun { hex } => voyages_ask_tirrun(mut s, mut part, hex)
         .MoveRaider { raider, hex } => voyages_move_raider(mut s, mut part, raider, hex)
-        .Raid { seat } => voyages_raid(mut s, seat)
+        .BringFever { hex } => voyages_bring_fever(mut s, mut part, hex)
+        .Raid { seat } => voyages_raid(mut s, mut part, seat)
     }
     s.state.expansion = .Some(.Voyages { game: part.game, hidden: part.hidden })
+}
+
+/// The hexes next to a hex, in ascending order.
+priv fn voyages_beside(hexes: u8, hex: u8) -> Vec<u8> {
+    let beside: Vec<u8> = [near for near in voyages_around(hexes, hex)]
+    beside.sort()
+    beside
 }
 
 /// Every move that might be legal, in the order of `VoyagesMove`, and each kind in ascending order.
 pub fn voyages_candidates(view: SeatView, game: VoyagesGame) -> Vec<VoyagesMove> {
     let hexes = view.public.board.hexes.len().to_u8()
     let moves: Vec<VoyagesMove> = []
-    let phase = voyages_seen_phase(view.public)
-    if view.public.phase is .SetupRoad { round: 1, .. } {
+    if view.public.phase is .SetupRoad { round: 2, .. } {
         for hex in 0..hexes { moves.push(.PlaceShip(hex)) }
         return moves
     }
-    let ships = game.players[view.seat].ships
-    let voyage = phase is .Some(one) && one is .Voyage { .. }
-    if view.public.phase is .Main { .. } {
-        for corner in 0..view.public.buildings.len().to_u8() { moves.push(.BuildWharf(corner)) }
-        for hex in 0..hexes { moves.push(.BuildShip(hex)) }
-        for ship in 0..ships.len().to_u8() {
-            moves.push(.Load { ship, cargo: .Settlers })
-            moves.push(.Load { ship, cargo: .Crew })
-            for resource in RESOURCE_ALL { moves.push(.Load { ship, cargo: .Crate(resource) }) }
-        }
-    }
-    if voyage || view.public.phase is .Main { .. } {
-        for ship in 0..ships.len().to_u8() {
-            let seen: Vec<VoyagesCargo> = []
-            for cargo in ships[ship].cargo {
-                if !seen.contains(cargo) { seen.push(cargo) }
+    if voyages_seen_phase(view.public) is .Some(phase) {
+        match phase {
+            .Trouble { .. } => {
+                for raider in 0..game.raiders.len().to_u8() {
+                    for hex in 0..hexes { moves.push(.MoveRaider { raider, hex }) }
+                }
+                for hex in 0..hexes { moves.push(.BringFever(hex)) }
             }
-            for cargo in seen { moves.push(.ThrowAway { ship, cargo }) }
+            .Raid { targets, .. } => for seat in targets { moves.push(.Raid(seat)) }
         }
+        return moves
     }
-    if view.public.phase is .Main { .. } {
-        for resource in RESOURCE_ALL { moves.push(.BuyCard(resource)) }
-        moves.push(.SetSail)
+    if !(view.public.phase is .Main { .. }) { return moves }
+    let ships = game.players[view.seat].ships
+    let count = ships.len().to_u8()
+    for corner in 0..view.public.buildings.len().to_u8() { moves.push(.BuildWharf(corner)) }
+    for hex in 0..hexes { moves.push(.BuildShip(hex)) }
+    for ship in 0..count {
+        moves.push(.Load { ship, cargo: .Settlers })
+        moves.push(.Load { ship, cargo: .Crew })
+        for resource in RESOURCE_ALL { moves.push(.Load { ship, cargo: .Crate(resource) }) }
     }
-    if voyage {
-        for ship in 0..ships.len().to_u8() {
-            for hex in 0..hexes { moves.push(.Sail { ship, hex }) }
-        }
-        for ship in 0..ships.len().to_u8() { moves.push(.FairWind(ship)) }
-        for ship in 0..ships.len().to_u8() {
-            let corners: Vec<u8> = [corner for corner in hex_corners(frame_of(hexes.to_u64()), ships[ship].hex)]
-            corners.sort()
-            for corner in corners { moves.push(.Found { ship, corner }) }
-        }
-        for ship in 0..ships.len().to_u8() {
-            for hex in voyages_around(hexes, ships[ship].hex) { moves.push(.LandCrew { ship, hex }) }
-        }
-        for ship in 0..ships.len().to_u8() {
-            for hex in voyages_around(hexes, ships[ship].hex) { moves.push(.GiveCrate { ship, hex }) }
-        }
-        for ship in 0..ships.len().to_u8() {
-            for hex in voyages_around(hexes, ships[ship].hex) { moves.push(.PickBloom { ship, hex }) }
-        }
-        for ship in 0..ships.len().to_u8() { moves.push(.DeliverBloom(ship)) }
-        for ship in 0..ships.len().to_u8() {
-            for raider in 0..game.raiders.len().to_u8() { moves.push(.Chase { ship, raider }) }
-        }
+    for ship in 0..count {
+        moves.push(.ThrowAway { ship, cargo: .Settlers })
+        moves.push(.ThrowAway { ship, cargo: .Crew })
+        for resource in RESOURCE_ALL { moves.push(.ThrowAway { ship, cargo: .Crate(resource) }) }
+        moves.push(.ThrowAway { ship, cargo: .Bloom })
     }
-    if phase is .Some(one) && one is .MoveRaider { .. } {
-        for raider in 0..game.raiders.len().to_u8() {
-            for hex in 0..hexes { moves.push(.MoveRaider { raider, hex }) }
-        }
+    for ship in 0..count {
+        for hex in 0..hexes { moves.push(.Sail { ship, hex }) }
     }
-    if phase is .Some(one) && one is .Raid { targets, .. } {
-        for seat in targets { moves.push(.Raid(seat)) }
+    for ship in 0..count {
+        for hex in voyages_beside(hexes, ships[ship].hex) { moves.push(.Chart { ship, hex }) }
     }
+    for ship in 0..count {
+        let corners: Vec<u8> = [corner for corner in hex_corners(frame_of(hexes.to_u64()), ships[ship].hex)]
+        corners.sort()
+        for corner in corners { moves.push(.Found { ship, corner }) }
+    }
+    for hex in 0..hexes {
+        if view.public.board.hexes[hex] is .Den { .. } { moves.push(.Storm(hex)) }
+    }
+    for ship in 0..count {
+        for hex in voyages_beside(hexes, ships[ship].hex) { moves.push(.LandCrew { ship, hex }) }
+    }
+    for ship in 0..count {
+        for hex in voyages_beside(hexes, ships[ship].hex) { moves.push(.GiveCrate { ship, hex }) }
+    }
+    for ship in 0..count {
+        for hex in voyages_beside(hexes, ships[ship].hex) { moves.push(.PickBloom { ship, hex }) }
+    }
+    for ship in 0..count {
+        for hex in voyages_beside(hexes, ships[ship].hex) { moves.push(.Cure { ship, hex }) }
+    }
+    for ship in 0..count {
+        for raider in 0..game.raiders.len().to_u8() { moves.push(.Chase { ship, raider }) }
+    }
+    for ship in 0..count { moves.push(.AskNerevi(ship)) }
+    for ship in 0..count {
+        for resource in RESOURCE_ALL { moves.push(.AskOskani { ship, resource }) }
+    }
+    for resource in RESOURCE_ALL { moves.push(.AskVeluma(resource)) }
+    for hex in 0..hexes { moves.push(.AskTirrun(hex)) }
     moves
 }
 
@@ -201,7 +227,8 @@ pub fn voyages_candidates(view: SeatView, game: VoyagesGame) -> Vec<VoyagesMove>
 pub fn voyages_worth(view: SeatView, game: VoyagesGame, move_: VoyagesMove) -> u32 {
     match move_ {
         .PlaceShip { .. } => 1
-        .MoveRaider { hex, .. } => if voyages_touches(view.public.buildings, game, view.seat, hex) { 1 } else { 2 }
+        .MoveRaider { hex, .. } => if voyages_built_around(view.public.buildings, view.seat, hex) { 3 } else { 4 }
+        .BringFever { hex } => if voyages_built_around(view.public.buildings, view.seat, hex) { 1 } else { 2 }
         .Raid { seat } => {
             // Most cards, then the next one clockwise, as for a theft in the base game.
             let seats = view.public.players.len().to_u32()
@@ -220,16 +247,8 @@ pub fn voyages_board_is_sound(board: Board, seats: u64) -> bool { voyages_hexes_
 priv fn voyages_hexes_are_sound(hexes: [HexContent], seats: u64) -> bool {
     for hex in hexes {
         if hex == .Desert || hex == .Fair { return false }
-        // A den that has its crews has fallen (R-VOY-57). A grove has no more blooms than players (R-VOY-70).
-        if hex is .Den { strength, crews, .. } {
-            let there: u64 = 0
-            for seat in 0..6u64 {
-                if seat >= seats && crews[seat] > 0 { return false }
-                there += crews[seat].to_u64()
-            }
-            if there >= strength.to_u64() { return false }
-        }
-        if hex is .Grove { blooms } && blooms > seats { return false }
+        if hex is .Den { holder, crews, .. } && (crews == 0 || crews > VOYAGES_GARRISON_MOST || (holder is .Some(seat) && seat >= seats)) { return false }
+        if hex is .Grove { blooms } && blooms > VOYAGES_BLOOMS_MOST { return false }
     }
     true
 }
@@ -238,31 +257,28 @@ pub fn voyages_game_is_sound(game: VoyagesGame, hexes: [HexContent], seats: u64)
     if game.players.len() != seats || game.raiders.len() != voyages_raider_count(game.scenario, seats) { return false }
     for player in game.players {
         for ship in player.ships {
-            if ship.hex >= hexes.len() || hexes[ship.hex] != .Sea || voyages_load_of(ship) > voyages_holds(player) { return false }
+            if ship.hex >= hexes.len() || hexes[ship.hex] != .Sea || voyages_load_of(ship) > VOYAGES_HOLDS || ship.sailed > VOYAGES_RANGE { return false }
         }
     }
     for raider in game.raiders {
-        if raider is .Some(hex) && (hex >= hexes.len() || hexes[hex] != .Sea) { return false }
+        if raider.hex is .Some(hex) && (hex >= hexes.len() || hexes[hex] != .Sea) { return false }
+        let cards: u64 = 0
+        for kind in raider.hoard.by { cards += kind.to_u64() }
+        if cards >= VOYAGES_HOARD_FULL.to_u64() { return false }
     }
-    for banner in game.banners.by {
-        if banner is .Some(seat) && seat >= seats { return false }
+    if game.fevers.len() > voyages_fevers_most(game.scenario, seats) { return false }
+    let seen: Vec<u8> = []
+    for hex in game.fevers {
+        if hex >= hexes.len() || !(hexes[hex] is .Land { .. }) || seen.contains(hex) { return false }
+        seen.push(hex)
     }
     true
 }
 
 pub fn voyages_phase_is_sound(phase: VoyagesPhase, game: VoyagesGame, active: u8) -> bool {
     match phase {
-        .MoveRaider { .. } => !game.raiders.is_empty()
-        .Raid { targets, .. } => !targets.contains(active) && seats_ascend(targets, game.players.len())
-        .Voyage { ships, .. } => {
-            if active >= game.players.len() || ships.len() != game.players[active].ships.len() { return false }
-            let own = if voyages_is_friend(game.players[active], .Nerevi) { VOYAGES_MOVEMENT + 1 } else { VOYAGES_MOVEMENT }
-            for ship in ships {
-                let most = if ship.stopped { 0 } else if ship.fair_wind { own + VOYAGES_WIND_MOVEMENT } else { own }
-                if ship.movement > most { return false }
-            }
-            true
-        }
+        .Trouble { .. } => voyages_has_trouble(game)
+        .Raid { raider, targets, .. } => raider < game.raiders.len() && !targets.contains(active) && seats_ascend(targets, game.players.len())
     }
 }
 

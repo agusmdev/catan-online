@@ -1,10 +1,8 @@
-"""The three sites without a people: den, grove and infirmary. A site is no land hex, so its ground is a colour
+"""The two sites without a people: den and grove. A site is no land hex, so its ground is a colour
 that no terrain has."""
-import math
 
-from shared.motifs import tuft
-from shared.pen import curve, place, rect
-from shared.spec import CREAM, GOLD, INK, WALL_SHADE
+from shared.pen import curve, place
+from shared.spec import INK
 from shared.sprite import sprite
 from shared.tile import SIDE, frame
 from voyages.motifs import LEAF, NIGHT, crescent, flame, ground, moonbloom, plaque
@@ -49,30 +47,4 @@ def grove(p):
             p.fill(place(curve([(0, 0), (0.05, 0.085), (0.02, 0.18), (-0.045, 0.085)], 5), x, -0.215, 0.92, -k * 0.85), LEAF, 0.018)
         moonbloom(p, x, y, s)
     plaque(p)
-    frame(p)
-
-
-@sprite("voyages/infirmary", layer="tile", clip=True)
-def infirmary(p):
-    """The House of Healing: a white hall with a dome and an open arcade, the flower over its door, herbs in beds."""
-    ground(p, "#a8d3bf")
-    p.fill([(-0.5, -0.155), (0.5, -0.155), (0.5, -0.5), (-0.5, -0.5)], "#cfe6c4", 0)
-    for s in (-1, 1):
-        x0, x1 = sorted((s * 0.13, s * 0.395))
-        p.fill(rect(x0, -0.16, x1, 0.045), CREAM)
-        p.fill(rect(x0 - 0.012, 0.035, x1 + 0.012, 0.085), "#5b9fb0")
-        for k in (0.205, 0.315):
-            p.fill([(s * k - 0.034, -0.16), (s * k + 0.034, -0.16)] + [(s * k + 0.034 * math.cos(a), -0.055 + 0.040 * math.sin(a)) for a in [math.pi * i / 8 for i in range(9)]], "#3e6f80", 0.014)
-    p.fill(rect(-0.155, -0.16, 0.155, 0.155), "#fffaf0")
-    p.fill([(0.175 * math.cos(a), 0.150 + 0.165 * math.sin(a)) for a in [math.pi * i / 24 for i in range(25)]], "#5b9fb0")
-    p.fill([(0.02 + 0.13 * math.cos(a), 0.158 + 0.140 * math.sin(a)) for a in [math.pi / 2 * i / 10 for i in range(11)]] + [(0.02, 0.158)], "#3f8194", 0)
-    p.line([(0, 0.315), (0, 0.375)], 0.022)
-    p.dot(0, 0.375, 0.022, GOLD, 0.012)
-    moonbloom(p, 0, 0.058, 0.165, 0.013)
-    p.fill([(-0.056, -0.16), (0.056, -0.16)] + [(0.056 * math.cos(a), -0.095 + 0.056 * math.sin(a)) for a in [math.pi * i / 12 for i in range(13)]], INK, 0)
-    for s in (-1, 1):  # two beds of herbs along the path
-        p.fill([(s * 0.075, -0.225), (s * 0.355, -0.225), (s * 0.235, -0.335), (s * 0.075, -0.335)], "#8a5f43", 0.018)
-        for x, y in ((0.125, -0.315), (0.205, -0.315), (0.135, -0.26), (0.215, -0.26), (0.295, -0.26)):
-            tuft(p, s * x, y - 0.005, "#a5cb5e", 0.75)
-    p.fill([(-0.040, -0.17), (0.040, -0.17), (0.055, -0.46), (-0.055, -0.46)], WALL_SHADE, 0)
     frame(p)

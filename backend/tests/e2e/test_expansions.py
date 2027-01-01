@@ -3,6 +3,7 @@ them alone is in its own file, such as ``test_mareas.py``."""
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING, Any
 
 import httpx
@@ -18,7 +19,7 @@ from tests.e2e.helpers import (
     create_room,
 )
 from tests.e2e.past_games import count_from_states, play_a_game, store
-from tests.e2e.stack import LiveServer, server_environment
+from tests.e2e.stack import BACKEND_DIR, LiveServer, server_environment
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -28,13 +29,21 @@ if TYPE_CHECKING:
 
 MAREAS = {"type": "mareas", "scenario": "dos_orillas"}
 MURALLAS = {"type": "murallas"}
-VOYAGES = {"type": "voyages", "scenario": "first_light"}
 CARAVANAS = {
     "type": "caravanas",
     "scenario": "fair",
     "variants": {"chronicles": False, "truce": False, "harbour_guild": False},
 }
+VOYAGES = {"type": "voyages", "scenario": "first_light"}
 EVERY = pytest.mark.parametrize("choice", [MAREAS, MURALLAS], ids=lambda c: c["type"])
+
+
+def _expansion_types() -> set[str]:
+    """Every expansion of the contract, so that a new one is not forgotten here."""
+    path = BACKEND_DIR.parent / "contracts" / "engine.schema.json"
+    kinds = json.loads(path.read_text())["$defs"]
+    names = [one["$ref"].rsplit("/", 1)[1] for one in kinds["ExpansionChoice"]["oneOf"]]
+    return {kinds[name]["properties"]["type"]["const"] for name in names}
 
 
 @EVERY
@@ -82,24 +91,23 @@ def test_an_expansion_has_a_board_of_its_own(new_guest: Callable[..., Guest]) ->
     assert_error(response, 422, "validation_error")
 
 
-def test_a_server_offers_only_what_is_complete(db: Database) -> None:
-    environment = server_environment(db.url)
-    del environment["UNFINISHED_EXPANSIONS"]
+def test_a_server_offers_what_is_complete(db: Database) -> None:
+    """All of them are. While a new one is not, this is the place to see it refused with
+    409 ``expansion_not_available``, for a new room and for one that changes."""
+    # Said here, because a developer may have it on in ``backend/.env``.
+    environment = {**server_environment(db.url), "UNFINISHED_EXPANSIONS": "false"}
     server = LiveServer(environment)
     server.start()
     try:
         with httpx.Client(base_url=server.base_url, timeout=30) as client:
             headers = {"Authorization": f"Bearer {create_guest(client)['id']}"}
-            wrong = {**ROOM_SETTINGS, "expansion": VOYAGES}
-            refused = client.post("/rooms", json=wrong, headers=headers)
-            assert_error(refused, 409, "expansion_not_available")
-
-            room = client.post("/rooms", json=ROOM_SETTINGS, headers=headers).json()
+            chosen = {**ROOM_SETTINGS, "expansion": VOYAGES}
+            room = client.post("/rooms", json=chosen, headers=headers).json()
+            assert room["settings"]["expansion"] == VOYAGES
             path = f"/rooms/{room['room_id']}/settings"
-            refused = client.put(path, json=wrong, headers=headers)
-            assert_error(refused, 409, "expansion_not_available")
-
-            for complete in (CARAVANAS, MAREAS, MURALLAS):
+            every = (CARAVANAS, MAREAS, MURALLAS, VOYAGES)
+            assert {one["type"] for one in every} == _expansion_types()
+            for complete in every:
                 changed = {**ROOM_SETTINGS, "expansion": complete}
                 taken = client.put(path, json=changed, headers=headers)
                 assert taken.status_code == 200, taken.text

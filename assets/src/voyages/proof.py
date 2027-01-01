@@ -4,10 +4,12 @@
 # ///
 """The voyages on their own maps, as the app will show them, in assets/proof/voyages-*.webp. Run manifest.py first.
 
-    uv run --script assets/src/voyages/proof.py
+    uv run --script assets/src/voyages/proof.py [fever]
+
+With `fever` it paints only the sheets of the fever, in some seconds.
 
 The maps come from contracts/voyages.md, and every place on a hex from board.voyages of the manifest.
-It fails when a wharf hides a disc, when six ships hide each other, or when crews hide the disc of a den.
+It fails when a wharf or a fever hides a disc, when six ships hide each other, or when crews hide the disc of a den.
 """
 import itertools
 import math
@@ -20,6 +22,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ONLY_FEVER = "fever" in sys.argv[1:]
+sys.argv = [a for a in sys.argv if a != "fever"]  # compose reads the rest
 from shared import compose, spec
 from shared.compose import B, INFO
 
@@ -64,7 +68,7 @@ def game(cells, w, W, seed=4, charted=0.6, rim=1.3):
     seen = unknown[: round(len(unknown) * charted)]
     sites = [f"village-{p}" for p in PEOPLES] + ["den", "den", "grove"]
     what = {c: sites[i] if i < len(sites) else "land" for i, c in enumerate(seen)}
-    what |= {c: {"h": "land", "S": "infirmary", ".": "sea"}.get(s, "uncharted") for c, s in cells.items() if c not in what}
+    what |= {c: {"h": "land", ".": "sea"}.get(s, "uncharted") for c, s in cells.items() if c not in what}
     size = "large" if max(x for x, _ in cells) > 4 else "small"
     im = sea(w, h, W, size, [c for c, k in what.items() if k not in ("sea", "uncharted")], at)
     kinds, discs, count = ["mountains", "forest", "pasture", "hills", "fields"], [6, 8, 5, 9, 4, 10, 3, 11, 2, 12], itertools.count()
@@ -87,19 +91,50 @@ def game(cells, w, W, seed=4, charted=0.6, rim=1.3):
             sign = f"resources/{('wood', 'wool', 'wheat', 'ore', 'brick')[i % 5]}"
             compose.paste(im, sign, X + x * W, Y + y * W, W * k / (INFO[sign]["box"][2] - INFO[sign]["box"][0]))
     corners = {(round(x + dx, 3), round(y + dy, 3)) for (x, y), k in what.items() if k == "land" for dx, dy in B["hex"]}
-    free, built = sorted(corners), []
+    free, built, sick = sorted(corners), [], []
     rng.shuffle(free)
     for c in free:
         if all(math.dist(c, b) > 0.9 for b in built) and len(built) < 18:
             built.append(c)
+    coast = [c for c in order if what[c] == "land" and any(k == "sea" and math.dist(c, s) < 1.1 for s, k in what.items())]
+    for c in coast[1 :: max(1, len(coast) // 3)][:3]:
+        X, Y = at(*c)
+        sick.append((X + B["robber"][0] * W, Y + B["robber"][1] * W))
     for i, c in enumerate(sorted(built, key=lambda c: c[1])):
         wet = any(k == "sea" and math.dist(c, s) < 0.6 for s, k in what.items())
         paste(im, f"{'voyages/wharf' if wet and i % 3 else 'pieces/settlement'}-{COLOURS[i % 6]}", *at(*c), W)
+    for X, Y in sick:  # in the layer of the robber, over the buildings
+        paste(im, "voyages/fever", X, Y, W)
     waters = [c for c, k in what.items() if k == "sea"]
     rng.shuffle(waters)
     for c, n, foe in zip(waters, (6, 3, 2, 1, 1, 1, 4, 0), (0, 0, 1, 0, 0, 0, 1, 1)):
         X, Y = at(*c)
         fleet(im, X, Y, W, n, foe)
+    return im
+
+
+def fevers(W):
+    """The fever on every terrain, with a building on each corner beside it. Then what it must not look like: the robber,
+    the raider and a den."""
+    im = Image.new("RGBA", (round(5.4 * W), round(2.6 * W)), spec.SEA)
+    for i, kind in enumerate(("forest", "pasture", "fields", "hills", "mountains")):
+        X, Y = (0.7 + i) * W, 0.65 * W
+        compose.paste(im, f"tiles/{kind}-{'abc'[i % 3]}", X, Y, W)
+    for i, kind in enumerate(("forest", "pasture", "fields", "hills", "mountains")):
+        X, Y = (0.7 + i) * W, 0.65 * W
+        paste(im, f"tokens/shield-{(8, 5, 4, 9, 10)[i]}", X, Y, W)
+        for c in B["hex"][:: 5 if i else 1]:
+            paste(im, f"pieces/settlement-{COLOURS[i]}", X + c[0] * W, Y + c[1] * W, W)
+        paste(im, "voyages/fever", X + B["robber"][0] * W, Y + B["robber"][1] * W, W)
+    for i, kind in enumerate(("tiles/mountains-a", "tiles/forest-a", "voyages/den")):
+        X, Y = (0.7 + 1.1 * i) * W, 1.85 * W
+        compose.paste(im, kind, X, Y, W)
+        x, y, k = V["denToken"] if i == 2 else (0, 0, 1)
+        paste(im, "tokens/shield-6", X + x * W, Y + y * W, W, k)
+        if i < 2:
+            paste(im, ("voyages/fever", "pieces/robber")[i], X + B["robber"][0] * W, Y + B["robber"][1] * W, W)
+    paste(im, "voyages/raider", 4.0 * W, 1.85 * W, W)
+    paste(im, "voyages/fever", 4.8 * W, 2.0 * W, W)
     return im
 
 
@@ -131,6 +166,7 @@ def checks():
 
     shield = alpha("tokens/shield-8")
     rule(max(hidden(shield, alpha("voyages/wharf-red", *c)) for c in B["hex"]), 0.5, "a disc hidden by a wharf on a corner of its hex")
+    rule(hidden(shield, alpha("voyages/fever", *B["robber"])), 2, "a disc hidden by the fever")
     for n, crews in V["crews"].items():
         disc = alpha("tokens/shield-8", *V["denToken"])
         rule(hidden(disc, np.max([alpha("voyages/crew-red", *q) for q in crews], 0)), 10, f"the disc of a den hidden by {n} crews")
@@ -148,9 +184,23 @@ def checks():
     return bad
 
 
+def sheets_of_fever(save):
+    """Large, and then at 40 and 80 px, in colour, in grey and for who confuses red and green."""
+    save(fevers(220), "fever")
+    rows = [fevers(40).convert("RGB"), fevers(80).convert("RGB")]  # one and two pixels to a point, on a phone
+    rows += [compose.change(rows[1], how) for how in ("grey", "deutan")]
+    small = Image.new("RGB", (max(r.width for r in rows), sum(r.height for r in rows)), spec.SEA)
+    for i, r in enumerate(rows):
+        small.paste(r, (0, sum(q.height for q in rows[:i])))
+    save(small, "fever-40")
+
+
 if __name__ == "__main__":
-    small, large = chart("whole_horizon", "small"), chart("whole_horizon", "large")
     save = lambda im, name: compose.save(im.convert("RGB"), f"voyages-{name}")
+    sheets_of_fever(save)
+    if ONLY_FEVER:
+        sys.exit()
+    small, large = chart("whole_horizon", "small"), chart("whole_horizon", "large")
     for d in (1, 2):
         save(game(small, 360 * d, 360 * d / 9.3), f"small-360@{d}x")
         save(game(large, 360 * d, 360 * d / 11.3, 5), f"large-360@{d}x")

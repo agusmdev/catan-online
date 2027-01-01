@@ -67,14 +67,18 @@ def short_game(
         ids = [guest.id for guest in guests]
         game_id = start_game(db, ids[:4], spectators=ids[3:])
         table = Table(game_id, sockets[:4], sockets[4], seed=3)
-        # Seat 3 leaves in the turn of somebody else, so that its bot waits.
-        table.play_until(
-            lambda t: (
-                bool(t.cancel_after_refusal)
-                and t.phase["type"] == "main"
-                and t.phase["turn"]["active"] != 3
+
+        def has_bluffed(t: Table) -> bool:
+            # Seat 3 leaves in the turn of somebody else, so that its bot waits.
+            if t.phase["type"] != "main" or t.phase["turn"]["active"] == 3:
+                return False
+            # Chance brings the bluff, and 1 game in 100 ended without it: do not wait for it.
+            is_late = t.phase["turn"]["number"] >= 8
+            return bool(t.cancel_after_refusal) or (
+                is_late and t.bluff(always_confirm=True)
             )
-        )
+
+        table.play_until(has_bluffed)
         for viewer, socket in table.viewers.items():
             table.watch(viewer, socket)
 

@@ -23,9 +23,8 @@ from app.modules.play.messages import Clocks, SeatClock
 
 Clock = RunningClock | PausedClock
 
-# Their clock is the time for the turn. Every other phase has the short one. In the voyage
-# of an expansion a player has up to three ships to move.
-_LONG_PHASES = {"main", "setup_settlement", "voyage"}
+# Their clock is the time for the turn. Every other phase has the short one.
+_LONG_PHASES = {"main", "setup_settlement"}
 _INTERRUPTIONS = {
     "move_robber",
     "steal",

@@ -15,6 +15,11 @@ class Piece(Part):
     def __init__(self):
         super().__init__()
         self.marks = []
+        self.solids = []  # what the outline in the game goes around
+
+    def solid(self, front, near, far):
+        """A block for the outline: a convex front (x, z), counter-clockwise, from y = near to y = far."""
+        self.solids.append((front, near, far))
 
     def add(self, verts, *rest, marks=None, **more):
         super().add(verts, *rest, **more)

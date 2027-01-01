@@ -70,7 +70,7 @@ PlayableCard = Literal["knight", "road_building", "year_of_plenty", "monopoly"]
 # A 2-point award (R-LONG-4, R-ARMY-1).
 Award = Literal["longest_road", "largest_army"]
 
-# A building (rules.md section 2). Only Voyages has the wharf, in place of the city (R-VOY-1).
+# A building (rules.md section 2). Only Voyages has the wharf, in place of the city (R-VOY-101).
 Piece = Literal["settlement", "city", "wharf"]
 
 # What everyone may know of a supply stack (O-VIEW-3).
@@ -1834,15 +1834,12 @@ class CaravanasEvents(TypedDict):
     event: CaravanasEvent
 
 
-# The map, the missions and the goal of a game of Voyages (R-VOY-10).
+# The map, the missions and the goal of a game of Voyages (R-VOY-110).
 VoyagesScenario = Literal[
-    "first_light", "watchfires", "moon_gardens", "four_hearths", "whole_horizon"
+    "first_light", "moon_gardens", "four_hearths", "watchfires", "whole_horizon"
 ]
 
-# A mission (R-VOY-50).
-VoyagesMission = Literal["charts", "dens", "blooms", "trust"]
-
-# One of the four peoples of the islands (R-VOY-60).
+# One of the four peoples of the islands (R-VOY-156).
 VoyagesPeople = Literal["nerevi", "oskani", "veluma", "tirrun"]
 
 
@@ -1850,7 +1847,7 @@ VoyagesPeople = Literal["nerevi", "oskani", "veluma", "tirrun"]
 @with_config(_STRICT)
 class VoyagesChoice(TypedDict):
     type: Literal["voyages"]
-    # R-VOY-10.
+    # R-VOY-110.
     scenario: VoyagesScenario
 
 
@@ -1907,51 +1904,43 @@ class FogHex(TypedDict):
     type: Literal["fog"]
 
 
-# A hex nobody has seen. What lies there is known to the server alone (O-VOY-1). Only Voyages
+# A hex nobody has seen. What lies there is known to the server alone (O-VOY-101). Only Voyages
 # has it.
 @with_config(_STRICT)
 class UnchartedHex(TypedDict):
     type: Literal["uncharted"]
 
 
-# A den of raiders (R-VOY-55). Only Voyages has it.
+# A den, which somebody holds or nobody (R-VOY-152). Only Voyages has it.
 @with_config(_STRICT)
 class DenHex(TypedDict):
     type: Literal["den"]
-    # Its terrain once it falls.
+    # What it gives its holder.
     terrain: ResourceTerrain
-    # Its disc once it falls.
+    # Its disc.
     number: DiscNumber
-    # Crews that make it fall (R-VOY-57).
-    strength: Annotated[int, Field(ge=2, le=4)]
-    # Crews there, indexed by seat (R-VOY-56). Seats that are not in the game have 0.
-    crews: Annotated[
-        list[Annotated[int, Field(ge=0, le=3)]], Field(min_length=6, max_length=6)
-    ]
+    # Whose crews are there, or null while they are of nobody.
+    holder: Seat | None
+    # The garrison.
+    crews: Annotated[int, Field(ge=1, le=2)]
 
 
-# A village of one of the peoples (R-VOY-60). Only Voyages has it.
+# A village of one of the peoples (R-VOY-156). Only Voyages has it.
 @with_config(_STRICT)
 class VillageHex(TypedDict):
     type: Literal["village"]
     # Who lives there.
     people: VoyagesPeople
-    # What it asks for (R-VOY-61).
+    # What it wishes for now (R-VOY-157).
     wants: Resource
 
 
-# A garden of moonblooms (R-VOY-70). Only Voyages has it.
+# A garden of moonblooms (R-VOY-160). Only Voyages has it.
 @with_config(_STRICT)
 class GroveHex(TypedDict):
     type: Literal["grove"]
-    # Blooms left.
-    blooms: Annotated[int, Field(ge=0, le=6)]
-
-
-# Where moonblooms are delivered (R-VOY-72). Only Voyages has it.
-@with_config(_STRICT)
-class InfirmaryHex(TypedDict):
-    type: Literal["infirmary"]
+    # Blooms open now.
+    blooms: Annotated[int, Field(ge=0, le=3)]
 
 
 # What lies on one hex.
@@ -1964,8 +1953,7 @@ HexContent = Annotated[
     | UnchartedHex
     | DenHex
     | VillageHex
-    | GroveHex
-    | InfirmaryHex,
+    | GroveHex,
     Field(discriminator="type"),
 ]
 
@@ -2191,52 +2179,30 @@ class MareasPhases(TypedDict):
     phase: MareasPhase
 
 
-# After a 7 the active player moves a raider (R-VOY-25).
+# After a 7 the active player moves a raider or brings a fever (R-VOY-125).
 @with_config(_STRICT)
-class VoyagesPhaseMoveRaider(TypedDict):
-    type: Literal["move_raider"]
+class VoyagesPhaseTrouble(TypedDict):
+    type: Literal["trouble"]
     # The roll of this turn.
     dice: Dice
 
 
-# The active player chooses whom the raider robs (R-VOY-27).
+# The active player chooses whom the raider robs (R-VOY-127).
 @with_config(_STRICT)
 class VoyagesPhaseRaid(TypedDict):
     type: Literal["raid"]
     # The roll of this turn.
     dice: Dice
+    # Which raider.
+    raider: Annotated[int, Field(ge=0, le=1)]
     # The opponents to choose from, ascending.
     targets: Annotated[list[Seat], Field(min_length=2, max_length=5)]
-
-
-# What a ship can still do in this voyage.
-@with_config(_STRICT)
-class VoyagesSailing(TypedDict):
-    # Movement left (R-VOY-40).
-    movement: Annotated[int, Field(ge=0, le=7)]
-    # Whether it had a fair wind (R-VOY-44).
-    fair_wind: bool
-    # Whether it chased a raider (R-VOY-47).
-    chased: bool
-    # Whether it charted something or failed in a chase, so that it cannot sail on (R-VOY-43,
-    # R-VOY-47).
-    stopped: bool
-
-
-# The active player's ships sail (R-VOY-40).
-@with_config(_STRICT)
-class VoyagesPhaseVoyage(TypedDict):
-    type: Literal["voyage"]
-    # The roll of this turn.
-    dice: Dice
-    # One for each ship of the active player.
-    ships: Annotated[list[VoyagesSailing], Field(min_length=1, max_length=3)]
 
 
 # What a game of Voyages waits for, beyond the phases of the base game. The active player acts
 # in all of them.
 VoyagesPhase = Annotated[
-    VoyagesPhaseMoveRaider | VoyagesPhaseRaid | VoyagesPhaseVoyage,
+    VoyagesPhaseTrouble | VoyagesPhaseRaid,
     Field(discriminator="type"),
 ]
 
@@ -2591,13 +2557,13 @@ class CargoBloom(TypedDict):
     type: Literal["bloom"]
 
 
-# What a ship carries (R-VOY-3).
+# What a ship carries (R-VOY-103).
 VoyagesCargo = Annotated[
     CargoSettlers | CargoCrew | CargoCrate | CargoBloom,
     Field(discriminator="type"),
 ]
 
-# What a player can load at a wharf (R-VOY-35).
+# What a player can load at a building of theirs (R-VOY-135).
 VoyagesGoods = Annotated[
     CargoSettlers | CargoCrew | CargoCrate,
     Field(discriminator="type"),
@@ -2611,75 +2577,74 @@ class VoyagesShip(TypedDict):
     hex: Hex
     # In the order in which it came on board.
     cargo: Annotated[list[VoyagesCargo], Field(min_length=0, max_length=3)]
+    # What it has used of its range since this part of a turn began (R-VOY-140, R-VOY-122).
+    sailed: Annotated[int, Field(ge=0, le=6)]
 
 
-# Steps in each mission (R-VOY-50).
-@with_config(_STRICT)
-class VoyagesSteps(TypedDict):
-    # Steps in `charts`.
-    charts: Annotated[int, Field(ge=0, le=99)]
-    # Steps in `dens`.
-    dens: Annotated[int, Field(ge=0, le=99)]
-    # Steps in `blooms`.
-    blooms: Annotated[int, Field(ge=0, le=99)]
-    # Steps in `trust`.
-    trust: Annotated[int, Field(ge=0, le=99)]
-
-
-# Crates given to each people. One or more makes the player their friend (R-VOY-63).
+# Crates given to each people. The first one is worth a point (R-VOY-150).
 @with_config(_STRICT)
 class VoyagesCrates(TypedDict):
     # Given to the Nerevi.
-    nerevi: Annotated[int, Field(ge=0, le=2)]
+    nerevi: Annotated[int, Field(ge=0, le=99)]
     # Given to the Oskani.
-    oskani: Annotated[int, Field(ge=0, le=2)]
+    oskani: Annotated[int, Field(ge=0, le=99)]
     # Given to the Veluma.
-    veluma: Annotated[int, Field(ge=0, le=2)]
+    veluma: Annotated[int, Field(ge=0, le=99)]
     # Given to the Tirrun.
+    tirrun: Annotated[int, Field(ge=0, le=99)]
+
+
+# Which peoples owe the player a favour (R-VOY-158): 0 for none, 1 for one that can be used, and
+# 2 for one earned in this part of the turn (R-VOY-159).
+@with_config(_STRICT)
+class VoyagesFavours(TypedDict):
+    # Of the Nerevi.
+    nerevi: Annotated[int, Field(ge=0, le=2)]
+    # Of the Oskani.
+    oskani: Annotated[int, Field(ge=0, le=2)]
+    # Of the Veluma.
+    veluma: Annotated[int, Field(ge=0, le=2)]
+    # Of the Tirrun.
     tirrun: Annotated[int, Field(ge=0, le=2)]
 
 
-# Who has the banner of each mission, or null (R-VOY-51).
-@with_config(_STRICT)
-class VoyagesBanners(TypedDict):
-    # Its holder.
-    charts: Seat | None
-    # Its holder.
-    dens: Seat | None
-    # Its holder.
-    blooms: Seat | None
-    # Its holder.
-    trust: Seat | None
-
-
-# What a player has in Voyages. All of it is public (O-VOY-2).
+# What a player has in Voyages. All of it is public (O-VOY-102).
 @with_config(_STRICT)
 class VoyagesPlayer(TypedDict):
-    # R-VOY-3.
-    silver: Annotated[int, Field(ge=0, le=50)]
     # In the order in which they were built.
-    ships: Annotated[list[VoyagesShip], Field(min_length=0, max_length=3)]
-    steps: VoyagesSteps
+    ships: Annotated[list[VoyagesShip], Field(min_length=0, max_length=4)]
+    # Hexes that the player charted (R-VOY-151).
+    charts: Annotated[int, Field(ge=0, le=99)]
+    # Steps for hexes that the player cured (R-VOY-161).
+    cures: Annotated[int, Field(ge=0, le=99)]
     crates: VoyagesCrates
+    favours: VoyagesFavours
+
+
+# A raider. It belongs to nobody.
+@with_config(_STRICT)
+class VoyagesRaider(TypedDict):
+    # Where it is, or null while it hides (R-VOY-115).
+    hex: Hex | None
+    # The cards that it took (R-VOY-127).
+    hoard: ResourceCounts
 
 
 # What Voyages adds to a game and everyone sees.
 @with_config(_STRICT)
 class VoyagesGame(TypedDict):
-    # R-VOY-10.
+    # R-VOY-110.
     scenario: VoyagesScenario
     # Indexed by seat.
     players: Annotated[list[VoyagesPlayer], Field(min_length=3, max_length=6)]
-    banners: VoyagesBanners
-    # Where each raider is, or null while it hides (R-VOY-15). Empty in a scenario without
-    # raiders.
-    raiders: Annotated[list[Hex | None], Field(min_length=0, max_length=2)]
-    # Cards that the active player bought with silver in this turn (R-VOY-37).
-    cards_bought: Annotated[int, Field(ge=0, le=2)]
+    # Empty in a scenario without raiders.
+    raiders: Annotated[list[VoyagesRaider], Field(min_length=0, max_length=2)]
+    # Land hexes with a fever, the oldest first (R-VOY-128).
+    fevers: Annotated[list[Hex], Field(min_length=0, max_length=6)]
 
 
 # What lies on the uncharted hexes: indexed by hex number, and null for the others. Hidden from
-# everyone (O-VOY-1). Audience: `server`.
+# everyone (O-VOY-101). Audience: `server`.
 VoyagesHidden = Annotated[list[HexContent | None], Field(min_length=51, max_length=65)]
 
 
@@ -3177,7 +3142,7 @@ class MareasMoves(TypedDict):
     move: MareasMove
 
 
-# Setup, round 1: the first ship (R-VOY-13).
+# Setup, round 2: the first ship (R-VOY-114).
 @with_config(_STRICT)
 class VoyagesMovePlaceShip(TypedDict):
     type: Literal["place_ship"]
@@ -3185,7 +3150,7 @@ class VoyagesMovePlaceShip(TypedDict):
     hex: Hex
 
 
-# Turn an own settlement into a wharf (R-VOY-32).
+# Turn an own settlement into a wharf (R-VOY-132).
 @with_config(_STRICT)
 class VoyagesMoveBuildWharf(TypedDict):
     type: Literal["build_wharf"]
@@ -3193,7 +3158,7 @@ class VoyagesMoveBuildWharf(TypedDict):
     corner: Corner
 
 
-# Build a ship (R-VOY-33).
+# Build a ship (R-VOY-133).
 @with_config(_STRICT)
 class VoyagesMoveBuildShip(TypedDict):
     type: Literal["build_ship"]
@@ -3201,117 +3166,149 @@ class VoyagesMoveBuildShip(TypedDict):
     hex: Hex
 
 
-# Pay for cargo and load it (R-VOY-35).
+# Pay for cargo and load it (R-VOY-135).
 @with_config(_STRICT)
 class VoyagesMoveLoad(TypedDict):
     type: Literal["load"]
     # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
+    ship: Annotated[int, Field(ge=0, le=3)]
     # What.
     cargo: VoyagesGoods
 
 
-# Throw cargo away (R-VOY-36).
+# Throw cargo away (R-VOY-136).
 @with_config(_STRICT)
 class VoyagesMoveThrowAway(TypedDict):
     type: Literal["throw_away"]
     # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
+    ship: Annotated[int, Field(ge=0, le=3)]
     # What.
     cargo: VoyagesCargo
 
 
-# Buy a card with silver (R-VOY-37).
-@with_config(_STRICT)
-class VoyagesMoveBuyCard(TypedDict):
-    type: Literal["buy_card"]
-    # Which.
-    resource: Resource
-
-
-# End building and start the voyage (R-VOY-20).
-@with_config(_STRICT)
-class VoyagesMoveSetSail(TypedDict):
-    type: Literal["set_sail"]
-
-
-# Sail to a hex by a shortest way (R-VOY-41).
+# Sail to a hex by a shortest way (R-VOY-141).
 @with_config(_STRICT)
 class VoyagesMoveSail(TypedDict):
     type: Literal["sail"]
     # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
+    ship: Annotated[int, Field(ge=0, le=3)]
     # Where it ends.
     hex: Hex
 
 
-# Buy movement with silver (R-VOY-44).
+# Turn over an uncharted hex beside a ship (R-VOY-143).
 @with_config(_STRICT)
-class VoyagesMoveFairWind(TypedDict):
-    type: Literal["fair_wind"]
+class VoyagesMoveChart(TypedDict):
+    type: Literal["chart"]
     # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
+    ship: Annotated[int, Field(ge=0, le=3)]
+    # Which.
+    hex: Hex
 
 
-# Found a settlement with settlers (R-VOY-46).
+# Found a settlement with settlers (R-VOY-144).
 @with_config(_STRICT)
 class VoyagesMoveFound(TypedDict):
     type: Literal["found"]
     # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
+    ship: Annotated[int, Field(ge=0, le=3)]
     # Where.
     corner: Corner
 
 
-# Land a crew at a den (R-VOY-56).
+# Storm a den with every ship next to it (R-VOY-153).
 @with_config(_STRICT)
-class VoyagesMoveLandCrew(TypedDict):
-    type: Literal["land_crew"]
-    # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
+class VoyagesMoveStorm(TypedDict):
+    type: Literal["storm"]
     # The den.
     hex: Hex
 
 
-# Give a village the crate it asks for (R-VOY-62).
+# Land one more crew at an own den (R-VOY-154).
+@with_config(_STRICT)
+class VoyagesMoveLandCrew(TypedDict):
+    type: Literal["land_crew"]
+    # Number of the ship among those of the player.
+    ship: Annotated[int, Field(ge=0, le=3)]
+    # The den.
+    hex: Hex
+
+
+# Give a village the crate that it wishes for (R-VOY-158).
 @with_config(_STRICT)
 class VoyagesMoveGiveCrate(TypedDict):
     type: Literal["give_crate"]
     # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
+    ship: Annotated[int, Field(ge=0, le=3)]
     # The village.
     hex: Hex
 
 
-# Pick a moonbloom (R-VOY-71).
+# Pick a moonbloom (R-VOY-160).
 @with_config(_STRICT)
 class VoyagesMovePickBloom(TypedDict):
     type: Literal["pick_bloom"]
     # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
+    ship: Annotated[int, Field(ge=0, le=3)]
     # The grove.
     hex: Hex
 
 
-# Deliver a moonbloom to the infirmary (R-VOY-72).
+# Cure a hex with a moonbloom (R-VOY-161).
 @with_config(_STRICT)
-class VoyagesMoveDeliverBloom(TypedDict):
-    type: Literal["deliver_bloom"]
+class VoyagesMoveCure(TypedDict):
+    type: Literal["cure"]
     # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
+    ship: Annotated[int, Field(ge=0, le=3)]
+    # The hex with the fever.
+    hex: Hex
 
 
-# Chase a raider (R-VOY-47).
+# Drive off a raider with a crew (R-VOY-145).
 @with_config(_STRICT)
 class VoyagesMoveChase(TypedDict):
     type: Literal["chase"]
     # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
+    ship: Annotated[int, Field(ge=0, le=3)]
     # Which raider.
     raider: Annotated[int, Field(ge=0, le=1)]
 
 
-# Move a raider after a 7 (R-VOY-26).
+# Favour of the Nerevi: a ship can sail anew (R-VOY-159).
+@with_config(_STRICT)
+class VoyagesMoveAskNerevi(TypedDict):
+    type: Literal["ask_nerevi"]
+    # Number of the ship among those of the player.
+    ship: Annotated[int, Field(ge=0, le=3)]
+
+
+# Favour of the Oskani: a crate comes on board (R-VOY-159).
+@with_config(_STRICT)
+class VoyagesMoveAskOskani(TypedDict):
+    type: Literal["ask_oskani"]
+    # Number of the ship among those of the player.
+    ship: Annotated[int, Field(ge=0, le=3)]
+    # What is in it.
+    resource: Resource
+
+
+# Favour of the Veluma: cards of the supply (R-VOY-159).
+@with_config(_STRICT)
+class VoyagesMoveAskVeluma(TypedDict):
+    type: Literal["ask_veluma"]
+    # Which.
+    resource: Resource
+
+
+# Favour of the Tirrun: chart a hex from afar (R-VOY-159).
+@with_config(_STRICT)
+class VoyagesMoveAskTirrun(TypedDict):
+    type: Literal["ask_tirrun"]
+    # Which.
+    hex: Hex
+
+
+# Trouble: move a raider (R-VOY-126).
 @with_config(_STRICT)
 class VoyagesMoveMoveRaider(TypedDict):
     type: Literal["move_raider"]
@@ -3321,7 +3318,15 @@ class VoyagesMoveMoveRaider(TypedDict):
     hex: Hex
 
 
-# Choose whom the raider robs (R-VOY-27).
+# Trouble: bring a fever (R-VOY-128).
+@with_config(_STRICT)
+class VoyagesMoveBringFever(TypedDict):
+    type: Literal["bring_fever"]
+    # The land hex.
+    hex: Hex
+
+
+# Choose whom the raider robs (R-VOY-127).
 @with_config(_STRICT)
 class VoyagesMoveRaid(TypedDict):
     type: Literal["raid"]
@@ -3336,17 +3341,21 @@ VoyagesMove = Annotated[
     | VoyagesMoveBuildShip
     | VoyagesMoveLoad
     | VoyagesMoveThrowAway
-    | VoyagesMoveBuyCard
-    | VoyagesMoveSetSail
     | VoyagesMoveSail
-    | VoyagesMoveFairWind
+    | VoyagesMoveChart
     | VoyagesMoveFound
+    | VoyagesMoveStorm
     | VoyagesMoveLandCrew
     | VoyagesMoveGiveCrate
     | VoyagesMovePickBloom
-    | VoyagesMoveDeliverBloom
+    | VoyagesMoveCure
     | VoyagesMoveChase
+    | VoyagesMoveAskNerevi
+    | VoyagesMoveAskOskani
+    | VoyagesMoveAskVeluma
+    | VoyagesMoveAskTirrun
     | VoyagesMoveMoveRaider
+    | VoyagesMoveBringFever
     | VoyagesMoveRaid,
     Field(discriminator="type"),
 ]
@@ -3470,7 +3479,7 @@ class Shortage(TypedDict):
 class EventResourcesProduced(TypedDict):
     type: Literal["resources_produced"]
     # Hexes that produce: those with the number and no robber, ascending. At most 2, or 3 on the
-    # large board (R-BIG-2). The maps of Voyages have up to 6 with one number (R-VOY-11).
+    # large board (R-BIG-2). The maps of Voyages have up to 6 with one number (R-VOY-111).
     hexes: Annotated[list[Hex], Field(min_length=0, max_length=6)]
     # Cards actually received, ascending by seat; players who receive nothing are not listed.
     gains: Annotated[list[Gain], Field(min_length=0, max_length=6)]
@@ -3887,33 +3896,6 @@ class MareasEvents(TypedDict):
 VoyagesSource = Literal["setup", "purchase"]
 
 
-# One hex that was turned over.
-@with_config(_STRICT)
-class VoyagesCharted(TypedDict):
-    # Which.
-    hex: Hex
-    # What lies there.
-    content: HexContent
-
-
-# Steps that a player won at a den.
-@with_config(_STRICT)
-class VoyagesStepsWon(TypedDict):
-    # Who.
-    seat: Seat
-    # How many (R-VOY-57).
-    steps: Annotated[int, Field(ge=1, le=2)]
-
-
-# Silver that a player got.
-@with_config(_STRICT)
-class VoyagesSilver(TypedDict):
-    # Who.
-    seat: Seat
-    # How much.
-    silver: Annotated[int, Field(ge=0, le=50)]
-
-
 # A wharf was built, or placed in setup. Audience: `everyone`.
 @with_config(_STRICT)
 class VoyagesEventWharfBuilt(TypedDict):
@@ -3933,29 +3915,11 @@ class VoyagesEventShipBuilt(TypedDict):
     # Who.
     seat: Seat
     # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
+    ship: Annotated[int, Field(ge=0, le=3)]
     # Where.
     hex: Hex
     # Free in setup, or bought.
     source: VoyagesSource
-
-
-# A roll gave these players nothing, so they got silver (R-VOY-24). Audience: `everyone`.
-@with_config(_STRICT)
-class VoyagesEventSilverPaid(TypedDict):
-    type: Literal["silver_paid"]
-    # Ascending by seat.
-    paid: Annotated[list[VoyagesSilver], Field(min_length=1, max_length=6)]
-
-
-# A card was bought with silver. Audience: `everyone`.
-@with_config(_STRICT)
-class VoyagesEventCardBought(TypedDict):
-    type: Literal["card_bought"]
-    # Who.
-    seat: Seat
-    # Which.
-    resource: Resource
 
 
 # Cargo was paid for and loaded. Audience: `everyone`.
@@ -3965,7 +3929,7 @@ class VoyagesEventLoaded(TypedDict):
     # Who.
     seat: Seat
     # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
+    ship: Annotated[int, Field(ge=0, le=3)]
     # What.
     cargo: VoyagesGoods
 
@@ -3977,17 +3941,9 @@ class VoyagesEventThrownAway(TypedDict):
     # Who.
     seat: Seat
     # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
+    ship: Annotated[int, Field(ge=0, le=3)]
     # What.
     cargo: VoyagesCargo
-
-
-# The voyage began. Audience: `everyone`.
-@with_config(_STRICT)
-class VoyagesEventSailSet(TypedDict):
-    type: Literal["sail_set"]
-    # Who.
-    seat: Seat
 
 
 # A ship sailed. Audience: `everyone`.
@@ -3997,35 +3953,21 @@ class VoyagesEventSailed(TypedDict):
     # Who.
     seat: Seat
     # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
+    ship: Annotated[int, Field(ge=0, le=3)]
     # Every hex from the first to the last.
-    way: Annotated[list[Hex], Field(min_length=2, max_length=8)]
-    # Silver paid to a raider (R-VOY-45).
-    toll: Annotated[int, Field(ge=0, le=50)]
+    way: Annotated[list[Hex], Field(min_length=2, max_length=7)]
 
 
-# A ship charted hexes (R-VOY-43). Audience: `everyone`.
+# A hex was charted (R-VOY-143, R-VOY-159). Audience: `everyone`.
 @with_config(_STRICT)
-class VoyagesEventHexesCharted(TypedDict):
-    type: Literal["hexes_charted"]
+class VoyagesEventHexCharted(TypedDict):
+    type: Literal["hex_charted"]
     # Who.
     seat: Seat
-    # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
-    # In ascending order.
-    hexes: Annotated[list[VoyagesCharted], Field(min_length=1, max_length=6)]
-    # Silver won.
-    silver: Annotated[int, Field(ge=0, le=50)]
-
-
-# A ship got a fair wind. Audience: `everyone`.
-@with_config(_STRICT)
-class VoyagesEventWindBought(TypedDict):
-    type: Literal["wind_bought"]
-    # Who.
-    seat: Seat
-    # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
+    # Which.
+    hex: Hex
+    # What lies there.
+    content: HexContent
 
 
 # Settlers founded a settlement. Audience: `everyone`.
@@ -4035,49 +3977,69 @@ class VoyagesEventFounded(TypedDict):
     # Who.
     seat: Seat
     # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
+    ship: Annotated[int, Field(ge=0, le=3)]
     # Where.
     corner: Corner
 
 
-# A crew landed at a den. Audience: `everyone`.
+# A den changed hands (R-VOY-153). Audience: `everyone`.
+@with_config(_STRICT)
+class VoyagesEventDenStormed(TypedDict):
+    type: Literal["den_stormed"]
+    # Who.
+    seat: Seat
+    # The den.
+    hex: Hex
+    # Who held it, or null for nobody.
+    loser: Seat | None
+    # Crews that the attack used up.
+    spent: Annotated[int, Field(ge=1, le=2)]
+    # The new garrison.
+    crews: Annotated[int, Field(ge=1, le=2)]
+
+
+# A crew joined a garrison. Audience: `everyone`.
 @with_config(_STRICT)
 class VoyagesEventCrewLanded(TypedDict):
     type: Literal["crew_landed"]
     # Who.
     seat: Seat
     # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
+    ship: Annotated[int, Field(ge=0, le=3)]
     # The den.
     hex: Hex
 
 
-# A den fell (R-VOY-57). Audience: `everyone`.
-@with_config(_STRICT)
-class VoyagesEventDenFell(TypedDict):
-    type: Literal["den_fell"]
-    # Who.
-    seat: Seat
-    # Where.
-    hex: Hex
-    # Ascending by seat.
-    winners: Annotated[list[VoyagesStepsWon], Field(min_length=1, max_length=4)]
-
-
-# A village got a crate. Audience: `everyone`.
+# A village got a crate, and owes a favour. Audience: `everyone`.
 @with_config(_STRICT)
 class VoyagesEventCrateGiven(TypedDict):
     type: Literal["crate_given"]
     # Who.
     seat: Seat
     # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
+    ship: Annotated[int, Field(ge=0, le=3)]
     # The village.
     hex: Hex
     # Whose.
     people: VoyagesPeople
-    # Whether it was the first one, which makes them friends (R-VOY-63).
-    befriended: bool
+    # Whether it is the first one of this player for them, which is worth a point.
+    is_first: bool
+    # What the village wishes for next.
+    wants: Resource
+
+
+# A favour was used (R-VOY-159). Audience: `everyone`.
+@with_config(_STRICT)
+class VoyagesEventFavourUsed(TypedDict):
+    type: Literal["favour_used"]
+    # Who.
+    seat: Seat
+    # Whose.
+    people: VoyagesPeople
+    # The ship of the Nerevi and the Oskani, or null.
+    ship: Annotated[int, Field(ge=0, le=3)] | None
+    # What the Veluma gave, or what is in the crate of the Oskani.
+    cards: ResourceCounts
 
 
 # A moonbloom was picked. Audience: `everyone`.
@@ -4087,21 +4049,31 @@ class VoyagesEventBloomPicked(TypedDict):
     # Who.
     seat: Seat
     # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
+    ship: Annotated[int, Field(ge=0, le=3)]
     # The grove.
     hex: Hex
 
 
-# A moonbloom was delivered. Audience: `everyone`.
+# New blooms after a 7 (R-VOY-124). Audience: `everyone`.
 @with_config(_STRICT)
-class VoyagesEventBloomDelivered(TypedDict):
-    type: Literal["bloom_delivered"]
+class VoyagesEventBloomsOpened(TypedDict):
+    type: Literal["blooms_opened"]
+    # The groves, in ascending order.
+    hexes: Annotated[list[Hex], Field(min_length=1, max_length=6)]
+
+
+# A hex was cured (R-VOY-161). Audience: `everyone`.
+@with_config(_STRICT)
+class VoyagesEventCured(TypedDict):
+    type: Literal["cured"]
     # Who.
     seat: Seat
     # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
-    # Silver won.
-    silver: Annotated[int, Field(ge=0, le=50)]
+    ship: Annotated[int, Field(ge=0, le=3)]
+    # Where.
+    hex: Hex
+    # Steps won.
+    steps: Annotated[int, Field(ge=1, le=3)]
 
 
 # A raider was moved. Audience: `everyone`.
@@ -4118,57 +4090,76 @@ class VoyagesEventRaiderMoved(TypedDict):
     hex: Hex
 
 
-# A ship chased a raider (R-VOY-47). Audience: `everyone`.
+# A raider took a card (R-VOY-127). Audience: `everyone`.
+@with_config(_STRICT)
+class VoyagesEventRaiderRobbed(TypedDict):
+    type: Literal["raider_robbed"]
+    # Which raider.
+    raider: Annotated[int, Field(ge=0, le=1)]
+    # From whom.
+    seat: Seat
+    # What.
+    resource: Resource
+
+
+# A raider had too much and buried it: the cards went back to the supply, and it went into
+# hiding (R-VOY-127). Audience: `everyone`.
+@with_config(_STRICT)
+class VoyagesEventHoardBuried(TypedDict):
+    type: Literal["hoard_buried"]
+    # Which raider.
+    raider: Annotated[int, Field(ge=0, le=1)]
+    # What it buried.
+    hoard: ResourceCounts
+
+
+# A ship drove off a raider (R-VOY-145). Audience: `everyone`.
 @with_config(_STRICT)
 class VoyagesEventRaiderChased(TypedDict):
     type: Literal["raider_chased"]
     # Who.
     seat: Seat
     # Number of the ship among those of the player.
-    ship: Annotated[int, Field(ge=0, le=2)]
+    ship: Annotated[int, Field(ge=0, le=3)]
     # Which raider.
     raider: Annotated[int, Field(ge=0, le=1)]
-    # What was rolled.
-    die: Die
-    # With everything added.
-    total: Annotated[int, Field(ge=1, le=9)]
-    # Whether it went into hiding.
-    driven_off: bool
-    # Silver won.
-    silver: Annotated[int, Field(ge=0, le=50)]
+    # What the player got.
+    hoard: ResourceCounts
 
 
-# A player took the banner of a mission (R-VOY-51). Audience: `everyone`.
+# A fever broke out (R-VOY-128). Audience: `everyone`.
 @with_config(_STRICT)
-class VoyagesEventBannerTaken(TypedDict):
-    type: Literal["banner_taken"]
+class VoyagesEventFeverCame(TypedDict):
+    type: Literal["fever_came"]
     # Who.
     seat: Seat
-    # Which.
-    mission: VoyagesMission
+    # Where.
+    hex: Hex
+    # Where the oldest one ended for it, or null.
+    ended: Hex | None
 
 
-# Every event that Voyages adds. A theft uses the events of the base game. Audience: `everyone`.
+# Every event that Voyages adds. Audience: `everyone`.
 VoyagesEvent = Annotated[
     VoyagesEventWharfBuilt
     | VoyagesEventShipBuilt
-    | VoyagesEventSilverPaid
-    | VoyagesEventCardBought
     | VoyagesEventLoaded
     | VoyagesEventThrownAway
-    | VoyagesEventSailSet
     | VoyagesEventSailed
-    | VoyagesEventHexesCharted
-    | VoyagesEventWindBought
+    | VoyagesEventHexCharted
     | VoyagesEventFounded
+    | VoyagesEventDenStormed
     | VoyagesEventCrewLanded
-    | VoyagesEventDenFell
     | VoyagesEventCrateGiven
+    | VoyagesEventFavourUsed
     | VoyagesEventBloomPicked
-    | VoyagesEventBloomDelivered
+    | VoyagesEventBloomsOpened
+    | VoyagesEventCured
     | VoyagesEventRaiderMoved
+    | VoyagesEventRaiderRobbed
+    | VoyagesEventHoardBuried
     | VoyagesEventRaiderChased
-    | VoyagesEventBannerTaken,
+    | VoyagesEventFeverCame,
     Field(discriminator="type"),
 ]
 
@@ -4639,11 +4630,11 @@ class BoardFrames(TypedDict):
     mareas_large: Annotated[
         list[Annotated[int, Field(ge=1, le=12)]], Field(min_length=5, max_length=12)
     ]
-    # Voyages with 3 and 4 players (R-VOY-10).
+    # Voyages with 3 and 4 players (R-VOY-110).
     voyages_small: Annotated[
         list[Annotated[int, Field(ge=1, le=12)]], Field(min_length=5, max_length=12)
     ]
-    # Voyages with 5 and 6 players (R-VOY-10).
+    # Voyages with 5 and 6 players (R-VOY-110).
     voyages_large: Annotated[
         list[Annotated[int, Field(ge=1, le=12)]], Field(min_length=5, max_length=12)
     ]
