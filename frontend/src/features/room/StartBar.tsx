@@ -28,7 +28,8 @@ export function StartBar({ room, me, controls }: StartBarProps) {
         <Button
           size="lg"
           className="shrink-0"
-          disabled={missing.length > 0}
+          // Other settings ask everybody again whether they are ready.
+          disabled={missing.length > 0 || controls.isSaving}
           loading={isBusy('start')}
           onClick={() => controls.change({ do: 'start' })}
         >

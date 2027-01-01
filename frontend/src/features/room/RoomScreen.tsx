@@ -93,7 +93,7 @@ export function Lobby({
   // Large text, or a phone on its side: then the bar would hide the room.
   const isBarTall = useIsTall(bar, 1 / 3)
   const isWide = useIsWide()
-  const controls = useRoomControls(room.room_id)
+  const controls = useRoomControls(room)
   useHostNews(room, me)
   const isHost = me.occupant.player.user_id === room.host
   const isFull = room.seats.every(({ occupant }) => occupant.type === 'person')

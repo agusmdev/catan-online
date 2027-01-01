@@ -43,7 +43,7 @@ interface SettingsProps {
 /** The settings. The host changes them here, and everybody reads the same words. */
 export function Settings({ room, isHost, controls }: SettingsProps) {
   // The choice shows at once, and a second one builds on it.
-  const settings = controls.settings ?? room.settings
+  const { settings } = controls
   return (
     <Card className="p-4 sm:p-5">
       <h2 className="text-2xl">{text.title}</h2>
@@ -56,9 +56,7 @@ export function Settings({ room, isHost, controls }: SettingsProps) {
               <Fields
                 settings={settings}
                 people={peopleOf(room).length}
-                onChange={part =>
-                  controls.change({ do: 'settings', settings: { ...settings, ...part } })
-                }
+                onChange={controls.changeSettings}
               />
             ) : (
               <Summary settings={settings} />

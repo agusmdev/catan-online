@@ -5,7 +5,6 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { useRef } from 'react'
 import { t } from '@/i18n/es'
 import { api } from '@/lib/api-client'
 import { API, buildPublicRoomsUrl } from '@/lib/api-endpoints'
@@ -122,7 +121,8 @@ export type RoomChange =
   | { do: 'seat'; seat: Seat }
   | { do: 'colour'; colour: Colour }
   | { do: 'ready'; ready: boolean }
-  | { do: 'settings'; settings: RoomSettings }
+  /** `part` is what changes. `settings` is what the host saw without it. */
+  | { do: 'settings'; part: Partial<RoomSettings>; settings: RoomSettings }
   | { do: 'host'; user_id: Uuid }
   | { do: 'addBot'; seat: Seat; level: BotLevel }
   | { do: 'removeBot'; seat: Seat }
@@ -139,7 +139,7 @@ function send(roomId: Uuid, change: RoomChange): Promise<Room> {
     case 'ready':
       return api.put(ROOMS.READY(roomId), { ready: change.ready })
     case 'settings':
-      return api.put(ROOMS.SETTINGS(roomId), change.settings)
+      return api.put(ROOMS.SETTINGS(roomId), { ...change.settings, ...change.part })
     case 'host':
       return api.put(ROOMS.HOST(roomId), { user_id: change.user_id })
     case 'addBot':
@@ -153,28 +153,45 @@ function send(roomId: Uuid, change: RoomChange): Promise<Room> {
   }
 }
 
-export interface RoomControls {
-  change: (change: RoomChange) => void
-  /** The newest change on its way. */
-  pending: RoomChange | null
-  /** The newest settings on their way, also when another change came after them. */
-  settings: RoomSettings | null
+/** For each room with changes on their way: the end of the last one, with the room that it left. */
+const queues = new Map<Uuid, Promise<Room | undefined>>()
+
+/**
+ * One after the other, also when the page of the room was left meanwhile: of two on their way at once, the
+ * server could take the older one last. Not with the `scope` of a mutation, which waits for as long as the
+ * tab is hidden.
+ */
+function sendInOrder(roomId: Uuid, change: RoomChange): Promise<Room> {
+  const before = queues.get(roomId) ?? Promise.resolve(undefined)
+  const answer = before.then(room =>
+    // On what the server has by now: one that it refused must not come back with the next.
+    send(roomId, room && change.do === 'settings' ? { ...change, settings: room.settings } : change)
+  )
+  const after = answer.catch(() => before)
+  queues.set(roomId, after)
+  void after.then(() => {
+    if (queues.get(roomId) === after) queues.delete(roomId)
+  })
+  return answer
 }
 
-export function useRoomControls(roomId: Uuid): RoomControls {
+export interface RoomControls {
+  change: (change: RoomChange) => void
+  changeSettings: (part: Partial<RoomSettings>) => void
+  /** The newest change on its way. */
+  pending: RoomChange | null
+  /** The settings of the room, with all that is on its way. */
+  settings: RoomSettings
+  isSaving: boolean
+}
+
+export function useRoomControls({ room_id: roomId, settings: saved }: Room): RoomControls {
   const queryClient = useQueryClient()
   const keep = useKeepRoom()
   const mutationKey = queryKeys.rooms.change(roomId)
-  // One after the other: of two on their way at once, the server could take the older one last. Not with
-  // the `scope` of a mutation, which waits for as long as the tab is hidden.
-  const last = useRef<Promise<unknown>>(Promise.resolve())
   const { mutate, isPending, variables } = useMutation({
     mutationKey,
-    mutationFn: (change: RoomChange) => {
-      const answer = last.current.then(() => send(roomId, change))
-      last.current = answer.catch(() => undefined)
-      return answer
-    },
+    mutationFn: (change: RoomChange) => sendInOrder(roomId, change),
     onSuccess: (room, change) => {
       keep(room)
       if (change.do === 'remove') {
@@ -187,11 +204,14 @@ export function useRoomControls(roomId: Uuid): RoomControls {
     filters: { mutationKey, status: 'pending' },
     select: ({ state }) => state.variables as RoomChange,
   })
-  const newest = waiting.filter(change => change.do === 'settings').at(-1)
+  const parts = waiting.flatMap(change => (change.do === 'settings' ? change.part : []))
+  const settings = parts.reduce<RoomSettings>((all, part) => ({ ...all, ...part }), saved)
   return {
     change: mutate,
+    changeSettings: part => mutate({ do: 'settings', part, settings: saved }),
     pending: isPending ? variables : null,
-    settings: newest?.settings ?? null,
+    settings,
+    isSaving: parts.length > 0,
   }
 }
 
