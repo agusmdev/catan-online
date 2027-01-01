@@ -24,6 +24,7 @@ from tests.e2e.helpers import (
 )
 from tests.e2e.sockets import CONTRACTS, SocketClient
 from tests.e2e.stack import FRONTEND_URL, LiveServer, server_environment
+from tests.e2e.transcript import PROTOCOL
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -72,7 +73,7 @@ def test_hello_gets_a_welcome(open_socket: OpenSocket, new_guest: NewGuest) -> N
 
     assert socket.hello(user.session_id) == {
         "type": "welcome",
-        "protocol": 4,
+        "protocol": 6,
         "user_id": user.id,
         "room_id": None,
         "game_id": None,
@@ -105,10 +106,10 @@ def test_welcome_tells_what_the_user_is_in(
     [
         '{"type": "ping"}',
         "not JSON",
-        '{"type": "hello", "protocol": 4}',
-        '{"type": "hello", "protocol": 4, "token": "x", "more": 1}',
+        '{"type": "hello", "protocol": 6}',
+        '{"type": "hello", "protocol": 6, "token": "x", "more": 1}',
         '{"type": "hello", "protocol": "2", "token": "x"}',
-        b'{"type": "hello", "protocol": 4, "token": "x"}',
+        b'{"type": "hello", "protocol": 6, "token": "x"}',
     ],
 )
 def test_anything_but_hello_first_closes(
@@ -171,7 +172,9 @@ def test_a_newer_browser_comes_back_later(
     open_socket: OpenSocket, new_guest: NewGuest
 ) -> None:
     socket = open_socket()
-    socket.send({"type": "hello", "protocol": 5, "token": new_guest().session_id})
+    socket.send(
+        {"type": "hello", "protocol": PROTOCOL + 1, "token": new_guest().session_id}
+    )
     closing = socket.closing()
     assert 0 <= closing.pop("retry_after_ms") <= 3000
     assert closing == {
@@ -184,7 +187,7 @@ def test_a_newer_browser_comes_back_later(
 @pytest.mark.parametrize("token", ["s_unknown", f"s_{NUL}", "ñ"])
 def test_an_unknown_token_does_not_sign_in(open_socket: OpenSocket, token: str) -> None:
     socket = open_socket()
-    socket.send({"type": "hello", "protocol": 4, "token": token})
+    socket.send({"type": "hello", "protocol": 6, "token": token})
     assert socket.closing() == _closing("sign_in_failed", "sign_in")
 
 
@@ -198,7 +201,7 @@ def test_a_dead_session_does_not_sign_in(
     else:
         deactivate_user(db, user.id)
     socket = open_socket()
-    socket.send({"type": "hello", "protocol": 4, "token": user.session_id})
+    socket.send({"type": "hello", "protocol": 6, "token": user.session_id})
     assert socket.closing() == _closing("sign_in_failed", "sign_in")
 
 
@@ -207,7 +210,7 @@ def test_a_second_hello_is_an_invalid_message(
 ) -> None:
     user = new_guest()
     socket = open_socket(user)
-    socket.send({"type": "hello", "protocol": 4, "token": user.session_id})
+    socket.send({"type": "hello", "protocol": 6, "token": user.session_id})
     assert socket.next() == _error("invalid_message", None)
 
 
@@ -217,7 +220,7 @@ def test_no_token_reaches_the_log(
     user = new_guest()
     open_socket(user).close()
     wrong = open_socket()
-    wrong.send({"type": "hello", "protocol": 4, "token": "s_wrong-but-secret"})
+    wrong.send({"type": "hello", "protocol": 6, "token": "s_wrong-but-secret"})
     wrong.closing()
     malformed = open_socket()
     malformed.send({"type": "hello", "protocol": "2", "token": user.session_id})
@@ -451,7 +454,7 @@ def test_the_server_pings_and_drops_a_silent_socket(
 ) -> None:
     """The settings of uvicorn: a wrong name would be ignored without a word."""
     hello = json.dumps(
-        {"type": "hello", "protocol": 4, "token": new_guest().session_id}
+        {"type": "hello", "protocol": 6, "token": new_guest().session_id}
     ).encode()
     # Bare TCP, because the client library answers pings by itself.
     with socket_module.create_connection(("127.0.0.1", server.port), 60) as raw:
@@ -528,7 +531,7 @@ def test_an_outage_during_hello_makes_the_browser_reconnect(
     signed_in = open_socket(user)
     with drop_server_connections(db, user.client):
         socket = open_socket()
-        socket.send({"type": "hello", "protocol": 4, "token": user.session_id})
+        socket.send({"type": "hello", "protocol": 6, "token": user.session_id})
         with pytest.raises(ConnectionClosed) as closed:
             socket.next()
         assert closed.value.rcvd is not None

@@ -106,8 +106,8 @@ pub fn CaravanasScenario.write(v: CaravanasScenario, mut w: std.bytes.Bytes) {
 pub fn CaravanasVariants.write(v: CaravanasVariants, mut w: std.bytes.Bytes) {
     w.push_str("{\"chronicles\":")
     w.push_str(if v.chronicles { "true" } else { "false" })
-    w.push_str(",\"gentle_robber\":")
-    w.push_str(if v.gentle_robber { "true" } else { "false" })
+    w.push_str(",\"truce\":")
+    w.push_str(if v.truce { "true" } else { "false" })
     w.push_str(",\"harbour_guild\":")
     w.push_str(if v.harbour_guild { "true" } else { "false" })
     w.push_str("}")
@@ -577,7 +577,6 @@ pub fn RobberCause.code(v: RobberCause) -> str {
     match v {
         .Seven => "seven"
         .Knight => "knight"
-        .Chase => "chase"
     }
 }
 
@@ -675,11 +674,6 @@ pub fn ExpansionPhase.write(v: ExpansionPhase, mut w: std.bytes.Bytes) {
         }
         .Voyages { phase } => {
             w.push_str("{\"type\":\"voyages\",\"phase\":")
-            phase.write(mut w)
-            w.push_str("}")
-        }
-        .Murallas { phase } => {
-            w.push_str("{\"type\":\"murallas\",\"phase\":")
             phase.write(mut w)
             w.push_str("}")
         }
@@ -794,38 +788,6 @@ pub fn VoyagesPhase.write(v: VoyagesPhase, mut w: std.bytes.Bytes) {
                 w.push_u64(targets[i_0].to_u64())
             }
             w.push_str("]}")
-        }
-    }
-}
-
-pub fn MurallasPhase.write(v: MurallasPhase, mut w: std.bytes.Bytes) {
-    match v {
-        .Sack { dice, pending } => {
-            w.push_str("{\"type\":\"sack\",\"dice\":[")
-            for i_0 in 0..dice.len() {
-                if i_0 > 0 { w.push_byte(',') }
-                w.push_u64(dice[i_0].to_u64())
-            }
-            w.push_str("],\"pending\":[")
-            for i_0 in 0..pending.len() {
-                if i_0 > 0 { w.push_byte(',') }
-                w.push_u64(pending[i_0].to_u64())
-            }
-            w.push_str("]}")
-        }
-        .Retreat { dice, seat, rank, origin } => {
-            w.push_str("{\"type\":\"retreat\",\"dice\":[")
-            for i_0 in 0..dice.len() {
-                if i_0 > 0 { w.push_byte(',') }
-                w.push_u64(dice[i_0].to_u64())
-            }
-            w.push_str("],\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"rank\":")
-            w.push_u64(rank.to_u64())
-            w.push_str(",\"origin\":")
-            w.push_u64(origin.to_u64())
-            w.push_str("}")
         }
     }
 }
@@ -1022,7 +984,7 @@ pub fn ChronicleEvent.code(v: ChronicleEvent) -> str {
         .FairWind => "fair_wind"
         .SoftRain => "soft_rain"
         .RoadCrew => "road_crew"
-        .Amnesty => "amnesty"
+        .Pilgrims => "pilgrims"
         .DeepVein => "deep_vein"
         .Merchantmen => "merchantmen"
         .OpenHand => "open_hand"
@@ -1099,11 +1061,11 @@ pub fn CaravanasTable.write(v: CaravanasTable, mut w: std.bytes.Bytes) {
             }
             w.push_str("}")
         }
-        .CoastFires { raiders, beacons, riders } => {
-            w.push_str("{\"type\":\"coast_fires\",\"raiders\":[")
-            for i_0 in 0..raiders.len() {
+        .CoastFires { bundles, beacons, riders } => {
+            w.push_str("{\"type\":\"coast_fires\",\"bundles\":[")
+            for i_0 in 0..bundles.len() {
                 if i_0 > 0 { w.push_byte(',') }
-                w.push_u64(raiders[i_0].to_u64())
+                w.push_u64(bundles[i_0].to_u64())
             }
             w.push_str("],\"beacons\":[")
             for i_0 in 0..beacons.len() {
@@ -1165,14 +1127,7 @@ pub fn CaravanasRider.write(v: CaravanasRider, mut w: std.bytes.Bytes) {
 
 pub fn CaravanasWagon.write(v: CaravanasWagon, mut w: std.bytes.Bytes) {
     w.push_str("{\"corner\":")
-    match v.corner {
-        .None => w.push_str("null")
-        .Some(some_0) => {
-            w.push_u64(some_0.to_u64())
-        }
-    }
-    w.push_str(",\"level\":")
-    w.push_u64(v.level.to_u64())
+    w.push_u64(v.corner.to_u64())
     w.push_str(",\"strength\":")
     w.push_u64(v.strength.to_u64())
     w.push_str(",\"load\":[")
@@ -1184,11 +1139,6 @@ pub fn CaravanasWagon.write(v: CaravanasWagon, mut w: std.bytes.Bytes) {
     for i_0 in 0..v.hosts.len() {
         if i_0 > 0 { w.push_byte(',') }
         w.push_u64(v.hosts[i_0].to_u64())
-    }
-    w.push_str("],\"joined\":[")
-    for i_0 in 0..v.joined.len() {
-        if i_0 > 0 { w.push_byte(',') }
-        v.joined[i_0].write(mut w)
     }
     w.push_str("]}")
 }
@@ -1309,12 +1259,9 @@ pub fn VoyagesRaider.write(v: VoyagesRaider, mut w: std.bytes.Bytes) {
 }
 
 pub fn MurallasState.write(v: MurallasState, mut w: std.bytes.Bytes) {
-    w.push_str("{\"type\":\"murallas\",\"levels\":[")
-    for i_0 in 0..v.levels.len() {
-        if i_0 > 0 { w.push_byte(',') }
-        v.levels[i_0].write(mut w)
-    }
-    w.push_str("],\"landmarks\":")
+    w.push_str("{\"type\":\"murallas\",\"quarters\":")
+    v.quarters.write(mut w)
+    w.push_str(",\"landmarks\":")
     v.landmarks.write(mut w)
     w.push_str(",\"walls\":[")
     for i_0 in 0..v.walls.len() {
@@ -1338,33 +1285,32 @@ pub fn MurallasState.write(v: MurallasState, mut w: std.bytes.Bytes) {
         if i_0 > 0 { w.push_byte(',') }
         w.push_u64(v.laurels[i_0].to_u64())
     }
-    w.push_str("],\"deck\":")
-    v.deck.write(mut w)
-    w.push_str(",\"played\":")
-    v.played.write(mut w)
-    w.push_str(",\"hands\":[")
-    for i_0 in 0..v.hands.len() {
-        if i_0 > 0 { w.push_byte(',') }
-        v.hands[i_0].write(mut w)
-    }
-    w.push_str("],\"safe\":[")
-    for i_0 in 0..v.safe.len() {
-        if i_0 > 0 { w.push_byte(',') }
-        w.push_u64(v.safe[i_0].to_u64())
-    }
-    w.push_str("],\"turn\":")
+    w.push_str("],\"board\":")
+    v.board.write(mut w)
+    w.push_str(",\"proclaimed\":")
+    v.proclaimed.write(mut w)
+    w.push_str(",\"turn\":")
     v.turn.write(mut w)
     w.push_str("}")
 }
 
-pub fn MurallasLevels.write(v: MurallasLevels, mut w: std.bytes.Bytes) {
-    w.push_str("{\"works\":")
-    w.push_u64(v.by[0].to_u64())
-    w.push_str(",\"fair\":")
-    w.push_u64(v.by[1].to_u64())
-    w.push_str(",\"watch\":")
-    w.push_u64(v.by[2].to_u64())
-    w.push_str("}")
+pub fn MurallasQuarters.write(v: MurallasQuarters, mut w: std.bytes.Bytes) {
+    w.push_str("{\"works\":[")
+    for i_0 in 0..v.by[0].len() {
+        if i_0 > 0 { w.push_byte(',') }
+        w.push_u64(v.by[0][i_0].to_u64())
+    }
+    w.push_str("],\"fair\":[")
+    for i_0 in 0..v.by[1].len() {
+        if i_0 > 0 { w.push_byte(',') }
+        w.push_u64(v.by[1][i_0].to_u64())
+    }
+    w.push_str("],\"watch\":[")
+    for i_0 in 0..v.by[2].len() {
+        if i_0 > 0 { w.push_byte(',') }
+        w.push_u64(v.by[2][i_0].to_u64())
+    }
+    w.push_str("]}")
 }
 
 pub fn MurallasLandmarks.write(v: MurallasLandmarks, mut w: std.bytes.Bytes) {
@@ -1372,113 +1318,134 @@ pub fn MurallasLandmarks.write(v: MurallasLandmarks, mut w: std.bytes.Bytes) {
     match v.by[0] {
         .None => w.push_str("null")
         .Some(some_0) => {
-            some_0.write(mut w)
+            w.push_u64(some_0.to_u64())
         }
     }
     w.push_str(",\"fair\":")
     match v.by[1] {
         .None => w.push_str("null")
         .Some(some_0) => {
-            some_0.write(mut w)
+            w.push_u64(some_0.to_u64())
         }
     }
     w.push_str(",\"watch\":")
     match v.by[2] {
         .None => w.push_str("null")
         .Some(some_0) => {
-            some_0.write(mut w)
+            w.push_u64(some_0.to_u64())
         }
     }
     w.push_str("}")
 }
 
-pub fn MurallasLandmark.write(v: MurallasLandmark, mut w: std.bytes.Bytes) {
-    w.push_str("{\"seat\":")
-    w.push_u64(v.seat.to_u64())
-    w.push_str(",\"corner\":")
-    w.push_u64(v.corner.to_u64())
-    w.push_str("}")
-}
-
 pub fn MurallasBanner.write(v: MurallasBanner, mut w: std.bytes.Bytes) {
-    w.push_str("{\"corner\":")
-    w.push_u64(v.corner.to_u64())
+    w.push_str("{\"hex\":")
+    w.push_u64(v.hex.to_u64())
     w.push_str(",\"seat\":")
     w.push_u64(v.seat.to_u64())
     w.push_str(",\"rank\":")
     w.push_u64(v.rank.to_u64())
-    w.push_str(",\"ready\":")
-    w.push_str(if v.ready { "true" } else { "false" })
-    w.push_str(",\"today\":")
-    v.today.write(mut w)
     w.push_str("}")
 }
 
-pub fn MurallasToday.code(v: MurallasToday) -> str {
+pub fn MurallasRaid.write(v: MurallasRaid, mut w: std.bytes.Bytes) {
+    w.push_str("{\"campaign\":")
+    w.push_u64(v.campaign.to_u64())
+    w.push_str(",\"day\":")
+    w.push_u64(v.day.to_u64())
+    w.push_str(",\"attacks\":")
+    w.push_u64(v.attacks.to_u64())
+    w.push_str(",\"target\":")
+    match v.target {
+        .None => w.push_str("null")
+        .Some(some_0) => {
+            w.push_u64(some_0.to_u64())
+        }
+    }
+    w.push_str(",\"ambushed\":")
+    w.push_str(if v.ambushed { "true" } else { "false" })
+    w.push_str(",\"scouted\":")
+    w.push_str(if v.scouted { "true" } else { "false" })
+    w.push_str("}")
+}
+
+pub fn MurallasBoard.write(v: MurallasBoard, mut w: std.bytes.Bytes) {
+    w.push_str("{\"works\":")
+    v.by[0].write(mut w)
+    w.push_str(",\"fair\":")
+    v.by[1].write(mut w)
+    w.push_str(",\"watch\":")
+    v.by[2].write(mut w)
+    w.push_str("}")
+}
+
+pub fn MurallasCard.code(v: MurallasCard) -> str {
     match v {
-        .Idle => "idle"
-        .Rallied => "rallied"
-        .Acted => "acted"
+        .RoadCrew => "road_crew"
+        .Masons => "masons"
+        .GoodSeam => "good_seam"
+        .FullKilns => "full_kilns"
+        .MarketDay => "market_day"
+        .Toll => "toll"
+        .TownFeast => "town_feast"
+        .Caravan => "caravan"
+        .AlarmBell => "alarm_bell"
+        .Levy => "levy"
+        .Ambush => "ambush"
+        .Scouts => "scouts"
     }
 }
 
-pub fn MurallasToday.write(v: MurallasToday, mut w: std.bytes.Bytes) {
+pub fn MurallasCard.write(v: MurallasCard, mut w: std.bytes.Bytes) {
     w.push_byte('"')
     w.push_str(v.code())
     w.push_byte('"')
 }
 
-pub fn MurallasRaid.write(v: MurallasRaid, mut w: std.bytes.Bytes) {
-    w.push_str("{\"day\":")
-    w.push_u64(v.day.to_u64())
-    w.push_str(",\"attacks\":")
-    w.push_u64(v.attacks.to_u64())
-    w.push_str("}")
-}
-
-pub fn MurallasActionCounts.write(v: MurallasActionCounts, mut w: std.bytes.Bytes) {
+pub fn MurallasCardCounts.write(v: MurallasCardCounts, mut w: std.bytes.Bytes) {
     w.push_str("{\"road_crew\":")
     w.push_u64(v.by[0].to_u64())
     w.push_str(",\"masons\":")
     w.push_u64(v.by[1].to_u64())
     w.push_str(",\"good_seam\":")
     w.push_u64(v.by[2].to_u64())
-    w.push_str(",\"new_route\":")
-    w.push_u64(v.by[3].to_u64())
     w.push_str(",\"full_kilns\":")
-    w.push_u64(v.by[4].to_u64())
+    w.push_u64(v.by[3].to_u64())
     w.push_str(",\"market_day\":")
-    w.push_u64(v.by[5].to_u64())
+    w.push_u64(v.by[4].to_u64())
     w.push_str(",\"toll\":")
-    w.push_u64(v.by[6].to_u64())
-    w.push_str(",\"forced_barter\":")
-    w.push_u64(v.by[7].to_u64())
+    w.push_u64(v.by[5].to_u64())
     w.push_str(",\"town_feast\":")
-    w.push_u64(v.by[8].to_u64())
+    w.push_u64(v.by[6].to_u64())
     w.push_str(",\"caravan\":")
-    w.push_u64(v.by[9].to_u64())
+    w.push_u64(v.by[7].to_u64())
     w.push_str(",\"alarm_bell\":")
-    w.push_u64(v.by[10].to_u64())
+    w.push_u64(v.by[8].to_u64())
     w.push_str(",\"levy\":")
-    w.push_u64(v.by[11].to_u64())
+    w.push_u64(v.by[9].to_u64())
     w.push_str(",\"ambush\":")
-    w.push_u64(v.by[12].to_u64())
+    w.push_u64(v.by[10].to_u64())
     w.push_str(",\"scouts\":")
-    w.push_u64(v.by[13].to_u64())
-    w.push_str(",\"safe_conduct\":")
-    w.push_u64(v.by[14].to_u64())
+    w.push_u64(v.by[11].to_u64())
     w.push_str("}")
 }
 
 pub fn MurallasTurn.write(v: MurallasTurn, mut w: std.bytes.Bytes) {
-    w.push_str("{\"actions_played\":")
-    w.push_u64(v.actions_played.to_u64())
-    w.push_str(",\"free_rally_used\":")
-    w.push_str(if v.free_rally_used { "true" } else { "false" })
+    w.push_str("{\"worked\":[")
+    for i_0 in 0..v.worked.len() {
+        if i_0 > 0 { w.push_byte(',') }
+        w.push_u64(v.worked[i_0].to_u64())
+    }
+    w.push_str("],\"proclaimed\":")
+    w.push_str(if v.proclaimed { "true" } else { "false" })
     w.push_str(",\"road_crew\":")
     w.push_str(if v.road_crew { "true" } else { "false" })
+    w.push_str(",\"masons\":")
+    w.push_str(if v.masons { "true" } else { "false" })
     w.push_str(",\"market_day\":")
     w.push_str(if v.market_day { "true" } else { "false" })
+    w.push_str(",\"free_marches\":")
+    w.push_u64(v.free_marches.to_u64())
     w.push_str("}")
 }
 
@@ -1767,8 +1734,8 @@ pub fn CaravanasMove.write(v: CaravanasMove, mut w: std.bytes.Bytes) {
             w.push_u64(corner.to_u64())
             w.push_str("}")
         }
-        .BanishRobber => {
-            w.push_str("{\"type\":\"banish_robber\"}")
+        .CallSettlers => {
+            w.push_str("{\"type\":\"call_settlers\"}")
         }
         .AskFavour { resource } => {
             w.push_str("{\"type\":\"ask_favour\",\"resource\":")
@@ -1819,9 +1786,6 @@ pub fn CaravanasMove.write(v: CaravanasMove, mut w: std.bytes.Bytes) {
             w.push_str("{\"type\":\"drive\",\"edge\":")
             w.push_u64(edge.to_u64())
             w.push_str("}")
-        }
-        .RaiseWagon => {
-            w.push_str("{\"type\":\"raise_wagon\"}")
         }
         .Pave { edge } => {
             w.push_str("{\"type\":\"pave\",\"edge\":")
@@ -1988,16 +1952,25 @@ pub fn VoyagesGoods.write(v: VoyagesGoods, mut w: std.bytes.Bytes) {
 
 pub fn MurallasMove.write(v: MurallasMove, mut w: std.bytes.Bytes) {
     match v {
-        .Improve { branch, site } => {
-            w.push_str("{\"type\":\"improve\",\"branch\":")
-            branch.write(mut w)
-            w.push_str(",\"site\":")
-            match site {
-                .None => w.push_str("null")
-                .Some(some_0) => {
-                    w.push_u64(some_0.to_u64())
-                }
-            }
+        .Make { corner, good } => {
+            w.push_str("{\"type\":\"make\",\"corner\":")
+            w.push_u64(corner.to_u64())
+            w.push_str(",\"good\":")
+            good.write(mut w)
+            w.push_str("}")
+        }
+        .OpenQuarter { corner, quarter } => {
+            w.push_str("{\"type\":\"open_quarter\",\"corner\":")
+            w.push_u64(corner.to_u64())
+            w.push_str(",\"quarter\":")
+            quarter.write(mut w)
+            w.push_str("}")
+        }
+        .BuildLandmark { corner, quarter } => {
+            w.push_str("{\"type\":\"build_landmark\",\"corner\":")
+            w.push_u64(corner.to_u64())
+            w.push_str(",\"quarter\":")
+            quarter.write(mut w)
             w.push_str("}")
         }
         .BuildWall { corner } => {
@@ -2010,19 +1983,9 @@ pub fn MurallasMove.write(v: MurallasMove, mut w: std.bytes.Bytes) {
             w.push_u64(corner.to_u64())
             w.push_str("}")
         }
-        .Recruit { corner } => {
-            w.push_str("{\"type\":\"recruit\",\"corner\":")
-            w.push_u64(corner.to_u64())
-            w.push_str("}")
-        }
-        .Promote { corner } => {
-            w.push_str("{\"type\":\"promote\",\"corner\":")
-            w.push_u64(corner.to_u64())
-            w.push_str("}")
-        }
-        .Rally { corner } => {
-            w.push_str("{\"type\":\"rally\",\"corner\":")
-            w.push_u64(corner.to_u64())
+        .Recruit { hex } => {
+            w.push_str("{\"type\":\"recruit\",\"hex\":")
+            w.push_u64(hex.to_u64())
             w.push_str("}")
         }
         .March { origin, to } => {
@@ -2032,119 +1995,10 @@ pub fn MurallasMove.write(v: MurallasMove, mut w: std.bytes.Bytes) {
             w.push_u64(to.to_u64())
             w.push_str("}")
         }
-        .ChaseRobber { corner } => {
-            w.push_str("{\"type\":\"chase_robber\",\"corner\":")
-            w.push_u64(corner.to_u64())
+        .Proclaim { edict } => {
+            w.push_str("{\"type\":\"proclaim\",\"edict\":")
+            edict.write(mut w)
             w.push_str("}")
-        }
-        .YieldCity { corner } => {
-            w.push_str("{\"type\":\"yield_city\",\"corner\":")
-            w.push_u64(corner.to_u64())
-            w.push_str("}")
-        }
-        .Retreat { corner } => {
-            w.push_str("{\"type\":\"retreat\",\"corner\":")
-            w.push_u64(corner.to_u64())
-            w.push_str("}")
-        }
-        .PlayAction { action } => {
-            w.push_str("{\"type\":\"play_action\",\"action\":")
-            action.write(mut w)
-            w.push_str("}")
-        }
-        .SellAction { card } => {
-            w.push_str("{\"type\":\"sell_action\",\"card\":")
-            card.write(mut w)
-            w.push_str("}")
-        }
-    }
-}
-
-pub fn MurallasBranch.code(v: MurallasBranch) -> str {
-    match v {
-        .Works => "works"
-        .Fair => "fair"
-        .Watch => "watch"
-    }
-}
-
-pub fn MurallasBranch.write(v: MurallasBranch, mut w: std.bytes.Bytes) {
-    w.push_byte('"')
-    w.push_str(v.code())
-    w.push_byte('"')
-}
-
-pub fn MurallasAction.write(v: MurallasAction, mut w: std.bytes.Bytes) {
-    match v {
-        .RoadCrew => {
-            w.push_str("{\"type\":\"road_crew\"}")
-        }
-        .Masons { corner } => {
-            w.push_str("{\"type\":\"masons\",\"corner\":")
-            w.push_u64(corner.to_u64())
-            w.push_str("}")
-        }
-        .GoodSeam { hex } => {
-            w.push_str("{\"type\":\"good_seam\",\"hex\":")
-            w.push_u64(hex.to_u64())
-            w.push_str("}")
-        }
-        .NewRoute { origin, to } => {
-            w.push_str("{\"type\":\"new_route\",\"origin\":")
-            w.push_u64(origin.to_u64())
-            w.push_str(",\"to\":")
-            w.push_u64(to.to_u64())
-            w.push_str("}")
-        }
-        .FullKilns => {
-            w.push_str("{\"type\":\"full_kilns\"}")
-        }
-        .MarketDay => {
-            w.push_str("{\"type\":\"market_day\"}")
-        }
-        .Toll => {
-            w.push_str("{\"type\":\"toll\"}")
-        }
-        .ForcedBarter { seat, get, give } => {
-            w.push_str("{\"type\":\"forced_barter\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"get\":")
-            get.write(mut w)
-            w.push_str(",\"give\":")
-            give.write(mut w)
-            w.push_str("}")
-        }
-        .TownFeast { cards } => {
-            w.push_str("{\"type\":\"town_feast\",\"cards\":[")
-            for i_0 in 0..cards.len() {
-                if i_0 > 0 { w.push_byte(',') }
-                cards[i_0].write(mut w)
-            }
-            w.push_str("]}")
-        }
-        .Caravan => {
-            w.push_str("{\"type\":\"caravan\"}")
-        }
-        .AlarmBell => {
-            w.push_str("{\"type\":\"alarm_bell\"}")
-        }
-        .Levy { corner } => {
-            w.push_str("{\"type\":\"levy\",\"corner\":")
-            w.push_u64(corner.to_u64())
-            w.push_str("}")
-        }
-        .Ambush { corner } => {
-            w.push_str("{\"type\":\"ambush\",\"corner\":")
-            w.push_u64(corner.to_u64())
-            w.push_str("}")
-        }
-        .Scouts { direction } => {
-            w.push_str("{\"type\":\"scouts\",\"direction\":")
-            direction.write(mut w)
-            w.push_str("}")
-        }
-        .SafeConduct => {
-            w.push_str("{\"type\":\"safe_conduct\"}")
         }
     }
 }
@@ -2163,6 +2017,74 @@ pub fn Good.write(v: Good, mut w: std.bytes.Bytes) {
     w.push_byte('"')
 }
 
+pub fn MurallasQuarter.code(v: MurallasQuarter) -> str {
+    match v {
+        .Works => "works"
+        .Fair => "fair"
+        .Watch => "watch"
+    }
+}
+
+pub fn MurallasQuarter.write(v: MurallasQuarter, mut w: std.bytes.Bytes) {
+    w.push_byte('"')
+    w.push_str(v.code())
+    w.push_byte('"')
+}
+
+pub fn MurallasEdict.write(v: MurallasEdict, mut w: std.bytes.Bytes) {
+    match v {
+        .RoadCrew => {
+            w.push_str("{\"type\":\"road_crew\"}")
+        }
+        .Masons => {
+            w.push_str("{\"type\":\"masons\"}")
+        }
+        .GoodSeam { hex } => {
+            w.push_str("{\"type\":\"good_seam\",\"hex\":")
+            w.push_u64(hex.to_u64())
+            w.push_str("}")
+        }
+        .FullKilns => {
+            w.push_str("{\"type\":\"full_kilns\"}")
+        }
+        .MarketDay => {
+            w.push_str("{\"type\":\"market_day\"}")
+        }
+        .Toll => {
+            w.push_str("{\"type\":\"toll\"}")
+        }
+        .TownFeast { cards } => {
+            w.push_str("{\"type\":\"town_feast\",\"cards\":[")
+            for i_0 in 0..cards.len() {
+                if i_0 > 0 { w.push_byte(',') }
+                cards[i_0].write(mut w)
+            }
+            w.push_str("]}")
+        }
+        .Caravan => {
+            w.push_str("{\"type\":\"caravan\"}")
+        }
+        .AlarmBell => {
+            w.push_str("{\"type\":\"alarm_bell\"}")
+        }
+        .Levy { hex } => {
+            w.push_str("{\"type\":\"levy\",\"hex\":")
+            w.push_u64(hex.to_u64())
+            w.push_str("}")
+        }
+        .Ambush => {
+            w.push_str("{\"type\":\"ambush\"}")
+        }
+        .Scouts { way, days } => {
+            w.push_str("{\"type\":\"scouts\",\"way\":")
+            way.write(mut w)
+            w.push_str(",\"days\":")
+            w.push_u64(days.to_u64())
+            w.push_str("}")
+        }
+    }
+}
+
 pub fn MurallasWay.code(v: MurallasWay) -> str {
     match v {
         .Back => "back"
@@ -2171,32 +2093,6 @@ pub fn MurallasWay.code(v: MurallasWay) -> str {
 }
 
 pub fn MurallasWay.write(v: MurallasWay, mut w: std.bytes.Bytes) {
-    w.push_byte('"')
-    w.push_str(v.code())
-    w.push_byte('"')
-}
-
-pub fn MurallasActionCard.code(v: MurallasActionCard) -> str {
-    match v {
-        .RoadCrew => "road_crew"
-        .Masons => "masons"
-        .GoodSeam => "good_seam"
-        .NewRoute => "new_route"
-        .FullKilns => "full_kilns"
-        .MarketDay => "market_day"
-        .Toll => "toll"
-        .ForcedBarter => "forced_barter"
-        .TownFeast => "town_feast"
-        .Caravan => "caravan"
-        .AlarmBell => "alarm_bell"
-        .Levy => "levy"
-        .Ambush => "ambush"
-        .Scouts => "scouts"
-        .SafeConduct => "safe_conduct"
-    }
-}
-
-pub fn MurallasActionCard.write(v: MurallasActionCard, mut w: std.bytes.Bytes) {
     w.push_byte('"')
     w.push_str(v.code())
     w.push_byte('"')
@@ -2261,11 +2157,6 @@ pub fn SecretEvent.write(v: SecretEvent, mut w: std.bytes.Bytes) {
             w.push_u64(seat.to_u64())
             w.push_str(",\"card\":")
             card.write(mut w)
-            w.push_str("}")
-        }
-        .ExpansionSecret { event } => {
-            w.push_str("{\"type\":\"expansion_secret\",\"event\":")
-            event.write(mut w)
             w.push_str("}")
         }
     }
@@ -2506,18 +2397,9 @@ pub fn CaravanasEvent.write(v: CaravanasEvent, mut w: std.bytes.Bytes) {
             }
             w.push_str("]}")
         }
-        .RobberBanished { seat, origin, hex } => {
-            w.push_str("{\"type\":\"robber_banished\",\"seat\":")
-            match seat {
-                .None => w.push_str("null")
-                .Some(some_0) => {
-                    w.push_u64(some_0.to_u64())
-                }
-            }
-            w.push_str(",\"origin\":")
-            w.push_u64(origin.to_u64())
-            w.push_str(",\"hex\":")
-            w.push_u64(hex.to_u64())
+        .SettlersCalled { seat } => {
+            w.push_str("{\"type\":\"settlers_called\",\"seat\":")
+            w.push_u64(seat.to_u64())
             w.push_str("}")
         }
         .GiftTaken { seat, resource, source } => {
@@ -2633,37 +2515,31 @@ pub fn CaravanasEvent.write(v: CaravanasEvent, mut w: std.bytes.Bytes) {
             paid.write(mut w)
             w.push_str("}")
         }
-        .CaravanLed { seat, edge, corner, lantern } => {
+        .CaravanLed { seat, edge, corner, lanterns } => {
             w.push_str("{\"type\":\"caravan_led\",\"seat\":")
             w.push_u64(seat.to_u64())
             w.push_str(",\"edge\":")
             w.push_u64(edge.to_u64())
             w.push_str(",\"corner\":")
             w.push_u64(corner.to_u64())
-            w.push_str(",\"lantern\":")
-            match lantern {
-                .None => w.push_str("null")
-                .Some(some_0) => {
-                    w.push_u64(some_0.to_u64())
-                }
-            }
+            w.push_str(",\"lanterns\":")
+            w.push_u64(lanterns.to_u64())
             w.push_str("}")
         }
-        .CaravanCamped { corner, lanterns } => {
-            w.push_str("{\"type\":\"caravan_camped\",\"corner\":")
+        .CaravanCamped { seat, corner } => {
+            w.push_str("{\"type\":\"caravan_camped\",\"seat\":")
+            w.push_u64(seat.to_u64())
+            w.push_str(",\"corner\":")
             w.push_u64(corner.to_u64())
-            w.push_str(",\"lanterns\":[")
-            for i_0 in 0..lanterns.len() {
-                if i_0 > 0 { w.push_byte(',') }
-                lanterns[i_0].write(mut w)
-            }
-            w.push_str("]}")
+            w.push_str("}")
         }
-        .RaiderLanded { hex, raiders, beacon, lost } => {
-            w.push_str("{\"type\":\"raider_landed\",\"hex\":")
+        .ShipCame { hex, bundles, wrecked, beacon, gains } => {
+            w.push_str("{\"type\":\"ship_came\",\"hex\":")
             w.push_u64(hex.to_u64())
-            w.push_str(",\"raiders\":")
-            w.push_u64(raiders.to_u64())
+            w.push_str(",\"bundles\":")
+            w.push_u64(bundles.to_u64())
+            w.push_str(",\"wrecked\":")
+            w.push_str(if wrecked { "true" } else { "false" })
             w.push_str(",\"beacon\":")
             match beacon {
                 .None => w.push_str("null")
@@ -2671,10 +2547,10 @@ pub fn CaravanasEvent.write(v: CaravanasEvent, mut w: std.bytes.Bytes) {
                     w.push_u64(some_0.to_u64())
                 }
             }
-            w.push_str(",\"lost\":[")
-            for i_0 in 0..lost.len() {
+            w.push_str(",\"gains\":[")
+            for i_0 in 0..gains.len() {
                 if i_0 > 0 { w.push_byte(',') }
-                lost[i_0].write(mut w)
+                gains[i_0].write(mut w)
             }
             w.push_str("]}")
         }
@@ -2694,13 +2570,13 @@ pub fn CaravanasEvent.write(v: CaravanasEvent, mut w: std.bytes.Bytes) {
             w.push_u64(target.to_u64())
             w.push_str("}")
         }
-        .RaiderDriven { seat, hex, raiders, resource, beacon } => {
-            w.push_str("{\"type\":\"raider_driven\",\"seat\":")
+        .CargoTaken { seat, hex, bundles, resource, beacon } => {
+            w.push_str("{\"type\":\"cargo_taken\",\"seat\":")
             w.push_u64(seat.to_u64())
             w.push_str(",\"hex\":")
             w.push_u64(hex.to_u64())
-            w.push_str(",\"raiders\":")
-            w.push_u64(raiders.to_u64())
+            w.push_str(",\"bundles\":")
+            w.push_u64(bundles.to_u64())
             w.push_str(",\"resource\":")
             match resource {
                 .None => w.push_str("null")
@@ -2737,15 +2613,13 @@ pub fn CaravanasEvent.write(v: CaravanasEvent, mut w: std.bytes.Bytes) {
             w.push_u64(corner.to_u64())
             w.push_str("}")
         }
-        .OrderDelivered { seat, order, coins, joined, hosts } => {
+        .OrderDelivered { seat, order, coins, hosts } => {
             w.push_str("{\"type\":\"order_delivered\",\"seat\":")
             w.push_u64(seat.to_u64())
             w.push_str(",\"order\":")
             order.write(mut w)
             w.push_str(",\"coins\":")
             w.push_u64(coins.to_u64())
-            w.push_str(",\"joined\":")
-            w.push_str(if joined { "true" } else { "false" })
             w.push_str(",\"hosts\":[")
             for i_0 in 0..hosts.len() {
                 if i_0 > 0 { w.push_byte(',') }
@@ -2753,18 +2627,20 @@ pub fn CaravanasEvent.write(v: CaravanasEvent, mut w: std.bytes.Bytes) {
             }
             w.push_str("]}")
         }
-        .WagonRaised { seat, level } => {
-            w.push_str("{\"type\":\"wagon_raised\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"level\":")
-            w.push_u64(level.to_u64())
-            w.push_str("}")
-        }
-        .RoadPaved { seat, edge } => {
+        .RoadPaved { seat, edge, workshop, closed } => {
             w.push_str("{\"type\":\"road_paved\",\"seat\":")
             w.push_u64(seat.to_u64())
             w.push_str(",\"edge\":")
             w.push_u64(edge.to_u64())
+            w.push_str(",\"workshop\":")
+            match workshop {
+                .None => w.push_str("null")
+                .Some(some_0) => {
+                    w.push_u64(some_0.to_u64())
+                }
+            }
+            w.push_str(",\"closed\":")
+            w.push_str(if closed { "true" } else { "false" })
             w.push_str("}")
         }
     }
@@ -3023,109 +2899,31 @@ pub fn VoyagesSource.write(v: VoyagesSource, mut w: std.bytes.Bytes) {
 
 pub fn MurallasEvent.write(v: MurallasEvent, mut w: std.bytes.Bytes) {
     match v {
-        .EventRolled { seat, face } => {
-            w.push_str("{\"type\":\"event_rolled\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"face\":")
-            face.write(mut w)
-            w.push_str("}")
-        }
-        .RaidMoved { origin, day } => {
-            w.push_str("{\"type\":\"raid_moved\",\"origin\":")
-            w.push_u64(origin.to_u64())
-            w.push_str(",\"day\":")
-            w.push_u64(day.to_u64())
-            w.push_str("}")
-        }
-        .RaidAttacked { strength, shares, held } => {
-            w.push_str("{\"type\":\"raid_attacked\",\"strength\":")
-            w.push_u64(strength.to_u64())
-            w.push_str(",\"shares\":[")
-            for i_0 in 0..shares.len() {
-                if i_0 > 0 { w.push_byte(',') }
-                w.push_u64(shares[i_0].to_u64())
-            }
-            w.push_str("],\"held\":")
-            w.push_str(if held { "true" } else { "false" })
-            w.push_str("}")
-        }
-        .LaurelWon { seat } => {
-            w.push_str("{\"type\":\"laurel_won\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str("}")
-        }
-        .CardsTaken { seat, cards } => {
-            w.push_str("{\"type\":\"cards_taken\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"cards\":")
-            cards.write(mut w)
-            w.push_str("}")
-        }
-        .WallLost { seat, corner } => {
-            w.push_str("{\"type\":\"wall_lost\",\"seat\":")
+        .GoodMade { seat, corner, good } => {
+            w.push_str("{\"type\":\"good_made\",\"seat\":")
             w.push_u64(seat.to_u64())
             w.push_str(",\"corner\":")
             w.push_u64(corner.to_u64())
+            w.push_str(",\"good\":")
+            good.write(mut w)
             w.push_str("}")
         }
-        .CityRuined { seat, corner } => {
-            w.push_str("{\"type\":\"city_ruined\",\"seat\":")
+        .QuarterOpened { seat, corner, quarter } => {
+            w.push_str("{\"type\":\"quarter_opened\",\"seat\":")
             w.push_u64(seat.to_u64())
             w.push_str(",\"corner\":")
             w.push_u64(corner.to_u64())
+            w.push_str(",\"quarter\":")
+            quarter.write(mut w)
             w.push_str("}")
         }
-        .BannerMustered { seat, corner } => {
-            w.push_str("{\"type\":\"banner_mustered\",\"seat\":")
+        .LandmarkBuilt { seat, corner, quarter } => {
+            w.push_str("{\"type\":\"landmark_built\",\"seat\":")
             w.push_u64(seat.to_u64())
             w.push_str(",\"corner\":")
             w.push_u64(corner.to_u64())
-            w.push_str("}")
-        }
-        .ActionDrawnHidden { seat, branch } => {
-            w.push_str("{\"type\":\"action_drawn_hidden\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"branch\":")
-            branch.write(mut w)
-            w.push_str("}")
-        }
-        .ActionSoldHidden { seat, branch } => {
-            w.push_str("{\"type\":\"action_sold_hidden\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"branch\":")
-            branch.write(mut w)
-            w.push_str("}")
-        }
-        .ActionPlayed { seat, action } => {
-            w.push_str("{\"type\":\"action_played\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"action\":")
-            action.write(mut w)
-            w.push_str("}")
-        }
-        .BranchRaised { seat, branch, level } => {
-            w.push_str("{\"type\":\"branch_raised\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"branch\":")
-            branch.write(mut w)
-            w.push_str(",\"level\":")
-            w.push_u64(level.to_u64())
-            w.push_str("}")
-        }
-        .LandmarkTaken { seat, branch, corner, previous } => {
-            w.push_str("{\"type\":\"landmark_taken\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"branch\":")
-            branch.write(mut w)
-            w.push_str(",\"corner\":")
-            w.push_u64(corner.to_u64())
-            w.push_str(",\"previous\":")
-            match previous {
-                .None => w.push_str("null")
-                .Some(some_0) => {
-                    w.push_u64(some_0.to_u64())
-                }
-            }
+            w.push_str(",\"quarter\":")
+            quarter.write(mut w)
             w.push_str("}")
         }
         .WallBuilt { seat, corner } => {
@@ -3142,27 +2940,13 @@ pub fn MurallasEvent.write(v: MurallasEvent, mut w: std.bytes.Bytes) {
             w.push_u64(corner.to_u64())
             w.push_str("}")
         }
-        .BannerRecruited { seat, corner } => {
+        .BannerRecruited { seat, hex, rank } => {
             w.push_str("{\"type\":\"banner_recruited\",\"seat\":")
             w.push_u64(seat.to_u64())
-            w.push_str(",\"corner\":")
-            w.push_u64(corner.to_u64())
-            w.push_str("}")
-        }
-        .BannerPromoted { seat, corner, rank } => {
-            w.push_str("{\"type\":\"banner_promoted\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"corner\":")
-            w.push_u64(corner.to_u64())
+            w.push_str(",\"hex\":")
+            w.push_u64(hex.to_u64())
             w.push_str(",\"rank\":")
             w.push_u64(rank.to_u64())
-            w.push_str("}")
-        }
-        .BannerRallied { seat, corner } => {
-            w.push_str("{\"type\":\"banner_rallied\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"corner\":")
-            w.push_u64(corner.to_u64())
             w.push_str("}")
         }
         .BannerMarched { seat, origin, to } => {
@@ -3174,85 +2958,91 @@ pub fn MurallasEvent.write(v: MurallasEvent, mut w: std.bytes.Bytes) {
             w.push_u64(to.to_u64())
             w.push_str("}")
         }
-        .BannerDisplaced { seat, corner } => {
-            w.push_str("{\"type\":\"banner_displaced\",\"seat\":")
+        .BannerRose { seat, hex, rank } => {
+            w.push_str("{\"type\":\"banner_rose\",\"seat\":")
             w.push_u64(seat.to_u64())
-            w.push_str(",\"corner\":")
-            w.push_u64(corner.to_u64())
-            w.push_str("}")
-        }
-        .BannerRetreated { seat, origin, to } => {
-            w.push_str("{\"type\":\"banner_retreated\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"origin\":")
-            w.push_u64(origin.to_u64())
-            w.push_str(",\"to\":")
-            w.push_u64(to.to_u64())
-            w.push_str("}")
-        }
-        .BannerDismissed { seat, corner } => {
-            w.push_str("{\"type\":\"banner_dismissed\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"corner\":")
-            w.push_u64(corner.to_u64())
-            w.push_str("}")
-        }
-        .RobberChased { seat, corner } => {
-            w.push_str("{\"type\":\"robber_chased\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"corner\":")
-            w.push_u64(corner.to_u64())
-            w.push_str("}")
-        }
-        .Bartered { seat, victim, get, give, count } => {
-            w.push_str("{\"type\":\"bartered\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"victim\":")
-            w.push_u64(victim.to_u64())
-            w.push_str(",\"get\":")
-            get.write(mut w)
-            w.push_str(",\"give\":")
-            give.write(mut w)
-            w.push_str(",\"count\":")
-            w.push_u64(count.to_u64())
-            w.push_str("}")
-        }
-        .BannerAmbushed { seat, corner, rank } => {
-            w.push_str("{\"type\":\"banner_ambushed\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"corner\":")
-            w.push_u64(corner.to_u64())
+            w.push_str(",\"hex\":")
+            w.push_u64(hex.to_u64())
             w.push_str(",\"rank\":")
             w.push_u64(rank.to_u64())
             w.push_str("}")
         }
-        .RoadMoved { seat, origin, to } => {
-            w.push_str("{\"type\":\"road_moved\",\"seat\":")
+        .BannerLost { seat, hex } => {
+            w.push_str("{\"type\":\"banner_lost\",\"seat\":")
             w.push_u64(seat.to_u64())
-            w.push_str(",\"origin\":")
+            w.push_str(",\"hex\":")
+            w.push_u64(hex.to_u64())
+            w.push_str("}")
+        }
+        .EdictProclaimed { seat, edict } => {
+            w.push_str("{\"type\":\"edict_proclaimed\",\"seat\":")
+            w.push_u64(seat.to_u64())
+            w.push_str(",\"edict\":")
+            edict.write(mut w)
+            w.push_str("}")
+        }
+        .EdictOpened { card } => {
+            w.push_str("{\"type\":\"edict_opened\",\"card\":")
+            card.write(mut w)
+            w.push_str("}")
+        }
+        .CardsTaken { seat, cards } => {
+            w.push_str("{\"type\":\"cards_taken\",\"seat\":")
+            w.push_u64(seat.to_u64())
+            w.push_str(",\"cards\":")
+            cards.write(mut w)
+            w.push_str("}")
+        }
+        .RaidMoved { origin, day } => {
+            w.push_str("{\"type\":\"raid_moved\",\"origin\":")
             w.push_u64(origin.to_u64())
-            w.push_str(",\"to\":")
-            w.push_u64(to.to_u64())
+            w.push_str(",\"day\":")
+            w.push_u64(day.to_u64())
+            w.push_str("}")
+        }
+        .RaidAttacked { seat, corner, strength, defence, held } => {
+            w.push_str("{\"type\":\"raid_attacked\",\"seat\":")
+            w.push_u64(seat.to_u64())
+            w.push_str(",\"corner\":")
+            w.push_u64(corner.to_u64())
+            w.push_str(",\"strength\":")
+            w.push_u64(strength.to_u64())
+            w.push_str(",\"defence\":")
+            w.push_u64(defence.to_u64())
+            w.push_str(",\"held\":")
+            w.push_str(if held { "true" } else { "false" })
+            w.push_str("}")
+        }
+        .LaurelWon { seat } => {
+            w.push_str("{\"type\":\"laurel_won\",\"seat\":")
+            w.push_u64(seat.to_u64())
+            w.push_str("}")
+        }
+        .CityRuined { seat, corner } => {
+            w.push_str("{\"type\":\"city_ruined\",\"seat\":")
+            w.push_u64(seat.to_u64())
+            w.push_str(",\"corner\":")
+            w.push_u64(corner.to_u64())
+            w.push_str("}")
+        }
+        .CampaignStarted { campaign, target } => {
+            w.push_str("{\"type\":\"campaign_started\",\"campaign\":")
+            w.push_u64(campaign.to_u64())
+            w.push_str(",\"target\":")
+            match target {
+                .None => w.push_str("null")
+                .Some(some_0) => {
+                    w.push_u64(some_0.to_u64())
+                }
+            }
+            w.push_str("}")
+        }
+        .RaidEnded { points_to_win } => {
+            w.push_str("{\"type\":\"raid_ended\",\"points_to_win\":")
+            w.push_u64(points_to_win.to_u64())
             w.push_str("}")
         }
     }
-}
-
-pub fn MurallasFace.code(v: MurallasFace) -> str {
-    match v {
-        .March => "march"
-        .ForcedMarch => "forced_march"
-        .Muster => "muster"
-        .Works => "works"
-        .Fair => "fair"
-        .Watch => "watch"
-    }
-}
-
-pub fn MurallasFace.write(v: MurallasFace, mut w: std.bytes.Bytes) {
-    w.push_byte('"')
-    w.push_str(v.code())
-    w.push_byte('"')
 }
 
 pub fn PlayerResult.write(v: PlayerResult, mut w: std.bytes.Bytes) {
@@ -3263,35 +3053,6 @@ pub fn PlayerResult.write(v: PlayerResult, mut w: std.bytes.Bytes) {
     w.push_str(",\"points\":")
     w.push_u64(v.points.to_u64())
     w.push_str("}")
-}
-
-pub fn ExpansionSecret.write(v: ExpansionSecret, mut w: std.bytes.Bytes) {
-    match v {
-        .Murallas { event } => {
-            w.push_str("{\"type\":\"murallas\",\"event\":")
-            event.write(mut w)
-            w.push_str("}")
-        }
-    }
-}
-
-pub fn MurallasSecret.write(v: MurallasSecret, mut w: std.bytes.Bytes) {
-    match v {
-        .ActionDrawn { seat, card } => {
-            w.push_str("{\"type\":\"action_drawn\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"card\":")
-            card.write(mut w)
-            w.push_str("}")
-        }
-        .ActionSold { seat, card } => {
-            w.push_str("{\"type\":\"action_sold\",\"seat\":")
-            w.push_u64(seat.to_u64())
-            w.push_str(",\"card\":")
-            card.write(mut w)
-            w.push_str("}")
-        }
-    }
 }
 
 pub fn PublicEvent.write(v: PublicEvent, mut w: std.bytes.Bytes) {
@@ -3614,21 +3375,7 @@ pub fn OwnCards.write(v: OwnCards, mut w: std.bytes.Bytes) {
     v.development_new.write(mut w)
     w.push_str(",\"points\":")
     w.push_u64(v.points.to_u64())
-    if v.expansion is .Some(some_expansion) {
-        w.push_str(",\"expansion\":")
-        some_expansion.write(mut w)
-    }
     w.push_str("}")
-}
-
-pub fn ExpansionOwn.write(v: ExpansionOwn, mut w: std.bytes.Bytes) {
-    match v {
-        .Murallas { actions } => {
-            w.push_str("{\"type\":\"murallas\",\"actions\":")
-            actions.write(mut w)
-            w.push_str("}")
-        }
-    }
 }
 
 pub fn PublicView.write(v: PublicView, mut w: std.bytes.Bytes) {
@@ -3967,11 +3714,6 @@ pub fn ExpansionViewPhase.write(v: ExpansionViewPhase, mut w: std.bytes.Bytes) {
             phase.write(mut w)
             w.push_str("}")
         }
-        .Murallas { phase } => {
-            w.push_str("{\"type\":\"murallas\",\"phase\":")
-            phase.write(mut w)
-            w.push_str("}")
-        }
     }
 }
 
@@ -4169,11 +3911,11 @@ pub fn CaravanasViewTable.write(v: CaravanasViewTable, mut w: std.bytes.Bytes) {
             }
             w.push_str("}")
         }
-        .CoastFires { raiders, beacons, riders } => {
-            w.push_str("{\"type\":\"coast_fires\",\"raiders\":[")
-            for i_0 in 0..raiders.len() {
+        .CoastFires { bundles, beacons, riders } => {
+            w.push_str("{\"type\":\"coast_fires\",\"bundles\":[")
+            for i_0 in 0..bundles.len() {
                 if i_0 > 0 { w.push_byte(',') }
-                w.push_u64(raiders[i_0].to_u64())
+                w.push_u64(bundles[i_0].to_u64())
             }
             w.push_str("],\"beacons\":[")
             for i_0 in 0..beacons.len() {
@@ -4221,12 +3963,9 @@ pub fn CaravanasViewTable.write(v: CaravanasViewTable, mut w: std.bytes.Bytes) {
 }
 
 pub fn MurallasView.write(v: MurallasView, mut w: std.bytes.Bytes) {
-    w.push_str("{\"type\":\"murallas\",\"levels\":[")
-    for i_0 in 0..v.levels.len() {
-        if i_0 > 0 { w.push_byte(',') }
-        v.levels[i_0].write(mut w)
-    }
-    w.push_str("],\"landmarks\":")
+    w.push_str("{\"type\":\"murallas\",\"quarters\":")
+    v.quarters.write(mut w)
+    w.push_str(",\"landmarks\":")
     v.landmarks.write(mut w)
     w.push_str(",\"walls\":[")
     for i_0 in 0..v.walls.len() {
@@ -4250,47 +3989,44 @@ pub fn MurallasView.write(v: MurallasView, mut w: std.bytes.Bytes) {
         if i_0 > 0 { w.push_byte(',') }
         w.push_u64(v.laurels[i_0].to_u64())
     }
-    w.push_str("],\"deck_left\":")
-    v.deck_left.write(mut w)
-    w.push_str(",\"played\":")
-    v.played.write(mut w)
-    w.push_str(",\"held\":[")
-    for i_0 in 0..v.held.len() {
-        if i_0 > 0 { w.push_byte(',') }
-        v.held[i_0].write(mut w)
-    }
-    w.push_str("],\"safe\":[")
-    for i_0 in 0..v.safe.len() {
-        if i_0 > 0 { w.push_byte(',') }
-        w.push_u64(v.safe[i_0].to_u64())
-    }
-    w.push_str("],\"turn\":")
+    w.push_str("],\"board\":")
+    v.board.write(mut w)
+    w.push_str(",\"proclaimed\":")
+    v.proclaimed.write(mut w)
+    w.push_str(",\"turn\":")
     v.turn.write(mut w)
+    w.push_str(",\"points_to_win\":")
+    w.push_u64(v.points_to_win.to_u64())
     w.push_str("}")
 }
 
 pub fn MurallasRaidView.write(v: MurallasRaidView, mut w: std.bytes.Bytes) {
-    w.push_str("{\"day\":")
+    w.push_str("{\"campaign\":")
+    w.push_u64(v.campaign.to_u64())
+    w.push_str(",\"day\":")
     w.push_u64(v.day.to_u64())
     w.push_str(",\"attacks\":")
     w.push_u64(v.attacks.to_u64())
+    w.push_str(",\"target\":")
+    match v.target {
+        .None => w.push_str("null")
+        .Some(some_0) => {
+            w.push_u64(some_0.to_u64())
+        }
+    }
+    w.push_str(",\"ambushed\":")
+    w.push_str(if v.ambushed { "true" } else { "false" })
+    w.push_str(",\"scouted\":")
+    w.push_str(if v.scouted { "true" } else { "false" })
     w.push_str(",\"strength\":")
     w.push_u64(v.strength.to_u64())
-    w.push_str(",\"shares\":[")
-    for i_0 in 0..v.shares.len() {
-        if i_0 > 0 { w.push_byte(',') }
-        w.push_u64(v.shares[i_0].to_u64())
+    w.push_str(",\"defence\":")
+    match v.defence {
+        .None => w.push_str("null")
+        .Some(some_0) => {
+            w.push_u64(some_0.to_u64())
+        }
     }
-    w.push_str("]}")
-}
-
-pub fn MurallasBranchCounts.write(v: MurallasBranchCounts, mut w: std.bytes.Bytes) {
-    w.push_str("{\"works\":")
-    w.push_u64(v.by[0].to_u64())
-    w.push_str(",\"fair\":")
-    w.push_u64(v.by[1].to_u64())
-    w.push_str(",\"watch\":")
-    w.push_u64(v.by[2].to_u64())
     w.push_str("}")
 }
 

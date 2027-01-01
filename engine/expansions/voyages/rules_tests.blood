@@ -525,3 +525,36 @@ test "a raid by a raider that is not there is no sound state" {
     state.phase = voyages_phase(fixture_turn(), .Raid { dice: [1, 6], raider: 1, targets: [1, 2] })
     assert !state_is_sound(state)
 }
+
+test "O-TRADE-7: a bot confirms a trade that it wants before a favour that closes it" {
+    let owed = sea_change(sea_main()) { one => VoyagesPlayer { favours: VoyagesFavours { by: [0, 0, 0, 1] }, ..one.clone() } }
+    assert bot_move(views_seat(owed, 0), .Hard, [0u8; 8]) is .Some(first) && first is .Expansion(.Voyages(.AskTirrun(_)))
+    owed.pay(0, fixture_cards([4; 5]))
+    owed.receive(0, fixture_cards([1; 5]))
+    owed.receive(1, fixture_cards([1; 5]))
+    let wanted: u64 = 0
+    for give in RESOURCE_ALL {
+        for get in RESOURCE_ALL {
+            if give == get { continue }
+            let open = owed.clone()
+            let agreed: Trade = Trade { offer: .Some(.Offer { give: cards_of(give.card(), 2), get: cards_of(get.card(), 1), answers: [TradeAnswer { seat: 1, accepted: true }] }), proposals: [] }
+            open.receive(0, cards_of(give.card(), 1))
+            open.phase = .Main { turn: fixture_turn(), dice: [3, 5], trade: agreed }
+            let view = views_seat(open, 0)
+            let .Main { turn, trade, .. } = view.public.phase else { continue }
+            let own = bot_main(view, bot_style(.Hard), turn, trade)
+            if own is .ConfirmTrade { .. } {
+                wanted += 1
+                assert bot_move(view, .Hard, [0u8; 8]) == .Some(own)
+            }
+        }
+    }
+    assert wanted > 0
+    // With an offer that nobody has answered it does not end the turn before the favour: the hex may even win the game.
+    let waits = owed.clone()
+    waits.pay(0, fixture_cards([1; 5]))
+    waits.phase = .Main { turn: fixture_turn(), dice: [3, 5], trade: Trade { offer: .Some(.Request { give: NO_CARDS, get: cards_of(.Wood, 1) }), proposals: [] } }
+    for level in [BotLevel.Easy, .Medium, .Hard] {
+        assert bot_move(views_seat(waits, 0), level, [0u8; 8]) is .Some(free) && free is .Expansion(.Voyages(.AskTirrun(_)))
+    }
+}

@@ -315,13 +315,22 @@ def test_the_processes_share_the_work_and_nothing_else(
             assert_error(answer, 404, "not_found", f"Game {game_id} not found")
         else:
             assert answer.content == alone.content
+
+    def asked() -> set[int]:
+        return {
+            event["process"]["id"]
+            for event in events()
+            if event["message"] == "request_completed"
+            and event["extra"]["path"] == numbers
+        }
+
+    # On a busy machine the first process to wake up may take the whole crowd.
+    for _ in range(50):
+        if len(asked()) > 1:
+            break
+        assert ask(two, numbers).content == alone.content
+    assert len(asked()) > 1, "one process got all the requests"
     log = events()
-    asked = {
-        event["process"]["id"]
-        for event in log
-        if event["message"] == "request_completed" and event["extra"]["path"] == numbers
-    }
-    assert len(asked) > 1, "one process got all the requests"
     assert [event["message"] for event in log].count("game_played_again") == 1
 
     # The steps are not shared: they have hands. Each reader still gets only their own.

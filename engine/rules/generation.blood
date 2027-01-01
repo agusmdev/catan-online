@@ -45,13 +45,14 @@ pub fn generation_with(config: Config, choice: Option<ExpansionChoice>, mut chan
         roads
         players
         supply: expansion_cards(choice, config.colours.len())
-        deck: if expansion_has_base_extra(choice, .Development) { generation_deck(deck_kinds(seats_need_large(config.colours.len())), mut chance) } else { [] }
+        deck: if expansion_has_base_extras(choice) { generation_deck(deck_kinds(seats_need_large(config.colours.len())), mut chance) } else { [] }
         longest_road: .None
         largest_army: .None
         phase: .FirstPlayer(round)
         expansion: if setup is .Some(ready) { .Some(ready.part.clone()) } else { .None }
     }
     if config.mode == .Fixed { generation_fixed_pieces(mut state) }
+    expansion_dealt(mut state, mut chance)
     state
 }
 

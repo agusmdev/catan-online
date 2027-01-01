@@ -55,6 +55,7 @@ interface Mareas {
   hidden: { hex: number; content: { type: string } }[]
 }
 type Prepared = Omit<State, 'board'> & {
+  config: { colours: (keyof typeof t.status.player.colour)[] }
   expansion: Mareas
   board: { hexes: { type: string; number?: number }[] }
   roads: (number | null)[]
@@ -222,9 +223,11 @@ test.describe('a person at a table of three, on a phone', () => {
   }) => {
     let hex = -1
     let edges: number[] = []
+    let colours: (keyof typeof t.status.player.colour)[] = []
     const { page, state } = await play(api, loginAs, 'dos_orillas', prepared => {
       ;[hex] = openSea(prepared)
       ;({ edges } = FRAME.hexes[hex])
+      colours = prepared.config.colours
       prepared.expansion.ships[edges[0]] = 1
       prepared.expansion.ships[edges[3]] = 2
       giveCards(prepared, 0, 0)
@@ -253,6 +256,12 @@ test.describe('a person at a table of three, on a phone', () => {
     // Only the two ships are offered.
     await expect(gamePage(page).asks(text.pieces.capture.ask)).toBeVisible()
     await expect(gamePage(page).places).toHaveCount(2)
+    // Each says whose it is, for who does not see the colours.
+    const ships = (await namesOf(page)).map(name => name.split('. ')[0])
+    const owners = [1, 2].map(seat =>
+      text.pieces.capture.ofColour(t.status.player.colour[colours[seat]])
+    )
+    expect(ships.sort()).toEqual(owners.sort())
     // The roll that sent the corsair is still on the table. A phone has no room for it here.
     await page.setViewportSize({ width: 1440, height: 900 })
     const roll = { name: t.design.parts.dice(3, 4), exact: true }
@@ -265,6 +274,12 @@ test.describe('a person at a table of three, on a phone', () => {
     await expect.poll(() => state().phase.type).toBe('main')
     const { expansion, players } = state()
     expect([expansion.corsair, expansion.ships[edges[3]]]).toEqual([hex, null])
+    // The log says where it went.
+    const { row, column } = FRAME.places[hex]
+    await button(page, t.game.screen.tableTalk).click()
+    await expect(page.getByRole('region', { name: t.status.log.title })).toContainText(
+      `${t.terms.corsair.the} a la fila ${row}, hexágono ${column}.`
+    )
     // Nobody lost a card.
     expect(Object.values(players[1].resources).reduce((sum, count) => sum + count, 0)).toBe(5)
   })
@@ -281,6 +296,15 @@ test.describe('a person at a table of three, on a phone', () => {
     const fairs = (await namesOf(page)).filter(name => name.includes(t.terms.fair.one))
     expect(fairs).toHaveLength(5)
     expect(new Set(fairs).size).toBe(5)
+    // The log says which one it closed.
+    const second = gamePage(page).places.and(page.getByRole('button', { name: fairs[1] }))
+    await second.press('Enter')
+    await button(page, t.placing.confirmHere.robber).click()
+    await expect.poll(() => readState(game).phase.type).toBe('main')
+    await button(page, t.game.screen.tableTalk).click()
+    await expect(page.getByRole('region', { name: t.status.log.title })).toContainText(
+      `${t.terms.robber.the} al ${fairs[1]}.`
+    )
 
     // A road and a ship may both go now: the bar asks for one, and not for two roads.
     deal(game, state => {
@@ -372,8 +396,9 @@ test.describe('a person at a table of three, on a phone', () => {
     // Where no road can go, the page asks for the ship at once, and says that another may follow.
     await expect(gamePage(page).asks(text.pieces['free-ship'].ask)).toBeVisible()
     await expect(button(page, text.pieces['free-ship'].swap)).toHaveCount(0)
-    const says = (words: string) =>
-      expect(page.getByText(words).filter({ visible: true })).toHaveCount(1)
+    // For the eye: the voice for a screen reader may be saying the same just then.
+    const toRead = page.locator(':not([data-testid=aloud] *)').filter({ visible: true })
+    const says = (words: string) => expect(toRead.and(page.getByText(words))).toHaveCount(1)
     await says(t.placing.hint.freePieces(2))
     await says(t.status.turn.mine.free_pieces[2])
     await place(page, `edge-${edge}`).press('Enter')

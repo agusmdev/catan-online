@@ -46,9 +46,10 @@ After a contract change run `./generate`. The compiler then points at each place
 | `bot_goals.blood`, `bot_plan.blood` | What to build. `bot_worth` puts a number on a hand, and discards, trades and cards all use it |
 | `bot_setup.blood`, `bot_robber.blood`, `bot_cards.blood`, `bot_trade.blood` | One topic each |
 | `bot_style.blood` | The numbers that make the levels |
+| `expansions/*/` | What the bot of each expansion adds |
 | `arena.blood` | Tournaments. A program of its own, which the libraries do not contain |
 
-`blood build engine.arena.main --release -o dist/arena`, then `dist/arena hmmm 500 1` plays 500 games of one hard bot against three medium ones from seed 1. Add `show` to read the first game, and for Caravanas the scenario and the variants: `dist/arena hmmm 100 1 caravanas=fair chronicles gentle guild`. For Murallas add `murallas`: it also counts attacks, moves and action cards, and where the points of the winners came from. `sizes` measures the longest answer of `engine_legal`. A seat `x` is hard with other numbers: `dist/arena xhhh 500 1 depth=2`. It fails on an illegal move, a game without end, or a refused offer made again in the same turn.
+`blood build engine.arena.main --release -o dist/arena`, then `dist/arena hmmm 500 1` plays 500 games of one hard bot against three medium ones from seed 1. Add `show` to read the first game, and for Caravanas the scenario and the variants: `dist/arena hmmm 100 1 caravanas=fair chronicles truce guild`. It also tells how the wins fall on the places in the order of turns, and how often each move of the scenario came up; that is how the numbers of `contracts/caravanas.md` were chosen. For Murallas add `murallas`: it also counts campaigns, attacks, who held them, laurels, moves and edicts of each kind, where the points of the winners came from, and how many games only the end of the raid ended. There `shun=quarters`, `defence`, `landmarks` or `edicts` makes the seat `x` leave that part alone, and the odd players `d` (passes), `r` (chance) and `g` (only defends and delays) show that every game ends. `sizes` measures the longest answer of `engine_legal`. A seat `x` is hard with other numbers: `dist/arena xhhh 500 1 depth=2`. It fails on an illegal move, a game without end, or a refused offer made again in the same turn.
 
 | 1,000 games of 4 on random boards, 2026-12-27 | Share of wins, 95% margin (chance is 25%) |
 |---|---|
@@ -56,6 +57,15 @@ After a contract change run `./generate`. The compiler then points at each place
 | One hard among three medium | 40.9% ± 3.0 |
 
 A game lasts 77 turns and 340 moves on average, and 135 turns at most. `engine_bot` at the hard level, JSON included, takes 0.1 ms of CPU at the median, 0.8 ms at p99 and 1.5 ms at most. Looking three goals ahead instead of two did not win more games.
+
+**Murallas.** `expansions/murallas/murallas_bot.blood` gives the planner more goals: quarters, landmarks and repairs, and from `murallas_bot_siege.blood` whole defences with a deadline. A good that lacks costs what making it takes (`BotSide.craft`). Only the hard bot looks past the next quarter, to the campaign after this one, and at what an edict would do for an opponent (`cunning`).
+
+| Murallas, games of 4, 2026-12-31 | Share of wins, 95% margin |
+|---|---|
+| One medium among three easy, 1,000 games | 47.8% ± 3.1 |
+| One hard among three medium, 2,000 games | 32.6% ± 2.1 |
+
+A game lasts 87 turns and 373 moves on average with medium bots, and 131 turns at most. `engine_bot` at the hard level, JSON included, takes 0.06 ms of processor time at the median, 0.4 ms at p99 and 0.7 ms at most with 4 players, and 1.8 ms at most with 6. The other numbers are in `contracts/murallas.md`, section 13.
 
 ## Test
 
@@ -136,6 +146,30 @@ SHOW=1 python3 play/voyages.py 1 100    # also what came up: every move, event a
 
 `dist/arena mmmm 100 1 voyages=whole_horizon` plays a scenario with bots alone. That is how its numbers were chosen.
 
+## Random games of Murallas
+
+`play/murallas/` is the same idea for Murallas y Estandartes, in Python and through the real exports. It shares no code, no type and no table with the engine: it speaks JSON, as the server does, and even the board is worked out from `rules.md`. Change it from the contract, not from the engine. The numbers that games between bots set are together at the top of `referee.py`.
+
+```bash
+python3 play/murallas/main.py run 1 240 --cores 2 --show   # needs dist/libengine.so. Stops at the first difference
+python3 play/murallas/main.py run 1 20 --go-on             # every kind of difference once, with its seed and move
+python3 play/murallas/main.py run 1 240 --itself --show    # without an engine: the invariants, and what comes up
+python3 play/murallas/main.py faults --cores 3             # about a minute: is every planted fault found?
+python3 play/murallas/hand_made.py                         # situations whose result was worked out by hand
+python3 play/murallas/hand_made.py --engine                # the same, and dist/libengine.so must answer them too
+```
+
+| File | What it is |
+|---|---|
+| `table.py`, `referee.py` | The board, and the rules a second time: which error a move gets, the whole new state and every event with its audience |
+| `sight.py` | Views, legal moves, limits, defaults, and the twins that nobody may tell apart (INV-5, INV-M6) |
+| `promises.py` | The invariants, asked of the state alone, and a listener: what the events told one audience must be what its view shows |
+| `player.py` | Who plays. Half of the games jump to the middle of one, with cities, banners, cards and a raid that could be there |
+| `notes.py`, `expected.txt` | What came up. `--show` names what did not. Of 240 games only a win by a free road may stay out, which takes `longest_road` as the last points |
+| `faults.py` | Lines of the rules with a fault in them. A copy with the fault takes the place of the engine, and the games must notice |
+
+The bytes are compared, so the order of keys is too. Every game ends (R-MWIN-4). After a change of `player.py` all games are others: prove the faults again. `verify.sh` plays five games and hands every call to the browser build.
+
 ## Phase machine
 
 `play/` samples large games. `phases/` takes five small ones and visits every state they can reach, with the `explore` of Blood's package `verify`. The rules are the engine's own: a move goes through `order_check` and `Step.run`. `verify.sh` runs it.
@@ -178,7 +212,7 @@ A game that offers too few places can have a dead end of its own. If that happen
 
 `phases/mareas.blood` does it for Mareas: seven small games against the table of `contracts/mareas.md`, with free ships in the placement rounds, trades at a fair, the corsair after a 7 and after a Knight, and the last ship that rams the crag.
 
-`phases/murallas.blood` does it for Murallas: four small games, every state within 5 moves, against the table of `contracts/murallas.md` section 14. They have sacks with one and two choices and with walls, a 7 after them, a laurel that wins, marches that make a banner withdraw, chases, and the second part of a paired turn.
+`phases/murallas.blood` does it for Murallas, which has no phase of its own: four small games, every state within 9 moves. The raid attacks in the middle of a 7 and at the start of a round, a city falls and is repaired, a laurel wins while others owe discards, the last campaign ends, and both parts of a paired turn work, recruit and proclaim.
 
 `verify` is not part of the engine's workspace, because the server's build has no network and no `package.lock`. `phases/run` makes a workspace of its own in `dist/.phases`. The first run on a machine downloads the package from GitHub, pinned by `phases/package.lock`.
 

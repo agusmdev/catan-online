@@ -1,0 +1,4 @@
+{
+  "type": "expansion",
+  "move": {"type": "murallas", "move": {"type": "proclaim", "edict": {"type": "alarm_bell"}}}
+}

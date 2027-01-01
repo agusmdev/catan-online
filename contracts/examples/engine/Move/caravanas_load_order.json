@@ -1,4 +1,4 @@
 {
   "type": "expansion",
-  "move": {"type": "caravanas", "move": {"type": "load_order", "order": {"origin": 4, "destination": 3}}}
+  "move": {"type": "caravanas", "move": {"type": "load_order", "order": {"origin": 0, "destination": 4}}}
 }

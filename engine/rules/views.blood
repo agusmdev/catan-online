@@ -14,7 +14,6 @@ pub fn views_seat(state: State, seat: u8) -> SeatView {
         development: state.players[seat].development
         development_new: state.bought_by(seat)
         points: state.points(seat)
-        expansion: expansion_own(state, seat)
     }
     SeatView { seat, own, public: views_public(state) }
 }

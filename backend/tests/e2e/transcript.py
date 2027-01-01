@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     Viewer = int | None
 
 CONTRACTS = Path(__file__).resolve().parents[3] / "contracts"
-PROTOCOL = 4
+PROTOCOL = 6
 
 Message = dict[str, Any]
 

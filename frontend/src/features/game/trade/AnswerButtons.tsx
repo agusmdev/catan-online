@@ -5,7 +5,8 @@ import type { LegalLookup } from '@/lib/engine/legal-lookup'
 import { cn } from '@/lib/utils'
 import { sameResources, totalOf } from '../hand/resources'
 import { MoveButton } from './MoveButton'
-import { mainPhase, missingFrom } from './trade-state'
+import { missingFrom } from '../hand/resources'
+import { mainPhase } from './trade-state'
 
 const text = t.trade.offer
 

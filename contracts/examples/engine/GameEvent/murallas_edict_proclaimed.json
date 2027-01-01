@@ -1,0 +1,7 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "murallas",
+    "event": {"type": "edict_proclaimed", "seat": 0, "edict": {"type": "scouts", "way": "back", "days": 2}}
+  }
+}

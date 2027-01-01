@@ -8,8 +8,8 @@ import { ResourceSign } from '@/features/game/trade/ResourceTiles'
 import { t } from '@/i18n/es'
 import { RESOURCE_VALUES } from '@/lib/engine/contract'
 import { find } from './moves'
-import { dealsLeft, payOf, tableOf } from './rules'
-import { Sign, type SignName } from './signs'
+import { dealsLeft, MOST, payOf, tableOf } from './rules'
+import { Sign, WorkshopPicture, type SignName } from './signs'
 
 const { act, panel } = t.caravanas
 
@@ -149,13 +149,11 @@ function FairDeals({ play: { view, moves, busy, send } }: { play: Play }) {
 function WagonOrders({ play: { view, moves, busy, send } }: { play: Play }) {
   const table = tableOf(view.public, 'workshops')
   if (!table) return null
-  const { load, level, strength } = table.wagons[view.seat]
+  const { load, strength } = table.wagons[view.seat]
   const here = find(moves, 'load_order')
   return (
     <div className="space-y-3">
-      <p className="font-bold">
-        {panel.wagon(level)}. {panel.strength(strength)}.
-      </p>
+      <p className="font-bold">{panel.strength(strength)}.</p>
       <section>
         <h3 className="font-bold">{panel.load}</h3>
         {load.length === 0 ? (
@@ -171,7 +169,9 @@ function WagonOrders({ play: { view, moves, busy, send } }: { play: Play }) {
         )}
       </section>
       {here.length === 0 ? (
-        <p className="text-muted-foreground">{act.noOrderHere}</p>
+        <p className="text-muted-foreground">
+          {load.length < MOST.load ? act.noOrderHere : act.wagonFull}
+        </p>
       ) : (
         <ul className="divide-y divide-line">
           {here.map(({ own: { order }, move }) => (
@@ -179,7 +179,7 @@ function WagonOrders({ play: { view, moves, busy, send } }: { play: Play }) {
               key={`${order.origin} ${order.destination}`}
               className="flex flex-wrap items-center gap-2 py-2"
             >
-              <Sign name="order" className="size-7" />
+              <WorkshopPicture id={order.destination} />
               <p className="min-w-32 flex-1">
                 {act.orderTo(order.destination, payOf(view.public, order))}
               </p>

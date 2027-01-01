@@ -36,16 +36,6 @@ test "placement: the distance rule and connections (R-BLD-4 to R-BLD-6)" {
     assert road_possible(state, 0)
 }
 
-test "placement: no road goes on past a corner that is barred (R-BLD-4, R-BAN-9)" {
-    let state = fixture_main()
-    let on = edge_between(.Small, 36, 41) ?? 99
-    assert !edge_joins_network(state.buildings, state.roads, 0, on, [36]) && edge_joins_network(state.buildings, state.roads, 0, on, [41])
-    // An own building counts, whatever is barred.
-    assert edge_joins_network(state.buildings, state.roads, 0, edge_between(.Small, 31, 37) ?? 99, [31, 37])
-    // The base game bars nothing.
-    assert state.barred(0).is_empty() && views_public(state).barred(0).is_empty() && !state.takes_corner(36) && !state.takes_corner(36, .Some(1))
-}
-
 test "impossible states are refused, not trusted" {
     let seat = fixture_main()
     seat.longest_road = .Some(4)

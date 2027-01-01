@@ -9,7 +9,7 @@ namespace engine
 const BOT_NEARLY_WON: u32 = 2
 
 /// Whether the bot trades with this player at all.
-priv fn bot_trade_partner(view: SeatView, seat: u8) -> bool { view.public.players[seat].public_points + BOT_NEARLY_WON < expansion_points_to_win(view.public.choice()) }
+priv fn bot_trade_partner(view: SeatView, seat: u8) -> bool { view.public.players[seat].public_points + BOT_NEARLY_WON < view.public.points_to_win() }
 
 /// What a trade must gain, in thousandths of a point.
 priv fn bot_trade_margin(b: BotSight, seat: u8) -> i64 {

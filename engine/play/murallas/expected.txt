@@ -1,0 +1,390 @@
+a banner of rank 3 stays so
+a day with a 7
+a day with a round
+a hand with 4 to 7 goods
+a hand with 8 or more goods
+a move after the last campaign
+a round of one day
+a round of two days
+a second free road
+a target at the end of a turn
+an edict with its quarter for 0
+an edict with its quarter for 1
+an edict without a city for 1
+an edict without a city for 2
+an edict without its quarter for 1
+an edict without its quarter for 2
+attack with strength 4 after an ambush
+attack with strength 6
+attack with strength 6 after an ambush
+attack with strength 7 after an ambush
+attack with strength 8
+attack with strength 9
+attack: defence equal to strength
+build_road with road_crew
+campaign 1 ends
+campaign 1 ends without a target
+campaign 2 ends
+campaign 2 ends without a target
+campaign 3 ends
+campaign 3 ends without a target
+campaign 4 ends
+campaign 4 ends without a target
+campaign 5 ends
+campaign 5 ends without a target
+campaign 6 ends
+campaign 6 ends without a target
+campaign 7 ends
+campaign 7 ends without a target
+campaign 8 ends
+campaign 8 ends without a target
+campaign 9 ends
+campaign 9 ends without a target
+caravan with an empty stack
+day 6 on a 7
+discard of goods
+edict alarm_bell
+edict ambush
+edict caravan
+edict full_kilns
+edict good_seam
+edict levy
+edict market_day
+edict masons
+edict road_crew
+edict scouts
+edict toll
+edict town_feast
+error card_not_playable O-MOVE-1
+error card_not_playable R-DEV-3
+error card_not_playable R-DEV-4
+error card_not_playable R-EDICT-1
+error card_not_playable R-EDICT-2
+error game_finished O-MOVE-1
+error illegal_target O-MOVE-1
+error illegal_target O-TRADE-2
+error illegal_target O-TRADE-3
+error illegal_target O-TRADE-5
+error illegal_target O-TRADE-9
+error illegal_target R-BAN-1
+error illegal_target R-BAN-2
+error illegal_target R-BAN-3
+error illegal_target R-BAN-4
+error illegal_target R-BLD-3
+error illegal_target R-BLD-4
+error illegal_target R-BLD-5
+error illegal_target R-BLD-6
+error illegal_target R-BLD-7
+error illegal_target R-CARD-10
+error illegal_target R-CARD-3
+error illegal_target R-DEV-10
+error illegal_target R-EDICT-5
+error illegal_target R-MARK-1
+error illegal_target R-QUART-1
+error illegal_target R-ROB-2
+error illegal_target R-ROB-4
+error illegal_target R-RUIN-3
+error illegal_target R-SET-3
+error illegal_target R-SET-4
+error illegal_target R-SEVEN-1
+error illegal_target R-SHOP-1
+error illegal_target R-TRADE-10
+error illegal_target R-TRADE-9
+error illegal_target R-WALL-1
+error malformed_move O-MOVE-1
+error malformed_move O-TRADE-9
+error malformed_move R-SEVEN-1
+error malformed_move R-TRADE-2
+error malformed_move R-TRADE-5
+error malformed_move R-TRADE-8
+error not_enough_cards O-TRADE-4
+error not_enough_cards O-TRADE-6
+error not_enough_cards R-BAN-2
+error not_enough_cards R-BAN-3
+error not_enough_cards R-BLD-1
+error not_enough_cards R-EDICT-2
+error not_enough_cards R-MARK-1
+error not_enough_cards R-QUART-2
+error not_enough_cards R-RUIN-3
+error not_enough_cards R-SEVEN-1
+error not_enough_cards R-SHOP-1
+error not_enough_cards R-TRADE-8
+error not_enough_cards R-WALL-1
+error nothing_left R-BLD-2
+error nothing_left R-DEV-1
+error nothing_left R-MARK-1
+error nothing_left R-MUR-4
+error seat_may_not_act O-TRADE-2
+error seat_may_not_act O-TRADE-3
+error seat_may_not_act R-BIG-10
+error seat_may_not_act R-FIRST-1
+error seat_may_not_act R-SET-1
+error seat_may_not_act R-SEVEN-1
+error seat_may_not_act R-TURN-6
+error supply_empty R-DEV-11
+error supply_empty R-SHOP-2
+error supply_empty R-TRADE-12
+error wrong_phase O-MOVE-1
+error wrong_phase R-TURN-3
+event award_changed
+event banner_lost
+event banner_marched
+event banner_recruited
+event banner_rose
+event campaign_started
+event cards_discarded
+event cards_taken
+event city_built
+event city_repaired
+event city_ruined
+event development_bought_seen
+event development_played
+event dice_rolled
+event edict_opened
+event edict_proclaimed
+event first_player_chosen
+event first_player_rolled
+event first_player_tied
+event game_finished
+event good_made
+event landmark_built
+event laurel_won
+event monopoly_taken
+event offer_accepted
+event offer_cancelled
+event offer_declined
+event offer_made
+event proposal_made
+event proposal_withdrawn
+event quarter_opened
+event raid_attacked
+event raid_ended
+event raid_moved
+event resources_produced
+event road_built
+event robber_moved
+event settlement_built
+event starting_resources
+event supply_traded
+event theft_empty
+event theft_seen
+event trade_completed
+event turn_started
+event wall_built
+event year_of_plenty_taken
+fall of a city with 0 quarters
+fall of a city with 1 quarters
+fall of a city with 1 quarters and a landmark
+fall of a city with 2 quarters
+fall of a city with 2 quarters and a landmark
+fall of a city with 3 quarters
+fall of a city with 3 quarters and a landmark
+fall with banners of others
+games finished
+games from the middle
+games of builders
+games of careless
+games of criers
+games of gamblers
+games of helpers
+games of hoarders
+games of misers
+games of soldiers
+games, 3 players
+games, 4 players
+games, 5 players
+games, 6 players
+good_seam with too few in the supply
+held by helpers
+held by helpers of equal strength
+held by several helpers
+held by the owner alone
+held by the owner alone, with helpers there
+it would do nothing: alarm_bell
+it would do nothing: ambush
+it would do nothing: caravan
+it would do nothing: full_kilns
+it would do nothing: good_seam
+it would do nothing: masons
+it would do nothing: road_crew
+it would do nothing: scouts
+it would do nothing: toll
+it would do nothing: town_feast
+largest_army changes hands
+largest_army taken
+levy beside a ruin alone
+levy beside a settlement alone
+levy with rank 1
+levy with rank 2
+longest_road changes hands
+longest_road taken
+make ale
+make ale without wood
+make steel
+make steel without wood
+make tile
+make tile without wood
+make under the robber
+make: the last one of the supply
+march beside a banner of somebody else
+march for 1 wheat
+march for nothing
+march of one step
+march of two steps
+market_day trade with 1 card in the stack
+market_day trade with 2 cards in the stack
+market_day trade with more cards in the stack
+move accept_trade
+move build_city
+move build_landmark
+move build_road
+move build_settlement
+move build_wall
+move buy_development
+move cancel_offer
+move confirm_trade
+move decline_trade
+move discard
+move end_turn
+move make
+move march
+move move_robber
+move offer_trade
+move open_quarter
+move place_road
+move place_settlement
+move play_knight
+move play_monopoly
+move play_road_building
+move play_year_of_plenty
+move proclaim
+move propose_trade
+move recruit
+move repair
+move roll_dice
+move roll_first
+move steal
+move trade_supply
+move withdraw_proposal
+moves
+no ale left in the supply
+no steel left in the supply
+no tile left in the supply
+phase discard
+phase finished
+phase first_player
+phase main
+phase move_robber
+phase road_building
+phase roll
+phase setup_road
+phase setup_settlement
+phase steal
+quarter in a city with a landmark
+quarter number 1
+quarter number 1 for nothing
+quarter number 2
+quarter number 2 for nothing
+quarter number 3
+quarter number 3 for nothing
+recruit beside a ruin alone
+recruit beside a settlement alone
+recruit with rank 1
+recruit with rank 2
+repair of a ruin with 0 quarters
+repair of a ruin with 1 quarters
+repair of a ruin with 1 quarters and a landmark
+repair of a ruin with 2 quarters
+repair of a ruin with 2 quarters and a landmark
+repair of a ruin with 3 quarters
+repair of a ruin with 3 quarters and a landmark
+reshuffle of fair
+reshuffle of watch
+reshuffle of works
+road_building without a road
+scouts back 1
+scouts back 2
+scouts forward 1
+scouts forward 2
+scouts that stop at the edge
+scouts without a target
+second part: build_city
+second part: build_landmark
+second part: build_road
+second part: build_settlement
+second part: build_wall
+second part: buy_development
+second part: end_turn
+second part: make
+second part: march
+second part: move_robber
+second part: open_quarter
+second part: place_road
+second part: play_knight
+second part: play_monopoly
+second part: play_road_building
+second part: play_year_of_plenty
+second part: proclaim
+second part: recruit
+second part: repair
+second part: steal
+second part: trade_supply
+shortage: nobody gets any
+shortage: one player takes the rest
+shortage: one player, nothing left
+supply trade at 2
+supply trade at 2 with a fair
+supply trade at 3
+supply trade at 3 with a fair
+supply trade at 4
+supply trade at 4 with a fair
+supply trade get a good at 2
+supply trade get a good at 3
+supply trade get a good at 4
+supply trade give a good at 2
+supply trade give a good at 3
+supply trade give a good at 4
+supply trade that gives 2
+target: another although the last one is more splendid
+target: by the lowest corner
+target: by the points of its owner
+target: no city stands
+target: the most splendid
+target: the same again, no other stands
+the last campaign ends in the first of two steps
+the raid goes home with 13 points to win
+the raid goes home with fewer points to win
+theft of a good
+theft of a resource
+toll from 1
+toll from 2
+toll from 3
+toll from 4
+toll from 5
+town_feast with an empty stack
+town_feast: only for the others
+town_feast: the ale runs out
+twins that differ, INV-5
+twins that differ, INV-M6
+two days: a win by the first, and the second comes all the same
+two days: an attack, and day 1 of the next campaign
+two days: the first ends a campaign
+two days: the second ends a campaign
+won at 13 or more
+won at less than 13, after the last campaign
+won in main by build_city
+won in main by build_landmark
+won in main by build_road
+won in main by build_settlement
+won in main by buy_development
+won in main by end_turn
+won in main by open_quarter
+won in main by play_knight
+won in main by repair
+won in road_building by place_road
+won in roll by play_knight
+won in roll by roll_dice
+won with a day, before the roll
+won with hidden points
+year_of_plenty with 1 cards
+year_of_plenty with 2 cards

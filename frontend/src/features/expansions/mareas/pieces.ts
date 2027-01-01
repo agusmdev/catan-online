@@ -27,14 +27,20 @@ export const pieces: ExpansionPieces<'mareas'> = {
       cost,
       left: all - shipsOf(expansion, seat).length,
     },
-    { piece: 'ship-from', name: text['ship-from'].name, icon: ShipSign, cost: {} },
+    {
+      piece: 'ship-from',
+      name: text['ship-from'].name,
+      icon: ShipSign,
+      cost: {},
+      needs: text['ship-from'].needs,
+    },
     ...(expansion.scene.type === 'penon' && expansion.scene.left > 0
       ? [{ piece: 'ram', name: text.ram.name, icon: CragSign, cost: ram, needs: text.ram.needs }]
       : []),
   ],
   asked: () => 'capture',
   instead: asked => (asked === 'road' ? 'free-ship' : asked === 'robber' ? 'corsair' : null),
-  places(piece, moves): PiecePlace[] {
+  places(piece, moves, { public: { expansion, players } }): PiecePlace[] {
     if (piece === 'ship') {
       return only(moves, 'build_ship').map(({ move, inner }) => ({
         at: 'edge',
@@ -57,11 +63,12 @@ export const pieces: ExpansionPieces<'mareas'> = {
       }))
     }
     if (piece === 'capture') {
-      return only(moves, 'capture_ship').map(({ move, inner }) => ({
-        at: 'edge',
-        id: inner.edge,
-        move,
-      }))
+      return only(moves, 'capture_ship').map(({ move, inner }) => {
+        const owner = expansion.ships[inner.edge]
+        const colour = owner === null ? null : t.status.player.colour[players[owner].colour]
+        const name = colour ? { name: text.capture.ofColour(colour) } : {}
+        return { at: 'edge', id: inner.edge, ...name, move }
+      })
     }
     if (piece === 'ram') {
       return only(moves, 'ram').map(({ move, inner }) => ({ at: 'edge', id: inner.edge, move }))

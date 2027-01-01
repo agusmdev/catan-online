@@ -716,6 +716,11 @@ test "R-MAR-15: every bot moves a ship that lights a lighthouse, also with no ca
         let after = fixture_play(ready, 0, chosen ?? .EndTurn, MAREAS_TEST_ZERO.to_vec())?.state
         assert after.tide().scene is .Faros { lights: now } && [one for one in now if one.seat == .Some(0)].len() == 1
     }
+    // First it answers what is open between players: its move would close that (O-TRADE-7).
+    let agreed: Trade = Trade { offer: .Some(.Offer { give: cards_of(.Wood, 1), get: cards_of(.Ore, 1), answers: [TradeAnswer { seat: 1, accepted: true }] }), proposals: [] }
+    let open = ready.clone()
+    open.phase = .Main { turn: fixture_turn(), dice: [3, 5], trade: agreed }
+    assert mareas_bot(views_seat(ready, 0), bot_style(.Hard)).is_some() && mareas_bot(views_seat(open, 0), bot_style(.Hard)).is_none()
 }
 
 test "R-MAR-10: the bot plans no ship that it does not have" {

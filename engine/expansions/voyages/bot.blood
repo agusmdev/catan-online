@@ -461,10 +461,13 @@ pub fn voyages_bot(view: SeatView, game: VoyagesGame, style: BotStyle, mut luck:
     if view.public.phase is .SetupRoad { round: 2, .. } { return .Some(.Expansion(.Voyages(voyages_first_ship(view, game)))) }
     if view.public.phase is .Main { turn, trade, .. } {
         let b = bot_sight(view, style)
-        // What costs nothing comes first, and an offer last: it ends when something else is done.
-        if voyages_lookout(view, game) is .Some(shown) { return .Some(.Expansion(.Voyages(shown))) }
+        // What costs nothing comes first, but not before the answer to what is open between players: any other move
+        // closes that (O-TRADE-7). An offer comes last for the same reason.
+        if trade == Trade.none() && voyages_lookout(view, game) is .Some(shown) { return .Some(.Expansion(.Voyages(shown))) }
         let move_ = bot_main(view, style, turn, trade)
         if move_ != .EndTurn && !(move_ is .OfferTrade { .. }) { return .Some(move_) }
+        // It wants nothing of what is open, so a hex for free is better than to wait for an answer.
+        if voyages_lookout(view, game) is .Some(shown) { return .Some(.Expansion(.Voyages(shown))) }
         if trade.offer.is_none() {
             if voyages_harvest(b, view, game) is .Some(cards) { return .Some(.Expansion(.Voyages(cards))) }
             if voyages_pilot(b, view, game) is .Some(done) { return .Some(.Expansion(.Voyages(done))) }

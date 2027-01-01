@@ -516,9 +516,9 @@
     "set": 6
   },
   {
-    "why": "three raiders on a hex (CF-FIRE-2)",
+    "why": "three bundles on a hex (CF-FIRE-2)",
     "from": "State/caravanas_coast_fires_main.json",
-    "at": "/expansion/table/raiders/0",
+    "at": "/expansion/table/bundles/0",
     "set": 3
   },
   {
@@ -630,46 +630,76 @@
     "set": "dos_orillas"
   },
   {
-    "why": "a level over 4 (R-BRANCH-1)",
+    "why": "a quarter that does not exist (R-QUART-1)",
     "from": "State/murallas_main.json",
-    "at": "/expansion/levels/0/works",
-    "set": 5
+    "at": "/expansion/quarters/market",
+    "set": []
   },
   {
-    "why": "a landmark without its corner (R-MARK-3)",
+    "why": "the same city twice with one quarter (R-QUART-1)",
     "from": "State/murallas_main.json",
-    "at": "/expansion/landmarks/works/corner",
-    "remove": true
+    "at": "/expansion/quarters/works",
+    "set": [44, 44]
   },
   {
-    "why": "a banner of rank 4 (R-BAN-2)",
+    "why": "two cities with one landmark (R-MARK-1)",
+    "from": "State/murallas_main.json",
+    "at": "/expansion/landmarks/works",
+    "set": [9, 44]
+  },
+  {
+    "why": "a banner of rank 4 (R-BAN-6)",
     "from": "State/murallas_main.json",
     "at": "/expansion/banners/0/rank",
     "set": 4
   },
   {
-    "why": "the raid on day 6 between two moves (INV-M6)",
+    "why": "a banner of rank 0 (R-BAN-2)",
+    "from": "State/murallas_main.json",
+    "at": "/expansion/banners/0/rank",
+    "set": 0
+  },
+  {
+    "why": "the raid on day 6 between two moves (INV-M5)",
     "from": "State/murallas_main.json",
     "at": "/expansion/raid/day",
     "set": 6
   },
   {
-    "why": "a fourth laurel (R-RAID-5)",
+    "why": "an eleventh campaign (R-RAID-8)",
     "from": "State/murallas_main.json",
-    "at": "/expansion/laurels/0",
+    "at": "/expansion/raid/campaign",
+    "set": 11
+  },
+  {
+    "why": "a tenth attack (R-RAID-8)",
+    "from": "State/murallas_main.json",
+    "at": "/expansion/raid/attacks",
+    "set": 10
+  },
+  {
+    "why": "two open edicts of a kind (R-EDICT-1)",
+    "from": "State/murallas_main.json",
+    "at": "/expansion/board/works",
+    "set": ["masons", "full_kilns"]
+  },
+  {
+    "why": "a kind without an open edict (INV-M2)",
+    "from": "State/murallas_main.json",
+    "at": "/expansion/board/fair",
+    "set": null
+  },
+  {
+    "why": "a fourth copy of an edict (R-MUR-5)",
+    "from": "State/murallas_main.json",
+    "at": "/expansion/proclaimed/scouts",
     "set": 4
   },
   {
-    "why": "three action cards in a turn (R-DECK-3)",
+    "why": "a fourth free march (R-CARD-9)",
     "from": "State/murallas_main.json",
-    "at": "/expansion/turn/actions_played",
-    "set": 3
-  },
-  {
-    "why": "more action cards of a kind than there are",
-    "from": "State/murallas_main.json",
-    "at": "/expansion/deck/safe_conduct",
-    "set": 3
+    "at": "/expansion/turn/free_marches",
+    "set": 4
   },
   {
     "why": "what is derived has no place in the state",
@@ -678,88 +708,106 @@
     "set": 3
   },
   {
-    "why": "the decks in a view (O-MVIEW-2)",
+    "why": "hidden cards of an expansion in the own part: Murallas has none (O-MVIEW-1)",
     "from": "View/murallas_main.owner.json",
-    "at": "/public/expansion/deck",
-    "set": {}
-  },
-  {
-    "why": "the hands of action cards in a view (O-MVIEW-2)",
-    "from": "View/murallas_main.owner.json",
-    "at": "/public/expansion/hands",
-    "set": []
-  },
-  {
-    "why": "the own action cards in a spectator view",
-    "from": "View/murallas_main.spectator.json",
-    "at": "/expansion",
+    "at": "/own/expansion",
     "set": {"type": "murallas"}
   },
   {
-    "why": "nobody left to choose in a sack (R-RAID-8)",
-    "from": "State/murallas_sack.json",
-    "at": "/phase/phase/phase/pending",
-    "set": []
+    "why": "a view without the points that win (O-MVIEW-1)",
+    "from": "View/murallas_main.owner.json",
+    "at": "/public/expansion/points_to_win",
+    "remove": true
   },
   {
-    "why": "a retreat that does not say from where (R-BAN-7)",
-    "from": "State/murallas_retreat.json",
-    "at": "/phase/phase/phase/origin",
+    "why": "more points to win than 13 (R-MWIN-2)",
+    "from": "View/murallas_main.owner.json",
+    "at": "/public/expansion/points_to_win",
+    "set": 14
+  },
+  {
+    "why": "a raid stronger than 9 (R-RAID-4)",
+    "from": "View/murallas_main.owner.json",
+    "at": "/public/expansion/raid/strength",
+    "set": 10
+  },
+  {
+    "why": "a level of the supply of goods that is not said (O-VIEW-3)",
+    "from": "View/murallas_main.owner.json",
+    "at": "/public/supply/tile",
+    "set": 12
+  },
+  {
+    "why": "a resource from a workshop (R-SHOP-1)",
+    "from": "Move/murallas_make.json",
+    "at": "/move/move/good",
+    "set": "brick"
+  },
+  {
+    "why": "a workshop that does not say what it makes (R-SHOP-1)",
+    "from": "Move/murallas_make.json",
+    "at": "/move/move/good",
+    "remove": true
+  },
+  {
+    "why": "a quarter without its city (R-QUART-3)",
+    "from": "Move/murallas_open_quarter.json",
+    "at": "/move/move/corner",
     "set": null
   },
   {
-    "why": "a level without the key for its landmark (O-MMOVE-2)",
-    "from": "Move/murallas_improve.json",
-    "at": "/move/move/site",
+    "why": "a march that does not say where from (R-BAN-3)",
+    "from": "Move/murallas_march.json",
+    "at": "/move/move/origin",
     "remove": true
   },
   {
-    "why": "an action card without its target",
-    "from": "Move/murallas_play_masons.json",
-    "at": "/move/move/action/corner",
+    "why": "an edict without what it needs (R-EDICT-2)",
+    "from": "Move/murallas_proclaim_good_seam.json",
+    "at": "/move/move/edict/hex",
     "remove": true
   },
   {
-    "why": "a target for an action card that has none",
-    "from": "Move/murallas_play_toll.json",
-    "at": "/move/move/action/seat",
+    "why": "a target for an edict that has none (R-EDICT-2)",
+    "from": "Move/murallas_proclaim_toll.json",
+    "at": "/move/move/edict/seat",
     "set": 1
   },
   {
-    "why": "a barter of a kind for itself (R-CARD-8)",
-    "from": "Move/murallas_play_forced_barter.json",
-    "at": "/move/move/action/give",
-    "set": "ale"
+    "why": "an edict that does not exist (R-MUR-5)",
+    "from": "Move/murallas_proclaim_toll.json",
+    "at": "/move/move/edict/type",
+    "set": "forced_barter"
   },
   {
-    "why": "three goods from a town feast (R-CARD-9)",
-    "from": "Move/murallas_play_town_feast.json",
-    "at": "/move/move/action/cards",
+    "why": "three goods from a town feast (R-CARD-7)",
+    "from": "Move/murallas_proclaim_town_feast.json",
+    "at": "/move/move/edict/cards",
     "set": ["tile", "ale", "steel"]
   },
   {
-    "why": "a resource from a town feast (R-CARD-9)",
-    "from": "Move/murallas_play_town_feast.json",
-    "at": "/move/move/action/cards",
+    "why": "a resource from a town feast (R-CARD-7)",
+    "from": "Move/murallas_proclaim_town_feast.json",
+    "at": "/move/move/edict/cards",
     "set": ["wood", "tile"]
   },
   {
-    "why": "scouts to the side (R-CARD-14)",
-    "from": "Move/murallas_play_scouts.json",
-    "at": "/move/move/action/direction",
+    "why": "scouts to the side (R-CARD-12)",
+    "from": "Move/murallas_proclaim_scouts.json",
+    "at": "/move/move/edict/way",
     "set": "left"
   },
   {
-    "why": "the kind of a card that is drawn, for everybody (O-MVIEW-4)",
-    "from": "GameEvent/murallas_action_drawn_hidden.json",
-    "at": "/event/event/card",
-    "set": "toll"
+    "why": "scouts for three days (R-CARD-12)",
+    "from": "Move/murallas_proclaim_scouts.json",
+    "at": "/move/move/edict/days",
+    "set": 3
   },
   {
-    "why": "an event of one seat among those for everybody (O-MVIEW-4)",
-    "from": "GameEvent/murallas_action_drawn.json",
-    "at": "/type",
-    "set": "expansion"
+    "why": "scouts for no day (R-CARD-12)",
+    "from": "Move/murallas_proclaim_scouts.json",
+    "at": "/move/move/edict/days",
+    "set": 0
   },
   {
     "why": "a day after the attack (R-RAID-1)",
@@ -768,16 +816,28 @@
     "set": 7
   },
   {
+    "why": "a day that starts after the attack (INV-M5)",
+    "from": "GameEvent/murallas_raid_moved.json",
+    "at": "/event/event/origin",
+    "set": 6
+  },
+  {
     "why": "cards taken that are none",
     "from": "GameEvent/murallas_cards_taken.json",
     "at": "/event/event/cards",
     "set": {"wood": 0, "brick": 0, "wool": 0, "wheat": 0, "ore": 0}
   },
   {
-    "why": "three cards in a barter (R-CARD-8)",
-    "from": "GameEvent/murallas_bartered.json",
-    "at": "/event/event/count",
-    "set": 3
+    "why": "a first campaign that starts: the game starts in it (R-RAID-1)",
+    "from": "GameEvent/murallas_campaign_started.json",
+    "at": "/event/event/campaign",
+    "set": 1
+  },
+  {
+    "why": "the robber moved by a banner: the banners keep him out and do nothing else (R-BAN-4)",
+    "from": "State/move_robber.json",
+    "at": "/phase/cause",
+    "set": "chase"
   },
   {
     "why": "a good in a bid: only Murallas has them (O-EXP-3)",

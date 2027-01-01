@@ -9,7 +9,7 @@ from kit import *  # noqa: F403
 from objects import gold, iron, oak, seal_wax, star, steel
 
 sys.path.insert(1, str(Path(__file__).resolve().parent.parent / "murallas"))
-from glyphs import RAVEN, SIGNS, moved  # noqa: E402  the same signs as on the die and the track
+from glyphs import RAVEN, moved  # noqa: E402  the same signs as on the track
 
 ICONS = {}
 PALE, WARM = "#d8ccb0", "#c2b293"
@@ -292,7 +292,7 @@ def repair():
         rod((-0.62 + 0.22 * t, -0.92 + 1.54 * t, 0.78 - 0.26 * t), (-0.30 + 0.22 * t, -0.92 + 1.54 * t, 0.78 - 0.26 * t), 0.035, w)
 
 
-# ---- honour, action cards, orders
+# ---- honour, edicts, orders
 @icon("laurel", tilt=6)
 def laurel():
     """A golden wreath around the shield of who held the walls."""
@@ -319,7 +319,7 @@ def laurel():
 
 @icon("edict", tilt=8)
 def edict():
-    """An action card: a proclamation under a great seal."""
+    """An edict: a proclamation under a great seal."""
     with at(0.10, 0.04, -0.12, rz=-9):
         slab([(-0.62, 0.92), (0.62, 0.92), (0.62, -0.80), (-0.62, -0.80)], 0.06, paint(BLUE, "cloth"), 0.02)
     with at(-0.04, 0.04, 0.02, rz=4):
@@ -335,28 +335,8 @@ def edict():
         seal_wax(0, -0.38, 0.13, 0.30)
 
 
-@icon("rally", tilt=20)
-def rally():
-    """The drum that gets a company on its feet."""
-    with at(-0.02, -0.16, 0):
-        lathe([(0.70, -0.60), (0.72, -0.54), (0.72, 0.32), (0.70, 0.38)], paint(RED, "gloss", rough=0.4))
-        for y in (-0.55, 0.34):
-            lathe([(0.71, y - 0.09), (0.79, y - 0.07), (0.79, y + 0.07), (0.71, y + 0.09)], gold(), smooth=30)
-        lathe([(0.70, 0.37), (0.02, 0.41)], paint("#f6ead0", "matte", uneven=0.4), smooth=60)
-        rope = paint(CREAM, "cloth")
-        n = 9
-        for i in range(n):
-            a, b = 2 * math.pi * i / n, 2 * math.pi * (i + 0.5) / n
-            for u, v in ((a, b), (b, 2 * math.pi * (i + 1) / n)):
-                first = u == a
-                rod((0.745 * math.sin(u), 0.28 if first else -0.48, 0.745 * math.cos(u)), (0.745 * math.sin(v), -0.48 if first else 0.28, 0.745 * math.cos(v)), 0.028, rope, n=8)
-    for s in (1, -1):
-        rod((s * 0.10, 0.34, 0.24), (s * 0.80, 0.86, 0.10), 0.05, oak(OAK_PALE), 0.065)
-        ball(0.115, oak("#e0b070"), s * 0.10, 0.34, 0.24)
-
-
-@icon("promote", tilt=6)
-def promote():
+@icon("rise", tilt=6)
+def rise():
     """Two golden chevrons on a shield: one rank more."""
     outline = mirror([(0, 0.94), (0.80, 0.86), (0.80, 0.10), (0.62, -0.42), (0, -0.98)])
     dome = lambda x, y: 0.20 * (1 - (x / 0.86) ** 2)
@@ -387,31 +367,6 @@ def march():
             box(0.20, 0.20, 0.06, gold(), 0.02)
     for y, l in ((0.34, 0.42), (0.02, 0.56), (-0.28, 0.36)):
         rod((-0.76 - l, y, 0), (-0.80, y, 0), 0.02, gold(), 0.045)
-
-
-# ---- the faces of the event die that no branch has
-def enamel(ground, sign, ink):
-    lathe_disc = ring(0.94, 72)
-    slab(lathe_disc, 0.20, paint("#33241f", "wood"), 0.03)
-    tube([(*q, 0.10) for q in ring(0.88, 36)], 0.085, gold(), closed=True, steps=2)
-    slab(ring(0.83, 64), 0.22, paint(ground, "gloss", rough=0.3, uneven=0.35), 0.01)
-    for part in SIGNS[sign]:
-        slab(moved(part, 0, 0, 0.66), 0.32, paint(ink, "gloss", rough=0.4, uneven=0.2), 0.012)
-
-
-@icon("event-march", tilt=6)
-def event_march():
-    enamel("#f1e5c4", "march", "#241a24")
-
-
-@icon("event-forced-march", tilt=6)
-def event_forced_march():
-    enamel("#a3241c", "forced_march", CREAM)
-
-
-@icon("event-muster", tilt=6)
-def event_muster():
-    enamel("#f1e5c4", "muster", "#9a5a14")
 
 
 # ---- the landmarks, as they stand on the table

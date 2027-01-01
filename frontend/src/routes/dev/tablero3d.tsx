@@ -9,6 +9,7 @@ import { offers, placed, type OfferName } from '@/features/board/dev/offers'
 import { positions as usual } from '@/features/board/dev/positions'
 import { placeName } from '@/features/board/names'
 import { scenarios, scenarioNames, withoutThings } from '@/features/expansions/caravanas/dev'
+import { tableNames, tables, withoutWalls } from '@/features/expansions/murallas/dev/tables'
 import * as mareas from '@/features/expansions/mareas/dev'
 import { WithExpansion } from '@/features/expansions/WithExpansion'
 import type { Measure } from '@/features/board3d/measure'
@@ -19,8 +20,16 @@ import { cn } from '@/lib/utils'
 
 const Board3D = lazy(() => import('@/features/board3d/Board3D'))
 
-const without = (view: SeatView) =>
-  view.public.expansion?.type === 'mareas' ? mareas.withCorsairAway(view) : withoutThings(view)
+const without = (view: SeatView) => {
+  switch (view.public.expansion?.type) {
+    case 'mareas':
+      return mareas.withCorsairAway(view)
+    case 'murallas':
+      return withoutWalls(view)
+    default:
+      return withoutThings(view)
+  }
+}
 
 const LEVELS = ['high', 'medium', 'low'] as const
 // Only the component may use these: what `validateSearch` needs goes to every page.
@@ -28,6 +37,7 @@ const positions: Record<string, SeatView> = {
   ...usual,
   ...scenarios,
   ...mareas.scenarios,
+  ...tables,
 }
 const positionNames = Object.keys(positions)
 const offerNames = Object.keys(offers) as [OfferName, ...OfferName[]]
@@ -58,7 +68,12 @@ function Board3DPage() {
       name: 'position',
       label: t.board.dev.position,
       names: positionNames,
-      texts: { ...t.board.dev.positions, ...scenarioNames, ...mareas.scenarioNames },
+      texts: {
+        ...t.board.dev.positions,
+        ...scenarioNames,
+        ...mareas.scenarioNames,
+        ...tableNames,
+      },
     },
     { name: 'offer', label: t.board.dev.offer, names: offerNames, texts: t.board.dev.offers },
     { name: 'level', label: t.board.view.label, names: LEVELS, texts: t.board.view.options },

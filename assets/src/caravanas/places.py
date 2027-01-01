@@ -1,6 +1,6 @@
-"""What stands in a place: the fair, the raiders and the beacons on a tile, the mill and the workshops on a corner, and the free settlers.
+"""What stands in a place: the fair, the cargo and the beacons on a tile, the mill and the workshops on a corner, and the free settlers.
 
-Anchors: the centre of the tile for the fair, the raiders and the beacons, the corner for the workshops and the settlers. The mill has
+Anchors: the centre of the tile for the fair, the cargo and the beacons, the corner for the workshops and the settlers. The mill has
 its foot as anchor, and `board.caravanas.mill` of the manifest says where that is, seen from the corner."""
 import math
 
@@ -41,42 +41,72 @@ def fair(p):
     tent(p, -0.255, -0.275, 0.130, 0.165, (GOLD, PURPLE_DARK), False)
 
 
-# ---- the landing ----
-def raider(p, x, y, s, cloak="#6f8794", shield="#e9dcc0"):
-    """Kettle hat, cloak and a round shield."""
-    at = lambda pts: place(pts, x, y, s)
-    p.fill(at([(-0.072, 0), (0.072, 0), (0.056, 0.150), (-0.056, 0.150)]), cloak, LINE)
-    p.fill(at(circle(0, 0.175, 0.040)), SKIN, LINE)
-    p.fill(at([(-0.066, 0.186), (0.066, 0.186), (0.040, 0.208), (0.026, 0.246), (-0.026, 0.246), (-0.040, 0.208)]), STEEL, LINE)
-    p.fill(at(circle(-0.010, 0.074, 0.052)), shield, LINE)
-    p.fill(at(circle(-0.010, 0.074, 0.018)), INK, 0)
+# ---- the cargo of a ship that ran aground ----
+SAND, WET, ROPE = "#f0dca8", "#a9d8d4", "#fdf5df"
 
 
-def spear(p, x, y, h):
-    p.line([(x, y), (x, y + h)], 0.018, WOOD_DARK)
-    p.fill([(x - 0.024, y + h - 0.012), (x + 0.024, y + h - 0.012), (x, y + h + 0.060)], STEEL_LIT, 0.012)
+def beach(p, x, y, w, h):
+    """The sand it lies on, with a rim of foam. Pale, so that the wood shows on every land."""
+    p.fill(circle(x, y, w, 28, h), WET, 0)
+    p.fill(circle(x + 0.006, y + 0.010, w * 0.88, 28, h * 0.80), SAND, 0)
 
 
-def torch(p, x, y, h):
-    p.line([(x, y), (x, y + h)], 0.022, WOOD_DARK)
-    p.fill(place(curve([(0, -0.025), (0.034, 0.010), (0.012, 0.045), (0.004, 0.090), (-0.022, 0.045), (-0.034, 0.008)], 5), x, y + h), "#f2851d", 0.012)
-    p.dot(x, y + h + 0.012, 0.014, FLAME)
+def crate(p, x, y, s, turn=0.0):
+    """A box of boards with a brace across, its lid in the light, and a pale rope around it. It lies askew, as the sea left it."""
+    at = lambda pts: place(pts, x, y, s, turn)
+    lid = [(-0.100, 0.130), (0.100, 0.130), (0.076, 0.186), (-0.076, 0.186)]
+    p.fill(at(rect(-0.100, 0, 0.100, 0.130)), "#cf9350", 0)
+    p.line(at([(-0.094, 0.010), (0.094, 0.120)]), 0.044, INK, round_ends=False)
+    p.line(at([(-0.094, 0.010), (0.094, 0.120)]), 0.020, "#efc587", round_ends=False)
+    p.fill(at(lid), "#f0c98c", 0)
+    p.line(at([(-0.100, 0.130), (0.100, 0.130)]), LINE, INK, round_ends=False)
+    for w, col in ((0.050, INK), (0.026, ROPE)):
+        p.line(at([(0.006, 0), (0.006, 0.130), (0.004, 0.186)]), w, col, round_ends=False)
+    p.line(at([(-0.100, 0), (0.100, 0), *lid[1:], (-0.100, 0.130)]), 0.019, INK, True)
 
 
-@sprite("caravanas/raiders-1", layer="piece", outline=True, shadow=True)
-def raiders_1(p):
-    """One, thin and tall: a scout with a spear."""
-    spear(p, -0.262, -0.185, 0.315)
-    raider(p, -0.340, -0.185, 1.10)
+def keg(p, x, y, s, turn=0.0):
+    """A small barrel with two hoops."""
+    at = lambda pts: place(pts, x, y, s, turn)
+    side = curve([(-0.060, 0), (-0.090, 0.090), (-0.060, 0.180)], 8, closed=False)
+    body = side + [(-a, b) for a, b in reversed(side)]
+    p.fill(at(body), "#b5682f", 0)
+    p.fill(at([(0.030, 0), (0.060, 0), (0.090, 0.090), (0.060, 0.180), (0.030, 0.180), (0.044, 0.090)]), "#8d4a24", 0)
+    p.fill(at(circle(0, 0.180, 0.060, 20, 0.018)), "#efc587", 0.013)
+    for h, w in ((0.040, 0.079), (0.132, 0.081)):
+        p.line(at([(-w, h), (w, h)]), 0.030, INK, round_ends=False)
+        p.line(at([(-w, h), (w, h)]), 0.015, STEEL_LIT, round_ends=False)
+    p.line(at(side), 0.019, INK)
+    p.line(at([(-a, b) for a, b in side]), 0.019, INK)
+    p.line(at([(-0.060, 0), (0.060, 0)]), 0.019, INK)
 
 
-@sprite("caravanas/raiders-2", layer="piece", outline=True, shadow=True)
-def raiders_2(p):
-    """Two, with a torch raised between them."""
-    torch(p, -0.332, -0.10, 0.215)
-    raider(p, -0.405, -0.170, 0.98)
-    raider(p, -0.258, -0.205, 0.98, "#a5685c")
-    p.shift(-0.040, 0)
+def splinter(p, a, b, w=0.046):
+    """A plank of the hull, sawn at one end and torn at the other."""
+    (ax, ay), (bx, by) = a, b
+    long, turn = math.dist(a, b), math.atan2(by - ay, bx - ax)
+    shape = [(0, -w / 2), (long * 0.90, -w / 2), (long * 0.84, -w * 0.10), (long, w * 0.12), (long * 0.88, w / 2), (0, w / 2)]
+    p.fill(place(shape, ax, ay, 1, turn), "#c98a4b", LINE)
+    p.dot(ax + 0.030 * math.cos(turn), ay + 0.030 * math.sin(turn), 0.008)
+
+
+@sprite("caravanas/cargo-1", layer="piece", outline=True, shadow=True)
+def cargo_1(p):
+    """One roped crate on the sand, and a broken plank behind it."""
+    beach(p, -0.325, -0.140, 0.136, 0.068)
+    splinter(p, (-0.395, -0.060), (-0.265, 0.150), 0.056)
+    crate(p, -0.330, -0.150, 1.10, 0.10)
+    p.shift(-0.022, 0)
+
+
+@sprite("caravanas/cargo-2", layer="piece", outline=True, shadow=True)
+def cargo_2(p):
+    """Two, one above the other and not alike: a barrel behind, a crate in front."""
+    beach(p, -0.325, 0.050, 0.110, 0.050)
+    beach(p, -0.315, -0.185, 0.134, 0.062)
+    keg(p, -0.325, 0.045, 1.02, -0.10)
+    crate(p, -0.320, -0.200, 1.02, 0.09)
+    p.shift(-0.034, 0)
 
 
 # ---- the beacon ----

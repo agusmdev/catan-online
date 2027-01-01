@@ -15,7 +15,7 @@ import { NewsLine } from '../news'
 import { CardPicture } from './art'
 import { CardPicker } from './CardPicker'
 import { inventionMoves, monopolyMoves } from './hand-state'
-import { mapResources, NO_RESOURCES, sameResources, totalOf } from './resources'
+import { countOf, mapResources, NO_RESOURCES, sameResources, totalOf } from './resources'
 
 interface PlayCardDialogProps {
   card: PlayableCard
@@ -84,7 +84,9 @@ export function PlayCardDialog({
   // The engine lists every set that can be taken: all have the same size.
   const inventions = inventionMoves(legal)
   const needed = inventions[0] ? totalOf(inventions[0].cards) : 0
-  const takeable = mapResources(code => Math.max(0, ...inventions.map(({ cards }) => cards[code])))
+  const takeable = mapResources(code =>
+    Math.max(0, ...inventions.map(({ cards }) => countOf(cards, code)))
+  )
 
   const move = ((): Move | null => {
     switch (card) {

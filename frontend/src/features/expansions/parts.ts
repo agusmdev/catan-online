@@ -4,21 +4,20 @@ import type { SoundPack } from '@/features/game/sound/files'
 import type { Cue } from '@/features/game/sound/player'
 import type {
   Board,
+  CardKind,
   Colour,
   ExpansionChoice,
   ExpansionEvent,
   ExpansionMove,
-  ExpansionSecret,
   ExpansionView,
   ExpansionViewPhase,
   Corner,
   Edge,
-  GameEvent,
+  Good,
   Hex,
   Move,
   MoveExpansion,
   PublicView,
-  Resource,
   ResourceCounts,
   Seat,
   SeatView,
@@ -31,6 +30,7 @@ import type { LoggedMove } from '@/lib/socket/machine'
 import type { TableCamera } from '@/features/board3d/camera'
 import type { Level } from '@/features/board3d/level'
 import type { Lifts } from '@/features/board3d/lift'
+import type { Clearing } from '@/features/board3d/clearing'
 import type { Models } from '@/features/board3d/models'
 import type { Spot } from '@/features/board3d/world'
 import type { Play } from '@/features/game/screen/table'
@@ -72,6 +72,8 @@ export interface FlatParts {
   building?(view: PublicView, corner: Corner): SpriteName | null
   /** `placing` is the piece whose place is being chosen, as for `Layer`. */
   standing?(view: PublicView, placing: string | null): Standing[]
+  /** Painted over the buildings, under what the player chooses. */
+  Above?: Expansion<ExpansionType>['Layer']
 }
 
 /** The view of a player in a game of this expansion. */
@@ -84,21 +86,14 @@ export type MoveOf<Type extends ExpansionType> = MoveExpansion & { move: Of<Expa
 /** What a phase of the base game may ask for. */
 export type BaseAsked = 'settlement' | 'road' | 'robber'
 
-/** What is known beside an event when it is told. */
-export interface Told {
-  /** The state after it, or after what came later. */
-  view?: PublicView
-  /** What happened between it and that state. */
-  later?: () => readonly GameEvent[]
-}
-
 /** Something that the player may start from the panel for building. */
 export interface PieceOffer {
   piece: string
   /** In upper case, as the title of its row. */
   name: string
   /** Decorative. It gets its size from `className`. */
-  icon: ComponentType<{ className?: string }>
+  /** `painted`: those of the base game are painted objects there, and not flat signs. */
+  icon: ComponentType<{ className?: string; painted?: boolean }>
   /** Cards of the hand, or a short text for any other price. No cards at all: it is free. */
   cost: Partial<ResourceCounts> | string
   /** How many the player still has, if they can run out. */
@@ -200,6 +195,14 @@ export interface Scene3D {
   isDim?(view: PublicView, hex: Hex): boolean
   /** Whether this piece goes in place of the settlement on its corner, which makes room for it. */
   replaces?(piece: string): boolean
+  /**
+   * Places on every land where something of the expansion may stand, from the middle of the hexagon, 24
+   * at most. Trees, rocks and animals make way where `cleared` says so, with a bit for each place in
+   * their order. `Model.grounds` of the land says how high its ground is there.
+   */
+  clearings?: readonly Clearing[]
+  /** `chosen` is what the player has chosen but not sent, or what is on its way. */
+  cleared?(view: PublicView, hex: Hex, chosen: PieceSpot | null): number
 }
 export interface Stage3D {
   /** The models of the water and of the rim. The shore is up to the `Layer`. */
@@ -230,8 +233,45 @@ export interface Ghost3DProps {
   /** Under the mouse, on trial or on its way: draw it as it will stand. */
   whole: readonly PieceSpot[]
 }
-/** What happened, for everybody or only for the reader. */
-type Happening<Type> = Of<ExpansionEvent | ExpansionSecret, Type>
+/** What an expansion changes about cards. Where a part is missing, the rule of the base game holds. */
+export interface CardParts {
+  /** Kinds of card beyond the five resources. */
+  goods?: readonly Good[]
+  /** What a road costs now, when it is not the price of the base game. */
+  roadCost?(view: PublicView): ResourceCounts | null
+  /** How many cards the building on this corner gives for a hex, when its piece does not say it. */
+  yieldOf?(view: PublicView, corner: Corner): number | null
+  /** Why a player has this rate with the supply, when no port gives it. */
+  rateNote?(view: PublicView, seat: Seat, kind: CardKind, rate: number): string | null
+  /** How many cards the next trade with the supply gives. */
+  tradeGives?(view: PublicView, kind: CardKind): number
+}
+
+/**
+ * A panel of the expansion, open to everybody. It opens where the costs do: over the actions of a wide
+ * table, and in a sheet on a small screen.
+ */
+export interface OwnPanel {
+  /** Its key. */
+  name: string
+  title: string
+  Panel: ComponentType<{
+    view: PublicView
+    /** By seat, from `seatNames`. */
+    names: string[]
+    /** Null for who only watches. */
+    play: Play | null
+    /** Begins to choose the place of a piece of `pieces`, also one that is not in `offers`. */
+    onPlace: (piece: string) => void
+  }>
+  /** Its button beside "Construir", for the players. */
+  button?: { label: string; icon: ComponentType<{ className?: string }> }
+  /**
+   * What it is about, small, on a button that everybody always sees: beside the strip under the turn
+   * of an upright phone, and over the actions in a wider window. `brief`: there is room for signs only.
+   */
+  Sign?: ComponentType<{ view: PublicView; play: Play | null; brief: boolean }>
+}
 
 /**
  * Everything the pages ask of an expansion. Each lives in a folder of its own beside this file, which
@@ -268,10 +308,10 @@ export interface Expansion<Type extends ExpansionType> {
    * What happened, in one short text, and the seat that it is about. `told` is what the event itself
    * does not say.
    */
-  sentence(event: Happening<Type>, who: (seat: Seat) => Who, told: Told): string
-  actor(event: Happening<Type>): Seat | null
+  sentence(event: Of<ExpansionEvent, Type>, who: (seat: Seat) => Who, view?: PublicView): string
+  actor(event: Of<ExpansionEvent, Type>): Seat | null
   /** The sign beside it in the log. */
-  EventIcon: ComponentType<{ event: Happening<Type> }>
+  EventIcon: ComponentType<{ event: Of<ExpansionEvent, Type> }>
   /** The buttons near the thumb in a phase of the expansion, for who must act. */
   Buttons?: ComponentType<{ play: Play; className?: string }>
   /**
@@ -303,6 +343,8 @@ export interface Expansion<Type extends ExpansionType> {
    * what they cannot pay now, and says why, as the prices do.
    */
   Shop?: ComponentType<{ play: Play }>
+  panels?: readonly OwnPanel[]
+  cards?: CardParts
   /**
    * What a player has beyond cards and pieces, such as coins: one or two signs in the row of their
    * numbers. Everybody sees them, so only what is public. Use `Stat` of features/game/status.
@@ -332,8 +374,10 @@ export interface Expansion<Type extends ExpansionType> {
     /** By seat, from `seatNames`. */
     names: string[]
     me: Seat | null
+    /** The cards of the reader, for advice that begins with what they can pay. */
+    hand?: ResourceCounts
     /** What happened, the newest last: for what the view does not repeat, such as a bid. */
-    moves: readonly Pick<LoggedMove, 'events'>[]
+    moves: readonly Pick<LoggedMove, 'seq' | 'events'>[]
     brief?: boolean
     /** With what belongs to each player, where their plates do not say it. */
     withSeats?: boolean
@@ -359,9 +403,21 @@ export interface Expansion<Type extends ExpansionType> {
    */
   placeOf?(event: Of<ExpansionEvent, Type>, view: PublicView): (Place & { isNew?: boolean }) | null
   /** Cards that came from the supply, or went there. They are seen to fly. */
-  cardsOf?(event: Of<ExpansionEvent, Type>): { seat: Seat; card: Resource; isLost?: boolean }[]
+  cardsOf?(event: Of<ExpansionEvent, Type>): { seat: Seat; card: CardKind; isLost?: boolean }[]
   /** The picture of the card that this event drew in place of the dice, which stand on it. */
   drawnOf?(event: Of<ExpansionEvent, Type>): PictureName | null
+  /**
+   * What of one move is easy to miss, in one short text, or null. The line over the hand of this reader
+   * says it for some seconds.
+   */
+  newsOf?(
+    events: Of<ExpansionEvent, Type>[],
+    me: Seat,
+    who: (seat: Seat) => Who,
+    view: PublicView | undefined
+  ): string | null
+  /** What a player had at the end beside their points, for the results: "1 laurel y 1 ciudad en ruinas". */
+  resultOf?(view: PublicView, seat: Seat): string | null
   /** Little news: said aloud only when there is time for it. */
   isMinor?(event: Of<ExpansionEvent, Type>): boolean
   sound?: {

@@ -195,7 +195,7 @@ def test_a_rule_of_caravanas_refuses_a_move_by_its_name(deal: Deal) -> None:
     """CF-LAN-2: too many cards, and then a second bid. The player must get an answer."""
     examples = BACKEND_DIR.parent / "contracts/examples/engine/State"
     state = json.loads((examples / "caravanas_lanterns_bid.json").read_text())
-    variants = {"chronicles": True, "gentle_robber": False, "harbour_guild": False}
+    variants = {"chronicles": True, "truce": False, "harbour_guild": False}
     expansion = {"type": "caravanas", "scenario": "lanterns", "variants": variants}
     table = deal(state, expansion=expansion)
 

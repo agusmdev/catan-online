@@ -415,7 +415,8 @@ class Database:
                 time.sleep(0.05)
 
     def execute(self, query: str, params: tuple[Any, ...] = ()) -> int:
-        """Run one statement and return the number of affected rows."""
+        """Run one statement and return the number of affected rows. Without ``params`` it
+        may be several with ``;`` between them, in one transaction."""
         cursor = self._conn.execute(query, params)  # type: ignore[arg-type]
         return cursor.rowcount
 

@@ -1,0 +1,213 @@
+/// Murallas: workshops, quarters, landmarks, walls and ruins (contracts/murallas.md sections 3 to 6). The board is that of
+/// `murallas_test_main`: seat 0 has cities on 31, which touches no terrain of a good, and on 40, which touches all three.
+namespace engine
+
+test "R-SHOP-1 and R-SHOP-2: a standing city makes one good in a turn from 1 wood and 1 card of a terrain it touches" {
+    let state = murallas_test_main()
+    murallas_test_give(mut state, 0, [3, 1, 0, 1, 1, 0, 0, 0])
+    // Neither the number nor the robber on one of its hexes matters.
+    state.robber = 13
+    for pair in [(Good.Tile, CardKind.Brick, CardKind.Tile), (.Ale, .Wheat, .Ale), (.Steel, .Ore, .Steel)] {
+        let s = murallas_test_play(state, .Make { corner: 40, good: pair.0 })?
+        assert murallas_test_told(s).len() == 1 && murallas_test_news(s) == [.GoodMade { seat: 0, corner: 40, good: pair.0 }]
+        assert s.state.players[0].resources == state.players[0].resources.minus(cards_of(.Wood, 1)).minus(cards_of(pair.1, 1)).plus(cards_of(pair.2, 1))
+        assert murallas_test_part(s.state).turn.worked == [40]
+        for good in GOOD_ALL { assert murallas_test_answer(s.state, 0, .Make { corner: 40, good }) == "illegal_target R-SHOP-1" }
+    }
+}
+
+test "R-SHOP-1: who cannot make a good" {
+    let state = murallas_test_main()
+    assert murallas_test_answer(state, 0, .Make { corner: 40, good: .Tile }) == "not_enough_cards R-SHOP-1"
+    murallas_test_give(mut state, 0, [0, 2, 0, 0, 0, 0, 0, 0])
+    // No wood; and a wood, but nothing else of use.
+    assert murallas_test_answer(state, 0, .Make { corner: 40, good: .Tile }) == "not_enough_cards R-SHOP-1"
+    murallas_test_give(mut state, 0, [1, 0, 0, 0, 0, 0, 0, 0])
+    assert murallas_test_answer(state, 0, .Make { corner: 40, good: .Tile }) == "ok" && murallas_test_answer(state, 0, .Make { corner: 40, good: .Ale }) == "not_enough_cards R-SHOP-1"
+    // Forest and pasture; a city of somebody else; an empty corner; a settlement.
+    for corner in [31u8, 39, 0, 9] { assert murallas_test_answer(state, 0, .Make { corner, good: .Tile }) == "illegal_target R-SHOP-1" }
+    let settlement = state.clone()
+    settlement.buildings[40] = .Some(Building { seat: 0, piece: .Settlement })
+    assert murallas_test_answer(settlement, 0, .Make { corner: 40, good: .Tile }) == "illegal_target R-SHOP-1"
+    // R-RUIN-2.
+    murallas_test_change(mut state, |mut mine| mine.ruins = [40])
+    assert murallas_test_answer(state, 0, .Make { corner: 40, good: .Tile }) == "illegal_target R-SHOP-1"
+}
+
+test "R-SHOP-2 and R-MUR-3: a good that the supply does not have cannot be made" {
+    let state = murallas_test_main()
+    murallas_test_give(mut state, 0, [1, 1, 0, 1, 0, 0, 0, 0])
+    murallas_test_give(mut state, 1, [0, 0, 0, 0, 0, 14, 13, 0])
+    assert murallas_test_answer(state, 0, .Make { corner: 40, good: .Tile }) == "supply_empty R-SHOP-2" && murallas_test_answer(state, 0, .Make { corner: 40, good: .Ale }) == "ok"
+}
+
+test "R-SHOP-3: goods count for the hand of a 7, and can be discarded and stolen" {
+    let state = murallas_test_main()
+    murallas_test_give(mut state, 0, [0, 0, 0, 0, 0, 3, 3, 2])
+    murallas_test_give(mut state, 1, [0, 0, 0, 0, 0, 0, 4, 3])
+    state.phase = .Roll(fixture_turn())
+    let seven = murallas_test_run(state, 0, .RollDice, [2, 3])?.state
+    assert seven.phase is .Discard { pending, .. } && pending == [0]
+    let paid = murallas_test_run(seven, 0, .Discard(ResourceCounts { by: [0, 0, 0, 0, 0, 2, 1, 1] }))?.state
+    assert paid.players[0].resources.by == [0, 0, 0, 0, 0, 1, 2, 1] && paid.supply.by[5] == 13
+    // Item 5 of the hand of seat 1 is a steel: the ale comes first (O-MRAND-4). Hex 16 has nobody else.
+    let theft = murallas_test_run(paid, 0, .MoveRobber(16), [5])?
+    assert theft.state.players[0].resources.by == [0, 0, 0, 0, 0, 1, 2, 2] && theft.log.deliveries(4)[1] is .Seat { events, .. } && events[1] == .Secret(.TheftSeen { thief: 0, victim: 1, resource: .Steel })
+}
+
+test "R-SHOP-4: goods are traded like resources, but no 2:1 port serves them" {
+    let state = murallas_test_main()
+    assert views_public(state).players[0].rates.by[5] == [4]
+    // Every port in turn: the corner of a port gives seat 2 its rates.
+    for port in state.board.ports {
+        let near = state.clone()
+        near.buildings[edge_corners(.Small, port.edge())[0]] = .Some(Building { seat: 2, piece: .Settlement })
+        let own = views_public(near).players[2].rates
+        for i in 5..8u64 { assert own.by[i] == if own.by[0].contains(3) { [3u8, 4].to_vec() } else { [4u8].to_vec() } }
+        if port is .Resource { resource, .. } { assert own.by[resource.index()].contains(2) }
+    }
+    murallas_test_give(mut state, 0, [0, 0, 0, 0, 0, 4, 0, 0])
+    let s = murallas_test_run(state, 0, .TradeSupply { give: .Tile, rate: 4, get: .Steel })?
+    assert s.state.players[0].resources == cards_of(.Steel, 1) && murallas_test_told(s) == [.SupplyTraded { seat: 0, give: .Tile, rate: 4, get: .Steel, count: .None }]
+    assert fixture_answer(state, 0, .Good(.TradeSupply { give: .Tile, rate: 3, get: .Steel })) == "illegal_target R-TRADE-9" && fixture_answer(state, 0, .Good(.TradeSupply { give: .Tile, rate: 2, get: .Wood })) == "illegal_target R-TRADE-10"
+    // Between players.
+    murallas_test_give(mut state, 1, [1, 0, 0, 0, 0, 0, 0, 0])
+    let give = cards_of(.Tile, 2)
+    let get = cards_of(.Wood, 1)
+    let offered = murallas_test_run(state, 0, .OfferTrade { give, get })?.state
+    let accepted = murallas_test_run(offered, 1, .AcceptTrade { turn: 1, give, get })?.state
+    let done = murallas_test_run(accepted, 0, .ConfirmTrade { seat: 1, give, get })?.state
+    assert done.players[1].resources == give && done.players[0].resources == cards_of(.Tile, 2).plus(get)
+}
+
+test "O-TRADE-7: every move of the expansion closes the open offer" {
+    let state = murallas_test_main()
+    murallas_test_give(mut state, 0, [2, 1, 0, 0, 0, 0, 0, 0])
+    let offered = murallas_test_run(state, 0, .OfferTrade { give: cards_of(.Wood, 1), get: cards_of(.Ore, 1) })?.state
+    let s = murallas_test_play(offered, .Make { corner: 40, good: .Tile })?
+    assert s.state.phase is .Main { trade, .. } && trade == Trade.none()
+}
+
+test "R-QUART-1 and R-QUART-2: quarters open in any order, and cost 1, 1 and 2 goods of their kind" {
+    let state = murallas_test_main()
+    murallas_test_give(mut state, 0, [0, 0, 0, 0, 0, 1, 2, 1])
+    assert murallas_test_answer(state, 0, .OpenQuarter { corner: 40, quarter: .Watch }) == "ok"
+    let one = murallas_test_play(state, .OpenQuarter { corner: 40, quarter: .Watch })?
+    assert murallas_test_news(one) == [.QuarterOpened { seat: 0, corner: 40, quarter: .Watch }] && one.state.players[0].resources.by == [0, 0, 0, 0, 0, 1, 2, 0]
+    assert murallas_test_answer(one.state, 0, .OpenQuarter { corner: 40, quarter: .Watch }) == "illegal_target R-QUART-1"
+    let two = murallas_test_play(one.state, .OpenQuarter { corner: 40, quarter: .Works })?.state
+    assert two.players[0].resources.by == [0, 0, 0, 0, 0, 0, 2, 0] && two.points(0) == 4
+    // Another city starts from 1 again.
+    assert murallas_test_answer(two, 0, .OpenQuarter { corner: 31, quarter: .Fair }) == "ok" && murallas_test_answer(two, 0, .OpenQuarter { corner: 31, quarter: .Works }) == "not_enough_cards R-QUART-2"
+    let three = murallas_test_play(two, .OpenQuarter { corner: 40, quarter: .Fair })?.state
+    // R-QUART-4.
+    assert three.players[0].resources.is_empty() && three.points(0) == 5
+    let less = two.clone()
+    less.pay(0, cards_of(.Ale, 1))
+    assert murallas_test_answer(less, 0, .OpenQuarter { corner: 40, quarter: .Fair }) == "not_enough_cards R-QUART-2"
+    for corner in [39u8, 9, 0] { assert murallas_test_answer(state, 0, .OpenQuarter { corner, quarter: .Fair }) == "illegal_target R-QUART-1" }
+    murallas_test_change(mut state, |mut mine| mine.ruins = [40])
+    assert murallas_test_answer(state, 0, .OpenQuarter { corner: 40, quarter: .Fair }) == "illegal_target R-QUART-1"
+}
+
+test "R-QUART-3: a works spares the wood of its own city alone" {
+    let state = murallas_test_main()
+    state.buildings[45] = .Some(Building { seat: 0, piece: .City })
+    murallas_test_give(mut state, 0, [0, 0, 0, 2, 0, 0, 0, 0])
+    murallas_test_quarters(mut state, 40, 1)
+    let s = murallas_test_play(state, .Make { corner: 40, good: .Ale })?
+    assert s.state.players[0].resources.by == [0, 0, 0, 1, 0, 0, 1, 0]
+    // 45 touches fields too, and has no works.
+    assert murallas_test_answer(s.state, 0, .Make { corner: 45, good: .Ale }) == "not_enough_cards R-SHOP-1"
+}
+
+test "R-QUART-3 and R-RUIN-2: a fair gives 3:1 for all cards and 2:1 for goods, while its city stands" {
+    let state = murallas_test_main()
+    murallas_test_quarters(mut state, 31, 2)
+    let rates = views_public(state).players[0].rates
+    for i in 0..5u64 { assert rates.by[i] == [3, 4] }
+    for i in 5..8u64 { assert rates.by[i] == [2, 3, 4] }
+    assert views_public(state).players[1].rates.by[5] == [4]
+    murallas_test_give(mut state, 0, [3, 0, 0, 0, 0, 0, 2, 0])
+    assert murallas_test_run(state, 0, .TradeSupply { give: .Ale, rate: 2, get: .Tile })?.state.players[0].resources == cards_of(.Wood, 3).plus(cards_of(.Tile, 1))
+    assert murallas_test_run(state, 0, .TradeSupply { give: .Wood, rate: 3, get: .Tile })?.state.players[0].resources == cards_of(.Ale, 2).plus(cards_of(.Tile, 1))
+    murallas_test_change(mut state, |mut mine| mine.ruins = [31])
+    assert views_public(state).players[0].rates.by[5] == [4] && views_public(state).players[0].rates.by[0] == [4]
+}
+
+test "R-MARK-1: a landmark costs 1 good of each kind, and stands in a city with the quarter" {
+    let state = murallas_test_main()
+    murallas_test_give(mut state, 0, [0, 0, 0, 0, 0, 3, 3, 3])
+    murallas_test_quarters(mut state, 40, 5)
+    murallas_test_quarters(mut state, 31, 1)
+    for kind in [MurallasQuarter.Works, .Watch] {
+        let s = murallas_test_play(state, .BuildLandmark { corner: 40, quarter: kind })?
+        assert s.state.players[0].resources.by == [0, 0, 0, 0, 0, 2, 2, 2] && s.state.points(0) == 6
+        assert murallas_test_news(s) == [.LandmarkBuilt { seat: 0, corner: 40, quarter: kind }]
+    }
+    assert murallas_test_answer(state, 0, .BuildLandmark { corner: 40, quarter: .Fair }) == "illegal_target R-MARK-1" && murallas_test_answer(state, 0, .BuildLandmark { corner: 39, quarter: .Works }) == "illegal_target R-MARK-1"
+    let built = murallas_test_play(state, .BuildLandmark { corner: 40, quarter: .Works })?.state
+    // Nobody builds it again, and a city has one at most.
+    assert murallas_test_answer(built, 0, .BuildLandmark { corner: 31, quarter: .Works }) == "nothing_left R-MARK-1" && murallas_test_answer(built, 0, .BuildLandmark { corner: 40, quarter: .Watch }) == "illegal_target R-MARK-1"
+    let poor = state.clone()
+    poor.pay(0, cards_of(.Ale, 3))
+    assert murallas_test_answer(poor, 0, .BuildLandmark { corner: 40, quarter: .Works }) == "not_enough_cards R-MARK-1"
+}
+
+test "R-MARK-2, R-RUIN-1, R-RUIN-2 and R-MWIN-1: a ruin is worth 1 point and closes what is in it, but nobody else can build that landmark" {
+    let state = murallas_test_main()
+    murallas_test_quarters(mut state, 40, 7)
+    murallas_test_change(mut state, |mut mine| {
+        mine.landmarks.by[0] = .Some(40)
+        mine.laurels = [2, 0, 0, 0]
+    })
+    // Two cities, a thriving one, a landmark and two laurels.
+    assert state.points(0) == 13 && murallas_splendour(murallas_test_part(state).quarters, murallas_test_part(state).landmarks, 40) == 5
+    murallas_test_change(mut state, |mut mine| mine.ruins = [40])
+    assert state.points(0) == 9 && state_is_sound(state)
+    murallas_test_give(mut state, 0, [1, 1, 0, 1, 1, 3, 3, 3])
+    murallas_test_quarters(mut state, 31, 1)
+    for corner in [31u8, 40] { assert murallas_test_answer(state, 0, .BuildLandmark { corner, quarter: .Works }) == "nothing_left R-MARK-1" }
+    assert murallas_test_answer(state, 0, .BuildWall(40)) == "illegal_target R-WALL-1"
+    // The city piece is still there: the corner is taken and the pieces are used up.
+    assert views_public(state).players[0].cities_left == 2 && fixture_answer(state, 0, .Good(.BuildSettlement(40))) == "illegal_target R-BLD-5"
+}
+
+test "R-RUIN-1: a ruin yields like a settlement" {
+    let state = murallas_test_main()
+    state.phase = .Roll(fixture_turn())
+    // A 9: hex 13, hills, with the cities on 40 and 39 and the settlement on 29. Hex 6 has the settlement on 19.
+    let before = murallas_test_run(state, 0, .RollDice, [3, 4])?.state
+    assert before.players[0].resources == cards_of(.Brick, 2) && before.players[1].resources == cards_of(.Brick, 2)
+    murallas_test_change(mut state, |mut mine| mine.ruins = [40])
+    let after = murallas_test_run(state, 0, .RollDice, [3, 4])?.state
+    assert after.players[0].resources == cards_of(.Brick, 1) && after.players[1].resources == cards_of(.Brick, 2) && after.players[3].resources == cards_of(.Brick, 1)
+}
+
+test "R-RUIN-3: a repair costs 1 brick, 1 wheat and 1 ore and opens everything again, but brings no wall back" {
+    let state = murallas_test_main()
+    murallas_test_give(mut state, 0, [0, 1, 0, 1, 1, 0, 0, 0])
+    assert murallas_test_answer(state, 0, .Repair(40)) == "illegal_target R-RUIN-3"
+    murallas_test_quarters(mut state, 40, 7)
+    murallas_test_change(mut state, |mut mine| {
+        mine.ruins = [39, 40]
+        mine.landmarks.by[1] = .Some(40)
+    })
+    assert murallas_test_answer(state, 0, .Repair(39)) == "illegal_target R-RUIN-3"
+    let s = murallas_test_play(state, .Repair(40))?
+    assert s.state.points(0) == 7 && s.state.players[0].resources.is_empty() && murallas_test_news(s) == [.CityRepaired { seat: 0, corner: 40 }]
+    assert murallas_test_part(s.state).ruins == [39] && murallas_test_part(s.state).walls.is_empty() && views_public(s.state).players[0].rates.by[5] == [2, 3, 4]
+    state.pay(0, cards_of(.Wheat, 1))
+    assert murallas_test_answer(state, 0, .Repair(40)) == "not_enough_cards R-RUIN-3"
+}
+
+test "R-WALL-1: a wall costs 1 wood, 1 brick and 1 ore, one for each standing city" {
+    let state = murallas_test_main()
+    murallas_test_give(mut state, 0, [2, 2, 0, 0, 1, 0, 0, 0])
+    murallas_test_change(mut state, |mut mine| mine.raid.target = .Some(31))
+    let s = murallas_test_play(state, .BuildWall(31))?
+    assert s.state.players[0].resources.by == [1, 1, 0, 0, 0, 0, 0, 0] && murallas_test_news(s) == [.WallBuilt { seat: 0, corner: 31 }]
+    assert views_public(s.state).murallas() is .Some(mine) && mine.raid.defence == .Some(3)
+    assert murallas_test_answer(s.state, 0, .BuildWall(31)) == "illegal_target R-WALL-1" && murallas_test_answer(s.state, 0, .BuildWall(40)) == "not_enough_cards R-WALL-1"
+    for corner in [39u8, 9, 0] { assert murallas_test_answer(state, 0, .BuildWall(corner)) == "illegal_target R-WALL-1" }
+}

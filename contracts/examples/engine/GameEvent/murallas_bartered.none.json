@@ -1,7 +1,0 @@
-{
-  "type": "expansion",
-  "event": {
-    "type": "murallas",
-    "event": {"type": "bartered", "seat": 0, "victim": 2, "get": "steel", "give": "wood", "count": 0}
-  }
-}
