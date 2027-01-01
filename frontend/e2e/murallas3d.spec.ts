@@ -8,6 +8,7 @@ import { expect, gamePage, test, type Page } from './fixtures'
 import {
   atRest,
   changed,
+  costOf,
   groundOf,
   isLaid,
   ISLAND,
@@ -98,13 +99,25 @@ for (const position of ['walls_full', 'walls_full_large'] as const) {
 test.describe('with shadows', () => {
   test.use({ boardView: 'medium' })
 
-  // The table of 5 and 6 players is over this budget without any expansion.
   test('the fullest table of four keeps its budget', async ({ page }) => {
     test.setTimeout(150_000)
     await page.setViewportSize({ width: 240, height: 320 })
     await page.goto('/dev/tablero3d?position=walls_full&level=medium')
     await isLaid(page)
     keepsBudget(await measured(page), 'medium')
+  })
+
+  // docs/ART3D.md, "Five and six players": a frame that draws the shadows again is over the budget,
+  // without the expansion too. Here it may not grow, and the other frames keep the budget.
+  test('the fullest table of six keeps its budget while nothing changes', async ({ page }) => {
+    test.setTimeout(150_000)
+    await page.setViewportSize({ width: 240, height: 320 })
+    await page.goto('/dev/tablero3d?position=walls_full_large&level=medium')
+    await isLaid(page)
+    const cost = await costOf(page)
+    keepsBudget(cost, 'medium')
+    expect(cost.withShadows.triangles).toBeLessThanOrEqual(346_000)
+    expect(cost.withShadows.calls).toBeLessThanOrEqual(150)
   })
 })
 
