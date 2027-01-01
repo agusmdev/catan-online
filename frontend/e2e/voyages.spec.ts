@@ -179,6 +179,11 @@ test('a ship charts the hex that the player chooses', async ({ page }) => {
   await open(page, view)
   await press(page, text.act.scout)
   await expect(page.getByText(text.piece.scout.ask)).toBeVisible()
+  // Who does not see the board tells them apart by their place.
+  for (const [hex, place] of [[1, 2] as const, [2, 3] as const]) {
+    const name = new RegExp(`^${text.hex.uncharted}, fila 1, hexágono ${place}, al `)
+    await expect(page.locator(`[data-target="hex-${hex}"]`)).toHaveAccessibleName(name)
+  }
   await choose(page, 'hex-2')
   await place(page, text.piece.scout.confirm)
   await expect.poll(() => lastMove(page)).toEqual({ type: 'chart', ship: 0, hex: 2 })

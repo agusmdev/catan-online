@@ -94,8 +94,8 @@ def test_an_expansion_has_a_board_of_its_own(new_guest: Callable[..., Guest]) ->
 def test_a_server_offers_what_is_complete(db: Database) -> None:
     """All of them are. While a new one is not, this is the place to see it refused with
     409 ``expansion_not_available``, for a new room and for one that changes."""
-    environment = server_environment(db.url)
-    del environment["UNFINISHED_EXPANSIONS"]
+    # Said here, because a developer may have it on in ``backend/.env``.
+    environment = {**server_environment(db.url), "UNFINISHED_EXPANSIONS": "false"}
     server = LiveServer(environment)
     server.start()
     try:

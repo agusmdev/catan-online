@@ -8,6 +8,7 @@ import random
 import secrets
 import time
 import uuid
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -17,7 +18,7 @@ from tests.e2e.player import cards, choose, kinds_of
 from tests.e2e.stack import spectator_delay
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Iterator, Sequence
 
     from tests.e2e.sockets import SocketClient
     from tests.e2e.stack import Database
@@ -116,6 +117,18 @@ def pass_time(db: Database, game_id: str, seconds: float) -> None:
         """,
         {"by": timedelta(seconds=seconds), "id": game_id},  # type: ignore[arg-type]
     )
+
+
+@contextmanager
+def _without_garbage_stops() -> Iterator[None]:
+    """The audit compares when a player and a spectator got a move. To look for garbage
+    stops this process for up to 0.6 s, and a message that a player got meanwhile would
+    seem to come that much later."""
+    gc.disable()
+    try:
+        yield
+    finally:
+        gc.enable()
 
 
 class Table:
@@ -380,6 +393,7 @@ class Table:
         wait_for_spectators()
         assert self.watch_late(returns)["seq"] == self.seq
 
+    @_without_garbage_stops()
     def play_beside_a_bot(self, bot_moves: int) -> None:
         """Play on until the bot of a player who left has moved, and is not due again.
         Nobody offers a trade: a bot would answer when it likes."""
@@ -400,17 +414,8 @@ class Table:
                 self.play(must_act[0], move)
         raise AssertionError("the bot never moved")
 
+    @_without_garbage_stops()
     def play_until(self, done: Callable[[Table], bool]) -> None:
-        # The audit compares when a player and a spectator got a move. To look for garbage
-        # stops this process for up to 0.6 s, and a message that a player got meanwhile
-        # would seem to come that much later.
-        gc.disable()
-        try:
-            self._play_until(done)
-        finally:
-            gc.enable()
-
-    def _play_until(self, done: Callable[[Table], bool]) -> None:
         for _ in range(MAX_MOVES):
             if done(self):
                 return
