@@ -1,7 +1,8 @@
 import { t } from '@/i18n/es'
 import { cn } from '@/lib/utils'
-import { RESOURCE_VALUES, type ResourceCounts } from '@/lib/engine/contract'
+import { RESOURCE_VALUES, type CardKind, type ResourceCounts } from '@/lib/engine/contract'
 import { CardPicture } from './art'
+import { countOf } from './resources'
 
 /** Cards drawn behind the first: a pile looks thicker, but the number tells how many. */
 const depth = (count: number) => Math.max(0, Math.min(2, count - 1))
@@ -11,14 +12,22 @@ const depth = (count: number) => Math.max(0, Math.min(2, count - 1))
  * its number. One card or twenty-five take the same room.
  * Size: as wide as its container, from 17rem to 26rem; 7rem high on a phone.
  */
-export function ResourceHand({ cards, className }: { cards: ResourceCounts; className?: string }) {
+export function ResourceHand({
+  cards,
+  kinds = RESOURCE_VALUES,
+  className,
+}: {
+  cards: ResourceCounts
+  kinds?: readonly CardKind[]
+  className?: string
+}) {
   return (
     <ul
       aria-label={t.hand.title}
       className={cn('grid max-w-104 min-w-68 grid-cols-5 gap-1.5 sm:gap-2 pt-2 pr-1.5', className)}
     >
-      {RESOURCE_VALUES.map(resource => {
-        const count = cards[resource]
+      {kinds.map(resource => {
+        const count = countOf(cards, resource)
         return (
           <li key={resource} data-card={resource} className="relative">
             <span className="sr-only">{t.hand.held(resource, count)}</span>

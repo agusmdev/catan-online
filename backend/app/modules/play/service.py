@@ -52,7 +52,7 @@ class PlayService:
         rooms = lobbies + [game for game in running if game.kind == GameKind.PRIVATE]
         return ServerWelcome(
             type="welcome",
-            protocol=3,
+            protocol=5,
             user_id=str(user_id),
             room_id=str(rooms[0].id) if rooms else None,
             game_id=str(running[0].id) if running else None,

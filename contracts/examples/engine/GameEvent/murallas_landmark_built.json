@@ -1,0 +1,7 @@
+{
+  "type": "expansion",
+  "event": {
+    "type": "murallas",
+    "event": {"type": "landmark_built", "seat": 2, "corner": 23, "quarter": "watch"}
+  }
+}

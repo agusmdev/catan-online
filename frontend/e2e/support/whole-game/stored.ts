@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import type { GameEvent, Move, MoveOrigin, Seat, SeatView } from '../../../src/types/play'
 import { sum } from './board'
+import type { ExpansionPlay } from './expansion'
 import type { Person } from './people'
 import { judge } from './referee'
 import { BACKEND, type Site } from './site'
@@ -58,7 +59,11 @@ const text = (value: unknown): string =>
   )
 
 /** Everything in which the browsers and the stored game differ, and every rule that a move broke. */
-export function compareStored({ steps, end }: StoredGame, people: Person[]): string[] {
+export function compareStored(
+  { steps, end }: StoredGame,
+  people: Person[],
+  play: ExpansionPlay | null
+): string[] {
   const faults: string[] = []
   const stored = new Map(steps.flatMap(step => (step.id ? [[step.id, step] as const] : [])))
   const sentBy = new Map<string, Seat>()
@@ -102,14 +107,14 @@ export function compareStored({ steps, end }: StoredGame, people: Person[]): str
     const moment = (step: Step) =>
       step.views.map((view, viewer) => ({ view, events: step.events[viewer] }))
     const now = views.map((view, viewer) => ({ view, events: events[viewer] }))
-    for (const fault of judge(moment(steps[index - 1]), now))
+    for (const fault of judge(moment(steps[index - 1]), now, play?.rules))
       faults.push(`move ${seq} of seat ${seat}: ${fault}`)
   })
   return faults
 }
 
 /** What was done at the table, by whom it was sent. */
-export function countMoves({ steps }: StoredGame) {
+export function countMoves({ steps }: StoredGame, play: ExpansionPlay | null) {
   const byHand: Record<string, number> = {}
   const byOthers: Record<string, number> = {}
   const happened: Record<string, number> = {}
@@ -118,7 +123,7 @@ export function countMoves({ steps }: StoredGame) {
   steps.forEach(({ origin, move, seat, events }, index) => {
     if (index === 0) return
     const before = steps[index - 1].views[seat].public.phase
-    add(origin === 'player' ? byHand : byOthers, kindOf(move, before))
+    add(origin === 'player' ? byHand : byOthers, play?.kindOf(move) ?? kindOf(move, before))
     if (origin !== 'player') add(happened, `moves of a ${origin}`)
     for (const event of events[seat]) {
       if (event.type === 'award_changed')

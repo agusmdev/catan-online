@@ -1,0 +1,4 @@
+{
+  "type": "expansion",
+  "event": {"type": "murallas", "event": {"type": "good_made", "seat": 0, "corner": 44, "good": "tile"}}
+}

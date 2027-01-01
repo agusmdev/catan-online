@@ -66,7 +66,8 @@ AREAS = {
     "watching": Area(f"{SRC}(hooks/useSpectators|types/spectator|i18n/es/spectator|routes/_authed/mirar)|backend/app/modules/games/spectating", "spectators", "spectators"),
     "home": Area(f"{SRC}(features/home/|i18n/es/home|routes/(index|_authed/home|manifest))", "landing room public-rooms"),
     "tutorial": Area(f"{SRC}(features/tutorial/|i18n/es/tutorial|routes/aprender)", "tutorial"),
-    "expansions": Area(f"{SRC}(features/expansions/|i18n/es/(mareas|caravanas|voyages|murallas))|engine/expansions/|backend/app/modules/(rooms/expansions|games/expansion_rules)", "expansions expansion-pieces room", "expansions caravanas mareas voyages"),
+    "expansions": Area(f"{SRC}(features/expansions/|i18n/es/(mareas|caravanas|voyages|murallas))|engine/expansions/|backend/app/modules/(rooms/expansions|games/expansion_rules)", "expansions expansion-pieces room", "expansions caravanas mareas voyages murallas murallas_games"),
+    "murallas": Area(f"{SRC}(features/expansions/murallas/|features/expansions/[a-zA-Z]+\\.tsx?|features/game/(hand|placing|sound|trade|robber)/|i18n/es/murallas|routes/dev/murallas)|engine/expansions/(dispatch|murallas/)", "murallas murallas3d"),
     "caravanas": Area(f"{SRC}(features/expansions/|i18n/es/caravanas)|engine/expansions/", "caravanas caravanas3d"),
     "mareas": Area(f"{SRC}(features/expansions/|i18n/es/mareas)|engine/expansions/", "mareas mareas3d mareas-game"),
     "voyages": Area(f"{SRC}(features/expansions/|i18n/es/voyages)|engine/expansions/", "voyages"),
@@ -74,7 +75,7 @@ AREAS = {
     "security": Area(f"{SRC}(security-headers|nitro-plugin|html-compression|server\\.tsx|lib/(page-files|reload))", "security lost-files engine"),
     # The game screen.
     "board": Area(f"{SRC}(features/board/|types/board-view|i18n/es/board|routes/dev/tablero\\.tsx)", "board recorded-games six-players expansion-pieces"),
-    "placing": Area(f"{GAME}placing/|{SRC}(i18n/es/placing|routes/dev/construir)", "placing placing-live expansion-pieces trade-robber"),
+    "placing": Area(f"{GAME}placing/|{SRC}(i18n/es/placing|routes/dev/construir)", "placing placing-live expansion-pieces trade-robber six-players"),
     "game screen": Area(f"{GAME}([^/]+$|screen/|hand/|status/)|{SRC}(i18n/es/(game|hand|status)|types/(game|play)|routes/(_authed/partida\\.\\$gameId\\.tsx|dev/(partida|-?paneles)))", "game-screen paneles leave-game six-players"),
     "chat": Area(f"{GAME}chat/|{SRC}(hooks/useChat|types/chat|i18n/es/chat|features/room/RoomChat)|backend/app/modules/(chat/|play/chat)", "chat", "chat"),
     # With the press guard: the double taps are tried where an offer changes under the finger.
@@ -82,9 +83,9 @@ AREAS = {
     "keyboard": Area(f"{GAME}(keyboard|aloud)/|{SRC}i18n/es/aloud", "keyboard"),
     "motion": Area(f"{GAME}motion/", "motion motion3d"),
     "sound": Area(f"{GAME}sound/|{SRC}(types/sound|i18n/es/sound|routes/dev/sonidos)", "sound sound-first-tap"),
-    "end of the game": Area(f"{GAME}end/|{SRC}(hooks/useFinishedGame|types/finished-game|i18n/es/(end|history)|routes/_authed/partida\\.\\$gameId_)", "finished-game"),
+    "end of the game": Area(f"{GAME}end/|{SRC}(hooks/useFinishedGame|types/finished-game|i18n/es/(end|history)|routes/_authed/partida\\.\\$gameId_)", "finished-game murallas"),
     "3D table": Area(f"{GAME}table3d/|{SRC}routes/dev/-?mesa3d", "table3d opening"),
-    "3D board": Area(f"{SRC}(features/board3d/(?!motion/|dice/)|lib/art3d|routes/dev/tablero3d)|frontend/public/assets3d/", "board3d look3d loading3d caravanas3d opening six-players expansion-pieces"),
+    "3D board": Area(f"{SRC}(features/board3d/(?!motion/|dice/)|lib/art3d|routes/dev/tablero3d)|frontend/public/assets3d/", "board3d look3d loading3d caravanas3d murallas3d opening six-players expansion-pieces"),
     "3D motion": Area(f"{SRC}(features/board3d/(motion|dice)/|routes/dev/(-?movimiento3d|dados))", "motion3d dice3d"),
     "connection": Area(f"{SRC}(lib/socket/|components/ConnectNow|i18n/es/connection)|contracts/(socket|examples/socket)", "connection lost-files"),
     "engine in the browser": Area(f"{SRC}(lib/engine/|routes/dev/motor)", "engine placing"),
@@ -98,18 +99,18 @@ AREAS = {
     "server: friends": Area("backend/app/modules/friends/", "friends", "friends friends_invitations friends_news friends_rematch blocks"),
     "server: rooms": Area("backend/app/modules/rooms/", "room public-rooms", "rooms rooms_public rooms_races rooms_vanished friends_invitations"),
     "server: games": Area("backend/app/modules/games/", "finished-game", "games_database history replay play"),
-    "server: history": Area("backend/app/modules/history/", "finished-game", "history replay caravanas mareas voyages"),
+    "server: history": Area("backend/app/modules/history/", "finished-game", "history replay expansions caravanas mareas voyages murallas"),
     "server: play": Area(
         "backend/app/modules/play/",
         "placing-live whole-game",
-        "play play_processes socket clocks bots spectators abandonment outages voyages",
+        "play play_processes socket clocks bots spectators abandonment outages voyages murallas",
     ),
     "server: matchmaking": Area("backend/app/modules/matchmaking/", "queue", "matchmaking"),
     "server: moderation": Area("backend/app/modules/moderation/", "moderation", "reports blocks"),
     "server: ratings": Area("backend/app/modules/ratings/", "ranking", "ratings leaderboard"),
     "tables": Area("backend/app/(migrations|database)/|backend/app/.*models\\.py", "", "migrations games_database stored_tokens"),
     "settings and logs": Area("backend/app/(core|middlewares|main)", "", "settings logging metrics busy"),
-    "rules": Area("engine/|backend/app/engine/|contracts/", "engine placing-live recorded-games six-players expansions", "engine play whole_games replay bots expansions caravanas mareas voyages"),
+    "rules": Area("engine/|backend/app/engine/|contracts/", "engine placing-live recorded-games six-players expansions", "engine play whole_games replay bots expansions caravanas mareas voyages murallas murallas_games"),
 }
 # No test of the two suites reads these.
 NO_TESTS = re.compile(

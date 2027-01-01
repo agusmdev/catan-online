@@ -1,0 +1,71 @@
+/// Quarters and landmarks (R-QUART, R-MARK).
+namespace engine
+
+/// The good that pays for a quarter, a landmark or an edict (R-QUART-2).
+pub fn MurallasQuarter.good(kind: MurallasQuarter) -> Good { GOOD_ALL[kind.index()] }
+
+/// Whether the city has this quarter, open or closed.
+pub fn murallas_has(quarters: MurallasQuarters, corner: u8, kind: MurallasQuarter) -> bool { quarters.by[kind.index()].contains(corner) }
+
+pub fn murallas_quarters_in(quarters: MurallasQuarters, corner: u8) -> u8 {
+    let count: u8 = 0
+    for kind in MURALLAS_QUARTER_ALL {
+        if murallas_has(quarters, corner, kind) { count += 1 }
+    }
+    count
+}
+
+/// Whether one of the landmarks is in this city.
+pub fn MurallasLandmarks.mark(landmarks: MurallasLandmarks, corner: u8) -> bool {
+    for one in landmarks.by {
+        if one == .Some(corner) { return true }
+    }
+    false
+}
+
+/// What draws the raid to a standing city (R-QUART-5).
+pub fn murallas_splendour(quarters: MurallasQuarters, landmarks: MurallasLandmarks, corner: u8) -> u8 { murallas_quarters_in(quarters, corner) + if landmarks.mark(corner) { 2 } else { 0 } }
+
+/// The goods for the first, the second and the third quarter of a city (R-QUART-2).
+pub const MURALLAS_QUARTER_PRICE: [u8; 3] = [1, 1, 2]
+
+/// By the quarters that the city has (R-QUART-2), or nothing after `masons` (R-CARD-2).
+pub fn murallas_open_cost(quarters: MurallasQuarters, turn: MurallasTurn, corner: u8, kind: MurallasQuarter) -> ResourceCounts { if turn.masons { NO_CARDS } else { cards_of(kind.good().card(), MURALLAS_QUARTER_PRICE[std.num.min(murallas_quarters_in(quarters, corner), 2)]) } }
+
+/// The standing city without this quarter, and the goods (R-QUART-1, R-QUART-2).
+pub fn murallas_open_check(view: SeatView, all: MurallasView, corner: u8, kind: MurallasQuarter) -> Checks {
+    Checks {
+        illegal_target: broken(!murallas_stands(view.public.buildings, all.ruins, view.seat, corner) || murallas_has(all.quarters, corner, kind), "R-QUART-1")
+        not_enough_cards: broken(!view.own.resources.holds(murallas_open_cost(all.quarters, all.turn, corner, kind)), "R-QUART-2")
+    }
+}
+
+pub fn murallas_open(mut s: Step, corner: u8, kind: MurallasQuarter) {
+    let .Some(mine) = s.state.murallas() else { return }
+    s.state.pay(s.seat, murallas_open_cost(mine.quarters, mine.turn, corner, kind))
+    mine.turn.masons = false
+    mine.quarters.by[kind.index()] = murallas_with(mine.quarters.by[kind.index()], corner)
+    s.state.set_murallas(mine)
+    murallas_tell(mut s, .QuarterOpened { seat: s.seat, corner, quarter: kind })
+}
+
+/// Of every kind (R-MARK-1).
+pub const MURALLAS_COST_LANDMARK: ResourceCounts = ResourceCounts { by: [0, 0, 0, 0, 0, 1, 1, 1] }
+
+/// Whether nobody has built it, the city, its quarter and the goods (R-MARK-1).
+pub fn murallas_landmark_check(view: SeatView, all: MurallasView, corner: u8, kind: MurallasQuarter) -> Checks {
+    let fits = murallas_stands(view.public.buildings, all.ruins, view.seat, corner) && murallas_has(all.quarters, corner, kind) && !all.landmarks.mark(corner)
+    Checks {
+        nothing_left: broken(all.landmarks.by[kind.index()].is_some(), "R-MARK-1")
+        illegal_target: broken(!fits, "R-MARK-1")
+        not_enough_cards: broken(!view.own.resources.holds(MURALLAS_COST_LANDMARK), "R-MARK-1")
+    }
+}
+
+pub fn murallas_landmark(mut s: Step, corner: u8, kind: MurallasQuarter) {
+    let .Some(mine) = s.state.murallas() else { return }
+    s.state.pay(s.seat, MURALLAS_COST_LANDMARK)
+    mine.landmarks.by[kind.index()] = .Some(corner)
+    s.state.set_murallas(mine)
+    murallas_tell(mut s, .LandmarkBuilt { seat: s.seat, corner, quarter: kind })
+}

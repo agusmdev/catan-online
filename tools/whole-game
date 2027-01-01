@@ -2,6 +2,11 @@
 # One whole game in real browsers, by hand and to the end, on two server processes: frontend/e2e/whole-game.spec.ts.
 #   tools/whole-game                              four people, the variable board, a room with a code
 #   tools/whole-game --players 3 --board fixed
+#   tools/whole-game --expansion caravanas:lanterns:chronicles,harbour_guild
+#                                                 a scenario and its variants, or the choice as JSON
+#   tools/whole-game --expansion murallas         it has nothing more to choose
+#   tools/whole-game --screens phone,tablet --players 6 --bots 4
+#                                                 who plays on what: desktop, phone, laptop, tablet
 #   tools/whole-game --bots 2                     two of the seats are bots
 #   tools/whole-game --by queue                   strangers in the ranked queue
 #   tools/whole-game --view3d 0                   the first one plays on the 3D table, at the low level
@@ -11,23 +16,27 @@
 # It prints the folder with the pictures, log.txt, server.log and summary.json. It takes its own turns at a
 # shared machine, so start it without tools/slot, and only one at a time.
 set -euo pipefail
-players=4 board=variable bots=0 by=code view3d=null seconds=null trouble=null seed=1
-usage() { sed -n '2,13p' "$0" >&2; exit 2; }
+players=null expansion=null screens=null board=variable bots=0 by=code view3d=null seconds=null trouble=null seed=1
+usage() { sed -n '2,17p' "$0" >&2; exit 2; }
+json() { python3 -c "import json, sys; words = sys.argv[1:]; print(json.dumps($1))" "$2"; }
 while [ $# -gt 0 ]; do
   [ $# -ge 2 ] || usage
   case "$1" in
     --players | --bots | --view3d | --seconds | --seed) [[ "$2" =~ ^[0-9]+$ ]] || usage; declare "${1#--}=$2" ;;
     --board | --by) declare "${1#--}=$2" ;;
+    --expansion) expansion="$(json 'words[0]' "$2")" ;;
+    --screens) screens="$(json 'words[0].split(",")' "$2")" ;;
     --trouble) trouble="\"$2\"" ;;
     *) usage ;;
   esac
   shift 2
 done
 [ "$by" = queue ] && board=variable
+[ "$expansion" = null ] || board=variable
 root="$(cd "$(dirname "$0")/.." && pwd)"
 export WHOLE_GAME_FOLDER="${WHOLE_GAME_FOLDER:-$(mktemp -d "${TMPDIR:-/tmp}/comarca-whole-game.XXXXXX")}"
 mkdir -p "$WHOLE_GAME_FOLDER"
-export WHOLE_GAME="{\"players\":$players,\"board\":\"$board\",\"bots\":$bots,\"by\":\"$by\",\"turnSeconds\":$seconds,\"view3d\":$view3d,\"trouble\":$trouble,\"seed\":$seed}"
+export WHOLE_GAME="{\"players\":$players,\"expansion\":$expansion,\"screens\":$screens,\"board\":\"$board\",\"bots\":$bots,\"by\":\"$by\",\"turnSeconds\":$seconds,\"view3d\":$view3d,\"trouble\":$trouble,\"seed\":$seed}"
 echo "$WHOLE_GAME_FOLDER"
 cd "$root/frontend"
 # The build is kept, so the run that follows only copies it.

@@ -31,7 +31,7 @@ a.out.mkdir(parents=True, exist_ok=True)
 
 RES = ["wood", "brick", "wool", "wheat", "ore"]
 DEV = ["knight", "road-building", "year-of-plenty", "monopoly"] + [f"victory-point-{n}" for n in ("fountain", "belfry", "bridge", "inn", "dovecote")]
-CHRONICLES = [f"chronicle-{n}" for n in ("fair-wind", "soft-rain", "deep-vein", "road-crew", "merchantmen", "amnesty", "open-hand", "quiet")]
+CHRONICLES = [f"chronicle-{n}" for n in ("fair-wind", "soft-rain", "deep-vein", "road-crew", "merchantmen", "pilgrims", "open-hand", "quiet")]
 CARDS = [f"cards/{n}" for n in RES + DEV + ["back-resource", "back-development"] + CHRONICLES + ["back-chronicle"]]
 CRESTS = [f"crests/{k}-{c}" for k in ("shield", "seal") for c in ("blue", "red", "orange", "white")]
 AVATARS = [f"avatars/{n}" for n in ("lion", "eagle", "tower", "wolf", "stag", "boar", "bear", "griffin", "dragon", "horse", "ship", "oak")]

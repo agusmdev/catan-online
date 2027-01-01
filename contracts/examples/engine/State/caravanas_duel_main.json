@@ -37,22 +37,22 @@
   },
   "robber": 7,
   "buildings": [
-    null, null, null, null, null, null, null, null, {"seat": 0, "piece": "settlement"}, null, null, null,
-    null, null, null, null, null, null, {"seat": 1, "piece": "settlement"},
-    {"seat": 2, "piece": "settlement"}, null, null, null, null, null, null, null, null, null, null, null,
-    null, null, null, {"seat": 1, "piece": "settlement"}, null, {"seat": 2, "piece": "settlement"}, null,
-    null, null, null, null, null, {"seat": 0, "piece": "settlement"}, null, null, null, null, null, null,
-    null, null, null, null
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    {"seat": 1, "piece": "settlement"}, null, null, {"seat": 2, "piece": "settlement"}, null, null, null,
+    null, null, null, null, null, null, null, null, null, null, null, {"seat": 0, "piece": "settlement"},
+    null, {"seat": 2, "piece": "settlement"}, {"seat": 1, "piece": "settlement"}, null, null, null, null,
+    null, {"seat": 0, "piece": "settlement"}, null, null, null, null, null, null, null, null, null, null
   ],
   "roads": [
-    null, null, null, null, null, null, null, null, null, null, null, null, 0, null, null, null, null, null,
-    null, null, 1, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-    null, null, null, null, null, null, 1, null, null, null, null, null, null, null, null, null, null, null,
-    null, null, null, null, null, null, null, null, 0, null, null, null, null, null, null, null, null, null
+    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, 1, null, null, null, null, null, null, null, null, null, null,
+    null, null, null, null, null, null, null, 0, null, null, null, null, null, null, null, null, null, null,
+    1, null, 0, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+    null
   ],
   "players": [
     {
-      "resources": {"wood": 0, "brick": 1, "wool": 1, "wheat": 1, "ore": 1},
+      "resources": {"wood": 1, "brick": 3, "wool": 0, "wheat": 0, "ore": 1},
       "development": {
         "knight": 0,
         "victory_point": 0,
@@ -63,7 +63,7 @@
       "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0}
     },
     {
-      "resources": {"wood": 0, "brick": 1, "wool": 4, "wheat": 0, "ore": 0},
+      "resources": {"wood": 2, "brick": 0, "wool": 0, "wheat": 0, "ore": 0},
       "development": {
         "knight": 0,
         "victory_point": 0,
@@ -74,7 +74,7 @@
       "played": {"knight": 0, "road_building": 0, "year_of_plenty": 0, "monopoly": 0}
     }
   ],
-  "supply": {"wood": 19, "brick": 17, "wool": 14, "wheat": 18, "ore": 18},
+  "supply": {"wood": 16, "brick": 16, "wool": 19, "wheat": 19, "ore": 18},
   "deck": [
     "knight", "knight", "year_of_plenty", "knight", "knight", "road_building", "knight", "road_building",
     "knight", "knight", "victory_point", "victory_point", "year_of_plenty", "victory_point", "victory_point",
@@ -97,7 +97,7 @@
   },
   "expansion": {
     "type": "caravanas",
-    "variants": {"chronicles": true, "gentle_robber": false, "harbour_guild": false},
+    "variants": {"chronicles": true, "truce": false, "harbour_guild": false},
     "chronicles": {
       "deck": [
         [2, 4], [5, 2], [2, 6], [5, 1], [2, 1], [4, 6], [5, 4], [4, 2], [2, 2], [1, 6], [6, 4], [1, 1],

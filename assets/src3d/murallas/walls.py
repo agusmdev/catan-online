@@ -53,7 +53,7 @@ def wall():
         x, y = spoke(60 * k, OUT - 0.020)
         body = [(0.040, 0), (0.037, 0.138), (0.049, 0.150), (0.049, 0.180)]
         m.add("m", lathe([(0.041, 0), (0.040, 0.142), (0.050, 0.180)], 6, turn=0.3 + k), at(x, y), STONE[0], rough=0.9)
-        m.add("l", lathe([(0.042, 0), (0.042, 0.176)], 5, turn=0.3 + k), at(x, y), STONE[0], rough=0.9)
+        m.add("l", lathe([(0.044, 0), (0.044, 0.176)], 4, turn=0.3 + k), at(x, y), STONE[0], rough=0.9)
         m.add("h", lathe([(r * 0.985, z) for r, z in body], 7, turn=0.3 + k), at(x, y), MORTAR, rough=0.9)
         m.add("h", lathe([(0.0495, 0.151), (0.0495, 0.1805), (0.036, 0.1805), (0.036, 0.170), (0, 0.170)], 7, turn=0.3 + k), at(x, y), CAP, rough=0.9)
         ring = [(x + 0.0385 * math.cos(0.3 + k + TAU * i / 7), y + 0.0385 * math.sin(0.3 + k + TAU * i / 7)) for i in range(7)]

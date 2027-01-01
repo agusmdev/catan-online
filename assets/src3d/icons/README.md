@@ -78,14 +78,13 @@ A thing of the game or a person is a painted object. A control, which people kno
 | Name | Object | Where it goes |
 |---|---|---|
 | `murallas/tile`, `murallas/ale`, `murallas/steel` | Glazed tiles, a cask with a mug, three bars | The goods: hand, bank, costs, trades |
-| `murallas/works`, `murallas/fair`, `murallas/watch` | A trowel, a stall, a horn | The branches, their levels, and their faces of the event die |
+| `murallas/works`, `murallas/fair`, `murallas/watch` | A trowel, a stall, a horn | The quarters, and the kind of an edict |
 | `murallas/banner` | A plum cloth on a cross bar | Banners left, recruiting |
 | `murallas/wall`, `murallas/ruin`, `murallas/repair` | A gate, a burning tower, the tower in its scaffold | Walls, sacked cities, the repair |
 | `murallas/raid` | The black cloth of the raven | The raid, its day and its strength |
 | `murallas/laurel` | A golden wreath around a shield | Laurels |
-| `murallas/edict` | A proclamation with a seal | Action cards |
-| `murallas/rally`, `murallas/promote`, `murallas/march` | A drum, two chevrons, a boot | What a banner can be told |
-| `murallas/event-march`, `murallas/event-forced-march`, `murallas/event-muster` | The enamel of the event die: one raven, two, a banner | The faces of the event die that have no branch |
+| `murallas/edict` | A proclamation with a seal | Edicts |
+| `murallas/rise`, `murallas/march` | Two chevrons, a boot | A banner that rises, and one that marches |
 | `murallas/landmark-works`, `murallas/landmark-fair`, `murallas/landmark-watch` | The clock tower, the market hall, the citadel | Landmarks on plates and in the log. Larger ones are the awards of `../devcards` |
 
 A new expansion adds a file like `mareas.py`, its folder in `build.py` and a sheet `icons-<name>` in `pack.py`. Its sheet has a limit of its own, `EXPANSION_LIMIT`.

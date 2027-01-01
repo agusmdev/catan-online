@@ -284,6 +284,8 @@ export class Brush {
   answer(hex: Hex, amount: number) {
     const content = this.view.board.hexes[hex]
     if (!this.isFull || content.type !== 'land' || this.landsUsed >= ANSWERS) return
+    // Another mesh takes its place, with every tree on it, also where something stands now.
+    if (this.models.own?.cleared?.(this.view, hex, null)) return
     const node = terrainNodes(this.view.board)[hex]
     const model = node && this.models.get(node)
     if (!model) return

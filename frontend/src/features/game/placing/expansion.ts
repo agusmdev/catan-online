@@ -9,7 +9,7 @@ import {
 import { placeKey } from '@/features/board/geometry'
 import type { ExpansionType, PieceOffer, PiecePlace, SeatViewOf } from '@/features/expansions/parts'
 import { partsOf } from '@/features/expansions/registry'
-import { mapResources, NO_RESOURCES, totalOf } from '@/features/game/hand/resources'
+import { missingFrom, NO_RESOURCES, totalOf } from '@/features/game/hand/resources'
 import { t } from '@/i18n/es'
 import type {
   Move,
@@ -46,9 +46,7 @@ export function offersOf(view: SeatView, moves: Moves): ExpansionOffer[] {
     .offers(view, moves)
     .map(({ piece, name, icon, cost: asked, left = null, needs }) => {
       const cards = typeof asked === 'string' ? NO_RESOURCES : { ...NO_RESOURCES, ...asked }
-      const missing = mapResources(resource =>
-        Math.max(0, cards[resource] - view.own.resources[resource])
-      )
+      const missing = missingFrom(view.own.resources, cards)
       const text = t.hand.buy
       return {
         piece: expansionPiece(piece),
@@ -73,10 +71,11 @@ export function offersOf(view: SeatView, moves: Moves): ExpansionOffer[] {
 export function askedOf(view: SeatView, moves: Moves): ExpansionPiece | null {
   const { phase } = view.public
   if (!hasExpansion(view)) return null
+  const { pieces } = partsOf(view.public.expansion)
   const asked =
     phase.type === 'expansion'
-      ? partsOf(phase.phase).pieces?.asked(phase.phase, view, moves)
-      : partsOf(view.public.expansion).pieces?.askedInstead?.(view)
+      ? pieces?.asked(phase.phase, view, moves)
+      : pieces?.askedInstead?.(view)
   return asked ? expansionPiece(asked) : null
 }
 

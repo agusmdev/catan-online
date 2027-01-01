@@ -220,7 +220,11 @@ class Audiences:
             recent.clear()  # A gap: the log must be complete up to its end.
         entries = {
             viewer: json.dumps(
-                {"seq": seq, "origin": told.origin, "events": events},
+                {
+                    "seq": seq,
+                    "origin": told.origin_for(viewer),
+                    "events": events,
+                },
                 separators=(",", ":"),
             )
             for viewer, events in told.events.items()

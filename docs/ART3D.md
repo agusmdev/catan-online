@@ -61,10 +61,12 @@ One unit is the side of a hexagon, which is also the distance from its centre to
 | Crew marker | centre of its bottom | fits 0.12 x 0.12, 0.20 high |
 | Raider | centre of its bottom, bow at +X. It stands on the water | fits 0.58 x 0.20, 0.49 high |
 | Uncharted hexagon, den, grove, infirmary, village | as a terrain tile | as a terrain tile, with the same free places. Crews wait at a den in the place of the robber. Only `tile_uncharted` may be turned, by sixths of a circle |
-| Banner (`banner_1` to `banner_3`, and `_resting`) | centre of its bottom | fits 0.40 x 0.34, 0.60 high, as a settlement. Rank and rest show in its outline |
+| Banner (`banner_1` to `banner_3`) | centre of its bottom | fits 0.40 x 0.34, 0.60 high, and stands on a hexagon at 0.9 or 0.8 of that. Its rank shows in its outline |
 | Wall | centre of the city | ring of radius 0.34, 0.19 high, with a gate for each way a road can come |
 | Ruin | centre of its bottom | fits 0.52 x 0.34 as the city, 0.36 high |
 | Landmark | middle of its foot, which stands at Y = 0.47 on a city and at 0.15 in a ruin, both at Z + 0.055 | fits 0.35 x 0.25, 0.36 high. Its foot is 0.20 x 0.092 up to 0.064, so it goes between the teeth of a city |
+| Quarter (`quarter_works`, `_fair`, `_watch`) | centre of its bottom, on the ground. Its block of stone goes 0.10 deeper | fits 0.22 x 0.22, 0.27 high |
+| Pennant of the raid | centre of its foot | a foot of radius 0.092; its cloth reaches 0.20 to +X, 0.54 high |
 | Raid | centre of its bottom | a foot of radius 0.19; with its wings it fits 0.44 x 0.40, 0.65 high |
 | Track of the raid | middle of its bottom, along X | 4.95 x 0.36, 0.08 high. Its place on the rim of the sea is in `assets/src3d/murallas/README.md` |
 | Die | centre | side 0.30; on a small screen the code makes it larger, so that it is at least 26 px wide (`readableSide()` in `board3d/dice/`) |
@@ -83,7 +85,7 @@ One unit is the side of a hexagon, which is also the distance from its centre to
 | `mill` | | centre of its bottom, beside a building: see below | 0.26 x 0.25, 0.27 high | 900, 225 |
 | `caravan` | | centre of its bottom. It goes to +X | 0.50 x 0.18, 0.44 high | 2,000, 500 |
 | `fair` | | centre of the tile. A pale one stands where it goes next | keeps the free places of a tile and the robber's, 0.50 high | 2,500, 625 |
-| `coast_raider` | | centre of its bottom, looks at the player | circle of 0.10, 0.34 high | 500, 125 |
+| `cargo` | | centre of its bottom, looks at the player. One bundle: two on a hex are the same node twice | circle of 0.145, 0.25 high | 500, 125 |
 | `beacon` | yes | the same | circle of 0.12, 0.42 high | 600, 150 |
 | `rider` | yes | the same. It rides to +X | circle of 0.14, but only 0.10 wide across X, 0.42 high | 1,200, 300 |
 | `workshop_1` to `workshop_6` | | the corner, front towards +Z | fits 0.52 x 0.34, 0.55 high | 1,800, 450 |
@@ -105,11 +107,11 @@ The workshops are 1 potter, 2 weaver, 3 bookbinder, 4 cooper, 5 glazier, 6 smith
 | Load | in the wagon, Y = 0.068, at X = -0.024 for one, and at X = -0.070 and 0.022 for two |
 | Wagon on an empty corner | (0, 0) |
 | Rider | the middle of the edge, 0.13 to the side that looks at the player, turned as the edge. On an edge without a road (0, 0) |
-| Raiders and beacon on a tile | raiders (-0.25, 0.55) and (0.02, 0.62), beacon (0.38, 0.52): the ground is lowest there on all twelve tiles. On the far tiles a beacon nearer to the middle touches the number |
+| Cargo and beacon on a tile | cargo (-0.25, 0.55) and (0.02, 0.62), beacon (0.38, 0.52): the ground is lowest there on all twelve tiles. On the far tiles a beacon nearer to the middle touches the number |
 
-The raiders, the mill and the caravan have the pale edge that the code draws around the robber (`Rimmed.tsx`): without it they are lost on a crowded land.
+The cargo, the mill and the caravan have the pale edge that the code draws around the robber (`Rimmed.tsx`): without it they are lost on a crowded land.
 
-**By night** lanterns, torch, embers, windows and the glass of `workshop_5` burn: the material `caravanas` has an emissive picture with strength 0, as that of `pieces`, and `models.ts` gives both the same `emissiveIntensity` (`SHINING`).
+**By night** lanterns, embers, windows and the glass of `workshop_5` burn: the material `caravanas` has an emissive picture with strength 0, as that of `pieces`, and `models.ts` gives both the same `emissiveIntensity` (`SHINING`).
 
 ## Files
 
@@ -117,7 +119,7 @@ The raiders, the mill and the caravan have the pale edge that the code draws aro
 - The expansion Mareas has two families of its own, which only its games load: `mareas` (its pieces, the tile of the fair, fog, and a shore for each land hexagon) and `mareas_sea` (water and rim of its two boards, built with the scripts of `sea`). Places, offsets and scale factors for the code: `assets/src3d/mareas/README.md`.
 - The expansion `voyages` has its own family, `voyages.glb`: pieces, cargo, raider, sites and villages. Only its games load it.
 - So has `caravanas`, in `caravanas.glb`: its nodes are in the table above.
-- And `murallas`, in `murallas.glb`: banners, wall, ruin, landmarks, the raid with its track, and `event_die`. Where each one stands: `assets/src3d/murallas/README.md`. The lines around banners and ruins come from `outlines-murallas.json`.
+- And `murallas`, in `murallas.glb`: banners, wall, quarters, ruin, landmarks, the raid with its track and its pennant. Where each one stands: `assets/src3d/murallas/README.md`. The lines around banners and ruins come from `outlines-murallas.json`.
 - Models are Blender scripts, one folder for each family: `assets/src3d/<family>/build.py`. Running it writes the same file every time. Shared materials, colours, light, export and preview are in `assets/src3d/common/`.
 - They export `frontend/public/assets3d/<family>.glb` with these node names: `terrain_forest`, `terrain_hills`, `terrain_pasture`, `terrain_fields`, `terrain_mountains`, `terrain_desert`, `terrain_fair`, each with variants `_a` and `_b`, and `_low` for the low level; `road`, `settlement`, `city`, `robber`, `token`, `die`, `port_<resource>`, `port_any`, `sea`, `frame_<n>`, `table`, `hall`; for Mareas `ship`, `corsair`, `fog`, `lighthouse`, `lighthouse_flame`, `lair`, `lair_ruin`, `flag`, `shore`, `sea_mareas_<size>`, `frame_mareas_<size>`; and of the voyages `wharf`, `voyager`, `crew_marker`, `cargo_settlers`, `cargo_crew`, `cargo_crate`, `cargo_bloom`, `raider`, and with `_low` `tile_uncharted`, `tile_den`, `tile_grove`, `tile_infirmary`, `tile_village_<people>`.
 - One material for each family with one atlas: base colour, normal, and roughness with metal and occlusion in one picture. 2048 px at most, 1024 for the low level. Light is not painted into the base colour, only soft occlusion.

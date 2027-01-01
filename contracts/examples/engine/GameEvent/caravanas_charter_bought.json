@@ -1,4 +1,4 @@
 {
   "type": "expansion",
-  "event": {"type": "caravanas", "event": {"type": "charter_bought", "seat": 1, "coins": 14}}
+  "event": {"type": "caravanas", "event": {"type": "charter_bought", "seat": 3, "coins": 14}}
 }

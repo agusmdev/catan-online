@@ -125,7 +125,7 @@ pub fn CaravanasScenario.index(v: CaravanasScenario) -> u8 {
 @derive(Copy, Eq)
 pub struct CaravanasVariants {
     pub chronicles: bool
-    pub gentle_robber: bool
+    pub truce: bool
     pub harbour_guild: bool
 }
 
@@ -374,22 +374,20 @@ pub struct Turn {
     pub bought: DevelopmentCounts
 }
 
-/// Why it moves: a roll of 7, a Knight, or a banner of Murallas that chased him (R-BAN-8).
+/// Why it moves: a roll of 7, or a Knight.
 @derive(Copy, Eq)
 pub enum RobberCause {
     Seven
     Knight
-    Chase
 }
 
 /// Every RobberCause, in the order of the contract.
-pub const ROBBER_CAUSE_ALL: [RobberCause; 3] = [.Seven, .Knight, .Chase]
+pub const ROBBER_CAUSE_ALL: [RobberCause; 2] = [.Seven, .Knight]
 
 pub fn RobberCause.index(v: RobberCause) -> u8 {
     match v {
         .Seven => 0
         .Knight => 1
-        .Chase => 2
     }
 }
 
@@ -435,7 +433,6 @@ pub enum ExpansionPhase {
     Mareas { phase: MareasPhase }
     Caravanas { phase: CaravanasPhase }
     Voyages { phase: VoyagesPhase }
-    Murallas { phase: MurallasPhase }
 }
 
 /// What a game of Mareas waits for, beyond the phases of the base game.
@@ -482,13 +479,6 @@ pub struct VoyagesSailing {
     pub fair_wind: bool
     pub chased: bool
     pub stopped: bool
-}
-
-/// What a game of Murallas waits for, beyond the phases of the base game (contracts/murallas.md section 14).
-@derive(Eq)
-pub enum MurallasPhase {
-    Sack { dice: [u8; 2], pending: Vec<u8> }
-    Retreat { dice: [u8; 2], seat: u8, rank: u8, origin: u8 }
 }
 
 /// The part of the state that belongs to the expansion.
@@ -547,21 +537,21 @@ pub enum ChronicleEvent {
     FairWind
     SoftRain
     RoadCrew
-    Amnesty
+    Pilgrims
     DeepVein
     Merchantmen
     OpenHand
 }
 
 /// Every ChronicleEvent, in the order of the contract.
-pub const CHRONICLE_EVENT_ALL: [ChronicleEvent; 7] = [.FairWind, .SoftRain, .RoadCrew, .Amnesty, .DeepVein, .Merchantmen, .OpenHand]
+pub const CHRONICLE_EVENT_ALL: [ChronicleEvent; 7] = [.FairWind, .SoftRain, .RoadCrew, .Pilgrims, .DeepVein, .Merchantmen, .OpenHand]
 
 pub fn ChronicleEvent.index(v: ChronicleEvent) -> u8 {
     match v {
         .FairWind => 0
         .SoftRain => 1
         .RoadCrew => 2
-        .Amnesty => 3
+        .Pilgrims => 3
         .DeepVein => 4
         .Merchantmen => 5
         .OpenHand => 6
@@ -576,7 +566,7 @@ pub enum CaravanasTable {
     Fair { coins: Vec<u32>, charters: Vec<u8>, prices: ResourceCounts, hex: u8, deals: u8 }
     RiverMills { mills: Vec<u8>, keeper: Option<u8> }
     Lanterns { caravan: u8, lanterns: Vec<u32>, guide: Option<u8> }
-    CoastFires { raiders: Vec<u8>, beacons: Vec<Option<u8>>, riders: Vec<CaravanasRider> }
+    CoastFires { bundles: Vec<u8>, beacons: Vec<Option<u8>>, riders: Vec<CaravanasRider> }
     Workshops { coins: Vec<u32>, wagons: Vec<CaravanasWagon>, open: Vec<CaravanasOrder>, closed: Vec<CaravanasOrder>, paved: Vec<u8> }
 }
 
@@ -591,12 +581,10 @@ pub struct CaravanasRider {
 /// The wagon of a player (CF-SHOP-3, CF-SHOP-4).
 @derive(Eq)
 pub struct CaravanasWagon {
-    pub corner: Option<u8>
-    pub level: u8
+    pub corner: u8
     pub strength: u8
     pub load: Vec<CaravanasOrder>
     pub hosts: Vec<u8>
-    pub joined: Vec<CaravanasOrder>
 }
 
 /// Goods that one workshop sends to another (CF-SHOP-2).
@@ -656,82 +644,99 @@ pub struct VoyagesBanners { pub by: [Option<u8>; 4] }
 /// What Murallas adds to the state.
 @derive(Eq)
 pub struct MurallasState {
-    pub levels: Vec<MurallasLevels>
+    pub quarters: MurallasQuarters
     pub landmarks: MurallasLandmarks
     pub walls: Vec<u8>
     pub ruins: Vec<u8>
     pub banners: Vec<MurallasBanner>
     pub raid: MurallasRaid
     pub laurels: Vec<u8>
-    pub deck: MurallasActionCounts
-    pub played: MurallasActionCounts
-    pub hands: Vec<MurallasActionCounts>
-    pub safe: Vec<u8>
+    pub board: MurallasBoard
+    pub proclaimed: MurallasCardCounts
     pub turn: MurallasTurn
 }
 
-/// The levels of one player (R-BRANCH-1). Indexed by `MurallasBranch.index()`.
-@derive(Copy, Eq)
-pub struct MurallasLevels { pub by: [u8; 3] }
+/// The cities with each quarter, ascending, also those in ruins (R-QUART-1, R-RUIN-2). Indexed by `MurallasQuarter.index()`.
+@derive(Eq)
+pub struct MurallasQuarters { pub by: [Vec<u8>; 3] }
 
-/// The landmark of each branch, or null while nobody has reached level 3 (R-MARK-1). Indexed by `MurallasBranch.index()`.
+/// The city of each landmark, or null while nobody has built it (R-MARK-1). Indexed by `MurallasQuarter.index()`.
 @derive(Copy, Eq)
-pub struct MurallasLandmarks { pub by: [Option<MurallasLandmark>; 3] }
-
-/// Who holds a landmark, and where it stands (R-MARK-3).
-@derive(Copy, Eq)
-pub struct MurallasLandmark {
-    pub seat: u8
-    pub corner: u8
-}
+pub struct MurallasLandmarks { pub by: [Option<u8>; 3] }
 
 /// A banner on the board (R-BAN-1).
 @derive(Copy, Eq)
 pub struct MurallasBanner {
-    pub corner: u8
+    pub hex: u8
     pub seat: u8
     pub rank: u8
-    pub ready: bool
-    pub today: MurallasToday
 }
 
-/// What a banner did in this turn (R-BAN-3, R-BAN-4).
+/// The raid, in the state (R-RAID-1).
 @derive(Copy, Eq)
-pub enum MurallasToday {
-    Idle
-    Rallied
-    Acted
+pub struct MurallasRaid {
+    pub campaign: u8
+    pub day: u8
+    pub attacks: u8
+    pub target: Option<u8>
+    pub ambushed: bool
+    pub scouted: bool
 }
 
-/// Every MurallasToday, in the order of the contract.
-pub const MURALLAS_TODAY_ALL: [MurallasToday; 3] = [.Idle, .Rallied, .Acted]
+/// The three open edicts, one of each kind (R-EDICT-1). Indexed by `MurallasQuarter.index()`.
+@derive(Copy, Eq)
+pub struct MurallasBoard { pub by: [MurallasCard; 3] }
 
-pub fn MurallasToday.index(v: MurallasToday) -> u8 {
+/// Kind of edict, in the order of contracts/murallas.md section 8: four of `works`, four of `fair`, four of `watch`.
+@derive(Copy, Eq)
+pub enum MurallasCard {
+    RoadCrew
+    Masons
+    GoodSeam
+    FullKilns
+    MarketDay
+    Toll
+    TownFeast
+    Caravan
+    AlarmBell
+    Levy
+    Ambush
+    Scouts
+}
+
+/// Every MurallasCard, in the order of the contract.
+pub const MURALLAS_CARD_ALL: [MurallasCard; 12] = [.RoadCrew, .Masons, .GoodSeam, .FullKilns, .MarketDay, .Toll, .TownFeast, .Caravan, .AlarmBell, .Levy, .Ambush, .Scouts]
+
+pub fn MurallasCard.index(v: MurallasCard) -> u8 {
     match v {
-        .Idle => 0
-        .Rallied => 1
-        .Acted => 2
+        .RoadCrew => 0
+        .Masons => 1
+        .GoodSeam => 2
+        .FullKilns => 3
+        .MarketDay => 4
+        .Toll => 5
+        .TownFeast => 6
+        .Caravan => 7
+        .AlarmBell => 8
+        .Levy => 9
+        .Ambush => 10
+        .Scouts => 11
     }
 }
 
-/// The raid (R-RAID-1).
+/// Copies of each edict. Indexed by `MurallasCard.index()`.
 @derive(Copy, Eq)
-pub struct MurallasRaid {
-    pub day: u8
-    pub attacks: u32
-}
-
-/// Number of action cards of each kind (R-DECK-1). Indexed by `MurallasActionCard.index()`.
-@derive(Copy, Eq)
-pub struct MurallasActionCounts { pub by: [u8; 15] }
+pub struct MurallasCardCounts { pub by: [u8; 12] }
 
 /// What holds for the rest of the turn (O-MVIEW-1).
-@derive(Copy, Eq)
+@derive(Eq)
 pub struct MurallasTurn {
-    pub actions_played: u8
-    pub free_rally_used: bool
+    pub worked: Vec<u8>
+    pub proclaimed: bool
     pub road_crew: bool
+    pub masons: bool
     pub market_day: bool
+    pub free_marches: u8
 }
 
 /// A typed error, only for the seat that made the move.
@@ -875,7 +880,7 @@ pub enum CaravanasMove {
     TakeGift { resource: Resource }
     GrowRoad { edge: u8 }
     GrowSettlement { corner: u8 }
-    BanishRobber
+    CallSettlers
     AskFavour { resource: Resource }
     Sell { resource: Resource }
     Buy { resource: Resource }
@@ -886,7 +891,6 @@ pub enum CaravanasMove {
     Ride { origin: u8, target: u8 }
     LoadOrder { order: CaravanasOrder }
     Drive { edge: u8 }
-    RaiseWagon
     Pave { edge: u8 }
     BuyWithCoins { resource: Resource }
 }
@@ -921,63 +925,20 @@ pub enum VoyagesGoods {
     Crate { resource: Resource }
 }
 
-/// Every move that Murallas adds.
+/// A move that only Murallas has (contracts/murallas.md section 11).
 @derive(Copy, Eq)
 pub enum MurallasMove {
-    Improve { branch: MurallasBranch, site: Option<u8> }
+    Make { corner: u8, good: Good }
+    OpenQuarter { corner: u8, quarter: MurallasQuarter }
+    BuildLandmark { corner: u8, quarter: MurallasQuarter }
     BuildWall { corner: u8 }
     Repair { corner: u8 }
-    Recruit { corner: u8 }
-    Promote { corner: u8 }
-    Rally { corner: u8 }
+    Recruit { hex: u8 }
     March { origin: u8, to: u8 }
-    ChaseRobber { corner: u8 }
-    YieldCity { corner: u8 }
-    Retreat { corner: u8 }
-    PlayAction { action: MurallasAction }
-    SellAction { card: MurallasActionCard }
+    Proclaim { edict: MurallasEdict }
 }
 
-/// A line of city improvement, paid with `tile`, `ale` and `steel` in this order (contracts/murallas.md section 1).
-@derive(Copy, Eq)
-pub enum MurallasBranch {
-    Works
-    Fair
-    Watch
-}
-
-/// Every MurallasBranch, in the order of the contract.
-pub const MURALLAS_BRANCH_ALL: [MurallasBranch; 3] = [.Works, .Fair, .Watch]
-
-pub fn MurallasBranch.index(v: MurallasBranch) -> u8 {
-    match v {
-        .Works => 0
-        .Fair => 1
-        .Watch => 2
-    }
-}
-
-/// An action card that is played, told apart by its code, with its targets (contracts/murallas.md section 9).
-@derive(Copy, Eq)
-pub enum MurallasAction {
-    RoadCrew
-    Masons { corner: u8 }
-    GoodSeam { hex: u8 }
-    NewRoute { origin: u8, to: u8 }
-    FullKilns
-    MarketDay
-    Toll
-    ForcedBarter { seat: u8, get: CardKind, give: CardKind }
-    TownFeast { cards: [Good; 2] }
-    Caravan
-    AlarmBell
-    Levy { corner: u8 }
-    Ambush { corner: u8 }
-    Scouts { direction: MurallasWay }
-    SafeConduct
-}
-
-/// A good of Murallas: the second kind of card, which cities yield (R-GOOD-1).
+/// A good of Murallas: the second kind of card, which workshops make (R-SHOP-1).
 @derive(Copy, Eq)
 pub enum Good {
     Tile
@@ -996,7 +957,43 @@ pub fn Good.index(v: Good) -> u8 {
     }
 }
 
-/// Where `scouts` send the raid (R-CARD-14): 2 days back or forward.
+/// Kind of quarter, of landmark and of edict, paid with `tile`, `ale` and `steel` in this order (contracts/murallas.md section 1).
+@derive(Copy, Eq)
+pub enum MurallasQuarter {
+    Works
+    Fair
+    Watch
+}
+
+/// Every MurallasQuarter, in the order of the contract.
+pub const MURALLAS_QUARTER_ALL: [MurallasQuarter; 3] = [.Works, .Fair, .Watch]
+
+pub fn MurallasQuarter.index(v: MurallasQuarter) -> u8 {
+    match v {
+        .Works => 0
+        .Fair => 1
+        .Watch => 2
+    }
+}
+
+/// An edict with everything it needs (R-EDICT-2).
+@derive(Copy, Eq)
+pub enum MurallasEdict {
+    RoadCrew
+    Masons
+    GoodSeam { hex: u8 }
+    FullKilns
+    MarketDay
+    Toll
+    TownFeast { cards: [Good; 2] }
+    Caravan
+    AlarmBell
+    Levy { hex: u8 }
+    Ambush
+    Scouts { way: MurallasWay, days: u8 }
+}
+
+/// Which way `scouts` move the raid (R-CARD-12).
 @derive(Copy, Eq)
 pub enum MurallasWay {
     Back
@@ -1010,49 +1007,6 @@ pub fn MurallasWay.index(v: MurallasWay) -> u8 {
     match v {
         .Back => 0
         .Forward => 1
-    }
-}
-
-/// Kind of action card, in the order of the decks (contracts/murallas.md section 9): the first five are of `works`, the next five of `fair`, the last five of `watch`.
-@derive(Copy, Eq)
-pub enum MurallasActionCard {
-    RoadCrew
-    Masons
-    GoodSeam
-    NewRoute
-    FullKilns
-    MarketDay
-    Toll
-    ForcedBarter
-    TownFeast
-    Caravan
-    AlarmBell
-    Levy
-    Ambush
-    Scouts
-    SafeConduct
-}
-
-/// Every MurallasActionCard, in the order of the contract.
-pub const MURALLAS_ACTION_CARD_ALL: [MurallasActionCard; 15] = [.RoadCrew, .Masons, .GoodSeam, .NewRoute, .FullKilns, .MarketDay, .Toll, .ForcedBarter, .TownFeast, .Caravan, .AlarmBell, .Levy, .Ambush, .Scouts, .SafeConduct]
-
-pub fn MurallasActionCard.index(v: MurallasActionCard) -> u8 {
-    match v {
-        .RoadCrew => 0
-        .Masons => 1
-        .GoodSeam => 2
-        .NewRoute => 3
-        .FullKilns => 4
-        .MarketDay => 5
-        .Toll => 6
-        .ForcedBarter => 7
-        .TownFeast => 8
-        .Caravan => 9
-        .AlarmBell => 10
-        .Levy => 11
-        .Ambush => 12
-        .Scouts => 13
-        .SafeConduct => 14
     }
 }
 
@@ -1075,7 +1029,6 @@ pub enum Delivery {
 pub enum SecretEvent {
     TheftSeen { thief: u8, victim: u8, resource: CardKind }
     DevelopmentBoughtSeen { seat: u8, card: DevelopmentCard }
-    ExpansionSecret { event: ExpansionSecret }
 }
 
 /// Every event that a player may receive: the public ones, plus the `_seen` variants about their own cards.
@@ -1092,7 +1045,7 @@ pub struct Gain {
     pub cards: ResourceCounts
 }
 
-/// A kind of card the supply could not pay in full (R-PROD-5, R-PROD-6, R-GOOD-2).
+/// A kind of card the supply could not pay in full (R-PROD-5, R-PROD-6).
 @derive(Copy, Eq)
 pub struct Shortage {
     pub resource: CardKind
@@ -1210,7 +1163,7 @@ pub enum MareasEvent {
 pub enum CaravanasEvent {
     ChronicleDrawn { event: Option<ChronicleEvent>, shuffled: bool }
     CardsGranted { gains: Vec<Gain> }
-    RobberBanished { seat: Option<u8>, origin: u8, hex: u8 }
+    SettlersCalled { seat: u8 }
     GiftTaken { seat: u8, resource: Resource, source: CaravanasGiftSource }
     FavoursGained { seat: u8, count: u8 }
     SettlersRoad { seat: u8, edge: u8 }
@@ -1224,17 +1177,16 @@ pub enum CaravanasEvent {
     KeeperChanged { previous: Option<u8>, holder: u8 }
     BidPlaced { seat: u8 }
     BidsOpened { counts: Vec<u8>, guide: Option<u8>, paid: ResourceCounts }
-    CaravanLed { seat: u8, edge: u8, corner: u8, lantern: Option<u8> }
-    CaravanCamped { corner: u8, lanterns: Vec<CaravanasSeatCount> }
-    RaiderLanded { hex: u8, raiders: u8, beacon: Option<u8>, lost: Vec<Gain> }
+    CaravanLed { seat: u8, edge: u8, corner: u8, lanterns: u8 }
+    CaravanCamped { seat: u8, corner: u8 }
+    ShipCame { hex: u8, bundles: u8, wrecked: bool, beacon: Option<u8>, gains: Vec<Gain> }
     RiderRecruited { seat: u8, edge: u8 }
     RiderRode { seat: u8, origin: u8, target: u8 }
-    RaiderDriven { seat: u8, hex: u8, raiders: u8, resource: Option<Resource>, beacon: bool }
+    CargoTaken { seat: u8, hex: u8, bundles: u8, resource: Option<Resource>, beacon: bool }
     OrderLoaded { seat: u8, order: CaravanasOrder, opened: Option<CaravanasOrder>, shuffled: bool }
     WagonDrove { seat: u8, edge: u8, corner: u8 }
-    OrderDelivered { seat: u8, order: CaravanasOrder, coins: u8, joined: bool, hosts: Vec<u8> }
-    WagonRaised { seat: u8, level: u8 }
-    RoadPaved { seat: u8, edge: u8 }
+    OrderDelivered { seat: u8, order: CaravanasOrder, coins: u8, hosts: Vec<u8> }
+    RoadPaved { seat: u8, edge: u8, workshop: Option<u8>, closed: bool }
 }
 
 /// What a card from the supply was taken for.
@@ -1346,60 +1298,27 @@ pub fn VoyagesMission.index(v: VoyagesMission) -> u8 {
     }
 }
 
-/// Every event of Murallas that everyone may see.
-@derive(Eq)
+/// Something that only Murallas has happened (contracts/engine.md).
+@derive(Copy, Eq)
 pub enum MurallasEvent {
-    EventRolled { seat: u8, face: MurallasFace }
-    RaidMoved { origin: u8, day: u8 }
-    RaidAttacked { strength: u8, shares: Vec<u8>, held: bool }
-    LaurelWon { seat: u8 }
-    CardsTaken { seat: u8, cards: ResourceCounts }
-    WallLost { seat: u8, corner: u8 }
-    CityRuined { seat: u8, corner: u8 }
-    BannerMustered { seat: u8, corner: u8 }
-    ActionDrawnHidden { seat: u8, branch: MurallasBranch }
-    ActionSoldHidden { seat: u8, branch: MurallasBranch }
-    ActionPlayed { seat: u8, action: MurallasAction }
-    BranchRaised { seat: u8, branch: MurallasBranch, level: u8 }
-    LandmarkTaken { seat: u8, branch: MurallasBranch, corner: u8, previous: Option<u8> }
+    GoodMade { seat: u8, corner: u8, good: Good }
+    QuarterOpened { seat: u8, corner: u8, quarter: MurallasQuarter }
+    LandmarkBuilt { seat: u8, corner: u8, quarter: MurallasQuarter }
     WallBuilt { seat: u8, corner: u8 }
     CityRepaired { seat: u8, corner: u8 }
-    BannerRecruited { seat: u8, corner: u8 }
-    BannerPromoted { seat: u8, corner: u8, rank: u8 }
-    BannerRallied { seat: u8, corner: u8 }
+    BannerRecruited { seat: u8, hex: u8, rank: u8 }
     BannerMarched { seat: u8, origin: u8, to: u8 }
-    BannerDisplaced { seat: u8, corner: u8 }
-    BannerRetreated { seat: u8, origin: u8, to: u8 }
-    BannerDismissed { seat: u8, corner: u8 }
-    RobberChased { seat: u8, corner: u8 }
-    Bartered { seat: u8, victim: u8, get: CardKind, give: CardKind, count: u8 }
-    BannerAmbushed { seat: u8, corner: u8, rank: u8 }
-    RoadMoved { seat: u8, origin: u8, to: u8 }
-}
-
-/// Face of the event die, in the order drawn (R-EVENT-1, O-MRAND-2).
-@derive(Copy, Eq)
-pub enum MurallasFace {
-    March
-    ForcedMarch
-    Muster
-    Works
-    Fair
-    Watch
-}
-
-/// Every MurallasFace, in the order of the contract.
-pub const MURALLAS_FACE_ALL: [MurallasFace; 6] = [.March, .ForcedMarch, .Muster, .Works, .Fair, .Watch]
-
-pub fn MurallasFace.index(v: MurallasFace) -> u8 {
-    match v {
-        .March => 0
-        .ForcedMarch => 1
-        .Muster => 2
-        .Works => 3
-        .Fair => 4
-        .Watch => 5
-    }
+    BannerRose { seat: u8, hex: u8, rank: u8 }
+    BannerLost { seat: u8, hex: u8 }
+    EdictProclaimed { seat: u8, edict: MurallasEdict }
+    EdictOpened { card: MurallasCard }
+    CardsTaken { seat: u8, cards: ResourceCounts }
+    RaidMoved { origin: u8, day: u8 }
+    RaidAttacked { seat: u8, corner: u8, strength: u8, defence: u32, held: bool }
+    LaurelWon { seat: u8 }
+    CityRuined { seat: u8, corner: u8 }
+    CampaignStarted { campaign: u8, target: Option<u8> }
+    RaidEnded { points_to_win: u8 }
 }
 
 /// Final score of one player (R-WIN-6, O-VIEW-7).
@@ -1408,19 +1327,6 @@ pub struct PlayerResult {
     pub seat: u8
     pub victory_point_cards: u8
     pub points: u32
-}
-
-/// An event of an expansion that names something hidden.
-@derive(Copy, Eq)
-pub enum ExpansionSecret {
-    Murallas { event: MurallasSecret }
-}
-
-/// Every event of Murallas for one seat only.
-@derive(Copy, Eq)
-pub enum MurallasSecret {
-    ActionDrawn { seat: u8, card: MurallasActionCard }
-    ActionSold { seat: u8, card: MurallasActionCard }
 }
 
 /// Every event that a spectator may receive.
@@ -1500,13 +1406,6 @@ pub struct OwnCards {
     pub development: DevelopmentCounts
     pub development_new: DevelopmentCounts
     pub points: u32
-    pub expansion: Option<ExpansionOwn> = .None
-}
-
-/// What an expansion shows to one player only.
-@derive(Copy, Eq)
-pub enum ExpansionOwn {
-    Murallas { actions: MurallasActionCounts }
 }
 
 /// Everything that everyone may see.
@@ -1608,7 +1507,6 @@ pub enum ExpansionViewPhase {
     Mareas { phase: MareasPhase }
     Caravanas { phase: CaravanasViewPhase }
     Voyages { phase: VoyagesPhase }
-    Murallas { phase: MurallasPhase }
 }
 
 /// What a game of Caravanas waits for, as everyone sees it.
@@ -1651,39 +1549,38 @@ pub enum CaravanasViewTable {
     Fair { coins: Vec<u32>, charters: Vec<u8>, prices: ResourceCounts, hex: u8, deals: u8 }
     RiverMills { mills: Vec<u8>, keeper: Option<u8> }
     Lanterns { caravan: u8, lanterns: Vec<u32>, guide: Option<u8> }
-    CoastFires { raiders: Vec<u8>, beacons: Vec<Option<u8>>, riders: Vec<CaravanasRider> }
+    CoastFires { bundles: Vec<u8>, beacons: Vec<Option<u8>>, riders: Vec<CaravanasRider> }
     Workshops { coins: Vec<u32>, wagons: Vec<CaravanasWagon>, open: Vec<CaravanasOrder>, closed: u8, paved: Vec<u8> }
 }
 
-/// What Murallas shows to everyone (O-MVIEW-1).
+/// What everyone sees of Murallas (O-MVIEW-1).
 @derive(Eq)
 pub struct MurallasView {
-    pub levels: Vec<MurallasLevels>
+    pub quarters: MurallasQuarters
     pub landmarks: MurallasLandmarks
     pub walls: Vec<u8>
     pub ruins: Vec<u8>
     pub banners: Vec<MurallasBanner>
     pub raid: MurallasRaidView
     pub laurels: Vec<u8>
-    pub deck_left: MurallasBranchCounts
-    pub played: MurallasActionCounts
-    pub held: Vec<MurallasBranchCounts>
-    pub safe: Vec<u8>
+    pub board: MurallasBoard
+    pub proclaimed: MurallasCardCounts
     pub turn: MurallasTurn
+    pub points_to_win: u8
 }
 
-/// The raid as everyone sees it, with what follows from the board, so that no screen repeats the rules.
-@derive(Eq)
-pub struct MurallasRaidView {
-    pub day: u8
-    pub attacks: u32
-    pub strength: u8
-    pub shares: Vec<u8>
-}
-
-/// A number of action cards of each branch. Indexed by `MurallasBranch.index()`.
+/// The raid, with what an attack would find now, so that no screen repeats the rules.
 @derive(Copy, Eq)
-pub struct MurallasBranchCounts { pub by: [u8; 3] }
+pub struct MurallasRaidView {
+    pub campaign: u8
+    pub day: u8
+    pub attacks: u8
+    pub target: Option<u8>
+    pub ambushed: bool
+    pub scouted: bool
+    pub strength: u8
+    pub defence: Option<u32>
+}
 
 /// Input of engine_legal.
 @derive(Eq)

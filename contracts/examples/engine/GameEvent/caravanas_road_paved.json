@@ -1,1 +1,7 @@
-{"type": "expansion", "event": {"type": "caravanas", "event": {"type": "road_paved", "seat": 1, "edge": 18}}}
+{
+  "type": "expansion",
+  "event": {
+    "type": "caravanas",
+    "event": {"type": "road_paved", "seat": 1, "edge": 21, "workshop": 2, "closed": false}
+  }
+}

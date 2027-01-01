@@ -107,12 +107,12 @@ pub fn CaravanasVariants.read(mut r: Reader) -> CaravanasVariants fails { Bad } 
     let o = r.open()?
     r.field(mut o, "chronicles")?
     let v_chronicles = r.boolean()?
-    r.field(mut o, "gentle_robber")?
-    let v_gentle_robber = r.boolean()?
+    r.field(mut o, "truce")?
+    let v_truce = r.boolean()?
     r.field(mut o, "harbour_guild")?
     let v_harbour_guild = r.boolean()?
     r.close(o)?
-    CaravanasVariants { chronicles: v_chronicles, gentle_robber: v_gentle_robber, harbour_guild: v_harbour_guild }
+    CaravanasVariants { chronicles: v_chronicles, truce: v_truce, harbour_guild: v_harbour_guild }
 }
 
 pub fn VoyagesScenario.read(mut r: Reader) -> VoyagesScenario fails { Bad } {
@@ -628,7 +628,6 @@ pub fn Turn.read(mut r: Reader) -> Turn fails { Bad } {
 pub fn RobberCause.read(mut r: Reader) -> RobberCause fails { Bad } {
     if r.word("seven") { return .Seven }
     if r.word("knight") { return .Knight }
-    if r.word("chase") { return .Chase }
     fail Bad {}
 }
 
@@ -755,12 +754,6 @@ pub fn ExpansionPhase.read(mut r: Reader) -> ExpansionPhase fails { Bad } {
         let v_phase = VoyagesPhase.read(mut r)?
         r.close(o)?
         return .Voyages { phase: v_phase }
-    }
-    if r.word("murallas") {
-        r.field(mut o, "phase")?
-        let v_phase = MurallasPhase.read(mut r)?
-        r.close(o)?
-        return .Murallas { phase: v_phase }
     }
     fail Bad {}
 }
@@ -958,55 +951,6 @@ pub fn VoyagesSailing.read(mut r: Reader) -> VoyagesSailing fails { Bad } {
     let v_stopped = r.boolean()?
     r.close(o)?
     VoyagesSailing { movement: v_movement, fair_wind: v_fair_wind, chased: v_chased, stopped: v_stopped }
-}
-
-pub fn MurallasPhase.read(mut r: Reader) -> MurallasPhase fails { Bad } {
-    let o = r.open()?
-    r.field(mut o, "type")?
-    if r.word("sack") {
-        r.field(mut o, "dice")?
-        r.byte('[')?
-        let v_dice_item = r.count(1, 6)?.to_u8()
-        let v_dice = [v_dice_item; 2]
-        for v_dice_i in 1..2u64 {
-            r.byte(',')?
-            let v_dice_item = r.count(1, 6)?.to_u8()
-            v_dice[v_dice_i] = v_dice_item
-        }
-        r.byte(']')?
-        r.field(mut o, "pending")?
-        let v_pending: Vec<u8> = []
-        r.byte('[')?
-        while r.item(v_pending.len(), 6)? {
-            let v_pending_item = r.count(0, 5)?.to_u8()
-            v_pending.push(v_pending_item)
-        }
-        if v_pending.len() < 1 { fail Bad {} }
-        pattern_unique(v_pending, mut r)
-        r.close(o)?
-        return .Sack { dice: v_dice, pending: v_pending }
-    }
-    if r.word("retreat") {
-        r.field(mut o, "dice")?
-        r.byte('[')?
-        let v_dice_item = r.count(1, 6)?.to_u8()
-        let v_dice = [v_dice_item; 2]
-        for v_dice_i in 1..2u64 {
-            r.byte(',')?
-            let v_dice_item = r.count(1, 6)?.to_u8()
-            v_dice[v_dice_i] = v_dice_item
-        }
-        r.byte(']')?
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "rank")?
-        let v_rank = r.count(1, 3)?.to_u8()
-        r.field(mut o, "origin")?
-        let v_origin = r.count(0, 253)?.to_u8()
-        r.close(o)?
-        return .Retreat { dice: v_dice, seat: v_seat, rank: v_rank, origin: v_origin }
-    }
-    fail Bad {}
 }
 
 pub fn ExpansionState.read(mut r: Reader) -> ExpansionState fails { Bad } {
@@ -1244,7 +1188,7 @@ pub fn ChronicleEvent.read(mut r: Reader) -> ChronicleEvent fails { Bad } {
     if r.word("fair_wind") { return .FairWind }
     if r.word("soft_rain") { return .SoftRain }
     if r.word("road_crew") { return .RoadCrew }
-    if r.word("amnesty") { return .Amnesty }
+    if r.word("pilgrims") { return .Pilgrims }
     if r.word("deep_vein") { return .DeepVein }
     if r.word("merchantmen") { return .Merchantmen }
     if r.word("open_hand") { return .OpenHand }
@@ -1335,14 +1279,14 @@ pub fn CaravanasTable.read(mut r: Reader) -> CaravanasTable fails { Bad } {
         return .Lanterns { caravan: v_caravan, lanterns: v_lanterns, guide: v_guide }
     }
     if r.word("coast_fires") {
-        r.field(mut o, "raiders")?
-        let v_raiders: Vec<u8> = []
+        r.field(mut o, "bundles")?
+        let v_bundles: Vec<u8> = []
         r.byte('[')?
-        while r.item(v_raiders.len(), 30)? {
-            let v_raiders_item = r.count(0, 2)?.to_u8()
-            v_raiders.push(v_raiders_item)
+        while r.item(v_bundles.len(), 30)? {
+            let v_bundles_item = r.count(0, 2)?.to_u8()
+            v_bundles.push(v_bundles_item)
         }
-        if v_raiders.len() < 19 { fail Bad {} }
+        if v_bundles.len() < 19 { fail Bad {} }
         r.field(mut o, "beacons")?
         let v_beacons: Vec<Option<u8>> = []
         r.byte('[')?
@@ -1363,7 +1307,7 @@ pub fn CaravanasTable.read(mut r: Reader) -> CaravanasTable fails { Bad } {
             v_riders.push(v_riders_item)
         }
         r.close(o)?
-        return .CoastFires { raiders: v_raiders, beacons: v_beacons, riders: v_riders }
+        return .CoastFires { bundles: v_bundles, beacons: v_beacons, riders: v_riders }
     }
     if r.word("workshops") {
         r.field(mut o, "coins")?
@@ -1441,15 +1385,9 @@ pub fn CaravanasRider.read(mut r: Reader) -> CaravanasRider fails { Bad } {
 pub fn CaravanasWagon.read(mut r: Reader) -> CaravanasWagon fails { Bad } {
     let o = r.open()?
     r.field(mut o, "corner")?
-    let v_corner: Option<u8> = .None
-    if !r.null() {
-        let v_corner_some = r.count(0, 253)?.to_u8()
-        v_corner = .Some(v_corner_some)
-    }
-    r.field(mut o, "level")?
-    let v_level = r.count(1, 3)?.to_u8()
+    let v_corner = r.count(0, 253)?.to_u8()
     r.field(mut o, "strength")?
-    let v_strength = r.count(0, 10)?.to_u8()
+    let v_strength = r.count(0, 8)?.to_u8()
     r.field(mut o, "load")?
     let v_load: Vec<CaravanasOrder> = []
     r.byte('[')?
@@ -1465,15 +1403,8 @@ pub fn CaravanasWagon.read(mut r: Reader) -> CaravanasWagon fails { Bad } {
         v_hosts.push(v_hosts_item)
     }
     pattern_unique(v_hosts, mut r)
-    r.field(mut o, "joined")?
-    let v_joined: Vec<CaravanasOrder> = []
-    r.byte('[')?
-    while r.item(v_joined.len(), 15)? {
-        let v_joined_item = CaravanasOrder.read(mut r)?
-        v_joined.push(v_joined_item)
-    }
     r.close(o)?
-    CaravanasWagon { corner: v_corner, level: v_level, strength: v_strength, load: v_load, hosts: v_hosts, joined: v_joined }
+    CaravanasWagon { corner: v_corner, strength: v_strength, load: v_load, hosts: v_hosts }
 }
 
 pub fn CaravanasOrder.read(mut r: Reader) -> CaravanasOrder fails { Bad } {
@@ -1641,14 +1572,8 @@ pub fn MurallasState.read(mut r: Reader) -> MurallasState fails { Bad } {
 }
 
 priv fn murallas_state_rest(mut r: Reader, mut o: Object) -> MurallasState fails { Bad } {
-    r.field(mut o, "levels")?
-    let v_levels: Vec<MurallasLevels> = []
-    r.byte('[')?
-    while r.item(v_levels.len(), 6)? {
-        let v_levels_item = MurallasLevels.read(mut r)?
-        v_levels.push(v_levels_item)
-    }
-    if v_levels.len() < 3 { fail Bad {} }
+    r.field(mut o, "quarters")?
+    let v_quarters = MurallasQuarters.read(mut r)?
     r.field(mut o, "landmarks")?
     let v_landmarks = MurallasLandmarks.read(mut r)?
     r.field(mut o, "walls")?
@@ -1670,7 +1595,7 @@ priv fn murallas_state_rest(mut r: Reader, mut o: Object) -> MurallasState fails
     r.field(mut o, "banners")?
     let v_banners: Vec<MurallasBanner> = []
     r.byte('[')?
-    while r.item(v_banners.len(), 24)? {
+    while r.item(v_banners.len(), 18)? {
         let v_banners_item = MurallasBanner.read(mut r)?
         v_banners.push(v_banners_item)
     }
@@ -1680,163 +1605,188 @@ priv fn murallas_state_rest(mut r: Reader, mut o: Object) -> MurallasState fails
     let v_laurels: Vec<u8> = []
     r.byte('[')?
     while r.item(v_laurels.len(), 6)? {
-        let v_laurels_item = r.count(0, 3)?.to_u8()
+        let v_laurels_item = r.count(0, 9)?.to_u8()
         v_laurels.push(v_laurels_item)
     }
     if v_laurels.len() < 3 { fail Bad {} }
-    r.field(mut o, "deck")?
-    let v_deck = MurallasActionCounts.read(mut r)?
-    r.field(mut o, "played")?
-    let v_played = MurallasActionCounts.read(mut r)?
-    r.field(mut o, "hands")?
-    let v_hands: Vec<MurallasActionCounts> = []
-    r.byte('[')?
-    while r.item(v_hands.len(), 6)? {
-        let v_hands_item = MurallasActionCounts.read(mut r)?
-        v_hands.push(v_hands_item)
-    }
-    if v_hands.len() < 3 { fail Bad {} }
-    r.field(mut o, "safe")?
-    let v_safe: Vec<u8> = []
-    r.byte('[')?
-    while r.item(v_safe.len(), 6)? {
-        let v_safe_item = r.count(0, 5)?.to_u8()
-        v_safe.push(v_safe_item)
-    }
-    pattern_unique(v_safe, mut r)
+    r.field(mut o, "board")?
+    let v_board = MurallasBoard.read(mut r)?
+    r.field(mut o, "proclaimed")?
+    let v_proclaimed = MurallasCardCounts.read(mut r)?
     r.field(mut o, "turn")?
     let v_turn = MurallasTurn.read(mut r)?
     r.close(o)?
-    MurallasState { levels: v_levels, landmarks: v_landmarks, walls: v_walls, ruins: v_ruins, banners: v_banners, raid: v_raid, laurels: v_laurels, deck: v_deck, played: v_played, hands: v_hands, safe: v_safe, turn: v_turn }
+    MurallasState { quarters: v_quarters, landmarks: v_landmarks, walls: v_walls, ruins: v_ruins, banners: v_banners, raid: v_raid, laurels: v_laurels, board: v_board, proclaimed: v_proclaimed, turn: v_turn }
 }
 
-pub fn MurallasLevels.read(mut r: Reader) -> MurallasLevels fails { Bad } {
+pub fn MurallasQuarters.read(mut r: Reader) -> MurallasQuarters fails { Bad } {
     let o = r.open()?
     r.field(mut o, "works")?
-    let v_works = r.count(0, 4)?.to_u8()
+    let v_works: Vec<u8> = []
+    r.byte('[')?
+    while r.item(v_works.len(), 24)? {
+        let v_works_item = r.count(0, 253)?.to_u8()
+        v_works.push(v_works_item)
+    }
+    pattern_unique(v_works, mut r)
     r.field(mut o, "fair")?
-    let v_fair = r.count(0, 4)?.to_u8()
+    let v_fair: Vec<u8> = []
+    r.byte('[')?
+    while r.item(v_fair.len(), 24)? {
+        let v_fair_item = r.count(0, 253)?.to_u8()
+        v_fair.push(v_fair_item)
+    }
+    pattern_unique(v_fair, mut r)
     r.field(mut o, "watch")?
-    let v_watch = r.count(0, 4)?.to_u8()
+    let v_watch: Vec<u8> = []
+    r.byte('[')?
+    while r.item(v_watch.len(), 24)? {
+        let v_watch_item = r.count(0, 253)?.to_u8()
+        v_watch.push(v_watch_item)
+    }
+    pattern_unique(v_watch, mut r)
     r.close(o)?
-    MurallasLevels { by: [v_works, v_fair, v_watch] }
+    MurallasQuarters { by: [v_works, v_fair, v_watch] }
 }
 
 pub fn MurallasLandmarks.read(mut r: Reader) -> MurallasLandmarks fails { Bad } {
     let o = r.open()?
     r.field(mut o, "works")?
-    let v_works: Option<MurallasLandmark> = .None
+    let v_works: Option<u8> = .None
     if !r.null() {
-        let v_works_some = MurallasLandmark.read(mut r)?
+        let v_works_some = r.count(0, 253)?.to_u8()
         v_works = .Some(v_works_some)
     }
     r.field(mut o, "fair")?
-    let v_fair: Option<MurallasLandmark> = .None
+    let v_fair: Option<u8> = .None
     if !r.null() {
-        let v_fair_some = MurallasLandmark.read(mut r)?
+        let v_fair_some = r.count(0, 253)?.to_u8()
         v_fair = .Some(v_fair_some)
     }
     r.field(mut o, "watch")?
-    let v_watch: Option<MurallasLandmark> = .None
+    let v_watch: Option<u8> = .None
     if !r.null() {
-        let v_watch_some = MurallasLandmark.read(mut r)?
+        let v_watch_some = r.count(0, 253)?.to_u8()
         v_watch = .Some(v_watch_some)
     }
     r.close(o)?
     MurallasLandmarks { by: [v_works, v_fair, v_watch] }
 }
 
-pub fn MurallasLandmark.read(mut r: Reader) -> MurallasLandmark fails { Bad } {
-    let o = r.open()?
-    r.field(mut o, "seat")?
-    let v_seat = r.count(0, 5)?.to_u8()
-    r.field(mut o, "corner")?
-    let v_corner = r.count(0, 253)?.to_u8()
-    r.close(o)?
-    MurallasLandmark { seat: v_seat, corner: v_corner }
-}
-
 pub fn MurallasBanner.read(mut r: Reader) -> MurallasBanner fails { Bad } {
     let o = r.open()?
-    r.field(mut o, "corner")?
-    let v_corner = r.count(0, 253)?.to_u8()
+    r.field(mut o, "hex")?
+    let v_hex = r.count(0, 99)?.to_u8()
     r.field(mut o, "seat")?
     let v_seat = r.count(0, 5)?.to_u8()
     r.field(mut o, "rank")?
     let v_rank = r.count(1, 3)?.to_u8()
-    r.field(mut o, "ready")?
-    let v_ready = r.boolean()?
-    r.field(mut o, "today")?
-    let v_today = MurallasToday.read(mut r)?
     r.close(o)?
-    MurallasBanner { corner: v_corner, seat: v_seat, rank: v_rank, ready: v_ready, today: v_today }
-}
-
-pub fn MurallasToday.read(mut r: Reader) -> MurallasToday fails { Bad } {
-    if r.word("idle") { return .Idle }
-    if r.word("rallied") { return .Rallied }
-    if r.word("acted") { return .Acted }
-    fail Bad {}
+    MurallasBanner { hex: v_hex, seat: v_seat, rank: v_rank }
 }
 
 pub fn MurallasRaid.read(mut r: Reader) -> MurallasRaid fails { Bad } {
     let o = r.open()?
+    r.field(mut o, "campaign")?
+    let v_campaign = r.count(1, 10)?.to_u8()
     r.field(mut o, "day")?
     let v_day = r.count(0, 5)?.to_u8()
     r.field(mut o, "attacks")?
-    let v_attacks = r.count(0, 1000000000)?
+    let v_attacks = r.count(0, 9)?.to_u8()
+    r.field(mut o, "target")?
+    let v_target: Option<u8> = .None
+    if !r.null() {
+        let v_target_some = r.count(0, 253)?.to_u8()
+        v_target = .Some(v_target_some)
+    }
+    r.field(mut o, "ambushed")?
+    let v_ambushed = r.boolean()?
+    r.field(mut o, "scouted")?
+    let v_scouted = r.boolean()?
     r.close(o)?
-    MurallasRaid { day: v_day, attacks: v_attacks }
+    MurallasRaid { campaign: v_campaign, day: v_day, attacks: v_attacks, target: v_target, ambushed: v_ambushed, scouted: v_scouted }
 }
 
-pub fn MurallasActionCounts.read(mut r: Reader) -> MurallasActionCounts fails { Bad } {
+pub fn MurallasBoard.read(mut r: Reader) -> MurallasBoard fails { Bad } {
+    let o = r.open()?
+    r.field(mut o, "works")?
+    let v_works = MurallasCard.read(mut r)?
+    r.field(mut o, "fair")?
+    let v_fair = MurallasCard.read(mut r)?
+    r.field(mut o, "watch")?
+    let v_watch = MurallasCard.read(mut r)?
+    r.close(o)?
+    MurallasBoard { by: [v_works, v_fair, v_watch] }
+}
+
+pub fn MurallasCard.read(mut r: Reader) -> MurallasCard fails { Bad } {
+    if r.word("road_crew") { return .RoadCrew }
+    if r.word("masons") { return .Masons }
+    if r.word("good_seam") { return .GoodSeam }
+    if r.word("full_kilns") { return .FullKilns }
+    if r.word("market_day") { return .MarketDay }
+    if r.word("toll") { return .Toll }
+    if r.word("town_feast") { return .TownFeast }
+    if r.word("caravan") { return .Caravan }
+    if r.word("alarm_bell") { return .AlarmBell }
+    if r.word("levy") { return .Levy }
+    if r.word("ambush") { return .Ambush }
+    if r.word("scouts") { return .Scouts }
+    fail Bad {}
+}
+
+pub fn MurallasCardCounts.read(mut r: Reader) -> MurallasCardCounts fails { Bad } {
     let o = r.open()?
     r.field(mut o, "road_crew")?
-    let v_road_crew = r.count(0, 4)?.to_u8()
+    let v_road_crew = r.count(0, 3)?.to_u8()
     r.field(mut o, "masons")?
-    let v_masons = r.count(0, 4)?.to_u8()
+    let v_masons = r.count(0, 3)?.to_u8()
     r.field(mut o, "good_seam")?
     let v_good_seam = r.count(0, 3)?.to_u8()
-    r.field(mut o, "new_route")?
-    let v_new_route = r.count(0, 2)?.to_u8()
     r.field(mut o, "full_kilns")?
     let v_full_kilns = r.count(0, 3)?.to_u8()
     r.field(mut o, "market_day")?
-    let v_market_day = r.count(0, 4)?.to_u8()
+    let v_market_day = r.count(0, 3)?.to_u8()
     r.field(mut o, "toll")?
     let v_toll = r.count(0, 3)?.to_u8()
-    r.field(mut o, "forced_barter")?
-    let v_forced_barter = r.count(0, 3)?.to_u8()
     r.field(mut o, "town_feast")?
     let v_town_feast = r.count(0, 3)?.to_u8()
     r.field(mut o, "caravan")?
     let v_caravan = r.count(0, 3)?.to_u8()
     r.field(mut o, "alarm_bell")?
-    let v_alarm_bell = r.count(0, 4)?.to_u8()
+    let v_alarm_bell = r.count(0, 3)?.to_u8()
     r.field(mut o, "levy")?
-    let v_levy = r.count(0, 4)?.to_u8()
+    let v_levy = r.count(0, 3)?.to_u8()
     r.field(mut o, "ambush")?
     let v_ambush = r.count(0, 3)?.to_u8()
     r.field(mut o, "scouts")?
     let v_scouts = r.count(0, 3)?.to_u8()
-    r.field(mut o, "safe_conduct")?
-    let v_safe_conduct = r.count(0, 2)?.to_u8()
     r.close(o)?
-    MurallasActionCounts { by: [v_road_crew, v_masons, v_good_seam, v_new_route, v_full_kilns, v_market_day, v_toll, v_forced_barter, v_town_feast, v_caravan, v_alarm_bell, v_levy, v_ambush, v_scouts, v_safe_conduct] }
+    MurallasCardCounts { by: [v_road_crew, v_masons, v_good_seam, v_full_kilns, v_market_day, v_toll, v_town_feast, v_caravan, v_alarm_bell, v_levy, v_ambush, v_scouts] }
 }
 
 pub fn MurallasTurn.read(mut r: Reader) -> MurallasTurn fails { Bad } {
     let o = r.open()?
-    r.field(mut o, "actions_played")?
-    let v_actions_played = r.count(0, 2)?.to_u8()
-    r.field(mut o, "free_rally_used")?
-    let v_free_rally_used = r.boolean()?
+    r.field(mut o, "worked")?
+    let v_worked: Vec<u8> = []
+    r.byte('[')?
+    while r.item(v_worked.len(), 24)? {
+        let v_worked_item = r.count(0, 253)?.to_u8()
+        v_worked.push(v_worked_item)
+    }
+    pattern_unique(v_worked, mut r)
+    r.field(mut o, "proclaimed")?
+    let v_proclaimed = r.boolean()?
     r.field(mut o, "road_crew")?
     let v_road_crew = r.boolean()?
+    r.field(mut o, "masons")?
+    let v_masons = r.boolean()?
     r.field(mut o, "market_day")?
     let v_market_day = r.boolean()?
+    r.field(mut o, "free_marches")?
+    let v_free_marches = r.count(0, 3)?.to_u8()
     r.close(o)?
-    MurallasTurn { actions_played: v_actions_played, free_rally_used: v_free_rally_used, road_crew: v_road_crew, market_day: v_market_day }
+    MurallasTurn { worked: v_worked, proclaimed: v_proclaimed, road_crew: v_road_crew, masons: v_masons, market_day: v_market_day, free_marches: v_free_marches }
 }
 
 pub fn EngineError.read(mut r: Reader) -> EngineError fails { Bad } {
@@ -2190,9 +2140,9 @@ pub fn CaravanasMove.read(mut r: Reader) -> CaravanasMove fails { Bad } {
         r.close(o)?
         return .GrowSettlement { corner: v_corner }
     }
-    if r.word("banish_robber") {
+    if r.word("call_settlers") {
         r.close(o)?
-        return .BanishRobber
+        return .CallSettlers
     }
     if r.word("ask_favour") {
         r.field(mut o, "resource")?
@@ -2253,10 +2203,6 @@ pub fn CaravanasMove.read(mut r: Reader) -> CaravanasMove fails { Bad } {
         let v_edge = r.count(0, 253)?.to_u8()
         r.close(o)?
         return .Drive { edge: v_edge }
-    }
-    if r.word("raise_wagon") {
-        r.close(o)?
-        return .RaiseWagon
     }
     if r.word("pave") {
         r.field(mut o, "edge")?
@@ -2436,17 +2382,29 @@ pub fn VoyagesGoods.read(mut r: Reader) -> VoyagesGoods fails { Bad } {
 pub fn MurallasMove.read(mut r: Reader) -> MurallasMove fails { Bad } {
     let o = r.open()?
     r.field(mut o, "type")?
-    if r.word("improve") {
-        r.field(mut o, "branch")?
-        let v_branch = MurallasBranch.read(mut r)?
-        r.field(mut o, "site")?
-        let v_site: Option<u8> = .None
-        if !r.null() {
-            let v_site_some = r.count(0, 253)?.to_u8()
-            v_site = .Some(v_site_some)
-        }
+    if r.word("make") {
+        r.field(mut o, "corner")?
+        let v_corner = r.count(0, 253)?.to_u8()
+        r.field(mut o, "good")?
+        let v_good = Good.read(mut r)?
         r.close(o)?
-        return .Improve { branch: v_branch, site: v_site }
+        return .Make { corner: v_corner, good: v_good }
+    }
+    if r.word("open_quarter") {
+        r.field(mut o, "corner")?
+        let v_corner = r.count(0, 253)?.to_u8()
+        r.field(mut o, "quarter")?
+        let v_quarter = MurallasQuarter.read(mut r)?
+        r.close(o)?
+        return .OpenQuarter { corner: v_corner, quarter: v_quarter }
+    }
+    if r.word("build_landmark") {
+        r.field(mut o, "corner")?
+        let v_corner = r.count(0, 253)?.to_u8()
+        r.field(mut o, "quarter")?
+        let v_quarter = MurallasQuarter.read(mut r)?
+        r.close(o)?
+        return .BuildLandmark { corner: v_corner, quarter: v_quarter }
     }
     if r.word("build_wall") {
         r.field(mut o, "corner")?
@@ -2461,72 +2419,43 @@ pub fn MurallasMove.read(mut r: Reader) -> MurallasMove fails { Bad } {
         return .Repair { corner: v_corner }
     }
     if r.word("recruit") {
-        r.field(mut o, "corner")?
-        let v_corner = r.count(0, 253)?.to_u8()
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
         r.close(o)?
-        return .Recruit { corner: v_corner }
-    }
-    if r.word("promote") {
-        r.field(mut o, "corner")?
-        let v_corner = r.count(0, 253)?.to_u8()
-        r.close(o)?
-        return .Promote { corner: v_corner }
-    }
-    if r.word("rally") {
-        r.field(mut o, "corner")?
-        let v_corner = r.count(0, 253)?.to_u8()
-        r.close(o)?
-        return .Rally { corner: v_corner }
+        return .Recruit { hex: v_hex }
     }
     if r.word("march") {
         r.field(mut o, "origin")?
-        let v_origin = r.count(0, 253)?.to_u8()
+        let v_origin = r.count(0, 99)?.to_u8()
         r.field(mut o, "to")?
-        let v_to = r.count(0, 253)?.to_u8()
+        let v_to = r.count(0, 99)?.to_u8()
         r.close(o)?
         return .March { origin: v_origin, to: v_to }
     }
-    if r.word("chase_robber") {
-        r.field(mut o, "corner")?
-        let v_corner = r.count(0, 253)?.to_u8()
+    if r.word("proclaim") {
+        r.field(mut o, "edict")?
+        let v_edict = MurallasEdict.read(mut r)?
         r.close(o)?
-        return .ChaseRobber { corner: v_corner }
-    }
-    if r.word("yield_city") {
-        r.field(mut o, "corner")?
-        let v_corner = r.count(0, 253)?.to_u8()
-        r.close(o)?
-        return .YieldCity { corner: v_corner }
-    }
-    if r.word("retreat") {
-        r.field(mut o, "corner")?
-        let v_corner = r.count(0, 253)?.to_u8()
-        r.close(o)?
-        return .Retreat { corner: v_corner }
-    }
-    if r.word("play_action") {
-        r.field(mut o, "action")?
-        let v_action = MurallasAction.read(mut r)?
-        r.close(o)?
-        return .PlayAction { action: v_action }
-    }
-    if r.word("sell_action") {
-        r.field(mut o, "card")?
-        let v_card = MurallasActionCard.read(mut r)?
-        r.close(o)?
-        return .SellAction { card: v_card }
+        return .Proclaim { edict: v_edict }
     }
     fail Bad {}
 }
 
-pub fn MurallasBranch.read(mut r: Reader) -> MurallasBranch fails { Bad } {
+pub fn Good.read(mut r: Reader) -> Good fails { Bad } {
+    if r.word("tile") { return .Tile }
+    if r.word("ale") { return .Ale }
+    if r.word("steel") { return .Steel }
+    fail Bad {}
+}
+
+pub fn MurallasQuarter.read(mut r: Reader) -> MurallasQuarter fails { Bad } {
     if r.word("works") { return .Works }
     if r.word("fair") { return .Fair }
     if r.word("watch") { return .Watch }
     fail Bad {}
 }
 
-pub fn MurallasAction.read(mut r: Reader) -> MurallasAction fails { Bad } {
+pub fn MurallasEdict.read(mut r: Reader) -> MurallasEdict fails { Bad } {
     let o = r.open()?
     r.field(mut o, "type")?
     if r.word("road_crew") {
@@ -2534,24 +2463,14 @@ pub fn MurallasAction.read(mut r: Reader) -> MurallasAction fails { Bad } {
         return .RoadCrew
     }
     if r.word("masons") {
-        r.field(mut o, "corner")?
-        let v_corner = r.count(0, 253)?.to_u8()
         r.close(o)?
-        return .Masons { corner: v_corner }
+        return .Masons
     }
     if r.word("good_seam") {
         r.field(mut o, "hex")?
         let v_hex = r.count(0, 99)?.to_u8()
         r.close(o)?
         return .GoodSeam { hex: v_hex }
-    }
-    if r.word("new_route") {
-        r.field(mut o, "origin")?
-        let v_origin = r.count(0, 253)?.to_u8()
-        r.field(mut o, "to")?
-        let v_to = r.count(0, 253)?.to_u8()
-        r.close(o)?
-        return .NewRoute { origin: v_origin, to: v_to }
     }
     if r.word("full_kilns") {
         r.close(o)?
@@ -2564,17 +2483,6 @@ pub fn MurallasAction.read(mut r: Reader) -> MurallasAction fails { Bad } {
     if r.word("toll") {
         r.close(o)?
         return .Toll
-    }
-    if r.word("forced_barter") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "get")?
-        let v_get = CardKind.read(mut r)?
-        r.field(mut o, "give")?
-        let v_give = CardKind.read(mut r)?
-        r.close(o)?
-        pattern_same_resource(v_give, v_get, mut r)
-        return .ForcedBarter { seat: v_seat, get: v_get, give: v_give }
     }
     if r.word("town_feast") {
         r.field(mut o, "cards")?
@@ -2599,59 +2507,29 @@ pub fn MurallasAction.read(mut r: Reader) -> MurallasAction fails { Bad } {
         return .AlarmBell
     }
     if r.word("levy") {
-        r.field(mut o, "corner")?
-        let v_corner = r.count(0, 253)?.to_u8()
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
         r.close(o)?
-        return .Levy { corner: v_corner }
+        return .Levy { hex: v_hex }
     }
     if r.word("ambush") {
-        r.field(mut o, "corner")?
-        let v_corner = r.count(0, 253)?.to_u8()
         r.close(o)?
-        return .Ambush { corner: v_corner }
+        return .Ambush
     }
     if r.word("scouts") {
-        r.field(mut o, "direction")?
-        let v_direction = MurallasWay.read(mut r)?
+        r.field(mut o, "way")?
+        let v_way = MurallasWay.read(mut r)?
+        r.field(mut o, "days")?
+        let v_days = r.count(1, 2)?.to_u8()
         r.close(o)?
-        return .Scouts { direction: v_direction }
+        return .Scouts { way: v_way, days: v_days }
     }
-    if r.word("safe_conduct") {
-        r.close(o)?
-        return .SafeConduct
-    }
-    fail Bad {}
-}
-
-pub fn Good.read(mut r: Reader) -> Good fails { Bad } {
-    if r.word("tile") { return .Tile }
-    if r.word("ale") { return .Ale }
-    if r.word("steel") { return .Steel }
     fail Bad {}
 }
 
 pub fn MurallasWay.read(mut r: Reader) -> MurallasWay fails { Bad } {
     if r.word("back") { return .Back }
     if r.word("forward") { return .Forward }
-    fail Bad {}
-}
-
-pub fn MurallasActionCard.read(mut r: Reader) -> MurallasActionCard fails { Bad } {
-    if r.word("road_crew") { return .RoadCrew }
-    if r.word("masons") { return .Masons }
-    if r.word("good_seam") { return .GoodSeam }
-    if r.word("new_route") { return .NewRoute }
-    if r.word("full_kilns") { return .FullKilns }
-    if r.word("market_day") { return .MarketDay }
-    if r.word("toll") { return .Toll }
-    if r.word("forced_barter") { return .ForcedBarter }
-    if r.word("town_feast") { return .TownFeast }
-    if r.word("caravan") { return .Caravan }
-    if r.word("alarm_bell") { return .AlarmBell }
-    if r.word("levy") { return .Levy }
-    if r.word("ambush") { return .Ambush }
-    if r.word("scouts") { return .Scouts }
-    if r.word("safe_conduct") { return .SafeConduct }
     fail Bad {}
 }
 
@@ -2734,12 +2612,6 @@ pub fn SecretEvent.read(mut r: Reader) -> SecretEvent fails { Bad } {
         r.close(o)?
         return .DevelopmentBoughtSeen { seat: v_seat, card: v_card }
     }
-    if r.word("expansion_secret") {
-        r.field(mut o, "event")?
-        let v_event = ExpansionSecret.read(mut r)?
-        r.close(o)?
-        return .ExpansionSecret { event: v_event }
-    }
     fail Bad {}
 }
 
@@ -2749,7 +2621,6 @@ pub fn GameEvent.read(mut r: Reader) -> GameEvent fails { Bad } {
     peek.field(mut o, "type")?
     if peek.word("theft_seen") { return .Secret(SecretEvent.read(mut r)?) }
     if peek.word("development_bought_seen") { return .Secret(SecretEvent.read(mut r)?) }
-    if peek.word("expansion_secret") { return .Secret(SecretEvent.read(mut r)?) }
     .Public(PublicEvent.read(mut r)?)
 }
 
@@ -2976,19 +2847,11 @@ pub fn CaravanasEvent.read(mut r: Reader) -> CaravanasEvent fails { Bad } {
         r.close(o)?
         return .CardsGranted { gains: v_gains }
     }
-    if r.word("robber_banished") {
+    if r.word("settlers_called") {
         r.field(mut o, "seat")?
-        let v_seat: Option<u8> = .None
-        if !r.null() {
-            let v_seat_some = r.count(0, 5)?.to_u8()
-            v_seat = .Some(v_seat_some)
-        }
-        r.field(mut o, "origin")?
-        let v_origin = r.count(0, 99)?.to_u8()
-        r.field(mut o, "hex")?
-        let v_hex = r.count(0, 99)?.to_u8()
+        let v_seat = r.count(0, 5)?.to_u8()
         r.close(o)?
-        return .RobberBanished { seat: v_seat, origin: v_origin, hex: v_hex }
+        return .SettlersCalled { seat: v_seat }
     }
     if r.word("gift_taken") {
         r.field(mut o, "seat")?
@@ -3126,48 +2989,41 @@ pub fn CaravanasEvent.read(mut r: Reader) -> CaravanasEvent fails { Bad } {
         let v_edge = r.count(0, 253)?.to_u8()
         r.field(mut o, "corner")?
         let v_corner = r.count(0, 253)?.to_u8()
-        r.field(mut o, "lantern")?
-        let v_lantern: Option<u8> = .None
-        if !r.null() {
-            let v_lantern_some = r.count(0, 5)?.to_u8()
-            v_lantern = .Some(v_lantern_some)
-        }
+        r.field(mut o, "lanterns")?
+        let v_lanterns = r.count(0, 2)?.to_u8()
         r.close(o)?
-        return .CaravanLed { seat: v_seat, edge: v_edge, corner: v_corner, lantern: v_lantern }
+        return .CaravanLed { seat: v_seat, edge: v_edge, corner: v_corner, lanterns: v_lanterns }
     }
     if r.word("caravan_camped") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "corner")?
         let v_corner = r.count(0, 253)?.to_u8()
-        r.field(mut o, "lanterns")?
-        let v_lanterns: Vec<CaravanasSeatCount> = []
-        r.byte('[')?
-        while r.item(v_lanterns.len(), 6)? {
-            let v_lanterns_item = CaravanasSeatCount.read(mut r)?
-            v_lanterns.push(v_lanterns_item)
-        }
         r.close(o)?
-        return .CaravanCamped { corner: v_corner, lanterns: v_lanterns }
+        return .CaravanCamped { seat: v_seat, corner: v_corner }
     }
-    if r.word("raider_landed") {
+    if r.word("ship_came") {
         r.field(mut o, "hex")?
         let v_hex = r.count(0, 99)?.to_u8()
-        r.field(mut o, "raiders")?
-        let v_raiders = r.count(0, 2)?.to_u8()
+        r.field(mut o, "bundles")?
+        let v_bundles = r.count(0, 2)?.to_u8()
+        r.field(mut o, "wrecked")?
+        let v_wrecked = r.boolean()?
         r.field(mut o, "beacon")?
         let v_beacon: Option<u8> = .None
         if !r.null() {
             let v_beacon_some = r.count(0, 5)?.to_u8()
             v_beacon = .Some(v_beacon_some)
         }
-        r.field(mut o, "lost")?
-        let v_lost: Vec<Gain> = []
+        r.field(mut o, "gains")?
+        let v_gains: Vec<Gain> = []
         r.byte('[')?
-        while r.item(v_lost.len(), 6)? {
-            let v_lost_item = Gain.read(mut r)?
-            v_lost.push(v_lost_item)
+        while r.item(v_gains.len(), 1)? {
+            let v_gains_item = Gain.read(mut r)?
+            v_gains.push(v_gains_item)
         }
         r.close(o)?
-        return .RaiderLanded { hex: v_hex, raiders: v_raiders, beacon: v_beacon, lost: v_lost }
+        return .ShipCame { hex: v_hex, bundles: v_bundles, wrecked: v_wrecked, beacon: v_beacon, gains: v_gains }
     }
     if r.word("rider_recruited") {
         r.field(mut o, "seat")?
@@ -3187,13 +3043,13 @@ pub fn CaravanasEvent.read(mut r: Reader) -> CaravanasEvent fails { Bad } {
         r.close(o)?
         return .RiderRode { seat: v_seat, origin: v_origin, target: v_target }
     }
-    if r.word("raider_driven") {
+    if r.word("cargo_taken") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "hex")?
         let v_hex = r.count(0, 99)?.to_u8()
-        r.field(mut o, "raiders")?
-        let v_raiders = r.count(0, 1)?.to_u8()
+        r.field(mut o, "bundles")?
+        let v_bundles = r.count(0, 1)?.to_u8()
         r.field(mut o, "resource")?
         let v_resource: Option<Resource> = .None
         if !r.null() {
@@ -3203,7 +3059,7 @@ pub fn CaravanasEvent.read(mut r: Reader) -> CaravanasEvent fails { Bad } {
         r.field(mut o, "beacon")?
         let v_beacon = r.boolean()?
         r.close(o)?
-        return .RaiderDriven { seat: v_seat, hex: v_hex, raiders: v_raiders, resource: v_resource, beacon: v_beacon }
+        return .CargoTaken { seat: v_seat, hex: v_hex, bundles: v_bundles, resource: v_resource, beacon: v_beacon }
     }
     if r.word("order_loaded") {
         r.field(mut o, "seat")?
@@ -3238,8 +3094,6 @@ pub fn CaravanasEvent.read(mut r: Reader) -> CaravanasEvent fails { Bad } {
         let v_order = CaravanasOrder.read(mut r)?
         r.field(mut o, "coins")?
         let v_coins = r.count(0, 20)?.to_u8()
-        r.field(mut o, "joined")?
-        let v_joined = r.boolean()?
         r.field(mut o, "hosts")?
         let v_hosts: Vec<u8> = []
         r.byte('[')?
@@ -3249,23 +3103,23 @@ pub fn CaravanasEvent.read(mut r: Reader) -> CaravanasEvent fails { Bad } {
         }
         pattern_unique(v_hosts, mut r)
         r.close(o)?
-        return .OrderDelivered { seat: v_seat, order: v_order, coins: v_coins, joined: v_joined, hosts: v_hosts }
-    }
-    if r.word("wagon_raised") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "level")?
-        let v_level = r.count(2, 3)?.to_u8()
-        r.close(o)?
-        return .WagonRaised { seat: v_seat, level: v_level }
+        return .OrderDelivered { seat: v_seat, order: v_order, coins: v_coins, hosts: v_hosts }
     }
     if r.word("road_paved") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "edge")?
         let v_edge = r.count(0, 253)?.to_u8()
+        r.field(mut o, "workshop")?
+        let v_workshop: Option<u8> = .None
+        if !r.null() {
+            let v_workshop_some = r.count(0, 5)?.to_u8()
+            v_workshop = .Some(v_workshop_some)
+        }
+        r.field(mut o, "closed")?
+        let v_closed = r.boolean()?
         r.close(o)?
-        return .RoadPaved { seat: v_seat, edge: v_edge }
+        return .RoadPaved { seat: v_seat, edge: v_edge, workshop: v_workshop, closed: v_closed }
     }
     fail Bad {}
 }
@@ -3564,125 +3418,35 @@ pub fn VoyagesMission.read(mut r: Reader) -> VoyagesMission fails { Bad } {
 pub fn MurallasEvent.read(mut r: Reader) -> MurallasEvent fails { Bad } {
     let o = r.open()?
     r.field(mut o, "type")?
-    if r.word("event_rolled") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "face")?
-        let v_face = MurallasFace.read(mut r)?
-        r.close(o)?
-        return .EventRolled { seat: v_seat, face: v_face }
-    }
-    if r.word("raid_moved") {
-        r.field(mut o, "origin")?
-        let v_origin = r.count(0, 5)?.to_u8()
-        r.field(mut o, "day")?
-        let v_day = r.count(0, 6)?.to_u8()
-        r.close(o)?
-        return .RaidMoved { origin: v_origin, day: v_day }
-    }
-    if r.word("raid_attacked") {
-        r.field(mut o, "strength")?
-        let v_strength = r.count(0, 27)?.to_u8()
-        r.field(mut o, "shares")?
-        let v_shares: Vec<u8> = []
-        r.byte('[')?
-        while r.item(v_shares.len(), 6)? {
-            let v_shares_item = r.count(0, 16)?.to_u8()
-            v_shares.push(v_shares_item)
-        }
-        if v_shares.len() < 3 { fail Bad {} }
-        r.field(mut o, "held")?
-        let v_held = r.boolean()?
-        r.close(o)?
-        return .RaidAttacked { strength: v_strength, shares: v_shares, held: v_held }
-    }
-    if r.word("laurel_won") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.close(o)?
-        return .LaurelWon { seat: v_seat }
-    }
-    if r.word("cards_taken") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "cards")?
-        let v_cards = some_resources_read(mut r)?
-        r.close(o)?
-        return .CardsTaken { seat: v_seat, cards: v_cards }
-    }
-    if r.word("wall_lost") {
+    if r.word("good_made") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "corner")?
         let v_corner = r.count(0, 253)?.to_u8()
+        r.field(mut o, "good")?
+        let v_good = Good.read(mut r)?
         r.close(o)?
-        return .WallLost { seat: v_seat, corner: v_corner }
+        return .GoodMade { seat: v_seat, corner: v_corner, good: v_good }
     }
-    if r.word("city_ruined") {
+    if r.word("quarter_opened") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "corner")?
         let v_corner = r.count(0, 253)?.to_u8()
+        r.field(mut o, "quarter")?
+        let v_quarter = MurallasQuarter.read(mut r)?
         r.close(o)?
-        return .CityRuined { seat: v_seat, corner: v_corner }
+        return .QuarterOpened { seat: v_seat, corner: v_corner, quarter: v_quarter }
     }
-    if r.word("banner_mustered") {
+    if r.word("landmark_built") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "corner")?
         let v_corner = r.count(0, 253)?.to_u8()
+        r.field(mut o, "quarter")?
+        let v_quarter = MurallasQuarter.read(mut r)?
         r.close(o)?
-        return .BannerMustered { seat: v_seat, corner: v_corner }
-    }
-    if r.word("action_drawn_hidden") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "branch")?
-        let v_branch = MurallasBranch.read(mut r)?
-        r.close(o)?
-        return .ActionDrawnHidden { seat: v_seat, branch: v_branch }
-    }
-    if r.word("action_sold_hidden") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "branch")?
-        let v_branch = MurallasBranch.read(mut r)?
-        r.close(o)?
-        return .ActionSoldHidden { seat: v_seat, branch: v_branch }
-    }
-    if r.word("action_played") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "action")?
-        let v_action = MurallasAction.read(mut r)?
-        r.close(o)?
-        return .ActionPlayed { seat: v_seat, action: v_action }
-    }
-    if r.word("branch_raised") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "branch")?
-        let v_branch = MurallasBranch.read(mut r)?
-        r.field(mut o, "level")?
-        let v_level = r.count(1, 4)?.to_u8()
-        r.close(o)?
-        return .BranchRaised { seat: v_seat, branch: v_branch, level: v_level }
-    }
-    if r.word("landmark_taken") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "branch")?
-        let v_branch = MurallasBranch.read(mut r)?
-        r.field(mut o, "corner")?
-        let v_corner = r.count(0, 253)?.to_u8()
-        r.field(mut o, "previous")?
-        let v_previous: Option<u8> = .None
-        if !r.null() {
-            let v_previous_some = r.count(0, 5)?.to_u8()
-            v_previous = .Some(v_previous_some)
-        }
-        r.close(o)?
-        return .LandmarkTaken { seat: v_seat, branch: v_branch, corner: v_corner, previous: v_previous }
+        return .LandmarkBuilt { seat: v_seat, corner: v_corner, quarter: v_quarter }
     }
     if r.word("wall_built") {
         r.field(mut o, "seat")?
@@ -3703,118 +3467,117 @@ pub fn MurallasEvent.read(mut r: Reader) -> MurallasEvent fails { Bad } {
     if r.word("banner_recruited") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "corner")?
-        let v_corner = r.count(0, 253)?.to_u8()
-        r.close(o)?
-        return .BannerRecruited { seat: v_seat, corner: v_corner }
-    }
-    if r.word("banner_promoted") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "corner")?
-        let v_corner = r.count(0, 253)?.to_u8()
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
         r.field(mut o, "rank")?
-        let v_rank = r.count(2, 3)?.to_u8()
+        let v_rank = r.count(1, 3)?.to_u8()
         r.close(o)?
-        return .BannerPromoted { seat: v_seat, corner: v_corner, rank: v_rank }
-    }
-    if r.word("banner_rallied") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "corner")?
-        let v_corner = r.count(0, 253)?.to_u8()
-        r.close(o)?
-        return .BannerRallied { seat: v_seat, corner: v_corner }
+        return .BannerRecruited { seat: v_seat, hex: v_hex, rank: v_rank }
     }
     if r.word("banner_marched") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
         r.field(mut o, "origin")?
-        let v_origin = r.count(0, 253)?.to_u8()
+        let v_origin = r.count(0, 99)?.to_u8()
         r.field(mut o, "to")?
-        let v_to = r.count(0, 253)?.to_u8()
+        let v_to = r.count(0, 99)?.to_u8()
         r.close(o)?
         return .BannerMarched { seat: v_seat, origin: v_origin, to: v_to }
     }
-    if r.word("banner_displaced") {
+    if r.word("banner_rose") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "corner")?
-        let v_corner = r.count(0, 253)?.to_u8()
-        r.close(o)?
-        return .BannerDisplaced { seat: v_seat, corner: v_corner }
-    }
-    if r.word("banner_retreated") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "origin")?
-        let v_origin = r.count(0, 253)?.to_u8()
-        r.field(mut o, "to")?
-        let v_to = r.count(0, 253)?.to_u8()
-        r.close(o)?
-        return .BannerRetreated { seat: v_seat, origin: v_origin, to: v_to }
-    }
-    if r.word("banner_dismissed") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "corner")?
-        let v_corner = r.count(0, 253)?.to_u8()
-        r.close(o)?
-        return .BannerDismissed { seat: v_seat, corner: v_corner }
-    }
-    if r.word("robber_chased") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "corner")?
-        let v_corner = r.count(0, 253)?.to_u8()
-        r.close(o)?
-        return .RobberChased { seat: v_seat, corner: v_corner }
-    }
-    if r.word("bartered") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "victim")?
-        let v_victim = r.count(0, 5)?.to_u8()
-        r.field(mut o, "get")?
-        let v_get = CardKind.read(mut r)?
-        r.field(mut o, "give")?
-        let v_give = CardKind.read(mut r)?
-        r.field(mut o, "count")?
-        let v_count = r.count(0, 2)?.to_u8()
-        r.close(o)?
-        pattern_same_resource(v_give, v_get, mut r)
-        return .Bartered { seat: v_seat, victim: v_victim, get: v_get, give: v_give, count: v_count }
-    }
-    if r.word("banner_ambushed") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "corner")?
-        let v_corner = r.count(0, 253)?.to_u8()
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
         r.field(mut o, "rank")?
         let v_rank = r.count(1, 3)?.to_u8()
         r.close(o)?
-        return .BannerAmbushed { seat: v_seat, corner: v_corner, rank: v_rank }
+        return .BannerRose { seat: v_seat, hex: v_hex, rank: v_rank }
     }
-    if r.word("road_moved") {
+    if r.word("banner_lost") {
         r.field(mut o, "seat")?
         let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "origin")?
-        let v_origin = r.count(0, 253)?.to_u8()
-        r.field(mut o, "to")?
-        let v_to = r.count(0, 253)?.to_u8()
+        r.field(mut o, "hex")?
+        let v_hex = r.count(0, 99)?.to_u8()
         r.close(o)?
-        return .RoadMoved { seat: v_seat, origin: v_origin, to: v_to }
+        return .BannerLost { seat: v_seat, hex: v_hex }
     }
-    fail Bad {}
-}
-
-pub fn MurallasFace.read(mut r: Reader) -> MurallasFace fails { Bad } {
-    if r.word("march") { return .March }
-    if r.word("forced_march") { return .ForcedMarch }
-    if r.word("muster") { return .Muster }
-    if r.word("works") { return .Works }
-    if r.word("fair") { return .Fair }
-    if r.word("watch") { return .Watch }
+    if r.word("edict_proclaimed") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "edict")?
+        let v_edict = MurallasEdict.read(mut r)?
+        r.close(o)?
+        return .EdictProclaimed { seat: v_seat, edict: v_edict }
+    }
+    if r.word("edict_opened") {
+        r.field(mut o, "card")?
+        let v_card = MurallasCard.read(mut r)?
+        r.close(o)?
+        return .EdictOpened { card: v_card }
+    }
+    if r.word("cards_taken") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "cards")?
+        let v_cards = some_resources_read(mut r)?
+        r.close(o)?
+        return .CardsTaken { seat: v_seat, cards: v_cards }
+    }
+    if r.word("raid_moved") {
+        r.field(mut o, "origin")?
+        let v_origin = r.count(0, 5)?.to_u8()
+        r.field(mut o, "day")?
+        let v_day = r.count(0, 6)?.to_u8()
+        r.close(o)?
+        return .RaidMoved { origin: v_origin, day: v_day }
+    }
+    if r.word("raid_attacked") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "corner")?
+        let v_corner = r.count(0, 253)?.to_u8()
+        r.field(mut o, "strength")?
+        let v_strength = r.count(1, 9)?.to_u8()
+        r.field(mut o, "defence")?
+        let v_defence = r.count(0, 1000000000)?
+        r.field(mut o, "held")?
+        let v_held = r.boolean()?
+        r.close(o)?
+        return .RaidAttacked { seat: v_seat, corner: v_corner, strength: v_strength, defence: v_defence, held: v_held }
+    }
+    if r.word("laurel_won") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.close(o)?
+        return .LaurelWon { seat: v_seat }
+    }
+    if r.word("city_ruined") {
+        r.field(mut o, "seat")?
+        let v_seat = r.count(0, 5)?.to_u8()
+        r.field(mut o, "corner")?
+        let v_corner = r.count(0, 253)?.to_u8()
+        r.close(o)?
+        return .CityRuined { seat: v_seat, corner: v_corner }
+    }
+    if r.word("campaign_started") {
+        r.field(mut o, "campaign")?
+        let v_campaign = r.count(2, 9)?.to_u8()
+        r.field(mut o, "target")?
+        let v_target: Option<u8> = .None
+        if !r.null() {
+            let v_target_some = r.count(0, 253)?.to_u8()
+            v_target = .Some(v_target_some)
+        }
+        r.close(o)?
+        return .CampaignStarted { campaign: v_campaign, target: v_target }
+    }
+    if r.word("raid_ended") {
+        r.field(mut o, "points_to_win")?
+        let v_points_to_win = r.count(1, 13)?.to_u8()
+        r.close(o)?
+        return .RaidEnded { points_to_win: v_points_to_win }
+    }
     fail Bad {}
 }
 
@@ -3828,40 +3591,6 @@ pub fn PlayerResult.read(mut r: Reader) -> PlayerResult fails { Bad } {
     let v_points = r.count(0, 1000000000)?
     r.close(o)?
     PlayerResult { seat: v_seat, victory_point_cards: v_victory_point_cards, points: v_points }
-}
-
-pub fn ExpansionSecret.read(mut r: Reader) -> ExpansionSecret fails { Bad } {
-    let o = r.open()?
-    r.field(mut o, "type")?
-    if r.word("murallas") {
-        r.field(mut o, "event")?
-        let v_event = MurallasSecret.read(mut r)?
-        r.close(o)?
-        return .Murallas { event: v_event }
-    }
-    fail Bad {}
-}
-
-pub fn MurallasSecret.read(mut r: Reader) -> MurallasSecret fails { Bad } {
-    let o = r.open()?
-    r.field(mut o, "type")?
-    if r.word("action_drawn") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "card")?
-        let v_card = MurallasActionCard.read(mut r)?
-        r.close(o)?
-        return .ActionDrawn { seat: v_seat, card: v_card }
-    }
-    if r.word("action_sold") {
-        r.field(mut o, "seat")?
-        let v_seat = r.count(0, 5)?.to_u8()
-        r.field(mut o, "card")?
-        let v_card = MurallasActionCard.read(mut r)?
-        r.close(o)?
-        return .ActionSold { seat: v_seat, card: v_card }
-    }
-    fail Bad {}
 }
 
 pub fn PublicEvent.read(mut r: Reader) -> PublicEvent fails { Bad } {
@@ -4264,25 +3993,8 @@ pub fn OwnCards.read(mut r: Reader) -> OwnCards fails { Bad } {
     let v_development_new = DevelopmentCounts.read(mut r)?
     r.field(mut o, "points")?
     let v_points = r.count(0, 1000000000)?
-    let v_expansion: Option<ExpansionOwn> = .None
-    if r.has_field(mut o, "expansion")? {
-        let some_expansion = ExpansionOwn.read(mut r)?
-        v_expansion = .Some(some_expansion)
-    }
     r.close(o)?
-    OwnCards { resources: v_resources, development: v_development, development_new: v_development_new, points: v_points, expansion: v_expansion }
-}
-
-pub fn ExpansionOwn.read(mut r: Reader) -> ExpansionOwn fails { Bad } {
-    let o = r.open()?
-    r.field(mut o, "type")?
-    if r.word("murallas") {
-        r.field(mut o, "actions")?
-        let v_actions = MurallasActionCounts.read(mut r)?
-        r.close(o)?
-        return .Murallas { actions: v_actions }
-    }
-    fail Bad {}
+    OwnCards { resources: v_resources, development: v_development, development_new: v_development_new, points: v_points }
 }
 
 pub fn PublicView.read(mut r: Reader) -> PublicView fails { Bad } {
@@ -4712,12 +4424,6 @@ pub fn ExpansionViewPhase.read(mut r: Reader) -> ExpansionViewPhase fails { Bad 
         r.close(o)?
         return .Voyages { phase: v_phase }
     }
-    if r.word("murallas") {
-        r.field(mut o, "phase")?
-        let v_phase = MurallasPhase.read(mut r)?
-        r.close(o)?
-        return .Murallas { phase: v_phase }
-    }
     fail Bad {}
 }
 
@@ -4976,14 +4682,14 @@ pub fn CaravanasViewTable.read(mut r: Reader) -> CaravanasViewTable fails { Bad 
         return .Lanterns { caravan: v_caravan, lanterns: v_lanterns, guide: v_guide }
     }
     if r.word("coast_fires") {
-        r.field(mut o, "raiders")?
-        let v_raiders: Vec<u8> = []
+        r.field(mut o, "bundles")?
+        let v_bundles: Vec<u8> = []
         r.byte('[')?
-        while r.item(v_raiders.len(), 30)? {
-            let v_raiders_item = r.count(0, 2)?.to_u8()
-            v_raiders.push(v_raiders_item)
+        while r.item(v_bundles.len(), 30)? {
+            let v_bundles_item = r.count(0, 2)?.to_u8()
+            v_bundles.push(v_bundles_item)
         }
-        if v_raiders.len() < 19 { fail Bad {} }
+        if v_bundles.len() < 19 { fail Bad {} }
         r.field(mut o, "beacons")?
         let v_beacons: Vec<Option<u8>> = []
         r.byte('[')?
@@ -5004,7 +4710,7 @@ pub fn CaravanasViewTable.read(mut r: Reader) -> CaravanasViewTable fails { Bad 
             v_riders.push(v_riders_item)
         }
         r.close(o)?
-        return .CoastFires { raiders: v_raiders, beacons: v_beacons, riders: v_riders }
+        return .CoastFires { bundles: v_bundles, beacons: v_beacons, riders: v_riders }
     }
     if r.word("workshops") {
         r.field(mut o, "coins")?
@@ -5054,14 +4760,8 @@ pub fn MurallasView.read(mut r: Reader) -> MurallasView fails { Bad } {
 }
 
 priv fn murallas_view_rest(mut r: Reader, mut o: Object) -> MurallasView fails { Bad } {
-    r.field(mut o, "levels")?
-    let v_levels: Vec<MurallasLevels> = []
-    r.byte('[')?
-    while r.item(v_levels.len(), 6)? {
-        let v_levels_item = MurallasLevels.read(mut r)?
-        v_levels.push(v_levels_item)
-    }
-    if v_levels.len() < 3 { fail Bad {} }
+    r.field(mut o, "quarters")?
+    let v_quarters = MurallasQuarters.read(mut r)?
     r.field(mut o, "landmarks")?
     let v_landmarks = MurallasLandmarks.read(mut r)?
     r.field(mut o, "walls")?
@@ -5083,7 +4783,7 @@ priv fn murallas_view_rest(mut r: Reader, mut o: Object) -> MurallasView fails {
     r.field(mut o, "banners")?
     let v_banners: Vec<MurallasBanner> = []
     r.byte('[')?
-    while r.item(v_banners.len(), 24)? {
+    while r.item(v_banners.len(), 18)? {
         let v_banners_item = MurallasBanner.read(mut r)?
         v_banners.push(v_banners_item)
     }
@@ -5093,66 +4793,50 @@ priv fn murallas_view_rest(mut r: Reader, mut o: Object) -> MurallasView fails {
     let v_laurels: Vec<u8> = []
     r.byte('[')?
     while r.item(v_laurels.len(), 6)? {
-        let v_laurels_item = r.count(0, 3)?.to_u8()
+        let v_laurels_item = r.count(0, 9)?.to_u8()
         v_laurels.push(v_laurels_item)
     }
     if v_laurels.len() < 3 { fail Bad {} }
-    r.field(mut o, "deck_left")?
-    let v_deck_left = MurallasBranchCounts.read(mut r)?
-    r.field(mut o, "played")?
-    let v_played = MurallasActionCounts.read(mut r)?
-    r.field(mut o, "held")?
-    let v_held: Vec<MurallasBranchCounts> = []
-    r.byte('[')?
-    while r.item(v_held.len(), 6)? {
-        let v_held_item = MurallasBranchCounts.read(mut r)?
-        v_held.push(v_held_item)
-    }
-    if v_held.len() < 3 { fail Bad {} }
-    r.field(mut o, "safe")?
-    let v_safe: Vec<u8> = []
-    r.byte('[')?
-    while r.item(v_safe.len(), 6)? {
-        let v_safe_item = r.count(0, 5)?.to_u8()
-        v_safe.push(v_safe_item)
-    }
-    pattern_unique(v_safe, mut r)
+    r.field(mut o, "board")?
+    let v_board = MurallasBoard.read(mut r)?
+    r.field(mut o, "proclaimed")?
+    let v_proclaimed = MurallasCardCounts.read(mut r)?
     r.field(mut o, "turn")?
     let v_turn = MurallasTurn.read(mut r)?
+    r.field(mut o, "points_to_win")?
+    let v_points_to_win = r.count(1, 13)?.to_u8()
     r.close(o)?
-    MurallasView { levels: v_levels, landmarks: v_landmarks, walls: v_walls, ruins: v_ruins, banners: v_banners, raid: v_raid, laurels: v_laurels, deck_left: v_deck_left, played: v_played, held: v_held, safe: v_safe, turn: v_turn }
+    MurallasView { quarters: v_quarters, landmarks: v_landmarks, walls: v_walls, ruins: v_ruins, banners: v_banners, raid: v_raid, laurels: v_laurels, board: v_board, proclaimed: v_proclaimed, turn: v_turn, points_to_win: v_points_to_win }
 }
 
 pub fn MurallasRaidView.read(mut r: Reader) -> MurallasRaidView fails { Bad } {
     let o = r.open()?
+    r.field(mut o, "campaign")?
+    let v_campaign = r.count(1, 10)?.to_u8()
     r.field(mut o, "day")?
     let v_day = r.count(0, 5)?.to_u8()
     r.field(mut o, "attacks")?
-    let v_attacks = r.count(0, 1000000000)?
-    r.field(mut o, "strength")?
-    let v_strength = r.count(0, 27)?.to_u8()
-    r.field(mut o, "shares")?
-    let v_shares: Vec<u8> = []
-    r.byte('[')?
-    while r.item(v_shares.len(), 6)? {
-        let v_shares_item = r.count(0, 16)?.to_u8()
-        v_shares.push(v_shares_item)
+    let v_attacks = r.count(0, 9)?.to_u8()
+    r.field(mut o, "target")?
+    let v_target: Option<u8> = .None
+    if !r.null() {
+        let v_target_some = r.count(0, 253)?.to_u8()
+        v_target = .Some(v_target_some)
     }
-    if v_shares.len() < 3 { fail Bad {} }
+    r.field(mut o, "ambushed")?
+    let v_ambushed = r.boolean()?
+    r.field(mut o, "scouted")?
+    let v_scouted = r.boolean()?
+    r.field(mut o, "strength")?
+    let v_strength = r.count(1, 9)?.to_u8()
+    r.field(mut o, "defence")?
+    let v_defence: Option<u32> = .None
+    if !r.null() {
+        let v_defence_some = r.count(0, 1000000000)?
+        v_defence = .Some(v_defence_some)
+    }
     r.close(o)?
-    MurallasRaidView { day: v_day, attacks: v_attacks, strength: v_strength, shares: v_shares }
-}
-
-pub fn MurallasBranchCounts.read(mut r: Reader) -> MurallasBranchCounts fails { Bad } {
-    let o = r.open()?
-    r.field(mut o, "works")?
-    let v_works = r.count(0, 16)?.to_u8()
-    r.field(mut o, "fair")?
-    let v_fair = r.count(0, 16)?.to_u8()
-    r.field(mut o, "watch")?
-    let v_watch = r.count(0, 16)?.to_u8()
-    r.close(o)?
-    MurallasBranchCounts { by: [v_works, v_fair, v_watch] }
+    MurallasRaidView { campaign: v_campaign, day: v_day, attacks: v_attacks, target: v_target, ambushed: v_ambushed, scouted: v_scouted, strength: v_strength, defence: v_defence }
 }
 
 pub fn LegalInput.read(mut r: Reader) -> LegalInput fails { Bad } {

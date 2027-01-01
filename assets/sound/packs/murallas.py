@@ -1,7 +1,7 @@
 """The sounds of Murallas y Estandartes. Their limits are in murallas.toml.
 
 Three families, so that an ear knows where it is: the raid is skins and stone from outside, the
-banners are ash wood, cloth and steel, and the guilds are gut strings and parchment.
+banners are ash wood, cloth and steel, and the city is gut strings and parchment.
 """
 
 import numpy as np
@@ -10,20 +10,6 @@ import synth as s
 
 
 # ---- The raid ----
-
-
-def event_die():
-    """A third die, bigger than the other two and slower: it falls, and rolls onto its face."""
-
-    def touch(seed, pitch, hard):
-        bone = s.modes(0.2, [(pitch, 0.02, 1.0), (pitch * 1.57, 0.014, 0.7), (pitch * 2.5, 0.008, 0.35)], seed, 0.0003, 0.12)
-        return bone * 0.4 + s.wood(0.2, seed + 5, pitch=390, body=160, hard=hard, boom=0.9, dry=0.034) * 0.8
-
-    return s.in_hall(
-        s.mix(0.38, (0, 1.0, touch(501, 1120, 0.5)), (0.11, 0.5, touch(511, 1240, 0.35)), (0.175, 0.24, touch(521, 1060, 0.25))),
-        21,
-        0.08,
-    )
 
 
 def far(signal, seed):
@@ -124,18 +110,10 @@ def recruit():
     return s.in_hall(s.mix(0.74, (0, 0.8, pole(701)), (0.15, 1.6, flag(0.56, 706, 0.35, 0.45))), 28, 0.1)
 
 
-def promote():
+def rise():
     """The cloth is pulled straight, and two clasps of steel close on it, the second one higher."""
     clasps = [(0.2, 0.6, s.steel(0.3, 717, pitch=1080, decay=0.05)), (0.34, 0.75, s.steel(0.3, 723, pitch=1420, decay=0.08))]
     return s.in_hall(s.mix(0.68, (0, 1.4, flag(0.3, 719, 0.5, 0.35)), *clasps, (0.34, 0.4, pole(711, 430))), 29, 0.12)
-
-
-def rally():
-    """To arms: a hand on a shield, short, short, long, and a blade leaves its sheath a little."""
-    hits = [(0.0, 0.6, shield(721, 500)), (0.105, 0.65, shield(728, 500)), (0.25, 1.0, shield(735, 450))]
-    draw = s.band(s.grains(0.26, 742, 3200, 900, 4600), 900, 4600)
-    draw = draw / s.rms(draw) * s.rises(0.26, 0.75, 0.2) * 0.05
-    return s.in_hall(s.mix(0.62, *hits, (0.29, 1.0, draw)), 30, 0.1)
 
 
 def muster():
@@ -161,7 +139,7 @@ def march():
     return s.in_hall(s.mix(0.74, *parts), 31, 0.1)
 
 
-def displace():
+def home():
     """Steel on steel: two blades meet, slide along each other, and one is thrown aside."""
     first = s.steel(0.4, 771, pitch=1060, decay=0.09)
     second = s.steel(0.4, 775, pitch=1290, decay=0.1)
@@ -173,11 +151,11 @@ def displace():
     )
 
 
-# ---- Guilds, landmarks and laurels ----
+# ---- Quarters, landmarks and laurels ----
 
 
-def branch():
-    """The guild goes up a step: a chest is put down, and a lute has two notes for it."""
+def quarter():
+    """The city opens a quarter: a chest is put down, and a lute has two notes for it."""
     chest = s.wood(0.3, 791, pitch=420, body=140, hard=0.35, boom=0.9, dry=0.045)
     notes = [(0.07, 0.42, s.string(0.6, 794, 293.7)), (0.2, 0.5, s.string(0.55, 797, 440.0))]
     return s.in_hall(s.mix(0.75, (0, 0.85, chest), *notes), 33, 0.12)
@@ -198,7 +176,7 @@ def laurel():
     return s.in_hall(s.mix(0.79, (0, 0.9, leaves), *notes), 35, 0.16)
 
 
-# ---- Action cards: parchment, heavier than the cards of the hand ----
+# ---- Edicts: parchment, heavier than the cards of the hand ----
 
 
 def parchment(length, seed, up=0.35, down=0.5):
@@ -208,12 +186,7 @@ def parchment(length, seed, up=0.35, down=0.5):
     return s.paper(length, seed, up, down, 480, 2600) + folds
 
 
-def action_draw():
-    """A roll is pulled out from among others. Every one sounds alike, whatever it says."""
-    return s.mix(0.44, (0, 1.0, parchment(0.36, 821, 0.6, 0.25)), (0.3, 0.45, s.slap(0.14, 829, 0.5)))
-
-
-def action_play():
+def edict():
     """It is opened with one pull, and a seal is pressed on it."""
     seal = s.wood(0.3, 841, pitch=330, body=120, hard=0.15, boom=1.0, dry=0.05)
     return s.in_hall(
@@ -221,15 +194,7 @@ def action_play():
     )
 
 
-def action_sell():
-    """It is pushed over the table, and one thing comes back: a small crate, with metal on it."""
-    crate = s.wood(0.28, 867, pitch=460, body=140, hard=0.4, boom=0.8, dry=0.04)
-    clasp = s.coin(0.26, 861, 2150, 0.06)
-    return s.in_hall(s.mix(0.6, (0, 1.0, parchment(0.28, 851, 0.4, 0.4)), (0.29, 0.9, crate), (0.295, 0.26, clasp)), 37, 0.08)
-
-
 RECIPES = {
-    "event-die": event_die,
     "raid-day": raid_day,
     "raid-attack": raid_attack,
     "defence-holds": defence_holds,
@@ -237,15 +202,12 @@ RECIPES = {
     "wall": wall,
     "repair": repair,
     "recruit": recruit,
-    "promote": promote,
-    "rally": rally,
+    "rise": rise,
     "muster": muster,
     "march": march,
-    "displace": displace,
-    "branch": branch,
+    "home": home,
+    "quarter": quarter,
     "landmark": landmark,
     "laurel": laurel,
-    "action-draw": action_draw,
-    "action-play": action_play,
-    "action-sell": action_sell,
+    "edict": edict,
 }

@@ -76,13 +76,14 @@ def events_of(applied: Applied) -> dict[int | None, Any]:
 
 def write_move(game_id: uuid.UUID, seq: int, told: MoveTold, views: Views) -> News:
     """``views`` has the viewers to write for."""
-    same_for_all = {"game_id": str(game_id), "seq": seq, "origin": told.origin}
+    same_for_all = {"game_id": str(game_id), "seq": seq}
     ending = [told.over] if told.over else []
 
     def messages(viewer: int | None) -> list[Any]:
         update = {
             "type": "spectator_update" if viewer is None else "seat_update",
             **same_for_all,
+            "origin": told.origin_for(viewer),
             "events": told.events[viewer],
             "view": views[viewer],
             "clocks": told.clocks,

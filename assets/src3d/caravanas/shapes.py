@@ -3,7 +3,7 @@ import math
 from contextlib import contextmanager
 
 from kit import TAU, at, ball, box, chip, frame_at, hewn, lathe, limb, sheet, shingles, slab, solid, spar, stones, wall
-from paints import DARK, FRESH, GOLD, INK, IRON, LAMP, MORTAR, OAK, OAKS, PLASTER, ROCKS, STRAW, WARM
+from paints import DARK, FRESH, GOLD, INK, IRON, LAMP, MORTAR, OAK, OAKS, PINE, PLASTER, ROCKS, STRAW, WARM
 
 PLAIN = lambda p: (0.0, 1.0)  # far from every mark of the player
 SHINGLE = 0.0055  # thickness
@@ -159,6 +159,19 @@ def sack(m, where, s=1.0, colour="#c9ab78", levels="m"):
     m.add(levels, bag(6, 4), where @ at(0, 0, 0.026 * s), colour)
     m.add("h", bag(32, 20, 0.05), where @ at(0, 0, 0.026 * s), colour, rough=1)
     m.add("h", lathe([(0.008 * s, 0), (0.014 * s, 0.012 * s)], 12), where @ at(0, 0, 0.057 * s), colour, rough=1)
+
+
+def crate(m, w, d, h):
+    """A box of three rows of boards with a batten at each corner. Its lid is for who uses it."""
+    m.add("ml", box(w, d, h), colour=PINE)
+    m.add("h", box(w - 0.006, d - 0.006, h), colour=DARK)
+    for side in range(4):
+        with placed(m, at(rz=90 * side)):
+            half, wide = (d / 2, w) if side % 2 == 0 else (w / 2, d)
+            for k in range(3):
+                m.add("h", hewn(m.rng, wide * 0.97, 0.006, h / 3 * 0.92, 0.0015, 0.0006), at(0, -half + 0.003, h * (k + 0.5) / 3), m.one_of((PINE, "#9c7044")))
+            for x in (-0.42, 0.42):
+                m.add("h", chip(0.010, 0.007, h * 0.98, 0.0015), at(x * wide, -half + 0.0015, h / 2), OAK)
 
 
 def striped(m, f, bands, colours, nu=4, nv=8, **paint):

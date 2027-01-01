@@ -2,6 +2,8 @@
  * How a player of a full game thinks: simple, and good enough to finish. It knows only its own view,
  * which the screen shows (./screen.ts proves it), and answers with the move to make by hand.
  */
+import type { Advisor } from './advisor'
+import type { ExpansionPlay } from './expansion'
 import type {
   Move,
   PublicView,
@@ -11,7 +13,6 @@ import type {
   SeatView,
 } from '../../../src/types/play'
 import {
-  BOARD,
   cards,
   cityPlaces,
   COSTS,
@@ -19,6 +20,7 @@ import {
   lacking,
   legalPlaces,
   mapCards,
+  mapOf,
   NONE,
   pips,
   plus,
@@ -42,6 +44,8 @@ export interface Memory {
   trades: boolean
   /** Who was asked about which offer already. */
   asked: Set<string>
+  /** Kinds of move of the expansion that somebody made. */
+  made: Set<string>
 }
 
 export const newMemory = (trades: boolean): Memory => ({
@@ -50,6 +54,7 @@ export const newMemory = (trades: boolean): Memory => ({
   turn: 0,
   trades,
   asked: new Set(),
+  made: new Set(),
 })
 
 const idOf = (key: string) => Number(key.split('-')[1])
@@ -65,7 +70,7 @@ function income(game: PublicView, seat: number): ResourceCounts {
   const all = { ...NONE }
   game.buildings.forEach((building, corner) => {
     if (building?.seat !== seat) return
-    for (const hex of BOARD.corners[corner].hexes) {
+    for (const hex of mapOf(game).corners[corner].hexes) {
       const found = yieldOf(game, hex)
       if (found) all[found.resource] += pips(found.number) * (building.piece === 'city' ? 2 : 1)
     }
@@ -76,9 +81,10 @@ function income(game: PublicView, seat: number): ResourceCounts {
 /** How good a corner is: what it brings, more for what is missing, and a little for a port. */
 function worth(game: PublicView, seat: number, corner: number): number {
   const own = income(game, seat)
-  const found = BOARD.corners[corner].hexes.map(hex => yieldOf(game, hex))
+  const map = mapOf(game)
+  const found = map.corners[corner].hexes.map(hex => yieldOf(game, hex))
   const kinds = new Set(found.map(one => one?.resource))
-  const isPort = game.board.ports.some(({ edge }) => BOARD.edges[edge].corners.includes(corner))
+  const isPort = game.board.ports.some(({ edge }) => map.edges[edge].corners.includes(corner))
   return (
     found.reduce((all, one) => all + (one ? pips(one.number) : 0), 0) +
     [...kinds].filter(one => one && own[one] === 0).length * 2.5 +
@@ -122,7 +128,7 @@ const nearest = (view: SeatView) =>
 
 function robberHex({ seat, public: game }: SeatView): number {
   return best(
-    BOARD.hexes.filter(({ hex }) => hex !== game.robber),
+    mapOf(game).hexes.filter(({ hex }) => hex !== game.robber),
     ({ hex, corners }) => {
       const found = yieldOf(game, hex)
       return corners.reduce((all, corner) => {
@@ -157,7 +163,9 @@ function cardToPlay(view: SeatView): Move | null {
   const { phase } = game
   if (!('turn' in phase) || phase.turn.development_played) return null
   const { knight, road_building, year_of_plenty, monopoly } = own.development
-  const isBlocked = BOARD.hexes[game.robber].corners.some(at => game.buildings[at]?.seat === seat)
+  const isBlocked = mapOf(game).hexes[game.robber].corners.some(
+    at => game.buildings[at]?.seat === seat
+  )
   if (knight > 0 && (isBlocked || phase.type === 'main')) return { type: 'play_knight' }
   if (phase.type !== 'main') return null
   const goal = nearest(view)
@@ -318,7 +326,7 @@ function decide(view: SeatView, memory: Memory): Move | null {
   if (!game.must_act.includes(seat)) return answer(view, memory)
   switch (phase.type) {
     case 'expansion':
-      throw new Error('These are games without an expansion')
+      throw new Error('with an expansion the engine decides: askEngine')
     case 'first_player':
       return { type: 'roll_first' }
     case 'setup_settlement': {
@@ -344,6 +352,44 @@ function decide(view: SeatView, memory: Memory): Move | null {
     case 'finished':
       return null
   }
+}
+
+/**
+ * The same with an expansion, or on the large board, where the engine says what is good. Now and then
+ * a player tries something that nobody did yet, so that every kind of move is made by hand.
+ */
+export async function askEngine(
+  views: (SeatView | null)[],
+  memory: Memory,
+  advisor: Advisor,
+  play: ExpansionPlay | null
+): Promise<{ seat: Seat; move: Move } | null> {
+  const here = views.filter(view => view !== null)
+  if (here.length === 0) return null
+  const { phase, must_act } = here[0].public
+  if (phase.type === 'main') {
+    const { offer, proposals } = phase.trade
+    for (const view of here) {
+      const { seat } = view
+      if (seat === phase.turn.active || !offer) continue
+      const isAnswered =
+        proposals.some(one => one.seat === seat) ||
+        (offer.type === 'offer' && offer.answers.some(one => one.seat === seat))
+      const key = `${phase.turn.number} ${JSON.stringify([offer.give, offer.get])} ${seat}`
+      if (isAnswered || memory.asked.has(key)) continue
+      memory.asked.add(key)
+      const move = await advisor.bot(view)
+      if (move) return { seat, move }
+    }
+  }
+  for (const seat of must_act) {
+    const view = views[seat]
+    if (!view) continue
+    const wish = play?.wish(view, await advisor.legal(view), memory.made)
+    const move = wish ?? (await advisor.bot(view))
+    if (move) return { seat, move }
+  }
+  return null
 }
 
 /**

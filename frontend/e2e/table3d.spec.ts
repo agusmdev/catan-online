@@ -188,16 +188,12 @@ test('the costs open while something can be bought, and close by hand for this t
   await expect(gamePage(page).asks(t.placing.ask.road)).toBeVisible()
 })
 
-test('a press on "Construir" just as the costs open by themselves keeps them open', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/dev/mesa3d')
-  const moment = page.getByRole('link', { name: t.dev.table3d.moments.turno })
-  await expect(moment).toBeVisible()
-  // The press comes just after they appear, as from somebody who was already on the way. In the first
-  // half second the bar takes none.
-  await page.evaluate(build => {
+/**
+ * Presses "Construir" just after the costs appear, as somebody does who was already on the way. In the
+ * first half second the bar takes no press.
+ */
+const pressAsTheyAppear = (page: Page) =>
+  page.evaluate(build => {
     const early = new MutationObserver(() => {
       const button = [...document.querySelectorAll('button')].find(
         ({ textContent, ariaPressed }) => textContent?.trim() === build && ariaPressed === 'true'
@@ -211,6 +207,15 @@ test('a press on "Construir" just as the costs open by themselves keeps them ope
     })
     early.observe(document, { subtree: true, childList: true, attributes: true })
   }, text.actions.build)
+
+test('a press on "Construir" just as the costs open by themselves keeps them open', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/dev/mesa3d')
+  const moment = page.getByRole('link', { name: t.dev.table3d.moments.turno })
+  await expect(moment).toBeVisible()
+  await pressAsTheyAppear(page)
   await moment.click()
   await expect(page.locator('html[data-pressed=yes]')).toBeAttached()
   const costs = page.getByRole('region', { name: t.hand.buy.title })
@@ -220,6 +225,23 @@ test('a press on "Construir" just as the costs open by themselves keeps them ope
     await button(page, text.actions.build).click()
     await expect(costs).toBeHidden({ timeout: 500 })
   }).toPass()
+})
+
+test('a press on "Construir" just as the costs come back after placing keeps them open', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'turno')
+  const costs = page.getByRole('region', { name: t.hand.buy.title })
+  await costs.getByRole('button', { name: t.common.close }).click()
+  // Asked for by hand in this turn.
+  await button(page, text.actions.build).click()
+  await button(page, t.hand.buy.actionNamed('road')).click()
+  await expect(costs).toBeHidden()
+  await pressAsTheyAppear(page)
+  await button(page, t.placing.cancel).click()
+  await expect(page.locator('html[data-pressed=yes]')).toBeAttached()
+  await expect(costs).toBeVisible()
 })
 
 test('a trade shows each answer on the seat of who gave it', async ({ page }) => {

@@ -396,8 +396,9 @@ test.describe('a person at a table of three, on a phone', () => {
     // Where no road can go, the page asks for the ship at once, and says that another may follow.
     await expect(gamePage(page).asks(text.pieces['free-ship'].ask)).toBeVisible()
     await expect(button(page, text.pieces['free-ship'].swap)).toHaveCount(0)
-    const says = (words: string) =>
-      expect(page.getByText(words).filter({ visible: true })).toHaveCount(1)
+    // For the eye: the voice for a screen reader may be saying the same just then.
+    const toRead = page.locator(':not([data-testid=aloud] *)').filter({ visible: true })
+    const says = (words: string) => expect(toRead.and(page.getByText(words))).toHaveCount(1)
     await says(t.placing.hint.freePieces(2))
     await says(t.status.turn.mine.free_pieces[2])
     await place(page, `edge-${edge}`).press('Enter')

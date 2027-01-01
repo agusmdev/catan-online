@@ -21,6 +21,10 @@ pub struct BotSide {
     pub points: i64
     /// Points that win (R-WIN-2).
     pub target: i64 = 10
+    /// Of an expansion with goods: those in the hand, the resources that making one takes, and the ticks between two.
+    pub goods: [u8; 3] = [0; 3]
+    pub craft: [ResourceCounts; 3] = [NO_CARDS; 3]
+    pub craft_ticks: i64 = 0
 }
 
 /// Lists with one item for each corner or edge have 254, the most of any frame (contracts/board.py): Blood wants the
@@ -51,8 +55,6 @@ pub struct BotSight {
     pub turn: u32
     pub frame: Frame
     pub buildings: Vec<Option<Building>>
-    /// Corners where an expansion stops the own roads.
-    pub barred: Vec<u8>
     /// An edge that takes no road, because of an expansion, has a road of BOT_NOBODY.
     pub roads: Vec<Option<u8>>
     /// Corners where a settlement can stand at all.
@@ -64,6 +66,8 @@ pub struct BotSight {
     pub yields: [[i64; 5]; 254]
     /// The rates that a building on each corner gives.
     pub ports: [[i64; 5]; 254]
+    /// From an expansion: what a city brings beside its point and its income.
+    pub city: i64 = 0
     pub hand: ResourceCounts
     /// What one good of each kind in the hand is worth, in a game that has them, and how many are worth that.
     pub goods: [i64; 3] = [0; 3]
@@ -112,7 +116,7 @@ pub fn bot_sight(view: SeatView, style: BotStyle) -> BotSight {
     for edge in 0..edges_on(frame) {
         if roads[edge].is_none() && !all.takes_road(edge) { roads[edge] = .Some(BOT_NOBODY) }
     }
-    let target = expansion_points_to_win(all.choice()).to_i64()
+    let target = all.points_to_win().to_i64()
     let b = BotSight {
         style
         seat: view.seat
@@ -120,7 +124,6 @@ pub fn bot_sight(view: SeatView, style: BotStyle) -> BotSight {
         turn
         frame
         buildings: all.buildings.clone()
-        barred: all.barred(view.seat)
         roads
         land
         yields
@@ -155,10 +158,10 @@ pub fn bot_sight(view: SeatView, style: BotStyle) -> BotSight {
     }
     for i in 0..5u64 { b.sides[view.seat].cards[i] = view.own.resources.by[i].to_i64() * BOT_CARD }
     b.horizon = std.num.max(target - most, 1) * style.pace
-    b.paths = expansion_bot_paths(view, b, view.seat, true) ?? bot_paths(all.buildings, b.roads, b.barred, view.seat, 3)
+    b.paths = expansion_bot_paths(view, b, view.seat, true) ?? bot_paths(all.buildings, b.roads, view.seat, 3)
     for seat in 0..b.seats {
         if seat == view.seat { continue }
-        let theirs = expansion_bot_paths(view, b, seat, false) ?? bot_paths(all.buildings, b.roads, all.barred(seat), seat, 2)
+        let theirs = expansion_bot_paths(view, b, seat, false) ?? bot_paths(all.buildings, b.roads, seat, 2)
         for corner in 0..corners { b.rival[corner] = std.num.min(b.rival[corner], theirs.far[corner]) }
     }
     expansion_bot_sight(view, mut b)
@@ -187,7 +190,7 @@ pub fn bot_better_rates(one: [i64; 5], two: [i64; 5]) -> [i64; 5] {
 }
 
 /// Walks out from the player's network along free edges (R-BLD-4), up to `limit` roads.
-priv fn bot_paths(buildings: [Option<Building>], roads: [Option<u8>], barred: Vec<u8>, seat: u8, limit: u8) -> BotPaths {
+pub fn bot_paths(buildings: [Option<Building>], roads: [Option<u8>], seat: u8, limit: u8) -> BotPaths {
     let paths = BotPaths { far: [BOT_TOO_FAR; 254], edge: [BOT_NO_EDGE; 254] }
     let frame = frame_of(buildings.len())
     for corner in 0..corners_on(frame) {
@@ -195,7 +198,7 @@ priv fn bot_paths(buildings: [Option<Building>], roads: [Option<u8>], barred: Ve
     }
     for steps in 0..limit {
         for corner in 0..corners_on(frame) {
-            if paths.far[corner] != steps || (buildings[corner] is .Some(b) && b.seat != seat) || barred.contains(corner) { continue }
+            if paths.far[corner] != steps || (buildings[corner] is .Some(b) && b.seat != seat) { continue }
             for edge in corner_edges(frame, corner) {
                 let next = edge_far_end(frame, edge, corner)
                 if roads[edge].is_some() || paths.far[next] <= steps + 1 { continue }
